@@ -1,8 +1,7 @@
 {
   "title": "Change Review",
   "workspaceTargets": ["local", "ssh"],
-
-  "permissions": ["pal.runs.observe"],
+  "permissions": ["pal.runs.observe", "pal.agent-support.manage"],
   "extensions": ["pal.ui.panel", "pal.conversation.before-composer"],
   "author": "PAL",
   "category": "development",
@@ -18,7 +17,7 @@
       "description": "查看每轮文件变更，支持 Git 差异对比。"
     }
   },
-  "contributions": ["sessionDeleted", "runChanges"],
+  "contributions": ["services"],
   "consumes": {
     "fileChanges": {
       "contract": "pal.filesystem.changes",
@@ -26,6 +25,22 @@
       "transport": "reference",
       "optional": true,
       "autoBind": true
+    },
+    "remoteWorkspaceRead": {
+      "contract": "pal.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceProcess": {
+      "contract": "pal.workspaces.remote-process",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
     }
   },
   "hostRenderers": {
@@ -59,7 +74,12 @@
     "pal.context.panels": 1,
     "pal.context.services": 1,
     "pal.extension.conversation.before-composer": 1,
-    "pal.plugin.slots": 1
+    "pal.plugin.slots": 1,
+    "pal.context.catalog": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.withCallPolicy": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.selectService": 1
   },
   "declarations": {
     "provides": {
@@ -218,6 +238,114 @@
           "target": {
             "kind": "command",
             "id": "pal.git.project.open"
+          }
+        },
+        {
+          "id": "pal.git.support.change-provider.begin",
+          "title": "Capture initial workspace state",
+          "description": "Capture initial workspace state",
+          "locales": {
+            "zh": {
+              "title": "记录工作区初始状态",
+              "description": "记录工作区初始状态"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.change-provider",
+            "operation": "begin"
+          }
+        },
+        {
+          "id": "pal.git.support.change-provider.finish",
+          "title": "Compare final workspace state",
+          "description": "Compare final workspace state",
+          "locales": {
+            "zh": {
+              "title": "比较工作区最终状态",
+              "description": "比较工作区最终状态"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.change-provider",
+            "operation": "finish"
+          }
+        },
+        {
+          "id": "pal.git.support.change-provider.dispose",
+          "title": "Release a change capture",
+          "description": "Release a change capture",
+          "locales": {
+            "zh": {
+              "title": "释放变更记录资源",
+              "description": "释放变更记录资源"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.change-provider",
+            "operation": "dispose"
+          }
+        },
+        {
+          "id": "pal.git.support.cleanup-provider.deliver",
+          "title": "Remove deleted conversation data",
+          "description": "Remove deleted conversation data",
+          "locales": {
+            "zh": {
+              "title": "清理已删除会话的数据",
+              "description": "清理已删除会话的数据"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.cleanup-provider",
+            "operation": "deliver"
           }
         }
       ],
@@ -463,5 +591,16 @@
         }
       ]
     }
-  }
+  },
+  "provides": {
+    "pal.git.agent-support.changes": {
+      "contract": "pal.agent-support.change-provider",
+      "apiVersion": 1
+    },
+    "pal.git.agent-support.cleanups": {
+      "contract": "pal.agent-support.cleanup-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["pal.agent-support.manage"]
 }

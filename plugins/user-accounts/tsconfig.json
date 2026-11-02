@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "lib": ["ES2023", "DOM"],
+    "baseUrl": ".",
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "paths": {
+      "@anypal/contracts/*": ["../../packages/contracts/src/*"],
+      "@anypal/plugin-sdk/user-accounts": [
+        "../../packages/plugin-sdk/src/user-accounts.ts"
+      ]
+    }
+  },
+  "include": ["src/**/*.ts"]
+}

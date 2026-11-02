@@ -399,7 +399,7 @@ test("tool slots replace legacy approval/result UI and use private presentation 
       shell: "/bin/sh",
     };
     const request = {
-      id: "pal.app-tools.ui.tool.approval",
+      id: "pal.agent-tools.ui.tool.approval",
       locale: "zh-CN",
       sessionId: "session-a",
       approvalId: "approval-a",

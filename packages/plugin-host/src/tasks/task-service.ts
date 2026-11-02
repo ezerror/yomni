@@ -15,6 +15,21 @@ type Entry = {
 const active = (status: TaskSnapshot["status"]) =>
   ["queued", "running", "cancelling"].includes(status);
 export class TaskService {
+  private readonly listeners = new Set<(snapshot?: TaskSnapshot) => void>();
+  subscribe(listener: (snapshot?: TaskSnapshot) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+  private notify(snapshot?: TaskSnapshot): void {
+    this.changed(snapshot);
+    for (const listener of this.listeners) {
+      try {
+        listener(snapshot ? structuredClone(snapshot) : undefined);
+      } catch (error) {
+        console.warn("Task listener failed", error);
+      }
+    }
+  }
   private sequence = 0;
   private readonly progressOwners = new Map<string, TaskSnapshot>();
   private progressTimer: ReturnType<typeof setTimeout> | undefined;
@@ -40,6 +55,7 @@ export class TaskService {
   start(options: {
     owner: string;
     title: string;
+    presentation?: TaskSnapshot["presentation"];
     binding: TaskSnapshot["binding"];
     scope: TaskSnapshot["scope"];
     signal: AbortSignal;
@@ -47,18 +63,15 @@ export class TaskService {
     run: (context: TaskContext) => Promise<unknown>;
   }): string {
     options.signal.throwIfAborted();
-    if (
-      [...this.entries.values()].filter(
-        (e) => e.snapshot.owner === options.owner && active(e.snapshot.status),
-      ).length >= 32
-    )
-      throw new Error("Background task limit reached");
     const controller = new AbortController();
     const id = `${options.owner}:${++this.sequence}`;
     const snapshot: TaskSnapshot = {
       id,
       owner: options.owner,
-      title: options.title.slice(0, 160),
+      title: options.title,
+      ...(options.presentation
+        ? { presentation: structuredClone(options.presentation) }
+        : {}),
       binding: structuredClone(options.binding),
       scope: options.scope,
       status: "queued",
@@ -93,11 +106,8 @@ export class TaskService {
         });
         controller.signal.throwIfAborted();
         const encoded = JSON.stringify(result ?? null);
-        if (
-          encoded === undefined ||
-          new TextEncoder().encode(encoded).length > 1048576
-        )
-          throw new Error("TASK_RESULT_TOO_LARGE");
+        if (encoded === undefined)
+          throw new Error("Task result must be JSON-serializable");
         entry.result = JSON.parse(encoded);
         snapshot.resultAvailable = true;
         snapshot.status = "succeeded";
@@ -115,7 +125,6 @@ export class TaskService {
         entry.detach();
         options.settled?.();
         this.emit(snapshot);
-        this.trim();
       }
     });
     this.emit(snapshot);
@@ -123,7 +132,7 @@ export class TaskService {
   }
   private emit(snapshot: TaskSnapshot) {
     snapshot.revision++;
-    this.changed(snapshot);
+    this.notify(snapshot);
   }
   private update(id: string, progress: TaskProgress) {
     const e = this.entry(id);
@@ -133,9 +142,7 @@ export class TaskService {
       progress.completed < 0 ||
       (progress.total !== undefined &&
         (!Number.isFinite(progress.total) ||
-          progress.total < progress.completed)) ||
-      (progress.message?.length ?? 0) > 500 ||
-      (progress.unit?.length ?? 0) > 30
+          progress.total < progress.completed))
     )
       throw new Error("Invalid task progress");
     e.snapshot.progress = structuredClone(progress);
@@ -144,7 +151,7 @@ export class TaskService {
     this.progressTimer ??= setTimeout(() => {
       this.progressTimer = undefined;
       for (const snapshot of this.progressOwners.values())
-        this.changed(snapshot);
+        this.notify(snapshot);
       this.progressOwners.clear();
     }, 100);
   }
@@ -188,10 +195,18 @@ export class TaskService {
     const e = this.entries.get(id);
     if (e && !active(e.snapshot.status)) {
       this.entries.delete(id);
-      this.changed(e.snapshot);
+      this.notify(e.snapshot);
     }
   }
-  async drain(timeoutMs = 3000): Promise<void> {
+  async drain(timeoutMs?: number): Promise<void> {
+    if (!timeoutMs) {
+      await Promise.all(
+        [...this.entries.values()]
+          .filter((e) => active(e.snapshot.status))
+          .map((e) => e.done),
+      );
+      return;
+    }
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
@@ -211,23 +226,11 @@ export class TaskService {
   reset() {
     this.cancelWhere(() => true);
     this.entries.clear();
-    this.changed();
+    this.notify();
   }
   cancelWhere(predicate: (snapshot: TaskSnapshot) => boolean) {
     for (const e of this.entries.values())
       if (active(e.snapshot.status) && predicate(e.snapshot))
         this.cancel(e.snapshot.id);
-  }
-  private trim() {
-    const failures = [...this.entries.values()].filter(
-      (e) => e.snapshot.status === "failed",
-    );
-    while (failures.length > 32)
-      this.entries.delete(failures.shift()!.snapshot.id);
-    const completed = [...this.entries.values()].filter(
-      (e) => !active(e.snapshot.status),
-    );
-    while (completed.length > 100)
-      this.entries.delete(completed.shift()!.snapshot.id);
   }
 }

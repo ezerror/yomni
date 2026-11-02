@@ -21,7 +21,6 @@ export type PluginPermission =
   | "pal.runs.schedule"
   | "pal.runs.delegate"
   | "pal.models.generate"
-  | "pal.models.background"
   | "pal.audio.record"
   | "pal.fs.read"
   | "pal.fs.write"
@@ -120,6 +119,8 @@ export interface PluginManifest {
   readonly description?: string;
   readonly main: string;
   readonly permissions: readonly PluginPermission[];
+  /** Requested with permissions, but an absent permission provider never makes activation mandatory. */
+  readonly optionalPermissions?: readonly PluginPermission[];
   readonly dependencies?: readonly PluginDependency[];
   /**
    * Services this plugin calls by local aliases and explicit contracts. Declared
@@ -301,7 +302,7 @@ export interface TranslationContribution {
 export interface PluginServiceMethod {
   /** Must be a subset of the provider manifest's permissions, and of the caller's own. */
   readonly requiredPermissions?: readonly PluginPermission[];
-  /** Provider's maximum duration, 1..1,800,000 ms; ordinary calls default to 5 s. Trusted reference services may use 0 for a domain-managed deadline. */
+  /** Optional provider deadline in milliseconds; omitted or 0 has no deadline. */
   readonly timeoutMs?: number;
   call(input: unknown, context: ServiceCallContext): Promise<unknown>;
   /** Pull-based: the host never requests the next item before the consumer does. */
@@ -325,7 +326,7 @@ export interface PluginServiceEvent {
   /** Existing subscribers may receive terminal projections while their generation drains. */
   readonly completion?: boolean;
   readonly requiredPermissions?: readonly PluginPermission[];
-  /** Reference channels may use 0 when a caller-owned signal bounds their lifetime. */
+  /** Optional provider deadline; omitted or 0 follows the caller and owner lifetimes. */
   readonly timeoutMs?: number;
   /** Synchronous registration; return cleanup. Pushes are buffered by the host. */
   subscribe(
@@ -349,13 +350,31 @@ export interface PluginService {
 }
 
 /** What the host tells the provider about a call. Never exposes host objects. */
+export interface ServiceCallerAuthority {
+  readonly pluginId: string;
+  readonly grantedPermissions: readonly PluginPermission[];
+  /** Isolated, immutable declaration snapshot for this caller generation. */
+  readonly manifest: PluginManifest;
+  /** Captured caller activation and permission-provider epochs; it never revives after a grant is withdrawn. */
+  readonly signal: AbortSignal;
+  /** Restrictions inherited from an actual invoking operation, when present. */
+  readonly permissionBudget?: readonly PluginPermission[];
+  readonly readOnly?: boolean;
+  /** Re-checks the captured generation and its current authorization. */
+  available(): boolean;
+}
+
 export interface ServiceCallContext extends PluginCallContext {
+  /** Captured consumer and provider authorization, independent of one RPC returning. Reference leases must bind it. */
+  readonly authorizationSignal?: AbortSignal;
   /** Host-issued completion authority; callers cannot request or supply a lease through ServiceCallScope. */
   readonly finalization?: import("./plugin-lifetime").PluginFinalizationLease;
   /** Caller generation revocation, independent of RPC completion; absent for host-only callers. */
   readonly ownerSignal?: AbortSignal;
   /** Calling plugin id, bound by the host and not forgeable by the caller. */
   readonly caller: string;
+  /** Actual plugin caller authority; never accepted from ServiceCallScope or host adapters. */
+  readonly callerAuthority?: ServiceCallerAuthority;
   readonly projectId?: string;
   /** Absent for machine-scope and activation-time calls, which have no session. */
   readonly sessionId?: string;
@@ -365,8 +384,8 @@ export interface ServiceCallContext extends PluginCallContext {
 }
 
 /**
- * Scope the caller supplies. The host re-checks the caller's availability in
- * `projectId`, so a plugin cannot reach a project it is not enabled in.
+ * Data scope supplied by the caller. Plugin availability and permissions are
+ * checked independently of projects by the runtime.
  */
 export interface ServiceCallScope {
   readonly projectId?: string;
@@ -506,14 +525,14 @@ export interface PluginCommandDescriptor {
 
 export interface SessionDeletedEvent {
   readonly sessionId: string;
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly forgetDerivedData: boolean;
 }
 
 /** Snapshot supplied only after the completed run has been persisted. */
 export interface CompletedRunObservation {
   readonly trigger?: "manual";
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly sessionId: string;
   readonly runId: string;
   /** Terminal assistant metadata is outside the bounded message payload. */
@@ -624,10 +643,40 @@ export interface PromptSectionContribution {
   provide(request: PromptSectionRequest): Promise<string | undefined>;
 }
 
+/** Public declaration and activation metadata, without code, settings or storage access. */
+export interface PluginCatalogEntry {
+  readonly manifest: PluginManifest;
+  /** Metadata epoch only; service authority still comes from a selected handle. */
+  readonly generation: number;
+  readonly enabled: boolean;
+  readonly available: boolean;
+  readonly demandable: boolean;
+  readonly state: "inactive" | "active" | "error";
+  readonly grantedPermissions: readonly PluginPermission[];
+}
+
+export interface PluginCatalogApi {
+  list(): readonly PluginCatalogEntry[];
+  /** Subscribe before taking a snapshot; events announce committed catalog changes. */
+  changes(signal?: AbortSignal): AsyncIterableIterator<number>;
+}
+
+export interface PluginCallPolicy {
+  readonly permissionBudget?: readonly PluginPermission[];
+  readonly readOnly?: boolean;
+}
+
 export interface PluginContext {
   /** Activation-owned resources; child lifetimes belong to their actual operation or UI. */
   readonly lifetime: import("./plugin-lifetime").PluginLifetime;
+  readonly tasks?: import("./public-tasks").PluginTasksApi;
   readonly providers?: import("./plugin-providers").PluginBackendProvidersApi;
+  readonly catalog?: PluginCatalogApi;
+  /** Restrict nested operations; never adds permissions or removes inherited read-only policy. */
+  readonly withCallPolicy?: <T>(
+    policy: PluginCallPolicy,
+    operation: () => T,
+  ) => T;
   /** Bound to the invoking tool/UI operation; uses the shared command dispatcher. */
   command?(context?: ToolContext): {
     execute(id: string, input: unknown): Promise<unknown>;
@@ -643,6 +692,12 @@ export interface PluginContext {
    * — so treat every handle as optional and degrade.
    */
   readonly services?: Readonly<Record<string, ServiceHandle>>;
+  /** Select an enabled provider for an optional dynamic alias; no permissions or enablement are granted. */
+  readonly selectService?: (
+    alias: string,
+    binding: ServiceBinding,
+    scope?: ServiceCallScope,
+  ) => Promise<ServiceHandle>;
   /** A provider can skip optional event preparation when no scoped consumer is listening. */
   readonly serviceEvents?: {
     hasSubscribers(

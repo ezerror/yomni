@@ -2,12 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, realpath } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import type {
-  Conversation as NativeConversation,
-  ConversationSummary as NativeConversationSummary,
   ConversationPatch,
   SessionId,
   ConversationWorkspaceBinding,
 } from "@anypal/contracts";
+import type {
+  ConversationWorkflowSnapshot as NativeConversation,
+  ConversationWorkflowSummary as NativeConversationSummary,
+} from "@anypal/contracts/conversation-workflow";
 import type {
   AssistantInput,
   AssistantSummary,
@@ -21,7 +23,7 @@ import type { AssistantMemoryService } from "./assistant-memory-service";
 export interface AssistantServicePorts {
   readonly conversations: {
     create(
-      projectId: string,
+      projectId: string | undefined,
       binding: ConversationWorkspaceBinding,
     ): Promise<NativeConversation>;
     get(id: SessionId): Promise<NativeConversation | null>;
@@ -32,19 +34,23 @@ export interface AssistantServicePorts {
     ): Promise<NativeConversation>;
     bind(
       id: SessionId,
-      projectId: string,
+      projectId: string | undefined,
       binding: ConversationWorkspaceBinding,
     ): Promise<NativeConversation>;
   };
   readonly projects: { get(id: string): Promise<unknown> };
+  readonly resources: {
+    register(
+      path: string,
+      label: string,
+    ): Promise<ConversationWorkspaceBinding>;
+  };
   readonly now?: () => string;
   readonly id?: () => string;
 }
 interface State {
   version: 1;
   assistants: AssistantSummary[];
-  /** Historical records remain byte-for-byte equivalent as JSON values. They are never dispatched. */
-  tasks: unknown[];
   sessions: Record<string, AssistantConversationIdentity>;
 }
 const source = "pal.app-assistants.source";
@@ -64,20 +70,16 @@ const validIdentity = (
 };
 function validateInput(input: Partial<AssistantInput>) {
   if (
-    (input.name !== undefined &&
-      (!nonempty(input.name) || input.name.trim().length > 120)) ||
-    (input.prompt !== undefined &&
-      (typeof input.prompt !== "string" || input.prompt.length > 32000)) ||
+    (input.name !== undefined && !nonempty(input.name)) ||
+    (input.prompt !== undefined && typeof input.prompt !== "string") ||
     (input.memoryEnabled !== undefined &&
       typeof input.memoryEnabled !== "boolean") ||
     (input.tools !== undefined &&
       input.tools !== "inherit" &&
       (!Array.isArray(input.tools) ||
-        input.tools.length > 256 ||
         input.tools.some((id) => !nonempty(id)))) ||
     (input.childAgents !== undefined &&
       (!Array.isArray(input.childAgents) ||
-        input.childAgents.length > 32 ||
         input.childAgents.some(
           (ref) => !ref || !nonempty(ref.id) || !nonempty(ref.source),
         ) ||
@@ -93,12 +95,11 @@ function validateInput(input: Partial<AssistantInput>) {
     );
 }
 
-/** This provider owns identities and their session map; the host stores ordinary hidden conversations. */
+/** Owns assistant identities and navigation; chats belong to the conversation workflow provider. */
 export class AssistantService {
   private state: State = {
     version: 1,
     assistants: [],
-    tasks: [],
     sessions: {},
   };
   private committed = structuredClone(this.state);
@@ -108,6 +109,10 @@ export class AssistantService {
   private stopping?: Promise<void>;
   private mappingDirty = false;
   private readonly listeners = new Set<() => void>();
+  private readonly deletionListeners = new Set<
+    (id: SessionId) => Promise<void>
+  >();
+  private readonly stoppingListeners = new Set<() => Promise<void>>();
   private readonly file: string;
   private readonly workspaceDirectory: string;
   private readonly now: () => string;
@@ -128,11 +133,10 @@ export class AssistantService {
     return this.serialize(async () => {
       if (this.initialized) return;
       const loaded = await readJson<Partial<State> | null>(this.file, null);
-      const saved = loaded ?? { version: 1, assistants: [], tasks: [] };
+      const saved = loaded ?? { version: 1, assistants: [], sessions: {} };
       if (
         saved.version !== 1 ||
         !Array.isArray(saved.assistants) ||
-        !Array.isArray(saved.tasks) ||
         saved.assistants.some(
           (item) =>
             !item ||
@@ -149,10 +153,8 @@ export class AssistantService {
           "Assistant data could not be loaded. Restore the saved assistant data and reopen the plugin.",
         );
       this.state = {
-        ...saved,
         version: 1,
         assistants: saved.assistants,
-        tasks: saved.tasks,
         sessions: {},
       };
       for (const [sessionId, identity] of Object.entries(saved.sessions ?? {}))
@@ -179,59 +181,7 @@ export class AssistantService {
         await this.memory.register(assistant.id);
         this.memory.setEnabled(assistant.id, assistant.memoryEnabled);
       }
-      // The existing business owner reads its old format exactly once. New host data never needs it.
-      const rows = await this.ports.conversations.list();
-      for (const row of rows) {
-        const raw = await this.ports.conversations.get(row.id);
-        const legacy = (raw as Conversation | null)?.assistant;
-        if (
-          validIdentity(legacy) &&
-          this.state.assistants.some((item) => item.id === legacy.id)
-        )
-          this.remember(row.id, legacy);
-        else {
-          const identity = this.identifyConversation(row);
-          if (identity) this.remember(row.id, identity);
-        }
-      }
-      for (const assistant of this.state.assistants)
-        if (
-          assistant.mainSessionId &&
-          !this.state.sessions[assistant.mainSessionId]
-        ) {
-          const raw = await this.ports.conversations.get(
-            assistant.mainSessionId,
-          );
-          if (raw && !raw.deletedAt)
-            this.remember(raw.id, { id: assistant.id, kind: "chat" });
-        }
-      for (const raw of this.state.tasks) {
-        const task = raw as {
-          sessionId?: SessionId;
-          assistantId?: string;
-          originSessionId?: SessionId;
-          id?: string;
-        };
-        if (
-          task &&
-          nonempty(task.sessionId) &&
-          nonempty(task.assistantId) &&
-          this.state.assistants.some((item) => item.id === task.assistantId)
-        )
-          this.remember(task.sessionId, {
-            id: task.assistantId,
-            kind: "task",
-            ...(task.originSessionId
-              ? { originSessionId: task.originSessionId }
-              : {}),
-            ...(task.id ? { taskId: task.id } : {}),
-          });
-      }
-      // Persist navigation before hiding legacy chats from the ordinary Projects list.
       await this.persist();
-      for (const row of rows)
-        if (this.state.sessions[row.id] && !row.hidden && !row.deletedAt)
-          await this.ports.conversations.update(row.id, { hidden: true });
       this.initialized = true;
       this.changed();
     });
@@ -278,13 +228,9 @@ export class AssistantService {
       ? this.state.sessions[conversation.delegationSource.parentSessionId]
       : undefined;
     if (parent) return { id: parent.id, kind: "task" };
-    const own = this.state.assistants.find(
-      (item) =>
-        conversation.workspaceBinding?.resourceId ===
-        this.workspaceBinding(item).resourceId,
+    const byPath = this.assistantForWorkspace(
+      conversation.workspaceBinding?.path,
     );
-    const byPath =
-      own ?? this.assistantForWorkspace(conversation.workspaceBinding?.path);
     if (!byPath) return undefined;
     return {
       id: byPath.id,
@@ -341,7 +287,6 @@ export class AssistantService {
       );
       for (const [sessionId, identity] of Object.entries(this.state.sessions))
         if (identity.id === id) delete this.state.sessions[sessionId];
-      // Historical tasks and native chats remain intact; no background work is dispatched.
       await this.persist();
     });
   }
@@ -351,8 +296,8 @@ export class AssistantService {
   ): Promise<Conversation> {
     return this.serialize(async () => {
       const assistant = this.get(id);
-      const projectId = options.projectId ?? "independent";
-      await this.ports.projects.get(projectId);
+      const projectId = options.projectId;
+      if (projectId) await this.ports.projects.get(projectId);
       let conversation =
         !options.fresh && assistant.mainSessionId
           ? await this.readConversation(assistant.mainSessionId)
@@ -377,7 +322,7 @@ export class AssistantService {
       if (!conversation) {
         const created = await this.ports.conversations.create(
           projectId,
-          this.workspaceBinding(assistant),
+          await this.workspaceBinding(assistant),
         );
         this.remember(created.id, { id, kind: "chat" });
         await this.persist();
@@ -421,12 +366,23 @@ export class AssistantService {
       return result;
     });
   }
-  onSessionDeleted(id: SessionId): Promise<void> {
+  async onSessionDeleted(id: SessionId): Promise<void> {
+    await Promise.all(
+      [...this.deletionListeners].map((listener) => listener(id)),
+    );
     return this.serialize(async () => {
       if (!this.state.sessions[id]) return;
       delete this.state.sessions[id];
       await this.persist();
     });
+  }
+  onDeletingSession(listener: (id: SessionId) => Promise<void>): () => void {
+    this.deletionListeners.add(listener);
+    return () => this.deletionListeners.delete(listener);
+  }
+  onStopping(listener: () => Promise<void>): () => void {
+    this.stoppingListeners.add(listener);
+    return () => this.stoppingListeners.delete(listener);
   }
   onChanged(listener: () => void): () => void {
     this.listeners.add(listener);
@@ -435,10 +391,16 @@ export class AssistantService {
   dispose(): Promise<void> {
     if (this.stopping) return this.stopping;
     this.disposed = true;
-    this.stopping = this.queue.then(async () => {
-      await this.memory.dispose();
-      this.listeners.clear();
-    });
+    this.stopping = Promise.all(
+      [...this.stoppingListeners].map((listener) => listener()),
+    )
+      .then(() => this.queue)
+      .then(async () => {
+        await this.memory.dispose();
+        this.listeners.clear();
+        this.deletionListeners.clear();
+        this.stoppingListeners.clear();
+      });
     return this.stopping;
   }
 
@@ -479,11 +441,11 @@ export class AssistantService {
   }
   private workspaceBinding(
     assistant: AssistantSummary,
-  ): ConversationWorkspaceBinding {
-    return {
-      resourceId: `assistant:${assistant.id}`,
-      path: assistant.workspacePath,
-    };
+  ): Promise<ConversationWorkspaceBinding> {
+    return this.ports.resources.register(
+      assistant.workspacePath,
+      assistant.name,
+    );
   }
   private remember(id: string, identity: AssistantConversationIdentity) {
     if (JSON.stringify(this.state.sessions[id]) === JSON.stringify(identity))
@@ -492,10 +454,9 @@ export class AssistantService {
     this.mappingDirty = true;
   }
   private projectConversation(raw: NativeConversation): Conversation {
-    const { assistant: _legacy, ...native } = raw as Conversation;
     const identity = this.identifyConversation(raw);
     if (identity) this.remember(raw.id, identity);
-    return { ...native, ...(identity ? { assistant: identity } : {}) };
+    return { ...raw, ...(identity ? { assistant: identity } : {}) };
   }
   private async readConversation(
     id: SessionId,
@@ -528,8 +489,7 @@ export class AssistantService {
         )
           return [];
         this.remember(row.id, identity);
-        const { assistant: _legacy, ...native } = row as ConversationSummary;
-        return [{ ...native, assistant: identity }];
+        return [{ ...row, assistant: identity }];
       })
       .sort(
         (a, b) =>
@@ -540,7 +500,7 @@ export class AssistantService {
     conversation: Conversation,
     assistant: AssistantSummary,
   ): Promise<Conversation> {
-    const binding = this.workspaceBinding(assistant);
+    const binding = await this.workspaceBinding(assistant);
     if (
       conversation.workspaceBinding?.resourceId === binding.resourceId &&
       pathKey(conversation.workspaceBinding.path) === pathKey(binding.path)

@@ -1,0 +1,162 @@
+import { WORKSPACE_BINDING_CONTRACT } from "@anypal/contracts/workspace-bindings";
+import type { PluginSource } from "@anypal/plugin-host";
+import {
+  CONVERSATION_WORKFLOW_QUERY,
+  CONVERSATION_WORKFLOW_WRITE,
+  CONVERSATION_WORKFLOW_RUNS,
+  CONVERSATION_WORKFLOW_QUEUE,
+} from "@anypal/contracts/conversation-workflow";
+import {
+  ATTACHMENT_CONTENT_CONTRACT,
+  ATTACHMENT_CATALOG_CONTRACT,
+  ATTACHMENT_UPLOADS_CONTRACT,
+  ATTACHMENT_IMPORTS_CONTRACT,
+  ATTACHMENT_MATERIALS_READ_CONTRACT,
+  ATTACHMENT_MATERIALS_WRITE_CONTRACT,
+} from "@anypal/contracts/attachments";
+import {
+  RUN_JOURNAL_QUERY,
+  RUN_JOURNAL_WRITE,
+} from "@anypal/contracts/run-state";
+import {
+  MODEL_PROFILES_CONTRACT,
+  MODEL_OPERATIONS_CONTRACT,
+  MODEL_CATALOG_CONTRACT,
+  MODEL_SELECTION_CONTRACT,
+} from "@anypal/contracts/model-profiles";
+import {
+  MODEL_ENDPOINT_SELECTION_CONTRACT,
+  MODEL_ENDPOINT_CONTRACT,
+} from "@anypal/contracts/model-endpoint";
+import { MODEL_CLI_RUNTIME_CONTRACT } from "@anypal/contracts/model-cli";
+import { MODEL_INFERENCE_CONTRACT } from "@anypal/contracts/model-inference";
+import {
+  MODEL_ACCOUNTS_CONTRACT,
+  MODEL_ACCOUNT_OPERATIONS_CONTRACT,
+  MODEL_ACCOUNT_LOGIN_CONTRACT,
+} from "@anypal/contracts/model-accounts";
+import {
+  LOCAL_EMBEDDINGS_CATALOG_CONTRACT,
+  LOCAL_EMBEDDINGS_OPERATIONS_CONTRACT,
+} from "@anypal/contracts/local-embeddings";
+
+export const DESKTOP_DATA_OWNER = "pal.desktop-data-client";
+
+/** Declared native presentation clients; persistence and application rules belong to their providers. */
+export const desktopDataSource: PluginSource = {
+  manifest: {
+    id: DESKTOP_DATA_OWNER,
+    name: "Desktop domain clients",
+    apiVersion: 1,
+    version: "1.0.0",
+    main: "embedded",
+    permissions: [
+      "pal.app-workspaces.read",
+      "pal.app-workspaces.write",
+      "pal.conversation-workflow.read",
+      "pal.conversation-workflow.write",
+      "pal.run-state.read",
+      "pal.run-state.write",
+      "pal.fs.read",
+      "pal.fs.write",
+    ],
+    declarations: {},
+    consumes: {
+      workspaceBindings: { ...WORKSPACE_BINDING_CONTRACT, autoBind: true },
+      workflowQuery: { ...CONVERSATION_WORKFLOW_QUERY, autoBind: true },
+      workflowWrite: { ...CONVERSATION_WORKFLOW_WRITE, autoBind: true },
+      workflowRuns: { ...CONVERSATION_WORKFLOW_RUNS, autoBind: true },
+      workflowQueue: { ...CONVERSATION_WORKFLOW_QUEUE, autoBind: true },
+      journalQuery: { ...RUN_JOURNAL_QUERY, autoBind: true },
+      journalWrite: { ...RUN_JOURNAL_WRITE, autoBind: true },
+      attachmentContent: { ...ATTACHMENT_CONTENT_CONTRACT, autoBind: true },
+      attachmentCatalog: { ...ATTACHMENT_CATALOG_CONTRACT, autoBind: true },
+      attachmentUploads: { ...ATTACHMENT_UPLOADS_CONTRACT, autoBind: true },
+      attachmentImports: { ...ATTACHMENT_IMPORTS_CONTRACT, autoBind: true },
+      attachmentMaterialsRead: {
+        ...ATTACHMENT_MATERIALS_READ_CONTRACT,
+        autoBind: true,
+      },
+      attachmentMaterialsWrite: {
+        ...ATTACHMENT_MATERIALS_WRITE_CONTRACT,
+        autoBind: true,
+      },
+    },
+  },
+  load: async () => ({ activate: async () => ({}) }),
+};
+
+export const DESKTOP_MODELS_OWNER = "pal.desktop-models-client";
+export const desktopModelsSource: PluginSource = {
+  manifest: {
+    id: DESKTOP_MODELS_OWNER,
+    name: "Desktop model client",
+    apiVersion: 1,
+    version: "1.0.0",
+    main: "embedded",
+    declarations: {},
+    permissions: [
+      "pal.models.read",
+      "pal.models.write",
+      "pal.models.use",
+      "pal.models.generate",
+      "pal.process.spawn",
+    ],
+    consumes: {
+      profiles: { ...MODEL_PROFILES_CONTRACT, autoBind: true },
+      operations: { ...MODEL_OPERATIONS_CONTRACT, autoBind: true },
+      catalog: { ...MODEL_CATALOG_CONTRACT, autoBind: true },
+      selection: { ...MODEL_SELECTION_CONTRACT, autoBind: true },
+      endpoints: { ...MODEL_ENDPOINT_SELECTION_CONTRACT, autoBind: true },
+      modelEndpoints: {
+        ...MODEL_ENDPOINT_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
+      modelCli: {
+        ...MODEL_CLI_RUNTIME_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
+      modelInference: {
+        ...MODEL_INFERENCE_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
+      localCatalog: {
+        ...LOCAL_EMBEDDINGS_CATALOG_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
+      localOperations: {
+        ...LOCAL_EMBEDDINGS_OPERATIONS_CONTRACT,
+        autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
+      },
+    },
+  },
+  load: async () => ({ activate: async () => ({}) }),
+};
+export const DESKTOP_ACCOUNTS_OWNER = "pal.desktop-model-accounts-client";
+export const desktopAccountsSource: PluginSource = {
+  manifest: {
+    id: DESKTOP_ACCOUNTS_OWNER,
+    name: "Desktop model accounts client",
+    apiVersion: 1,
+    version: "1.0.0",
+    main: "embedded",
+    declarations: {},
+    permissions: ["pal.model-accounts.read", "pal.model-accounts.write"],
+    consumes: {
+      catalog: { ...MODEL_ACCOUNTS_CONTRACT, autoBind: true },
+      operations: { ...MODEL_ACCOUNT_OPERATIONS_CONTRACT, autoBind: true },
+      login: { ...MODEL_ACCOUNT_LOGIN_CONTRACT, autoBind: true },
+    },
+  },
+  load: async () => ({ activate: async () => ({}) }),
+};

@@ -1,4 +1,10 @@
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import {
+  AgentSupportClient,
+  AGENT_SUPPORT_HOOKS_CONTRACT,
+} from "@anypal/plugin-sdk/agent-support";
+import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
+import { ProcessCommandService } from "../src/main/processes/process-command-service";
 import { afterEach, expect, it, vi } from "vitest";
 vi.mock("node-pty", () => ({ spawn: vi.fn() }));
 import { mkdtemp, rm } from "node:fs/promises";
@@ -6,8 +12,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import type { PluginContext } from "@anypal/contracts";
-import { processCommandFixture } from "./process-command-fixture";
-import { builtPlugin } from "./built-plugin";
 import { startProcess } from "../src/main/processes/process-adapter";
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -31,9 +35,15 @@ async function fixture(nodeShell = false) {
       retryDelay: 100,
     });
   });
-  const { api } = processCommandFixture(
-    lifetime.signal,
-    "pal.hooks",
+  const runtime = new PluginRuntime(
+    [],
+    () => true,
+    async (owner) => join(workspacePath, owner),
+  );
+  cleanup.push(() => runtime.close());
+  const processes = new ProcessCommandService(
+    runtime,
+    () => lifetime.signal,
     nodeShell
       ? (input, events) =>
           startProcess(
@@ -53,8 +63,16 @@ async function fixture(nodeShell = false) {
           )
       : undefined,
   );
-  const execute = vi.fn((id: string, input: unknown) =>
-    api.command!(context).execute(id, input),
+  processes.register();
+  const execute = vi.fn(
+    (_id: string, _input: unknown, operation: () => Promise<unknown>) =>
+      operation(),
+  );
+  const invoke = runtime.commands.executeBound.bind(runtime.commands);
+  vi.spyOn(runtime.commands, "executeBound").mockImplementation(
+    (owner, id, input, ...args) => {
+      return execute(id, input, () => invoke(owner, id, input, ...args));
+    },
   );
   const context = {
     projectId: "project",
@@ -63,54 +81,82 @@ async function fixture(nodeShell = false) {
     workspacePath,
     signal: lifetime.signal,
   };
-  const plugin = await builtPlugin("hooks");
-  const contributions = await plugin.module.activate({
-    lifetime: new ResourceLifetime(),
-    ...api,
-    command: () => ({ execute }),
-    pluginId: "pal.hooks",
-    signal: lifetime.signal,
-    storagePath: join(workspacePath, "hook-data"),
-    grantedPermissions: new Set(plugin.source.manifest.permissions),
-  } as PluginContext);
-  if (!contributions) throw new Error("Missing hook contributions");
-  const save = contributions.commands!.find(
-    (command) => command.id === "pal.hooks.save",
-  )!;
-  const read = contributions.commands!.find(
-    (command) => command.id === "pal.hooks.read",
-  )!;
-  const beforePrompt = contributions.runHooks![0]!.beforePrompt!;
+  let actor!: PluginContext;
+  runtime.add(builtOwnerSource("hooks"));
+  runtime.add(builtOwnerSource("agent-support"));
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "example.hook-runner",
+      name: "Hook consumer",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.agent-support.intercept"],
+      declarations: {},
+      consumes: { hooks: { ...AGENT_SUPPORT_HOOKS_CONTRACT, autoBind: true } },
+    }),
+    load: async () => ({
+      activate: async (host) => {
+        actor = host;
+        return {};
+      },
+    }),
+  });
+  await runtime.reconcile(
+    new Set(["pal.hooks", "pal.agent-support", "example.hook-runner"]),
+  );
+  expect(
+    runtime
+      .list()
+      .filter((row) => row.state !== "active")
+      .map((row) => ({ id: row.manifest.id, error: row.error })),
+  ).toEqual([]);
+  const support = new AgentSupportClient(
+    { hooks: actor.services!.hooks! },
+    {
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      signal: lifetime.signal,
+    },
+  );
+  const invokeSettings = (id: string, input: unknown) =>
+    runtime.commands.executeBound(
+      "pal.hooks",
+      id,
+      input,
+      context,
+      { id: "pal.hooks.settings", locale: "en", sessionId: context.sessionId },
+      [id],
+    );
   const run = async (
     command: string,
     payload: { content: string },
     timeoutMs = 5000,
   ) => {
-    await save.run(
-      {
-        scope: "global",
-        revision: 0,
-        rules: [
-          {
-            id: "check",
-            name: "Check",
-            event: "beforePrompt",
-            command,
-            enabled: true,
-            timeoutMs,
-          },
-        ],
-      },
-      { context } as never,
-    );
-    const message = await beforePrompt({
-      ...context,
+    await invokeSettings("pal.hooks.save", {
+      scope: "global",
+      revision: 0,
+      rules: [
+        {
+          id: "check",
+          name: "Check",
+          event: "beforePrompt",
+          command,
+          enabled: true,
+          timeoutMs,
+        },
+      ],
+    });
+    const { signal: _signal, ...bound } = context;
+    const decision = await support.beforePrompt({
+      ...bound,
       content: payload.content,
       queued: false,
     });
-    const snapshot = (await read.run({ scope: "global" }, {
-      context,
-    } as never)) as { records: { exitCode: number | null; outcome: string }[] };
+    const message = decision.allowed ? undefined : decision.reason;
+    const snapshot = (await invokeSettings("pal.hooks.read", {
+      scope: "global",
+    })) as { records: { exitCode: number | null; outcome: string }[] };
     return { message, record: snapshot.records[0]! };
   };
   return {

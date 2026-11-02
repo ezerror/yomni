@@ -1,10 +1,22 @@
 {
   "title": "User Interaction",
-
-  "permissions": ["pal.runs.interact", "pal.notifications.show"],
+  "permissions": [
+    "pal.runs.interact",
+    "pal.notifications.show",
+    "pal.agent-support.read"
+  ],
   "provides": {
     "pal.interaction.questions": {
       "contract": "pal.run.questions",
+      "apiVersion": 1
+    },
+    "pal.interaction.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.interaction.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
       "apiVersion": 1
     }
   },
@@ -150,7 +162,8 @@
         "tone": "violet"
       },
       "requiredPermissions": [],
-      "title": "询问用户"
+      "title": "询问用户",
+      "loadingMode": "resident"
     }
   ],
   "locales": {
@@ -168,37 +181,15 @@
     "pal.plugin.slots": 1,
     "pal.plugin.declarations": 2,
     "pal.context.public": 1,
-    "pal.notification.publish": 1
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1
   },
   "declarations": {
     "provides": {
       "access": [
-        {
-          "id": "pal.interaction.question.ask",
-          "title": "Ask user questions",
-          "description": "Present questions and wait for the user's answers or cancellation.",
-          "locales": {
-            "zh-CN": {
-              "title": "向用户提问",
-              "description": "展示问题并等待用户回答或取消。"
-            }
-          },
-          "effect": "execute",
-          "scope": "conversation",
-          "group": {
-            "id": "pal.interaction",
-            "title": "Questions and approvals",
-            "locales": {
-              "zh-CN": {
-                "title": "提问与审批"
-              }
-            }
-          },
-          "target": {
-            "kind": "command",
-            "id": "pal.interaction.question.ask"
-          }
-        },
         {
           "id": "pal.interaction.presentation.read",
           "title": "Read question or approval",
@@ -304,116 +295,252 @@
             "contract": "pal.run.questions",
             "operation": "respond"
           }
+        },
+        {
+          "id": "pal.interaction.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.interaction.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.interaction.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.interaction.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.interaction.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.interaction.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.interaction.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.interaction.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.interaction.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
         }
       ],
       "commands": [
-        {
-          "id": "pal.interaction.question.ask",
-          "title": "询问用户",
-          "visibility": "private",
-          "readOnly": false,
-          "requiredPermissions": ["pal.notifications.show"],
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "questions": {
-                "type": "array",
-                "minItems": 1,
-                "maxItems": 12,
-                "items": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["title"],
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 100
-                    },
-                    "title": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 2000
-                    },
-                    "options": {
-                      "type": "array",
-                      "maxItems": 16,
-                      "items": {
-                        "oneOf": [
-                          {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          },
-                          {
-                            "type": "object",
-                            "additionalProperties": false,
-                            "required": ["title"],
-                            "properties": {
-                              "id": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 100
-                              },
-                              "title": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 200
-                              },
-                              "description": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 1000
-                              }
-                            }
-                          }
-                        ]
-                      }
-                    },
-                    "multiSelect": {
-                      "type": "boolean"
-                    },
-                    "allowOther": {
-                      "type": "boolean"
-                    },
-                    "skippable": {
-                      "type": "boolean"
-                    },
-                    "freeText": {
-                      "type": "boolean"
-                    },
-                    "freeTextMultiline": {
-                      "type": "boolean"
-                    },
-                    "otherPlaceholder": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "freeTextPlaceholder": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "nextLabel": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "layout": {
-                      "enum": ["inline", "stacked"]
-                    },
-                    "chipPosition": {
-                      "enum": ["left", "right"]
-                    }
-                  }
-                }
-              }
-            },
-            "type": "object",
-            "required": ["questions"]
-          }
-        },
         {
           "id": "pal.interaction.presentation.read",
           "title": "presentation.read",
@@ -454,7 +581,7 @@
         {
           "id": "pal.interaction.result",
           "target": {
-            "slot": "pal.app-tools.ui.tool.result",
+            "slot": "pal.agent-tools.ui.tool.result",
             "version": 1
           },
           "content": {
@@ -473,14 +600,6 @@
       ],
       "commands": [
         {
-          "id": "pal.notification.publish",
-          "reason": "提醒用户回答问题，回答后结束等待状态"
-        },
-        {
-          "id": "pal.notification.update",
-          "reason": "提醒用户回答问题，回答后结束等待状态"
-        },
-        {
           "id": "pal.frontend.context",
           "reason": "使用已声明前端的宿主能力"
         }
@@ -497,5 +616,25 @@
         "anyToolAvailable": ["ask_user_question"]
       }
     }
-  ]
+  ],
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationPending": {
+      "contract": "pal.notifications.pending",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "optionalPermissions": ["pal.agent-support.read"],
+  "contributions": ["services"]
 }

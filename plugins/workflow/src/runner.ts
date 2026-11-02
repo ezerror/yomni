@@ -5,7 +5,6 @@ import type {
   PluginSchedulingApi,
   ProcessReadResult,
   ProcessSnapshot,
-  ScheduledRunTarget,
 } from "@anypal/contracts";
 import {
   buildNodePrompt,
@@ -16,6 +15,7 @@ import {
 } from "./graph";
 import type { FlowRecord, NodeState } from "./store";
 import { WorkflowStore } from "./store";
+import { workflowScheduling, type WorkflowScheduling } from "./scheduling";
 import {
   resolveWorkflowNodeSelection,
   type WorkflowModelOption,
@@ -66,6 +66,7 @@ export class WorkflowRunner {
   constructor(
     private readonly host: DomainPluginContext,
     private readonly store: WorkflowStore,
+    private readonly scheduling: WorkflowScheduling = workflowScheduling(host),
   ) {}
 
   isActive(id: string): boolean {
@@ -103,13 +104,13 @@ export class WorkflowRunner {
   async stop(flowId: string): Promise<void> {
     this.controllers.get(flowId)?.abort(new Error("Workflow stopped"));
     const flow = this.store.flow(flowId);
-    if (!flow || !this.host.scheduling) return;
+    if (!flow || !this.scheduling) return;
     await Promise.allSettled(
       Object.values(flow.nodes)
         .filter(
           (node) => node.status === "running" && node.target && node.runId,
         )
-        .map((node) => this.host.scheduling!.stop!(node.target!, node.runId!)),
+        .map((node) => this.scheduling!.stop!(node.target!, node.runId!)),
     );
   }
 
@@ -120,7 +121,7 @@ export class WorkflowRunner {
     continuePrompt = "",
   ): Promise<WorkflowOutcome> {
     const flow = this.store.flow(flowId);
-    const runs = this.host.scheduling;
+    const runs = this.scheduling;
     if (!flow || !runs?.prepare || !runs.start || !runs.snapshot)
       throw new Error("工作流运行服务暂不可用，请检查插件权限。");
     if (flow.status === "completed") return this.outcome(flow);
@@ -253,7 +254,7 @@ export class WorkflowRunner {
     flow: FlowRecord,
     node: WorkflowNode,
     outputs: ReadonlyMap<string, string>,
-    runs: PluginSchedulingApi,
+    runs: WorkflowScheduling,
     signal: AbortSignal,
     models: () => Promise<readonly WorkflowModelOption[]>,
     resumePrompt?: string,
@@ -307,7 +308,7 @@ export class WorkflowRunner {
       ? `${basePrompt}\n\n## 用户续跑说明\n\n${guidance}`
       : basePrompt;
     const taskPrompt = `${prompt}\n\nAfter completing the task, summarize the outcome and verification in a concise <handoff> document for successor nodes.`;
-    let target: ScheduledRunTarget;
+    let target: import("@anypal/contracts/run-execution").RunExecutionTarget;
     let started: { runId: string };
     if (resumePrompt !== undefined && state.target && state.runId) {
       const previous = await runs.snapshot!(state.target, state.runId);
@@ -335,7 +336,7 @@ export class WorkflowRunner {
     }
     if (resumePrompt !== undefined && state.target && state.runId) {
       target = state.target;
-      started = await runs.start(
+      started = await runs.start!(
         target,
         taskPrompt,
         signal,
@@ -348,7 +349,14 @@ export class WorkflowRunner {
         await models(),
       );
       target = await runs.prepare!(
-        { projectId: flow.projectId, sessionId: "", selection },
+        {
+          ...(flow.projectId ? { projectId: flow.projectId } : {}),
+          ...(flow.workspaceResource
+            ? { workspaceResource: flow.workspaceResource }
+            : {}),
+          sessionId: "",
+          selection,
+        },
         node.label,
         true,
         {
@@ -363,7 +371,7 @@ export class WorkflowRunner {
           },
         },
       );
-      started = await runs.start(
+      started = await runs.start!(
         target,
         taskPrompt,
         signal,
@@ -417,7 +425,7 @@ export class WorkflowRunner {
     state: NodeState,
     signal: AbortSignal,
   ): Promise<void> {
-    if (!node.script || !this.host.command || !this.host.runBackground)
+    if (!node.script || !this.host.command || !this.host.tasks)
       throw new Error("脚本运行服务暂不可用，请检查插件权限。");
     const workspacePath = flow.workspacePath;
     if (!workspacePath)
@@ -439,15 +447,13 @@ export class WorkflowRunner {
       signal,
       label: `运行脚本：${node.label}`,
     };
-    const result = await new Promise<{
-      stdout: string;
-      stderr: string;
-      exitCode: number | null;
-      reason?: string;
-    }>((resolve, reject) => {
-      this.host.runBackground!(context, async (backgroundSignal) => {
-        try {
-          const command = this.host.command!(context);
+    const result = await this.host.tasks
+      .start({
+        context,
+        title: `Run script: ${node.label}`,
+        signal,
+        run: async ({ signal: backgroundSignal, invocation }) => {
+          const command = this.host.command!(invocation);
           const started = (await command.execute("pal.process.start", {
             mode: "pipe",
             executable: script.executable,
@@ -488,13 +494,12 @@ export class WorkflowRunner {
               if (stdout.length + stderr.length > 200_000)
                 throw new Error("脚本输出超过 20 万字符上限。");
               if (read.status === "exited" && !read.hasMore) {
-                resolve({
+                return {
                   stdout,
                   stderr,
                   exitCode: read.exit?.code ?? null,
                   reason: read.exit?.reason,
-                });
-                return;
+                };
               }
             }
           } finally {
@@ -504,11 +509,9 @@ export class WorkflowRunner {
               .execute("pal.process.release", { processId: started.processId })
               .catch(() => {});
           }
-        } catch (error) {
-          reject(error);
-        }
-      });
-    });
+        },
+      })
+      .result();
     const handoff = [
       `程序：${script.executable} ${script.args.join(" ")}`,
       `退出码：${result.exitCode ?? "无"}${result.reason ? `（${result.reason}）` : ""}`,

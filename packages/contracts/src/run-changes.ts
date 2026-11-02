@@ -21,9 +21,9 @@ export type RunChangesCommands = {
   execute(id: string, input: unknown): Promise<unknown>;
 };
 export interface RunChangesContext {
-  /** Host-bound command access for this capture phase. */
+  /** Invocation-bound command access for this capture phase. */
   readonly command?: RunChangesCommands;
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly sessionId: string;
   readonly runId: string;
   readonly workspacePath?: string;

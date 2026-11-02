@@ -6,15 +6,12 @@ vi.mock("electron", () => ({
   session: {},
 }));
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
-import {
-  actionSchema,
-  assertUiRequestTransport,
-} from "../src/main/plugin-surfaces/policy";
+import { actionSchema } from "../src/main/plugin-surfaces/policy";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 import type { PluginUiRequest } from "../../../packages/contracts/src/plugin-ui";
 
-test("surface commands transport large escaped documents with explicit budgets while defaults stay bounded", async () => {
+test("surface commands transport large documents without default quotas and honor explicit plugin limits", async () => {
   const context = {
     projectId: "project",
     sessionId: "",
@@ -106,7 +103,6 @@ test("surface commands transport large escaped documents with explicit budgets w
     },
     requestUi: async (request: PluginUiRequest) => {
       // These are the same outer envelope/action gates used by requestUi IPC.
-      assertUiRequestTransport(request);
       if (request.action) actionSchema.parse(request.action);
       return registry.request(request, context);
     },
@@ -124,9 +120,15 @@ test("surface commands transport large escaped documents with explicit budgets w
       { content: "x".repeat(2_000_001) },
       0,
     ),
-  ).rejects.toThrow("declared limit");
+  ).resolves.toEqual({ content: "x".repeat(2_000_001) });
   response = "x".repeat(5_000_001);
-  await expect(service.invoke(sender as any, undefined, 0)).rejects.toThrow(
-    "large",
-  );
+  await expect(
+    service.invoke(sender as any, undefined, 0),
+  ).resolves.toMatchObject({ view: { data: { content: response } } });
+});
+
+test("accepts large actions through the ordinary schema", () => {
+  expect(
+    actionSchema.parse({ id: "save", value: "x".repeat(4001) }).value,
+  ).toHaveLength(4001);
 });

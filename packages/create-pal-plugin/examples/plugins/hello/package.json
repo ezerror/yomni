@@ -15,5 +15,8 @@
     "dist",
     "ui",
     "index.cjs"
-  ]
+  ],
+  "dependencies": {
+    "@anypal/plugin-sdk": "0.1.0"
+  }
 }

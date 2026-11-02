@@ -1,9 +1,8 @@
 import { it, expect, vi } from "vitest";
 
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/agent-host";
-import type { Conversation, SessionId } from "@anypal/contracts";
-import { ConversationService } from "../src/main/services/conversation-service";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { conversationOwner } from "./fixtures/conversation-owner";
 
 it("keeps observation-only services available while deletion schedules declared cleanup owners", async () => {
   const runtime = new PluginRuntime(
@@ -120,53 +119,56 @@ it("retains disabled plugin cleanup, delivers the host-bound choice, and retries
   await runtime.close();
 });
 
-it("persists deletion and cleanup choice atomically and acknowledges each plugin independently", async () => {
-  let stored: Conversation = {
-    id: "s" as SessionId,
+it("persists deletion and cleanup choice durably and acknowledges each plugin independently", async () => {
+  let fail = false;
+  const owner = await conversationOwner({
+    faults: {
+      recordRemove: async (_input, perform) => {
+        if (fail) throw new Error("disk");
+        return perform();
+      },
+      cleanupAcknowledge: async (_input, perform) => {
+        if (fail) throw new Error("disk");
+        return perform();
+      },
+    },
+  });
+  const service = owner.conversations;
+  const stored = await owner.records.create({
     projectId: "p",
     title: "source",
-    messages: [],
-    createdAt: "now",
-    updatedAt: "now",
-  };
-  let fail = false;
-  const repository = {
-    list: async () => [stored],
-    get: async () => stored,
-    save: async (value: Conversation) => {
-      if (fail) throw new Error("disk");
-      stored = value;
-    },
-  };
-  const service = new ConversationService(repository);
+  });
+  const id = stored.id as import("@anypal/contracts").SessionId;
   fail = true;
   await expect(
-    service.delete(stored.id, { owners: ["a", "b"], forgetDerivedData: true }),
+    service.delete(id, { owners: ["a", "b"], forgetDerivedData: true }),
   ).rejects.toThrow("disk");
-  expect(stored.deletedAt).toBeUndefined();
-  expect(stored.pendingPluginCleanup).toBeUndefined();
+  expect(
+    (await owner.records.get({ id, includeDeleted: true }))?.deletedAt,
+  ).toBeUndefined();
+  expect(await service.pendingPluginCleanups()).toEqual([]);
   fail = false;
-  await service.delete(stored.id, {
+  await service.delete(id, {
     owners: ["a", "b"],
     forgetDerivedData: true,
   });
-  const reopened = new ConversationService(repository);
+  const reopened = (await owner.reopen()).conversations;
   expect(await reopened.pendingPluginCleanups()).toEqual([
     {
-      sessionId: "s",
+      sessionId: id,
       projectId: "p",
       owners: ["a", "b"],
       forgetDerivedData: true,
     },
   ]);
   fail = true;
-  await expect(
-    reopened.acknowledgePluginCleanup(stored.id, "a"),
-  ).rejects.toThrow("disk");
+  await expect(reopened.acknowledgePluginCleanup(id, "a")).rejects.toThrow(
+    "disk",
+  );
   fail = false;
-  await reopened.acknowledgePluginCleanup(stored.id, "a");
+  await reopened.acknowledgePluginCleanup(id, "a");
   expect((await reopened.pendingPluginCleanups())[0]?.owners).toEqual(["b"]);
-  await reopened.acknowledgePluginCleanup(stored.id, "b");
+  await reopened.acknowledgePluginCleanup(id, "b");
   expect(await reopened.pendingPluginCleanups()).toEqual([]);
-  expect(await reopened.get(stored.id)).toBeNull();
+  expect(await reopened.get(id)).toBeNull();
 });

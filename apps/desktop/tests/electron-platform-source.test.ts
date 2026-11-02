@@ -8,6 +8,7 @@ import {
   PLATFORM_SHELL_CONTRACT,
   electronPlatformSource,
 } from "../src/main/platform/electron-platform-source";
+import { IMAGE_CODEC_CONTRACT } from "@anypal/contracts/image-codec";
 
 function consumerManifest(options: Partial<PluginManifest> = {}) {
   return parsePluginManifest({
@@ -92,6 +93,68 @@ async function fixture() {
   expect(runtime.list().every((entry) => entry.state === "active")).toBe(true);
   return { runtime, context, platform, shellOpen, editorOpen, list, open };
 }
+
+it("decodes supplied bytes through a clone service and requires the existing read grant", async () => {
+  const runtime = new PluginRuntime(
+    [],
+    () => true,
+    async () => "storage",
+  );
+  const inspect = vi.fn((bytes: Uint8Array) => {
+    bytes[0] = 99;
+    return { empty: false, width: 2, height: 3 };
+  });
+  runtime.add(
+    electronPlatformSource({
+      shell: { openPath: async () => "" },
+      openers: { list: async () => [], open: async () => false },
+      images: { inspect },
+    }),
+  );
+  let context!: PluginContext;
+  runtime.add({
+    manifest: consumerManifest({
+      consumes: { images: { ...IMAGE_CODEC_CONTRACT, autoBind: true } },
+    }),
+    load: async () => ({
+      activate: async (host) => {
+        context = host;
+      },
+    }),
+  });
+  const denied = vi.fn();
+  runtime.add({
+    manifest: consumerManifest({
+      id: "example.denied",
+      permissions: [],
+      consumes: { images: { ...IMAGE_CODEC_CONTRACT, autoBind: true } },
+    }),
+    load: async () => ({ activate: denied }),
+  });
+  try {
+    await runtime.reconcile(
+      new Set([
+        ELECTRON_PLATFORM_OWNER,
+        "example.platform-consumer",
+        "example.denied",
+      ]),
+    );
+    const bytes = new Uint8Array([1, 2, 3]);
+    expect(await context.services!.images!.call("inspect", { bytes })).toEqual({
+      empty: false,
+      width: 2,
+      height: 3,
+    });
+    expect(bytes[0]).toBe(1);
+    expect(denied).not.toHaveBeenCalled();
+    await expect(
+      context.services!.images!.call("inspect", { path: "/not-a-byte-port" }),
+    ).rejects.toThrow();
+    expect(inspect).toHaveBeenCalledOnce();
+  } finally {
+    await runtime.close();
+  }
+});
 
 it("opens caller-selected paths and lists registered applications through ordinary service handles", async () => {
   const f = await fixture();
@@ -230,11 +293,41 @@ it("declares every operation with English copy and Chinese access metadata", () 
   ]);
   const access = platform.manifest.declarations!.provides!.access!;
   expect(access.map((entry) => entry.target)).toEqual([
+    {
+      kind: "service-method",
+      contract: "pal.platform.window-delivery",
+      operation: "deliver",
+    },
+    {
+      kind: "service-method",
+      contract: "pal.platform.application",
+      operation: "info",
+    },
+    {
+      kind: "service-method",
+      contract: "pal.platform.application",
+      operation: "quit",
+    },
+    {
+      kind: "service-method",
+      contract: "pal.platform.image-codec",
+      operation: "inspect",
+    },
+    {
+      kind: "service-method",
+      contract: "pal.platform.image-codec",
+      operation: "transform",
+    },
     ...["status", "encrypt", "decrypt"].map((operation) => ({
       kind: "service-method",
       contract: SECURE_STORAGE_CONTRACT.contract,
       operation,
     })),
+    {
+      kind: "service-method",
+      contract: "pal.platform.shell",
+      operation: "openExternal",
+    },
     {
       kind: "service-method",
       contract: "pal.platform.shell",

@@ -57,6 +57,9 @@ export interface PluginDependencyPlan {
     Record<string, Readonly<Record<string, string>>>
   >;
   readonly edges: readonly PluginDependencyEdge[];
+  readonly optionalPermissionProviders: Readonly<
+    Record<string, Readonly<Record<string, string>>>
+  >;
   /** Deterministic provider-first order. Blocked plugins are never included. */
   readonly order: readonly string[];
   readonly issues: readonly PluginDependencyIssue[];
@@ -90,6 +93,10 @@ export function resolvePluginDependencyPlan(
     Record<string, ServiceBinding>
   > = Object.create(null);
   const permissionProviders: Record<
+    string,
+    Record<string, string>
+  > = Object.create(null);
+  const optionalPermissionProviders: Record<
     string,
     Record<string, string>
   > = Object.create(null);
@@ -154,6 +161,8 @@ export function resolvePluginDependencyPlan(
       structuredClone(selectedBindings[id] ?? {}),
     ));
     const permissions = (permissionProviders[id] = Object.create(null));
+    const optionalPermissions = (optionalPermissionProviders[id] =
+      Object.create(null));
     for (const dependency of [...(manifest.dependencies ?? [])].sort((a, b) =>
       compare(a.id, b.id),
     )) {
@@ -184,6 +193,7 @@ export function resolvePluginDependencyPlan(
         ),
       );
       if (owners.length !== 1) {
+        if (manifest.optionalPermissions?.includes(permission)) continue;
         issue(
           id,
           owners.length
@@ -196,6 +206,10 @@ export function resolvePluginDependencyPlan(
         continue;
       }
       const owner = owners[0]!.id;
+      if (manifest.optionalPermissions?.includes(permission)) {
+        optionalPermissions[permission] = owner;
+        continue;
+      }
       permissions[permission] = owner;
       if (owner !== id)
         requireProvider({
@@ -356,6 +370,7 @@ export function resolvePluginDependencyPlan(
     wanted,
     bindings,
     permissionProviders,
+    optionalPermissionProviders,
     edges,
     order: postorder.filter((id) => !blocked.has(id)),
     issues,

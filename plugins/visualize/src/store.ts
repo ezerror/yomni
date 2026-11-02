@@ -20,7 +20,7 @@ import {
 } from "./reference";
 
 export interface VisualizationScope {
-  projectId: string;
+  projectId?: string;
   sessionId: string;
   workspacePath?: string;
   artifactPath?: string;
@@ -70,8 +70,7 @@ export class VisualizationStore {
     ) => Promise<readonly string[]>,
   ) {}
   private directory(scope: VisualizationScope) {
-    if (!scope.projectId || !scope.sessionId)
-      throw new Error("Conversation required");
+    if (!scope.sessionId) throw new Error("Conversation required");
     if (
       !scope.artifactPath ||
       !scope.sourceRoot ||
@@ -81,12 +80,11 @@ export class VisualizationStore {
       ) ||
       basename(scope.artifactPath) !== directoryId(scope.sessionId)
     )
-      throw new Error("Host-issued artifact directory required");
+      throw new Error("Visualization source directory required");
     return join(scope.artifactPath, "snapshots");
   }
   private owned(scope: VisualizationScope, path: string) {
-    if (!scope.projectId || !scope.sessionId)
-      throw new Error("Conversation required");
+    if (!scope.sessionId) throw new Error("Conversation required");
     const directory = dirname(resolve(path));
     const dated =
       /^\d{4}[\\/]\d{2}[\\/]\d{2}[\\/]([^\\/]+)[\\/]snapshots$/.exec(

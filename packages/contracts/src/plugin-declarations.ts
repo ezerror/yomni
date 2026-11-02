@@ -24,7 +24,11 @@ export interface PluginAccessLabel {
 }
 
 export type PluginAccessEffect =
-  "read" | "write" | "observe" | "external" | "execute";
+  | "read"
+  | "write"
+  | "observe"
+  | "external"
+  | "execute";
 
 /** Describes an operation offered by any provider, including built-in providers. */
 export interface PluginAccessDefinition {
@@ -148,44 +152,50 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
                 "commit",
               ],
       },
-      path: { type: "string", minLength: 1, maxLength: 4096 },
+      path: { type: "string", minLength: 1 },
       offset: { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
-      length: { type: "integer", minimum: 1, maximum: 1048576 },
-      target: { type: "string", minLength: 1, maxLength: 4096 },
-      content: { type: "string", maxLength: 10485760 },
+      length: { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
+      target: { type: "string", minLength: 1 },
+      content: { type: "string" },
       encoding: { type: "string", enum: ["utf8", "base64"] },
-      maxBytes: { type: "integer", minimum: 1, maximum: 2097152 },
-      maxEntries: { type: "integer", minimum: 1, maximum: 50000 },
-      expectedIdentity: { type: "string", maxLength: 2048 },
+      maxBytes: {
+        type: "integer",
+        minimum: 1,
+        maximum: Number.MAX_SAFE_INTEGER,
+      },
+      maxEntries: {
+        type: "integer",
+        minimum: 1,
+        maximum: Number.MAX_SAFE_INTEGER,
+      },
+      expectedIdentity: { type: "string" },
       changes: {
         type: "array",
         minItems: 1,
-        maxItems: 16,
         items: {
           type: "object",
           additionalProperties: false,
           required: ["path", "expectedVersion", "content"],
           properties: {
-            path: { type: "string", minLength: 1, maxLength: 4096 },
-            expectedVersion: { type: ["string", "null"], maxLength: 4096 },
-            content: { type: "string", maxLength: 2796204 },
+            path: { type: "string", minLength: 1 },
+            expectedVersion: { type: ["string", "null"] },
+            content: { type: "string" },
           },
         },
       },
       observed: {
         type: "array",
-        maxItems: 16,
         items: {
           type: "object",
           additionalProperties: false,
           required: ["path", "expectedVersion"],
           properties: {
-            path: { type: "string", minLength: 1, maxLength: 4096 },
-            expectedVersion: { type: ["string", "null"], maxLength: 4096 },
+            path: { type: "string", minLength: 1 },
+            expectedVersion: { type: ["string", "null"] },
           },
         },
       },
-      cursor: { type: "string", maxLength: 100 },
+      cursor: { type: "string" },
       expectedVersion: {},
     },
     required: ["path"],
@@ -213,7 +223,7 @@ export const CLIPBOARD_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] 
         type: "object",
         additionalProperties: false,
         required: ["text"],
-        properties: { text: { type: "string", maxLength: 2097152 } },
+        properties: { text: { type: "string" } },
       },
     },
   ];

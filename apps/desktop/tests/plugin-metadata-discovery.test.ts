@@ -236,15 +236,20 @@ describe("metadata-only plugin discovery", () => {
     expect(globals[marker]).toBeUndefined();
   });
 
-  it("still bounds and validates formal metadata during discovery", async () => {
+  it("reads complete large metadata and still validates JSON and resource paths", async () => {
     const directory = await fixture(false);
     await writeFile(
       join(directory, "pal-manifest.json"),
-      " ".repeat(2 * 1024 * 1024 + 1),
+      " ".repeat(2 * 1024 * 1024 + 1) +
+        JSON.stringify({ title: "Large declaration", permissions: [] }),
     );
     await expect(
       localPluginSource(directory, { discovery: "metadata" }),
-    ).rejects.toThrow("size limit");
+    ).resolves.toBeDefined();
+    await writeFile(join(directory, "pal-manifest.json"), "{ invalid json");
+    await expect(
+      localPluginSource(directory, { discovery: "metadata" }),
+    ).rejects.toThrow();
     const outside = await temporary();
     await writeFile(
       join(outside, "pal-manifest.json"),

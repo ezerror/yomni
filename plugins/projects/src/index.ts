@@ -1,3 +1,5 @@
+import { ProjectRemovalService } from "./project-removal";
+import { ConfigurationLifecycleClient } from "@anypal/plugin-sdk/configuration-lifecycle";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -30,6 +32,34 @@ export const activate: PluginModule["activate"] = async (host) => {
     new JsonProjectRepository(join(host.storagePath, "projects.json")),
     new WorkspaceResourceClient(resources),
   );
+  const removals = new ProjectRemovalService(projects, {
+    forgetProject: async (projectId) => {
+      let handle = host.services?.configurationLifecycle;
+      if (!handle) {
+        for (const entry of host.catalog?.list() ?? []) {
+          if (!entry.enabled || (!entry.available && !entry.demandable))
+            continue;
+          const offer = Object.entries(entry.manifest.provides ?? {}).find(
+            ([, value]) =>
+              value.contract === "pal.platform.configuration-lifecycle" &&
+              value.apiVersion === 1,
+          );
+          if (offer) {
+            handle = await host.selectService?.("configurationLifecycle", {
+              provider: entry.manifest.id,
+              service: offer[0],
+            });
+            break;
+          }
+        }
+      }
+      if (!handle)
+        throw new Error(
+          "Enable configuration cleanup to finish removing saved project settings",
+        );
+      await new ConfigurationLifecycleClient(handle).forget({ projectId });
+    },
+  });
   const calls = new Set<Promise<unknown>>();
   let closed = false;
   let closing: Promise<void> | undefined;
@@ -77,6 +107,11 @@ export const activate: PluginModule["activate"] = async (host) => {
     ...projects.versionedSnapshot(),
     pendingCleanupIds: projects.pendingPluginCleanupIds(),
   });
+  const stopReplay = projects.onChanged(() => {
+    void removals.replayPending();
+  });
+  host.lifetime.defer(stopReplay);
+  void removals.replayPending();
   return {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
@@ -161,7 +196,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           // Cross-domain cancellation and cleanup belongs to an upper workflow.
           // This service only commits the catalog's own record/journal changes.
           remove: method(WRITE, async (input, context) =>
-            projects.removeForPluginCleanup(projectId(input, context)),
+            removals.remove(projectId(input, context)),
           ),
           removeForCleanup: method(WRITE, async (input, context) =>
             projects.removeForPluginCleanup(projectId(input, context)),

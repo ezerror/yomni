@@ -1,64 +1,18 @@
-import { readPluginManifest } from "./fixtures/plugin-package";
 import { it, expect, vi } from "vitest";
-import { mkdtemp, rm, readFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import {
-  AgentPluginRuntime,
-  ToolRegistry,
-  ToolExecutor,
-} from "../../../packages/agent-host/src/index";
-import { parsePluginManifest } from "../../../packages/plugin-host/src/manifest";
-import { backendCommandClient } from "../src/main/plugins/commands/backend-command-client";
-import { createRequire } from "node:module";
-import type { PluginModule } from "@anypal/contracts";
+import { readPluginManifest } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
+import {
+  agentToolsRuntime,
+  packagedOwnerSource,
+} from "../../../tools/test-fixtures/agent-tools-runtime";
 const interactionRoot = pluginPath("interaction");
 const interactionManifest = readPluginManifest(interactionRoot);
 
 async function fixture() {
-  const manifest = interactionManifest;
-  // Each runtime owns a fresh plugin module, including its registered callbacks.
-  const require = createRequire(import.meta.url);
-  const entry = require.resolve(join(interactionRoot, manifest.main));
-  delete require.cache[entry];
-  const { activate: interaction } = require(entry) as PluginModule;
-  const root = await mkdtemp(join(tmpdir(), "pal-validation-"));
-  const tools = new ToolRegistry();
-  const account = new AbortController();
-  const runtime = new AgentPluginRuntime(
-    tools,
-    () => true,
-    async () => root,
-  );
-  runtime.add({
-    manifest: parsePluginManifest(manifest),
-    load: async () => ({
-      activate: (host) =>
-        interaction({
-          ...host,
-          command: backendCommandClient({
-            owner: manifest.id,
-            activation: host.signal,
-            registry: runtime.commands,
-            current: () => tools.currentContext(),
-            scope: (projectId) => runtime.lifetime(manifest.id).signal,
-            account: () => account.signal,
-            bindOperation() {},
-          }),
-        }),
-    }),
+  return agentToolsRuntime({
+    sources: [packagedOwnerSource(interactionRoot)],
+    toolsSource: packagedOwnerSource(pluginPath("agent-tools")),
   });
-  await runtime.reconcile(new Set([manifest.id]));
-  return {
-    runtime,
-    tools,
-    async close() {
-      await runtime.close();
-      account.abort();
-      await rm(root, { recursive: true, force: true });
-    },
-  };
 }
 const context = {
   projectId: "p",
@@ -66,11 +20,11 @@ const context = {
   runId: "r",
   signal: new AbortController().signal,
 };
-it("real backend command binding keeps a question pending and accepts only its bound response", async () => {
+it("public tool execution keeps a question pending and accepts only its bound presentation response", async () => {
   const f = await fixture();
+  const executor = await f.client.openExecutor(context);
   try {
     expect(f.runtime.available(interactionManifest.id)).toBe(true);
-    const executor = new ToolExecutor(f.tools, async () => true, new Set());
     const input = {
       questions: [{ id: "q", title: "Choose", options: ["A", "B"] }],
     };
@@ -79,7 +33,10 @@ it("real backend command binding keeps a question pending and accepts only its b
       context,
     );
     let returned: string | undefined;
-    void result.then((value) => (returned = value));
+    void result.then(
+      (value) => (returned = value),
+      () => {},
+    );
     await vi.waitFor(() => {
       if (returned) throw new Error("Unexpected tool completion: " + returned);
       expect(executor.activeCall("s", "question")).toBeTruthy();
@@ -95,15 +52,18 @@ it("real backend command binding keeps a question pending and accepts only its b
       "pal.interaction.presentation.read",
       "pal.interaction.presentation.respond",
     ] as const;
-    const snapshot: any = await f.runtime.commands.executeBound(
-      interactionManifest.id,
-      allowed[0],
-      {},
-      context,
-      request,
-      allowed,
-    );
-    expect(snapshot.question.questions[0].title).toBe("Choose");
+    let snapshot: any;
+    await vi.waitFor(async () => {
+      snapshot = await f.runtime.commands.executeBound(
+        interactionManifest.id,
+        allowed[0],
+        {},
+        context,
+        request,
+        allowed,
+      );
+      expect(snapshot.question.questions[0].title).toBe("Choose");
+    });
     const payload = {
       action: "answer",
       value: JSON.stringify({
@@ -135,6 +95,7 @@ it("real backend command binding keeps a question pending and accepts only its b
       answers: ["A"],
     });
   } finally {
+    await executor.close();
     await f.close();
   }
 });
@@ -142,8 +103,8 @@ it("real backend command binding keeps a question pending and accepts only its b
 it("isolates concurrent call identities and cancels only the originating wait", async () => {
   const f = await fixture();
   const source = new AbortController();
+  const executor = await f.client.openExecutor(context);
   try {
-    const executor = new ToolExecutor(f.tools, async () => true, new Set());
     const input = {
       questions: [{ id: "q", title: "Choose", options: ["A", "B"] }],
     };
@@ -151,10 +112,14 @@ it("isolates concurrent call identities and cancels only the originating wait", 
       { id: "first", name: "ask_user_question", input },
       { ...context, signal: source.signal, toolCallId: "untrusted" },
     );
+    const firstCancelled = expect(first).rejects.toThrow(
+      /Source closed|cancelled/,
+    );
     const second = executor.execute(
       { id: "second", name: "ask_user_question", input },
       context,
     );
+    void second.catch(() => {});
     const allowed = [
       "pal.interaction.presentation.read",
       "pal.interaction.presentation.respond",
@@ -180,7 +145,7 @@ it("isolates concurrent call identities and cancels only the originating wait", 
       }
     });
     source.abort(new Error("Source closed"));
-    expect(await first).toMatch(/Source closed|cancelled/);
+    await firstCancelled;
     await expect(
       f.runtime.commands.executeBound(
         interactionManifest.id,
@@ -218,10 +183,13 @@ it("isolates concurrent call identities and cancels only the originating wait", 
       answered: true,
       answers: ["B"],
     });
-    expect(f.tools.currentContext()).toBeUndefined();
+    expect(
+      f.runtime.currentServiceCall(interactionManifest.id),
+    ).toBeUndefined();
     expect(context).not.toHaveProperty("toolCallId");
   } finally {
     source.abort();
+    await executor.close();
     await f.close();
   }
 });

@@ -6,6 +6,7 @@ vi.mock("electron", () => ({
   session: {},
 }));
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
+import { materialServiceHandles } from "./fixtures/material-service-handles";
 
 function fixture() {
   const service = Object.create(SurfaceService.prototype);
@@ -33,6 +34,7 @@ function fixture() {
     uploadMaterials: vi.fn(async () => [{ id: "file", name: "source.txt" }]),
     remove: vi.fn(async () => {}),
   };
+  Object.assign(plugins, materialServiceHandles(attachments));
   const requestUi = vi.fn(async (_input: unknown) => ({
     title: "Canvas",
     conversationView: { workspaceKey: "canvas", hasContent: false },

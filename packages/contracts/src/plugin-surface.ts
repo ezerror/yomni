@@ -44,7 +44,7 @@ export type ComposerWorkbenchCall =
       attachmentId: string;
     };
 export interface NativeComposerDraftBinding extends NativeComposerDraftInput {
-  projectId: string;
+  projectId?: string;
   workbenchId: string;
   surfaceId: string;
   reference: import("./composer").ComposerContextReference;
@@ -67,7 +67,7 @@ export interface NativeConversationInput {
 }
 export interface NativeConversationRequest extends NativeConversationInput {
   requestId: string;
-  projectId: string;
+  projectId?: string;
   workbenchId: string;
 }
 /** Current native transcript projection. Read-only; never an execution input. */
@@ -201,7 +201,6 @@ export interface PluginFrontendApi extends PublicCapabilitiesApi {
   onChanged(listener: () => void): () => void;
   /** Fires only when the host commits a new theme; registration returns a disposer. */
   onThemeChanged(listener: (theme: PluginSurfaceTheme) => void): () => void;
-  setTheme(mode: "system" | "light" | "dark"): Promise<void>;
   snapshot(): Promise<PluginSurfaceSnapshot>;
   action(id: string, value?: string): Promise<PluginSurfaceSnapshot>;
 }
@@ -282,13 +281,13 @@ export interface PluginSurfaceApi {
   /** Deliver files dropped on the host's empty workbench to its declared material action. */
   importMaterials(request: {
     id: string;
-    projectId: string;
+    projectId?: string;
     locale: string;
     files: readonly { name: string; bytes: Uint8Array }[];
   }): Promise<void>;
   onFocusConversationMessage(
     listener: (value: {
-      projectId: string;
+      projectId?: string;
       sessionId: string;
       messageId: string;
       mode?: "open" | "select";

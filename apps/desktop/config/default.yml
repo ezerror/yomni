@@ -8,21 +8,36 @@ profiles:
       host:
         agent:
           { provider: pal.default-agent, service: pal.default-agent.runtime }
-    # A small first-run toolkit; explicit user and project choices take precedence.
-    tools:
-      filesystem_read: { loadingMode: resident }
-      filesystem_create: { loadingMode: resident }
-      filesystem_replace_edit: { loadingMode: resident }
-      glob_files: { loadingMode: resident }
-      grep_search: { loadingMode: resident }
-      terminal_execute: { loadingMode: resident }
-      terminal_session: { loadingMode: resident }
-      ask_user_question: { loadingMode: resident }
-      todo_manage: { loadingMode: resident }
-      web_search: { loadingMode: resident }
-      web_fetch: { loadingMode: resident }
     plugins:
+      pal.user-accounts: { enabled: true }
+      pal.app-shell: { enabled: true }
       pal.workspace-resources: { enabled: true }
+      pal.app-workspaces: { enabled: true }
+      pal.conversations: { enabled: true }
+      pal.run-state: { enabled: true }
+      pal.conversation-workflow: { enabled: true }
+      pal.app-conversations: { enabled: true }
+      pal.content: { enabled: true }
+      pal.history-search: { enabled: true }
+      pal.agent-support: { enabled: true }
+      pal.agent-tools: { enabled: true }
+      pal.network-proxy: { enabled: true }
+      pal.link-preview: { enabled: true }
+      pal.storage-usage: { enabled: true }
+      pal.ssh: { enabled: true }
+      pal.composer: { enabled: true }
+      pal.skills: { enabled: true }
+      pal.extensions: { enabled: true }
+      pal.runs: { enabled: true }
+      pal.executors: { enabled: true }
+      pal.updates: { enabled: true }
+      pal.models: { enabled: true }
+      pal.model-api: { enabled: true }
+      pal.model-accounts: { enabled: true }
+      pal.model-cli: { enabled: true }
+      pal.connectors: { enabled: true }
+      pal.background-models: { enabled: true }
+      pal.local-embeddings: { enabled: true }
       pal.app-projects: { enabled: true }
       pal.agents: { enabled: true }
       pal.app-assistants: { enabled: true }

@@ -1,7 +1,13 @@
+import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
 import { access, realpath, stat } from "@anypal/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "@anypal/plugin-sdk/workspace-path";
+import {
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+} from "@anypal/plugin-sdk/workspace-path";
 
 export type AgentEnvironment = "windows-native" | "wsl";
 
@@ -91,7 +97,8 @@ export function spawnCommand(
   cwd: string,
   interactive = false,
 ): { executable: string; args: string[]; cwd?: string } {
-  if (isRemotePath(cwd)) return { executable: "/bin/sh", args: ["-lc", command], cwd };
+  if (isRemotePath(cwd))
+    return { executable: "/bin/sh", args: ["-lc", command], cwd };
   if (process.platform === "win32" && isWslShell(shell)) {
     const distribution = shell.slice(4).trim();
     return {
@@ -118,12 +125,21 @@ export async function workingDirectory(
   rootPath: string,
   input = ".",
 ): Promise<string> {
+  if (isRemotePath(rootPath)) {
+    const transport = remoteTransport();
+    if (!transport.directory)
+      throw new Error(
+        "Update the SSH workspace provider before opening a remote terminal",
+      );
+    return transport.directory(rootPath, input);
+  }
   const root = await realpath(rootPath);
   const target = await realpath(resolve(root, input));
   const delta = relative(root, target);
   if (
     delta === ".." ||
-    (delta.startsWith("../") || delta.startsWith("..\\")) ||
+    delta.startsWith("../") ||
+    delta.startsWith("..\\") ||
     isAbsolute(delta)
   )
     throw new Error("Working directory must be within the project");

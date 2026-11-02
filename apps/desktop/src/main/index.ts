@@ -1,61 +1,44 @@
-import { ExecutionResources } from "./services/execution-resources";
-import { StorageUsageService } from "./services/storage-usage-service";
-import { LocalEmbeddingService } from "./services/local-embedding-service";
-import { ipcMain } from "electron";
+import { WindowDelivery } from "./platform/window-delivery";
+import { ModelConversationClient } from "@anypal/plugin-sdk/model-profiles";
+import { ComposerInputsClient } from "@anypal/plugin-sdk/composer";
+import { configurationLifecycleSource } from "./platform/configuration-lifecycle-source";
+import { ConversationWorkspaceClient } from "@anypal/plugin-sdk/workspace-bindings";
+import { commandsSource } from "./platform/commands-source";
+import { ComposerClient } from "@anypal/plugin-sdk/composer-drafts";
+import {
+  desktopComposerSource,
+  DESKTOP_COMPOSER_OWNER,
+} from "./plugins/embedded/desktop-composer";
+import { uiFramesSource } from "./platform/ui-frames-source";
+import { currentNativeWindow } from "./platform/native-window-context";
+import { pluginPlatformSource } from "./platform/plugin-platform-source";
+import { PluginWindowHost } from "./platform/plugin-window-host";
+import { PLATFORM_MAIN_WINDOW_SLOT } from "@anypal/contracts/platform-window";
+import { transformImage } from "./platform/image-codec";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import {
+  desktopToolsSource,
+  DESKTOP_TOOLS_OWNER,
+} from "./plugins/embedded/desktop-tools";
+import { networkSource } from "./platform/network-source";
+import { NativeNetworkAdapter } from "./platform/native-network";
+import { storageSource, measureNativeStorage } from "./platform/storage-source";
 import { mkdirSync } from "node:fs";
 import { profilePaths } from "./infrastructure/profile-paths";
 import {
   restoredWindow,
   trackWorkspaceWindow,
 } from "./window/workspace-window-state";
-import { DesktopShell } from "./window/desktop-shell";
 import { installBottomPanelShortcut } from "./window/bottom-panel-shortcut";
-import { AccountWindows } from "./window/account-windows";
-import { createLoginWindow } from "./window/login-window";
-import { UserAccountService } from "./users/user-account-service";
-import {
-  installAccountIpcGuard,
-  registerUserAccounts,
-} from "./users/register-user-accounts";
-import { SshService } from "./ssh/ssh-service";
-import { AppUpdateService } from "./updates/app-update-service";
-import { registerAppUpdates } from "./updates/register-app-updates";
-import {
-  installedWindowsApplication,
-  prepareWindowsUpdate,
-} from "./updates/windows-update";
-import { requiredHostCapabilities } from "@anypal/contracts";
-import { registerSsh } from "./ssh/register-ssh";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { startDevelopmentBridge } from "./plugins/development-bridge";
-import { configureResourceArtifacts } from "./infrastructure/resource-artifacts";
 import { SandboxDocuments } from "./plugin-surfaces/sandbox-documents";
-import { ArtifactDirectories } from "./plugins/files/artifact-directories";
-import { validateSelectionReasoning } from "./services/run-input-service";
-import { publicModelOption } from "./services/public-model-option";
 import {
-  cliFileResolver,
-  cliImageResolver,
-} from "./connections/image-resolver";
-import { ConnectionService } from "./connections/connection-service";
-import { ConnectionStore } from "./connections/connection-store";
-import { registerConnections } from "./connections/register-connections";
-import { AttachmentService } from "./extensions/attachment-service";
-import { AttachmentTextClient } from "./extensions/attachment-text-client";
-import { registerAttachmentIpc } from "./extensions/register-attachment-ipc";
-import { SkillInstaller } from "./extensions/skill-installer";
-import { loadBundledSkills } from "./plugins/bundled-skill-catalog";
-import {
-  conversationScope,
-  conversationWorkspace,
-} from "./services/conversation-workspace";
-import { HostError } from "./infrastructure/host-error";
-import { ExtensionTools } from "./extensions/extension-tools";
-import { ApprovalGrants } from "./tools/approval-grants";
+  DirectoryGrantRegistry,
+  directoryGrantsSource,
+} from "./platform/directory-grants-source";
+import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
 import { join, resolve } from "node:path";
-import { homedir } from "node:os";
-import { readFile, readdir, open } from "node:fs/promises";
-import { readExactFile } from "./infrastructure/read-exact-file";
+import { readFile, readdir, mkdir } from "node:fs/promises";
 import { parse } from "yaml";
 import {
   app,
@@ -66,12 +49,10 @@ import {
   screen,
   shell,
   protocol,
+  nativeImage,
 } from "electron";
 import { SurfaceService } from "./plugin-surfaces/surface-service";
-import {
-  ComposerStartJournal,
-  type ComposerDraftStartGuard,
-} from "./plugin-surfaces/composer-start-journal";
+
 import { marketFetch } from "./plugins/market-fetch";
 import { registerDocumentProtocol } from "./plugin-surfaces/document-protocol";
 import { registerSurfaces } from "./plugin-surfaces/register-surfaces";
@@ -79,61 +60,20 @@ import { registerWebPreview } from "./web-preview/register-web-preview";
 import { TerminalService } from "./terminal/terminal-service";
 import { registerTerminal } from "./terminal/register-terminal";
 import { appIcon } from "./window/app-icon";
-import { is } from "@electron-toolkit/utils";
-import { registerIpc, registerThemeIpc } from "./ipc/register-ipc";
-import { JsonConversationRepository } from "./infrastructure/json-conversation-repository";
-import { JsonlSessionEventStore } from "./infrastructure/jsonl-session-event-store";
-import { ModelProfileRepository } from "./infrastructure/model-profile-repository";
-import type { SecretCodec } from "./infrastructure/model-profile-repository";
-import { ConversationService } from "./services/conversation-service";
-import { isTaskSourcePresentation } from "./services/task-source-presentation";
-import { WorkspaceBindingService } from "./services/workspace-binding-service";
-import { workspaceBindingsSource } from "./plugins/embedded/workspace-bindings";
-import { conversationProviderSource } from "./plugins/embedded/conversations";
-import { conversationRunsSource } from "./plugins/embedded/conversation-runs";
-import { workspaceShellSource } from "./plugins/embedded/workspace-modes";
+import { desktopConversationClient } from "./services/conversation-service";
+import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+import { currentServiceHandle } from "./plugins/current-service-handle";
 import {
-  appShellSource,
-  appShellClient,
-  APP_SHELL_OWNER,
-} from "./plugins/embedded/app-shell";
-import { toolPresentationSource } from "./plugins/embedded/tool-presentation";
-import { executorSource, EXECUTOR_OWNER } from "./plugins/embedded/executors";
-import { ExecutorCatalogService } from "./services/executor-catalog-service";
-import { EXECUTOR_SOURCE_SLOT } from "@anypal/contracts";
-import { HistoryIndexClient } from "./infrastructure/history-index-client";
-import { ModelCatalogService } from "./services/model-catalog-service";
-import { ModelProfileService } from "./services/model-profile-service";
-import { AccountStore } from "./vendor-accounts/account-store";
-import { AccountService } from "./vendor-accounts/account-service";
-import {
-  emitAccountEvent,
-  registerAccountIpc,
-} from "./vendor-accounts/register-account-ipc";
-import { RunService } from "./services/run-service";
-import { ScheduledWorkspaceService } from "./services/scheduled-workspace-service";
-import { gitTaskWorkspaceAllocator } from "./services/git-task-workspace-allocator";
-import { SessionEventJournal } from "@anypal/agent-host";
-import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
-import { McpOAuth } from "./mcp/mcp-oauth";
-import { McpService } from "./mcp/mcp-service";
-import { ConnectorService } from "./connectors/connector-service";
-import { ConnectorStore } from "./connectors/connector-store";
-import { registerConnectorIpc } from "./ipc/register-connector-ipc";
-import { ApprovalService } from "./tools/approval-service";
-import { ApprovalModeStore } from "./tools/approval-mode";
-import { registerToolIpc } from "./ipc/register-tool-ipc";
-import { ToolSettingsService } from "./tools/tool-settings-service";
-import { HOST_TOOL_PERMISSIONS } from "./tools/host-tool-permissions";
-import { ProjectClient } from "./projects/project-client";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+  desktopDataSource,
+  DESKTOP_DATA_OWNER,
+  desktopModelsSource,
+  DESKTOP_MODELS_OWNER,
+} from "./plugins/embedded/desktop-data";
 import { electronPlatformSource } from "./platform/electron-platform-source";
-import { executionResourcesSource, EXECUTION_RESOURCES_OWNER } from "./plugins/embedded/execution-resources";
-import { ProjectRemovalService } from "./services/project-removal-service";
-import { registerProjectIpc } from "./ipc/register-project-ipc";
+import { nativeNotificationsSource } from "./platform/native-notifications-source";
+import { nativeWorkspaceSource } from "./platform/native-workspace-source";
 import { DesktopWindowService } from "./desktop-windows/desktop-window-service";
 import { PluginService } from "./plugins/plugin-service";
-import { registerPluginIpc } from "./ipc/register-plugin-ipc";
 import { registerPluginUiIpc } from "./ipc/register-plugin-ui-ipc";
 import {
   distributionPaths,
@@ -142,7 +82,6 @@ import {
 import { productPluginRoot } from "./plugins/product-plugin-root";
 import { PluginMarket } from "./plugins/plugin-market";
 import product from "../../package.json";
-import { readJson } from "./infrastructure/atomic-json";
 import { PluginRevisionStore } from "./plugins/plugin-revisions";
 import { PluginRevisionService } from "./plugins/plugin-revision-service";
 
@@ -151,11 +90,7 @@ import {
   revisionCompilerPath,
 } from "./plugins/revision-compiler";
 import { RevisionPreviewRunner } from "./plugins/revision-preview";
-import { NotificationStore } from "./notifications/notification-store";
-import { NotificationService } from "./notifications/notification-service";
-import { NotificationHost } from "./notifications/notification-host";
-import { NetworkProxyService } from "./network/network-proxy-service";
-import { registerNetworkIpc } from "./ipc/register-network-ipc";
+
 import { inspectPluginPackage } from "./plugins/packages/inspect-package";
 
 async function trustedShippedPlugins(root: string, configFile: string) {
@@ -189,11 +124,20 @@ const paths = profilePaths(
     process.env.PAL_TEST_DATA ||
     join(app.getPath("home"), ".pal"),
 );
-for (const directory of [paths.electron, paths.conversations, paths.logs])
+for (const directory of [paths.electron, paths.logs])
   mkdirSync(directory, { recursive: true });
 app.setPath("userData", paths.electron);
 
 protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "pal-application",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
+    },
+  },
   {
     scheme: "pal-sandbox-document",
     privileges: { standard: true, secure: true },
@@ -215,19 +159,23 @@ protocol.registerSchemesAsPrivileged([
 
 const mainWindows = new Set<BrowserWindow>();
 installBottomPanelShortcut(mainWindows);
-let accountWindows: AccountWindows | undefined;
-let accountSession: ReturnType<UserAccountService["session"]>;
+let applicationWindows: PluginWindowHost | undefined;
 let desktopWindows: DesktopWindowService | undefined;
-let desktopShell: DesktopShell | undefined;
-let pendingShellArgs: string[] | undefined;
+let applicationReady = false;
+let requestApplicationQuit = () => app.quit();
+let pendingApplicationInput = {
+  arguments: [...process.argv],
+  cwd: process.cwd(),
+};
 const primaryInstance =
   !!process.env.PAL_TEST_DATA || app.requestSingleInstanceLock();
 if (!primaryInstance) {
   app.quit();
 }
-app.on("second-instance", (_event, args) => {
-  if (desktopShell) void desktopShell.command(args).catch(console.warn);
-  else pendingShellArgs = args;
+app.on("second-instance", (_event, args, cwd) => {
+  pendingApplicationInput = { arguments: [...args], cwd };
+  if (applicationReady)
+    applicationWindows?.setInput(showMainWindow(), pendingApplicationInput);
 });
 
 function createWindow(): BrowserWindow {
@@ -245,7 +193,7 @@ function createWindow(): BrowserWindow {
     titleBarStyle: "hidden",
     titleBarOverlay: { color: "#00000000", symbolColor: "#536178", height: 36 },
     webPreferences: {
-      preload: join(__dirname, "../preload/index.cjs"),
+      preload: join(__dirname, "../preload/application.cjs"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -257,7 +205,6 @@ function createWindow(): BrowserWindow {
   if (restored?.maximized) window.maximize();
   trackWorkspaceWindow(window);
   mainWindows.add(window);
-  desktopShell?.attach(window);
   window.once("closed", () => {
     mainWindows.delete(window);
     if (mainWindows.size === 0) desktopWindows?.closeAll();
@@ -267,11 +214,24 @@ function createWindow(): BrowserWindow {
     return { action: "deny" };
   });
 
-  if (is.dev && process.env.ELECTRON_RENDERER_URL) {
-    void window.loadURL(process.env.ELECTRON_RENDERER_URL);
-  } else {
-    void window.loadFile(join(__dirname, "../renderer/index.html"));
-  }
+  applicationWindows!.attach(window, PLATFORM_MAIN_WINDOW_SLOT);
+  applicationWindows!.setInput(window, pendingApplicationInput);
+  return window;
+}
+
+/** Window visibility is native policy; sign-in content is chosen by the frontend. */
+function showMainWindow(): BrowserWindow {
+  const window =
+    [...mainWindows].find((window) => !window.isDestroyed()) ?? createWindow();
+  const reveal = () => {
+    if (window.isDestroyed()) return;
+    if (window.isMinimized()) window.restore();
+    window.show();
+    window.focus();
+  };
+  if (window.webContents.isLoadingMainFrame())
+    window.once("ready-to-show", reveal);
+  else reveal();
   return window;
 }
 
@@ -290,108 +250,6 @@ app.whenReady().then(async () => {
   const shippedPlugins = app.isPackaged
     ? join(process.resourcesPath, "plugins")
     : resolve(__dirname, "../../artifacts/product-plugins");
-  let resetPublicCapabilities: (() => void) | undefined;
-  let accountNotificationHost: NotificationHost | undefined;
-  const userAccounts = new UserAccountService(
-    join(paths.accounts, "user-accounts.json"),
-    (state) => {
-      if (accountSession?.user?.id !== state.user?.id)
-        resetPublicCapabilities?.();
-      accountSession = state;
-      for (const window of mainWindows) {
-        if (!window.isDestroyed()) {
-          window.webContents.send("user-accounts:changed", state);
-        }
-      }
-      if (!state.user) {
-        accountNotificationHost?.suspend();
-        desktopWindows?.closeAll();
-        for (const window of mainWindows) {
-          for (const view of window.contentView.children)
-            view.setVisible(false);
-        }
-        for (const window of BrowserWindow.getAllWindows()) {
-          if (!mainWindows.has(window)) window.hide();
-        }
-      }
-      accountWindows?.notify(state);
-    },
-    Date.now,
-    {
-      encrypt(value) {
-        if (
-          !safeStorage.isEncryptionAvailable() ||
-          (process.platform === "linux" &&
-            safeStorage.getSelectedStorageBackend() === "basic_text")
-        )
-          throw new Error("系统安全存储不可用");
-        return safeStorage.encryptString(value).toString("base64");
-      },
-      decrypt(value) {
-        return safeStorage.decryptString(Buffer.from(value, "base64"));
-      },
-    },
-  );
-  await userAccounts.initialize();
-  accountSession = userAccounts.session();
-  accountWindows = new AccountWindows({
-    signedIn: !!accountSession.user,
-    workspaceReady: false,
-    workspaces: mainWindows,
-    createWorkspace: createWindow,
-    createLogin: () => {
-      const window = createLoginWindow(
-        [...mainWindows][0],
-        accountSession.setupRequired,
-      );
-      desktopShell?.attach(window);
-      if (!desktopShell) window.on("close", () => app.quit());
-      return window;
-    },
-  });
-  installAccountIpcGuard(userAccounts);
-  const storage = new StorageUsageService(paths.root);
-  for (const action of ["read", "refresh"] as const) {
-    ipcMain.handle(`storage:${action}`, (event) => {
-      if (
-        !mainWindows.has(BrowserWindow.fromWebContents(event.sender)!) ||
-        event.senderFrame !== event.sender.mainFrame
-      )
-        throw new Error("Host window required");
-      return storage[action]();
-    });
-  }
-
-  registerUserAccounts(
-    userAccounts,
-    (contents) =>
-      !!accountWindows?.ownsLogin(contents) ||
-      [...mainWindows].some((window) => window.webContents === contents),
-    (contents) => accountWindows?.closeLogin(contents),
-  );
-  registerThemeIpc();
-  if (process.platform !== "darwin" && !process.env.PAL_TEST_DATA) {
-    desktopShell = new DesktopShell({
-      dataPath: paths.state,
-      window: () => accountWindows!.show(),
-      route: (channel, value) => accountWindows!.route(channel, value),
-      tasks: () => new JsonConversationRepository(paths.conversations).list(),
-    });
-    await desktopShell.initialize();
-  }
-  if (!accountSession.user) {
-    const login = accountWindows.show();
-    // Let the usable login paint before initializing plugin modules.
-    await new Promise<void>((resolve, reject) => {
-      login.once("ready-to-show", resolve);
-      login.once("closed", resolve);
-      login.webContents.once("did-fail-load", (_event, code, description) =>
-        reject(new Error(`Login load failed (${code}): ${description}`)),
-      );
-    });
-    if (login.isDestroyed()) return;
-    startupMark("login-visible");
-  }
   const selectedPluginRoot =
     pluginDirectoryArgument(process.argv) ?? process.env.PAL_PLUGINS_DIR;
   const bundledRoot = await (app.isPackaged || !selectedPluginRoot
@@ -402,173 +260,197 @@ app.whenReady().then(async () => {
     : selectedPluginRoot);
   const sandboxDocuments = new SandboxDocuments();
   startupMark("bundled-prepared");
-  // Apply the outbound proxy before workspace/plugin network activity and CLI
-  // children. The early login window uses only local assets and account IPC.
-  const networkProxy = new NetworkProxyService(
-    join(paths.settings, "network-proxy.json"),
-  );
-  await networkProxy.initialize();
-  registerNetworkIpc(networkProxy);
-  const notificationStore = new NotificationStore(
-    join(paths.state, "system-notifications.json"),
-  );
-  await notificationStore.initialize();
-  const notifications = new NotificationService(notificationStore);
-  // Pending decisions belong to the old process and cannot be acted on after restart.
-  await notifications.mutate((next) =>
-    next.items.forEach((item) => {
-      if (item.pending) {
-        item.pending = false;
-        item.body = "此请求已结束，请打开原对话查看状态。";
-      }
+  // Install the native Chromium transport; the ordinary network owner loads and applies its own preferences.
+  const windowDelivery = new WindowDelivery();
+  const nativeNetwork = new NativeNetworkAdapter();
+  nativeNetwork.start();
+  const domainHandle = (alias: string) =>
+    currentServiceHandle(() =>
+      plugins.serviceHandle(DESKTOP_DATA_OWNER, alias),
+    );
+  const getAttachmentHandle = domainHandle;
+  const attachments = new AttachmentClient({
+    content: getAttachmentHandle("attachmentContent"),
+    catalog: getAttachmentHandle("attachmentCatalog"),
+    uploads: getAttachmentHandle("attachmentUploads"),
+    imports: getAttachmentHandle("attachmentImports"),
+    materialsRead: getAttachmentHandle("attachmentMaterialsRead"),
+    materialsWrite: getAttachmentHandle("attachmentMaterialsWrite"),
+  });
+  const conversations = desktopConversationClient(
+    conversationWorkflowClient({
+      query: domainHandle("workflowQuery"),
+      write: domainHandle("workflowWrite"),
+      runs: domainHandle("workflowRuns"),
+      queue: domainHandle("workflowQueue"),
     }),
-  );
-  const projects = new ProjectClient();
-  let projectStopping = false;
-  notifications.projectLabel = (id) =>
-    id === "independent" ? "" : projects.get(id).name;
-  const eventStore = new JsonlSessionEventStore(paths.events);
-  const historyIndex = new HistoryIndexClient(
-    join(__dirname, "history-index.worker.cjs"),
-    paths.historyIndex,
-  );
-  const attachmentText = new AttachmentTextClient(
-    join(__dirname, "attachment-text.worker.cjs"),
-  );
-  const attachments = new AttachmentService(
-    paths.attachments,
-    (metadata, bytes, signal) =>
-      attachmentText.extract(metadata, bytes, signal),
-  );
-  const conversations = new ConversationService(
-    new JsonConversationRepository(
-      paths.conversations,
-      (id) => eventStore.erase(id),
-      {
-        validate: async (ids) => {
-          for (const id of ids) await attachments.get(id);
-        },
-        remove: (ids) => attachments.remove(ids),
-      },
-      historyIndex,
-    ),
-  );
-  const workspaceBindings = new WorkspaceBindingService(
-    projects,
-    conversations,
-    { resolve: (id, scope) => workspaceResources().resolve(id, scope) },
-  );
-  conversations.setWorkspaceResourceResolver((projectId, resourceId, path) =>
-    workspaceBindings.resolveBinding(projectId, resourceId, path),
-  );
-  // A new process cannot own an execution stack persisted by its predecessor.
-  // Reconcile status only; tool checkpoints retain any uncertain side effects.
-  await conversations.interruptActiveRuns();
-  const conversationData = conversationProviderSource({
-    conversations,
-    attachments,
-    historyIndex,
-    runs: () => runs,
-  });
-  let releaseExternalRuns: () => void = () => {};
-  const externalRunsReady = new Promise<void>((resolve) => {
-    releaseExternalRuns = resolve;
-  });
-  const credentialCodec: SecretCodec = {
-    encrypt(value) {
-      if (!safeStorage.isEncryptionAvailable()) {
-        throw new Error("当前系统无法安全保存 API 密钥");
-      }
-      return safeStorage.encryptString(value).toString("base64");
-    },
-    decrypt(value) {
-      return safeStorage.decryptString(Buffer.from(value, "base64"));
-    },
-  };
-  const ssh = new SshService(
-    join(paths.accounts, "ssh-connections.json"),
-    credentialCodec,
-    async (host, fingerprint, previous) => {
-      const result = await dialog.showMessageBox({
-        type: previous ? "warning" : "question",
-        title: previous ? "SSH 主机密钥已改变" : "确认 SSH 主机",
-        message: previous
-          ? "服务器的身份与之前记录不一致。请核对指纹后再连接。"
-          : "首次连接这台服务器，请核对主机密钥指纹。",
-        detail:
-          host + "\n" + fingerprint + (previous ? "\n原指纹：" + previous : ""),
-        buttons: ["取消", "信任并连接"],
-        defaultId: 0,
-        cancelId: 0,
-      });
-      return result.response === 1;
+    {
+      resolve: (projectId, resourceId, path) =>
+        workspaceBindings.resolveBinding(projectId, resourceId, path),
     },
   );
-  await ssh.initialize();
-  const uninstallRemoteTransport = installRemoteWorkspaceTransport(ssh);
-  registerSsh(ssh, projects, () =>
-    plugins.prepareConfiguration({
-      sessionId: "ssh-connect",
-      runId: "ssh-connect",
-      signal: new AbortController().signal,
-    }),
+  const workspaceBindings = new ConversationWorkspaceClient(
+    domainHandle("workspaceBindings"),
   );
-  app.on("will-quit", () => {
-    ssh.dispose();
-    uninstallRemoteTransport();
+  let nativeWorkspaceBindings =
+    (): readonly import("@anypal/contracts/ui-frames").NativeUiBinding[] => [];
+  const modelHandle = (alias: string) =>
+    currentServiceHandle(() =>
+      plugins.serviceHandle(DESKTOP_MODELS_OWNER, alias),
+    );
+  const modelChoices = new ModelConversationClient(modelHandle("profiles"));
+  const directoryGrants = new DirectoryGrantRegistry(async (owner) => {
+    const path = join(paths.pluginStorage, owner);
+    await mkdir(path, { recursive: true });
+    return path;
   });
-  // One catalog instance: a settings refresh also updates the vendor-account
-  // metadata that reads the same snapshot.
-  const modelCatalog = new ModelCatalogService(
-    join(paths.settings, "model-catalog.json"),
-  );
-  const models = new ModelProfileService(
-    new ModelProfileRepository(
-      join(paths.settings, "models.json"),
-      credentialCodec,
-    ),
-    modelCatalog,
-  );
-  models.localEmbeddings = new LocalEmbeddingService(
-    join(paths.root, "data", "models", "embeddings"),
-    (title, run) => plugins.publicCapabilities.runHostTask(title, run),
-  );
-  app.once("will-quit", () => models.localEmbeddings?.close());
-  const vendorAccounts = new AccountService(
-    new AccountStore(
-      join(paths.accounts, "vendor-accounts.json"),
-      credentialCodec,
-    ),
-    emitAccountEvent,
-    (url) => shell.openExternal(url),
-    undefined,
-    modelCatalog,
-  );
-  models.accounts = vendorAccounts;
-  registerAccountIpc(vendorAccounts);
-  const journal = new SessionEventJournal(eventStore);
-  const artifactDirectories = new ArtifactDirectories(
-    paths.pluginStorage,
-    (context) =>
-      conversations.get(
-        context.sessionId as import("@anypal/contracts").SessionId,
-      ),
-  );
-  configureResourceArtifacts(paths.pluginStorage, artifactDirectories);
-  const registry = new ToolRegistry();
   const plugins: PluginService = new PluginService(
     join(paths.plugins, "plugins.json"),
     paths.pluginStorage,
-    registry,
     [],
     {
       profileRoot: paths.root,
-      models,
-      artifactDirectories,
+      directoryGrants,
       embeddedSources: [
-        executionResourcesSource,
+        desktopDataSource,
+        desktopToolsSource,
+        desktopComposerSource,
+        networkSource(nativeNetwork),
+        storageSource({
+          measure: (signal) =>
+            measureNativeStorage(paths.root, paths.pluginStorage, signal),
+        }),
+        directoryGrantsSource(directoryGrants),
+        configurationLifecycleSource({
+          forget: (scope) => plugins.forgetConfiguration(scope),
+        }),
+        commandsSource({
+          list: (context) =>
+            plugins.commandList(context.projectId ?? "", context.sessionId),
+          executeMenu: (input, context) => {
+            currentNativeWindow();
+            return plugins.invokeMenu(
+              input.id,
+              {
+                ...(context.projectId ? { projectId: context.projectId } : {}),
+                sessionId: context.sessionId ?? "",
+                runId: "user-interface",
+                signal: context.signal,
+              },
+              input.locale,
+            );
+          },
+          execute: (input, context) => {
+            currentNativeWindow();
+            return plugins.executeHostCommand(
+              input.id,
+              input.input,
+              {
+                ...(context.projectId ? { projectId: context.projectId } : {}),
+                ...(input.workspacePath
+                  ? { workspacePath: input.workspacePath }
+                  : {}),
+                sessionId: context.sessionId ?? "",
+                runId: "user-interface",
+                signal: context.signal,
+              },
+              input.locale,
+            );
+          },
+        }),
+        pluginPlatformSource({
+          get plugins() {
+            return plugins;
+          },
+          get market() {
+            return market;
+          },
+          get revisions() {
+            return revisions;
+          },
+          pickDirectory: async () => {
+            const result = await dialog.showOpenDialog(currentNativeWindow(), {
+              properties: ["openDirectory"],
+            });
+            return result.canceled ? null : (result.filePaths[0] ?? null);
+          },
+          pickPackage: async () => {
+            const result = await dialog.showOpenDialog(currentNativeWindow(), {
+              properties: ["openFile"],
+              filters: [
+                { name: "PAL npm / offline plugin", extensions: ["tgz"] },
+              ],
+            });
+            return result.canceled ? null : (result.filePaths[0] ?? null);
+          },
+          publicUi: {
+            list: () => plugins.publicCapabilities.list(currentNativeWindow()),
+            respond: (id, value) =>
+              plugins.publicCapabilities.respond(
+                currentNativeWindow(),
+                id,
+                value,
+              ),
+            action: (id, action) =>
+              plugins.publicCapabilities.action(
+                currentNativeWindow(),
+                id,
+                action,
+              ),
+            subscribe: (listener) =>
+              plugins.publicCapabilities.subscribe(
+                currentNativeWindow(),
+                listener,
+              ),
+          },
+          subscribeTasks: (listener) => plugins.onTaskChanged(listener),
+        }),
+        desktopModelsSource,
+        uiFramesSource({
+          nativeBindings: () => nativeWorkspaceBindings(),
+          snapshot: (id) => surfaces.frameSnapshot(currentNativeWindow(), id),
+          action: (id, action) =>
+            surfaces.frameAction(currentNativeWindow(), id, action),
+        }),
+        nativeNotificationsSource(),
+        nativeWorkspaceSource(),
         electronPlatformSource({
+          windowDelivery: {
+            deliver: (topic, payload, source, signal) =>
+              windowDelivery.request(
+                currentNativeWindow().webContents,
+                source,
+                topic,
+                payload,
+                signal,
+              ),
+          },
+          application: {
+            info: () => ({
+              platform: process.platform,
+              arch: process.arch,
+              version: app.getVersion(),
+              packaged: app.isPackaged,
+              executable: process.execPath,
+              resourcesPath: process.resourcesPath,
+            }),
+            quit: () => {
+              setTimeout(() => requestApplicationQuit(), 150).unref();
+            },
+          },
           shell,
+          images: {
+            transform: transformImage,
+            inspect: (bytes) => {
+              const image = nativeImage.createFromBuffer(Buffer.from(bytes));
+              const size = image.getSize();
+              return {
+                empty: image.isEmpty(),
+                width: size.width,
+                height: size.height,
+              };
+            },
+          },
           secureStorage: {
             available: () => safeStorage.isEncryptionAvailable(),
             encrypt: (value) =>
@@ -581,49 +463,6 @@ app.whenReady().then(async () => {
             open: (id, directory, projectId) =>
               plugins.openProjectWith(id, directory, projectId),
           },
-        }),
-        conversationRunsSource({
-          conversations,
-          attachments,
-          runs: () => runs,
-          approvals: () => approvals,
-          project: (id) => {
-            if (id !== "independent") projects.get(id);
-          },
-          models: async () =>
-            (await models.list())
-              .filter(
-                (profile) => profile.enabled && profile.purpose !== "embedding",
-              )
-              .map((profile) => ({
-                profileId: profile.id,
-                name: profile.name,
-                models: profile.models.length
-                  ? profile.models
-                  : [profile.defaultModel],
-              })),
-          executors: (projectId, signal) =>
-            executorCatalog.list({
-              projectId,
-              sessionId: "",
-              runId: "external-input-options",
-              signal,
-            }),
-          receiptPath: join(paths.state, "external-run-receipts.json"),
-          ready: () => externalRunsReady,
-          ownerSignal: (owner, projectId) =>
-            plugins.resourceSignal(owner, { projectId }),
-        }),
-        executorSource(() => executorCatalog),
-        conversationData.source,
-        workspaceBindingsSource(workspaceBindings),
-        toolPresentationSource,
-        workspaceShellSource,
-        appShellSource((alias, value) => {
-          for (const window of BrowserWindow.getAllWindows()) {
-            if (!window.isDestroyed())
-              window.webContents.send(`workspace:${alias}-changed`, value);
-          }
         }),
       ],
       importChatFile: (path) => attachments.importFile(path),
@@ -638,61 +477,13 @@ app.whenReady().then(async () => {
         bundledRoot,
       ),
       development: !app.isPackaged && !!process.env.PAL_DEV_BRIDGE_DIR,
-      bundledSkills: await loadBundledSkills(
-        app.isPackaged
-          ? join(process.resourcesPath, "skills")
-          : resolve(__dirname, "../../skills"),
-      ),
-      skillDirectories: [join(homedir(), ".agents", "skills"), paths.skills],
-      skillWorkspaces: async () => {
-        if (!projects.isConnected()) return [];
-        const workspaces = await Promise.all(
-          (await conversations.list("independent")).map((item) =>
-            conversationWorkspace(
-              projects,
-              conversations,
-              "independent",
-              item.id,
-            ).catch((cause) => {
-              if (
-                cause instanceof HostError &&
-                ["NOT_FOUND", "INVALID_STATE"].includes(cause.code)
-              )
-                return undefined;
-              throw cause;
-            }),
-          ),
-        );
-        return workspaces.flatMap((item) =>
-          item?.path && item.sessionId
-            ? [
-                {
-                  projectId: item.projectId,
-                  sessionId: item.sessionId,
-                  path: item.path,
-                },
-              ]
-            : [],
-        );
-      },
       configurationWorkspace: async (projectId, sessionId) =>
-        !projects.isConnected()
-          ? undefined
-          : (
-              await conversationWorkspace(
-                projects,
-                conversations,
-                projectId,
-                sessionId,
-              )
-            ).path,
-      configurationScopeCommitted: async (projectId, sessionId) => {
-        if (projectId === "independent" && sessionId)
-          await conversations.update(
-            sessionId as import("@anypal/contracts").SessionId,
-            {},
-          );
-      },
+        (
+          await workspaceBindings.context({
+            ...(projectId && projectId !== "independent" ? { projectId } : {}),
+            ...(sessionId ? { sessionId } : {}),
+          })
+        ).path,
       trustedBundled: app.isPackaged
         ? await trustedShippedPlugins(
             bundledRoot,
@@ -713,27 +504,18 @@ app.whenReady().then(async () => {
       ...(process.env.PAL_CONFIG
         ? { overlayComposition: resolve(process.env.PAL_CONFIG) }
         : {}),
-      workspaces: new ExecutionResources(
-        () =>
-          (projects.isConnected() ? projects.snapshot().items : []).map(
-            (item) => ({ id: item.id, path: item.path }),
-          ),
-        async (projectId, sessionId) =>
-          (
-            await conversationWorkspace(
-              projects,
-              conversations,
-              projectId,
-              sessionId,
-            )
-          ).path,
-      ),
     },
   );
-  const toolSettings = new ToolSettingsService(registry, plugins.config);
-  await toolSettings.initialize();
-  resetPublicCapabilities = () => plugins.publicCapabilities.reset();
-  plugins.notifications = notifications;
+  const toolHandle = (alias: string) =>
+    currentServiceHandle(() =>
+      plugins.serviceHandle(DESKTOP_TOOLS_OWNER, alias),
+    );
+  const tools = new AgentToolsClient({
+    catalog: toolHandle("catalog"),
+    management: toolHandle("management"),
+    approvals: toolHandle("approvals"),
+  });
+  plugins.toolsClient = tools;
   desktopWindows = new DesktopWindowService();
   plugins.desktopWindows = desktopWindows;
   const market = new PluginMarket(
@@ -748,141 +530,40 @@ app.whenReady().then(async () => {
     },
   );
   await market.initialize();
-  const executorCatalog = new ExecutorCatalogService({
-    sources: (context) =>
-      plugins.dataSlot(EXECUTOR_OWNER, EXECUTOR_SOURCE_SLOT, context),
-    invoke: (source, operation, input, context) =>
-      plugins.invokeDataSlot(
-        EXECUTOR_OWNER,
-        EXECUTOR_SOURCE_SLOT,
-        source,
-        operation,
-        input,
-        context,
-      ),
-  });
   await plugins.initialize(() => market.applyPending());
-  let projectConnection = 0;
-  let projectConnecting: Promise<void> | undefined;
-  let projectReconnectRequested = false;
-  let projectUnavailableLogged = false;
-  const connectProjects = (): Promise<void> => {
-    if (projectStopping || projects.isConnected()) return Promise.resolve();
-    if (projectConnecting) {
-      projectReconnectRequested = true;
-      return projectConnecting;
-    }
-    const connection = ++projectConnection;
-    projectConnecting = (async () => {
-      try {
-        await projects.connect(
-          plugins.serviceHandle(APP_SHELL_OWNER, "projects"),
-          plugins.serviceHandle(APP_SHELL_OWNER, "projectOperations"),
-        );
-        projectUnavailableLogged = false;
-      } catch (error) {
-        if (connection !== projectConnection) return;
-        await projects.disconnect();
-        if (!projectUnavailableLogged)
-          console.warn("Project catalog unavailable", error);
-        projectUnavailableLogged = true;
-      } finally {
-        projectConnecting = undefined;
-        if (projectReconnectRequested) {
-          projectReconnectRequested = false;
-          if (!projectStopping && !projects.isConnected())
-            void connectProjects();
-        }
-      }
-    })();
-    return projectConnecting;
-  };
-  await connectProjects();
-  const workspaceResources = () =>
-    new WorkspaceResourceClient(
-      plugins.serviceHandle(EXECUTION_RESOURCES_OWNER, "resources"),
-      plugins.serviceHandle(EXECUTION_RESOURCES_OWNER, "leases"),
-    );
+  const activationIssues = plugins
+    .list(null)
+    .plugins.filter(
+      (item) => item.enabled && (item.error || item.issues.length),
+    )
+    .map((item) => ({
+      id: item.manifest.id,
+      error: item.error,
+      issues: item.issues,
+    }));
+  if (activationIssues.length)
+    console.warn("Plugin activation issues", activationIssues);
   await plugins.refresh();
-  plugins.onUiChanged((event) => {
-    if (
-      !event.owner ||
-      event.owner === "pal.app-projects" ||
-      event.owner === APP_SHELL_OWNER
-    )
-      void connectProjects();
-  });
   startupMark("plugins-initialized");
-  plugins.onUiChanged(() => {
-    const obsolete = notifications
-      .snapshot()
-      .items.filter(
-        (item) =>
-          item.pending &&
-          item.source !== "system" &&
-          !plugins
-            .list(item.projectId ?? "")
-            .plugins.some(
-              (plugin) =>
-                plugin.manifest.id === item.source &&
-                plugin.effectiveEnabled &&
-                plugin.state === "active",
-            ),
-      );
-    if (obsolete.length)
-      void notifications
-        .mutate((next) => {
-          for (const item of next.items)
-            if (obsolete.some((old) => old.id === item.id)) {
-              item.pending = false;
-              item.body = "此请求已结束或来源插件已停用。";
-            }
-        })
-        .catch((error) =>
-          console.warn("Notification source cleanup failed", error),
-        );
+  applicationWindows = new PluginWindowHost({
+    delivery: windowDelivery,
+    preload: join(__dirname, "../preload/application.cjs"),
+    select: (slot) => plugins.windowFrontend(slot),
+    frontend: (owner, name) => {
+      const frontend = plugins.frontend(owner, "", name);
+      return {
+        owner,
+        frontend: name,
+        entry: frontend.entry,
+        signal: plugins.resourceSignal(owner),
+        read: frontend.read,
+      };
+    },
+    handle: (owner, alias, scope, binding) =>
+      plugins.frontendServiceHandle(owner, alias, scope, binding),
+    changed: (listener) => plugins.onUiChanged(listener),
   });
-
-  plugins.attachmentBytes = async (id, context) => {
-    context.signal.throwIfAborted();
-    const conversation = await conversations.get(
-      context.sessionId as import("@anypal/contracts").SessionId,
-    );
-    if (
-      !context.projectId ||
-      conversation?.deletedAt ||
-      conversation?.projectId !== context.projectId ||
-      ![...conversation.messages, ...(conversation.pendingInputs ?? [])].some(
-        (message) =>
-          message.role === "user" &&
-          message.attachments?.some((file) => file.id === id),
-      )
-    )
-      throw new Error("RESOURCE_ATTACHMENT_OUTSIDE_CONVERSATION");
-    const file = await attachments.get(id);
-    if (file.size > 25 * 1024 * 1024)
-      throw new Error("RESOURCE_ATTACHMENT_INVALID");
-    const handle = await open(file.path, "r");
-    let bytes: Buffer;
-    try {
-      bytes = await readExactFile(
-        handle,
-        file.size,
-        "RESOURCE_ATTACHMENT_CHANGED",
-      );
-    } finally {
-      await handle.close();
-    }
-    context.signal.throwIfAborted();
-    return bytes;
-  };
-  plugins.setCleanupPending(
-    (await conversations.pendingPluginCleanups()).flatMap(
-      (event) => event.owners,
-    ),
-  );
-  const installer = new SkillInstaller(paths.skills, plugins, attachments);
-  registerAttachmentIpc(attachments);
+  app.once("will-quit", () => applicationWindows?.dispose());
   const revisionStore = new PluginRevisionStore(paths.pluginRevisions);
   const previewRunner = new RevisionPreviewRunner(
     revisionStore,
@@ -922,270 +603,66 @@ app.whenReady().then(async () => {
     },
   );
 
-  registerPluginIpc(plugins, projects, installer, revisions, market);
-  const approvalGrants = new ApprovalGrants(
-    join(paths.settings, "tool-approvals.json"),
-    registry,
-  );
-  await approvalGrants.initialize();
-  const approvalMode = new ApprovalModeStore(
-    join(paths.settings, "approval-mode.json"),
-  );
-  await approvalMode.initialize();
-  const readOnlyPermissions = new Set([
-    "pal.fs.read",
-    "pal.storage.read",
-    "pal.history.read",
-  ]);
-  const approvals = new ApprovalService(
-    approvalGrants,
-    approvalMode,
-    (call) => {
-      const tool = registry.get(call.name);
-      return (
-        !!tool &&
-        tool.contribution.definition.requiredPermissions.length > 0 &&
-        tool.contribution.definition.requiredPermissions.every((permission) =>
-          readOnlyPermissions.has(permission),
-        )
-      );
-    },
-  );
-  const connections = new ConnectionService(
-    new ConnectionStore(join(paths.accounts, "connections")),
-    (url) => shell.openExternal(url),
-  );
-  connections.approve = (input, context) =>
-    approvals.request(
-      { id: crypto.randomUUID(), name: "cli.external-action", input },
-      context,
-      "CLI 操作确认",
-    );
-  connections.approvalMode = () => approvals.mode();
-  connections.image = cliImageResolver(attachments);
-  connections.file = cliFileResolver(attachments);
-  plugins.connectionTasks = {
-    list: () => connections.taskConnections(),
-    run: (input, context, owner) =>
-      connections.runTask(input, context, plugins.attachmentBytes, owner),
-  };
-  models.connections = connections;
-  registerConnections(connections);
-  app.on("will-quit", () => connections.close());
-  const mcp = new McpService(
-    registry,
-    plugins.config,
-    new McpOAuth(
-      join(paths.accounts, "mcp-oauth.json"),
-      credentialCodec,
-      (url) => shell.openExternal(url),
-    ),
-  );
-  const connectors = new ConnectorService(
-    new ConnectorStore(
-      join(paths.accounts, "connectors.json"),
-      credentialCodec,
-    ),
-    mcp,
-    plugins.config,
-    registry,
-    {
-      sources: () => plugins.packageCandidates(),
-      source: (id) => plugins.contributionSource(id),
-      available: (id, scope) => plugins.contributionAvailable(id, scope),
-    },
-  );
-  await connectors.initialize();
-  registerConnectorIpc(connectors);
-  plugins.configurationReady = () => mcp.refreshConfiguration();
-  connections.mcpServers = (context) =>
-    connectors.runtimeMcpServers({
-      projectId: context.projectId ?? null,
-      sessionId: context.sessionId,
-    });
-  // Restore saved connections without delaying the first window on unavailable servers.
-  void mcp
-    .initialize()
-    .catch(() => console.warn("MCP startup restoration failed"));
-  new ExtensionTools(
-    installer,
-    attachments,
-    plugins,
-    mcp,
-    conversations,
-  ).register(registry);
   plugins.sandboxDocuments = (_owner, input, context) =>
     sandboxDocuments.preview(input, context);
-  const executor = new ToolExecutor(
-    registry,
-    (call, context) =>
-      approvals.request(
-        call,
-        context,
-        registry.get(call.name)?.contribution.definition.title,
-      ),
-    HOST_TOOL_PERMISSIONS,
-  );
-  registerToolIpc(mcp, approvals, toolSettings);
-  const composerStartGuard: ComposerDraftStartGuard = (
-    event,
-    binding,
-    projectId,
-    workbenchId,
-    execute,
-  ) => {
-    const parent = BrowserWindow.fromWebContents(event.sender);
-    if (!parent || event.senderFrame !== event.sender.mainFrame)
-      throw new Error("Host renderer required");
-    return surfaces.startComposerDraft(
-      parent,
-      binding,
-      projectId,
-      workbenchId,
-      execute,
-    );
-  };
   let webPages: ReturnType<typeof registerWebPreview>;
+  const composerInputs = new ComposerInputsClient({
+    query: currentServiceHandle(() =>
+      plugins.serviceHandle(DESKTOP_COMPOSER_OWNER, "inputsQuery"),
+    ),
+    operations: currentServiceHandle(() =>
+      plugins.serviceHandle(DESKTOP_COMPOSER_OWNER, "inputsOperations"),
+    ),
+  });
   const requestUi = registerPluginUiIpc(
     plugins,
-    projects,
-    conversations,
-    approvals,
-    executor,
-    composerStartGuard,
+    tools,
     () => webPages,
     sandboxDocuments,
+    workspaceBindings,
+    (contents) => applicationWindows!.signal(contents),
   );
   const surfaces = new SurfaceService(
     plugins,
     conversations,
     requestUi,
-    (id) => {
-      conversationScope(projects, id);
-    },
+    workspaceBindings,
     attachments,
-    new ComposerStartJournal(join(paths.state, "composer-start-journal.json")),
-    async () =>
-      (await models.list()).filter(
-        (profile) => profile.purpose !== "embedding",
+    new ComposerClient(
+      currentServiceHandle(() =>
+        plugins.serviceHandle(DESKTOP_COMPOSER_OWNER, "drafts"),
       ),
+    ),
+    modelChoices,
+    composerInputs,
   );
-  const notificationHost = (accountNotificationHost = new NotificationHost(
-    notifications,
-    async (window, notice) => {
-      let target = notice.target!;
-      if (notice.projectId) conversationScope(projects, notice.projectId);
-      if (target.type !== "settings") {
-        const conversation = await conversations.get(
-          target.sessionId as import("@anypal/contracts").SessionId,
-        );
-        if (
-          !conversation ||
-          conversation.deletedAt ||
-          conversation.projectId !== notice.projectId
-        )
-          throw Error("原对话或项目已不可用");
-      }
-      if (target.type === "file") {
-        const descriptor = plugins
-          .uiList(notice.projectId!)
-          .find(
-            (item) => item.slot === "pal.ui.panel" && item.accepts === "file",
-          );
-        if (!descriptor) throw Error("没有可用的文件浏览器");
-        target = {
-          type: "panel",
-          id: descriptor.id,
-          resource: JSON.stringify({ path: target.path }),
-          sessionId: target.sessionId,
-        };
-      } else if (target.type === "panel") {
-        if (!notice.projectId) throw Error("Panel project required");
-        const panelId = target.id;
-        const descriptor = plugins
-          .uiList(notice.projectId)
-          .find(
-            (item) =>
-              item.id === panelId &&
-              item.owner === notice.source &&
-              item.slot === "pal.ui.panel",
-          );
-        if (!descriptor) throw Error("插件面板已不可用");
-      }
-      window.webContents.send("notifications:navigate", {
-        projectId: notice.projectId,
-        target,
-      });
+  registerSurfaces(surfaces, {
+    menuFrontends: {
+      preload: (parent) =>
+        applicationWindows?.has(parent)
+          ? join(__dirname, "../preload/application.cjs")
+          : undefined,
+      load: async (parent, popup, frontend) => {
+        if (!applicationWindows)
+          throw new Error("Application frontends unavailable");
+        await applicationWindows.loadChild(parent, popup, frontend);
+      },
     },
-    is.dev ? process.env.ELECTRON_RENDERER_URL : undefined,
-    () => !!userAccounts.session().user,
-  ));
-  notificationHost.register();
-  notifications.isViewed = (input, projectId) =>
-    !!projectId &&
-    input.target?.type === "conversation" &&
-    notificationHost.isViewingConversation(projectId, input.target.sessionId);
-  surfaces.onMounted = (window) => notificationHost.raise(window);
-  approvals.onPending = (request, context) => {
-    void notifications
-      .publish(
-        "system",
-        "PAL",
-        {
-          key: `approval:${request.id}`,
-          title: "需要你的确认",
-          body: request.title,
-          level: "warning",
-          pending: true,
-          target: { type: "conversation", sessionId: context.sessionId },
-        },
-        context.projectId,
-      )
-      .catch((error) => console.warn("Approval notification failed", error));
-  };
-  approvals.onSettled = (id, context) => {
-    void notifications
-      .settle("system", `approval:${id}`, context.projectId)
-      .catch((error) => console.warn("Notification settlement failed", error));
-  };
-  registerSurfaces(surfaces);
+  });
   const runtimeWorkspace = async (projectId: string, sessionId: string) => {
-    const workspace = await conversationWorkspace(
-      projects,
-      conversations,
-      projectId,
-      sessionId,
-    );
-    if (workspace.source === "task" && !workspace.path)
-      throw new Error(
-        "Task workspace was released; this conversation cannot run again",
-      );
+    const workspace = await workspaceBindings.context({
+      ...(projectId && projectId !== "independent" ? { projectId } : {}),
+      ...(sessionId ? { sessionId } : {}),
+    });
     if (!workspace.path)
       throw new Error("Select a workspace resource for this conversation");
     return workspace.path;
   };
-  conversations.onCreated((conversation) => {
-    void runtimeWorkspace(conversation.projectId, conversation.id)
-      .then((workspacePath) =>
-        plugins.sessionCreated({
-          projectId: conversation.projectId,
-          sessionId: conversation.id,
-          runId: `session-created:${conversation.id}`,
-          ...(workspacePath ? { workspacePath } : {}),
-          signal: new AbortController().signal,
-        }),
-      )
-      .catch((error) =>
-        console.warn("Session hook notification failed", error),
-      );
-  });
   const terminals = new TerminalService(surfaces, plugins, runtimeWorkspace);
-  workspaceBindings.setTerminalGuard((sessionId) =>
-    terminals.hasSessionBinding(sessionId),
-  );
+  nativeWorkspaceBindings = () => terminals.nativeBindings();
   registerTerminal(terminals);
   registerDocumentProtocol(plugins);
-  webPages = registerWebPreview(surfaces, attachments);
+  webPages = registerWebPreview(surfaces);
   plugins.webPages = (owner, command, context) =>
     webPages.execute(owner, command, context);
   plugins.panels = (owner, id, resource, context, close) =>
@@ -1194,518 +671,42 @@ app.whenReady().then(async () => {
       : surfaces.openPluginPanel(owner, context, id, resource);
   let closing = false;
   let closed = false;
-  // Electron has now closed the windows and revoked their UI bindings. Keep
-  // services alive until then, including when a before-quit listener cancels exit.
-  app.on("will-quit", (event) => {
-    if (closed) return;
-    event.preventDefault();
+  const shutdownMark = (phase: string) => {
+    if (process.env.PAL_STARTUP_PROFILE === "1")
+      console.info("[pal.shutdown]", phase);
+  };
+  // Drain the owners while Node is running normally, then enter Electron quit.
+  // Every UI uses the same application port; closing a window still asks its UI.
+  requestApplicationQuit = () => {
+    if (closed) return app.quit();
     if (closing) return;
     closing = true;
-    projectStopping = true;
-    runs.cancelAll();
+    shutdownMark("begin");
+    applicationWindows?.beginQuit();
+    for (const window of mainWindows) if (!window.isDestroyed()) window.hide();
     desktopWindows?.dispose();
     surfaces.disposeAll();
     terminals.dispose();
-    approvals.close();
+    shutdownMark("documents-released");
     void Promise.allSettled([
-      previewRunner.close(),
-      runs.closeObservationReplay(),
-      mcp.close(),
-      projects.close().then(() => plugins.close()),
-      historyIndex.close(),
-      attachmentText.close(),
+      previewRunner.close().finally(() => shutdownMark("preview-stopped")),
+      plugins.close().finally(() => shutdownMark("plugins-stopped")),
     ]).finally(() => {
       closed = true;
+      shutdownMark("native-quit");
       app.quit();
     });
-  });
-  const runs: RunService = new RunService(
-    conversations,
-    models,
-    journal,
-    (event) => {
-      conversationData.publishRunEvent(event);
-      if (event.type === "run.failed") {
-        void conversations
-          .get(event.sessionId)
-          .then((conversation) => {
-            if (!conversation || conversation.deletedAt) return;
-            if (
-              notificationHost.isViewingConversation(
-                conversation.projectId,
-                event.sessionId,
-              )
-            )
-              return;
-            return notifications.publish(
-              "system",
-              "PAL",
-              {
-                key: `run:${event.runId}`,
-                title: "对话运行失败",
-                body: conversation.title,
-                level: "error",
-                target: { type: "conversation", sessionId: event.sessionId },
-              },
-              conversation.projectId,
-            );
-          })
-          .catch((error) => console.warn("Run notification failed", error));
-      }
-      desktopWindows?.onRunEvent(event);
-      for (const window of BrowserWindow.getAllWindows()) {
-        if (!window.isDestroyed() && !desktopWindows?.owns(window))
-          window.webContents.send("runs:event", event);
-      }
-    },
-    undefined,
-    executor,
-    runtimeWorkspace,
-    attachments,
-    (request) => plugins.collectContext(request),
-    (request) => plugins.collectPromptSections(request),
-    (event, generate, signal) => plugins.observeRun(event, generate, signal),
-    {
-      owners: () => plugins.sessionCleanupOwners(),
-      setPending: (owners) => plugins.setCleanupPending(owners),
-      deliver: (owner, event, signal) =>
-        plugins.cleanupSession(owner, event, signal),
-    },
-    plugins.createAgent,
-    (context) => plugins.beginRunChanges(context),
-    (owner, projectId) => plugins.canDelegate(owner, projectId),
-    (owner, projectId) =>
-      plugins.canSchedule(owner, projectId) &&
-      plugins.canDelegate(owner, projectId),
-    {
-      beforePrompt: (request) => plugins.beforePrompt(request),
-      runFinished: (event) => plugins.runFinished(event),
-    },
-  );
-  runs.setWorkspaceLease(async (input, signal) => {
-    const workspace = await conversationWorkspace(
-      projects,
-      conversations,
-      input.projectId,
-      input.sessionId,
-    );
-    if (!workspace.path)
-      throw new Error("Select an available workspace before running");
-    const resources = workspaceResources();
-    const resource = workspace.resourceId
-      ? await resources.resolve(workspace.resourceId, { signal })
-      : await resources.register({ path: workspace.path }, { signal });
-    return resources.acquire(resource.id, { signal });
-  });
-  runs.setWorkspacePreparation({
-    plan: (context) => plugins.workspacePreparationPlan(context),
-    prepare: (id, context, report) =>
-      plugins.prepareWorkspace(id, context, report),
-    bind: (projectId, sessionId, resource) =>
-      workspaceBindings.bind(projectId, sessionId, resource),
-  });
-  plugins.delegation = runs.delegation;
-  runs.resolveExecutor = (reference, context) =>
-    executorCatalog.resolve(reference, context);
-  runs.executorAvailable = (reference, context) =>
-    executorCatalog.available(reference, context);
-  releaseExternalRuns();
-  registerIpc(
-    conversations,
-    models,
-    runs,
-    projects,
-    attachments,
-    appShellClient(plugins),
-    composerStartGuard,
-  );
-  plugins.scheduledWorkspaceAllocator = gitTaskWorkspaceAllocator(
-    paths.taskWorktrees,
-    (projectId) =>
-      projectId === "independent" ? undefined : projects.get(projectId).path,
-  );
-  const scheduledWorkspaces = new ScheduledWorkspaceService(
-    conversations,
-    () => plugins.scheduledWorkspaceAllocator,
-    (sessionId) => runs.isSessionBusy(sessionId),
-  );
-  plugins.scheduling = {
-    options: async (projectId) => {
-      if (projectId !== "independent") projects.get(projectId);
-      return {
-        isolatedWorkspaces: await scheduledWorkspaces.available(projectId),
-        projects: projects
-          .snapshot()
-          .items.map((item) => ({ id: item.id, name: item.name })),
-        conversations: (await conversations.list(projectId))
-          .filter((item) => !item.archived)
-          .slice(0, 200)
-          .map((item) => ({ id: item.id, title: item.title })),
-        models: await Promise.all(
-          (await models.list())
-            .filter((item) => item.enabled && item.purpose !== "embedding")
-            .map(async (item) =>
-              publicModelOption(
-                item,
-                [...new Set([item.defaultModel, ...item.models])].filter(
-                  Boolean,
-                ),
-              ),
-            ),
-        ),
-      };
-    },
-    target: async (projectId, sessionId, selection, authorizationProjectId) => {
-      if (projectId !== "independent") projects.get(projectId);
-      if (authorizationProjectId !== undefined)
-        projects.get(authorizationProjectId);
-      const parsed = (await import("./ipc/schemas")).startRunSchema.parse({
-        projectId,
-        sessionId: sessionId || "00000000-0000-4000-8000-000000000000",
-        selection,
-        content: "Schedule target validation",
-      });
-      const conversation = sessionId
-        ? await conversations.get(
-            parsed.sessionId as import("@anypal/contracts").SessionId,
-          )
-        : null;
-      if (
-        sessionId &&
-        (!conversation ||
-          conversation.deletedAt ||
-          conversation.archived ||
-          conversation.projectId !== projectId)
-      )
-        throw new Error("Scheduled conversation is unavailable");
-      const profile = (await models.list()).find(
-        (item) =>
-          item.id === parsed.selection.profileId &&
-          item.enabled &&
-          item.purpose !== "embedding",
-      );
-      if (
-        !profile ||
-        ![profile.defaultModel, ...profile.models].includes(
-          parsed.selection.model,
-        )
-      )
-        throw new Error("Scheduled model is unavailable");
-      validateSelectionReasoning(profile, parsed.selection);
-      return {
-        projectId,
-        sessionId: conversation?.id ?? "",
-        selection: parsed.selection,
-        ...(projectId === "independent" && authorizationProjectId
-          ? { authorizationProjectId }
-          : {}),
-      };
-    },
-    prepare: async (target, title, fresh, source) => {
-      target = structuredClone(target);
-      source = source ? structuredClone(source) : undefined;
-      const validated = await plugins.scheduling!.target!(
-        target.projectId,
-        fresh ? "" : target.sessionId,
-        target.selection,
-        target.authorizationProjectId,
-      );
-      if (
-        source &&
-        (typeof source.owner !== "string" ||
-          !source.owner ||
-          typeof source.taskId !== "string" ||
-          !source.taskId ||
-          source.taskId.length > 200 ||
-          typeof source.workbenchId !== "string" ||
-          !source.workbenchId ||
-          source.workbenchId.length > 200)
-      )
-        throw new Error("Invalid scheduled conversation source");
-      if (
-        source?.workspace !== undefined &&
-        source.workspace !== "git-worktree"
-      )
-        throw new Error("Invalid task workspace request");
-      if (
-        source?.baseCommit !== undefined &&
-        (source.workspace !== "git-worktree" ||
-          !/^[0-9a-f]{40,64}$/i.test(source.baseCommit))
-      )
-        throw new Error("Invalid task base commit");
-      if (
-        source?.conversationMode !== undefined &&
-        source.conversationMode !== "native"
-      )
-        throw new Error("Invalid task conversation mode");
-      if (
-        source?.presentation !== undefined &&
-        !isTaskSourcePresentation(source.presentation)
-      )
-        throw new Error("Invalid task conversation presentation");
-      if (
-        source?.workspace &&
-        source.checkout !== "branch" &&
-        source.checkout !== "detached"
-      )
-        throw new Error("Explicit worktree checkout mode is required");
-      if (
-        source?.includeLocalChanges !== undefined &&
-        (source.workspace !== "git-worktree" ||
-          typeof source.includeLocalChanges !== "boolean")
-      )
-        throw new Error("Invalid local changes request");
-      const workspace = source?.workspace
-        ? await scheduledWorkspaces.resolve(target.projectId, source)
-        : undefined;
-      if (
-        workspace &&
-        workspace.path ===
-          (target.projectId === "independent"
-            ? undefined
-            : projects.get(target.projectId).path)
-      )
-        throw new Error("Task worktree cannot be the shared project directory");
-      const markSource = async (id: import("@anypal/contracts").SessionId) => {
-        if (!source?.owner) return;
-        const current = await conversations.get(id);
-        if (
-          validated.sessionId &&
-          (current?.scheduledSource?.owner !== source.owner ||
-            current.scheduledSource.taskId !== source.taskId ||
-            current.scheduledSource.workbenchId !== source.workbenchId ||
-            current.scheduledSource.projectId !==
-              (target.authorizationProjectId ?? target.projectId))
-        )
-          throw new Error("Scheduled conversation is not owned by this task");
-        const retainedWorkspace =
-          workspace ?? current?.scheduledSource?.workspace;
-        await runs.bindScheduledSource(id, {
-          owner: source.owner,
-          taskId: source.taskId,
-          workbenchId: source.workbenchId,
-          projectId: target.authorizationProjectId ?? target.projectId,
-          ...(retainedWorkspace ? { workspace: retainedWorkspace } : {}),
-          ...(source.baseCommit ? { baseCommit: source.baseCommit } : {}),
-          ...(source.conversationMode
-            ? { conversationMode: source.conversationMode }
-            : {}),
-          ...(source.presentation
-            ? {
-                presentation: {
-                  ...source.presentation,
-                  label: source.presentation.label.trim(),
-                },
-              }
-            : {}),
-        });
-      };
-      if (validated.sessionId) {
-        await markSource(
-          validated.sessionId as import("@anypal/contracts").SessionId,
-        );
-        return validated;
-      }
-      const conversation = await conversations.create(target.projectId);
-      if (!workspace && target.projectId === "independent") {
-        const resource = await workspaceResources().allocate();
-        await conversations.setWorkspaceBinding(
-          conversation.id,
-          conversation.projectId,
-          { resourceId: resource.id, path: resource.path },
-        );
-      }
-      await conversations.update(conversation.id, {
-        title: title.trim().slice(0, 120) || "定时任务",
-      });
-      await markSource(conversation.id);
-      return { ...validated, sessionId: conversation.id };
-    },
-    workspace: (owner, target) => runs.scheduledTaskWorkspace(owner, target),
-    archiveWorkspace: async (owner, target) => {
-      const workspace = await runs.scheduledTaskWorkspace(owner, target);
-      const conversation = await conversations.get(
-        target.sessionId as import("@anypal/contracts").SessionId,
-      );
-      const source = conversation?.scheduledSource;
-      if (
-        !workspace ||
-        !source ||
-        source.owner !== owner ||
-        source.projectId !== target.projectId
-      )
-        throw new Error(
-          "Task workspace is not owned by this plugin and project",
-        );
-      return scheduledWorkspaces.archive(target.projectId, {
-        projectId: target.projectId,
-        owner,
-        taskId: source.taskId,
-        workbenchId: source.workbenchId,
-      });
-    },
-    workspaceStatus: async (owner, target) => {
-      const workspace = await runs.scheduledTaskWorkspace(owner, target);
-      const source = (
-        await conversations.get(
-          target.sessionId as import("@anypal/contracts").SessionId,
-        )
-      )?.scheduledSource;
-      if (
-        !workspace ||
-        !source ||
-        source.owner !== owner ||
-        source.projectId !== target.projectId
-      )
-        throw new Error(
-          "Task workspace is not owned by this plugin and project",
-        );
-      return scheduledWorkspaces.manage(
-        target.projectId,
-        {
-          projectId: target.projectId,
-          owner,
-          taskId: source.taskId,
-          workbenchId: source.workbenchId,
-        },
-        workspace,
-      ) as Promise<{
-        head: string;
-        branch?: string;
-        changes: string;
-        dirty: boolean;
-      }>;
-    },
-    createWorkspaceBranch: async (owner, target, name) => {
-      const workspace = await runs.scheduledTaskWorkspace(owner, target);
-      const source = (
-        await conversations.get(
-          target.sessionId as import("@anypal/contracts").SessionId,
-        )
-      )?.scheduledSource;
-      if (
-        !workspace ||
-        !source ||
-        source.owner !== owner ||
-        source.projectId !== target.projectId
-      )
-        throw new Error(
-          "Task workspace is not owned by this plugin and project",
-        );
-      return scheduledWorkspaces.manage(
-        target.projectId,
-        {
-          projectId: target.projectId,
-          owner,
-          taskId: source.taskId,
-          workbenchId: source.workbenchId,
-        },
-        workspace,
-        name,
-      ) as Promise<import("@anypal/contracts").ScheduledTaskWorkspace>;
-    },
-    inspect: (target, runId, owner) =>
-      runs.inspectScheduledTarget(target, runId, owner),
-    startRole: (owner, target, role, prompt, signal, options) =>
-      runs.startScheduledRole(owner, target, role, prompt, signal, options),
-    continueRole: (owner, target, previousRunId, prompt, signal) =>
-      runs.continueScheduledRole(owner, target, previousRunId, prompt, signal),
-    stop: (owner, target, runId) => runs.stopScheduledRun(owner, target, runId),
-    result: (owner, target, runId) =>
-      runs.scheduledRunResult(owner, target, runId),
-    snapshot: (owner, target, runId) =>
-      runs.scheduledRunSnapshot(owner, target, runId),
-    capture: async (context) => runs.captureScheduledTarget(context),
-    start: async (owner, target, prompt, signal, options) => {
-      target = structuredClone(target);
-      options = options ? structuredClone(options) : undefined;
-      signal.throwIfAborted();
-      const input = (await import("./ipc/schemas")).startRunSchema.parse({
-        ...target,
-        content: prompt,
-        ...(options?.executor ? { executor: options.executor } : {}),
-      });
-      return runs.startScheduledRun(
-        owner,
-        { ...target, selection: input.selection },
-        input.content,
-        signal,
-        input.executor ? { executor: input.executor } : undefined,
-      );
-    },
   };
-
-  runs.observationSchedule = (items) => plugins.observationSchedule(items);
-  plugins.setCleanupProcessor(() => runs.processSessionCleanups());
-  await runs
-    .startSessionCleanupReplay()
-    .catch((error) =>
-      console.warn("[Session cleanup replay initialization]", error),
-    );
-  await runs
-    .initializeObservationReplay(join(paths.state, "plugin-observations.json"))
-    .catch((error) => {
-      console.warn("[Observation replay initialization]", error);
-    });
-  const projectRemoval = new ProjectRemovalService(projects, plugins);
-  projects.onChanged(() => {
-    void projectRemoval.replayPending();
+  app.on("before-quit", (event) => {
+    if (closed) return;
+    event.preventDefault();
+    requestApplicationQuit();
   });
-  await projectRemoval.replayPending();
-  registerProjectIpc(appShellClient(plugins));
-  const updates = new AppUpdateService({
-    currentVersion: app.getVersion(),
-    directory: paths.updates,
-    automatic:
-      app.isPackaged && process.platform === "win32" && process.arch === "x64",
-    canInstall: await installedWindowsApplication(app.isPackaged),
-    request: marketFetch,
-    busy: () => runs.hasUnsettledWork(),
-    warnings: async (release) =>
-      plugins.list("").plugins.flatMap((plugin) => {
-        if (!plugin.effectiveEnabled && plugin.state !== "active") return [];
-        if (
-          plugin.origin === "bundled" &&
-          release.bundledPlugins.some((item) => item.id === plugin.manifest.id)
-        )
-          return [];
-        return Object.entries(requiredHostCapabilities(plugin.manifest))
-          .filter(
-            ([capability, version]) =>
-              (release.capabilities[capability] ?? 0) < version,
-          )
-          .map(([capability]) => `${plugin.manifest.id}: ${capability}`);
-      }),
-    install: async (installer, asset) => {
-      const resume = runs.suspendForUpdate();
-      try {
-        if (await runs.hasUnsettledWork())
-          throw new Error("Tasks are still running");
-        await prepareWindowsUpdate(
-          paths.updates,
-          installer,
-          asset,
-          updates.snapshot().release!.version,
-        );
-        setTimeout(() => app.quit(), 150);
-      } catch (error) {
-        resume();
-        throw error;
-      }
-    },
-  });
-  registerAppUpdates(updates);
-  await updates.initialize();
   startupMark("services-initialized");
   if (process.env.PAL_STARTUP_PROFILE === "1")
     console.info("[pal.startup]", JSON.stringify(startupStages));
-  accountWindows.ready();
-  updates.start();
-  app.once("will-quit", () => updates.stop());
-  if (desktopShell)
-    void desktopShell
-      .command(pendingShellArgs ?? process.argv)
-      .catch(console.warn);
+  applicationReady = true;
+  showMainWindow();
   if (!app.isPackaged && process.env.PAL_DEV_BRIDGE_DIR) {
     const closeBridge = await startDevelopmentBridge({
       directory: process.env.PAL_DEV_BRIDGE_DIR,
@@ -1734,7 +735,7 @@ app.whenReady().then(async () => {
   app.once("will-quit", () => market.stop());
 
   app.on("activate", () => {
-    accountWindows?.show();
+    showMainWindow();
   });
 });
 

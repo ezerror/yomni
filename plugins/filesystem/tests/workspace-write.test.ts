@@ -16,8 +16,8 @@ import { readPluginManifest } from "@anypal/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 
-import { ToolRegistry } from "@anypal/agent-host";
-import { ToolExecutor } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { ToolExecutor } from "@anypal/tool-runtime";
 
 async function fixture(
   run: (

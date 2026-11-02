@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 
-const source = "src/renderer/src";
+const source = "../../plugins/workbench/src/frontend";
 const content =
   "Inline $x^2$\n\n$$\n\\frac{1}{2}\n$$\n\n```typescript\nconst answer = 42;\n```\n\n```mermaid\ngraph LR\nA[开始]-->B[结束]\n```";
 const fixture = `

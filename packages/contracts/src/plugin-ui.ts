@@ -45,12 +45,6 @@ export interface PluginHostWorkbenchProps {
   overlayRoot?: HTMLElement | undefined;
 }
 
-/** Explicit opt-in ceiling; individual contributions keep smaller defaults. */
-export const PLUGIN_UI_MAX_EXPLICIT_CHARS = 32 * 1024 * 1024;
-/** An action string is JSON-escaped again inside its transport envelope. */
-export const PLUGIN_UI_MAX_TRANSPORT_CHARS =
-  2 * PLUGIN_UI_MAX_EXPLICIT_CHARS + 16384;
-
 /** Portable, data-only UI. No HTML, JavaScript, CSS or Electron objects cross this boundary. */
 export type PluginUiNode =
   | {
@@ -258,7 +252,7 @@ export interface PluginUiDescriptor {
   commands?: readonly string[];
   /** Producer invalidates explicitly; local state writes need no global catalog refresh. */
   commandInvalidation?: "manual";
-  /** Independent command payload and execution bounds. */
+  /** Optional producer-selected command payload and execution bounds; omitted fields are unbounded. */
   commandLimits?: {
     readonly maxInputChars?: number | undefined;
     readonly maxResultChars?: number | undefined;
@@ -269,12 +263,12 @@ export interface PluginUiDescriptor {
   scope?: "project" | "conversation";
   /** Opt-in to lazy workspace restoration. Unsupported panels require manual reopening. */
   restoreVersion?: number;
-  /** Input/time bounds for actual UI actions; defaults are 4000 chars/5s. */
+  /** Optional producer-selected UI action bounds; no input or time bounds apply by default. */
   actionLimits?: {
     readonly maxValueChars: number;
     readonly timeoutMs?: number | undefined;
   };
-  /** Opt-in data bounds for frontend panels and host-rendered contributions. */
+  /** Optional producer-selected view data bounds. */
   viewLimits?: { readonly maxChars: number; readonly maxValues: number };
   /** Host-owned microphone control routed to a same-owner composer action. */
   audioInput?: { contributionId: string; prepareCommand?: string };
@@ -307,7 +301,6 @@ export interface PluginUiDescriptor {
     draftStageAction?: string;
     followupStageAction?: string;
     draftReferencesAction?: string;
-    roleTasks?: boolean;
     locales?: import("./localization").MetadataLocales;
   };
   /** Panel launcher for an embedded conversation stage owned by this plugin. */
@@ -440,26 +433,6 @@ export interface PluginUiContribution
   actions?: readonly string[];
   /** Actions that return a view without changing shared plugin state. Skip broadcast invalidation. */
   readOnlyActions?: readonly string[];
-  /** Host-only hooks for fresh native role tasks. No policy or owner comes from the renderer. */
-  roleTasks?: {
-    catalog(
-      request: PluginUiRequest,
-      context: ToolContext,
-    ): Promise<readonly { id: string; name: string; description: string }[]>;
-    start(
-      input: {
-        workspaceKey: string;
-        roleId: string;
-        content: string;
-        selection: import("./models").ModelSelection;
-        attachmentIds?: readonly string[];
-        contextMode?: "compiled";
-        contextInput?: string;
-      },
-      request: PluginUiRequest,
-      context: ToolContext,
-    ): Promise<import("./plugin-surface").NativeConversationReceipt>;
-  };
   /** Real-time PTY binding; requires panel + terminal native capability. */
   bindTerminal?(
     request: PluginUiRequest,

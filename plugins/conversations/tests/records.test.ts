@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import {
   mkdtemp,
@@ -21,6 +21,11 @@ import {
 import { activate } from "../src/index";
 import manifest from "../pal-manifest.json";
 import { ConversationRecordStore, commitInput } from "../src/record-store";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...actual, appendFile: vi.fn(actual.appendFile) };
+});
 
 const directories: string[] = [];
 const stores: ConversationRecordStore[] = [];
@@ -78,6 +83,60 @@ it("persists standalone records, drafts, messages, references and producer event
   expect(secondPage.hasMore).toBe(false);
   expect(changes).toEqual([1, 2]);
   expect((await records.list({ projectId: null }))[0]?.id).toBe(first.id);
+});
+
+it("atomically creates initial content and producer events at a single creation cursor", async () => {
+  const root = await directory();
+  const records = await store(root);
+  const first = await records.create({
+    title: "First durable message",
+    initial: {
+      messages: [{ ...message("first"), attachmentRefs: ["message-ref"] }],
+      draft: { content: "next", attachmentRefs: ["draft-ref"] },
+      attachmentRefs: ["extra-ref"],
+      preferences: { presentation: { custom: true } },
+      events: [{ type: "workflow/created", payload: { first: true } }],
+    },
+  });
+  expect(first).toMatchObject({
+    revision: 1,
+    cursor: 1,
+    messages: [{ id: "first" }],
+    draft: { content: "next" },
+  });
+  expect(new Set(first.attachmentRefs)).toEqual(
+    new Set(["message-ref", "draft-ref", "extra-ref"]),
+  );
+  expect((await records.events(first.id)).events).toMatchObject([
+    { kind: "created", cursor: 1, events: [{ type: "workflow/created" }] },
+  ]);
+  expect(
+    (await readFile(join(root, `${first.id}.jsonl`), "utf8"))
+      .trim()
+      .split("\n"),
+  ).toHaveLength(1);
+  expect(first).not.toHaveProperty("operation");
+  await records.close();
+  expect(await (await store(root)).get(first.id)).toEqual(first);
+});
+
+it("never leaves an empty record when the initial content append fails before the first durable frame", async () => {
+  const root = await directory();
+  const records = await store(root);
+  const id = randomUUID();
+  const changes: unknown[] = [];
+  records.subscribe((change) => changes.push(change));
+  vi.mocked(appendFile).mockRejectedValueOnce(
+    new Error("Initial append failed"),
+  );
+  await expect(
+    records.create({ id, initial: { messages: [message("first")] } }),
+  ).rejects.toThrow("Initial append failed");
+  expect(changes).toEqual([]);
+  await records.close().catch(() => {});
+  const reopened = await store(root);
+  expect(await reopened.list()).toEqual([]);
+  expect(await reopened.get(id)).toBeNull();
 });
 
 it("serializes compare-and-swap commits and publishes only the winning durable change", async () => {

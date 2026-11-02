@@ -1,8 +1,13 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type {
+  ServiceBinding,
+  ServiceCallScope,
+  ServiceHandle,
+} from "@anypal/contracts/plugin";
 import type {
   FrontendServiceTransport,
   FrontendServiceOpenRequest,
   FrontendServiceChannel,
+  FrontendServiceOptions,
 } from "@anypal/contracts/frontend-services";
 export type * from "@anypal/contracts/frontend-services";
 import { abortable } from "./abort";
@@ -19,7 +24,7 @@ export function createFrontendServiceTransport(
       alias: string,
       method: string,
       input: unknown,
-      options?: { timeoutMs?: number },
+      options?: FrontendServiceOptions,
     ) => (await invoke("call", { alias, method, input, ...options })) as T,
     open: async (request) =>
       (await invoke("open", request)) as FrontendServiceChannel,
@@ -38,13 +43,24 @@ export function createFrontendServiceHandle(
   transport: FrontendServiceTransport,
   alias: string,
   apiVersion = 1,
+  binding?: ServiceBinding,
 ): ServiceHandle {
   const registrations = new Set<Promise<FrontendServiceChannel>>();
-  const options = (scope?: ServiceCallScope) => {
-    if (scope?.projectId !== undefined || scope?.sessionId !== undefined)
-      throw new Error("Frontend service scope is bound by the host");
+  const options = (scope?: ServiceCallScope): FrontendServiceOptions => {
     scope?.signal?.throwIfAborted();
-    return scope?.timeoutMs === undefined ? {} : { timeoutMs: scope.timeoutMs };
+    const data = {
+      ...(scope && Object.hasOwn(scope, "projectId")
+        ? { projectId: scope.projectId }
+        : {}),
+      ...(scope && Object.hasOwn(scope, "sessionId")
+        ? { sessionId: scope.sessionId }
+        : {}),
+    };
+    return {
+      ...(Object.keys(data).length ? { scope: data } : {}),
+      ...(binding ? { binding } : {}),
+      ...(scope?.timeoutMs === undefined ? {} : { timeoutMs: scope.timeoutMs }),
+    };
   };
   const iterator = (
     kind: FrontendServiceOpenRequest["kind"],

@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type {
-  ModelSelection,
-  PluginBackgroundModelsApi,
-  PluginTextModel,
-} from "@anypal/contracts";
+import type { ModelSelection, PluginTextModel } from "@anypal/contracts";
 import type { AssistantMemorySettings } from "../shared/types";
 import { completeMemoryModel } from "../src/memory-model";
+import type { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models";
 
 const selection: ModelSelection = {
   profileId: "saved-account",
@@ -47,7 +44,7 @@ function fixture(models: readonly PluginTextModel[] = [metadata]) {
     api: {
       listTextModels: async () => models,
       complete,
-    } as unknown as PluginBackgroundModelsApi,
+    } satisfies Pick<BackgroundModelsClient, "listTextModels" | "complete">,
     complete,
   };
 }

@@ -1,3 +1,5 @@
+import { taskFixture } from "../tests/task-fixture";
+import { schedulingFixture } from "../tests/scheduling-fixture";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -65,12 +67,7 @@ async function fixture(legacy?: string) {
         selected: ModelSelection,
       ) => ({ projectId, sessionId, selection: selected }),
     },
-    runBackground: (
-      _context: unknown,
-      operation: (signal: AbortSignal) => Promise<void>,
-    ) => {
-      background.push(operation);
-    },
+    tasks: taskFixture(background),
     invalidateUi() {},
   } as unknown as PluginContext;
   const context = {
@@ -78,7 +75,7 @@ async function fixture(legacy?: string) {
     sessionId: "",
     signal,
   } as ToolContext;
-  const service = new WorkflowService(host);
+  const service = new WorkflowService(host, schedulingFixture(host));
   await service.initialize();
   const act = (action: string, value: Record<string, unknown>) =>
     service.act(

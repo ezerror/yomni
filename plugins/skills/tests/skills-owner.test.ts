@@ -1,0 +1,780 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+import {
+  PluginRuntime,
+  parsePluginManifest,
+  parsePluginPackage,
+  type PluginSource,
+} from "@anypal/plugin-host";
+import type {
+  PluginContext,
+  PluginManifest,
+  PluginModule,
+  ServiceHandle,
+} from "@anypal/contracts/plugin";
+import { SkillsClient } from "@anypal/plugin-sdk/skills";
+import {
+  createSkillSource,
+  createSkillValidator,
+} from "@anypal/plugin-sdk/skill-source";
+import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
+import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+
+const require = createRequire(import.meta.url),
+  plugins = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const closes: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of closes.splice(0).reverse()) await close();
+  vi.restoreAllMocks();
+});
+async function built(name: string): Promise<PluginSource> {
+  const root = join(plugins, name),
+    pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")),
+    manifest = JSON.parse(
+      await readFile(join(root, "pal-manifest.json"), "utf8"),
+    );
+  return {
+    manifest: parsePluginPackage(pkg, manifest).manifest,
+    load: async () => {
+      const path = require.resolve(join(root, "dist/index.cjs"));
+      delete require.cache[path];
+      return require(path) as PluginModule;
+    },
+  };
+}
+const bare = (id: string): PluginManifest => ({
+  apiVersion: 1,
+  id,
+  name: id,
+  version: "1.0.0",
+  main: "test",
+  permissions: [],
+  declarations: {},
+});
+async function fixture(
+  options: {
+    root?: string;
+    sources?: readonly PluginSource[];
+    extra?: readonly string[];
+    lazy?: readonly string[];
+    permissions?: readonly string[];
+  } = {},
+) {
+  const root =
+      options.root ?? (await mkdtemp(join(tmpdir(), "pal-skills-owner-"))),
+    enabled = new Set<string>();
+  vi.spyOn(require("node:os"), "homedir").mockReturnValue(root);
+  const runtime = new PluginRuntime(
+    [],
+    (id) => enabled.has(id),
+    async (id) => join(root, id),
+  );
+  closes.push(async () => {
+    await runtime.close();
+    if (options.root) return;
+    const rel = relative(tmpdir(), root);
+    if (!rel || rel.startsWith("..") || isAbsolute(rel))
+      throw new Error("Unexpected fixture cleanup path");
+    await rm(root, { recursive: true, force: true });
+  });
+  for (const name of ["skills", ...(options.extra ?? [])]) {
+    const source = await built(name);
+    runtime.add(source);
+    enabled.add(source.manifest.id);
+  }
+  for (const source of options.sources ?? []) {
+    runtime.add(source);
+    enabled.add(source.manifest.id);
+  }
+  let client!: SkillsClient,
+    host!: PluginContext,
+    handles!: Readonly<Record<string, ServiceHandle>>;
+  const consumes: Record<
+    string,
+    {
+      contract: string;
+      apiVersion: number;
+      autoBind: true;
+      transport?: "reference";
+    }
+  > = {
+    catalog: { contract: "pal.skills.catalog", apiVersion: 1, autoBind: true },
+    instructions: {
+      contract: "pal.skills.instructions",
+      apiVersion: 1,
+      autoBind: true,
+    },
+    management: {
+      contract: "pal.skills.management",
+      apiVersion: 1,
+      autoBind: true,
+    },
+  };
+  if (options.extra?.includes("workspaces")) {
+    consumes.resources = {
+      contract: "pal.workspaces.resources",
+      apiVersion: 1,
+      autoBind: true,
+    };
+    consumes.leases = {
+      contract: "pal.workspaces.leases",
+      apiVersion: 1,
+      transport: "reference",
+      autoBind: true,
+    };
+  }
+  if (options.extra?.includes("agent-tools")) {
+    consumes.tools = {
+      contract: "pal.agent-tools.execution",
+      apiVersion: 1,
+      transport: "reference",
+      autoBind: true,
+    };
+    consumes.toolsManagement = {
+      contract: "pal.agent-tools.management",
+      apiVersion: 1,
+      autoBind: true,
+    };
+  }
+  if (options.extra?.includes("agent-support"))
+    consumes.prompts = {
+      contract: "pal.agent-support.prompts",
+      apiVersion: 1,
+      autoBind: true,
+    };
+  if (options.extra?.includes("conversation-workflow")) {
+    consumes.workflowQuery = {
+      contract: "pal.conversations.workflow.query",
+      apiVersion: 1,
+      autoBind: true,
+    };
+    consumes.workflowWrite = {
+      contract: "pal.conversations.workflow.write",
+      apiVersion: 1,
+      autoBind: true,
+    };
+  }
+  const permissions = options.permissions ?? [
+    "pal.skills.read",
+    "pal.skills.manage",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.fs.read",
+    "pal.fs.write",
+    "pal.workspace-resources.manage",
+    "pal.workspace-resources.use",
+    "pal.agent-tools.execute",
+    "pal.agent-tools.manage",
+    "pal.agent-support.read",
+    "pal.conversation-workflow.read",
+    "pal.conversation-workflow.write",
+  ];
+  const optionalPermissions = permissions.filter(
+    (id) =>
+      ![
+        "pal.skills.read",
+        "pal.skills.manage",
+        "pal.storage.read",
+        "pal.storage.write",
+        "pal.fs.read",
+        "pal.fs.write",
+      ].includes(id),
+  );
+  runtime.add({
+    manifest: parsePluginManifest({
+      ...bare("test.consumer"),
+      permissions,
+      optionalPermissions,
+      consumes,
+    }),
+    load: async () => ({
+      activate: async (context) => {
+        host = context;
+        handles = context.services!;
+        client = new SkillsClient({
+          catalog: handles.catalog!,
+          instructions: handles.instructions!,
+          management: handles.management!,
+        });
+      },
+    }),
+  });
+  enabled.add("test.consumer");
+  const startup = new Set(
+    [...enabled].filter((id) => !options.lazy?.includes(id)),
+  );
+  await runtime.reconcile(enabled, {}, startup);
+  expect(
+    runtime
+      .list()
+      .filter(
+        (entry) => startup.has(entry.manifest.id) && entry.state !== "active",
+      )
+      .map((entry) => [entry.manifest.id, entry.error]),
+  ).toEqual([]);
+  return { root, runtime, enabled, client, host, handles };
+}
+async function skill(
+  root: string,
+  name: string,
+  body = "Complete this task using the skill.",
+) {
+  const path = join(root, name);
+  await mkdir(path, { recursive: true });
+  await writeFile(
+    join(path, "SKILL.md"),
+    `---\nname: ${name}\ndescription: Instructions for ${name}\nallowed-tools: [read_file]\n---\n${body}\n`,
+  );
+  return path;
+}
+
+it("discovers standard user CLI roots lazily, including directories created after activation", async () => {
+  const h = await fixture();
+  expect(await h.client.list()).toEqual([]);
+  await skill(join(h.root, ".agents", "skills"), "from-agents", "AGENTS ROOT");
+  await skill(join(h.root, ".pal", "skills"), "from-pal", "PAL ROOT");
+  const entries = await h.client.list();
+  expect(entries.map((entry) => entry.invocationId).sort()).toEqual([
+    "from-agents",
+    "from-pal",
+  ]);
+  expect(await h.client.read("from-agents")).toContain("AGENTS ROOT");
+  expect(await h.client.read("from-pal")).toContain("PAL ROOT");
+});
+
+it("owns local discovery and inherited switches without projects, tools or a host skill registry", async () => {
+  const h = await fixture(),
+    directory = await skill(join(h.root, "explicit"), "pdf", "PRIVATE BODY");
+  await h.client.addRoot(dirname(directory));
+  const entries = await h.client.list(),
+    entry = entries[0]!;
+  expect(entries).toHaveLength(1);
+  expect(JSON.stringify(entries)).not.toContain("PRIVATE BODY");
+  expect(await h.client.read(entry.id, entry.revision)).toContain(
+    "PRIVATE BODY",
+  );
+  await h.client.setEnabled([entry.id], false);
+  const session = h.client.withScope({ sessionId: "projectless-session" });
+  expect((await session.list())[0]).toMatchObject({
+    enabled: false,
+    scopeSource: "global",
+    scopeOverride: null,
+  });
+  await session.setEnabled([entry.id], true, {
+    sessionId: "projectless-session",
+  });
+  expect((await session.list())[0]).toMatchObject({
+    enabled: true,
+    scopeSource: "overlay",
+    scopeOverride: true,
+  });
+  await expect(session.setEnabled([entry.id], true, {})).rejects.toThrow(
+    /scope/,
+  );
+  await session.setEnabled([entry.id], null, {
+    sessionId: "projectless-session",
+  });
+  expect((await session.list())[0]?.enabled).toBe(false);
+});
+
+it("discovers a leased unbound workspace and keeps a disabled override from falling back globally", async () => {
+  const h = await fixture({ extra: ["workspaces"] }),
+    global = await skill(join(h.root, "global"), "pdf", "GLOBAL");
+  await h.client.addRoot(dirname(global));
+  const resources = new WorkspaceResourceClient(
+      h.handles.resources!,
+      h.handles.leases!,
+    ),
+    workspace = await resources.allocate();
+  await skill(join(workspace.path, ".agents/skills"), "pdf", "WORKSPACE");
+  const client = h.client.withScope({ sessionId: "unbound" }),
+    discovery = { workspaceResource: workspace.id },
+    list = await client.list(discovery);
+  expect(list).toHaveLength(2);
+  const local = list.find((entry) => entry.origin === "workspace")!;
+  expect(list.find((entry) => entry.origin === "global")).toMatchObject({
+    enabled: false,
+    shadowed: true,
+  });
+  expect(await client.read("pdf", undefined, discovery)).toContain("WORKSPACE");
+  await client.setEnabled([local.id], false, { sessionId: "unbound" });
+  await expect(client.read("pdf", undefined, discovery)).rejects.toThrow(
+    /unavailable/,
+  );
+  expect(await resources.busy(workspace.id)).toMatchObject({
+    busy: false,
+    leases: 0,
+  });
+});
+
+it("advertises a static source without executing it, then reads through one demanded clone service", async () => {
+  let loads = 0,
+    reads = 0;
+  let execution:
+    | import("@anypal/contracts/skills").SkillExecutionContext
+    | undefined;
+  const metadata = {
+    id: "example.skills.pdf",
+    invocationId: "pdf",
+    name: "PDF",
+    description: "Process PDF documents",
+  };
+  const source: PluginSource = {
+    manifest: parsePluginManifest({
+      ...bare("example.skills"),
+      permissions: ["pal.storage.read"],
+      skills: [metadata],
+      provides: {
+        "example.skills.skills": {
+          contract: "pal.skills.source",
+          apiVersion: 1,
+        },
+      },
+    }),
+    load: async () => {
+      loads++;
+      return {
+        activate: async (host) => ({
+          services: {
+            "example.skills.skills": createSkillSource(
+              host,
+              [
+                {
+                  ...metadata,
+                  read: async (_scope, invoked) => {
+                    execution = invoked;
+                    reads++;
+                    return "SOURCE BODY";
+                  },
+                },
+              ],
+              "v1",
+            ),
+          },
+        }),
+      };
+    },
+  };
+  const h = await fixture({ sources: [source], lazy: ["example.skills"] });
+  const list = await h.client.list();
+  expect(loads).toBe(0);
+  expect(reads).toBe(0);
+  expect(list[0]?.id).toBe(metadata.id);
+  expect(await h.client.read(metadata.id)).toBe("SOURCE BODY");
+  expect(loads).toBe(1);
+  expect(reads).toBe(1);
+  expect(
+    await h.client.read(metadata.id, undefined, {}, { runId: "actual-run-7" }),
+  ).toBe("SOURCE BODY");
+  expect(execution).toEqual({ runId: "actual-run-7" });
+  await expect(
+    h.client.read(metadata.id, undefined, {}, { runId: "../escape" }),
+  ).rejects.toThrow();
+  expect(reads).toBe(2);
+  h.enabled.delete("example.skills");
+  await h.runtime.reconcile(h.enabled);
+  await expect(h.client.read(metadata.id)).rejects.toThrow(/unavailable/);
+});
+
+it("rejects source replacement and validation changes while a lazy body is being read", async () => {
+  let entered!: () => void,
+    resume!: () => void,
+    valid = true;
+  const waiting = new Promise<void>((done) => {
+      entered = done;
+    }),
+    blocked = new Promise<void>((done) => {
+      resume = done;
+    });
+  const metadata = {
+    id: "example.skills.pdf",
+    invocationId: "pdf",
+    name: "PDF",
+    description: "Process PDF documents",
+  };
+  const source: PluginSource = {
+    manifest: parsePluginManifest({
+      ...bare("example.skills"),
+      permissions: ["pal.storage.read"],
+      skills: [metadata],
+      provides: {
+        "example.skills.skills": {
+          contract: "pal.skills.source",
+          apiVersion: 1,
+        },
+      },
+    }),
+    load: async () => ({
+      activate: async (host) => ({
+        services: {
+          "example.skills.skills": createSkillSource(
+            host,
+            [
+              {
+                ...metadata,
+                validate: async () => valid,
+                read: async () => {
+                  entered();
+                  await blocked;
+                  return "WITHDRAWN BODY";
+                },
+              },
+            ],
+            "v1",
+          ),
+        },
+      }),
+    }),
+  };
+  const h = await fixture({ sources: [source] }),
+    result = h.client.read(metadata.id);
+  await waiting;
+  valid = false;
+  resume();
+  await expect(result).rejects.toThrow(/changed|stale/);
+  const old = h.handles.instructions!;
+  await h.runtime.close();
+  await expect(old.call("read", { id: metadata.id })).rejects.toThrow();
+});
+
+it("rejects stale local instructions and resource traversal while retaining bounded resource reads", async () => {
+  const h = await fixture(),
+    directory = await skill(join(h.root, "local"), "pdf");
+  await writeFile(join(directory, "notes.txt"), "a".repeat(17000));
+  await h.client.addRoot(dirname(directory));
+  const entry = (await h.client.list())[0]!,
+    page = await h.client.resource(entry.id, "notes.txt");
+  expect(page.content).toHaveLength(16000);
+  expect(page.nextOffset).toBe(16000);
+  expect(
+    (await h.client.resource(entry.id, "notes.txt", page.nextOffset!)).content,
+  ).toHaveLength(1000);
+  await expect(h.client.resource(entry.id, "../outside.txt")).rejects.toThrow(
+    /relative/,
+  );
+  await writeFile(join(directory, "SKILL.md"), "Changed after catalog");
+  await expect(h.client.read(entry.id, entry.revision)).rejects.toThrow(
+    /changed/,
+  );
+});
+
+it("installs reviewed immutable bytes atomically and persists its own registration and disabled switch", async () => {
+  const h = await fixture(),
+    source = await skill(join(h.root, "package"), "pdf", "REVIEWED");
+  const resolution = await h.client.resolve({ source }),
+    plan = resolution.plans![0]!;
+  expect(await h.client.preview(plan.id)).toEqual(plan);
+  await writeFile(join(source, "SKILL.md"), "Changed source after review");
+  const result = await h.client.install(plan.id, { activation: "disabled" });
+  expect(result.status).toBe("installed");
+  expect((await h.client.list())[0]).toMatchObject({
+    id: result.skillId,
+    enabled: false,
+  });
+  await h.client.setEnabled([result.skillId], true);
+  expect(await h.client.read(result.skillId)).toContain("REVIEWED");
+  await h.runtime.close();
+  const reopened = await fixture({ root: h.root });
+  expect(await reopened.client.read(result.skillId)).toContain("REVIEWED");
+});
+
+it("rejects altered staging and never overwrites a different installed package", async () => {
+  const h = await fixture(),
+    source = await skill(join(h.root, "source"), "pdf", "ORIGINAL");
+  const plan = (await h.client.resolve({ source })).plans![0]!;
+  await writeFile(
+    join(h.root, "pal.skills/staging", plan.id, "SKILL.md"),
+    "Tampered",
+  );
+  await expect(h.client.install(plan.id)).rejects.toThrow(/changed/);
+  expect(await h.client.list()).toEqual([]);
+  const fresh = (await h.client.resolve({ source })).plans![0]!;
+  const installed = await h.client.install(fresh.id);
+  await writeFile(join(source, "SKILL.md"), "Different contents");
+  const changed = (await h.client.resolve({ source })).plans![0]!;
+  await expect(h.client.install(changed.id)).rejects.toThrow(/different skill/);
+  expect(await h.client.read(installed.skillId)).toContain("ORIGINAL");
+});
+
+it("installs projectless session skills only in their registered workspace and scope", async () => {
+  const h = await fixture({ extra: ["workspaces"] }),
+    source = await skill(join(h.root, "source"), "pdf"),
+    resources = new WorkspaceResourceClient(
+      h.handles.resources!,
+      h.handles.leases!,
+    ),
+    workspace = await resources.allocate();
+  const client = h.client.withScope({ sessionId: "one" }),
+    plan = (await client.resolve({ source })).plans![0]!;
+  await client.install(plan.id, { workspaceResource: workspace.id });
+  expect(
+    (await client.list({ workspaceResource: workspace.id })).filter(
+      (entry) => entry.enabled,
+    ),
+  ).toHaveLength(1);
+  expect(
+    await h.client
+      .withScope({ sessionId: "two" })
+      .list({ workspaceResource: workspace.id }),
+  ).toEqual([]);
+  expect(await resources.busy(workspace.id)).toMatchObject({ leases: 0 });
+});
+
+it("uses ordinary tools and prompt providers in the plain kernel without host registries", async () => {
+  const h = await fixture({ extra: ["agent-tools", "agent-support"] }),
+    directory = await skill(
+      join(h.root, "explicit"),
+      "pdf",
+      "TASK INSTRUCTIONS",
+    );
+  await h.client.addRoot(dirname(directory));
+  const entry = (await h.client.list())[0]!,
+    tools = new AgentToolsClient({
+      execution: h.handles.tools!,
+      management: h.handles.toolsManagement!,
+    });
+  await tools.setApprovalMode("smart");
+  const context = {
+    sessionId: "session",
+    runId: "run",
+    signal: new AbortController().signal,
+  };
+  const executor = await tools.openExecutor(context);
+  try {
+    expect(executor.catalog().map((tool) => tool.id)).toContain(
+      "skill_execute",
+    );
+    const result = await executor.execute(
+      { id: "call", name: "skill_execute", input: { skill: entry.id } },
+      context,
+    );
+    expect(result).toContain("TASK INSTRUCTIONS");
+    expect(result).toContain("Skills do not grant permissions");
+  } finally {
+    await executor.close();
+  }
+  const prompts = await new AgentSupportClient(
+    { prompts: h.handles.prompts! },
+    { sessionId: context.sessionId },
+  ).collectPromptSections({
+    sessionId: context.sessionId,
+    runId: context.runId,
+    availableToolIds: ["skill_execute"],
+  });
+  expect(prompts[0]?.text).toContain(entry.id);
+  expect(prompts[0]?.text).not.toContain("TASK INSTRUCTIONS");
+});
+
+it("checks network authority before a download and cannot widen a narrowed read budget", async () => {
+  const h = await fixture();
+  await expect(
+    h.client.resolve({ source: "https://example.invalid/skill.zip" }),
+  ).rejects.toThrow(/network access/);
+  await expect(
+    h.host.withCallPolicy!({ permissionBudget: [] }, () =>
+      h.client.read("anything"),
+    ),
+  ).rejects.toThrow(/permission|Permission|authorized/);
+});
+
+it("validates local source references through an ordinary provider before advertising and reading them", async () => {
+  let valid = true;
+  const validator: PluginSource = {
+    manifest: parsePluginManifest({
+      ...bare("test.validator"),
+      permissions: ["pal.storage.read"],
+      provides: {
+        "test.validator.skills": {
+          contract: "pal.skills.validation",
+          apiVersion: 1,
+        },
+      },
+    }),
+    load: async () => ({
+      activate: async (host) => ({
+        services: {
+          "test.validator.skills": createSkillValidator(
+            host,
+            async (reference) => valid && reference === "current",
+          ),
+        },
+      }),
+    }),
+  };
+  const h = await fixture({ sources: [validator] }),
+    path = await skill(join(h.root, "validated"), "pdf");
+  await writeFile(
+    join(path, "SKILL.md"),
+    "---\nname: pdf\ndescription: Validated skill\nsource-validation:\n  pluginId: test.validator\n  reference: current\n---\nVALIDATED BODY\n",
+  );
+  await h.client.addRoot(dirname(path));
+  const entry = (await h.client.list())[0]!;
+  expect(entry).toBeDefined();
+  expect(await h.client.read(entry.id)).toContain("VALIDATED BODY");
+  valid = false;
+  expect(await h.client.list()).toEqual([]);
+  await expect(h.client.read(entry.id)).rejects.toThrow(/unavailable/);
+});
+
+it("persists concurrent scoped group switches without losing either update and refuses readonly writes", async () => {
+  const h = await fixture(),
+    root = join(h.root, "scope-root");
+  await skill(root, "pdf");
+  await skill(root, "docs");
+  await h.client.addRoot(root);
+  const list = await h.client.list(),
+    first = list[0]!,
+    second = list[1]!;
+  await Promise.all([
+    h.client.setEnabled([first.id], false),
+    h.client.setEnabled([second.id], false, { projectId: "project" }),
+  ]);
+  expect(
+    (await h.client.withScope({ projectId: "project" }).list()).every(
+      (entry) => !entry.enabled,
+    ),
+  ).toBe(true);
+  await expect(
+    h.host.withCallPolicy!({ readOnly: true }, () =>
+      h.client.setEnabled([first.id], true),
+    ),
+  ).rejects.toThrow(/authorized/);
+  expect(
+    (await h.client.list()).find((entry) => entry.id === first.id)?.enabled,
+  ).toBe(false);
+});
+
+it("loads an unbound conversation's workspace skill through the ordinary tool provider", async () => {
+  const h = await fixture({
+    extra: [
+      "conversations",
+      "run-state",
+      "conversation-workflow",
+      "workspaces",
+      "agent-tools",
+    ],
+  });
+  const resources = new WorkspaceResourceClient(
+      h.handles.resources!,
+      h.handles.leases!,
+    ),
+    workspace = await resources.allocate();
+  await skill(
+    join(workspace.path, ".agents/skills"),
+    "pdf",
+    "SESSION WORKSPACE INSTRUCTIONS",
+  );
+  const workflow = conversationWorkflowClient({
+    query: h.handles.workflowQuery!,
+    write: h.handles.workflowWrite!,
+  });
+  const conversation = await workflow.create(undefined);
+  await workflow.setWorkspaceBinding(conversation.id, undefined, {
+    resourceId: workspace.id,
+    path: workspace.path,
+  });
+  const tools = new AgentToolsClient({
+    execution: h.handles.tools!,
+    management: h.handles.toolsManagement!,
+  });
+  await tools.setApprovalMode("smart");
+  const context = {
+    sessionId: conversation.id,
+    runId: "run",
+    signal: new AbortController().signal,
+  };
+  const executor = await tools.openExecutor(context);
+  try {
+    expect(
+      await executor.execute(
+        { id: "skill", name: "skill_execute", input: { skill: "pdf" } },
+        context,
+      ),
+    ).toContain("SESSION WORKSPACE INSTRUCTIONS");
+  } finally {
+    await executor.close();
+  }
+  expect(await resources.busy(workspace.id)).toMatchObject({ leases: 0 });
+});
+
+it("keeps UTF-8 resource pagination at complete character boundaries", async () => {
+  const h = await fixture(),
+    directory = await skill(join(h.root, "utf8"), "pdf");
+  await writeFile(join(directory, "notes.txt"), `${"x".repeat(15999)}中文`);
+  await h.client.addRoot(dirname(directory));
+  const entry = (await h.client.list())[0]!,
+    first = await h.client.resource(entry.id, "notes.txt");
+  expect(first.content).toBe("x".repeat(15999));
+  expect(first.nextOffset).toBe(15999);
+  const second = await h.client.resource(
+    entry.id,
+    "notes.txt",
+    first.nextOffset!,
+  );
+  expect(second).toMatchObject({ content: "中文", nextOffset: null });
+});
+
+it("withdraws an in-flight source body when that provider is disabled", async () => {
+  let enter!: () => void, resume!: () => void;
+  const entered = new Promise<void>((done) => {
+      enter = done;
+    }),
+    blocked = new Promise<void>((done) => {
+      resume = done;
+    });
+  const metadata = {
+    id: "example.skills.pdf",
+    invocationId: "pdf",
+    name: "PDF",
+    description: "Process PDF documents",
+  };
+  const source: PluginSource = {
+    manifest: parsePluginManifest({
+      ...bare("example.skills"),
+      permissions: ["pal.storage.read"],
+      skills: [metadata],
+      provides: {
+        "example.skills.skills": {
+          contract: "pal.skills.source",
+          apiVersion: 1,
+        },
+      },
+    }),
+    load: async () => ({
+      activate: async (host) => ({
+        services: {
+          "example.skills.skills": createSkillSource(
+            host,
+            [
+              {
+                ...metadata,
+                read: async () => {
+                  enter();
+                  await blocked;
+                  return "REVOKED BODY";
+                },
+              },
+            ],
+            "v1",
+          ),
+        },
+      }),
+    }),
+  };
+  const h = await fixture({ sources: [source] });
+  const result = h.client.read(metadata.id),
+    rejected = expect(result).rejects.toThrow();
+  await entered;
+  h.enabled.delete("example.skills");
+  const stopped = h.runtime.reconcile(h.enabled);
+  resume();
+  await stopped;
+  await rejected;
+  expect(await h.client.list()).toEqual([]);
+});

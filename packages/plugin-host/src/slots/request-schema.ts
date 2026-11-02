@@ -5,7 +5,7 @@ export const slotRequestSchema = z.discriminatedUnion("operation", [
   z
     .object({
       operation: z.literal("mount"),
-      slot: z.string().min(1).max(120),
+      slot: z.string().min(1),
       context,
     })
     .strict(),
@@ -17,8 +17,9 @@ export const slotRequestSchema = z.discriminatedUnion("operation", [
       operation: z.literal("invoke"),
       mount,
       handle: z.string().uuid(),
-      command: z.string().min(1).max(120),
+      command: z.string().min(1),
       input: z.unknown(),
+      readOnly: z.boolean().optional(),
     })
     .strict(),
   z

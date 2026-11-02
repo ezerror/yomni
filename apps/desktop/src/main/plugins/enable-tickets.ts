@@ -7,8 +7,6 @@ export class EnableTickets {
   issue(binding: string): string {
     for (const [id, entry] of this.entries)
       if (entry.expires < Date.now()) this.entries.delete(id);
-    if (this.entries.size >= 32)
-      this.entries.delete(this.entries.keys().next().value!);
     const token = randomUUID();
     this.entries.set(token, { binding, expires: Date.now() + 120000 });
     return token;

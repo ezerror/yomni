@@ -1,0 +1,178 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { ToolPreferences } from "../src/preferences";
+import { ToolApprovals } from "../src/approvals";
+
+const roots: string[] = [];
+afterEach(async () => {
+  vi.useRealTimers();
+  for (const root of roots.splice(0))
+    await rm(root, { recursive: true, force: true });
+});
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), "tool-owner-approvals-"));
+  roots.push(root);
+  const path = join(root, "tools.json");
+  const preferences = new ToolPreferences(path);
+  await preferences.initialize();
+  const registry = new ToolRegistry();
+  const write = {
+    definition: {
+      id: "write",
+      title: "Write",
+      description: "Write a note",
+      inputSchema: { type: "object" },
+      requiredPermissions: ["pal.fs.write"],
+    },
+    execute: async () => ({}),
+  };
+  registry.register("fixture.writer", write);
+  registry.register("fixture.reader", {
+    definition: {
+      ...write.definition,
+      id: "read",
+      requiredPermissions: ["pal.fs.read"],
+    },
+    execute: async () => ({}),
+  });
+  const create = (store = preferences) =>
+    new ToolApprovals(
+      store,
+      () => registry,
+      () => "",
+      () => "fixture.runner",
+      () => {},
+      (permission) => permission === "pal.fs.read",
+    );
+  const approvals = create();
+  const controller = new AbortController();
+  const context = {
+    projectId: "project",
+    sessionId: "session",
+    runId: "run",
+    signal: controller.signal,
+  };
+  const call = { id: "call", name: "write", input: {} };
+  const decide = async (
+    allow: boolean,
+    remember = false,
+    service = approvals,
+  ) => service.resolve(service.snapshot().pending[0]!.id, allow, remember);
+  return {
+    root,
+    path,
+    preferences,
+    registry,
+    create,
+    approvals,
+    controller,
+    context,
+    call,
+    decide,
+  };
+}
+
+it("distinguishes refusal from timeout and removes the pending request", async () => {
+  const f = await fixture();
+  vi.useFakeTimers();
+  const refused = f.approvals.request(f.call, f.context);
+  await f.decide(false);
+  expect(await refused).toBe(false);
+  const timed = f.approvals.request(f.call, f.context);
+  const rejection = expect(timed).rejects.toThrow("APPROVAL_TIMEOUT");
+  await vi.advanceTimersByTimeAsync(120000);
+  await rejection;
+  expect(f.approvals.snapshot().pending).toEqual([]);
+});
+
+it("persists the approval mode and keeps unknown or writing actions pending in smart mode", async () => {
+  const f = await fixture();
+  expect(f.preferences.mode).toBe("ask");
+  await f.approvals.mode("smart");
+  expect(
+    await f.approvals.request({ ...f.call, name: "read" }, f.context),
+  ).toBe(true);
+  for (const name of ["write", "unknown"]) {
+    const request = f.approvals.request({ ...f.call, name }, f.context);
+    expect(f.approvals.snapshot().pending).toHaveLength(1);
+    await f.decide(false);
+    expect(await request).toBe(false);
+  }
+  await f.approvals.mode("full");
+  expect(await f.approvals.request(f.call, f.context)).toBe(true);
+  const reloaded = new ToolPreferences(f.path);
+  await reloaded.initialize();
+  expect(reloaded.mode).toBe("full");
+  expect(() => reloaded.setMode("invalid" as never)).toThrow(
+    "valid approval mode",
+  );
+});
+
+it("persists remembered approvals for one project and revokes them through the owner", async () => {
+  const f = await fixture();
+  await f.approvals.mode("smart");
+  const request = f.approvals.request(f.call, f.context);
+  await f.decide(true, true);
+  expect(await request).toBe(true);
+  const reloaded = new ToolPreferences(f.path);
+  await reloaded.initialize();
+  const approvals = f.create(reloaded);
+  expect(
+    await approvals.request(
+      { ...f.call, input: { note: "another" } },
+      { ...f.context, sessionId: "another" },
+    ),
+  ).toBe(true);
+  expect(approvals.snapshot().remembered[0]).toMatchObject({
+    scope: "project",
+    scopeId: "project",
+  });
+  const other = approvals.request(f.call, { ...f.context, projectId: "other" });
+  expect(approvals.snapshot().pending).toHaveLength(1);
+  await f.decide(false, false, approvals);
+  expect(await other).toBe(false);
+  await approvals.revoke(approvals.snapshot().remembered[0]!.id);
+  expect(approvals.snapshot().remembered).toEqual([]);
+  const revoked = approvals.request(f.call, f.context);
+  expect(approvals.snapshot().pending).toHaveLength(1);
+  approvals.close();
+  expect(await revoked).toBe(false);
+});
+
+it("ask still prompts after remembering, while one-time approval leaves no stored decision", async () => {
+  const f = await fixture();
+  const oneTime = f.approvals.request(f.call, f.context);
+  await f.decide(true);
+  expect(await oneTime).toBe(true);
+  expect(f.approvals.snapshot().remembered).toEqual([]);
+  const remembered = f.approvals.request(f.call, f.context);
+  await f.decide(true, true);
+  expect(await remembered).toBe(true);
+  const again = f.approvals.request(f.call, f.context);
+  expect(f.approvals.snapshot().pending).toHaveLength(1);
+  await f.decide(false);
+  expect(await again).toBe(false);
+});
+
+it("keeps projectless remembered decisions in their conversation and releases cancelled requests", async () => {
+  const f = await fixture();
+  await f.approvals.mode("smart");
+  const { projectId: _project, ...context } = f.context;
+  const request = f.approvals.request(f.call, context);
+  await f.decide(true, true);
+  expect(await request).toBe(true);
+  expect(f.approvals.snapshot().remembered[0]).toMatchObject({
+    scope: "session",
+    scopeId: "session",
+  });
+  const other = f.approvals.request(f.call, { ...context, sessionId: "other" });
+  expect(f.approvals.snapshot().pending).toHaveLength(1);
+  f.controller.abort();
+  expect(await other).toBe(false);
+  await expect(f.approvals.resolve("unknown", true, true)).rejects.toThrow(
+    "no longer pending",
+  );
+});

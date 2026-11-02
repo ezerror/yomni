@@ -1,3 +1,4 @@
+import { hostIpcResult } from "../ipc/host-ipc-result";
 import {
   slotRequestSchema,
   frontendServiceCallSchema,
@@ -9,11 +10,10 @@ import {
   isFrontendCommand,
 } from "@anypal/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { registerPanelMenu } from "./panel-menu";
+import { registerPanelMenu, type PanelMenuFrontends } from "./panel-menu";
 import { BrowserWindow, ipcMain } from "electron";
 import { z } from "zod";
 import { SurfaceService } from "./surface-service";
-import { MAX_ATTACHMENT_BYTES } from "../extensions/attachment-service";
 import { composerWorkbenchCallSchema } from "./composer-workbench-policy";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 import {
@@ -25,7 +25,10 @@ import {
   stageStateSchema,
   conversationViewStateSchema,
 } from "./policy";
-export function registerSurfaces(service: SurfaceService): void {
+export function registerSurfaces(
+  service: SurfaceService,
+  options: { menuFrontends?: PanelMenuFrontends } = {},
+): void {
   const commandHandlers = new Map<
     string,
     Parameters<typeof ipcMain.handle>[1]
@@ -69,7 +72,7 @@ export function registerSurfaces(service: SurfaceService): void {
       return listener(event, ...args);
     });
   };
-  registerPanelMenu();
+  registerPanelMenu(options.menuFrontends);
   handle("surfaces:page-scope-reply", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
@@ -82,8 +85,6 @@ export function registerSurfaces(service: SurfaceService): void {
   handle("pal.frontend.slots", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
-    if (JSON.stringify(raw).length > 2_100_000)
-      throw new Error("Slot request too large");
     const input = z
       .object({
         request: slotRequestSchema,
@@ -114,7 +115,9 @@ export function registerSurfaces(service: SurfaceService): void {
     const value = frontendServiceCallSchema
       .extend({ epoch: z.number().int().nonnegative() })
       .parse(raw);
-    return service.serviceCall(event.sender, value, value.epoch);
+    return hostIpcResult(() =>
+      service.serviceCall(event.sender, value, value.epoch),
+    );
   });
   handle("pal.service.open", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
@@ -122,7 +125,9 @@ export function registerSurfaces(service: SurfaceService): void {
     const value = frontendServiceOpenSchema
       .extend({ epoch: z.number().int().nonnegative() })
       .parse(raw);
-    return service.serviceOpen(event.sender, value, value.epoch);
+    return hostIpcResult(() =>
+      service.serviceOpen(event.sender, value, value.epoch),
+    );
   });
   for (const operation of ["next", "close"] as const)
     handle(`pal.service.${operation}`, (event, raw: unknown) => {
@@ -131,9 +136,11 @@ export function registerSurfaces(service: SurfaceService): void {
       const value = frontendServiceChannelSchema
         .extend({ epoch: z.number().int().nonnegative() })
         .parse(raw);
-      return operation === "next"
-        ? service.serviceNext(event.sender, value.id, value.epoch)
-        : service.serviceClose(event.sender, value.id, value.epoch);
+      return hostIpcResult(async () =>
+        operation === "next"
+          ? service.serviceNext(event.sender, value.id, value.epoch)
+          : service.serviceClose(event.sender, value.id, value.epoch),
+      );
     });
   handle("pal.command.isAvailable", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
@@ -184,14 +191,7 @@ export function registerSurfaces(service: SurfaceService): void {
       z.number().int().nonnegative().parse(epoch),
     );
   });
-  handle("pal.frontend.set-theme", (event, value: unknown) => {
-    if (event.senderFrame !== event.sender.mainFrame)
-      throw new Error("Top frame required");
-    service.setTheme(
-      event.sender,
-      z.enum(["system", "light", "dark"]).parse(value),
-    );
-  });
+
   handle("pal.frontend.list-models", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
@@ -231,7 +231,7 @@ export function registerSurfaces(service: SurfaceService): void {
       .object({
         workspaceKey: z.string().min(1).max(200),
         canvasId: z.string().min(1).max(80).optional(),
-        content: z.string().trim().min(1).max(20000),
+        content: z.string().trim().min(1),
         hidden: z.boolean().optional(),
         modelId: z.string().min(1).max(300).optional(),
         reasoningEffort: z
@@ -248,7 +248,7 @@ export function registerSurfaces(service: SurfaceService): void {
           .optional(),
         workspacePath: z.string().min(1).max(4096).optional(),
         workspaceGuard: z.enum(["ask", "allow"]).optional(),
-        contextInput: z.string().trim().min(1).max(200000).optional(),
+        contextInput: z.string().trim().min(1).optional(),
         sourceMaterial: z
           .object({
             id: z.string().uuid(),
@@ -256,18 +256,16 @@ export function registerSurfaces(service: SurfaceService): void {
           })
           .strict()
           .optional(),
-        references: z
-          .array(
-            z
-              .object({
-                providerId: z.string().min(1).max(200),
-                resourceId: z.string().min(1).max(200),
-                title: z.string().min(1).max(200),
-                revision: z.string().min(1).max(200).optional(),
-              })
-              .strict(),
-          )
-          .max(8),
+        references: z.array(
+          z
+            .object({
+              providerId: z.string().min(1).max(200),
+              resourceId: z.string().min(1).max(200),
+              title: z.string().min(1).max(200),
+              revision: z.string().min(1).max(200).optional(),
+            })
+            .strict(),
+        ),
       })
       .strict()
       .parse(value);
@@ -317,14 +315,11 @@ export function registerSurfaces(service: SurfaceService): void {
       z
         .object({
           name: z.string().min(1).max(255),
-          bytes: z
-            .instanceof(Uint8Array)
-            .refine((bytes) => bytes.byteLength <= MAX_ATTACHMENT_BYTES),
+          bytes: z.instanceof(Uint8Array),
         })
         .strict(),
     )
-    .min(1)
-    .max(8);
+    .min(1);
   handle("surfaces:import-materials", (event, value: unknown) => {
     const input = z
       .object({
@@ -348,7 +343,7 @@ export function registerSurfaces(service: SurfaceService): void {
       throw new Error("Top frame required");
     return service.resolveMaterials(
       event.sender,
-      z.array(z.string().uuid()).max(8).parse(value),
+      z.array(z.string().uuid()).parse(value),
     );
   });
   handle("pal.frontend.materials-extract", (event, value: unknown) => {
@@ -433,7 +428,7 @@ export function registerSurfaces(service: SurfaceService): void {
       event.sender,
       z
         .string()
-        .max(2 * 1024 * 1024)
+
         .parse(input),
     );
   });
@@ -565,11 +560,7 @@ export function registerSurfaces(service: SurfaceService): void {
                 revision: z.number().int().nonnegative(),
                 overrides: z
                   .record(
-                    z.union([
-                      z.string().max(4000),
-                      z.boolean(),
-                      z.number().finite(),
-                    ]),
+                    z.union([z.string(), z.boolean(), z.number().finite()]),
                   )
                   .refine((v) => Object.keys(v).length <= 40),
               })
@@ -611,7 +602,7 @@ export function registerSurfaces(service: SurfaceService): void {
       return service.openPanel(
         event.sender,
         z.string().min(1).max(200).parse(input),
-        z.string().min(1).max(4000).optional().parse(resource),
+        z.string().min(1).optional().parse(resource),
       );
     },
   );

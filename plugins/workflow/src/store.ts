@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ModelSelection, ScheduledRunTarget } from "@anypal/contracts";
+import type { ModelSelection } from "@anypal/contracts";
+import type { RunExecutionTarget as ScheduledRunTarget } from "@anypal/contracts/run-execution";
 import type { WorkflowGraph } from "./graph";
 
 export type NodeStatus =
@@ -35,8 +36,9 @@ export interface NodeState {
 }
 export interface FlowRecord {
   id: string;
-  projectId: string;
+  projectId?: string;
   workspacePath?: string;
+  workspaceResource?: string;
   parentSessionId: string;
   toolCallId?: string;
   taskId?: string;
@@ -50,8 +52,9 @@ export interface FlowRecord {
 }
 export interface WorkflowDefinition {
   id: string;
-  projectId: string;
+  projectId?: string;
   workspacePath?: string;
+  workspaceResource?: string;
   title: string;
   graph: WorkflowGraph;
   selection: ModelSelection;
@@ -108,7 +111,7 @@ export class WorkflowStore {
   allFlows(): FlowRecord[] {
     return copy(this.data.flows);
   }
-  flows(projectId: string, sessionId?: string): FlowRecord[] {
+  flows(projectId: string | undefined, sessionId?: string): FlowRecord[] {
     return copy(
       this.data.flows.filter(
         (item) =>
@@ -127,10 +130,13 @@ export class WorkflowStore {
       ),
     );
   }
-  mode(projectId: string, sessionId: string): boolean {
+  mode(projectId: string | undefined, sessionId: string): boolean {
     return this.data.modes[JSON.stringify([projectId, sessionId])] === true;
   }
-  async modeForRun(projectId: string, sessionId: string): Promise<boolean> {
+  async modeForRun(
+    projectId: string | undefined,
+    sessionId: string,
+  ): Promise<boolean> {
     if (this.mode(projectId, sessionId)) return true;
     const draftKey = JSON.stringify([projectId, ""]);
     if (!sessionId || !this.data.modes[draftKey]) return false;
@@ -145,7 +151,7 @@ export class WorkflowStore {
     return this.mode(projectId, sessionId);
   }
   async setMode(
-    projectId: string,
+    projectId: string | undefined,
     sessionId: string,
     enabled: boolean,
   ): Promise<void> {

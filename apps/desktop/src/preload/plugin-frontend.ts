@@ -1,3 +1,5 @@
+import { unwrapHostResult } from "@anypal/contracts";
+import "./native-pointer";
 import { publicCommandId } from "@anypal/contracts";
 import { isFrontendCommand } from "@anypal/contracts";
 import {
@@ -29,10 +31,12 @@ ipcRenderer.on("pal.frontend.workspace-changed", (_event, binding) => {
 });
 const api: PluginFrontendApi = {
   services: createFrontendServiceTransport((operation, input) =>
-    ipcRenderer.invoke(`pal.service.${operation}`, {
-      ...(input as object),
-      epoch: bindingEpoch,
-    }),
+    ipcRenderer
+      .invoke(`pal.service.${operation}`, {
+        ...(input as object),
+        epoch: bindingEpoch,
+      })
+      .then(unwrapHostResult),
   ),
   ...createPublicCapabilities(
     (operation, input) =>
@@ -260,7 +264,6 @@ const api: PluginFrontendApi = {
     return () =>
       ipcRenderer.removeListener("pal.frontend.theme-changed", handler);
   },
-  setTheme: (mode) => invokeFrontend("pal.frontend.set-theme", mode),
   snapshot: () => invokeFrontend("pal.frontend.snapshot", bindingEpoch),
   action: (id, value) =>
     invokeFrontend("pal.frontend.action", {
@@ -272,11 +275,6 @@ const api: PluginFrontendApi = {
 contextBridge.exposeInMainWorld("palPlugin", api);
 ipcRenderer.on("pal.frontend.ping", () =>
   ipcRenderer.send("pal.frontend.pong"),
-);
-window.addEventListener(
-  "pointerdown",
-  () => ipcRenderer.send("notifications:outside"),
-  true,
 );
 
 window.addEventListener("DOMContentLoaded", () => {

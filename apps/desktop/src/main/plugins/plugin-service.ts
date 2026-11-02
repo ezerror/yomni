@@ -1,10 +1,6 @@
-import { delegationContext } from "./plugin-delegation-context";
 import { profileStartup } from "../infrastructure/startup-profile";
-import { registerConnectionTaskCommands } from "../connections/connection-task-commands";
-import { registerResourceCommands } from "./commands/resource-commands";
 import { registerAttachmentCapabilities } from "./commands/attachment-capabilities";
 import { ProviderDelegationService } from "./providers/provider-delegation-service";
-import { HOST_RENDERER_ASSET_MAX_BYTES } from "./frontend-assets";
 import { registerBrowserNavigation } from "./navigation/browser-navigation-service";
 import { DefaultProviderStore } from "./providers/default-provider-store";
 import { registerFileNavigation } from "./navigation/file-navigation-service";
@@ -22,13 +18,9 @@ import {
 import { AsyncLocalStorage } from "node:async_hooks";
 import { BrowserWindow, clipboard, dialog } from "electron";
 import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
-import { serviceAgentFactory } from "@anypal/agent-host";
 import { localData } from "./local-data";
 import { isDeepStrictEqual } from "node:util";
 import { desktopWindowsExtension } from "./desktop-windows-extension";
-import { schedulingExtension } from "./scheduling-extension";
-import { PluginBackgroundModels } from "../services/plugin-background-models";
-import type { ModelProfileService } from "../services/model-profile-service";
 import {
   mkdir,
   readFile,
@@ -61,14 +53,12 @@ import {
   type PluginSource,
   type ResolvedComposition,
 } from "@anypal/plugin-host";
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import type { ToolRegistry } from "@anypal/agent-host";
+import { PluginRuntime } from "@anypal/plugin-host";
+import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { HostError } from "../infrastructure/host-error";
 import { localPluginSource } from "./local-plugin-source";
 import { scanPluginDirectories } from "./plugin-directory";
-import { localSkillSource } from "./local-skill-source";
-import { scanSkillDirectory } from "./skill-directory";
 import {
   PluginConfigStore,
   configurationScopeKey,
@@ -76,7 +66,7 @@ import {
 import { GrantLedger, manifestFingerprint } from "./grant-ledger";
 import { FileCommandService } from "./files/file-command-service";
 import { ProcessCommandService } from "../processes/process-command-service";
-import { backendCommandClient } from "./commands/backend-command-client";
+import { backendCommandClient } from "@anypal/plugin-host";
 import { COMPOSITION_FILE, setLayerEnabled } from "./composition-store";
 import {
   isWorkspaceDisconnected,
@@ -84,12 +74,11 @@ import {
 } from "../infrastructure/optional-remote-operations";
 
 interface ImportRecord {
-  skillScope?: { projectId: string; workspacePath?: string };
   package?: import("@anypal/contracts").PluginPackageRecord;
   id: string;
   directory: string;
   manifest: string;
-  kind?: "skill" | "plugin";
+  kind?: "plugin";
   revision?: { id: string; digest: string };
 }
 
@@ -104,17 +93,15 @@ interface Preferences {
 
 export interface PluginServiceOptions {
   readonly profileRoot?: string;
-  readonly artifactDirectories?: import("./files/artifact-directories").ArtifactDirectories;
-  /** Shared configured models; plugins only receive a permission-gated lease. */
-  readonly models?: ModelProfileService;
+  readonly directoryGrants?: import("../platform/directory-grants-source").DirectoryGrantRegistry;
   /** Product-owned features use the same manifest and runtime as installed plugins. */
   readonly embeddedSources?: readonly PluginSource[];
   readonly importChatFile?: (
     path: string,
   ) => Promise<import("@anypal/contracts").Attachment>;
   readonly configurationWorkspace?: (
-    projectId: string,
-    sessionId: string,
+    projectId: string | undefined,
+    sessionId?: string,
   ) => Promise<string | undefined>;
   readonly configurationScopeCommitted?: (
     projectId: string | null,
@@ -134,16 +121,6 @@ export interface PluginServiceOptions {
   readonly profile?: string;
   /** Exact app-shipped sources that are part of the trusted core, never directory imports. */
   readonly trustedBundled?: Readonly<Record<string, string>>;
-  /** App-owned SKILL.md resources. They contain no executable plugin code. */
-  readonly bundledSkills?: readonly PluginSource[];
-  /** Opt-in CLI discovery. Project .agents/skills and .pal/skills are also scanned. */
-  readonly skillDirectories?: readonly string[];
-  /** Session-owned directories are visible in settings, but only usable by their conversations. */
-  readonly skillWorkspaces?: () => Promise<
-    readonly { projectId: string; sessionId: string; path: string }[]
-  >;
-  /** Optional business workspace adapter; never used to select active plugins. */
-  readonly workspaces?: import("../services/execution-resources").ExecutionWorkspaces;
 }
 
 export class PluginService {
@@ -158,7 +135,7 @@ export class PluginService {
     id: string,
     scope: import("@anypal/contracts").ConfigurationScope,
   ) {
-    return this.toolRegistry.withContext(
+    return this.operations.run(
       {
         ...(scope.projectId ? { projectId: scope.projectId } : {}),
         sessionId: scope.sessionId ?? "settings",
@@ -205,7 +182,6 @@ export class PluginService {
   }
   configurationReady?: () => Promise<void>;
   desktopWindows?: import("../desktop-windows/desktop-window-service").DesktopWindowService;
-  notifications?: import("../notifications/notification-service").NotificationService;
   private readonly development = new Map<
     string,
     {
@@ -218,156 +194,11 @@ export class PluginService {
   private readonly pendingUninstallRefresh = new Set<string>();
   // Startup replays prepared packages before the first runtime activation.
   private activationReady = false;
-  scheduling:
-    import("../services/scheduled-run-host").ScheduledRunHostApi | undefined;
-  scheduledWorkspaceAllocator:
-    | import("../services/scheduled-workspace-service").ScheduledWorkspaceAllocator
-    | undefined;
-  delegation:
-    import("../services/delegation-service").DelegationService | undefined;
-  attachmentBytes:
-    | ((
-        id: string,
-        context: import("@anypal/contracts").ToolContext,
-      ) => Promise<Buffer>)
-    | undefined;
-  connectionTasks?: import("../connections/connection-task-commands").ConnectionTaskPort;
-  setCleanupPending(owners: readonly string[]) {
-    this.runtime.setCleanupPending(owners);
-  }
-  private cleanupProcessor?: () => Promise<void>;
-  setCleanupProcessor(processor: () => Promise<void>) {
-    this.cleanupProcessor = processor;
-  }
-  sessionCleanupOwners() {
-    return [
-      ...new Set([
-        ...this.runtime.sessionCleanupOwners(),
-        ...(this.processCommands?.owners() ?? []),
-        ...this.runtime.tasks
-          .list()
-          .filter((t) => t.scope === "session")
-          .map((t) => t.owner),
-      ]),
-    ];
-  }
-  cleanupSession(
-    owner: string,
-    event: import("@anypal/contracts").SessionDeletedEvent,
-    signal: AbortSignal,
-  ) {
-    this.processCommands?.cleanupSession(owner, event.sessionId);
-    for (const task of this.runtime.tasks.list())
-      if (
-        task.owner === owner &&
-        task.scope === "session" &&
-        task.binding.sessionId === event.sessionId
-      )
-        this.runtime.tasks.invalidate(task.id);
-    if (!this.runtime.sessionCleanupOwners().includes(owner))
-      return Promise.resolve(true);
-    return this.runtime.cleanupSession(owner, event, signal);
-  }
-  observeRun(
-    event: import("@anypal/contracts").CompletedRunObservation,
-    generate: import("@anypal/contracts").ObservationGenerator,
-    signal?: AbortSignal,
-    owner?: string,
-  ) {
-    return withOptionalRemoteOperations(() =>
-      this.runtime.observeRun(event, generate, signal, owner),
-    );
-  }
-  beforePrompt(request: import("@anypal/contracts").PromptHookRequest) {
-    return this.runtime.runHooks.beforePrompt(request);
-  }
-  sessionCreated(event: import("@anypal/contracts").SessionCreatedHookEvent) {
-    return this.runtime.runHooks.sessionCreated(event);
-  }
-  runFinished(event: import("@anypal/contracts").RunFinishedHookEvent) {
-    return this.runtime.runHooks.runFinished(event);
-  }
-  beginRunChanges(context: import("@anypal/contracts").RunChangesContext) {
-    if (isWorkspaceDisconnected(context.workspacePath))
-      return Promise.resolve({ finish: async () => [], dispose() {} });
-    return withOptionalRemoteOperations(async () => {
-      const capture = await this.runtime.agent.runChanges.begin(context);
-      return {
-        finish: () => withOptionalRemoteOperations(() => capture.finish()),
-        dispose: () => capture.dispose(),
-      };
-    });
-  }
-  observationSchedule(
-    items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
-  ) {
-    this.runtime.observationSchedule(items);
-  }
-  collectContext(request: import("@anypal/contracts").ContextRequest) {
-    return withOptionalRemoteOperations(() =>
-      this.toolRegistry.withContext(request, () =>
-        this.runtime.context.collect(request),
-      ),
-    );
-  }
-  registerHostPromptSections(
-    owner: string,
-    sections: readonly import("@anypal/contracts").PromptSectionDeclaration[],
-  ) {
-    return this.runtime.promptSections.register(
-      owner,
-      sections,
-      [],
-      () => true,
-    );
-  }
-  collectPromptSections(
-    request: import("@anypal/contracts").PromptSectionRequest,
-  ) {
-    return withOptionalRemoteOperations(() =>
-      this.preparePromptSections(request),
-    );
-  }
-  private async preparePromptSections(
-    request: import("@anypal/contracts").PromptSectionRequest,
-  ) {
-    if (request.workspacePath && request.projectId)
-      this.activeSkillWorkspaces.set(request.sessionId, {
-        projectId: request.projectId,
-        sessionId: request.sessionId,
-        path: request.workspacePath,
-      });
-    await this.refreshSkillDirectories(request.signal);
-    await this.prepareConfiguration(request);
-    await this.runtime.skills.prepare(request);
-    const sections = await this.toolRegistry.withContext(request, () =>
-      this.runtime.promptSections.collect(request),
-    );
-    if (!request.workspacePath?.startsWith("ssh://")) return sections;
-    return [
-      {
-        owner: "pal.host",
-        id: "ssh-workspace",
-        source: "SSH workspace",
-        text: `The selected project is an SSH remote workspace. Project file tools and terminal commands operate on the server, while chat history and plugin storage stay on this desktop. terminal_execute uses POSIX /bin/sh -lc; use POSIX commands or invoke bash explicitly when needed. Do not use Windows drive paths or infer the server OS from the desktop OS. Use project-relative paths. Workspace handle: ${JSON.stringify(request.workspacePath.slice(0, 2048))}${isWorkspaceDisconnected(request.workspacePath) ? "\nThe SSH workspace is currently offline. Normal conversation and tools that do not access the server remain available. Optional remote project material was skipped. Report connection errors only for operations that need the server; do not require reconnection for unrelated requests or substitute a local workspace." : ""}`,
-      },
-      ...sections,
-    ];
-  }
   listOpeners(projectId?: string) {
     return this.runtime.openers.list(projectId);
   }
   openProjectWith(id: string, directory: string, projectId?: string) {
     return this.runtime.openers.open(id, directory, projectId);
-  }
-  backgroundTasks() {
-    return this.runtime.backgroundTasks();
-  }
-  backgroundFailures() {
-    return this.runtime.backgroundFailures();
-  }
-  dismissBackgroundFailure(id: string): void {
-    this.runtime.dismissBackgroundFailure(id);
   }
   webPages:
     | ((
@@ -404,12 +235,33 @@ export class PluginService {
   serviceHandle(owner: string, alias: string, projectId?: string) {
     return this.runtime.serviceHandle(owner, alias, projectId);
   }
+  selectService(
+    owner: string,
+    alias: string,
+    binding: import("@anypal/contracts").ServiceBinding,
+    scope?: import("@anypal/contracts").ServiceCallScope,
+  ) {
+    return this.runtime.selectService(owner, alias, binding, scope);
+  }
   /** Frontend transports carry data only; backend reference capabilities stay in their realm. */
   cloneServiceHandle(owner: string, alias: string, projectId?: string) {
     const requirement = this.sources.get(owner)?.manifest.consumes?.[alias];
     if (!requirement || requirement.transport === "reference")
       throw new Error("Frontend service must be a declared data service");
     return this.runtime.serviceHandle(owner, alias, projectId);
+  }
+  async frontendServiceHandle(
+    owner: string,
+    alias: string,
+    scope?: import("@anypal/contracts").ServiceCallScope,
+    binding?: import("@anypal/contracts").ServiceBinding,
+  ) {
+    const requirement = this.sources.get(owner)?.manifest.consumes?.[alias];
+    if (!requirement || requirement.transport === "reference")
+      throw new Error("Frontend service must be a declared data service");
+    return binding
+      ? this.runtime.selectService(owner, alias, binding, scope)
+      : this.runtime.serviceHandle(owner, alias, scope?.projectId);
   }
   async demand(owner: string): Promise<void> {
     const active = this.runtime.available(owner);
@@ -421,12 +273,7 @@ export class PluginService {
     owner: string,
     context: Partial<import("@anypal/contracts").ToolContext> = {},
   ) {
-    return AbortSignal.any([
-      this.runtime.lifetime(owner).signal,
-      ...(this.options.workspaces
-        ? [this.options.workspaces.signal(context)]
-        : []),
-    ]);
+    return this.runtime.lifetime(owner).signal;
   }
   /** Domain providers consume declared data slots through the same admission rules as UI mounts. */
   dataSlot(
@@ -470,7 +317,7 @@ export class PluginService {
       !match.contribution.commands?.includes(command)
     )
       throw new Error("Extension operation unavailable");
-    return this.toolRegistry.withContext(context, () =>
+    return this.operations.run(context, () =>
       this.runtime.commands.executeBound(
         match.owner,
         command,
@@ -543,6 +390,29 @@ export class PluginService {
       },
     };
   }
+  /** Native windows select ordinary UI slot contributions; no business plugin is privileged. */
+  windowFrontend(
+    slot: string,
+  ): import("../platform/plugin-window-host").WindowFrontend | undefined {
+    const owner = this.runtime.slots.owner(slot);
+    if (!owner || !this.runtime.available(owner)) return undefined;
+    const resolved = this.runtime.slots.resolve(owner, slot, {}, "");
+    if (!resolved.matches.length) return undefined;
+    if (resolved.matches.length > 1)
+      throw new Error("A native window slot requires one selected frontend");
+    const match = resolved.matches[0]!;
+    const name = match.contribution.content.frontend;
+    if (typeof name !== "string")
+      throw new Error("Window frontend declaration missing");
+    const frontend = this.frontend(match.owner, "", name);
+    return {
+      owner: match.owner,
+      frontend: name,
+      entry: frontend.entry,
+      signal: this.runtime.lifetime(match.owner).signal,
+      read: frontend.read,
+    };
+  }
   async themeBackground(
     owner: string,
     projectId: string,
@@ -600,7 +470,7 @@ export class PluginService {
     sessionId?: string,
   ): ReturnType<PluginService["settingsListInContext"]> {
     if (projectId && sessionId)
-      return this.toolRegistry.withContext(
+      return this.operations.run(
         {
           projectId,
           sessionId,
@@ -679,12 +549,11 @@ export class PluginService {
     };
   }
   private notify(event: import("@anypal/contracts").PluginUiChange = {}): void {
-    this.delegation?.stopUnavailable();
     for (const listener of this.listeners) listener(event);
   }
   uiList(projectId: string, sessionId?: string) {
     if (sessionId)
-      return this.toolRegistry.withContext(
+      return this.operations.run(
         {
           projectId,
           sessionId,
@@ -695,14 +564,14 @@ export class PluginService {
       );
     return this.runtime.ui.list(projectId);
   }
-  providerCatalog(context: import("@anypal/contracts").ToolContext) {
+  providerCatalog(context: import("@anypal/plugin-host").ProviderCatalogScope) {
     return this.runtime.providers.catalog(context);
   }
   selectProvider(
     id: string,
     version: number,
     provider: string | undefined,
-    context: import("@anypal/contracts").ToolContext,
+    context: import("@anypal/plugin-host").ProviderCatalogScope,
   ) {
     return this.runtime.providers.select(id, version, provider, context);
   }
@@ -775,7 +644,7 @@ export class PluginService {
   }
   commandList(projectId: string, sessionId?: string) {
     if (sessionId)
-      return this.toolRegistry.withContext(
+      return this.operations.run(
         {
           projectId,
           sessionId,
@@ -786,8 +655,20 @@ export class PluginService {
       );
     return this.runtime.commands.list(projectId);
   }
+  invokeMenu(
+    id: string,
+    context: import("@anypal/contracts").ToolContext,
+    locale = "en",
+  ) {
+    return this.operations.run(context, () =>
+      this.runtime.commands.execute(id, context.projectId, context.sessionId, {
+        signal: context.signal,
+        locale,
+      }),
+    );
+  }
   commandExecute(id: string, projectId: string, sessionId: string) {
-    return this.toolRegistry.withContext(
+    return this.operations.run(
       {
         projectId,
         sessionId,
@@ -833,38 +714,13 @@ export class PluginService {
   ) {
     return this.runtime.ui.bindTerminal(request, context);
   }
-  composerList(projectId: string) {
-    return this.runtime.composer.list(projectId);
-  }
-  workspacePreparationPlan(context: import("@anypal/contracts").ToolContext) {
-    return this.runtime.composer.workspacePlan(context);
-  }
-  prepareWorkspace(
-    id: string,
-    context: import("@anypal/contracts").ToolContext,
-    report: (update: { label: string; detail?: string }) => Promise<void>,
-  ) {
-    return this.toolRegistry.withContext(context, () =>
-      this.runtime.composer.prepareWorkspace(id, context, report),
-    );
-  }
-  composerCall(
-    id: string,
-    operation: "search" | "execute" | "resolve" | "submit",
-    request: import("@anypal/contracts").ComposerRequest,
-    context: import("@anypal/contracts").ToolContext,
-  ) {
-    return this.toolRegistry.withContext(context, () =>
-      this.runtime.composer.call(id, operation, request, context),
-    );
-  }
   async uiCommand(
     request: import("@anypal/contracts").PluginUiRequest,
     context: import("@anypal/contracts").ToolContext,
     id: string,
     input: unknown,
   ) {
-    return this.toolRegistry.withContext(context, async () => {
+    return this.operations.run(context, async () => {
       const changesState = this.runtime.ui.commandChangesState(request.id, id);
       try {
         return await this.runtime.ui.command(request, context, id, input);
@@ -885,7 +741,7 @@ export class PluginService {
     request: import("@anypal/contracts").PluginUiRequest,
     context: import("@anypal/contracts").ToolContext,
   ) {
-    return this.toolRegistry.withContext(context, async () => {
+    return this.operations.run(context, async () => {
       try {
         return await this.runtime.ui.request(request, context);
       } finally {
@@ -908,33 +764,37 @@ export class PluginService {
     request: import("@anypal/contracts").PluginUiRequest,
     context: import("@anypal/contracts").ToolContext,
   ) {
-    return this.toolRegistry.withContext(context, () =>
-      this.runtime.ui.unmount(request, context),
-    );
+    const mounted = this.runtime.ui.mountedContext(request);
+    if (!mounted) return Promise.resolve();
+    return this.operations.run(mounted, () => this.runtime.ui.unmount(request));
   }
-  toolSlotCall(
+  async toolSlotCall(
     sourceKey: string,
     input: import("@anypal/contracts").PluginSlotRequest,
     context: import("@anypal/contracts").ToolContext,
     request: import("@anypal/contracts").PluginUiRequest,
     readOnly: boolean,
   ) {
-    const tool = this.toolRegistry
-      .entries()
-      .find((item) => item.contribution.definition.id === request.tool?.name);
+    if (!this.toolsClient) throw new Error("Tool catalog unavailable");
+    const catalog = await this.toolsClient.settings({
+      scope: {
+        ...(context.projectId ? { projectId: context.projectId } : {}),
+        sessionId: context.sessionId,
+      },
+    });
+    const tool = catalog.tools.find(
+      (item) => item.definition.id === request.tool?.name,
+    );
     if (
       !tool ||
-      (!this.runtime.available(tool.ownerPluginId) &&
-        !(
-          tool.ownerPluginId.startsWith("host.") &&
-          !this.sources.has(tool.ownerPluginId)
-        ))
+      (!this.runtime.available(tool.owner) &&
+        !this.runtime.canDemand(tool.owner))
     )
       throw new Error("Tool provider unavailable");
     const owner = this.runtime.slots.owner(request.id);
     if (!owner || !this.runtime.available(owner))
       throw new Error("Tool presentation provider unavailable");
-    return this.toolRegistry.withContext(context, () =>
+    return this.operations.run(context, () =>
       this.runtime.slotInstances.call(
         {
           key: sourceKey,
@@ -943,7 +803,7 @@ export class PluginService {
           request,
           readOnly,
           accept: (match) =>
-            match.owner === tool.ownerPluginId &&
+            match.owner === tool.owner &&
             Array.isArray(match.contribution.content.toolNames) &&
             match.contribution.content.toolNames.includes(request.tool!.name),
         },
@@ -953,6 +813,9 @@ export class PluginService {
       ),
     );
   }
+  slotOwner(slot: string): string | undefined {
+    return this.runtime.slots.owner(slot);
+  }
   slotCall(
     sourceKey: string,
     owner: string,
@@ -961,7 +824,7 @@ export class PluginService {
     request: import("@anypal/contracts").PluginUiRequest,
     policy: { readonly readOnly?: boolean } = {},
   ) {
-    return this.toolRegistry.withContext(context, () =>
+    return this.operations.run(context, () =>
       this.runtime.slotInstances.call(
         { key: sourceKey, owner, context, request, ...policy },
         input,
@@ -970,36 +833,12 @@ export class PluginService {
       ),
     );
   }
-  roleTaskCatalog(
-    request: import("@anypal/contracts").PluginUiRequest,
-    context: import("@anypal/contracts").ToolContext,
-  ) {
-    return this.toolRegistry.withContext(context, () =>
-      this.runtime.ui.roleTaskCatalog(request, context),
-    );
-  }
-  async startRoleTask(
-    request: import("@anypal/contracts").PluginUiRequest,
-    input: Parameters<
-      NonNullable<
-        import("@anypal/contracts").PluginUiContribution["roleTasks"]
-      >["start"]
-    >[0],
-    context: import("@anypal/contracts").ToolContext,
-  ) {
-    return this.toolRegistry.withContext(context, async () => {
-      try {
-        return await this.runtime.ui.startRoleTask(request, input, context);
-      } finally {
-        const owner = this.runtime.ui
-          .list(context.projectId ?? "")
-          .find((item) => item.id === request.id)?.owner;
-        this.notify({ ...(owner ? { owner } : {}) });
-      }
-    });
-  }
   private prefs: Preferences = { installed: [] };
   private readonly runtime: PluginRuntime;
+  private readonly operations = new AsyncLocalStorage<
+    import("@anypal/contracts").ToolContext
+  >();
+  toolsClient?: AgentToolsClient;
   readonly publicCapabilities: PublicCapabilityService;
   private readonly publicCommandSources = new AsyncLocalStorage<PublicSource>();
   commandLocale(
@@ -1025,16 +864,14 @@ export class PluginService {
     request = commandAuthority?.request ?? request;
     context = Object.freeze({ ...context });
     request = structuredClone(request);
-    const status = this.list(context.projectId ?? "").plugins.find(
-      (p) => p.manifest.id === owner,
-    );
-    const taskSignal = this.toolRegistry.withContext(context, () =>
+    const manifest = this.sources.get(owner)?.manifest;
+    const taskSignal = this.operations.run(context, () =>
       this.resourceSignal(owner, context),
     );
     return {
       id: viewId ?? `${owner}:${context.projectId ?? ""}:${context.sessionId}`,
       owner,
-      label: status?.manifest.name ?? owner,
+      label: manifest?.name ?? owner,
       projectId: context.projectId,
       viewId,
       context,
@@ -1054,7 +891,7 @@ export class PluginService {
       allowed,
       visible: () => !!window && !window.isDestroyed() && window.isFocused(),
       admits: (id) =>
-        !!status?.manifest.declarations?.consumes?.commands?.some(
+        !!manifest?.declarations?.consumes?.commands?.some(
           (c) =>
             c.id.startsWith(id + ".") ||
             (id === "pal.interaction" &&
@@ -1082,7 +919,7 @@ export class PluginService {
   }
   sourceCommand(source: PublicSource, id: string, input: unknown) {
     return this.publicCommandSources.run(source, () =>
-      this.toolRegistry.withContext(source.context, () =>
+      this.operations.run(source.context, () =>
         this.runtime.commands.executeBound(
           source.owner,
           id,
@@ -1097,25 +934,11 @@ export class PluginService {
       ),
     );
   }
+  onTaskChanged(listener: () => void): () => void {
+    return this.runtime.tasks.subscribe(listener);
+  }
   taskSnapshots() {
-    const managed = this.runtime.tasks.list();
-    return managed.concat(
-      this.runtime
-        .backgroundTasks()
-        .filter((t) => !managed.some((m) => m.id === t.id))
-        .map((t) => ({
-          id: t.id,
-          owner: t.owner,
-          title: t.label,
-          revision: 0,
-          binding: { projectId: t.projectId, sessionId: t.sessionId },
-          scope: "session" as const,
-          status: t.stopping ? ("cancelling" as const) : ("running" as const),
-          startedAt: t.startedAt,
-          resultAvailable: false,
-          cancellable: false,
-        })),
-    );
+    return this.runtime.tasks.list();
   }
   async taskResult(id: string) {
     const signal = this.publicCapabilities.accountSignal;
@@ -1132,38 +955,16 @@ export class PluginService {
     this.runtime.tasks.dismiss(id);
   }
   private readonly discoveryErrors = new Map<string, string>();
-  private readonly discoveredSkills = new Map<
-    string,
-    {
-      manifest: string;
-      scopes: Map<string | null, number>;
-      sessions: Set<string> | null;
-    }
-  >();
-  private readonly activeSkillWorkspaces = new Map<
-    string,
-    { projectId: string; sessionId: string; path: string }
-  >();
   private readonly configurationWorkspaces = new Map<string, string>();
   private readonly configurationSessions = new Set<string>();
   private readonly requestedConfigurationWorkspaces = new Map<
     string,
     { projectId: string; sessionId: string; path: string }
   >();
-  private readonly skillScanErrors = new Set<string>();
-  private readonly installingSkillDirectories = new Set<string>();
-  reserveSkillDirectory(path: string) {
-    const key = resolve(path).toLowerCase();
-    this.installingSkillDirectories.add(key);
-    return () => {
-      this.installingSkillDirectories.delete(key);
-    };
-  }
   private queue = Promise.resolve();
   constructor(
     private readonly file: string,
     storageRoot: string,
-    private readonly toolRegistry: ToolRegistry,
     /**
      * Sources supplied directly instead of discovered on disk. The product
      * passes none; tests and embedding use it. They receive no special
@@ -1209,168 +1010,82 @@ export class PluginService {
           : {}),
       },
     );
+    const webPages: (id: string) => import("@anypal/contracts").WebPagesApi = (
+      id,
+    ) => ({
+      execute: async (command, context) => {
+        if (
+          !this.runtime.available(id) ||
+          !this.sources
+            .get(id)
+            ?.manifest.permissions.includes("pal.browser.control")
+        )
+          throw new Error("Browser capability unavailable");
+        if (
+          command.type === "cdp" &&
+          command.method === "DOM.setFileInputFiles" &&
+          !this.sources.get(id)?.manifest.permissions.includes("pal.fs.read")
+        )
+          throw new Error("Workspace read permission required");
+        context.signal.throwIfAborted();
+        if (!this.webPages) throw new Error("Browser host unavailable");
+        return this.webPages(id, command, context);
+      },
+    });
+    const createLocalData = (id: string, signal: AbortSignal) => {
+      const account = this.publicCapabilities.accountSignal;
+      return localData(
+        id,
+        () => !signal.aborted && !account.aborted,
+        () =>
+          !!this.sources
+            .get(id)
+            ?.manifest.permissions.includes("pal.browser.control"),
+        (permission) =>
+          !!this.sources.get(id)?.manifest.permissions.includes(permission),
+      );
+    };
+    const panels: (
+      id: string,
+    ) => import("@anypal/contracts").PluginPanelsApi = (id) => ({
+      open: async (panelId, resource, context) => {
+        if (!this.runtime.available(id))
+          throw new Error("Panel capability unavailable");
+        context.signal.throwIfAborted();
+        if (!this.panels) throw new Error("Panel host unavailable");
+        return this.panels(id, panelId, resource, context);
+      },
+      close: async (panelId, resource, context) => {
+        if (!this.runtime.available(id))
+          throw new Error("Panel capability unavailable");
+        context.signal.throwIfAborted();
+        if (!this.panels) throw new Error("Panel host unavailable");
+        return this.panels(id, panelId, resource, context, true);
+      },
+    });
     this.runtime = new PluginRuntime(
-      this.toolRegistry,
-      (id) => this.pluginEnabled(id),
-      async (id) => {
-        const path = join(storageRoot, id);
-        await mkdir(path, { recursive: true });
-        return path;
-      },
-      (event) => this.notify(event),
-      (id) => ({ read: async () => this.config.fresh(id) }),
-      (id) => ({
-        execute: async (command, context) => {
-          if (
-            !this.runtime.available(id) ||
-            !this.sources
-              .get(id)
-              ?.manifest.permissions.includes("pal.browser.control")
-          )
-            throw new Error("Browser capability unavailable");
-          if (
-            command.type === "cdp" &&
-            command.method === "DOM.setFileInputFiles" &&
-            !this.sources.get(id)?.manifest.permissions.includes("pal.fs.read")
-          )
-            throw new Error("Workspace read permission required");
-          context.signal.throwIfAborted();
-          if (!this.webPages) throw new Error("Browser host unavailable");
-          return this.webPages(id, command, context);
-        },
-      }),
-      (id, signal) => {
-        const account = this.publicCapabilities.accountSignal;
-        return localData(
-          id,
-          () => !signal.aborted && !account.aborted,
-          () =>
-            !!this.sources
-              .get(id)
-              ?.manifest.permissions.includes("pal.browser.control"),
-          (permission) =>
-            !!this.sources.get(id)?.manifest.permissions.includes(permission),
-        );
-      },
-      (id) => ({
-        open: async (panelId, resource, context) => {
-          if (!this.runtime.available(id))
-            throw new Error("Panel capability unavailable");
-          context.signal.throwIfAborted();
-          if (!this.panels) throw new Error("Panel host unavailable");
-          return this.panels(id, panelId, resource, context);
-        },
-        close: async (panelId, resource, context) => {
-          if (!this.runtime.available(id))
-            throw new Error("Panel capability unavailable");
-          context.signal.throwIfAborted();
-          if (!this.panels) throw new Error("Panel host unavailable");
-          return this.panels(id, panelId, resource, context, true);
-        },
-      }),
       [
         {
-          executionSignal: (context) =>
-            options.workspaces?.signal(context) ?? new AbortController().signal,
           context: (
             entry,
-          ): import("@anypal/contracts/agent").AgentPluginCapabilities => ({
-            resources: {
-              signal: (context) =>
-                this.resourceSignal(entry.source.manifest.id, context),
-            },
-          }),
+          ): import("@anypal/contracts").DesktopPluginCapabilities => {
+            const id = entry.source.manifest.id;
+            const permissions = entry.source.manifest.permissions;
+            return {
+              ...(permissions.some((permission) =>
+                ["pal.storage.read", "pal.storage.write"].includes(permission),
+              )
+                ? { localData: createLocalData(id, entry.lifetime!.signal) }
+                : {}),
+              ...(permissions.includes("pal.browser.control")
+                ? { webPages: webPages(id) }
+                : {}),
+              panels: panels(id),
+            };
+          },
         },
-        ...(options.models
-          ? [
-              {
-                context: (
-                  entry: import("@anypal/plugin-host").PluginRuntimeEntry,
-                ) => {
-                  if (
-                    !entry.source.manifest.permissions.includes(
-                      "pal.models.background",
-                    )
-                  )
-                    return {};
-                  const background = new PluginBackgroundModels(
-                    options.models!,
-                  );
-                  const lifetime = entry.controller!.signal;
-                  const scoped = async <T>(
-                    call: () => Promise<T>,
-                  ): Promise<T> => {
-                    lifetime.throwIfAborted();
-                    const result = await call();
-                    lifetime.throwIfAborted();
-                    return result;
-                  };
-                  return {
-                    models: {
-                      list: () => scoped(() => background.list()),
-                      listTextModels: () =>
-                        scoped(() => background.listTextModels()),
-                      complete: (
-                        request: import("@anypal/contracts").PluginTextCompletionRequest,
-                        signal?: AbortSignal,
-                      ) =>
-                        background.complete(
-                          request,
-                          signal
-                            ? AbortSignal.any([lifetime, signal])
-                            : lifetime,
-                        ),
-                      lease: (modelId: string) =>
-                        background.lease(modelId, lifetime),
-                      listEmbeddings: () =>
-                        scoped(() => background.listEmbeddings()),
-                      embed: (modelId: string, texts: readonly string[]) =>
-                        background.embed(modelId, texts, lifetime),
-                    },
-                  };
-                },
-              },
-            ]
-          : []),
         {
           context: (entry) => ({
-            userDataPath: options.profileRoot ?? dirname(this.file),
-            ...(this.options.artifactDirectories &&
-            entry.source.manifest.permissions.includes("pal.storage.write")
-              ? {
-                  artifactDirectories: {
-                    directory: async (
-                      context: import("@anypal/contracts").ToolContext,
-                    ) => {
-                      const owner = entry.source.manifest.id;
-                      const current =
-                        this.runtime.commands.currentContext() ??
-                        this.toolRegistry.currentContext();
-                      if (
-                        !current ||
-                        current.projectId !== context.projectId ||
-                        current.sessionId !== context.sessionId ||
-                        current.workspacePath !== context.workspacePath ||
-                        current.runId !== context.runId ||
-                        !this.runtime.available(owner)
-                      )
-                        throw new Error(
-                          "Artifact directory requires an invoking tool or UI context",
-                        );
-                      const lifetime = AbortSignal.any([
-                        entry.controller!.signal,
-                        this.runtime.lifetime(owner).signal,
-                        this.publicCapabilities.accountSignal,
-                      ]);
-                      return this.options.artifactDirectories!.directory(
-                        owner,
-                        context,
-                        lifetime,
-                      );
-                    },
-                  },
-                }
-              : {}),
             ...(entry.source.manifest.permissions.includes(
               "pal.browser.control",
             )
@@ -1400,21 +1115,31 @@ export class PluginService {
                   },
                 }
               : {}),
-            delegation: delegationContext(
-              () => this.delegation,
-              entry.source.manifest.id,
-              entry.controller!.signal,
-            ),
             command: backendCommandClient({
               owner: entry.source.manifest.id,
               activation: entry.controller!.signal,
               registry: this.runtime.commands,
-              current: () => this.toolRegistry.currentContext(),
-              scope: (projectId) =>
-                this.runtime.lifetime(entry.source.manifest.id).signal,
-              account: () => this.publicCapabilities.accountSignal,
-              bindOperation: (id, signal) =>
-                this.processCommands?.bindOperation(id, signal),
+              current: () => this.operations.getStore(),
+              serviceContext: () =>
+                this.runtime.currentServiceCall(entry.source.manifest.id),
+              callPolicy: () => this.runtime.currentCallPolicy(),
+              resourceSignal: () =>
+                AbortSignal.any([
+                  this.runtime.lifetime(entry.source.manifest.id).signal,
+                  this.publicCapabilities.accountSignal,
+                ]),
+              onResult: (id, input, result, context, signal) => {
+                if (
+                  id === "pal.process.start" &&
+                  context.toolCallId &&
+                  (input as { mode?: string })?.mode === "pipe"
+                )
+                  this.processCommands?.bindOperation(
+                    (result as import("@anypal/contracts").ProcessSnapshot)
+                      .processId,
+                    signal,
+                  );
+              },
             }),
             processPort: (
               (activation) =>
@@ -1433,13 +1158,12 @@ export class PluginService {
               }
             )(entry.controller!.signal),
             public: (context?: import("@anypal/contracts").ToolContext) => {
-              context ??=
-                this.runtime.commands.currentContext() ??
-                this.toolRegistry.currentContext();
-              if (!context)
-                throw new Error(
-                  "Public interactions require an invoking operation",
-                );
+              context ??= this.runtime.commands.currentContext() ??
+                this.operations.getStore() ?? {
+                  sessionId: "",
+                  runId: "",
+                  signal: entry.controller!.signal,
+                };
               const window = BrowserWindow.getFocusedWindow() ?? undefined;
               const source = this.publicSource(
                 entry.source.manifest.id,
@@ -1447,7 +1171,7 @@ export class PluginService {
                 {
                   id: entry.source.manifest.id,
                   sessionId: context.sessionId,
-                  locale: "zh-CN",
+                  locale: "en",
                   ...(context.projectId
                     ? { projectId: context.projectId }
                     : {}),
@@ -1465,61 +1189,17 @@ export class PluginService {
           (id) => this.runtime.available(id),
           () => this.desktopWindows,
         ),
-        schedulingExtension(
-          (owner, projectId) => this.runtime.available(owner),
-          (owner, projectId) => this.resourceSignal(owner, { projectId }),
-          () => this.scheduling,
-        ),
       ],
-      (id, projectId) => this.enabled(id, projectId),
-    );
-    this.publicCapabilities = new PublicCapabilityService(
-      this.runtime,
-      async (owner, label, input, projectId) => {
-        if (
-          !this.runtime.available(owner) ||
-          !this.list(projectId ?? "")
-            .plugins.find((p) => p.manifest.id === owner)
-            ?.manifest.permissions.includes("pal.notifications.show")
-        )
-          return;
-        return this.notifications?.publish(owner, label, input, projectId);
+      (id) => this.pluginEnabled(id),
+      async (id) => {
+        const path = join(storageRoot, id);
+        await mkdir(path, { recursive: true });
+        return path;
       },
-      () => this.notifications,
+      (event) => this.notify(event),
+      (id) => ({ read: async () => this.config.fresh(id) }),
     );
-    this.runtime.agent.promptDocuments.preview = async (request) => {
-      const binding = this.resolved(request.projectId)?.serviceBindings?.host
-        ?.agent;
-      const base = binding
-        ? this.runtime.agent.promptDocuments.policy(
-            binding.provider,
-            request.projectId,
-          )
-        : undefined;
-      if (!base)
-        throw new Error(
-          "The selected Agent does not publish an editable system policy",
-        );
-      const workspacePath = request.projectId
-        ? this.options.workspaces
-            ?.list()
-            .find((project) => project.id === request.projectId)?.path
-        : undefined;
-      const context = {
-        ...request,
-        ...(workspacePath ? { workspacePath } : {}),
-        sessionId: "prompt-preview",
-        runId: "prompt-preview",
-      };
-      const sections = await this.runtime.promptSections.collect(context);
-      return [
-        base,
-        ...sections.map((section) => ({
-          ...section,
-          kind: "guidance" as const,
-        })),
-      ];
-    };
+    this.publicCapabilities = new PublicCapabilityService(this.runtime);
   }
   async initialize(beforeActivate?: () => Promise<void>): Promise<void> {
     this.fileCommands = new FileCommandService(
@@ -1529,25 +1209,11 @@ export class PluginService {
         return source && manifestFingerprint(source.manifest);
       },
       this.options.importChatFile,
-      async (context) => {
-        const directories = this.options.artifactDirectories;
-        if (!directories) return [];
-        const owners = [...this.sources.values()]
-          .filter(
-            (source) =>
-              source.manifest.permissions.includes("pal.storage.write") &&
-              this.runtime.available(source.manifest.id),
-          )
-          .map((source) => ({
-            id: source.manifest.id,
-            lifetime: AbortSignal.any([
-              this.resourceSignal(source.manifest.id, context),
-              this.publicCapabilities.accountSignal,
-            ]),
-          }));
-        await directories.restoreExisting(context, owners);
-        return directories.writableRoots(context);
-      },
+      async (context) =>
+        this.options.directoryGrants?.roots({
+          ...(context.projectId ? { projectId: context.projectId } : {}),
+          ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+        }) ?? [],
     );
     await profileStartup("plugins.file-grants", () =>
       this.fileCommands!.initialize(),
@@ -1635,12 +1301,6 @@ export class PluginService {
         new AbortController().signal,
         true,
       ),
-      registerConnectionTaskCommands(this.runtime, () => this.connectionTasks),
-      registerResourceCommands(this.runtime, async (id, context) => {
-        if (!this.attachmentBytes)
-          throw new Error("Attachment resources unavailable");
-        return this.attachmentBytes(id, context);
-      }),
     );
     registerFileNavigation(this.runtime);
     registerAttachmentCapabilities(this.runtime);
@@ -1653,16 +1313,9 @@ export class PluginService {
       () => this.publicCapabilities.accountSignal,
       undefined,
       async (context) => {
-        const project = this.options.workspaces
-          ?.list()
-          .find((p) => p.id === context.projectId);
-        if (!project) return false;
-        const path =
-          context.sessionId && this.options.configurationWorkspace
-            ? await this.options
-                .configurationWorkspace(project.id, context.sessionId)
-                .catch(() => undefined)
-            : project.path;
+        const path = await this.options
+          .configurationWorkspace?.(context.projectId, context.sessionId)
+          .catch(() => undefined);
         return !!path && path === context.workspacePath;
       },
     );
@@ -1710,17 +1363,6 @@ export class PluginService {
       this.register(source, "bundled");
       this.bundledSources.set(source.manifest.id, source);
     }
-    for (const source of this.options.bundledSkills ?? []) {
-      if (
-        source.manifest.kind !== "skill" ||
-        source.manifest.main !== "SKILL.md" ||
-        source.manifest.permissions.length
-      )
-        throw new Error(
-          "Bundled skill must be a permission-free SKILL.md resource",
-        );
-      this.register(source, "bundled");
-    }
     const scanned = await profileStartup("plugins.discovery", () =>
       scanPluginDirectories(this.options.pluginDirectories ?? [], {
         discovery: "metadata",
@@ -1742,19 +1384,11 @@ export class PluginService {
     }
     // Explicit installed selections stay pinned until a reviewed switch or removal.
     for (const record of this.prefs.installed) {
-      if (record.kind === "skill" && isWorkspaceDisconnected(record.directory))
-        continue;
       try {
-        const source = await (record.kind === "skill"
-          ? localSkillSource(
-              record.directory,
-              undefined,
-              JSON.parse(record.manifest).skills?.[0]?.invocationId,
-            )
-          : localPluginSource(record.directory, {
-              revision: record.revision?.digest,
-              discovery: "metadata",
-            }));
+        const source = await localPluginSource(record.directory, {
+          revision: record.revision?.digest,
+          discovery: "metadata",
+        });
         if (source.manifest.id !== record.id)
           throw new Error("Plugin ID changed; re-import required");
         const previousManifest = JSON.parse(record.manifest);
@@ -1788,205 +1422,6 @@ export class PluginService {
     await profileStartup("plugins.before-activate", () => beforeActivate?.());
     await profileStartup("plugins.activation", () => this.reconcile());
     this.activationReady = true;
-    this.runtime.skills.setContextFilter((id, context) =>
-      this.skillVisible(id, context.projectId, context.sessionId),
-    );
-    this.runtime.skills.setRefreshContext((context) =>
-      this.refreshSkillDirectories(context.signal),
-    );
-    await profileStartup("plugins.skills", () =>
-      this.refreshSkillDirectories(),
-    );
-  }
-  /** Refresh before each model request, including the step following a terminal install. */
-  private refreshSkillDirectories(signal?: AbortSignal): Promise<void> {
-    return this.serialize(() =>
-      withOptionalRemoteOperations(() => this.scanSkillDirectories(signal)),
-    );
-  }
-  /** Called only within the service mutation queue. */
-  private async scanSkillDirectories(signal?: AbortSignal): Promise<void> {
-    signal?.throwIfAborted();
-    let changed = await this.refreshImportedSkills(signal);
-    if (!this.options.skillDirectories) {
-      if (changed) {
-        await this.refresh();
-        await this.reconcile();
-      }
-      return;
-    }
-    const found = new Map<
-      string,
-      {
-        source: PluginSource;
-        scopes: Map<string | null, number>;
-        sessions: Set<string>;
-        shared: boolean;
-      }
-    >();
-    for (const key of this.skillScanErrors) this.discoveryErrors.delete(key);
-    this.skillScanErrors.clear();
-    const projects = this.options.workspaces?.list() ?? [];
-    const workspaces = new Map(
-      ((await this.options.skillWorkspaces?.()) ?? []).map((item) => [
-        item.sessionId,
-        item,
-      ]),
-    );
-    for (const [id, item] of this.activeSkillWorkspaces) {
-      if (
-        !this.options.skillWorkspaces ||
-        workspaces.has(id) ||
-        item.projectId !== "independent"
-      )
-        workspaces.set(id, item);
-      else this.activeSkillWorkspaces.delete(id);
-    }
-    const roots: {
-      path: string;
-      scope: string | null;
-      sessionId?: string;
-    }[] = [
-      ...this.options.skillDirectories!.map((path) => ({
-        path,
-        scope: null as string | null,
-      })),
-      ...projects.flatMap((project) => [
-        { path: join(project.path, ".agents", "skills"), scope: project.id },
-        { path: join(project.path, ".pal", "skills"), scope: project.id },
-      ]),
-      ...[...workspaces.values()]
-        .filter(
-          (item) =>
-            item.path !==
-            projects.find((project) => project.id === item.projectId)?.path,
-        )
-        .flatMap((item) => [
-          {
-            path: join(item.path, ".agents", "skills"),
-            scope: item.projectId,
-            sessionId: item.sessionId,
-          },
-          {
-            path: join(item.path, ".pal", "skills"),
-            scope: item.projectId,
-            sessionId: item.sessionId,
-          },
-        ]),
-    ];
-    for (const [precedence, root] of roots.entries()) {
-      const scan = await scanSkillDirectory(root.path, signal);
-      for (const [path, message] of scan.errors) {
-        const key = `skill-directory:${path}`;
-        this.discoveryErrors.set(key, message);
-        this.skillScanErrors.add(key);
-      }
-      for (const source of scan.sources) {
-        const id = source.manifest.id;
-        const rootPath = source.manifest.skills?.[0]?.rootPath;
-        if (
-          rootPath &&
-          this.installingSkillDirectories.has(
-            resolve(rootPath).toLowerCase(),
-          ) &&
-          !this.discoveredSkills.has(id)
-        )
-          continue;
-        // An explicit import retains its existing identity, settings and grant flow.
-        if (this.sources.has(id) && !this.discoveredSkills.has(id)) continue;
-        const entry = found.get(id) ?? {
-          source,
-          scopes: new Map<string | null, number>(),
-          sessions: new Set<string>(),
-          shared: false,
-        };
-        if (root.sessionId) entry.sessions.add(root.sessionId);
-        else entry.shared = true;
-        entry.scopes.set(root.scope, precedence);
-        found.set(id, entry);
-      }
-    }
-    signal?.throwIfAborted();
-    for (const [id, previous] of this.discoveredSkills) {
-      const next = found.get(id);
-      if (next && previous.manifest === JSON.stringify(next.source.manifest))
-        continue;
-      await this.runtime.remove(id);
-      this.sources.delete(id);
-      this.origins.delete(id);
-      this.discoveredSkills.delete(id);
-      changed = true;
-    }
-    for (const [id, entry] of found) {
-      const previous = this.discoveredSkills.get(id);
-      if (!previous) {
-        this.register(entry.source, "installed");
-        changed = true;
-      } else if (
-        JSON.stringify([...previous.scopes].sort()) !==
-          JSON.stringify([...entry.scopes].sort()) ||
-        JSON.stringify(
-          previous.sessions ? [...previous.sessions].sort() : null,
-        ) !== JSON.stringify(entry.shared ? null : [...entry.sessions].sort())
-      )
-        changed = true;
-      this.discoveredSkills.set(id, {
-        manifest: JSON.stringify(entry.source.manifest),
-        scopes: entry.scopes,
-        sessions: entry.shared ? null : entry.sessions,
-      });
-    }
-    if (changed) {
-      await this.refresh();
-      await this.reconcile();
-    }
-  }
-  /** Imported skills are data-only files, so metadata edits can refresh without re-importing code. */
-  private async refreshImportedSkills(signal?: AbortSignal): Promise<boolean> {
-    let changed = false;
-    const installed = [...this.prefs.installed];
-    for (const [index, record] of installed.entries()) {
-      if (record.kind !== "skill") continue;
-      signal?.throwIfAborted();
-      if (isWorkspaceDisconnected(record.directory)) continue;
-      try {
-        const previous = JSON.parse(record.manifest);
-        const source = await localSkillSource(
-          record.directory,
-          undefined,
-          previous.skills?.[0]?.invocationId,
-        );
-        if (source.manifest.id !== record.id)
-          throw new Error("Skill directory changed; re-import required");
-        const manifest = JSON.stringify(source.manifest);
-        const current = this.sources.get(record.id);
-        if (current && JSON.stringify(current.manifest) === manifest) continue;
-        // This factory cannot supply code or permissions. Transfer only a prior exact grant.
-        const granted = this.grants.isGranted(record.id, previous);
-        if (current) await this.runtime.remove(record.id);
-        this.sources.delete(record.id);
-        this.origins.delete(record.id);
-        this.register(source, "installed");
-        if (granted) await this.grants.grant(record.id, source.manifest);
-        installed[index] = { ...record, manifest };
-        this.discoveryErrors.delete(record.id);
-        changed = true;
-      } catch (cause) {
-        signal?.throwIfAborted();
-        if (this.sources.has(record.id)) {
-          await this.runtime.remove(record.id);
-          this.sources.delete(record.id);
-          this.origins.delete(record.id);
-          changed = true;
-        }
-        this.discoveryErrors.set(record.id, String(cause));
-      }
-    }
-    if (
-      installed.some((record, index) => record !== this.prefs.installed[index])
-    )
-      await this.savePreferences({ ...this.prefs, installed });
-    return changed;
   }
   private register(
     source: PluginSource,
@@ -2065,10 +1500,7 @@ export class PluginService {
     )
       throw new Error("Trusted host renderer unavailable");
     const asset = await source.readFrontend(name, definition.entry);
-    if (
-      asset.mime !== "text/javascript" ||
-      asset.body.byteLength > HOST_RENDERER_ASSET_MAX_BYTES
-    )
+    if (asset.mime !== "text/javascript")
       throw new Error("Invalid host renderer module");
     return new TextDecoder().decode(asset.body);
   }
@@ -2098,49 +1530,26 @@ export class PluginService {
     )
       return false;
     return (
-      this.discoveredSkills.has(id) ||
       (this.options.embeddedSources?.includes(source) ?? false) ||
-      (this.origins.get(id) === "bundled" &&
-        source.manifest.kind === "skill" &&
-        source.manifest.main === "SKILL.md" &&
-        !source.manifest.permissions.length) ||
       (this.trustedBundled.has(id) && this.origins.get(id) === "bundled") ||
       this.grants.isGranted(id, source.manifest)
     );
-  }
-  private projectPath(projectId: string): string | undefined {
-    return this.options.workspaces?.list().find((item) => item.id === projectId)
-      ?.path;
   }
   async configurationDirectory(
     projectId: string,
     sessionId?: string,
   ): Promise<string | undefined> {
-    if (!sessionId)
-      return projectId !== "independent"
-        ? this.projectPath(projectId)
-        : undefined;
-    if (this.options.configurationWorkspace) {
-      const path = await this.options.configurationWorkspace(
+    const path = await this.options.configurationWorkspace?.(
+      projectId === "independent" || !projectId ? undefined : projectId,
+      sessionId,
+    );
+    if (path && sessionId)
+      this.requestedConfigurationWorkspaces.set(sessionId, {
         projectId,
         sessionId,
-      );
-      if (path)
-        this.requestedConfigurationWorkspaces.set(sessionId, {
-          projectId,
-          sessionId,
-          path,
-        });
-      return path;
-    }
-    if (projectId !== "independent") return this.projectPath(projectId);
-    const workspaces = await this.options.skillWorkspaces?.();
-    if (workspaces)
-      return workspaces.find(
-        (item) => item.projectId === projectId && item.sessionId === sessionId,
-      )?.path;
-    const active = this.activeSkillWorkspaces.get(sessionId);
-    return active?.projectId === projectId ? active.path : undefined;
+        path,
+      });
+    return path;
   }
   async prepareConfiguration(context: import("@anypal/contracts").ToolContext) {
     await this.serialize(async () => {
@@ -2162,17 +1571,13 @@ export class PluginService {
    * happens here and is only ever read from the snapshot.
    */
   async refresh(): Promise<void> {
-    await this.options.workspaces?.refresh();
     const next = new Map<string | null, ResolvedComposition>();
     next.set(null, await this.resolveScope(null));
     for (const scope of this.config.scopes())
       if (scope.projectId && scope.projectId !== "independent")
         next.set(scope.projectId, await this.resolveScope(scope.projectId));
-    const workspaces = [
-      ...((await this.options.skillWorkspaces?.()) ?? [
-        ...this.activeSkillWorkspaces.values(),
-      ]),
-    ];
+    const workspaces: { projectId: string; sessionId: string; path: string }[] =
+      [];
     for (const [sessionId, item] of this.requestedConfigurationWorkspaces) {
       const path = await this.options
         .configurationWorkspace?.(item.projectId, sessionId)
@@ -2274,32 +1679,7 @@ export class PluginService {
     );
     const resolved = resolveComposition({
       profile: this.profile,
-      layers: [
-        ...(this.discoveredSkills.size
-          ? [
-              {
-                level: "default" as const,
-                path: "skill-directories",
-                document: {
-                  version: 1 as const,
-                  profiles: {
-                    [this.profile]: {
-                      plugins: Object.fromEntries(
-                        [...this.discoveredSkills].map(([id, item]) => [
-                          id,
-                          {
-                            enabled: true,
-                          },
-                        ]),
-                      ),
-                    },
-                  },
-                },
-              },
-            ]
-          : []),
-        ...withConfig,
-      ],
+      layers: withConfig,
       known: [...this.sources.keys()],
       granted,
       fields,
@@ -2323,7 +1703,7 @@ export class PluginService {
   }
   /** The resolved view for a scope, falling back to the machine-wide one. */
   private resolved(projectId?: string): ResolvedComposition | undefined {
-    const context = this.toolRegistry.currentContext();
+    const context = this.operations.getStore();
     const key =
       projectId === "independent" && context?.projectId === projectId
         ? configurationScopeKey(projectId, context.sessionId)
@@ -2338,27 +1718,6 @@ export class PluginService {
       (scope) => scope.serviceBindings ?? {},
     );
   }
-  readonly createAgent: import("@anypal/contracts").AgentRuntimeFactory = (
-    dependencies,
-  ) =>
-    serviceAgentFactory(
-      this.runtime.services,
-      (projectId) => this.resolved(projectId)?.serviceBindings?.host?.agent,
-      (owner) => this.demand(owner),
-    )({
-      ...dependencies,
-      transformPromptDocument: (blocks, request) =>
-        withOptionalRemoteOperations(async () => {
-          if (!this.runtime.agent.promptDocuments.hasEditor(request.projectId))
-            return dependencies.transformPromptDocument?.(blocks, request);
-          const transformed =
-            await this.runtime.agent.promptDocuments.transform(blocks, request);
-          return dependencies.transformPromptDocument
-            ? dependencies.transformPromptDocument(transformed, request)
-            : transformed;
-        }),
-    });
-
   /** Inspect the resolved composition, including provenance, for `dump`. */
   dump(projectId?: string): unknown {
     const resolved = this.resolved(projectId);
@@ -2367,7 +1726,7 @@ export class PluginService {
   /** Business catalogs filter resource visibility; they never control activation. */
   list(projectId: string | null = "", sessionId?: string) {
     if (sessionId)
-      return this.toolRegistry.withContext(
+      return this.operations.run(
         {
           ...(projectId ? { projectId } : {}),
           sessionId,
@@ -2389,72 +1748,59 @@ export class PluginService {
   } {
     const global = this.resolved();
     return {
-      plugins: this.runtime
-        .list()
-        .filter(
-          (item) =>
-            projectId === undefined ||
-            item.manifest.kind !== "skill" ||
-            this.skillVisible(item.manifest.id, projectId),
-        )
-        .map((item) => {
-          const id = item.manifest.id;
-          const globalEntry = global?.plugins[id];
-          const source = this.sources.get(id);
-          const granted = source ? this.isGranted(id, source) : false;
-          return {
-            ...item,
-            ...(this.prefs.installed.find((record) => record.id === id)?.package
-              ? {
-                  package: this.prefs.installed.find(
-                    (record) => record.id === id,
-                  )!.package!,
-                }
-              : {}),
-            ...(this.prefs.installed.find((record) => record.id === id)
-              ?.revision
-              ? {
-                  revisionId: this.prefs.installed.find(
-                    (record) => record.id === id,
-                  )!.revision!.id,
-                }
-              : {}),
-            origin: this.origins.get(id) ?? "installed",
-            ...(this.origins.get(id) === "installed" &&
-            this.bundledSources.has(id)
-              ? {
-                  bundledVersion: this.bundledSources.get(id)!.manifest.version,
-                }
-              : {}),
-            dependents: this.dependents(id),
-            removable:
-              this.origins.get(id) === "installed" ||
-              !!(
-                source?.resourcePath &&
-                this.options.removableDirectories?.includes(
-                  basename(source.resourcePath),
-                )
-              ),
-            enabled: globalEntry?.enabled ?? false,
-            enabledSource: globalEntry?.enabledSource ?? "default",
-            granted,
-            pendingGrant: (globalEntry?.enabled ?? false) && !granted,
-            effectiveEnabled:
-              this.runtime.available(id) &&
-              (item.manifest.kind !== "skill" ||
-                projectId === undefined ||
-                this.enabled(id, projectId)),
-            serviceConnections: this.runtime.serviceConnections(
-              id,
-              undefined,
-              (owner) => {
-                const provider = this.sources.get(owner);
-                return !!provider && this.isGranted(owner, provider);
-              },
+      plugins: this.runtime.list().map((item) => {
+        const id = item.manifest.id;
+        const globalEntry = global?.plugins[id];
+        const source = this.sources.get(id);
+        const granted = source ? this.isGranted(id, source) : false;
+        return {
+          ...item,
+          ...(this.prefs.installed.find((record) => record.id === id)?.package
+            ? {
+                package: this.prefs.installed.find(
+                  (record) => record.id === id,
+                )!.package!,
+              }
+            : {}),
+          ...(this.prefs.installed.find((record) => record.id === id)?.revision
+            ? {
+                revisionId: this.prefs.installed.find(
+                  (record) => record.id === id,
+                )!.revision!.id,
+              }
+            : {}),
+          origin: this.origins.get(id) ?? "installed",
+          ...(this.origins.get(id) === "installed" &&
+          this.bundledSources.has(id)
+            ? {
+                bundledVersion: this.bundledSources.get(id)!.manifest.version,
+              }
+            : {}),
+          dependents: this.dependents(id),
+          removable:
+            this.origins.get(id) === "installed" ||
+            !!(
+              source?.resourcePath &&
+              this.options.removableDirectories?.includes(
+                basename(source.resourcePath),
+              )
             ),
-            issues: [...(globalEntry?.issues ?? [])],
-          };
-        }),
+          enabled: globalEntry?.enabled ?? false,
+          enabledSource: globalEntry?.enabledSource ?? "default",
+          granted,
+          pendingGrant: (globalEntry?.enabled ?? false) && !granted,
+          effectiveEnabled: this.runtime.available(id),
+          serviceConnections: this.runtime.serviceConnections(
+            id,
+            undefined,
+            (owner) => {
+              const provider = this.sources.get(owner);
+              return !!provider && this.isGranted(owner, provider);
+            },
+          ),
+          issues: [...(globalEntry?.issues ?? [])],
+        };
+      }),
       errors: [...this.discoveryErrors].map(([id, message]) => ({
         id,
         message,
@@ -2474,7 +1820,6 @@ export class PluginService {
     // Scope projection and execution-time authorization remain per caller.
     if (projectId) await this.config.refresh(projectId, sessionId);
     this.catalogRefresh ??= (async () => {
-      await this.refreshSkillDirectories();
       await this.serialize(async () => {
         await this.refresh();
         await this.reconcile(false);
@@ -2484,27 +1829,6 @@ export class PluginService {
     });
     await this.catalogRefresh;
     return this.list(projectId, sessionId);
-  }
-  resolveSkillId(id: string, projectId?: string, sessionId?: string): string {
-    if (this.sources.get(id)?.manifest.kind === "skill") return id;
-    const matches = [...this.sources].filter(
-      ([owner, source]) =>
-        source.manifest.kind === "skill" &&
-        this.skillVisible(owner, projectId, sessionId) &&
-        source.manifest.skills?.some((skill) => skill.invocationId === id),
-    );
-    if (matches.length !== 1)
-      throw new Error(
-        "Unknown or ambiguous skill ID; use the current available_skills catalog",
-      );
-    return matches[0]![0];
-  }
-  skillAvailable(id: string, context: import("@anypal/contracts").ToolContext) {
-    return (
-      this.runtime.available(id) &&
-      this.enabled(id, context.projectId) &&
-      this.skillVisible(id, context.projectId, context.sessionId)
-    );
   }
   private compositionWarnings(projectId: string) {
     const resolved = this.resolved(projectId);
@@ -2597,9 +1921,9 @@ export class PluginService {
         await this.refresh();
         await this.reconcile();
         for (const source of sources) {
-          const state = this.list(
-            this.options.workspaces?.list()[0]?.id ?? "",
-          ).plugins.find((item) => item.manifest.id === source.manifest.id);
+          const state = this.list(null).plugins.find(
+            (item) => item.manifest.id === source.manifest.id,
+          );
           const requested = [...this.snapshot.values()].some((scope) =>
             requestedPlugins(scope).has(source.manifest.id),
           );
@@ -2647,22 +1971,17 @@ export class PluginService {
   }
   importDirectory(
     directory: string,
-    kind: "skill" | "plugin" = "plugin",
+    kind: "plugin" = "plugin",
     revision?: { id: string; digest: string },
     signal?: AbortSignal,
-    skillDirectoryId?: string,
-    skillScope?: { projectId: string; workspacePath?: string },
   ): Promise<void> {
     return this.serialize(async () => {
       signal?.throwIfAborted();
       const root = await realpath(directory);
-      const source = await (kind === "skill"
-        ? localSkillSource(root, undefined, skillDirectoryId)
-        : localPluginSource(root, { revision: revision?.digest }));
+      const source = await localPluginSource(root, {
+        revision: revision?.digest,
+      });
       const id = source.manifest.id;
-      const adopted =
-        kind === "skill" ? this.discoveredSkills.get(id) : undefined;
-      const adoptedSource = adopted ? this.sources.get(id) : undefined;
       if (this.pendingUninstallRefresh.has(id))
         throw new HostError(
           "INVALID_STATE",
@@ -2671,7 +1990,7 @@ export class PluginService {
           false,
         );
       if (
-        (this.sources.has(id) && !adoptedSource) ||
+        this.sources.has(id) ||
         this.prefs.installed.some((item) => item.id === id)
       )
         throw new HostError(
@@ -2692,7 +2011,6 @@ export class PluginService {
             directory: root,
             manifest: JSON.stringify(source.manifest),
             kind,
-            ...(skillScope ? { skillScope } : {}),
             ...(revision ? { revision } : {}),
           },
         ],
@@ -2703,22 +2021,14 @@ export class PluginService {
         await this.writeLayer(this.globalCompositionPath, id, false);
       }
       let registered = false;
-      let detached = false;
       try {
-        if (adoptedSource) {
-          await this.runtime.remove(id);
-          this.sources.delete(id);
-          this.origins.delete(id);
-          this.discoveredSkills.delete(id);
-          detached = true;
-        }
         this.register(source, "installed");
         registered = true;
         await this.refresh();
         await writeJson(this.file, next);
         this.prefs = next;
       } catch (cause) {
-        if (registered || detached) {
+        if (registered) {
           const rollbackErrors: unknown[] = [];
           try {
             await this.runtime.remove(id);
@@ -2727,10 +2037,6 @@ export class PluginService {
           }
           this.sources.delete(id);
           this.origins.delete(id);
-          if (adoptedSource && adopted) {
-            this.register(adoptedSource, "installed");
-            this.discoveredSkills.set(id, adopted);
-          }
           try {
             await this.refresh();
           } catch (error) {
@@ -3190,16 +2496,7 @@ export class PluginService {
   ): Promise<void> {
     return this.serialize(async () => {
       signal?.throwIfAborted();
-      if (!this.sources.has(id)) {
-        const matches = [...this.sources].filter(([, source]) =>
-          source.manifest.skills?.some((skill) => skill.invocationId === id),
-        );
-        if (matches.length !== 1)
-          throw new Error(
-            "Unknown or ambiguous plugin; select its installed catalog entry",
-          );
-        id = matches[0]![0];
-      }
+
       if (
         expectedRevision &&
         this.prefs.installed.find((record) => record.id === id)?.revision
@@ -3332,12 +2629,7 @@ export class PluginService {
   reimportChangedId(oldId: string): Promise<string> {
     return this.serialize(async () => {
       const record = this.prefs.installed.find((item) => item.id === oldId);
-      if (
-        !record ||
-        record.kind === "skill" ||
-        record.package ||
-        this.sources.has(oldId)
-      )
+      if (!record || record.package || this.sources.has(oldId))
         throw new HostError(
           "INVALID_STATE",
           "plugin-catalog",
@@ -3426,7 +2718,6 @@ export class PluginService {
     }
     this.sources.delete(id);
     this.origins.delete(id);
-    this.discoveredSkills.delete(id);
     const fallback = this.bundledSources.get(id);
     if (fallback && !this.prefs.removedBundled?.includes(id))
       this.register(fallback, "bundled");
@@ -3480,110 +2771,20 @@ export class PluginService {
       // Discovery declarations outlive activation, so release their registry
       // reservations when this manager relinquishes the catalog.
       for (const id of this.sources.keys()) await this.runtime.remove(id);
-      await this.options.workspaces?.close();
     });
   }
-  forgetProject(projectId: string): Promise<void> {
+  forgetConfiguration(
+    scope: import("@anypal/contracts/configuration-lifecycle").ConfigurationCleanupScope,
+  ): Promise<void> {
     return this.serialize(async () => {
-      await this.config.forget({ projectId });
+      await this.config.forget(scope);
       await this.refresh();
       await this.reconcile();
     });
   }
-  private skillVisible(
-    id: string,
-    projectId?: string,
-    sessionId = this.toolRegistry.currentContext()?.sessionId,
-  ): boolean {
-    if (!this.managedSkillVisible(id, projectId, sessionId)) return false;
-    const discovered = this.discoveredSkills.get(id);
-    if (
-      discovered &&
-      !discovered.scopes.has(null) &&
-      !discovered.scopes.has(projectId ?? null)
-    )
-      return false;
-    if (
-      sessionId &&
-      discovered?.sessions &&
-      !discovered.sessions.has(sessionId)
-    )
-      return false;
-    const source = this.sources.get(id);
-    if (source?.manifest.kind === "skill") {
-      const sources = [...this.sources];
-      const priorityOf = (owner: string, index: number) => {
-        const item = this.discoveredSkills.get(owner);
-        if (item)
-          return projectId && item.scopes.has(projectId)
-            ? 100_000 + item.scopes.get(projectId)!
-            : (item.scopes.get(null) ?? -2);
-        if (this.origins.get(owner) === "bundled") return -1;
-        // Resource visibility is business-owned; it never changes module activation.
-        const workspace = this.prefs.installed.find(
-          (record) => record.id === owner,
-        )?.skillScope;
-        return (workspace ? 200_000 : 50_000) + index;
-      };
-      const priority = priorityOf(
-        id,
-        sources.findIndex(([owner]) => owner === id),
-      );
-      for (const [index, [otherId, otherSource]] of sources.entries()) {
-        if (otherSource.manifest.kind !== "skill") continue;
-        if (!this.managedSkillVisible(otherId, projectId, sessionId)) continue;
-        const item = this.discoveredSkills.get(otherId);
-        if (
-          item &&
-          !item.scopes.has(null) &&
-          !item.scopes.has(projectId ?? null)
-        )
-          continue;
-        if (item?.sessions && (!sessionId || !item.sessions.has(sessionId)))
-          continue;
-        const otherPriority = priorityOf(otherId, index);
-        // A disabled project override must not silently reactivate a global copy.
-        if (
-          otherPriority > priority &&
-          (this.sources.get(otherId)?.manifest.skills?.[0]?.invocationId ??
-            otherId) === (source.manifest.skills?.[0]?.invocationId ?? id)
-        )
-          return false;
-      }
-    }
-    return true;
-  }
-  private managedSkillVisible(
-    id: string,
-    projectId?: string,
-    sessionId?: string,
-  ) {
-    const scope = this.prefs.installed.find(
-      (item) => item.id === id,
-    )?.skillScope;
-    if (!scope) return true;
-    if (scope.projectId !== projectId) return false;
-    return (
-      !scope.workspacePath ||
-      (!!sessionId &&
-        resolve(
-          this.configurationWorkspaces.get(sessionId) ?? "",
-        ).toLowerCase() === resolve(scope.workspacePath).toLowerCase())
-    );
-  }
   private enabled(id: string, projectId?: string): boolean {
     const manifest = this.sources.get(id)?.manifest;
-    const invocation = manifest?.skills?.[0]?.invocationId;
-    const sessionId = this.toolRegistry.currentContext()?.sessionId;
-    if (
-      invocation &&
-      !this.config.setting("skills", invocation, projectId ?? null, sessionId)
-        .enabled
-    )
-      return false;
-    const workspace =
-      this.toolRegistry.currentContext()?.workspacePath ??
-      (projectId ? this.projectPath(projectId) : undefined);
+    const workspace = this.operations.getStore()?.workspacePath;
     if (
       workspace?.startsWith("ssh://") &&
       manifest &&
@@ -3595,17 +2796,7 @@ export class PluginService {
       !manifest.workspaceTargets?.includes("ssh")
     )
       return false;
-    const current = this.toolRegistry.currentContext();
-    if (!this.managedSkillVisible(id, projectId, current?.sessionId))
-      return false;
-    const discovered = this.discoveredSkills.get(id);
-    if (
-      discovered &&
-      !discovered.scopes.has(null) &&
-      !discovered.scopes.has(projectId ?? null)
-    )
-      return false;
-    const context = this.toolRegistry.currentContext();
+    const context = this.operations.getStore();
     const entry =
       projectId === "independent" &&
       !(context?.projectId === projectId && context.sessionId)
@@ -3643,7 +2834,6 @@ export class PluginService {
       application ? startupPlugins(application) : new Set(),
     );
     await this.configurationReady?.();
-    await this.cleanupProcessor?.();
     if (notify) this.notify();
   }
   private serialize<T>(action: () => Promise<T>): Promise<T> {

@@ -69,6 +69,7 @@ it("packs inferred lifecycle, completion and owner leases so older hosts reject 
           contract: "example.state", apiVersion: 1,
           methods: { inspect: { call: async (_input, call) => {
             const { ownerSignal: owner } = call;
+            void call.authorizationSignal;
             call.finalization?.assertActive();
             return owner?.aborted ?? false;
           } } },
@@ -80,6 +81,7 @@ it("packs inferred lifecycle, completion and owner leases so older hosts reject 
     const required = {
       "pal.context.lifetime": 2,
       "pal.services.context.ownerSignal": 1,
+      "pal.services.context.authorizationSignal": 1,
       "pal.services.context.finalization": 1,
       "pal.services.events.completion": 1,
     };

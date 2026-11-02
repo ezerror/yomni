@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createTestRenderer } from "./dev-renderer.mjs";
+import { parse } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 
 // Standard packages, real runtime handles and list IPC; no production special cases.
 const artifacts = resolve(
@@ -11,7 +13,8 @@ const artifacts = resolve(
 );
 await mkdir(artifacts, { recursive: true });
 const data = await mkdtemp(join(artifacts, "profile-"));
-const root = join(artifacts, "plugins"),
+// Give this product UI fixture its real data owners, then add ordinary independent packages.
+const root = await prepareBundledPlugins(undefined, join(artifacts, "bundled")),
   resultFile = join(artifacts, "actual-provider.json");
 const contract = "example.connection-records";
 async function plugin(
@@ -101,6 +104,31 @@ await plugin(
   },
   `const { writeFile } = require("node:fs/promises"); exports.activate = async context => ({ commands: [{ ...${JSON.stringify(command)}, run: async () => { await writeFile(${JSON.stringify(resultFile)}, JSON.stringify({ provider: await context.services.records.call("list") })); } }] });`,
 );
+const dynamicCommand = {
+  ...command,
+  id: "example.dynamic.probe",
+  title: "Probe concurrent connections",
+};
+await plugin(
+  "example.dynamic",
+  "Concurrent Viewer",
+  {
+    consumes: {
+      records: {
+        contract,
+        apiVersion: 1,
+        optional: true,
+        autoBind: true,
+        bindingMode: "dynamic",
+      },
+    },
+    declarations: { provides: { commands: [dynamicCommand] } },
+  },
+  `const { writeFile } = require("node:fs/promises"); exports.activate = async context => ({ commands: [{ ...${JSON.stringify(dynamicCommand)}, run: async () => {
+  const handles = await Promise.all(["example.alpha","example.beta"].map(provider => context.selectService("records", {provider,service:provider+".records"})));
+  await writeFile(${JSON.stringify(resultFile + ".dynamic")},JSON.stringify(await Promise.all(handles.map(handle=>handle.call("list",{})))));
+} }] });`,
+);
 await plugin("example.version", "Version Viewer", {
   consumes: { records: { contract, apiVersion: 2, optional: true } },
 });
@@ -120,6 +148,35 @@ await plugin("example.ambiguous", "Ambiguous Viewer", {
   },
 });
 const defaults = join(artifacts, "defaults.yml");
+const imageCommand = {
+  ...command,
+  id: "example.images.probe",
+  title: "Inspect image bytes",
+  requiredPermissions: ["pal.fs.read"],
+};
+await plugin(
+  "example.images",
+  "Image decoder consumer",
+  {
+    permissions: ["pal.fs.read"],
+    consumes: {
+      codec: {
+        contract: "pal.platform.image-codec",
+        apiVersion: 1,
+        autoBind: true,
+      },
+    },
+    declarations: { provides: { commands: [imageCommand] } },
+  },
+  `const { writeFile } = require("node:fs/promises"); exports.activate = async context => ({ commands: [{ ...${JSON.stringify(imageCommand)}, run: async () => {
+  const valid = await context.services.codec.call("inspect", { bytes: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64") });
+  const invalid = await context.services.codec.call("inspect", { bytes: Buffer.from("89504e470d0a1a0a", "hex") });
+  await writeFile(${JSON.stringify(resultFile + ".images")}, JSON.stringify({valid, invalid}));
+} }] });`,
+);
+const productComposition = parse(
+  await readFile(resolve("config/default.yml"), "utf8"),
+).profiles.default;
 await writeFile(
   defaults,
   JSON.stringify({
@@ -127,27 +184,36 @@ await writeFile(
     profile: "default",
     profiles: {
       default: {
-        plugins: Object.fromEntries(
-          [
-            "example.alpha",
-            "example.beta",
-            "example.viewer",
-            "example.version",
-            "example.missing",
-            "example.ambiguous",
-          ].map((id) => [id, { enabled: true }]),
-        ),
-        services: Object.fromEntries(
-          ["example.viewer", "example.version"].map((id) => [
-            id,
-            {
-              records: {
-                provider: "example.alpha",
-                service: "example.alpha.records",
+        ...productComposition,
+        plugins: {
+          ...productComposition.plugins,
+          ...Object.fromEntries(
+            [
+              "example.alpha",
+              "example.beta",
+              "example.viewer",
+              "example.version",
+              "example.missing",
+              "example.ambiguous",
+              "example.dynamic",
+              "example.images",
+            ].map((id) => [id, { enabled: true }]),
+          ),
+        },
+        services: {
+          ...productComposition.services,
+          ...Object.fromEntries(
+            ["example.viewer", "example.version"].map((id) => [
+              id,
+              {
+                records: {
+                  provider: "example.alpha",
+                  service: "example.alpha.records",
+                },
               },
-            },
-          ]),
-        ),
+            ]),
+          ),
+        },
       },
     },
   }),
@@ -261,6 +327,17 @@ try {
     .toBe(true);
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.evaluate(() =>
+    window.pal.plugins.commandExecute({
+      id: "example.images.probe",
+      projectId: "default",
+      sessionId: "",
+    }),
+  );
+  assert.deepEqual(JSON.parse(await readFile(resultFile + ".images", "utf8")), {
+    valid: { empty: false, width: 1, height: 1 },
+    invalid: { empty: true, width: 0, height: 0 },
+  });
   const initial = await page.evaluate(() => window.pal.plugins.list(null));
   await writeFile(
     join(artifacts, "initial-connections.json"),
@@ -286,6 +363,29 @@ try {
   assert.equal(
     JSON.parse(await readFile(resultFile, "utf8")).provider,
     "example.alpha",
+  );
+  await page.evaluate(() =>
+    window.pal.plugins.commandExecute({
+      id: "example.dynamic.probe",
+      projectId: "default",
+      sessionId: "",
+    }),
+  );
+  assert.deepEqual(
+    JSON.parse(await readFile(resultFile + ".dynamic", "utf8")),
+    ["example.alpha", "example.beta"],
+  );
+  const concurrent = (
+    await page.evaluate(() => window.pal.plugins.list(null))
+  ).plugins.find((p) => p.manifest.id === "example.dynamic").serviceConnections;
+  assert.deepEqual(concurrent.map((value) => value.binding.provider).sort(), [
+    "example.alpha",
+    "example.beta",
+  ]);
+  assert(
+    concurrent.every(
+      (value) => value.state === "connected" && value.selection === "operation",
+    ),
   );
   await appearance("en", "dark");
   await page
@@ -354,6 +454,28 @@ try {
     requested.locator('[data-connection-state="binding-ambiguous"]'),
   ).toBeVisible();
   await screenshot("06-ambiguous-zh-narrow");
+  await appearance("en", "dark");
+  await select("example.dynamic");
+  await expect(
+    requested.locator('[data-connection-state="selection-expired"]'),
+  ).toBeVisible();
+  await page.evaluate(() =>
+    window.pal.plugins.commandExecute({
+      id: "example.dynamic.probe",
+      projectId: "default",
+      sessionId: "",
+    }),
+  );
+  for (const name of ["Alpha Records", "Beta Records"])
+    await expect(
+      requested
+        .locator(".mu-extension-access-provider")
+        .getByText(name, { exact: true }),
+    ).toBeVisible();
+  await expect(requested.getByText("Connected", { exact: true })).toHaveCount(
+    2,
+  );
+  await screenshot("07-concurrent-selected-providers");
   assert.deepEqual(errors, []);
   await writeFile(
     join(artifacts, "result.json"),
@@ -369,6 +491,7 @@ try {
           "API mismatch",
           "optional missing",
           "automatic ambiguity",
+          "two explicit concurrent providers share one declared dynamic alias",
           "English/Chinese dark/light narrow",
           "keyboard search/disclosure",
         ],

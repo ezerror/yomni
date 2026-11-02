@@ -54,11 +54,13 @@ it("dispatches authorized copies and rejects revoked, aborted, undeclared and in
   );
   await expect(run({ text: "bad" }, [])).rejects.toThrow();
   await expect(run({ text: 123 })).rejects.toThrow();
-  await expect(run({ text: "x".repeat(2097153) })).rejects.toThrow();
+  const largeText = "x".repeat(3 * 1024 * 1024);
+  await run({ text: largeText });
+  expect(write).toHaveBeenLastCalledWith(largeText);
   granted = false;
   await expect(run({ text: "revoked" })).rejects.toThrow();
   granted = true;
   controller.abort();
   await expect(run({ text: "late" })).rejects.toThrow();
-  expect(write).toHaveBeenCalledTimes(1);
+  expect(write).toHaveBeenCalledTimes(2);
 });

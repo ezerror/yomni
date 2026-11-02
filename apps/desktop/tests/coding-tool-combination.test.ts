@@ -1,7 +1,6 @@
 import { expect, it } from "vitest";
 import type { RunId, SessionId } from "@anypal/contracts";
-import { AgentLoop } from "./fixtures/default-agent";
-import { ToolExecutor } from "@anypal/agent-host";
+import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
 import { type ModelAdapter } from "@anypal/contracts";
 import { codingFixtures } from "../tools/agent-eval/coding-fixtures";
 import {
@@ -77,11 +76,13 @@ it("passes search definitions and guidance to the model, then searches before a 
         yield { type: "completed" };
       },
     };
-    const executor = new ToolExecutor(
-      workspace.registry,
-      async () => true,
-      codingToolPermissions("workspace+search"),
-    );
+    const executor = await workspace.openExecutor({
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      runId: context.runId,
+      signal: context.signal,
+      workspacePath: workspace.root,
+    });
     const events = [];
     for await (const event of new AgentLoop({
       model,
@@ -107,21 +108,34 @@ it("hides search definitions and guidance when disabled or not granted", async (
   const disabled = await codingWorkspace(fixture, "workspace");
   const ungranted = await codingWorkspace(fixture, "workspace+search");
   try {
-    const disabledExecutor = new ToolExecutor(
-      disabled.registry,
-      async () => true,
-      codingToolPermissions("workspace+search"),
-    );
-    const ungrantedExecutor = new ToolExecutor(
-      ungranted.registry,
-      async () => true,
+    const disabledExecutor = await disabled.openExecutor({
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      runId: context.runId,
+      signal: context.signal,
+      workspacePath: disabled.root,
+    });
+    const ungrantedExecutor = await ungranted.openExecutor(
+      {
+        projectId: context.projectId,
+        sessionId: context.sessionId,
+        runId: context.runId,
+        signal: context.signal,
+        workspacePath: ungranted.root,
+      },
       codingToolPermissions("workspace"),
     );
     for (const [executor, root] of [
       [disabledExecutor, disabled.root],
       [ungrantedExecutor, ungranted.root],
     ] as const) {
-      const request = { ...context, workspacePath: root };
+      const request = {
+        projectId: context.projectId,
+        sessionId: context.sessionId,
+        runId: context.runId,
+        signal: context.signal,
+        workspacePath: root,
+      };
       expect(
         executor.definitions(request).map((tool) => tool.id),
       ).not.toContain("grep_search");

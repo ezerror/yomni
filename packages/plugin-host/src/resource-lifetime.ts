@@ -12,7 +12,7 @@ export interface ResourceLifetimeOptions {
   awaitDisposal?: () => Promise<void>;
 }
 
-const DEFAULT_DRAIN_TIMEOUT_MS = 5_000;
+import { scheduleDeadline } from "./deadline";
 
 /** A drain deadline revokes the generation; arbitrary synchronous code cannot be interrupted. */
 export class ResourceDrainTimeoutError extends Error {
@@ -52,6 +52,7 @@ export class ResourceLifetime implements PluginLifetime {
   private readonly finalizers = new Set<
     (lease: PluginFinalizationLease) => void | Promise<void>
   >();
+  private readonly executing = new Set<Promise<unknown>>();
   private draining: Promise<void> | undefined;
   private pending: Promise<void> | undefined;
   private detach: (() => void) | undefined;
@@ -106,6 +107,14 @@ export class ResourceLifetime implements PluginLifetime {
     };
   }
 
+  /** Runtime-owned work stays retained after its public cancellation race ends. */
+  retain(work: Promise<unknown>): void {
+    if (this.revokedSignal.aborted) return;
+    this.executing.add(work);
+    const release = () => this.executing.delete(work);
+    void work.then(release, release);
+  }
+
   /** Stop all ordinary work before running any finalizer; retain subscriptions and providers. */
   quiesce(reason: unknown = new Error("RESOURCE_QUIESCING")): void {
     if (this.currentPhase === "active") this.currentPhase = "quiescing";
@@ -124,16 +133,12 @@ export class ResourceLifetime implements PluginLifetime {
   /** Run the whole tree's finalizers concurrently; data writers and barriers coordinate in their owners. */
   drain(options: ResourceDrainOptions = {}): Promise<void> {
     if (this.draining) return this.draining;
-    const timeoutMs = options.timeoutMs ?? DEFAULT_DRAIN_TIMEOUT_MS;
-    if (
-      !Number.isFinite(timeoutMs) ||
-      timeoutMs < 0 ||
-      timeoutMs > 2_147_483_647
-    )
+    const timeoutMs = options.timeoutMs ?? 0;
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 0)
       throw new RangeError(
         "Resource drain timeout must be a finite timer duration",
       );
-    const deadline = Date.now() + timeoutMs;
+    const deadline = timeoutMs ? Date.now() + timeoutMs : Infinity;
     const children = [...this.children];
     const finalizers = [...this.finalizers];
     this.finalizers.clear();
@@ -141,15 +146,12 @@ export class ResourceLifetime implements PluginLifetime {
     this.draining = Promise.resolve().then(async () => {
       if (this.currentPhase !== "disposed" && this.currentPhase !== "disposing")
         this.currentPhase = "draining";
-      let timer: ReturnType<typeof setTimeout> | undefined;
+      let cancelDeadline: (() => void) | undefined;
       try {
         if (!this.revokedSignal.aborted)
-          timer = setTimeout(
-            () => {
-              this.revoke(new ResourceDrainTimeoutError(timeoutMs));
-            },
-            Math.max(0, deadline - Date.now()),
-          );
+          cancelDeadline = scheduleDeadline(timeoutMs, () => {
+            this.revoke(new ResourceDrainTimeoutError(timeoutMs));
+          });
         const results = await Promise.allSettled([
           ...children.map((child) => child.drain({ timeoutMs })),
           ...(!this.revokedSignal.aborted
@@ -161,6 +163,17 @@ export class ResourceLifetime implements PluginLifetime {
         const failures = results.flatMap((result) =>
           result.status === "rejected" ? [result.reason] : [],
         );
+        try {
+          // Finalizers may dispatch completion calls. Join their actual work,
+          // including iterator cleanup, after all finalizers have returned.
+          while (this.executing.size && !this.revokedSignal.aborted)
+            await untilRevoked(
+              Promise.allSettled([...this.executing]),
+              this.revokedSignal,
+            );
+        } catch (error) {
+          failures.push(error);
+        }
         if (
           this.revokedSignal.reason instanceof ResourceDrainTimeoutError &&
           !failures.includes(this.revokedSignal.reason)
@@ -169,7 +182,7 @@ export class ResourceLifetime implements PluginLifetime {
         if (failures.length)
           throw new AggregateError(failures, "Resource finalization failed");
       } finally {
-        if (timer !== undefined) clearTimeout(timer);
+        cancelDeadline?.();
       }
     });
     this.quiesce();

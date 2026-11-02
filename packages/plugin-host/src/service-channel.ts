@@ -56,7 +56,8 @@ export function managedIterator(
     if (lease.signal.aborted) terminalError = lease.signal.reason;
     closed = true;
     lease.signal.removeEventListener("abort", stop);
-    // An uncooperative iterator cannot hold up host shutdown.
+    // Return promptly to the caller. The runtime retains actual iterator
+    // cleanup until settlement or the owner's bounded drain deadline.
     try {
       void Promise.resolve(source.return?.()).catch(() => {});
     } catch {
@@ -107,12 +108,11 @@ export function managedIterator(
   };
 }
 
-/** Push event adapter; cancellation/overflow disposes the subscription once. */
+/** Push event adapter; retains events in order until consumed or cancelled. */
 export function eventIterator(
   subscribe: (emit: (value: unknown) => void) => () => void,
   signal: AbortSignal,
   copy: (value: unknown) => unknown,
-  capacity = 64,
   onFailure: (error: unknown) => void = () => {},
 ): AsyncIterator<unknown> {
   const queue: unknown[] = [];
@@ -157,14 +157,7 @@ export function eventIterator(
           waiter = undefined;
           rejectWaiter = undefined;
           deliver({ done: false, value: item });
-        } else if (queue.length < capacity) queue.push(item);
-        else
-          finish(
-            new ServiceError(
-              "BUFFER_OVERFLOW",
-              "Service event buffer exceeded 64 items",
-            ),
-          );
+        } else queue.push(item);
       } catch (error) {
         finish(error);
       }

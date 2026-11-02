@@ -21,10 +21,6 @@ const assetSessions = new Map<
   string,
   {
     assets: Assets;
-    requests: number;
-    bytes: number;
-    pending: number;
-    routePending: number;
   }
 >();
 const frontendStorageId = (owner: string, projectId: string, assets: Assets) =>
@@ -50,14 +46,8 @@ export async function createFrontendView(
   const existingState = assetSessions.get(storageId);
   const state = existingState ?? {
     assets,
-    requests: 0,
-    bytes: 0,
-    pending: 0,
-    routePending: 0,
   };
   state.assets = assets;
-  state.requests = 0;
-  state.bytes = 0;
   assetSessions.set(storageId, state);
   // ThoughtDAG stores its project index in localStorage and canvases in IndexedDB.
   // Both origin and persistent partition must survive surface remounts and app restarts.
@@ -102,11 +92,10 @@ export async function createFrontendView(
         return new Response("Frontend path unavailable", { status: 404 });
       }
       if (path.startsWith("__pal_api__/")) {
-        if (!state.assets.route || state.routePending >= 4)
+        if (!state.assets.route)
           return new Response("Route unavailable", { status: 404 });
         if (request.method !== "GET" && request.method !== "POST")
           return new Response("Method unavailable", { status: 405 });
-        state.routePending++;
         try {
           let input: unknown = {};
           if (request.method === "POST") {
@@ -116,27 +105,7 @@ export async function createFrontendView(
                 ?.startsWith("application/json")
             )
               return new Response("JSON required", { status: 415 });
-            const reader = request.body?.getReader();
-            const chunks: Uint8Array[] = [];
-            let size = 0;
-            if (reader)
-              while (true) {
-                const next = await reader.read();
-                if (next.done) break;
-                size += next.value.byteLength;
-                if (size > 4096) {
-                  await reader.cancel();
-                  return new Response("Request too large", { status: 413 });
-                }
-                chunks.push(next.value);
-              }
-            const bytes = new Uint8Array(size);
-            let offset = 0;
-            for (const chunk of chunks) {
-              bytes.set(chunk, offset);
-              offset += chunk.byteLength;
-            }
-            input = JSON.parse(new TextDecoder().decode(bytes));
+            input = await request.json();
           }
           const result = await state.assets.route(
             path.slice("__pal_api__/".length),
@@ -145,8 +114,6 @@ export async function createFrontendView(
             request.signal,
           );
           const body = JSON.stringify(result ?? null);
-          if (body.length > 100000)
-            return new Response("Response too large", { status: 413 });
           return new Response(body, {
             headers: {
               "Content-Type": "application/json; charset=utf-8",
@@ -159,22 +126,10 @@ export async function createFrontendView(
             status: 400,
             headers: { "Content-Type": "application/json; charset=utf-8" },
           });
-        } finally {
-          state.routePending--;
         }
       }
-      if (
-        ++state.requests > 256 ||
-        state.bytes > 32 * 1024 * 1024 ||
-        state.pending >= 4
-      )
-        return new Response("Asset budget exceeded", { status: 429 });
-      state.pending++;
       try {
         const asset = await state.assets.read(assetPath(request.url, origin));
-        state.bytes += asset.body.byteLength;
-        if (state.bytes > 32 * 1024 * 1024)
-          throw new Error("Asset budget exceeded");
         return new Response(new Uint8Array(asset.body), {
           headers: {
             "Content-Type": asset.mime,
@@ -185,8 +140,6 @@ export async function createFrontendView(
         });
       } catch {
         return new Response("Frontend asset unavailable", { status: 404 });
-      } finally {
-        state.pending--;
       }
     });
   try {
@@ -269,7 +222,5 @@ export function replaceDevelopmentFrontendAssets(
   const state = assetSessions.get(storageId);
   if (state) {
     state.assets = assets;
-    state.requests = 0;
-    state.bytes = 0;
   }
 }

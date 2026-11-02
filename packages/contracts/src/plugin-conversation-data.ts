@@ -1,4 +1,4 @@
-/** Public, project-scoped read model for conversation observers. */
+/** Public conversation read model; project association is optional. */
 export interface PluginConversationSnapshot {
   readonly cursor: number;
   readonly sessionId: string;
@@ -32,12 +32,14 @@ export interface PluginConversationMessage {
 /** Event payloads deliberately omit prompts, tool input and tool output. */
 export interface PluginConversationEvent {
   readonly cursor: number;
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly sessionId: string;
   /** Absent when a child conversation is created before its first run. */
   readonly runId?: string;
   readonly type:
-    import("./models").RunEvent["type"] | "agent.created" | "agent.error";
+    | import("./models").RunEvent["type"]
+    | "agent.created"
+    | "agent.error";
   readonly occurredAt: string;
   readonly tool?: string;
   readonly deltaLength?: number;

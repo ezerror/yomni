@@ -10,6 +10,10 @@ export type {
   ServiceHandle,
   ServiceCallScope,
   ServiceCallContext,
+  ServiceCallerAuthority,
+  PluginCatalogApi,
+  PluginCatalogEntry,
+  PluginCallPolicy,
   PluginContext,
   PluginContributions,
   PluginCommandContribution,
@@ -51,6 +55,9 @@ export type {
   TaskContext,
   TaskSnapshot,
   TaskHandle,
+  PluginTasksApi,
+  PluginTaskStart,
+  PluginTaskContext,
 } from "./public-tasks";
 export type {
   PluginLifetime,

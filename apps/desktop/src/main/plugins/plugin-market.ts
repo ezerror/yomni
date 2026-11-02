@@ -52,7 +52,6 @@ export { marketSourceSchema };
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const idSchema = z
   .string()
-  .max(120)
   .regex(/^[a-z][a-z0-9.-]+$/)
   .refine((value) => !value.includes("..") && !value.endsWith("."));
 const semver = z.string().regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/);
@@ -78,20 +77,16 @@ const entrySchema = z
     manifest: manifestSchema,
     url: z.string().url(),
     sha256: hash,
-    bytes: z
-      .number()
-      .int()
-      .nonnegative()
-      .max(128 * 1024 * 1024),
+    bytes: z.number().int().nonnegative(),
     minHostVersion: semver,
     platforms: z.array(z.string()),
-    notes: z.string().max(6000),
+    notes: z.string(),
     compatibilityIssues: z.array(z.string()).optional(),
   })
   .strict();
 const preparedSchema = z
   .object({
-    folder: z.string().max(4000),
+    folder: z.string(),
     record: recordSchema,
     manifest: manifestSchema,
   })
@@ -99,22 +94,20 @@ const preparedSchema = z
 const pendingSchema = z
   .object({
     format: z.literal(1),
-    batches: z
-      .array(
-        z
-          .object({
-            id: z.string().uuid(),
-            root: entrySchema,
-            entries: z.array(entrySchema).max(100),
-            prepared: z.array(preparedSchema).max(100),
-            approvals: z.array(manifestSchema).max(100),
-            baseline: z.string().max(4 * 1024 * 1024),
-            ids: z.array(idSchema).max(100),
-            automatic: z.boolean(),
-          })
-          .strict(),
-      )
-      .max(20),
+    batches: z.array(
+      z
+        .object({
+          id: z.string().uuid(),
+          root: entrySchema,
+          entries: z.array(entrySchema),
+          prepared: z.array(preparedSchema),
+          approvals: z.array(manifestSchema),
+          baseline: z.string(),
+          ids: z.array(idSchema),
+          automatic: z.boolean(),
+        })
+        .strict(),
+    ),
   })
   .strict();
 type Prepared = z.infer<typeof preparedSchema>;
@@ -233,7 +226,6 @@ export class PluginMarket {
     return AbortSignal.any([
       this.lifetime.signal,
       this.plugins.publicCapabilities.accountSignal,
-      AbortSignal.timeout(300_000),
     ]);
   }
   private baseline(ids?: ReadonlySet<string>) {
@@ -304,7 +296,7 @@ export class PluginMarket {
       refresh &&
       (!this.fetchedAt ||
         Date.now() - Date.parse(this.fetchedAt) >=
-          (this.options.refreshCooldownMs ?? 60_000))
+          (this.options.refreshCooldownMs ?? 0))
     ) {
       this.refreshing ??= this.refreshCatalog().finally(() => {
         this.refreshing = undefined;
@@ -507,8 +499,6 @@ export class PluginMarket {
     for (const [token, item] of this.plans)
       if (item.expires < Date.now() || item.account.aborted)
         this.plans.delete(token);
-    if (this.plans.size >= 20)
-      this.plans.delete(this.plans.keys().next().value!);
     this.plans.set(plan.token, {
       plan: structuredClone(plan),
       fingerprint: this.fingerprint(),
@@ -690,19 +680,15 @@ export class PluginMarket {
   }
   private async history(item: Prepared) {
     const records = await this.versions(item.manifest.id);
-    await writeJson(
-      join(this.root, "history", item.manifest.id + ".json"),
-      [
-        item.record,
-        ...records.filter((record) => record.digest !== item.record.digest),
-      ].slice(0, 20),
-    );
+    await writeJson(join(this.root, "history", item.manifest.id + ".json"), [
+      item.record,
+      ...records.filter((record) => record.digest !== item.record.digest),
+    ]);
   }
   async versions(id: string): Promise<PluginPackageRecord[]> {
     idSchema.parse(id);
     return z
       .array(recordSchema)
-      .max(20)
       .parse(await readJson(join(this.root, "history", id + ".json"), []));
   }
   rollback(id: string, generation: string) {
@@ -749,11 +735,7 @@ export class PluginMarket {
           account = this.plugins.publicCapabilities.accountSignal,
           metadata = await lstat(file);
         signal.throwIfAborted();
-        if (
-          !metadata.isFile() ||
-          metadata.isSymbolicLink() ||
-          metadata.size > 512 * 1024 * 1024
-        )
+        if (!metadata.isFile() || metadata.isSymbolicLink())
           throw new Error("Invalid plugin archive");
         await mkdir(this.root, { recursive: true });
         const staging = await mkdtemp(join(resolve(this.root), ".import-"));
@@ -764,8 +746,6 @@ export class PluginMarket {
               inspection = join(staging, "offline");
             await extractRegularArchive(file, inspection);
             const receipt = await readFile(join(inspection, "receipt.json"));
-            if (receipt.length > 24 * 1024 * 1024)
-              throw new Error("Invalid offline receipt");
             const generation = packageDigest(receipt),
               directory = join(this.root, "installations", generation);
             const exists = await lstat(directory).catch((error) => {
@@ -973,11 +953,7 @@ export class PluginMarket {
     for (const generation of generations) {
       const file = join(cache, generation, "receipt.json");
       const info = await lstat(file);
-      if (
-        !info.isFile() ||
-        info.isSymbolicLink() ||
-        info.size > 24 * 1024 * 1024
-      )
+      if (!info.isFile() || info.isSymbolicLink())
         throw new Error("Invalid cache reference receipt");
       const text = await readFile(file);
       if (packageDigest(text) !== generation)

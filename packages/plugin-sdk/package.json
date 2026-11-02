@@ -3,6 +3,16 @@
   "version": "0.1.0",
   "type": "module",
   "exports": {
+    "./executors-client": {
+      "types": "./dist/types/executors-client.d.ts",
+      "import": "./dist/executors-client.js",
+      "require": "./dist/executors-client.cjs"
+    },
+    "./executors": {
+      "types": "./dist/types/executors.d.ts",
+      "import": "./dist/executors.js",
+      "require": "./dist/executors.cjs"
+    },
     ".": {
       "browser": {
         "types": "./dist/types/frontend-entry.d.ts",
@@ -27,6 +37,11 @@
       "types": "./dist/types/paths.d.ts",
       "import": "./dist/paths.js",
       "require": "./dist/paths.cjs"
+    },
+    "./workspace-services": {
+      "types": "./dist/types/workspace-services.d.ts",
+      "import": "./dist/workspace-services.js",
+      "require": "./dist/workspace-services.cjs"
     },
     "./workspace-path": {
       "types": "./dist/types/workspace-path.d.ts",
@@ -103,10 +118,25 @@
       "import": "./dist/run-state.js",
       "require": "./dist/run-state.cjs"
     },
+    "./conversation-content": {
+      "types": "./dist/types/conversation-content.d.ts",
+      "import": "./dist/conversation-content.js",
+      "require": "./dist/conversation-content.cjs"
+    },
+    "./conversation-workflow": {
+      "types": "./dist/types/conversation-workflow.d.ts",
+      "import": "./dist/conversation-workflow.js",
+      "require": "./dist/conversation-workflow.cjs"
+    },
     "./management": {
       "types": "./dist/types/management.d.ts",
       "import": "./dist/management.js",
       "require": "./dist/management.cjs"
+    },
+    "./ssh": {
+      "types": "./dist/types/ssh.d.ts",
+      "import": "./dist/ssh.js",
+      "require": "./dist/ssh.cjs"
     },
     "./notifications": {
       "types": "./dist/types/notifications.d.ts",
@@ -122,13 +152,205 @@
       "types": "./dist/types/frontend-services.d.ts",
       "import": "./dist/frontend-services.js",
       "require": "./dist/frontend-services.cjs"
+    },
+    "./attachments": {
+      "types": "./dist/types/attachments.d.ts",
+      "import": "./dist/attachments.js",
+      "require": "./dist/attachments.cjs"
+    },
+    "./history-search": {
+      "types": "./dist/types/history-search.d.ts",
+      "import": "./dist/history-search.js",
+      "require": "./dist/history-search.cjs"
+    },
+    "./model-accounts": {
+      "types": "./dist/types/model-accounts.d.ts",
+      "import": "./dist/model-accounts.js",
+      "require": "./dist/model-accounts.cjs"
+    },
+    "./model-profiles": {
+      "types": "./dist/types/model-profiles.d.ts",
+      "import": "./dist/model-profiles.js",
+      "require": "./dist/model-profiles.cjs"
+    },
+    "./background-models": {
+      "types": "./dist/types/background-models.d.ts",
+      "import": "./dist/background-models.js",
+      "require": "./dist/background-models.cjs"
+    },
+    "./local-embeddings": {
+      "types": "./dist/types/local-embeddings.d.ts",
+      "import": "./dist/local-embeddings.js",
+      "require": "./dist/local-embeddings.cjs"
+    },
+    "./agent-support-provider": {
+      "types": "./dist/types/agent-support-provider.d.ts",
+      "import": "./dist/agent-support-provider.js",
+      "require": "./dist/agent-support-provider.cjs"
+    },
+    "./agent-support": {
+      "types": "./dist/types/agent-support.d.ts",
+      "import": "./dist/agent-support.js",
+      "require": "./dist/agent-support.cjs"
+    },
+    "./agent-tools": {
+      "types": "./dist/types/agent-tools.d.ts",
+      "import": "./dist/agent-tools.js",
+      "require": "./dist/agent-tools.cjs"
+    },
+    "./tool-provider": {
+      "types": "./dist/types/tool-provider.d.ts",
+      "import": "./dist/tool-provider.js",
+      "require": "./dist/tool-provider.cjs"
+    },
+    "./model-cli": {
+      "types": "./dist/types/model-cli.d.ts",
+      "import": "./dist/model-cli.js",
+      "require": "./dist/model-cli.cjs"
+    },
+    "./run-execution": {
+      "types": "./dist/types/run-execution.d.ts",
+      "import": "./dist/run-execution.js",
+      "require": "./dist/run-execution.cjs"
+    },
+    "./session-event-journal": {
+      "types": "./dist/types/session-event-journal.d.ts",
+      "import": "./dist/session-event-journal.js",
+      "require": "./dist/session-event-journal.cjs"
+    },
+    "./model-inference": {
+      "types": "./dist/types/model-inference.d.ts",
+      "import": "./dist/model-inference.js",
+      "require": "./dist/model-inference.cjs"
+    },
+    "./skills": {
+      "types": "./dist/types/skills.d.ts",
+      "import": "./dist/skills.js",
+      "require": "./dist/skills.cjs"
+    },
+    "./skill-source": {
+      "types": "./dist/types/skill-source.d.ts",
+      "import": "./dist/skill-source.js",
+      "require": "./dist/skill-source.cjs"
+    },
+    "./worktrees": {
+      "types": "./dist/types/worktrees.d.ts",
+      "import": "./dist/worktrees.js",
+      "require": "./dist/worktrees.cjs"
+    },
+    "./user-accounts": {
+      "types": "./dist/types/user-accounts.d.ts",
+      "import": "./dist/user-accounts.js",
+      "require": "./dist/user-accounts.cjs"
+    },
+    "./application": {
+      "types": "./dist/types/application.d.ts",
+      "import": "./dist/application.js",
+      "require": "./dist/application.cjs"
+    },
+    "./plugin-catalog": {
+      "types": "./dist/types/plugin-catalog.d.ts",
+      "import": "./dist/plugin-catalog.js",
+      "require": "./dist/plugin-catalog.cjs"
+    },
+    "./updates": {
+      "types": "./dist/types/updates.d.ts",
+      "import": "./dist/updates.js",
+      "require": "./dist/updates.cjs"
+    },
+    "./composer-drafts": {
+      "types": "./dist/types/composer-drafts.d.ts",
+      "import": "./dist/composer-drafts.js",
+      "require": "./dist/composer-drafts.cjs"
+    },
+    "./notification-actions": {
+      "types": "./dist/types/notification-actions.d.ts",
+      "import": "./dist/notification-actions.js",
+      "require": "./dist/notification-actions.cjs"
+    },
+    "./application-appearance": {
+      "types": "./dist/types/application-appearance.d.ts",
+      "import": "./dist/application-appearance.js",
+      "require": "./dist/application-appearance.cjs"
+    },
+    "./network-proxy": {
+      "types": "./dist/types/network-proxy.d.ts",
+      "import": "./dist/network-proxy.js",
+      "require": "./dist/network-proxy.cjs"
+    },
+    "./network-transport": {
+      "types": "./dist/types/network-transport.d.ts",
+      "import": "./dist/network-transport.js",
+      "require": "./dist/network-transport.cjs"
+    },
+    "./commands": {
+      "types": "./dist/types/commands.d.ts",
+      "import": "./dist/commands.js",
+      "require": "./dist/commands.cjs"
+    },
+    "./link-preview": {
+      "types": "./dist/types/link-preview.d.ts",
+      "import": "./dist/link-preview.js",
+      "require": "./dist/link-preview.cjs"
+    },
+    "./storage-usage": {
+      "types": "./dist/types/storage-usage.d.ts",
+      "import": "./dist/storage-usage.js",
+      "require": "./dist/storage-usage.cjs"
+    },
+    "./workspace-bindings": {
+      "types": "./dist/types/workspace-bindings.d.ts",
+      "import": "./dist/workspace-bindings.js",
+      "require": "./dist/workspace-bindings.cjs"
+    },
+    "./composer": {
+      "types": "./dist/types/composer.d.ts",
+      "import": "./dist/composer.js",
+      "require": "./dist/composer.cjs"
+    },
+    "./composer-source": {
+      "types": "./dist/types/composer-source.d.ts",
+      "import": "./dist/composer-source.js",
+      "require": "./dist/composer-source.cjs"
+    },
+    "./filesystem": {
+      "types": "./dist/types/filesystem.d.ts",
+      "import": "./dist/filesystem.js",
+      "require": "./dist/filesystem.cjs"
+    },
+    "./configuration-lifecycle": {
+      "types": "./dist/types/configuration-lifecycle.d.ts",
+      "import": "./dist/configuration-lifecycle.js",
+      "require": "./dist/configuration-lifecycle.cjs"
+    },
+    "./directory-grants": {
+      "types": "./dist/types/directory-grants.d.ts",
+      "import": "./dist/directory-grants.js",
+      "require": "./dist/directory-grants.cjs"
+    },
+    "./resource-content": {
+      "types": "./dist/types/resource-content.d.ts",
+      "import": "./dist/resource-content.js",
+      "require": "./dist/resource-content.cjs"
+    },
+    "./browser-annotations": {
+      "types": "./dist/types/browser-annotations.d.ts",
+      "import": "./dist/browser-annotations.js",
+      "require": "./dist/browser-annotations.cjs"
+    },
+    "./composer-attachments": {
+      "types": "./dist/types/composer-attachments.d.ts",
+      "import": "./dist/composer-attachments.js",
+      "require": "./dist/composer-attachments.cjs"
     }
   },
   "dependencies": {
+    "ajv": "^8.20.0",
     "@anypal/contracts": "0.1.0",
     "ipaddr.js": "2.2.0",
     "@types/react": "^19.2.17",
-    "@types/node": "^24.3.0"
+    "@types/node": "^24.3.0",
+    "zod": "^3.24.1"
   },
   "files": [
     "dist"

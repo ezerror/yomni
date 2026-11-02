@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import type { PluginContributions, PluginPermission } from "@anypal/contracts";
 
 const event = {
@@ -97,7 +97,7 @@ it("requires observation permission and isolates project evidence", async () => 
   await allowed.close();
 });
 
-it("requires model permission and allows at most one generation per observation", async () => {
+it("requires model permission and permits multiple requests during an observation", async () => {
   const generate = vi.fn(async () => "result");
   const denied = await setup(["pal.runs.observe"], async (_event, services) => {
     await expect(services.generate("extract")).rejects.toThrow("unavailable");
@@ -109,11 +109,11 @@ it("requires model permission and allows at most one generation per observation"
     ["pal.runs.observe", "pal.models.generate"],
     async (_event, services) => {
       expect(await services.generate("extract")).toBe("result");
-      await expect(services.generate("again")).rejects.toThrow("budget");
+      expect(await services.generate("again")).toBe("result");
     },
   );
   await allowed.observeRun(event, generate);
-  expect(generate).toHaveBeenCalledOnce();
+  expect(generate).toHaveBeenCalledTimes(2);
   expect(allowed.backgroundTasks()).toEqual([]);
   await allowed.close();
 });

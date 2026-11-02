@@ -1,0 +1,18 @@
+import type { Attachment } from "./session";
+
+export const COMPOSER_ATTACHMENTS_CONTRACT = {
+  contract: "pal.composer.attachments",
+  apiVersion: 1,
+} as const;
+export const COMPOSER_ATTACHMENT_DRAFT_TOPIC = "pal.composer.attachments";
+export type ComposerAttachmentChange =
+  | { readonly attachmentId: string }
+  | { readonly removeAnnotationId: string };
+/** The Composer owner resolves content and supplies the actual invocation scope. */
+export type ComposerAttachmentDraft = {
+  readonly projectId?: string;
+  readonly sessionId?: string;
+} & (
+  | { readonly attachment: Attachment }
+  | { readonly removeAnnotationId: string }
+);

@@ -3,17 +3,26 @@ import type {
   ModelProfile,
   SaveModelProfileInput,
   ResolvedModelSelection,
+  ModelConversationOption,
+  ModelConversationRequest,
+  ModelConversationRequestPolicy,
 } from "@anypal/contracts/model-profiles";
 import {
   catalogEfforts,
   withCatalogModels,
   withCatalogBudgets,
   modelEfforts,
+  modelLabel,
+  modelDefaultEffort,
 } from "@anypal/model-catalog";
 import { ModelCatalog } from "./catalog";
 import { ModelProfileRepository } from "./profile-repository";
 import { ModelProviders } from "./providers";
 import { readJson, writeJson } from "./atomic-json";
+import type {
+  ModelEndpointSelection,
+  ModelEndpointProviderReference,
+} from "@anypal/contracts/model-endpoint";
 
 export class ModelsOwner {
   private revision = 0;
@@ -41,6 +50,51 @@ export class ModelsOwner {
       ),
       ...this.providers.profiles(),
     ];
+  }
+  async conversationOptions(): Promise<readonly ModelConversationOption[]> {
+    return (await this.list())
+      .filter((profile) => profile.enabled && profile.purpose !== "embedding")
+      .flatMap((profile) =>
+        [...new Set([profile.defaultModel, ...profile.models])]
+          .filter(Boolean)
+          .map((model) => ({
+            id: `${profile.id}::${model}`,
+            name: modelLabel(profile, model),
+            provider: profile.name,
+            vision:
+              profile.modelConfigurations?.[model]?.supportsImages === true,
+            efforts: modelEfforts(profile, model),
+            defaultEffort: modelDefaultEffort(profile, model),
+            ...(profile.connection?.kind === "agent"
+              ? { agentRuntime: profile.connection.adapterId }
+              : {}),
+          })),
+      );
+  }
+  async inspectConversationRequest(
+    input: ModelConversationRequest,
+  ): Promise<ModelConversationRequestPolicy> {
+    if (input.workspaceGuard !== "allow") return {};
+    const profileId = input.modelId?.split("::", 1)[0];
+    const profile = (await this.list()).find(
+      (item) => item.id === profileId && item.enabled,
+    );
+    if (profile?.connection?.kind !== "agent")
+      throw new Error("Direct execution is only available for Agent models");
+    const zh = input.locale?.toLowerCase().startsWith("zh");
+    return {
+      confirmation: {
+        title: zh ? "确认画布执行权限" : "Confirm canvas execution access",
+        message: zh
+          ? "允许本次画布会话在所选目录之外直接执行操作？"
+          : "Allow this canvas conversation to execute outside the selected directory?",
+        detail: zh
+          ? "这会为本次 Agent 执行放行工具权限请求；Codex 还会关闭工作区沙箱。请仅在信任当前请求时允许。"
+          : "This allows tool permission requests for this Agent execution. Codex also disables its workspace sandbox. Allow only if you trust this request.",
+        confirmLabel: zh ? "允许本次执行" : "Allow this execution",
+        cancelLabel: zh ? "取消" : "Cancel",
+      },
+    };
   }
   async save(input: SaveModelProfileInput): Promise<ModelProfile> {
     const catalog = await this.catalog.list();
@@ -87,7 +141,7 @@ export class ModelsOwner {
       profile.purpose === "embedding" ||
       !profile.models.includes(selection.model)
     )
-      throw new Error("Selected conversation model is unavailable");
+      throw new Error("Selected model is unavailable");
     const catalog = await this.catalog.list();
     const resolved = local
       ? withCatalogModels(
@@ -118,6 +172,77 @@ export class ModelsOwner {
       selection,
       provider: this.providers.resolve(resolved, Boolean(local)),
     };
+  }
+  async resolveProfile(id: string): Promise<ModelProfile> {
+    const local = (await this.profiles.list()).find(
+      (profile) => profile.id === id,
+    );
+    if (local) {
+      const catalog = await this.catalog.list();
+      return withCatalogModels(
+        withCatalogBudgets(local, catalog.models),
+        catalog.models,
+      );
+    }
+    const external = this.providers
+      .profiles()
+      .find((profile) => profile.id === id);
+    if (!external) throw new Error("Model profile is unavailable");
+    return external;
+  }
+  async resolveTransport(
+    profileId: string,
+    model: string,
+  ): Promise<
+    import("@anypal/contracts/model-background-transport").ResolvedModelTransport
+  > {
+    const local = (await this.profiles.list()).some(
+      (profile) => profile.id === profileId,
+    );
+    const profile = await this.resolveProfile(profileId);
+    if (
+      !profile.enabled ||
+      !profile.models.includes(model) ||
+      profile.connection?.kind === "agent"
+    )
+      throw new Error("Selected model transport is unavailable");
+    return { profile, model, provider: this.providers.resolve(profile, local) };
+  }
+  async supportsImages(id: string, model: string): Promise<boolean> {
+    const profile = await this.resolveProfile(id);
+    const override = profile.modelConfigurations?.[model]?.supportsImages;
+    if (typeof override === "boolean") return override;
+    if (profile.modelCatalog?.[model])
+      return profile.modelCatalog[model]!.input.includes("image");
+    const catalog = await this.catalog.list();
+    return catalog.models.some(
+      (entry) =>
+        entry.providerId === profile.providerId &&
+        entry.id === model &&
+        entry.input.includes("image"),
+    );
+  }
+  async endpoint(
+    input: ModelEndpointSelection,
+  ): Promise<ModelEndpointProviderReference> {
+    const profile = input.profileId
+      ? await this.resolveProfile(input.profileId)
+      : undefined;
+    if (profile?.connection && profile.connection.kind !== "api")
+      throw new Error("Configuration belongs to another model provider");
+    if (
+      profile?.runtimeProvider &&
+      input.runtimeProvider &&
+      (profile.runtimeProvider.owner !== input.runtimeProvider.owner ||
+        profile.runtimeProvider.id !== input.runtimeProvider.id)
+    )
+      throw new Error(
+        "Model endpoint provider binding does not match the saved profile",
+      );
+    return this.providers.endpoint(
+      input.protocol,
+      profile?.runtimeProvider ?? input.runtimeProvider,
+    );
   }
   async getDefault(): Promise<ModelSelection | null> {
     return readJson<ModelSelection | null>(this.selectionPath, null);

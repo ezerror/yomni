@@ -536,6 +536,194 @@
               "description": "读取 API 凭据"
             }
           }
+        },
+        {
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.models.generate"
+          },
+          "id": "pal.models.generate",
+          "locales": {
+            "zh": {
+              "title": "生成模型回复",
+              "description": "使用已启用的模型提供方生成回复"
+            }
+          },
+          "effect": "execute",
+          "description": "Use an enabled model provider to generate responses",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "title": "Generate model responses"
+        },
+        {
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "operation": "resolve",
+            "contract": "pal.models.profiles"
+          },
+          "id": "pal.models.api.profiles.resolve",
+          "locales": {
+            "zh": {
+              "title": "解析模型配置",
+              "description": "解析模型配置"
+            }
+          },
+          "effect": "read",
+          "description": "Resolve model configuration",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "title": "Resolve model configuration"
+        },
+        {
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "operation": "supportsImages",
+            "contract": "pal.models.profiles"
+          },
+          "id": "pal.models.api.profiles.supportsimages",
+          "locales": {
+            "zh": {
+              "title": "读取模型图片支持",
+              "description": "读取模型图片支持"
+            }
+          },
+          "effect": "read",
+          "description": "Read model image support",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "title": "Read model image support"
+        },
+        {
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "operation": "resolve",
+            "contract": "pal.models.endpoints"
+          },
+          "id": "pal.models.api.endpoints.resolve",
+          "locales": {
+            "zh": {
+              "title": "选择模型端点提供方",
+              "description": "选择模型端点提供方"
+            }
+          },
+          "effect": "read",
+          "description": "Select a model endpoint provider",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "title": "Select a model endpoint provider"
+        },
+        {
+          "scope": "global",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.models.selection",
+            "operation": "resolveTransport"
+          },
+          "effect": "execute",
+          "description": "Resolve an enabled model and its explicitly published transport references",
+          "title": "Select a model transport",
+          "id": "pal.models.selection.resolve-transport",
+          "locales": {
+            "zh": {
+              "title": "选择模型传输",
+              "description": "解析已启用模型及其明确发布的传输服务引用"
+            }
+          }
+        },
+        {
+          "id": "pal.models.api.profiles.conversation-options",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "title": "Read conversation model choices",
+          "description": "Read enabled chat model labels, reasoning choices and execution capabilities",
+          "locales": {
+            "zh": {
+              "title": "读取会话模型选项",
+              "description": "读取已启用聊天模型的名称、推理选项和执行能力"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.models.profiles",
+            "operation": "conversationOptions"
+          }
+        },
+        {
+          "id": "pal.models.api.profiles.inspect-conversation-request",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "title": "Inspect conversation execution policy",
+          "description": "Validate the selected model execution mode and obtain its confirmation presentation",
+          "locales": {
+            "zh": {
+              "title": "检查会话执行规则",
+              "description": "校验所选模型的执行模式并获取其确认提示"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.models.profiles",
+            "operation": "inspectConversationRequest"
+          }
         }
       ],
       "permissions": [
@@ -568,6 +756,12 @@
           "description": "Read decrypted API credentials for enabled model profiles",
           "id": "pal.models.credentials.read",
           "title": "Read model credentials"
+        },
+        {
+          "description": "Use an enabled model provider to generate responses",
+          "title": "Generate model responses",
+          "scope": "global",
+          "id": "pal.models.generate"
         }
       ]
     }
@@ -596,6 +790,10 @@
     "pal.models.operations": {
       "apiVersion": 1,
       "contract": "pal.models.operations"
+    },
+    "pal.models.endpoints": {
+      "contract": "pal.models.endpoints",
+      "apiVersion": 1
     }
   },
   "category": "system",
@@ -623,6 +821,7 @@
     "pal.models.credentials.read",
     "pal.storage.read",
     "pal.storage.write",
-    "pal.network.fetch"
+    "pal.network.fetch",
+    "pal.models.generate"
   ]
 }

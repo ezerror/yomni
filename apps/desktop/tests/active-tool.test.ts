@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
-import { ToolExecutor } from "../../../packages/agent-host/src/tool-executor";
-import { ToolRegistry } from "../../../packages/agent-host/src/tool-registry";
+import { ToolExecutor } from "@anypal/tool-runtime";
+import { ToolRegistry } from "@anypal/tool-runtime";
 
 it("kernel binds active calls only after approval and respects the trusted long-running budget", async () => {
   const registry = new ToolRegistry();
@@ -60,15 +60,33 @@ it("kernel binds active calls only after approval and respects the trusted long-
 it("keeps streamed presentation data scoped to its tool call and clears it on reset", async () => {
   const registry = new ToolRegistry();
   registry.register("example", {
-    definition: { id: "graph_preview", title: "Graph", description: "test", inputSchema: { type: "object" }, requiredPermissions: [] },
+    definition: {
+      id: "graph_preview",
+      title: "Graph",
+      description: "test",
+      inputSchema: { type: "object" },
+      requiredPermissions: [],
+    },
     observeInputDelta: (delta) => ({ data: { fragment: delta } }),
     execute: async () => ({}),
   });
   const executor = new ToolExecutor(registry, async () => true);
-  const context = { sessionId: "s", runId: "r", signal: new AbortController().signal };
-  await executor.observeToolInput({ id: "call", name: "graph_preview", delta: "first" }, context);
-  expect(executor.previewCall("s", "call")?.input).toEqual({ __streamingPreview: { data: { fragment: "first" } } });
+  const context = {
+    sessionId: "s",
+    runId: "r",
+    signal: new AbortController().signal,
+  };
+  await executor.observeToolInput(
+    { id: "call", name: "graph_preview", delta: "first" },
+    context,
+  );
+  expect(executor.previewCall("s", "call")?.input).toEqual({
+    __streamingPreview: { data: { fragment: "first" } },
+  });
   expect(executor.previewCall("other", "call")).toBeUndefined();
-  await executor.observeToolInput({ id: "call", name: "graph_preview", delta: "", reset: true }, context);
+  await executor.observeToolInput(
+    { id: "call", name: "graph_preview", delta: "", reset: true },
+    context,
+  );
   expect(executor.previewCall("s", "call")).toBeUndefined();
 });

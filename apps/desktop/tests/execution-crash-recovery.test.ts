@@ -2,10 +2,11 @@ import { build } from "esbuild";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import type { ChatMessage, SessionId } from "@anypal/contracts";
-import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
+import { inspectConversationRuntime } from "./fixtures/conversation-runtime";
 
 let bundleRoot: string;
 beforeAll(async () => {
@@ -16,6 +17,17 @@ beforeAll(async () => {
     platform: "node",
     format: "cjs",
     bundle: true,
+    plugins: [
+      {
+        name: "native-electron-package",
+        setup(build) {
+          build.onResolve({ filter: /^electron$/ }, () => ({
+            path: createRequire(import.meta.url).resolve("electron"),
+            external: true,
+          }));
+        },
+      },
+    ],
     logLevel: "silent",
   });
 });
@@ -35,7 +47,11 @@ async function worker(root: string, stage: string): Promise<number | null> {
     });
     const timeout = setTimeout(() => {
       child.kill();
-      reject(new Error("Crash worker timed out"));
+      reject(
+        new Error(
+          `Crash worker timed out at ${stage}${errors ? `\n${errors}` : ""}`,
+        ),
+      );
     }, 15000);
     child.on("error", reject);
     child.on("exit", (code) => {
@@ -45,6 +61,14 @@ async function worker(root: string, stage: string): Promise<number | null> {
     });
   });
 }
+async function canonical(root: string, id: SessionId) {
+  const owners = await inspectConversationRuntime(root);
+  try {
+    return await owners.read(id);
+  } finally {
+    await owners.close();
+  }
+}
 
 it.each(["dispatch", "effect", "saved", "committed"])(
   "recovers an actual process exit at %s without replaying tools",
@@ -53,9 +77,10 @@ it.each(["dispatch", "effect", "saved", "committed"])(
     try {
       expect(await worker(root, stage)).toBe(73);
       const id = (await readFile(join(root, "id"), "utf8")) as SessionId;
-      const repository = new JsonConversationRepository(root);
-      const interrupted = await repository.get(id);
-      expect(Boolean(interrupted?.toolExecution)).toBe(stage !== "committed");
+      const interrupted = await canonical(root, id);
+      expect(Boolean(interrupted.state?.data.toolExecution)).toBe(
+        stage !== "committed",
+      );
       const effectsBefore = await readFile(join(root, "effects"), "utf8").catch(
         () => "",
       );
@@ -91,7 +116,9 @@ it.each(["dispatch", "effect", "saved", "committed"])(
       expect(
         await readFile(join(root, "effects"), "utf8").catch(() => ""),
       ).toBe(effectsBefore);
-      expect((await repository.get(id))?.toolExecution).toBeUndefined();
+      expect(
+        (await canonical(root, id)).state?.data.toolExecution,
+      ).toBeUndefined();
     } finally {
       await rm(root, { recursive: true, force: true, maxRetries: 5 });
     }
@@ -111,7 +138,7 @@ it.each([
     try {
       expect(await worker(root, stage)).toBe(73);
       const id = (await readFile(join(root, "id"), "utf8")) as SessionId;
-      const beforeRestart = await new JsonConversationRepository(root).get(id);
+      const beforeRestart = (await canonical(root, id)).state?.data;
       expect(beforeRestart?.run?.status).toBe(
         stage === "terminal-saved" ? "completed" : "running",
       );

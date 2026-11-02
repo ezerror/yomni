@@ -4,9 +4,8 @@ import { commandSchema, rectangleSchema } from "./policy";
 import { WebPreviewService } from "./web-preview-service";
 export function registerWebPreview(
   surfaces: SurfaceService,
-  attachments: import("../extensions/attachment-service").AttachmentService,
 ): WebPreviewService {
-  const service = new WebPreviewService(surfaces, attachments);
+  const service = new WebPreviewService(surfaces);
   ipcMain.handle("pal.frontend.web-capture", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");

@@ -1,16 +1,13 @@
-import { pluginSourceAliases, pluginPath } from "../workspace-paths.mjs";
 import { build } from "esbuild";
 import { createServer } from "vite";
 import react from "@vitejs/plugin-react";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-pluginPath();
 const root = resolve("tools/tool-gallery");
 await mkdir(resolve(root, ".generated"), { recursive: true });
 const outfile = resolve(root, ".generated/collect.cjs");
 await build({
-  alias: pluginSourceAliases(),
   entryPoints: [resolve(root, "collect.ts")],
   outfile,
   bundle: true,
@@ -20,7 +17,7 @@ await build({
   logLevel: "warning",
 });
 const { collect } = await import(pathToFileURL(outfile).href);
-const data = await collect();
+const data = await collect(resolve("../../plugins"));
 await writeFile(
   resolve(root, ".generated/fixtures.json"),
   JSON.stringify(data),

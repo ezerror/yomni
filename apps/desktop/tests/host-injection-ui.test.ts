@@ -8,9 +8,11 @@ vi.mock("electron", () => ({
 
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 
+import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 type Dependencies = Parameters<typeof registerPluginUiIpc>;
 
-function fixture() {
+async function fixture() {
+  const workspaces = await nativeWorkspaceFixture();
   const owner = "example.overlay";
   let enabled = true;
   const controller = new AbortController();
@@ -33,17 +35,12 @@ function fixture() {
     uiRequest,
     onUiChanged: vi.fn(),
   } as unknown as Dependencies[0];
-  const projects = {
-    get: () => ({ id: "project-1" }),
-    workspacePath: () => undefined,
-  } as unknown as Dependencies[1];
-  const get = vi.fn(async (_id: string) => null as unknown);
   const request = registerPluginUiIpc(
     plugins,
-    projects,
-    { get } as unknown as Dependencies[2],
-    {} as Dependencies[3],
-    {} as Dependencies[4],
+    {} as Dependencies[1],
+    undefined,
+    undefined,
+    workspaces.contexts,
   );
   const input = {
     id: owner + ".connection",
@@ -55,7 +52,7 @@ function fixture() {
     request,
     input,
     uiRequest,
-    get,
+    create: workspaces.create,
     disable: () => {
       enabled = false;
     },
@@ -68,7 +65,7 @@ function fixture() {
 
 describe("ordinary project overlay contribution", () => {
   it("uses an available public descriptor without host injection metadata or a special plugin identity", async () => {
-    const { request, input, uiRequest } = fixture();
+    const { request, input, uiRequest } = await fixture();
     await expect(request(input)).resolves.toEqual({
       title: "Overlay",
       children: [],
@@ -78,7 +75,7 @@ describe("ordinary project overlay contribution", () => {
       expect.objectContaining({
         projectId: "project-1",
         sessionId: "",
-        runId: "user-interface",
+        runId: "",
       }),
     );
   });
@@ -86,7 +83,7 @@ describe("ordinary project overlay contribution", () => {
   it.each(["disabled", "revoked", "unknown"] as const)(
     "rejects a %s contribution through ordinary registry availability",
     async (reason) => {
-      const setup = fixture();
+      const setup = await fixture();
       if (reason === "disabled") setup.disable();
       if (reason === "revoked") setup.revoke();
       const input =
@@ -94,24 +91,22 @@ describe("ordinary project overlay contribution", () => {
           ? { ...setup.input, id: "example.other.overlay" }
           : setup.input;
       await expect(setup.request(input)).rejects.toThrow(
-        "Invalid project workbench request",
+        "Plugin view unavailable",
       );
       expect(setup.uiRequest).not.toHaveBeenCalled();
     },
   );
 
   it("binds an existing conversation to the same project before rendering", async () => {
-    const { request, input, uiRequest, get } = fixture();
-    const sessionId = "e750d6ba-9488-4133-9b1c-52b5a86e7fb9";
-    get.mockResolvedValue({ id: sessionId, projectId: "project-1" });
+    const { request, input, uiRequest, create } = await fixture();
+    const { id: sessionId } = await create("project-1");
     await expect(request({ ...input, sessionId })).resolves.toEqual({
       title: "Overlay",
       children: [],
     });
-    get.mockResolvedValue({ id: sessionId, projectId: "project-2" });
-    await expect(request({ ...input, sessionId })).rejects.toThrow(
-      "Conversation unavailable in this project",
-    );
+    await expect(
+      request({ ...input, projectId: "project-2", sessionId }),
+    ).rejects.toThrow("Conversation scope changed");
     expect(uiRequest).toHaveBeenCalledTimes(1);
   });
 
@@ -120,9 +115,9 @@ describe("ordinary project overlay contribution", () => {
     { toolCallId: "call-1" },
     { approvalId: "e750d6ba-9488-4133-9b1c-52b5a86e7fb9" },
   ])("does not accept tool authority: %j", async (overrides) => {
-    const { request, input, uiRequest } = fixture();
+    const { request, input, uiRequest } = await fixture();
     await expect(request({ ...input, ...overrides })).rejects.toThrow(
-      "Invalid project workbench request",
+      "Tool presentation requires unified slots",
     );
     expect(uiRequest).not.toHaveBeenCalled();
   });

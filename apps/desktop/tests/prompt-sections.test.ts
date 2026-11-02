@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime } from "@anypal/agent-host";
 import { parsePluginManifest } from "@anypal/plugin-host";
 import { PromptSectionRegistry } from "../../../packages/agent-host/src/prompt-section-registry";
 import type {
@@ -71,9 +72,17 @@ it("delivers selected mode guidance only while its tool is available", async () 
     await registry.collect({ ...request(), availableToolIds: [] }),
   ).toEqual([]);
   expect(
-    await registry.collect({ ...request(), availableToolIds: ["flow_generate"] }),
+    await registry.collect({
+      ...request(),
+      availableToolIds: ["flow_generate"],
+    }),
   ).toMatchObject([
-    { owner: "example.mode", id: "composer-mode", purpose: "mode", text: "Design the graph first." },
+    {
+      owner: "example.mode",
+      id: "composer-mode",
+      purpose: "mode",
+      text: "Design the graph first.",
+    },
   ]);
 });
 
@@ -229,7 +238,7 @@ it.each(["disabled", "removed", "replaced", "tool revoked"])(
   },
 );
 
-it("isolates failed dynamic providers and bounds text without suppressing static sections", async () => {
+it("isolates failed dynamic providers and retains complete text without suppressing static sections", async () => {
   const registry = new PromptSectionRegistry(() => true);
   registry.register(
     "one",
@@ -246,25 +255,43 @@ it("isolates failed dynamic providers and bounds text without suppressing static
   registry.register(
     "two",
     [dynamic],
-    [{ id: "project", provide: async () => "x".repeat(5000) }],
+    [{ id: "project", provide: async () => "x".repeat(40000) }],
   );
   const sections = await registry.collect(request());
   expect(sections[0]?.text).toBe(fixed.text);
-  expect(sections[1]?.text).toHaveLength(4000);
+  expect(sections[1]?.text).toHaveLength(40000);
 });
 
-it("times out a dynamic provider but retains subsequent static text", async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+it("waits for dynamic providers without an implicit deadline and retains subsequent static text", async () => {
+  vi.useFakeTimers();
   try {
+    let finish!: (value: string) => void;
     const registry = new PromptSectionRegistry(() => true);
     registry.register(
       "owner",
       [dynamic, fixed],
-      [{ id: "project", provide: () => new Promise(() => {}) }],
+      [
+        {
+          id: "project",
+          provide: () =>
+            new Promise((resolve) => {
+              finish = resolve;
+            }),
+        },
+      ],
     );
-    const pending = registry.collect(request());
-    await vi.advanceTimersByTimeAsync(1501);
-    expect((await pending).map((section) => section.id)).toEqual(["format"]);
+    let settled = false;
+    const pending = registry.collect(request()).then((value) => {
+      settled = true;
+      return value;
+    });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(settled).toBe(false);
+    finish("Complete delayed guidance");
+    expect((await pending).map((section) => section.text)).toEqual([
+      "Complete delayed guidance",
+      fixed.mode === "static" ? fixed.text : "",
+    ]);
   } finally {
     vi.useRealTimers();
   }

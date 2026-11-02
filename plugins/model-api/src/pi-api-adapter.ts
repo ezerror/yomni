@@ -1,10 +1,8 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import { anthropicProvider } from "@earendil-works/pi-ai/providers/anthropic";
-import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
-import type { ModelAdapter } from "./types";
+import type { ModelAdapter } from "@anypal/model-transport";
 import type { ReasoningEffort } from "@anypal/contracts/model-profiles";
 import { completionEndpoint } from "./endpoint";
-import { PiModelAdapter, type PiStreamSource } from "./pi-model-adapter";
+import { PiModelAdapter, type PiStreamSource } from "@anypal/model-transport";
 
 export interface PiApiOptions {
   readonly protocol?: "openai-chat" | "anthropic-messages";
@@ -23,13 +21,11 @@ export interface PiApiOptions {
 }
 
 /** Describe a configured API connection without replacing PAL's model catalog. */
-export function piApiModel(options: PiApiOptions): Model<Api> {
+export function piApiModel(
+  options: PiApiOptions,
+  known?: Model<Api>,
+): Model<Api> {
   const anthropic = options.protocol === "anthropic-messages";
-  const known = anthropic
-    ? anthropicProvider()
-        .getModels()
-        .find((model) => model.id === options.model)
-    : undefined;
   const deepseek =
     options.providerId === "deepseek" ||
     new URL(options.baseUrl).hostname === "api.deepseek.com" ||
@@ -86,11 +82,24 @@ export function piApiModel(options: PiApiOptions): Model<Api> {
   };
 }
 
-export function createApiModelAdapter(options: PiApiOptions): ModelAdapter {
-  const model = piApiModel(options);
+export async function createApiModelAdapter(
+  options: PiApiOptions,
+): Promise<ModelAdapter> {
+  // pi-ai exports ESM import conditions only. Keep these imports native in CJS plugin archives.
+  const known =
+    options.protocol === "anthropic-messages"
+      ? (await import("@earendil-works/pi-ai/providers/anthropic"))
+          .anthropicProvider()
+          .getModels()
+          .find((model) => model.id === options.model)
+      : undefined;
+  const model = piApiModel(options, known);
   // Import protocol implementations lazily; account providers retain their auth collection.
   const source: PiStreamSource = {
     async *streamSimple(_model, context, streamOptions) {
+      const { normalizeContext } = await import(
+        "@earendil-works/pi-ai/utils/transcript"
+      );
       if (model.api === "anthropic-messages") {
         const api = await import(
           "@earendil-works/pi-ai/api/anthropic-messages"

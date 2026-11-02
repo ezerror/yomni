@@ -14,7 +14,9 @@
     "pack": "pal-plugin pack .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "sync:bundled": "npm --prefix ../.. run sync:plugins -- models"
+    "sync:bundled": "npm --prefix ../.. run sync:plugins -- models",
+    "update:catalog": "node tools/update-catalog.mjs",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json"
   },
   "devDependencies": {
     "@anypal/contracts": "0.1.0",

@@ -1,3 +1,4 @@
+import type { ComposerInputsClient } from "@anypal/plugin-sdk/composer";
 import { conversationPageContext } from "./conversation-page-context";
 import { randomUUID } from "node:crypto";
 import { stat } from "@anypal/plugin-sdk/workspace-fs";
@@ -35,12 +36,9 @@ import {
 import { ResizeGuideService } from "./resize-guide";
 import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
-import { ComposerStartJournal } from "./composer-start-journal";
-import {
-  modelDefaultEffort,
-  modelEfforts,
-  modelLabel,
-} from "@anypal/model-catalog";
+import type { ComposerClient } from "@anypal/plugin-sdk/composer-drafts";
+import { withNativeWindow } from "../platform/native-window-context";
+import type { ModelConversationClient } from "@anypal/plugin-sdk/model-profiles";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 import { PanelBinding } from "./panel-binding";
 import { cancellable, FrontendServiceBroker } from "@anypal/plugin-host";
@@ -49,11 +47,10 @@ import type {
   FrontendServiceOpenRequest,
 } from "@anypal/contracts/frontend-services";
 import { localizeMetadata } from "@anypal/contracts";
+import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
 
 // Ordinary page snapshots/actions can be expensive and must have bounded queues.
 // Terminal output uses a stream; terminal input uses registered commands.
-const UI_REQUESTS_PER_SECOND = 20;
-const UI_MAX_QUEUED_REQUESTS = 64;
 
 export interface Surface {
   publicController?: AbortController;
@@ -291,26 +288,33 @@ export class SurfaceService {
         draft.revision !== input.revision
       )
         throw new Error("Composer draft changed; refresh and retry");
+      if (!this.composerInputs)
+        throw new Error("Enable Composer before focusing a draft");
+      const providers = await this.composerInputs
+        .withScope({
+          ...(entry.projectId ? { projectId: entry.projectId } : {}),
+          ...(sourceRequest.sessionId
+            ? { sessionId: sourceRequest.sessionId }
+            : {}),
+        })
+        .list();
+      valid();
       if (
-        !this.plugins
-          .composerList(entry.projectId)
-          .some(
-            (provider) =>
-              provider.id === draft.reference.providerId &&
-              provider.owner === entry.owner,
-          )
+        !providers.some(
+          (provider) =>
+            provider.id === draft.reference.providerId &&
+            provider.owner === entry.owner,
+        )
       )
         throw new Error("Composer draft reference outside plugin scope");
       if (
         draft.consumedReferences?.some(
           (reference) =>
-            !this.plugins
-              .composerList(entry.projectId)
-              .some(
-                (provider) =>
-                  provider.id === reference.providerId &&
-                  provider.owner === entry.owner,
-              ),
+            !providers.some(
+              (provider) =>
+                provider.id === reference.providerId &&
+                provider.owner === entry.owner,
+            ),
         )
       )
         throw new Error("Consumed draft reference outside plugin scope");
@@ -323,7 +327,9 @@ export class SurfaceService {
     valid();
     const binding = {
       ...input,
-      projectId: entry.projectId,
+      ...(entry.projectId && entry.projectId !== "independent"
+        ? { projectId: entry.projectId }
+        : {}),
       workbenchId: sourceRequest.id,
       surfaceId: entry.id,
       reference: current.reference,
@@ -337,202 +343,92 @@ export class SurfaceService {
     );
     entry.parent.webContents.send("surfaces:focus-composer-draft", binding);
   }
-  private async validateComposerStartup(parent: BrowserWindow, raw: unknown) {
-    const binding = composerDraftBindingSchema.parse(
-      raw,
-    ) as import("@anypal/contracts").NativeComposerDraftBinding;
-    const entry = this.composerWorkbench(parent, binding.surfaceId);
-    const valid = () => {
-      const providers = this.plugins.composerList(entry.projectId);
-      const available = (providerId: string) =>
-        providers.some(
-          (provider) =>
-            provider.id === providerId && provider.owner === entry.owner,
-        );
-      if (
-        entry.visible === false ||
-        entry.parent.isDestroyed() ||
-        binding.projectId !== entry.projectId ||
-        binding.workbenchId !== entry.request.id ||
-        this.composerWorkbench(parent, binding.surfaceId) !== entry ||
-        JSON.stringify(entry.composerBindings?.get(binding.draftId)) !==
-          JSON.stringify(binding) ||
-        !available(binding.reference.providerId) ||
-        binding.consumedReferences?.some(
-          (reference) => !available(reference.providerId),
-        )
-      )
-        throw new Error("Composer startup binding changed");
-    };
-    valid();
+  /** Read a native mount without interpreting the application data it contains. */
+  async frameSnapshot(
+    parent: BrowserWindow,
+    id: string,
+  ): Promise<import("@anypal/contracts/ui-frames").PluginUiFrameSnapshot> {
+    const entry = this.owned(parent, id);
     const view = await this.requestUi({ ...entry.request });
-    valid();
-    const draft = view.conversationView?.composerDrafts?.find(
-      (draft) => draft.id === binding.draftId,
-    );
-    if (
-      view.conversationView?.workspaceKey !== binding.workspaceKey ||
-      !draft ||
-      draft.revision !== binding.revision ||
-      JSON.stringify(draft.reference) !== JSON.stringify(binding.reference)
-    )
-      throw new Error("Composer startup draft changed");
-    if (
-      JSON.stringify(draft.consumedReferences ?? []) !==
-      JSON.stringify(binding.consumedReferences ?? [])
-    )
-      throw new Error("Composer startup consumed references changed");
+    if (this.owned(parent, id) !== entry)
+      throw new Error("Plugin view changed; open it again");
+    const descriptor = this.plugins
+      .uiList(entry.projectId, entry.request.sessionId)
+      .find(
+        (item) => item.id === entry.request.id && item.owner === entry.owner,
+      );
     return {
-      binding,
-      entry,
+      owner: entry.owner,
       scope: {
-        owner: entry.owner,
-        projectId: entry.projectId,
-        workbenchId: binding.workbenchId,
-        workspaceKey: binding.workspaceKey,
-        draftId: binding.draftId,
-        revision: binding.revision,
+        ...(entry.projectId && entry.projectId !== "independent"
+          ? { projectId: entry.projectId }
+          : {}),
+        ...(entry.request.sessionId
+          ? { sessionId: entry.request.sessionId }
+          : {}),
       },
+      request: structuredClone(entry.request),
+      visible: entry.visible !== false && entry.panelBinding?.active !== false,
+      bindings: Object.fromEntries(
+        [...(entry.composerBindings ?? [])].map(([key, value]) => [
+          key,
+          structuredClone(value),
+        ]),
+      ),
+      ...(descriptor ? { descriptor } : {}),
+      view,
     };
+  }
+  async frameAction(
+    parent: BrowserWindow,
+    id: string,
+    action: { id: string; value?: string },
+  ): Promise<PluginUiView> {
+    const entry = this.owned(parent, id);
+    if ("kind" in entry.request)
+      throw new Error("Open the plugin view before using this action");
+    const view = await this.requestUi({ ...entry.request, action });
+    if (this.owned(parent, id) !== entry)
+      throw new Error("Plugin view changed; open it again");
+    return view;
   }
   async startComposerDraft(
     parent: BrowserWindow,
     raw: unknown,
-    projectId: string,
-    workbenchId: string | undefined,
-    execute: () => Promise<{ sessionId: string; runId: string }>,
+    input: import("@anypal/contracts/run-execution").RunExecutionInput,
   ) {
-    if (!this.composerStartJournal)
-      throw new Error("Composer startup journal unavailable");
-    const { binding, scope } = await this.validateComposerStartup(parent, raw);
-    if (
-      projectId !== scope.projectId ||
-      (workbenchId !== undefined && workbenchId !== scope.workbenchId)
-    )
-      throw new Error("Composer startup execution scope changed");
-    return this.composerStartJournal.start(
-      scope,
-      async () => {
-        await this.validateComposerStartup(parent, binding);
-      },
-      async () => {
-        const started = await execute();
-        const conversation = await this.conversations.get(
-          started.sessionId as import("@anypal/contracts").SessionId,
-        );
-        const messageId = conversation?.run?.startMessageId;
-        if (
-          !conversation ||
-          conversation.projectId !== scope.projectId ||
-          conversation.deletedAt ||
-          conversation.run?.runId !== started.runId ||
-          !messageId ||
-          !conversation.messages.some(
-            (message) =>
-              message.id === messageId &&
-              message.role === "user" &&
-              message.contextMode === "compiled",
-          )
-        )
-          throw new Error(
-            "Exact native startup receipt unavailable; do not resend",
-          );
-        return { ...started, messageId };
-      },
+    if (!this.composer)
+      throw new Error("Enable the Composer plugin before starting a draft");
+    const binding = composerDraftBindingSchema.parse(
+      raw,
+    ) as import("@anypal/contracts").NativeComposerDraftBinding;
+    const { projectId: _navigationProject, ...data } = input;
+    return withNativeWindow(parent, () =>
+      this.composer!.start({ binding, input: data }),
     );
   }
   async composerDraftReceipt(parent: BrowserWindow, raw: unknown) {
-    if (!this.composerStartJournal)
-      throw new Error("Composer startup journal unavailable");
-    const { scope } = await this.validateComposerStartup(parent, raw);
-    const record = await this.composerStartJournal.lookup(scope);
-    await this.validateComposerStartup(parent, raw);
-    if (record && record.revision !== scope.revision)
+    if (!this.composer)
       throw new Error(
-        "Draft sources changed after startup; inspect native conversations without resending",
+        "Enable the Composer plugin to recover the draft receipt",
       );
-    return record;
+    const binding = composerDraftBindingSchema.parse(
+      raw,
+    ) as import("@anypal/contracts").NativeComposerDraftBinding;
+    return withNativeWindow(parent, () => this.composer!.lookup({ binding }));
   }
   async commitComposerDraft(
     parent: BrowserWindow,
     binding: import("@anypal/contracts").NativeComposerDraftBinding,
     started: { sessionId: string; runId: string },
   ): Promise<import("@anypal/contracts").NativeConversationReceipt> {
-    const entry = this.composerWorkbench(parent, binding.surfaceId);
-    const validate = () => {
-      if (
-        this.composerWorkbench(parent, binding.surfaceId) !== entry ||
-        JSON.stringify(entry.composerBindings?.get(binding.draftId)) !==
-          JSON.stringify(binding)
-      )
-        throw new Error("Composer draft binding changed");
-      const descriptor = this.plugins
-        .uiList(entry.projectId, entry.request.sessionId)
-        .find(
-          (item) =>
-            item.id === binding.workbenchId && item.owner === entry.owner,
-        );
-      if (!descriptor?.conversationView?.draftCommitAction)
-        throw new Error("Composer draft commit action unavailable");
-      return descriptor.conversationView.draftCommitAction;
-    };
-    validate();
-    const record = this.composerStartJournal
-      ? await this.composerStartJournal.lookup({
-          owner: entry.owner,
-          projectId: entry.projectId,
-          workbenchId: binding.workbenchId,
-          workspaceKey: binding.workspaceKey,
-          draftId: binding.draftId,
-          revision: binding.revision,
-        })
-      : undefined;
-    validate();
-    if (
-      this.composerStartJournal &&
-      (!record?.receipt ||
-        record.revision !== binding.revision ||
-        record.receipt.sessionId !== started.sessionId ||
-        record.receipt.runId !== started.runId)
-    )
+    if (!this.composer)
       throw new Error(
-        "Authoritative draft startup receipt unavailable; do not resend",
+        "Enable the Composer plugin to attach the started conversation",
       );
-    const conversation = await this.conversations.get(
-      started.sessionId as import("@anypal/contracts").SessionId,
+    return withNativeWindow(parent, () =>
+      this.composer!.commit({ binding, started }),
     );
-    const messageId =
-      record?.receipt?.messageId ?? conversation?.run?.startMessageId;
-    if (
-      !conversation ||
-      conversation.projectId !== entry.projectId ||
-      conversation.deletedAt ||
-      (!record?.receipt && conversation.run?.runId !== started.runId) ||
-      !messageId ||
-      !conversation.messages.some(
-        (message) =>
-          message.id === messageId &&
-          message.role === "user" &&
-          message.contextMode === "compiled",
-      )
-    )
-      throw new Error(
-        "Exact native draft startup receipt unavailable; do not resend",
-      );
-    const action = validate();
-    await this.invoke(entry.view.webContents, {
-      id: action,
-      value: JSON.stringify({
-        canvasId: binding.workspaceKey,
-        draftId: binding.draftId,
-        revision: binding.revision,
-        sessionId: started.sessionId,
-        messageId,
-      }),
-    });
-    validate();
-    entry.composerBindings?.delete(binding.draftId);
-    return { ...started, messageId };
   }
   async requestConversation(
     sender: WebContents,
@@ -580,27 +476,30 @@ export class SurfaceService {
         throw new Error("Workspace directory was not authorized");
       (entry.pickedWorkspaceDirectories ??= new Set()).add(input.workspacePath);
     }
-    if (input.workspaceGuard === "allow") {
-      const profileId = input.modelId?.split("::", 1)[0];
-      const profile = (await this.modelCatalog?.())?.find(
-        (item) => item.id === profileId && item.enabled,
+    if (!this.modelChoices)
+      throw new Error(
+        "Enable the model provider before starting a conversation",
       );
-      if (profile?.connection?.kind !== "agent")
-        throw new Error("Direct execution is only available for Agent models");
+    const policy = await this.modelChoices.inspectRequest({
+      ...(input.modelId ? { modelId: input.modelId } : {}),
+      ...(input.workspaceGuard ? { workspaceGuard: input.workspaceGuard } : {}),
+      locale: sourceRequest.locale,
+    });
+    if (policy.confirmation) {
+      const details = policy.confirmation;
       const confirmation = await dialog.showMessageBox(entry.parent, {
         type: "warning",
-        buttons: ["取消", "允许本次执行"],
+        buttons: [details.cancelLabel, details.confirmLabel],
         defaultId: 0,
         cancelId: 0,
-        title: "确认画布执行权限",
-        message: "允许本次画布会话在所选目录之外直接执行操作？",
-        detail:
-          "这会为本次 Agent 执行放行工具权限请求；Codex 还会关闭工作区沙箱。请仅在信任当前请求时允许。",
+        title: details.title,
+        message: details.message,
+        detail: details.detail,
       });
       if (confirmation.response !== 1)
         throw new Error("Workspace permission was not granted");
     }
-    const validateScope = () => {
+    const validateScope = async () => {
       const descriptor = this.plugins
         .uiList(entry.projectId, entry.request.sessionId)
         .find(
@@ -615,12 +514,18 @@ export class SurfaceService {
         !this.plugins.canReadHistory(entry.owner, entry.projectId)
       )
         throw new Error("Native conversation workbench unavailable");
-      if (
-        input.sourceMaterial &&
-        (!descriptor.conversationView.materials || !this.attachmentFiles)
-      )
+      if (input.sourceMaterial && !descriptor.conversationView.materials)
         throw new Error("Native material source unavailable");
-      const providers = this.plugins.composerList(entry.projectId);
+      if (input.references.length && !this.composerInputs)
+        throw new Error("Enable Composer before using input references");
+      const providers = input.references.length
+        ? await this.composerInputs!.withScope({
+            ...(entry.projectId ? { projectId: entry.projectId } : {}),
+            ...(sourceRequest.sessionId
+              ? { sessionId: sourceRequest.sessionId }
+              : {}),
+          }).list()
+        : [];
       if (
         input.references.some(
           (reference) =>
@@ -634,17 +539,26 @@ export class SurfaceService {
         throw new Error("Native conversation reference outside plugin scope");
     };
     const validate = async () => {
-      validateScope();
+      await validateScope();
       if (input.sourceMaterial) {
-        const source = await this.attachmentFiles!.extractMaterial(
-          { owner: entry.owner, projectId: entry.projectId },
+        const source = await this.materialAttachments(
+          entry.owner,
+          entry.projectId,
+          false,
+        ).extractMaterial(
+          {
+            owner: entry.owner,
+            ...(entry.projectId && entry.projectId !== "independent"
+              ? { projectId: entry.projectId }
+              : {}),
+          },
           input.sourceMaterial.id,
         );
         if (source.revision !== input.sourceMaterial.revision)
           throw new Error(
             "Material source changed; reopen the reader before asking",
           );
-        validateScope();
+        await validateScope();
       }
       const view = await this.requestUi({
         id: sourceRequest.id,
@@ -652,7 +566,7 @@ export class SurfaceService {
         sessionId: sourceRequest.sessionId,
         locale: sourceRequest.locale,
       });
-      validateScope();
+      await validateScope();
       if (view.conversationView?.workspaceKey !== input.workspaceKey)
         throw new Error("Native conversation workspace changed");
     };
@@ -662,12 +576,15 @@ export class SurfaceService {
       {
         ...input,
         ...(workspacePath ? { workspacePath } : {}),
-        projectId: entry.projectId,
+        ...(entry.projectId && entry.projectId !== "independent"
+          ? { projectId: entry.projectId }
+          : {}),
         workbenchId: entry.request.id,
       },
       validate,
       (request) =>
         entry.parent.webContents.send("surfaces:conversation-request", request),
+      entry.publicController?.signal,
     );
     if (!receipt)
       throw new Error(
@@ -712,16 +629,10 @@ export class SurfaceService {
   ): Promise<void> {
     return this.nativeRequests.claim(parent.id, requestId);
   }
-  async listModels(sender: WebContents): Promise<
-    readonly {
-      id: string;
-      name: string;
-      provider: string;
-      vision: boolean;
-      efforts: readonly import("@anypal/contracts").ReasoningEffort[];
-      defaultEffort: import("@anypal/contracts").ReasoningEffort;
-      agentRuntime?: string;
-    }[]
+  async listModels(
+    sender: WebContents,
+  ): Promise<
+    readonly import("@anypal/contracts/model-profiles").ModelConversationOption[]
   > {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
@@ -729,7 +640,7 @@ export class SurfaceService {
     if (
       !entry ||
       "kind" in entry.request ||
-      !this.modelCatalog ||
+      !this.modelChoices ||
       !this.plugins.canReadHistory(entry.owner, entry.projectId)
     )
       throw new Error("Model catalog unavailable");
@@ -740,26 +651,9 @@ export class SurfaceService {
       );
     if (!descriptor?.conversationView?.nativeRequests)
       throw new Error("Model catalog unavailable");
-    const profiles = await this.modelCatalog();
-    return profiles
-      .filter((profile) => profile.enabled)
-      .flatMap((profile) =>
-        [...new Set([profile.defaultModel, ...profile.models])]
-          .filter(Boolean)
-          .map((model) => ({
-            id: `${profile.id}::${model}`,
-            name: modelLabel(profile, model),
-            provider: profile.name,
-            vision:
-              profile.modelConfigurations?.[model]?.supportsImages === true,
-            efforts: modelEfforts(profile, model),
-            defaultEffort: modelDefaultEffort(profile, model),
-            ...(profile.connection?.kind === "agent"
-              ? { agentRuntime: profile.connection.adapterId }
-              : {}),
-          })),
-      );
+    return this.modelChoices.options();
   }
+
   async completeConversationRequest(
     parent: BrowserWindow,
     requestId: string,
@@ -773,45 +667,37 @@ export class SurfaceService {
     const request = this.nativeRequests.claimedRequest(parent.id, requestId);
     if (!started)
       throw new Error("Native conversation startup identity required");
-    const source = await this.conversations.get(
-      started.sessionId as import("@anypal/contracts").SessionId,
+    if (!this.composer)
+      throw new Error(
+        "Enable the Composer plugin before confirming a conversation",
+      );
+    const receipt = await withNativeWindow(parent, () =>
+      this.composer!.withScope({
+        ...(request.projectId ? { projectId: request.projectId } : {}),
+      }).requestReceipt({ started }),
     );
-    if (
-      !source ||
-      source.deletedAt ||
-      source.projectId !== request.projectId ||
-      source.run?.runId !== started.runId ||
-      !source.run.startMessageId ||
-      !source.messages.some(
-        (message) =>
-          message.id === source.run!.startMessageId && message.role === "user",
-      )
-    )
-      throw new Error("Native conversation startup identity unavailable");
-    this.nativeRequests.complete(parent.id, requestId, undefined, {
-      sessionId: source.id,
-      runId: started.runId,
-      messageId: source.run.startMessageId,
-    });
+    this.nativeRequests.complete(parent.id, requestId, undefined, receipt);
   }
+
   private materialDrops = new Set<number>();
   async importMaterials(
     parent: BrowserWindow,
     input: {
       id: string;
-      projectId: string;
+      projectId?: string;
       locale: string;
       files: readonly { name: string; bytes: Uint8Array }[];
     },
   ): Promise<void> {
-    this.validateProject(input.projectId);
+    const scope = await this.dataScope(input);
+    const projectId = scope.projectId ?? "";
     const descriptor = this.plugins
-      .uiList(input.projectId)
+      .uiList(projectId)
       .find((item) => item.id === input.id);
     const action = descriptor?.conversationView?.materialDropAction;
     const validate = () => {
       const current = this.plugins
-        .uiList(input.projectId)
+        .uiList(projectId)
         .find(
           (item) => item.id === input.id && item.owner === descriptor?.owner,
         );
@@ -822,12 +708,11 @@ export class SurfaceService {
         current?.conversationView?.placement !== "workbench" ||
         !current.conversationView.materials ||
         current.conversationView.materialDropAction !== action ||
-        !this.plugins.canReadHistory(descriptor.owner, input.projectId)
+        !this.plugins.canReadHistory(descriptor.owner, projectId)
       )
         throw new Error("Material workbench unavailable");
     };
     validate();
-    if (!this.attachmentFiles) throw new Error("Material storage unavailable");
     if (this.materialDrops.has(parent.id))
       throw new Error("Material import already pending");
     this.materialDrops.add(parent.id);
@@ -836,7 +721,7 @@ export class SurfaceService {
     try {
       const request = {
         id: input.id,
-        projectId: input.projectId,
+        ...(projectId ? { projectId } : {}),
         sessionId: "",
         locale: input.locale,
       };
@@ -844,8 +729,12 @@ export class SurfaceService {
       const canvasId = view.conversationView?.workspaceKey;
       if (!canvasId) throw new Error("Material workspace unavailable");
       validate();
-      uploaded = await this.attachmentFiles.uploadMaterials(
-        { owner: descriptor!.owner, projectId: input.projectId },
+      uploaded = await this.materialAttachments(
+        descriptor!.owner,
+        projectId,
+        true,
+      ).uploadMaterials(
+        { owner: descriptor!.owner, projectId: projectId },
         input.files,
       );
       validate();
@@ -865,7 +754,11 @@ export class SurfaceService {
       });
     } catch (cause) {
       if (!handedOff && uploaded.length)
-        await this.attachmentFiles.remove(uploaded.map((item) => item.id));
+        await this.materialAttachments(
+          descriptor!.owner,
+          projectId,
+          true,
+        ).remove(uploaded.map((item) => item.id));
       throw cause;
     } finally {
       this.materialDrops.delete(parent.id);
@@ -904,14 +797,12 @@ export class SurfaceService {
     const requestId = randomUUID();
     const sessionId = await new Promise<string>((resolve) => {
       const done = (value = "") => {
-        clearTimeout(timer);
         context.signal.removeEventListener("abort", aborted);
         parent.webContents.off("destroyed", aborted);
         this.pageScopeRequests.delete(requestId);
         resolve(value);
       };
       const aborted = () => done();
-      const timer = setTimeout(aborted, 3000);
       this.pageScopeRequests.set(requestId, {
         sender: parent.webContents,
         finish: done,
@@ -945,13 +836,9 @@ export class SurfaceService {
     context: import("@anypal/contracts").ToolContext,
   ): Promise<Surface[]> {
     context.signal.throwIfAborted();
-    const conversation = await this.conversations.get(
-      context.sessionId as import("@anypal/contracts").SessionId,
-    );
-    if (!conversation || conversation.projectId !== context.projectId)
-      throw new Error("Browser conversation scope mismatch");
+    const scope = await this.dataScope(context);
     const allowed = this.plugins
-      .uiList(conversation.projectId, conversation.id)
+      .uiList(scope.projectId ?? "", context.sessionId)
       .filter(
         (item) =>
           item.owner === owner &&
@@ -1007,22 +894,10 @@ export class SurfaceService {
     resource?: string,
   ): Promise<void> {
     context.signal.throwIfAborted();
-    const conversation = context.sessionId
-      ? await this.conversations.get(
-          context.sessionId as import("@anypal/contracts").SessionId,
-        )
-      : undefined;
-    if (
-      context.sessionId &&
-      (!conversation ||
-        conversation.deletedAt ||
-        conversation.projectId !== context.projectId)
-    )
-      throw new Error("Panel conversation scope mismatch");
-    const projectId = context.projectId;
-    if (!projectId) throw new Error("Panel project unavailable");
+    const scope = await this.dataScope(context);
+    const projectId = scope.projectId;
     const descriptor = this.plugins
-      .uiList(projectId, context.sessionId || undefined)
+      .uiList(projectId ?? "", context.sessionId || undefined)
       .find(
         (item) =>
           item.owner === owner &&
@@ -1042,7 +917,7 @@ export class SurfaceService {
       parent.webContents.send("surfaces:open-panel", {
         id,
         resource,
-        projectId,
+        ...(projectId ? { projectId } : {}),
         sessionId: "",
         title: descriptor.launcher
           ? localizeMetadata(
@@ -1055,7 +930,7 @@ export class SurfaceService {
     }
     const view = await this.requestUi({
       id,
-      ...(!context.sessionId ? { projectId } : {}),
+      ...(!context.sessionId && projectId ? { projectId } : {}),
       ...(resource ? { resource } : {}),
       sessionId: context.sessionId,
       locale: this.plugins.commandLocale(context) ?? app.getLocale(),
@@ -1075,9 +950,7 @@ export class SurfaceService {
     resource?: string,
   ): Promise<void> {
     context.signal.throwIfAborted();
-    const conversation = await this.conversations.get(
-      context.sessionId as import("@anypal/contracts").SessionId,
-    );
+    await this.dataScope(context);
     const descriptor = this.plugins
       .uiList(context.projectId ?? "", context.sessionId)
       .find(
@@ -1086,12 +959,7 @@ export class SurfaceService {
           item.id === id &&
           item.slot === "pal.ui.panel",
       );
-    if (
-      !conversation ||
-      conversation.projectId !== context.projectId ||
-      !descriptor
-    )
-      throw new Error("Panel conversation scope mismatch");
+    if (!descriptor) throw new Error("Panel unavailable");
     const parent =
       BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
     if (!parent) throw new Error("Application window unavailable");
@@ -1190,7 +1058,6 @@ export class SurfaceService {
     return entry;
   }
   private entries = new Map<string, Surface>();
-  private pending = new Map<string, number>();
   private pendingOwners = new Set<string>();
   private notifyTimer: ReturnType<typeof setTimeout> | undefined;
   private watchdog: ReturnType<typeof setInterval>;
@@ -1201,12 +1068,17 @@ export class SurfaceService {
       input: unknown,
       signal?: AbortSignal,
     ) => Promise<PluginUiView>,
-    private validateProject: (id: string) => void = () => {},
-    private readonly attachmentFiles?: import("../extensions/attachment-service").AttachmentService,
-    private readonly composerStartJournal?: ComposerStartJournal,
-    private readonly modelCatalog?: () => Promise<
-      readonly import("@anypal/contracts").ModelProfile[]
+    private readonly scopeResolver?: Pick<
+      import("@anypal/plugin-sdk/workspace-bindings").ConversationWorkspaceClient,
+      "context"
     >,
+    private readonly attachmentFiles?: import("@anypal/plugin-sdk/attachments").AttachmentClient,
+    private readonly composer?: ComposerClient,
+    private readonly modelChoices?: Pick<
+      ModelConversationClient,
+      "options" | "inspectRequest"
+    >,
+    private readonly composerInputs?: ComposerInputsClient,
   ) {
     this.watchdog = setInterval(() => {
       for (const entry of this.entries.values()) {
@@ -1257,6 +1129,23 @@ export class SurfaceService {
         }, 150);
     });
   }
+  private async dataScope(input: {
+    projectId?: string | null | undefined;
+    sessionId?: string | undefined;
+  }) {
+    const scope = {
+      ...(input.projectId && input.projectId !== "independent"
+        ? { projectId: input.projectId }
+        : {}),
+      ...(input.sessionId ? { sessionId: input.sessionId } : {}),
+    };
+    if (this.scopeResolver && (scope.projectId || scope.sessionId))
+      return this.scopeResolver.context(scope);
+    return {
+      ...scope,
+      source: "session" as const,
+    } as import("@anypal/plugin-sdk/workspace-bindings").ConversationWorkspaceContext;
+  }
   async mount(
     parent: BrowserWindow,
     request: PluginUiRequest | PluginSettingsRequest,
@@ -1277,33 +1166,17 @@ export class SurfaceService {
       delete prepared.pendingNativeMount;
       return prepared.id;
     }
-    // Resolve the slot from host descriptors; guests cannot select a quota.
-    const conversation =
-      "kind" in request || request.projectId !== undefined
-        ? null
-        : await this.conversations.get(
-            request.sessionId as import("@anypal/contracts").SessionId,
-          );
+    const scope = await this.dataScope(request);
     const slot =
       "kind" in request
         ? "pal.ui.settings"
         : this.plugins
-            .uiList(
-              request.projectId ?? conversation?.projectId ?? "",
-              request.sessionId,
-            )
+            .uiList(scope.projectId ?? "", request.sessionId)
             .find((item) => item.id === request.id)?.slot;
     if (slot === "pal.ui.workbench")
       throw new Error(
         "Workbenches render directly in the host; frontend surfaces are unsupported",
       );
-    const bucket = (value: string | undefined) =>
-      value === "pal.ui.panel"
-        ? "panel"
-        : value === "pal.ui.settings"
-          ? "settings"
-          : "inline";
-    const group = bucket(slot);
     const settingsRequest = "kind" in request ? request : undefined;
     if (settingsRequest) {
       const cached = [...this.entries.values()].find(
@@ -1326,27 +1199,7 @@ export class SurfaceService {
         return cached.id;
       }
     }
-    // Settings are user-selected pages and are cached by identity above. They
-    // have no arbitrary count ceiling; inline UI retains a burst guard because
-    // model/tool output can create it without direct navigation.
-    const limit = group === "inline" ? 8 : Infinity;
-    const reservation = `${parent.id}:${group}`;
-    const occupied = [...this.entries.values()].filter(
-      (item) => item.parent === parent && bucket(item.slot) === group,
-    ).length;
-    if (occupied + (this.pending.get(reservation) ?? 0) >= limit)
-      throw new Error(
-        `Plugin surface capacity reached: ${group} (${occupied} mounted, ${this.pending.get(reservation) ?? 0} pending, limit ${limit})`,
-      );
-    this.pending.set(reservation, (this.pending.get(reservation) ?? 0) + 1);
-    try {
-      return await this.create(parent, request);
-    } finally {
-      this.pending.set(
-        reservation,
-        Math.max(0, (this.pending.get(reservation) ?? 1) - 1),
-      );
-    }
+    return this.create(parent, request);
   }
   private async create(
     parent: BrowserWindow,
@@ -1354,20 +1207,8 @@ export class SurfaceService {
     deferNativeLoad = false,
   ): Promise<string> {
     const settings = "kind" in request;
-    const conversation =
-      settings || request.projectId !== undefined
-        ? null
-        : await this.conversations.get(
-            request.sessionId as import("@anypal/contracts").SessionId,
-          );
-    if (!settings && !conversation && !request.projectId)
-      throw new Error("Conversation unavailable");
-    if (!settings && request.projectId) this.validateProject(request.projectId);
-    if (settings && request.projectId !== null)
-      this.validateProject(request.projectId);
-    const projectId = settings
-      ? (request.projectId ?? "")
-      : (request.projectId ?? conversation!.projectId);
+    const scope = await this.dataScope(request);
+    const projectId = scope.projectId ?? "";
     const descriptor = settings
       ? this.plugins
           .settingsList(request.projectId, request.sessionId)
@@ -1938,21 +1779,8 @@ export class SurfaceService {
     // destination. This also covers cold projects, not just cache hits.
     this.suspendPanel(parent, id, previous.view.getVisible());
     try {
-      const conversation = request.sessionId
-        ? await this.conversations.get(
-            request.sessionId as import("@anypal/contracts").SessionId,
-          )
-        : null;
-      const projectId = request.projectId ?? conversation?.projectId;
-      if (
-        !projectId ||
-        (request.sessionId &&
-          (!conversation ||
-            conversation.deletedAt ||
-            conversation.projectId !== projectId))
-      )
-        throw new Error("Conversation unavailable in this project");
-      this.validateProject(projectId);
+      const scope = await this.dataScope(request);
+      const projectId = scope.projectId ?? "";
       const descriptor = this.plugins
         .uiList(projectId, request.sessionId)
         .find(
@@ -2198,7 +2026,7 @@ export class SurfaceService {
       );
     if (
       (JSON.stringify(value.input) ?? "").length >
-      (descriptor?.actionLimits?.maxValueChars ?? 4000)
+      (descriptor?.actionLimits?.maxValueChars ?? Infinity)
     )
       throw new Error("Provider input too large");
     const result = await this.plugins.providerExecute(
@@ -2214,7 +2042,7 @@ export class SurfaceService {
     entry.panelBinding!.assert(lease.epoch);
     if (
       JSON.stringify(result ?? null).length >
-      (descriptor?.viewLimits?.maxChars ?? 100000)
+      (descriptor?.viewLimits?.maxChars ?? Infinity)
     )
       throw new Error("Provider result too large");
     return result;
@@ -2227,7 +2055,9 @@ export class SurfaceService {
     const { entry, source } = this.frontendServiceSource(sender, epoch);
     const release = await this.beginRequest(entry);
     try {
-      return await this.frontendServices.call(source, value);
+      return await withNativeWindow(entry.parent, () =>
+        this.frontendServices.call(source, value),
+      );
     } finally {
       release();
     }
@@ -2237,12 +2067,16 @@ export class SurfaceService {
     value: FrontendServiceOpenRequest,
     epoch: number,
   ) {
-    const { source } = this.frontendServiceSource(sender, epoch);
-    return this.frontendServices.open(source, value);
+    const { entry, source } = this.frontendServiceSource(sender, epoch);
+    return withNativeWindow(entry.parent, () =>
+      this.frontendServices.open(source, value),
+    );
   }
   serviceNext(sender: WebContents, id: string, epoch: number) {
-    const { source } = this.frontendServiceSource(sender, epoch);
-    return this.frontendServices.next(source, id);
+    const { entry, source } = this.frontendServiceSource(sender, epoch);
+    return withNativeWindow(entry.parent, () =>
+      this.frontendServices.next(source, id),
+    );
   }
   serviceClose(sender: WebContents, id: string, epoch: number): void {
     const { source } = this.frontendServiceSource(sender, epoch);
@@ -2283,8 +2117,17 @@ export class SurfaceService {
             ? { sessionId: entry.request.sessionId }
             : {}),
         },
-        handle: (alias: string) =>
-          this.plugins.cloneServiceHandle(entry.owner, alias, projectId),
+        handle: (
+          alias: string,
+          binding?: import("@anypal/contracts").ServiceBinding,
+          scope?: import("@anypal/contracts").ServiceCallScope,
+        ) =>
+          this.plugins.frontendServiceHandle(
+            entry.owner,
+            alias,
+            scope ?? { ...(projectId ? { projectId } : {}) },
+            binding,
+          ),
       },
     };
   }
@@ -2516,14 +2359,7 @@ export class SurfaceService {
     await validate();
     return result;
   }
-  setTheme(sender: WebContents, mode: "system" | "light" | "dark"): void {
-    const entry = [...this.entries.values()].find(
-      (item) => item.view.webContents === sender,
-    );
-    if (!entry || entry.parent.isDestroyed())
-      throw new Error("Frontend unavailable");
-    entry.parent.webContents.send("app:plugin-theme-request", mode);
-  }
+
   private materialGuest(sender: WebContents): Surface {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
@@ -2546,19 +2382,66 @@ export class SurfaceService {
       throw new Error("Material workbench unavailable");
     return entry;
   }
+  private materialAttachments(
+    owner: string,
+    projectId: string,
+    write: boolean,
+  ): AttachmentClient {
+    try {
+      return new AttachmentClient(
+        write
+          ? {
+              materialsWrite: this.plugins.cloneServiceHandle(
+                owner,
+                "attachmentMaterialsWrite",
+                projectId,
+              ),
+              content: this.plugins.cloneServiceHandle(
+                owner,
+                "attachmentContent",
+                projectId,
+              ),
+            }
+          : {
+              materialsRead: this.plugins.cloneServiceHandle(
+                owner,
+                "attachmentMaterialsRead",
+                projectId,
+              ),
+            },
+        {
+          projectId,
+          signal: this.plugins.resourceSignal(owner, { projectId }),
+        },
+      );
+    } catch {
+      throw new Error(
+        "Enable an attachment content provider and update this plugin to declare its material services",
+      );
+    }
+  }
   async uploadMaterials(
     sender: WebContents,
     files: readonly { name: string; bytes: Uint8Array }[],
   ): Promise<import("@anypal/contracts").Attachment[]> {
     const entry = this.materialGuest(sender);
-    if (!this.attachmentFiles) throw new Error("Material storage unavailable");
+    const attachments = this.materialAttachments(
+      entry.owner,
+      entry.projectId,
+      true,
+    );
     const release = await this.beginRequest(entry);
     let uploaded: import("@anypal/contracts").Attachment[] = [];
     try {
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
-      uploaded = await this.attachmentFiles.uploadMaterials(
-        { owner: entry.owner, projectId: entry.projectId },
+      uploaded = await attachments.uploadMaterials(
+        {
+          owner: entry.owner,
+          ...(entry.projectId && entry.projectId !== "independent"
+            ? { projectId: entry.projectId }
+            : {}),
+        },
         files,
       );
       if (this.materialGuest(sender) !== entry)
@@ -2566,7 +2449,7 @@ export class SurfaceService {
       return uploaded;
     } catch (cause) {
       if (uploaded.length)
-        await this.attachmentFiles.remove(uploaded.map((item) => item.id));
+        await attachments.remove(uploaded.map((item) => item.id));
       throw cause;
     } finally {
       release();
@@ -2577,13 +2460,22 @@ export class SurfaceService {
     ids: readonly string[],
   ): Promise<import("@anypal/contracts").Attachment[]> {
     const entry = this.materialGuest(sender);
-    if (!this.attachmentFiles) throw new Error("Material storage unavailable");
+    const attachments = this.materialAttachments(
+      entry.owner,
+      entry.projectId,
+      false,
+    );
     const release = await this.beginRequest(entry);
     try {
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
-      const result = await this.attachmentFiles.resolveMaterials(
-        { owner: entry.owner, projectId: entry.projectId },
+      const result = await attachments.resolveMaterials(
+        {
+          owner: entry.owner,
+          ...(entry.projectId && entry.projectId !== "independent"
+            ? { projectId: entry.projectId }
+            : {}),
+        },
         ids,
       );
       if (this.materialGuest(sender) !== entry)
@@ -2598,14 +2490,22 @@ export class SurfaceService {
     id: string,
   ): Promise<import("@anypal/contracts").AttachmentExtraction> {
     const entry = this.materialGuest(sender);
-    if (!this.attachmentFiles)
-      throw new Error("Material extraction unavailable");
+    const attachments = this.materialAttachments(
+      entry.owner,
+      entry.projectId,
+      false,
+    );
     const release = await this.beginRequest(entry);
     try {
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
-      const result = await this.attachmentFiles.extractMaterial(
-        { owner: entry.owner, projectId: entry.projectId },
+      const result = await attachments.extractMaterial(
+        {
+          owner: entry.owner,
+          ...(entry.projectId && entry.projectId !== "independent"
+            ? { projectId: entry.projectId }
+            : {}),
+        },
         id,
       );
       if (this.materialGuest(sender) !== entry)
@@ -2879,10 +2779,7 @@ export class SurfaceService {
     if (!entry || !("kind" in entry.request))
       throw new Error("Settings surface required");
     const request = entry.request;
-    if (request.projectId !== null) this.validateProject(request.projectId);
-    const encoded = JSON.stringify(input);
-    if (encoded === undefined || encoded.length > 4000)
-      throw new Error("Settings command input too large");
+    await this.dataScope(request);
     const signal = (entry.publicController ??= new AbortController()).signal;
     const release = await this.beginRequest(entry);
     try {
@@ -2897,8 +2794,6 @@ export class SurfaceService {
       signal.throwIfAborted();
       if (this.entries.get(entry.id) !== entry)
         throw new Error("Settings surface closed");
-      if (JSON.stringify(result ?? null).length > 100000)
-        throw new Error("Settings response too large");
       return result;
     } finally {
       release();
@@ -2940,10 +2835,7 @@ export class SurfaceService {
     }
   }
   private async beginRequest(entry: Surface): Promise<() => void> {
-    // Serialize actions and reads: normal overlap is not abusive traffic.
-    // Bound queued work and pace bursts instead of rejecting ordinary refreshes.
-    if ((entry.queuedRequests ?? 0) >= UI_MAX_QUEUED_REQUESTS)
-      throw new Error("Frontend request queue full");
+    // Preserve action/read ordering without a queue quota or request-rate cap.
     entry.queuedRequests = (entry.queuedRequests ?? 0) + 1;
     const previous = entry.requestTail;
     let unlock!: () => void;
@@ -2956,19 +2848,7 @@ export class SurfaceService {
     };
     await previous;
     try {
-      if (
-        entry.calls >= UI_REQUESTS_PER_SECOND &&
-        Date.now() - entry.lastCall < 1000
-      )
-        await new Promise((resolve) =>
-          setTimeout(resolve, 1000 - (Date.now() - entry.lastCall)),
-        );
       if (!this.entries.has(entry.id)) throw new Error("Frontend closed");
-      if (Date.now() - entry.lastCall >= 1000) {
-        entry.calls = 0;
-        entry.lastCall = Date.now();
-      }
-      entry.calls++;
       return release;
     } catch (error) {
       release();

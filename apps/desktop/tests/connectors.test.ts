@@ -3,32 +3,23 @@ import { once } from "node:events";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { describe, expect, it } from "vitest";
-import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { afterEach, expect, it } from "vitest";
+import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
 import {
   hostCompatibilityIssues,
   samePluginApproval,
   type PluginManifest,
-  type ConfigurationScope,
 } from "@anypal/contracts";
-import { builtinConnectors } from "../src/main/connectors/connector-catalog";
-import { connectorInstanceLabels } from "../src/renderer/src/features/settings/connectors/instance-names";
-import { ConnectorService } from "../src/main/connectors/connector-service";
-import { ConnectorStore } from "../src/main/connectors/connector-store";
-import { PluginConfigStore } from "../src/main/plugins/plugin-config-store";
-import { McpService } from "../src/main/mcp/mcp-service";
-
-const plugin = (extra: Partial<PluginManifest> = {}) =>
-  parsePluginManifest({
-    id: "example.connectors",
-    apiVersion: 1,
-    name: "Service pack",
-    version: "1.0.0",
-    main: "index.js",
-    permissions: ["pal.network.fetch"],
-    ...extra,
-  });
+import { __bindPluginModule } from "@anypal/plugin-sdk";
+import {
+  createDynamicToolProvider,
+  createToolProvider,
+} from "@anypal/plugin-sdk/tool-provider";
+import { connectorsOwnerFixture } from "./fixtures/connectors-owner";
+const closes: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of closes.splice(0).reverse()) await close();
+});
 const tool = (id: string) => ({
   id,
   title: id,
@@ -36,56 +27,72 @@ const tool = (id: string) => ({
   inputSchema: { type: "object" },
   requiredPermissions: [],
 });
-const context = (sessionId: string) => ({
-  projectId: "independent",
-  sessionId,
-  runId: "test",
-  signal: new AbortController().signal,
-});
-
-async function fixture(manifests: PluginManifest[] = []) {
-  const root = await mkdtemp(join(tmpdir(), "pal-connectors-"));
-  const registry = new ToolRegistry();
-  const config = new PluginConfigStore(join(root, "config.yml"), () => {
-    throw new Error("No plugin parameters");
+const plugin = (extra: Partial<PluginManifest> = {}) =>
+  parsePluginManifest({
+    id: "example.connectors",
+    apiVersion: 1,
+    name: "Service pack",
+    version: "1.0.0",
+    main: "embedded",
+    declarations: {},
+    permissions: ["pal.network.fetch"],
+    ...extra,
   });
-  await config.initialize();
-  const mcp = new McpService(registry, config);
-  const codec = {
-    encrypt: (value: string) => Buffer.from(value).toString("base64"),
-    decrypt: (value: string) => Buffer.from(value, "base64").toString(),
-  };
-  const store = new ConnectorStore(join(root, "connectors.json"), codec);
-  const sources = manifests.map((manifest) => ({
-    manifest,
-    active: true,
-    granted: true,
+const withoutTools = ({ tools: _tools, ...rest }: PluginManifest) => rest;
+async function fixture(
+  manifests: PluginManifest[] = [],
+  manager = false,
+  dynamic = false,
+) {
+  const root = await mkdtemp(join(tmpdir(), "pal-public-connectors-"));
+  const sources: PluginSource[] = manifests.map((manifest) => ({
+    manifest: manifest.tools?.length
+      ? {
+          ...(dynamic ? withoutTools(manifest) : manifest),
+          provides: {
+            [manifest.id + ".tools"]: {
+              contract: "pal.tools.provider",
+              apiVersion: 1,
+              transport: "reference",
+            },
+          },
+        }
+      : manifest,
+    load: async () =>
+      __bindPluginModule({
+        activate: async (host) =>
+          manifest.tools?.length
+            ? {
+                services: {
+                  [host.pluginId + ".tools"]: dynamic
+                    ? createDynamicToolProvider(host, {
+                        snapshot: () => ({
+                          revision: "fixture",
+                          tools: manifest.tools!.map((definition) => ({
+                            definition,
+                            execute: async () => "native result",
+                          })),
+                        }),
+                      })
+                    : createToolProvider(
+                        host,
+                        manifest.tools.map((definition) => ({
+                          definition,
+                          execute: async () => "native result",
+                        })),
+                      ),
+                },
+              }
+            : {},
+      }),
   }));
-  const disabled = new Set<string>();
-  const connectors = new ConnectorService(store, mcp, config, registry, {
-    sources: () => sources,
-    source: (id) => sources.find((source) => source.manifest.id === id),
-    available: (id, scope) =>
-      !disabled.has(`${id}:${scope.sessionId ?? "global"}`),
+  const value = await connectorsOwnerFixture(root, { sources, manager });
+  closes.push(async () => {
+    await value.close();
+    await rm(root, { recursive: true, force: true });
   });
-  await connectors.initialize();
-  return {
-    root,
-    registry,
-    config,
-    mcp,
-    store,
-    codec,
-    sources,
-    disabled,
-    connectors,
-    async close() {
-      await mcp.close();
-      await rm(root, { recursive: true, force: true });
-    },
-  };
+  return { ...value, root, connectors: value.client };
 }
-
 async function remote() {
   const authorization: string[] = [];
   const server = createServer(async (req, res) => {
@@ -162,254 +169,209 @@ async function remote() {
   };
 }
 
-describe("host connectors", () => {
-  it("keeps catalog definitions separate from multiple encrypted account instances and legacy MCP", async () => {
-    const f = await fixture();
-    try {
-      expect(
-        f.connectors
-          .catalog()
-          .filter((entry) => entry.source.kind === "builtin").length,
-      ).toBeGreaterThan(2);
-      expect(await f.connectors.list()).toEqual([]);
-      const a = await f.connectors.create({
-        definitionId: "builtin:tencent-docs",
-        name: "Work docs",
-        values: { token: "private-account-alpha" },
-      });
-      const b = await f.connectors.create({
-        definitionId: "builtin:tencent-docs",
-        name: "Personal docs",
-        values: { token: "private-account-beta" },
-      });
-      await f.mcp.save({
-        id: "old-mcp",
-        name: "Existing custom",
-        url: "https://example.com/mcp",
-      });
-      const rows = await f.connectors.list();
-      expect(a).not.toBe(b);
-      expect(rows).toHaveLength(3);
-      expect(rows.find((row) => row.id === a)).toMatchObject({
-        source: { kind: "builtin" },
-        configuredFields: ["token"],
-        fieldValues: {},
-        enabled: false,
-      });
-      expect(rows.find((row) => row.id === "old-mcp")).toMatchObject({
-        source: { kind: "custom" },
-      });
-      expect(JSON.stringify(rows)).not.toContain("private-account");
-      expect(JSON.stringify(await f.mcp.listCustom())).not.toContain(
-        "private-account",
-      );
-      const modelStatuses = await f.mcp.listForTools();
-      expect(modelStatuses.find((row) => row.id === a)).toMatchObject({
-        name: "Work docs",
-        state: "disconnected",
-        enabled: false,
-      });
-      expect(JSON.stringify(modelStatuses)).not.toContain("private-account");
-      expect(modelStatuses.find((row) => row.id === a)).not.toHaveProperty(
-        "headers",
-      );
-      expect(
-        await readFile(join(f.root, "connectors.json"), "utf8"),
-      ).not.toContain("private-account");
-      expect(await readFile(join(f.root, "config.yml"), "utf8")).not.toContain(
-        "private-account",
-      );
-      const reopened = new ConnectorStore(
-        join(f.root, "connectors.json"),
-        f.codec,
-      );
-      await reopened.initialize();
-      expect(reopened.values(reopened.get(a)!)).toEqual({
-        token: "private-account-alpha",
-      });
-      await f.connectors.update({ id: a, name: "Renamed" });
-      expect(f.store.values(f.store.get(a)!)).toEqual({
-        token: "private-account-alpha",
-      });
-      await f.connectors.remove(a);
-      expect(f.store.get(a)).toBeUndefined();
-      expect(f.store.get(b)).toBeDefined();
-    } finally {
-      await f.close();
-    }
+it("keeps account instances encrypted and redacted while retaining omitted credentials across restart", async () => {
+  const f = await fixture();
+  const a = await f.client.create({
+    definitionId: "builtin:tencent-docs",
+    name: "Work",
+    values: { token: "private-alpha" },
   });
-
-  it("injects credentials only into MCP execution and rechecks project/session availability", async () => {
-    const r = await remote();
-    const f = await fixture([r.manifest]);
-    try {
-      const a: ConfigurationScope = {
-        projectId: "independent",
-        sessionId: "a",
-      };
-      const b: ConfigurationScope = {
-        projectId: "independent",
-        sessionId: "b",
-      };
-      await f.config.refresh(a.projectId, a.sessionId);
-      await f.config.refresh(b.projectId, b.sessionId);
-      const id = await f.connectors.create({
-        definitionId: "example.connectors:docs",
-        name: "Workspace",
-        values: { token: "execution-secret" },
-      });
-      await f.connectors.connect(id, a);
-      const executor = new ToolExecutor(
-        f.registry,
-        async () => true,
-        new Set(["pal.network.fetch"]),
-      );
-      expect(executor.definitions(context("a"))).toHaveLength(1);
-      expect(executor.definitions(context("b"))).toHaveLength(0);
-      expect(await f.connectors.runtimeMcpServers(b)).toEqual([]);
-      const name = f.registry.entries()[0]!.contribution.definition.id;
-      // Labels are metadata; a project-only connection must not fall back to its hash
-      // merely because the label is resolved outside an execution context.
-      expect(executor.title(name)).toBe("Workspace / search");
-      expect(
-        await executor.execute({ id: "call", name, input: {} }, context("a")),
-      ).toContain("Service result");
-      expect(r.authorization).toContain("Bearer execution-secret");
-      expect(JSON.stringify(await f.connectors.list(a))).not.toContain(
-        "execution-secret",
-      );
-      f.disabled.add("example.connectors:a");
-      expect(await f.connectors.runtimeMcpServers(a)).toEqual([]);
-      expect(executor.definitions(context("a"))).toHaveLength(0);
-      expect(
-        (await f.connectors.list(a)).find((row) => row.id === id)?.state,
-      ).toBe("unavailable");
-      f.disabled.clear();
-      await f.connectors.connect(id);
-      await f.connectors.disconnect(id, a);
-      expect(executor.definitions(context("a"))).toHaveLength(0);
-      expect(executor.definitions(context("b"))).toHaveLength(1);
-      await f.connectors.setEnabled(id, null, a);
-      expect(executor.definitions(context("a"))).toHaveLength(1);
-      await f.connectors.update({
-        id,
-        name: "Workspace",
-        values: { token: "rotated-secret" },
-      });
-      expect(r.authorization).toContain("Bearer rotated-secret");
-      f.sources.length = 0;
-      await f.mcp.refreshConfiguration();
-      expect(f.registry.entries()).toHaveLength(0);
-      expect(
-        (await f.connectors.list(a)).find((row) => row.id === id)?.state,
-      ).toBe("unavailable");
-      await f.connectors.remove(id);
-      expect(await f.connectors.list(a)).toEqual([]);
-    } finally {
-      await f.close();
-      await r.close();
-    }
+  const b = await f.client.create({
+    definitionId: "builtin:tencent-docs",
+    name: "Personal",
+    values: { token: "private-beta" },
   });
-
-  it("groups native plugin tools without changing execution, and scopes group enablement", async () => {
+  expect(a).not.toBe(b);
+  expect(JSON.stringify(await f.client.list())).not.toContain("private-");
+  expect(
+    await readFile(join(f.root, "pal.connectors/connectors.json"), "utf8"),
+  ).not.toContain("private-");
+  await f.client.update({ id: a, name: "Renamed" });
+  await f.restart();
+  expect((await f.client.readConfiguration(a)).headers).toEqual(
+    expect.objectContaining({
+      Authorization: expect.stringContaining("private-alpha"),
+    }),
+  );
+  await f.client.remove(a);
+  expect((await f.client.list()).map((row) => row.id)).toEqual([b]);
+});
+it("provides all 13 built-in presets and binds each configured transport field", async () => {
+  const f = await fixture();
+  const definitions = (await f.client.catalog()).filter(
+    (row) => row.source.kind === "builtin",
+  );
+  expect(definitions).toHaveLength(13);
+  expect(new Set(definitions.map((row) => row.id)).size).toBe(13);
+  for (const definition of definitions)
+    await f.client.create({
+      definitionId: definition.id,
+      name: definition.name,
+      values: Object.fromEntries(
+        (definition.fields ?? []).map((field) => [
+          field.id,
+          field.target.type === "url"
+            ? "https://dify.example/mcp/server/code/mcp"
+            : "fixture-value",
+        ]),
+      ),
+    });
+  const configs = await Promise.all(
+    (await f.client.list()).map((row) => f.client.readConfiguration(row.id)),
+  );
+  expect(configs.find((row) => row.name === "Yuque")?.env).toMatchObject({
+    YUQUE_TOKEN: "fixture-value",
+    YUQUE_HOST: "fixture-value",
+  });
+  expect(configs.find((row) => row.name === "DiDi")?.url).toContain(
+    "key=fixture-value",
+  );
+  expect(
+    configs.find((row) => row.name === "Tencent Weiyun")?.headers,
+  ).toMatchObject({ WyHeader: "mcp_token=fixture-value" });
+  expect(configs.find((row) => row.name === "Youdao Note")?.transport).toBe(
+    "sse",
+  );
+  expect(configs.find((row) => row.name === "Dify")?.url).toBe(
+    "https://dify.example/mcp/server/code/mcp",
+  );
+});
+it("names concurrent accounts independently and clears optional fields without deleting an omitted secret", async () => {
+  const f = await fixture();
+  await Promise.all(
+    [1, 2, 3].map(() =>
+      f.client.create({ definitionId: "builtin:notion", name: "Notion" }),
+    ),
+  );
+  const rows = await f.client.list();
+  expect(rows.map((row) => row.name)).toEqual([
+    "Notion",
+    "Notion (2)",
+    "Notion (3)",
+  ]);
+  await f.client.update({ id: rows[1]!.id, name: "Notion" });
+  expect(await f.client.list()).toHaveLength(3);
+  const id = await f.client.create({
+    definitionId: "builtin:yuque",
+    name: "Space",
+    values: { token: "retained-token", host: "https://space.yuque.com" },
+  });
+  await f.client.update({ id, name: "Space", values: { host: null } });
+  expect((await f.client.readConfiguration(id)).env).toEqual({
+    YUQUE_TOKEN: "retained-token",
+  });
+  expect((await f.client.list()).find((row) => row.id === id)).toMatchObject({
+    configuredFields: ["token"],
+    fieldValues: {},
+  });
+});
+it("rejects overwriting managed instances and invalid credentials before persisting", async () => {
+  const f = await fixture();
+  const id = await f.client.create({
+    definitionId: "builtin:deepwiki",
+    name: "Docs",
+  });
+  await expect(
+    f.client.save({ id, name: "Override", url: "https://other.example/mcp" }),
+  ).rejects.toThrow(/managed/i);
+  for (const token of ["abc\nInjected:header", ""])
+    await expect(
+      f.client.create({
+        definitionId: "builtin:tencent-docs",
+        name: "Invalid",
+        values: { token },
+      }),
+    ).rejects.toThrow();
+  expect(await f.client.list()).toHaveLength(1);
+});
+it("uses declared provider fields for live MCP requests and revokes scoped credentials on source disable", async () => {
+  const r = await remote();
+  closes.push(r.close);
+  const f = await fixture([r.manifest]);
+  const scope = { projectId: "p", sessionId: "a" };
+  const id = await f.client.create({
+    definitionId: "example.connectors:docs",
+    name: "Docs",
+    values: { token: "execution-secret" },
+  });
+  await f.client.connect(id, scope);
+  expect(r.authorization).toContain("Bearer execution-secret");
+  const lease = await f.client.snapshot(scope);
+  expect(lease.configurations[0]?.headers?.Authorization).toBe(
+    "Bearer execution-secret",
+  );
+  f.enabled.delete(r.manifest.id);
+  await f.runtime.reconcile(f.enabled);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(lease.signal.aborted).toBe(true);
+  expect((await f.client.list(scope)).find((row) => row.id === id)?.state).toBe(
+    "unavailable",
+  );
+});
+it.each([false, true])(
+  "uses the canonical tools owner for static/dynamic native group switches (%s) without changing loading preferences",
+  async (dynamic) => {
     const manifest = plugin({
       tools: [tool("read_docs"), tool("other_action")],
       connectors: [
         {
           id: "local-docs",
           name: "Local docs",
-          description: "Native tool group",
+          description: "Native group",
           connection: { type: "native", toolIds: ["read_docs"] },
         },
       ],
     });
-    const f = await fixture([manifest]);
-    try {
-      for (const definition of manifest.tools!)
-        f.registry.register(manifest.id, {
-          definition,
-          execute: async () => "native result",
-        });
-      const executor = new ToolExecutor(f.registry, async () => true);
-      const a = { projectId: "independent", sessionId: "a" };
-      await f.config.refresh(a.projectId, a.sessionId);
-      await f.config.refresh("independent", "b");
-      const rows = await f.connectors.list(a);
-      expect(
-        rows.filter((row) => row.connectionType === "native"),
-      ).toHaveLength(2);
-      expect(executor.definitions(context("a"))).toHaveLength(2);
-      await f.connectors.disconnect("native:example.connectors:local-docs", a);
-      expect(
-        executor.definitions(context("a")).map((definition) => definition.id),
-      ).toEqual(["other_action"]);
-      expect(executor.definitions(context("b"))).toHaveLength(2);
-      await f.connectors.setEnabled(
-        "native:example.connectors:local-docs",
-        null,
-        a,
-      );
-      expect(
-        await executor.execute(
-          { id: "native", name: "read_docs", input: {} },
-          context("a"),
-        ),
-      ).toContain("native result");
-      f.disabled.add("example.connectors:a");
-      expect(executor.definitions(context("a"))).toHaveLength(0);
-      expect(executor.definitions(context("b"))).toHaveLength(2);
-    } finally {
-      await f.close();
-    }
-  });
-
-  it("does not allow managed instances to be overwritten through the legacy MCP editor", async () => {
-    const f = await fixture();
-    try {
-      const id = await f.connectors.create({
-        definitionId: "builtin:deepwiki",
-        name: "Code docs",
-      });
-      await expect(
-        f.mcp.save({ id, name: "Override", url: "https://other.example/mcp" }),
-      ).rejects.toThrow("Managed connectors");
-      await expect(
-        f.connectors.create({
-          definitionId: "builtin:tencent-docs",
-          name: "Invalid",
-          values: { token: "abc\nInjected: header" },
-        }),
-      ).rejects.toThrow("凭据格式");
-      await expect(
-        f.connectors.create({
-          definitionId: "builtin:tencent-docs",
-          name: "Missing",
-        }),
-      ).rejects.toThrow("所需的凭据");
-      expect(f.store.list()).toHaveLength(1);
-    } finally {
-      await f.close();
-    }
-  });
-});
-
-it("validates plugin connector ownership, transport permissions, field bindings and host compatibility", () => {
+    const effective: PluginManifest = dynamic
+      ? {
+          ...manifest,
+          connectors: [
+            ...manifest.connectors!,
+            {
+              id: "other-tools",
+              name: "Other tools",
+              description: "",
+              connection: { type: "native", toolIds: ["other_action"] },
+            },
+          ],
+        }
+      : manifest;
+    const f = await fixture([effective], true, dynamic);
+    const a = { projectId: "p", sessionId: "a" },
+      b = { projectId: "p", sessionId: "b" };
+    expect(
+      (await f.client.list(a)).filter((row) => row.connectionType === "native"),
+    ).toHaveLength(2);
+    await f.client.disconnect("native:example.connectors:local-docs", a);
+    expect(
+      (await f.client.list(a)).find((row) => row.id.endsWith(":local-docs"))
+        ?.enabled,
+    ).toBe(false);
+    expect(
+      (await f.client.list(b)).find((row) => row.id.endsWith(":local-docs"))
+        ?.enabled,
+    ).toBe(true);
+    const preferences = JSON.parse(
+      await readFile(join(f.root, "pal.agent-tools/tools.json"), "utf8"),
+    );
+    expect(JSON.stringify(preferences)).not.toContain('"off"');
+    await f.client.setEnabled("native:example.connectors:local-docs", null, a);
+    expect(
+      (await f.client.list(a)).find((row) => row.id.endsWith(":local-docs"))
+        ?.enabled,
+    ).toBe(true);
+  },
+);
+it("validates connector metadata and compatibility through the standard declaration parser", () => {
   const native = {
     id: "docs",
     name: "Docs",
     description: "",
     connection: { type: "native" as const, toolIds: ["read_docs"] },
   };
-  expect(() => plugin({ connectors: [native] })).toThrow("owning plugin");
   expect(() =>
     plugin({ tools: [tool("read_docs")], connectors: [native, native] }),
   ).toThrow("Duplicate connector");
-  expect(() =>
-    plugin({
-      tools: [tool("read_docs")],
-      connectors: [native, { ...native, id: "other" }],
-    }),
-  ).toThrow("more than one");
   const remote = {
     id: "docs",
     name: "Docs",
@@ -438,193 +400,13 @@ it("validates plugin connector ownership, transport permissions, field bindings 
       ],
     }),
   ).toThrow();
-  const withConnector = plugin({ connectors: [remote] });
-  expect(hostCompatibilityIssues(withConnector)).toEqual([]);
+  const declared = plugin({ connectors: [remote] });
+  expect(hostCompatibilityIssues(declared)).toEqual([]);
   expect(
-    hostCompatibilityIssues(withConnector, {
+    hostCompatibilityIssues(declared, {
       "pal.plugin.api": 1,
       "pal.permission.network.fetch": 1,
     }),
   ).toContain("Unsupported host capability: pal.plugin.connectors@1");
-  expect(samePluginApproval(plugin(), withConnector)).toBe(false);
-});
-
-it("provides every Octop direct HTTP/SSE/stdio preset with consistent field bindings", async () => {
-  expect(builtinConnectors).toHaveLength(13);
-  expect(new Set(builtinConnectors.map((row) => row.id)).size).toBe(13);
-  const f = await fixture();
-  try {
-    for (const definition of builtinConnectors) {
-      const values = Object.fromEntries(
-        (definition.fields ?? []).map((field) => [
-          field.id,
-          field.target.type === "url"
-            ? "https://dify.example/mcp/server/code/mcp"
-            : "fixture-value",
-        ]),
-      );
-      await f.connectors.create({
-        definitionId: "builtin:" + definition.id,
-        name: definition.name,
-        values,
-      });
-    }
-    const configs = await f.mcp.list();
-    expect(configs).toHaveLength(13);
-    expect(configs.find((row) => row.name === "Yuque")?.env).toMatchObject({
-      YUQUE_TOKEN: "fixture-value",
-      YUQUE_HOST: "fixture-value",
-    });
-    expect(configs.find((row) => row.name === "DiDi")?.url).toContain(
-      "key=fixture-value",
-    );
-    expect(
-      configs.find((row) => row.name === "Tencent Lexiang")?.url,
-    ).toContain("company_from=fixture-value");
-    expect(
-      configs.find((row) => row.name === "Tencent Weiyun")?.headers,
-    ).toMatchObject({ WyHeader: "mcp_token=fixture-value" });
-    expect(configs.find((row) => row.name === "Youdao Note")?.transport).toBe(
-      "sse",
-    );
-    expect(configs.find((row) => row.name === "Dify")?.url).toBe(
-      "https://dify.example/mcp/server/code/mcp",
-    );
-  } finally {
-    await f.close();
-  }
-});
-
-it("binds dynamic URLs before encoded query fields and preserves headers through real MCP discovery", async () => {
-  const remoteServer = await remote();
-  const manifest = plugin({
-    connectors: [
-      {
-        id: "dynamic",
-        name: "Dynamic",
-        description: "",
-        connection: {
-          type: "mcp",
-          config: {
-            transport: "http",
-            url: "https://example.invalid/mcp?preset=meta",
-          },
-        },
-        fields: [
-          {
-            id: "key",
-            title: "Key",
-            secret: true,
-            target: { type: "query", name: "key" },
-          },
-          {
-            id: "endpoint",
-            title: "URL",
-            secret: true,
-            target: { type: "url", name: "url" },
-          },
-          {
-            id: "token",
-            title: "Token",
-            secret: true,
-            target: {
-              type: "header",
-              name: "Authorization",
-              prefix: "Bearer ",
-            },
-          },
-        ],
-      },
-    ],
-  });
-  const f = await fixture([manifest]);
-  try {
-    const id = await f.connectors.create({
-      definitionId: manifest.id + ":dynamic",
-      name: "Dynamic",
-      values: {
-        key: "key+value&中文",
-        endpoint: remoteServer.url + "?preset=meta",
-        token: "fixture-private-token",
-      },
-    });
-    const config = (await f.mcp.list()).find((row) => row.id === id)!;
-    expect(new URL(config.url!).searchParams.get("key")).toBe("key+value&中文");
-    expect(new URL(config.url!).searchParams.get("preset")).toBe("meta");
-    await f.connectors.connect(id);
-    expect(
-      (await f.connectors.list()).find((row) => row.id === id)?.tools,
-    ).toEqual(["search"]);
-    expect(remoteServer.authorization).toContain(
-      "Bearer fixture-private-token",
-    );
-    expect(JSON.stringify(await f.connectors.list())).not.toContain(
-      "fixture-private-token",
-    );
-    await expect(
-      f.connectors.create({
-        definitionId: "builtin:dify",
-        name: "Invalid",
-        values: { mcp_url: "not a URL" },
-      }),
-    ).rejects.toThrow();
-  } finally {
-    await f.close();
-    await remoteServer.close();
-  }
-});
-
-it("keeps concurrent same-name accounts distinct and labels legacy duplicates without deleting them", async () => {
-  const f = await fixture();
-  try {
-    await Promise.all(
-      [1, 2, 3].map(() =>
-        f.connectors.create({ definitionId: "builtin:notion", name: "Notion" }),
-      ),
-    );
-    let rows = await f.connectors.list();
-    expect(rows.map((row) => row.name)).toEqual([
-      "Notion",
-      "Notion (2)",
-      "Notion (3)",
-    ]);
-    await f.connectors.update({ id: rows[1]!.id, name: "Notion" });
-    rows = await f.connectors.list();
-    const labels = connectorInstanceLabels(rows, true);
-    expect(new Set(labels.values()).size).toBe(3);
-    expect([...labels.values()]).toContain("Notion · 连接 1");
-    expect([...labels.values()]).toContain("Notion · 连接 2");
-    expect(f.store.list()).toHaveLength(3);
-  } finally {
-    await f.close();
-  }
-});
-
-it("clears an optional account field while retaining an omitted secret in the runtime config", async () => {
-  const f = await fixture();
-  try {
-    const id = await f.connectors.create({
-      definitionId: "builtin:yuque",
-      name: "Yuque space",
-      values: { token: "retained-token", host: "https://space.yuque.com" },
-    });
-    expect(
-      (await f.mcp.list()).find((row) => row.id === id)?.env,
-    ).toMatchObject({
-      YUQUE_TOKEN: "retained-token",
-      YUQUE_HOST: "https://space.yuque.com",
-    });
-    await f.connectors.update({
-      id,
-      name: "Yuque space",
-      values: { host: null },
-    });
-    const row = (await f.connectors.list()).find((row) => row.id === id)!;
-    expect(row.configuredFields).toEqual(["token"]);
-    expect(row.fieldValues).toEqual({});
-    const config = (await f.mcp.list()).find((row) => row.id === id)!;
-    expect(config.env).toEqual({ YUQUE_TOKEN: "retained-token" });
-  } finally {
-    await f.close();
-  }
+  expect(samePluginApproval(plugin(), declared)).toBe(false);
 });

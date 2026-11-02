@@ -18,7 +18,6 @@ export const platformPermissions = new Set([
   "pal.runs.schedule",
   "pal.runs.delegate",
   "pal.models.generate",
-  "pal.models.background",
   "pal.audio.record",
   "pal.process.spawn",
   "pal.network.fetch",

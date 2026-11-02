@@ -11,13 +11,17 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.ui.workspace-mode": 1,
   "pal.ui.workspace-mode.conversation-routing": 1,
   "pal.plugin.connectors": 1,
-  "pal.context.artifactDirectories": 1,
   "pal.conversations.history.inheritedOrigins": 1,
   "pal.conversations.executors": 1,
   "pal.conversations.runs": 1,
   "pal.conversations.interactions": 1,
   "pal.services.dynamicBindings": 1,
+  "pal.context.selectService": 1,
+  "pal.context.catalog": 1,
+  "pal.context.withCallPolicy": 1,
+  "pal.services.callerAuthority": 1,
   "pal.permissions.providers": 1,
+  "pal.permissions.optional": 1,
   "pal.conversations.executors.settings": 1,
   "pal.conversations.executors.identity": 1,
   "pal.conversations.executors.policy-mode": 1,
@@ -57,7 +61,6 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.plugin.runChanges.commands": 1,
   "pal.context.command": 1,
   "pal.context.processPort": 1,
-  "pal.context.notification": 1,
   "pal.toast.show": 1,
   "pal.message.show": 1,
   "pal.dialog.alert": 1,
@@ -65,9 +68,9 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.dialog.prompt": 1,
   "pal.picker.directory": 1,
   "pal.picker.files": 1,
-  "pal.notification.publish": 1,
-  "pal.notification.update": 1,
   "pal.tasks.submit": 1,
+  "pal.tasks.start": 1,
+  "pal.tasks.scope.plugin": 1,
   "pal.tasks.list": 1,
   "pal.tasks.get": 1,
   "pal.interactions": 1,
@@ -78,14 +81,13 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.frontend.dialog": 1,
   "pal.frontend.picker": 1,
   "pal.frontend.tasks": 1,
-  "pal.frontend.notification": 1,
   "pal.extension.ui.panel": 1,
   "pal.plugin.hostPanel": 1,
   "pal.plugin.hostPanel.message": 3,
   "pal.plugin.hostPanel.workspace": 1,
   "pal.plugin.hostPanel.terminal": 1,
   "pal.plugin.hostPanel.webPreview": 2,
-  "pal.frontend.webPreview.annotations": 2,
+  "pal.frontend.webPreview.annotations": 3,
   "pal.frontend.webPreview.extensions": 3,
   "pal.plugin.hostPanel.overlays": 1,
   "pal.plugin.hostPanel.menu.controls": 1,
@@ -98,6 +100,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.frontend.terminal.lifecycle": 1,
   "pal.command.callable": 1,
   "pal.plugin.providers": 1,
+  "pal.context.providers": 1,
   "pal.frontend.providers": 1,
   "pal.frontend.services": 1,
   "pal.frontend.httpRoutes": 1,
@@ -140,14 +143,10 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.permission.runs.schedule": 1,
   "pal.permission.runs.delegate": 1,
   "pal.permission.models.generate": 1,
-  "pal.permission.models.background": 1,
-  "pal.context.models": 1,
   "pal.context.scheduling": 1,
   "pal.context.scheduling.model-options": 1,
   "pal.context.scheduling.executor": 1,
   "pal.context.scheduling.presentation.locales": 1,
-  "pal.context.models.embeddings": 1,
-  "pal.context.models.text": 1,
   "pal.permission.audio.record": 1,
   "pal.permission.process.spawn": 1,
   "pal.permission.network.fetch": 1,
@@ -171,6 +170,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.extension.ui.settings": 1,
   "pal.context.lifetime": 2,
   "pal.services.context.ownerSignal": 1,
+  "pal.services.context.authorizationSignal": 1,
   "pal.services.context.finalization": 1,
   "pal.services.events.completion": 1,
   "pal.context.resources": 1,
@@ -183,7 +183,6 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.context.localData.setSecret": 1,
   "pal.context.localData.deleteSecret": 1,
   "pal.connections.tasks": 1,
-  "pal.resources.binary": 1,
   "pal.context.webPages": 1,
   "pal.context.sandboxDocuments": 1,
   "pal.plugin.hostPanel.documents": 1,
@@ -215,6 +214,8 @@ export function requiredHostCapabilities(
   const result: Record<string, number> = {
     "pal.plugin.api": manifest.apiVersion,
   };
+  if (manifest.optionalPermissions?.length)
+    result["pal.permissions.optional"] = 1;
   if (manifest.tools?.some((tool) => tool.workspaceEffects))
     result["pal.plugin.tools.workspaceEffects"] = 1;
   if (
@@ -346,8 +347,10 @@ export const HOST_CAPABILITY_TYPES: Readonly<
   DesktopPluginCapabilities: ["pal.context"],
   WorkspacePluginCapabilities: ["pal.context"],
   PluginContext: ["pal.context"],
+  PluginCatalogApi: ["pal.context.catalog"],
+  PluginCallPolicy: ["pal.context.withCallPolicy"],
+  ServiceCallerAuthority: ["pal.services.callerAuthority"],
   PluginDelegationApi: ["pal.context.delegation"],
-  ScheduledRunOptions: ["pal.context.scheduling.executor"],
   PluginDesktopWindowsApi: ["pal.context.desktopWindows"],
   PluginHostWorkbenchApi: ["pal.ui.workbench.hostRenderer"],
   PluginHostWorkbenchProps: ["pal.ui.workbench.hostRenderer"],
@@ -356,13 +359,57 @@ export const HOST_CAPABILITY_TYPES: Readonly<
   "PublicInteractionsApi.message": ["pal.message"],
   "PublicInteractionsApi.dialog": ["pal.dialog"],
   "PublicInteractionsApi.picker": ["pal.picker"],
-  "PublicCapabilitiesApi.notification": ["pal.notification"],
   PublicTasksApi: ["pal.tasks"],
+  PluginTasksApi: ["pal.tasks"],
   PluginLocalDataApi: ["pal.context.localData"],
   WebPagesApi: ["pal.context.webPages"],
   PluginPanelsApi: ["pal.context.panels"],
   PluginConfigApi: ["pal.context.config"],
   PluginPromptDocumentsApi: ["pal.context.promptDocuments"],
+};
+
+/** Some value objects share one atomic capability rather than versioning every field. */
+export const HOST_CAPABILITY_MEMBERS: Readonly<
+  Record<string, readonly string[]>
+> = {
+  "PluginContext.tasks": ["pal.tasks.start"],
+  ...Object.fromEntries(
+    ["title", "context", "scope", "signal", "run"].map((name) => [
+      `PluginTaskStart.${name}`,
+      ["pal.tasks.start"],
+    ]),
+  ),
+  "PluginTaskContext.invocation": ["pal.tasks.start"],
+  ...Object.fromEntries(
+    ["list", "changes"].map((name) => [
+      `PluginCatalogApi.${name}`,
+      ["pal.context.catalog"],
+    ]),
+  ),
+  ...Object.fromEntries(
+    [
+      "pluginId",
+      "grantedPermissions",
+      "manifest",
+      "signal",
+      "available",
+      "permissionBudget",
+      "readOnly",
+    ].map((name) => [
+      `ServiceCallerAuthority.${name}`,
+      ["pal.services.callerAuthority"],
+    ]),
+  ),
+  ...Object.fromEntries(
+    ["permissionBudget", "readOnly"].map((name) => [
+      `PluginCallPolicy.${name}`,
+      ["pal.context.withCallPolicy"],
+    ]),
+  ),
+  "ServiceCallContext.callerAuthority": ["pal.services.callerAuthority"],
+  "ServiceCallContext.authorizationSignal": [
+    "pal.services.context.authorizationSignal",
+  ],
 };
 
 /** This product is unreleased; revisions do not claim a published release date. */

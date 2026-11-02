@@ -1,7 +1,6 @@
 import { open, realpath } from "node:fs/promises";
 import { extname, isAbsolute, join, relative } from "node:path";
 import type { PluginManifest } from "@anypal/contracts";
-export const HOST_RENDERER_ASSET_MAX_BYTES = 12 * 1024 * 1024;
 const types: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -10,6 +9,7 @@ const types: Record<string, string> = {
   ".png": "image/png",
   ".gif": "image/gif",
   ".jpg": "image/jpeg",
+  ".webp": "image/webp",
   ".mp4": "video/mp4",
   ".woff2": "font/woff2",
   ".woff": "font/woff",
@@ -53,11 +53,8 @@ export function frontendAssets(root: string, manifest: PluginManifest) {
     const handle = await open(target, "r");
     try {
       const stat = await handle.stat();
-      const maxBytes = Object.hasOwn(manifest.hostRenderers ?? {}, name)
-        ? HOST_RENDERER_ASSET_MAX_BYTES
-        : 4 * 1024 * 1024;
-      if (!stat.isFile() || stat.size > maxBytes)
-        throw new Error("Frontend asset too large");
+      if (!stat.isFile())
+        throw new Error("Frontend asset must be a regular file");
       const bytes = Buffer.alloc(stat.size + 1);
       let bytesRead = 0;
       while (bytesRead < bytes.length) {

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { MAX_ATTACHMENT_BYTES } from "../extensions/attachment-service";
 
 const id = z.string().uuid();
 const messageId = z.string().min(1).max(200);
@@ -25,7 +24,7 @@ export const composerWorkbenchCallSchema = z.discriminatedUnion("kind", [
     .object({
       kind: z.literal("action"),
       id: z.string().min(1).max(120),
-      value: z.string().max(400000).optional(),
+      value: z.string().optional(),
     })
     .strict(),
   z
@@ -45,9 +44,9 @@ export const composerWorkbenchCallSchema = z.discriminatedUnion("kind", [
       input: z
         .object({
           workspaceKey: messageId,
-          content: z.string().trim().min(1).max(20000),
-          contextInput: z.string().trim().min(1).max(200000).optional(),
-          references: z.array(reference).max(8),
+          content: z.string().trim().min(1),
+          contextInput: z.string().trim().min(1).optional(),
+          references: z.array(reference),
           sourceMaterial: z
             .object({ id, revision: z.string().regex(/^[a-f0-9]{64}$/) })
             .strict()
@@ -64,19 +63,14 @@ export const composerWorkbenchCallSchema = z.discriminatedUnion("kind", [
           z
             .object({
               name: z.string().min(1).max(255),
-              bytes: z
-                .instanceof(Uint8Array)
-                .refine((bytes) => bytes.byteLength <= MAX_ATTACHMENT_BYTES),
+              bytes: z.instanceof(Uint8Array),
             })
             .strict(),
         )
-        .min(1)
-        .max(8),
+        .min(1),
     })
     .strict(),
-  z
-    .object({ kind: z.literal("resolveMaterials"), ids: z.array(id).max(8) })
-    .strict(),
+  z.object({ kind: z.literal("resolveMaterials"), ids: z.array(id) }).strict(),
   z.object({ kind: z.literal("extractMaterial"), id }).strict(),
   z
     .object({

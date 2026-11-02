@@ -48,14 +48,14 @@ it("keeps inactive dialogs queued and validates returned values", async () => {
   service.respond(id, "");
   expect(await result).toBe("");
 });
-it("bounds toasts and removes automatic expiry timers on closure", async () => {
+it("retains all toasts and removes automatic expiry timers on closure", async () => {
   vi.useFakeTimers();
   try {
     const service = new InteractionService(() => {}),
       a = source();
     for (let i = 0; i < 5; i++)
       service.show(a, "toast", { text: String(i), durationMs: 1000 });
-    expect(service.list()).toHaveLength(3);
+    expect(service.list()).toHaveLength(5);
     await vi.advanceTimersByTimeAsync(1000);
     expect(service.list()).toEqual([]);
   } finally {

@@ -1,17 +1,17 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
 
 import type {
   PluginContext,
   PluginCommandExecution,
   PluginServiceMethod,
   ConversationExecutorCatalog,
-  ToolSettingsSnapshot,
 } from "@anypal/contracts";
 import type { AssistantService } from "./assistant-service";
 import { z } from "zod";
 import { AssistantUiOperations } from "./ui-operation-jobs";
 
-type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+type DomainPluginContext = PluginContext;
 const request = z
   .object({ operation: z.string().min(1), input: z.unknown().optional() })
   .strict();
@@ -27,7 +27,7 @@ export function assistantUi(
   host: DomainPluginContext,
   service: () => AssistantService,
 ) {
-  const operations = new AssistantUiOperations(host);
+  const operations = new AssistantUiOperations(host, service());
   return async (
     raw: unknown,
     execution: PluginCommandExecution,
@@ -69,34 +69,25 @@ export function assistantUi(
       return method.call(value.input, context);
     }
     if (value.operation === "executors") {
-      const projectId = "independent";
+      const projectId = execution.context.projectId;
       return host.services!.executors!.call(
         "list",
-        { projectId },
+        projectId ? { projectId } : {},
         scope,
       ) as Promise<ConversationExecutorCatalog>;
     }
     if (value.operation === "tools") {
-      const options = await host.delegation?.options?.("independent");
-      if (!options)
+      const catalog = host.services?.toolsCatalog;
+      if (!catalog)
         throw new Error(
-          "Tool settings are unavailable. Reopen assistant settings and try again.",
+          "Tool settings are unavailable. Enable the tools provider and reopen assistant settings.",
         );
-      return {
-        disabledOwners: [],
-        disabledTools: [],
-        tools: options.tools.map((tool) => ({
-          owner: "",
-          enabled: true,
-          definition: {
-            id: tool.id,
-            title: tool.title,
-            description: tool.title,
-            requiredPermissions: [],
-            inputSchema: { type: "object" },
-          },
-        })),
-      } satisfies ToolSettingsSnapshot;
+      return new AgentToolsClient({ catalog }, scope).settings({
+        scope: {
+          ...(context.projectId ? { projectId: context.projectId } : {}),
+          ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+        },
+      });
     }
     if (value.operation === "conversationOwnership") {
       const target = operationTarget.parse(value.input);
@@ -131,28 +122,30 @@ export function assistantUi(
           "This conversation is unavailable. Choose another assistant conversation.",
         );
       if (value.operation === "conversationGet") return conversation;
-      const scoped = { projectId: conversation.projectId, signal };
-      if (value.operation === "conversationRemove")
-        return host.services!.conversationOperations!.call(
-          "remove",
-          {
-            id: target.id,
-            ...(target.forgetDerivedData === true
-              ? { forgetDerivedData: true }
-              : {}),
-          },
-          scoped,
-        );
-      return host.services!.conversationOperations!.call(
-        "update",
+      const client = conversationWorkflowClient(
         {
-          id: target.id,
-          patch: z
-            .object({ title: z.string().trim().min(1).max(300) })
-            .strict()
-            .parse(target.patch),
+          query: host.services!.workflowQuery!,
+          write: host.services!.workflowWrite!,
         },
-        scoped,
+        {
+          signal,
+          ...(conversation.projectId
+            ? { projectId: conversation.projectId }
+            : {}),
+        },
+      );
+      const sessionId = conversation.id;
+      if (value.operation === "conversationRemove")
+        return client.delete(sessionId, {
+          owners: [host.pluginId],
+          forgetDerivedData: target.forgetDerivedData === true,
+        });
+      return client.update(
+        sessionId,
+        z
+          .object({ title: z.string().trim().min(1).max(300) })
+          .strict()
+          .parse(target.patch),
       );
     }
     throw new Error(

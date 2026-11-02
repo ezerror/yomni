@@ -3,7 +3,6 @@
   "author": "PAL",
   "category": "productivity",
   "icon": "workflow",
-
   "locales": {
     "zh-CN": {
       "name": "工作流",
@@ -21,7 +20,9 @@
     "pal.history.read",
     "pal.runs.observe",
     "pal.process.spawn",
-    "pal.app-executors.read"
+    "pal.agent-support.read",
+    "pal.conversation-workflow.read",
+    "pal.executors.read"
   ],
   "extensions": [
     "pal.conversation.before-composer",
@@ -43,7 +44,6 @@
     }
   },
   "requiresHost": {
-    "pal.context.scheduling": 1,
     "pal.command.callable": 1,
     "pal.command.dispatch": 1,
     "pal.context.command": 1,
@@ -54,11 +54,14 @@
     "pal.ui.workbench.hostRenderer": 1,
     "pal.ui.workbench.openConversation": 1,
     "pal.conversations.executors": 1,
-    "pal.context.scheduling.executor": 1,
     "pal.context.services": 1,
     "pal.conversation.composerMode.locales": 1,
-    "pal.context.scheduling.presentation.locales": 1,
-    "pal.context.scheduling.model-options": 1
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1,
+    "pal.tasks.start": 1
   },
   "tools": [
     {
@@ -391,6 +394,249 @@
             "kind": "command",
             "id": "pal.workflow.presentation.act"
           }
+        },
+        {
+          "id": "pal.workflow.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.workflow.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.workflow.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.workflow.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.workflow.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.workflow.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.workflow.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.workflow.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.workflow.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
         }
       ],
       "commands": [
@@ -450,7 +696,7 @@
         {
           "id": "pal.workflow.tool",
           "target": {
-            "slot": "pal.app-tools.ui.tool.result",
+            "slot": "pal.agent-tools.ui.tool.result",
             "version": 1
           },
           "content": {
@@ -506,7 +752,40 @@
     "executors": {
       "contract": "pal.conversations.executors",
       "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "runScheduling": {
+      "contract": "pal.runs.scheduling",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "conversations": {
+      "contract": "pal.conversations.workflow.query",
+      "apiVersion": 1,
       "autoBind": true
     }
-  }
+  },
+  "provides": {
+    "pal.workflow.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.workflow.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["pal.agent-support.read", "pal.executors.read"],
+  "contributions": ["services"]
 }

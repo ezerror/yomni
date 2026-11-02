@@ -15,8 +15,6 @@ contextBridge.exposeInMainWorld("palDesktop", {
     listen("desktop-window:data", listener),
   onPointer: (listener: (value: unknown) => void) =>
     listen("desktop-window:pointer", listener),
-  onActivity: (listener: (value: unknown) => void) =>
-    listen("desktop-window:activity", listener),
   send: (value: unknown) =>
     ipcRenderer.send("desktop-window:command", "message", value),
   beginDrag: () => ipcRenderer.send("desktop-window:command", "beginDrag"),

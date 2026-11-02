@@ -25,7 +25,9 @@ await build({
   packages: "external",
 });
 await build({
-  entryPoints: [resolve("src/main/infrastructure/history-index-repository.ts")],
+  entryPoints: [
+    resolve("../../plugins/history-search/src/history-index-repository.ts"),
+  ],
   outfile: current,
   bundle: true,
   platform: "node",

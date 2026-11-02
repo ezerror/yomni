@@ -1,136 +1,121 @@
-import { workspaceShellSource } from "../../src/main/plugins/embedded/workspace-modes";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
+import type { PluginContext } from "@anypal/contracts/plugin";
+import { runProtocolSource } from "./run-protocol";
+import { builtSource } from "../../../../tools/test-fixtures/run-owner";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { AgentPluginRuntime, type ToolRegistry } from "@anypal/agent-host";
-import type { Conversation, SessionId, ToolContext } from "@anypal/contracts";
-import { ProjectClient } from "../../src/main/projects/project-client";
+import { PluginRuntime } from "@anypal/plugin-host";
+import type { ToolContext } from "@anypal/contracts";
+import { ProjectClient } from "../../../../tools/test-fixtures/project-client";
 import { projectOwnerSources } from "./project-owner";
 import {
   WorkspaceResourceClient,
   WORKSPACE_RESOURCES_CONTRACT,
 } from "@anypal/plugin-sdk/workspace-resources";
-import { ConversationService } from "../../src/main/services/conversation-service";
-import { WorkspaceBindingService } from "../../src/main/services/workspace-binding-service";
-import { ExecutorCatalogService } from "../../src/main/services/executor-catalog-service";
-import { conversationProviderSource } from "../../src/main/plugins/embedded/conversations";
-import { workspaceBindingsSource } from "../../src/main/plugins/embedded/workspace-bindings";
-import { executorSource } from "../../src/main/plugins/embedded/executors";
-import { appShellSource } from "../../src/main/plugins/embedded/app-shell";
+import type { ConversationService } from "../../src/main/services/conversation-service";
+import {
+  conversationOwnerSources,
+  connectConversationClient,
+} from "./conversation-bridge";
+import { localPluginSource } from "../../src/main/plugins/local-plugin-source";
+import { appShellSource } from "../../../../tools/test-fixtures/project-workspace-consumer";
 import { localData } from "../../src/main/plugins/local-data";
-import { schedulingExtension } from "../../src/main/plugins/scheduling-extension";
-import { conversationRunsSource } from "../../src/main/plugins/embedded/conversation-runs";
 
 /** Real domain providers around an isolated runtime; no model or OS UI is invoked. */
-export async function bundledPluginHost(root: string, tools: ToolRegistry) {
+export async function bundledPluginHost(root: string) {
   const projects = new ProjectClient();
-  const stored = new Map<SessionId, Conversation>();
-  const conversations = new ConversationService({
-    list: async () => [...stored.values()],
-    get: async (id) => stored.get(id) ?? null,
-    save: async (value) => {
-      stored.set(value.id, structuredClone(value));
+  const conversations = new Proxy({} as ConversationService, {
+    get(_target, method) {
+      const client = connectConversationClient(runtime);
+      const value = client[method as keyof ConversationService];
+      return typeof value === "function" ? value.bind(client) : value;
     },
   });
-  const bindings = new WorkspaceBindingService(projects, conversations, {
-    resolve: (resource, scope) =>
-      new WorkspaceResourceClient(
-        runtime.services.hostHandle(
-          {
-            provider: "pal.workspace-resources",
-            service: "pal.workspace-resources.resources",
-          },
-          WORKSPACE_RESOURCES_CONTRACT,
-        ),
-      ).resolve(resource, scope),
-  });
-  conversations.setWorkspaceResourceResolver((...args) =>
-    bindings.resolveBinding(...args),
-  );
   const unavailable = async (): Promise<never> => {
     throw new Error("This activation fixture has no live run or OS window");
   };
-  const runtime: AgentPluginRuntime = new AgentPluginRuntime(
-    tools,
+  const runtime: PluginRuntime = new PluginRuntime(
+    [
+      {
+        context: (entry) => ({
+          localData: localData(
+            entry.source.manifest.id,
+            () => runtime.available(entry.source.manifest.id),
+            () => false,
+            (permission) =>
+              entry.source.manifest.permissions.includes(permission),
+          ),
+        }),
+      },
+    ],
     () => true,
     async (id) => {
       const directory = join(root, "storage", id);
       await mkdir(directory, { recursive: true });
       return directory;
     },
-    undefined,
-    undefined,
-    undefined,
-    (id, signal) =>
-      localData(
-        id,
-        () => !signal.aborted,
-        () => false,
-        (permission) =>
-          runtime
-            .list()
-            .some(
-              (entry) =>
-                entry.manifest.id === id &&
-                entry.manifest.permissions.includes(permission),
-            ),
-      ),
-    undefined,
-    [
-      {
-        context: (entry) => ({
-          userDataPath: root,
-          command: (context: ToolContext) => ({
-            execute: (id: string, input: unknown) =>
-              runtime.commands.executeBound(
-                entry.source.manifest.id,
-                id,
-                input,
-                context,
-                {
-                  id: entry.source.manifest.id,
-                  sessionId: context.sessionId,
-                  locale: "en",
-                },
-                [id],
-              ),
-          }),
-        }),
-      },
-      schedulingExtension(
-        () => true,
-        () => new AbortController().signal,
-        () => ({
-          capture: unavailable,
-          start: unavailable,
-          inspect: async () => ({ busy: false, outcome: "unknown" as const }),
-        }),
-      ),
-    ],
   );
-  const catalog = new ExecutorCatalogService({
-    sources: () => [],
-    invoke: unavailable,
-  });
+  let observer!: PluginContext;
   const providers = [
-    conversationRunsSource({
-      conversations,
-      attachments: {
-        uploadMany: unavailable,
-        get: unavailable,
-        remove: async () => {},
+    await localPluginSource(
+      join(process.env.PAL_PLUGINS_DIR ?? "../../plugins", "agent-tools"),
+    ),
+    await localPluginSource(
+      join(process.env.PAL_PLUGINS_DIR ?? "../../plugins", "agent-support"),
+    ),
+    {
+      manifest: {
+        id: "example.platform-observer",
+        name: "Platform projection consumer",
+        version: "1",
+        apiVersion: 1 as const,
+        main: "test",
+        permissions: [
+          "pal.agent-tools.read",
+          "pal.agent-tools.execute",
+          "pal.agent-support.read",
+        ],
+        declarations: {},
+        consumes: {
+          tools: {
+            contract: "pal.agent-tools.catalog",
+            apiVersion: 1,
+            autoBind: true,
+          },
+          execution: {
+            contract: "pal.agent-tools.execution",
+            apiVersion: 1,
+            transport: "reference" as const,
+            autoBind: true,
+          },
+          prompts: {
+            contract: "pal.agent-support.prompts",
+            apiVersion: 1,
+            autoBind: true,
+          },
+        },
       },
-      runs: () => ({
+      load: async () => ({
+        activate: async (host: PluginContext) => {
+          observer = host;
+          return {};
+        },
+      }),
+    },
+    runProtocolSource(
+      {
         start: unavailable,
         list: async () => [],
-        cancel: () => false,
-        isSessionBusy: () => false,
-      }),
-      approvals: () => ({ list: () => [], resolve: unavailable }),
-      project: (id) => projects.get(id),
-      models: async () => [],
-      receiptPath: join(root, "run-receipts.json"),
-    }),
+        cancel: async () => false,
+        isSessionBusy: async () => false,
+        deleteSession: unavailable,
+        deleteMessageTurn: unavailable,
+      },
+      true,
+    ),
     ...(await projectOwnerSources()),
+    ...(await conversationOwnerSources({ history: true })),
     {
       manifest: {
         id: "example.project-projection",
@@ -165,23 +150,34 @@ export async function bundledPluginHost(root: string, tools: ToolRegistry) {
         },
       }),
     },
-    conversationProviderSource({
-      conversations,
-      attachments: { clone: unavailable, remove: async () => {} },
-      historyIndex: { search: async () => null },
-      runs: () => ({
-        deleteSession: unavailable,
-        deleteMessageTurn: unavailable,
-      }),
-    }).source,
-    workspaceBindingsSource(bindings),
-    executorSource(() => catalog),
-    workspaceShellSource,
+    await localPluginSource(
+      join(
+        process.env.PAL_PLUGINS_DIR ?? "../../plugins",
+        "conversation-views",
+      ),
+    ),
+    await localPluginSource(
+      join(
+        process.env.PAL_PLUGINS_DIR ?? "../../plugins",
+        "conversation-workspaces",
+      ),
+    ),
+    await localPluginSource(
+      join(process.env.PAL_PLUGINS_DIR ?? "../../plugins", "executors"),
+    ),
+    await builtSource("workbench"),
     appShellSource(() => {}),
   ];
   for (const source of providers) runtime.add(source);
   return {
     runtime,
+    tools: () =>
+      new AgentToolsClient({
+        catalog: observer.services!.tools!,
+        execution: observer.services!.execution!,
+      }),
+    support: () =>
+      new AgentSupportClient({ prompts: observer.services!.prompts! }),
     providerIds: providers.map((source) => source.manifest.id),
   };
 }

@@ -11,8 +11,8 @@ import { localPath } from "../src/write-path";
 import { homedir } from "node:os";
 import { WriteQueue } from "../src/write-queue";
 import { activateForTest as activate } from "./command-fixture";
-import { ToolRegistry } from "@anypal/agent-host";
-import { ToolExecutor } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { ToolExecutor } from "@anypal/tool-runtime";
 
 async function fixture(
   run: (root: string, writer: WorkspaceWriter, context: any) => Promise<void>,

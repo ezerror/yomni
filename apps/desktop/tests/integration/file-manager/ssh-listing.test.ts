@@ -1,10 +1,10 @@
 import { it, expect } from "vitest";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import type { RemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { panel } from "./command-panel-fixture";
 it("uses SFTP listing metadata for file sizes without per-file stat requests", async () => {
   const operations: string[] = [];
   const stats: unknown[] = [];
-  const uninstall = installRemoteWorkspaceTransport({
+  const transport: RemoteWorkspaceTransport = {
     async file(operation, args) {
       operations.push(operation);
       if (operation === "realpath") return args[0];
@@ -41,21 +41,15 @@ it("uses SFTP listing metadata for file sizes without per-file stat requests", a
     async pty() {
       throw new Error("unused");
     },
-  });
-  try {
-    const p = await panel("ssh://test/project");
-    const view = await p.render();
-    const entries = (view.data as any).rootEntries;
-    expect(entries).toHaveLength(100);
-    expect(entries.find((entry: any) => entry.name === "a99.txt").size).toBe(
-      99,
-    );
-    expect(
-      operations.filter((operation) => operation === "readdir"),
-    ).toHaveLength(1);
-    expect(stats.some((path) => /a\d+\.txt$/.test(String(path)))).toBe(false);
-    expect(operations).not.toContain("statIdentity");
-  } finally {
-    uninstall();
-  }
+  };
+  const p = await panel("ssh://test/project", transport);
+  const view = await p.render();
+  const entries = (view.data as any).rootEntries;
+  expect(entries).toHaveLength(100);
+  expect(entries.find((entry: any) => entry.name === "a99.txt").size).toBe(99);
+  expect(
+    operations.filter((operation) => operation === "readdir"),
+  ).toHaveLength(1);
+  expect(stats.some((path) => /a\d+\.txt$/.test(String(path)))).toBe(false);
+  expect(operations).not.toContain("statIdentity");
 });

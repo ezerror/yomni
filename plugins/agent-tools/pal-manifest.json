@@ -1,0 +1,746 @@
+{
+  "title": "Agent tools",
+  "category": "system",
+  "permissions": [
+    "pal.agent-tools.read",
+    "pal.agent-tools.execute",
+    "pal.agent-tools.manage",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.tools.intercept",
+    "pal.runs.observe",
+    "pal.agent-support.read",
+    "pal.agent-tools.authorize",
+    "pal.conversation-workflow.read"
+  ],
+  "requiresHost": {
+    "pal.context.withCallPolicy": 1,
+    "pal.context.catalog": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.selectService": 1,
+    "pal.context.lifetime": 2
+  },
+  "provides": {
+    "pal.agent-tools.catalog": {
+      "contract": "pal.agent-tools.catalog",
+      "apiVersion": 1
+    },
+    "pal.agent-tools.management": {
+      "contract": "pal.agent-tools.management",
+      "apiVersion": 1
+    },
+    "pal.agent-tools.execution": {
+      "contract": "pal.agent-tools.execution",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.agent-tools.approvals": {
+      "contract": "pal.agent-tools.approvals",
+      "apiVersion": 1
+    },
+    "pal.agent-tools.authorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "consumes": {
+    "toolProviders": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolGuards": {
+      "contract": "pal.tools.guards",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolResults": {
+      "contract": "pal.tools.results",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "cleanupCatalog": {
+      "contract": "pal.agent-support.cleanup-catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowQuery": {
+      "contract": "pal.conversations.workflow.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "pal.agent-tools.read",
+          "title": "Read tools and approvals",
+          "description": "Read tools and approvals",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取工具和审批",
+              "description": "读取工具和审批"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.agent-tools.read"
+          }
+        },
+        {
+          "id": "pal.agent-tools.execute",
+          "title": "Execute Agent tools",
+          "description": "Execute Agent tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行Agent工具",
+              "description": "执行Agent工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.agent-tools.execute"
+          }
+        },
+        {
+          "id": "pal.agent-tools.manage",
+          "title": "Manage tools and approvals",
+          "description": "Manage tools and approvals",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "管理工具和审批",
+              "description": "管理工具和审批"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.agent-tools.manage"
+          }
+        },
+        {
+          "id": "pal.agent-tools.catalog.settings",
+          "title": "Read tool loading settings",
+          "description": "Read tool loading settings",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取工具加载设置",
+              "description": "读取工具加载设置"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.catalog",
+            "operation": "settings"
+          }
+        },
+        {
+          "id": "pal.agent-tools.catalog.approvals",
+          "title": "Read pending and remembered approvals",
+          "description": "Read pending and remembered approvals",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取待处理和已记住的审批",
+              "description": "读取待处理和已记住的审批"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.catalog",
+            "operation": "approvals"
+          }
+        },
+        {
+          "id": "pal.agent-tools.management.set-loading-mode",
+          "title": "Set tool loading mode",
+          "description": "Set tool loading mode",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "设置工具加载方式",
+              "description": "设置工具加载方式"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.management",
+            "operation": "setLoadingMode"
+          }
+        },
+        {
+          "id": "pal.agent-tools.management.set-owner-enabled",
+          "title": "Enable or disable a tool provider",
+          "description": "Enable or disable a tool provider",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "启用或停用工具提供方",
+              "description": "启用或停用工具提供方"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.management",
+            "operation": "setOwnerEnabled"
+          }
+        },
+        {
+          "id": "pal.agent-tools.management.set-approval-mode",
+          "title": "Set tool approval mode",
+          "description": "Set tool approval mode",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "设置工具审批方式",
+              "description": "设置工具审批方式"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.management",
+            "operation": "setApprovalMode"
+          }
+        },
+        {
+          "id": "pal.agent-tools.management.resolve-approval",
+          "title": "Resolve a pending tool approval",
+          "description": "Resolve a pending tool approval",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "处理待处理的工具审批",
+              "description": "处理待处理的工具审批"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.management",
+            "operation": "resolveApproval"
+          }
+        },
+        {
+          "id": "pal.agent-tools.management.revoke-approval",
+          "title": "Revoke a remembered tool approval",
+          "description": "Revoke a remembered tool approval",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "撤销记住的工具审批",
+              "description": "撤销记住的工具审批"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.management",
+            "operation": "revokeApproval"
+          }
+        },
+        {
+          "id": "pal.agent-tools.execution.open",
+          "title": "Open a scoped tool execution",
+          "description": "Open a scoped tool execution",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "打开限定范围的工具执行",
+              "description": "打开限定范围的工具执行"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.execution",
+            "operation": "open"
+          }
+        },
+        {
+          "id": "pal.agent-tools.execution.preview",
+          "title": "Preview incoming tool arguments",
+          "description": "Preview incoming tool arguments",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览正在传入的工具参数",
+              "description": "预览正在传入的工具参数"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.execution",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.agent-tools.execution.close",
+          "title": "Close a scoped tool execution",
+          "description": "Close a scoped tool execution",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "关闭限定范围的工具执行",
+              "description": "关闭限定范围的工具执行"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.execution",
+            "operation": "close"
+          }
+        },
+        {
+          "id": "pal.agent-tools.execution.execute",
+          "title": "Execute an approved tool call",
+          "description": "Execute an approved tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已审批的工具调用",
+              "description": "执行已审批的工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.execution",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.agent-tools.catalog.changed",
+          "title": "Observe tool catalog and approval changes",
+          "description": "Observe tool catalog and approval changes",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "观察工具目录和审批变化",
+              "description": "观察工具目录和审批变化"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.agent-tools.catalog",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "pal.agent-tools.approvals.request",
+          "title": "Request approval for an external action",
+          "description": "Request approval for an external action",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "请求外部操作审批",
+              "description": "请求外部操作审批"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.approvals",
+            "operation": "request"
+          }
+        },
+        {
+          "id": "pal.agent-tools.approvals.mode",
+          "title": "Read action approval mode",
+          "description": "Read action approval mode",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取操作审批方式",
+              "description": "读取操作审批方式"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.approvals",
+            "operation": "mode"
+          }
+        },
+        {
+          "id": "pal.agent-tools.management.set-tools-enabled",
+          "title": "Enable or disable a scoped tool group",
+          "description": "Apply one global, project or session switch to a group of tools without changing their loading mode",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "启用或停用指定范围的工具组",
+              "description": "为工具组一次应用全局、项目或会话开关，不改变其加载方式"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.management",
+            "operation": "setToolsEnabled"
+          }
+        },
+        {
+          "id": "pal.agent-tools.authorize",
+          "title": "Authorize scoped tool operations",
+          "description": "Issue one-use tool authorizations after role restrictions, policies and user approvals are checked",
+          "locales": {
+            "zh": {
+              "title": "授权指定范围的工具操作",
+              "description": "在检查角色限制、策略和用户审批后签发一次性工具授权"
+            }
+          },
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.agent-tools.authorize"
+          }
+        },
+        {
+          "id": "pal.agent-tools.authorizations.claim",
+          "title": "Verify a tool operation authorization",
+          "description": "Verify an opaque authorization for its actual target provider, operation and scope",
+          "locales": {
+            "zh": {
+              "title": "校验工具操作授权",
+              "description": "为真实目标提供方、操作和范围校验不透明授权"
+            }
+          },
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.authorizations",
+            "operation": "claim"
+          }
+        },
+        {
+          "id": "pal.agent-tools.catalog.presentation",
+          "title": "Read tool presentations",
+          "description": "Read active, prepared and completed tool call data for a conversation presentation.",
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "Agent工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取工具展示",
+              "description": "读取会话工具卡所需的执行中、预览与已完成调用数据。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.catalog",
+            "operation": "presentation"
+          }
+        },
+        {
+          "id": "pal.agent-tools.catalog.view",
+          "title": "Read an authoritative tool view",
+          "description": "Compose the current conversation record, live tool execution and pending approval for a tool presentation",
+          "locales": {
+            "zh": {
+              "title": "读取工具展示快照",
+              "description": "根据当前会话记录、实时工具运行与待处理审批组合工具展示快照"
+            }
+          },
+          "group": {
+            "id": "pal.tools",
+            "title": "Agent tools",
+            "locales": {
+              "zh": {
+                "title": "智能体工具"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-tools.catalog",
+            "operation": "view"
+          }
+        }
+      ],
+      "permissions": [
+        {
+          "id": "pal.agent-tools.read",
+          "title": "Read tools and approvals",
+          "description": "Read tools and approvals",
+          "scope": "global"
+        },
+        {
+          "id": "pal.agent-tools.execute",
+          "title": "Execute Agent tools",
+          "description": "Execute Agent tools",
+          "scope": "global"
+        },
+        {
+          "id": "pal.agent-tools.manage",
+          "title": "Manage tools and approvals",
+          "description": "Manage tools and approvals",
+          "scope": "global"
+        },
+        {
+          "id": "pal.agent-tools.authorize",
+          "title": "Authorize scoped tool operations",
+          "description": "Issue one-use tool authorizations after role restrictions, policies and user approvals are checked",
+          "scope": "global"
+        }
+      ],
+      "slots": [
+        {
+          "id": "pal.agent-tools.ui.tool.approval",
+          "version": 1,
+          "kind": {
+            "id": "pal.ui.tool.presentation",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.agent-tools.ui.tool.result",
+          "version": 1,
+          "kind": {
+            "id": "pal.ui.tool.presentation",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "id": "pal.conversation-workflow.read",
+          "reason": "Read recorded tool calls, results and workspace bindings for conversation tool views"
+        }
+      ]
+    }
+  },
+  "locales": {
+    "zh": {
+      "name": "Agent工具",
+      "description": "发现提供方、执行已审批工具并管理工具偏好"
+    }
+  },
+  "optionalPermissions": [
+    "pal.agent-support.read",
+    "pal.conversation-workflow.read"
+  ],
+  "contributions": ["permissions", "services", "slots"]
+}

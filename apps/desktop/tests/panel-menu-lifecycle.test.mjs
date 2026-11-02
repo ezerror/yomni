@@ -46,6 +46,7 @@ vi.mock("electron", async () => {
   }
   const handlers = new Map();
   return {
+    app: Object.assign(new EventEmitter(), { quit: vi.fn() }),
     BrowserWindow: Window,
     ipcMain: {
       handlers,
@@ -71,11 +72,14 @@ afterEach(() => {
 
 test("closing a destroyed parent cleans up its menu and resolves pending selection", async () => {
   vi.stubGlobal("__dirname", "/main");
-  registerPanelMenu();
+  registerPanelMenu({
+    preload: () => "/preload/application.cjs",
+    load: async () => {},
+  });
   const parent = new BrowserWindow();
   const contents = parent.webContents;
   const event = { sender: contents, senderFrame: contents.mainFrame };
-  await ipcMain.handlers.get("panel-menu:prepare")(event);
+  await ipcMain.handlers.get("panel-menu:prepare")(event, "menu");
   const popup = BrowserWindow.instances[1];
   const selection = ipcMain.handlers.get("panel-menu:show")(event, {
     x: 0,
@@ -92,16 +96,19 @@ test("closing a destroyed parent cleans up its menu and resolves pending selecti
 
 test("a crashed menu removes its parent close handler before being recreated", async () => {
   vi.stubGlobal("__dirname", "/main");
-  registerPanelMenu();
+  registerPanelMenu({
+    preload: () => "/preload/application.cjs",
+    load: async () => {},
+  });
   const parent = new BrowserWindow();
   const event = {
     sender: parent.webContents,
     senderFrame: parent.webContents.mainFrame,
   };
-  await ipcMain.handlers.get("panel-menu:prepare")(event);
+  await ipcMain.handlers.get("panel-menu:prepare")(event, "menu");
   BrowserWindow.instances[1].contents.emit("render-process-gone");
   expect(parent.listenerCount("closed")).toBe(0);
-  await ipcMain.handlers.get("panel-menu:prepare")(event);
+  await ipcMain.handlers.get("panel-menu:prepare")(event, "menu");
   expect(parent.listenerCount("closed")).toBe(1);
   expect(() => parent.destroy()).not.toThrow();
 });

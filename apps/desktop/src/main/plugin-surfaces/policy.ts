@@ -1,13 +1,4 @@
 import { z } from "zod";
-import {
-  PLUGIN_UI_MAX_EXPLICIT_CHARS,
-  PLUGIN_UI_MAX_TRANSPORT_CHARS,
-} from "@anypal/contracts";
-
-export function assertUiRequestTransport(input: unknown): void {
-  if ((JSON.stringify(input)?.length ?? 0) > PLUGIN_UI_MAX_TRANSPORT_CHARS)
-    throw new Error("UI request too large");
-}
 export const conversationViewStateSchema = z
   .object({
     actor: z
@@ -35,37 +26,29 @@ export const conversationViewStateSchema = z
       .strict()
       .optional(),
     sessionId: z.string().max(200),
-    messages: z
-      .array(
-        z
-          .object({
-            id: z.string().min(1).max(200),
-            role: z.enum(["user", "assistant", "tool"]),
-            text: z.string().max(100000),
-            model: z.string().min(1).max(400).optional(),
-            outcome: z.enum(["completed", "cancelled", "failed"]).optional(),
-            truncated: z.boolean().optional(),
-          })
-          .strict(),
-      )
-      .max(1000),
+    messages: z.array(
+      z
+        .object({
+          id: z.string().min(1).max(200),
+          role: z.enum(["user", "assistant", "tool"]),
+          text: z.string(),
+          model: z.string().min(1).max(400).optional(),
+          outcome: z.enum(["completed", "cancelled", "failed"]).optional(),
+          truncated: z.boolean().optional(),
+        })
+        .strict(),
+    ),
     live: z
       .object({
-        text: z.string().max(100000),
-        thinking: z.string().max(100000),
+        text: z.string(),
+        thinking: z.string(),
         runId: z.string().min(1).max(200),
       })
       .strict()
       .optional(),
     omittedMessages: z.number().int().nonnegative(),
   })
-  .strict()
-  .refine(
-    (state) =>
-      state.messages.reduce((sum, message) => sum + message.text.length, 0) <=
-      2000000,
-    "Transcript presentation exceeds budget",
-  );
+  .strict();
 export const stageStateSchema = z
   .object({
     phase: z.enum([
@@ -79,17 +62,15 @@ export const stageStateSchema = z
       "failed",
     ]),
     runId: z.string().max(200).nullable(),
-    tools: z
-      .array(
-        z
-          .object({
-            id: z.string().max(200),
-            name: z.string().max(200),
-            title: z.string().max(200),
-          })
-          .strict(),
-      )
-      .max(32),
+    tools: z.array(
+      z
+        .object({
+          id: z.string().max(200),
+          name: z.string().max(200),
+          title: z.string().max(200),
+        })
+        .strict(),
+    ),
     theme: z.enum(["light", "dark"]),
   })
   .strict();
@@ -152,7 +133,7 @@ export const resizeGuideSchema = z
 export const actionSchema = z
   .object({
     id: z.string().min(1).max(120),
-    value: z.string().max(PLUGIN_UI_MAX_EXPLICIT_CHARS).optional(),
+    value: z.string().optional(),
   })
   .strict();
 export const surfaceRequestSchema = z
@@ -180,7 +161,7 @@ export const settingsRequestSchema = z
   })
   .strict();
 export const surfaceCsp =
-    "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
+  "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; frame-src 'none'; object-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'";
 export function assetPath(url: string, origin: string): string {
   const parsed = new URL(url);
   if (

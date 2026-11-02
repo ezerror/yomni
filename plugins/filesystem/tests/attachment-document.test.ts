@@ -11,7 +11,10 @@ const resourcePath = fileURLToPath(new URL("../", import.meta.url));
 const attachmentId = "00000000-0000-0000-0000-000000000001";
 const signal = () => new AbortController().signal;
 const resource = (bytes: Buffer) => ({
-  execute: vi.fn(async () => ({ data: bytes.toString("base64") })),
+  read: vi.fn(async () => ({
+    bytes: Uint8Array.from(bytes),
+    mimeType: "application/octet-stream",
+  })),
 });
 
 it("reads a renamed spreadsheet from the authorized attachment resource, preserving multiple sheets", async () => {
@@ -46,11 +49,8 @@ it("reads a renamed spreadsheet from the authorized attachment resource, preserv
     signal(),
     resourcePath,
   );
-  expect(commands.execute).toHaveBeenCalledExactlyOnceWith(
-    "pal.host.resources.read",
-    {
-      path: `attachment:${attachmentId}`,
-    },
+  expect(commands.read).toHaveBeenCalledExactlyOnceWith(
+    `attachment:${attachmentId}`,
   );
   expect(result.format).toBe("xlsx");
   expect(result.text).toContain("[Sheet Revenue]\nName,Amount\nFirst,42");
@@ -132,12 +132,15 @@ it("does not fetch unsupported attachments or continue after resource access is 
       resourcePath,
     ),
   ).rejects.toThrow("format is not supported");
-  expect(commands.execute).not.toHaveBeenCalled();
+  expect(commands.read).not.toHaveBeenCalled();
   const abort = new AbortController();
   const cancelled = {
-    execute: vi.fn(async () => {
+    read: vi.fn(async () => {
       abort.abort();
-      return { data: Buffer.from("unused").toString("base64") };
+      return {
+        bytes: Uint8Array.from(Buffer.from("unused")),
+        mimeType: "application/octet-stream",
+      };
     }),
   };
   await expect(
@@ -201,7 +204,7 @@ it("caches only successful extraction and still reauthorizes each resource read"
     text: "Original",
     warnings: [],
   });
-  expect(commands.execute).toHaveBeenCalledTimes(2);
+  expect(commands.read).toHaveBeenCalledTimes(2);
   expect(parse).toHaveBeenCalledTimes(1);
   const failed = vi
     .fn()

@@ -37,14 +37,16 @@ export function registerFileChatCommand(
           );
           execution.context.signal.throwIfAborted();
           const window = BrowserWindow.getFocusedWindow();
-          if (!window || !execution.context.projectId)
-            throw new Error("Active chat window unavailable");
+          if (!window) throw new Error("Active chat window unavailable");
           if (!importFile)
             throw new Error("Chat attachment service unavailable");
           const attachment = await importFile(path);
           execution.context.signal.throwIfAborted();
           window.webContents.send("composer:add-file-attachment", {
-            projectId: execution.context.projectId,
+            ...(execution.context.projectId &&
+            execution.context.projectId !== "independent"
+              ? { projectId: execution.context.projectId }
+              : {}),
             sessionId: execution.context.sessionId,
             sourcePath: path,
             attachment,

@@ -46,12 +46,14 @@ export function NotebookPreview({ content }: { content: string }) {
         !data.cells.every(isRecord)
       )
         return undefined;
-      return data.cells.map((cell): Cell => ({
-        ...cell,
-        outputs: Array.isArray(cell.outputs)
-          ? cell.outputs.filter(isRecord)
-          : [],
-      }));
+      return data.cells.map(
+        (cell): Cell => ({
+          ...cell,
+          outputs: Array.isArray(cell.outputs)
+            ? cell.outputs.filter(isRecord)
+            : [],
+        }),
+      );
     } catch {
       return undefined;
     }
@@ -60,11 +62,8 @@ export function NotebookPreview({ content }: { content: string }) {
     return <p role="alert">无法解析 Notebook，请切换到编辑查看 JSON。</p>;
   return (
     <article className="markdown file-notebook">
-      <p>
-        Notebook 静态预览，不执行代码。
-        {notebook.length > 500 ? "仅显示前 500 个单元格。" : ""}
-      </p>
-      {notebook.slice(0, 500).map((cell, index) => (
+      <p>Notebook 静态预览，不执行代码。</p>
+      {notebook.map((cell, index) => (
         <section key={index}>
           {cell.cell_type === "markdown" ? (
             <MarkdownView>{text(cell.source)}</MarkdownView>
@@ -73,7 +72,7 @@ export function NotebookPreview({ content }: { content: string }) {
               <code>{text(cell.source)}</code>
             </pre>
           )}
-          {cell.outputs?.slice(0, 30).map((output, item) => (
+          {cell.outputs?.map((output, item) => (
             <div key={item}>
               {(output.text || output.data?.["text/plain"]) && (
                 <pre>{text(output.text ?? output.data?.["text/plain"])}</pre>

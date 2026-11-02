@@ -5,7 +5,7 @@ import type {
 import type { AssistantConversationIdentity } from "../shared/types";
 
 export interface ConversationLocation {
-  readonly projectId: string;
+  readonly projectId?: string | undefined;
   readonly sessionId?: string | undefined;
 }
 
@@ -131,9 +131,9 @@ export function assistantNavigationPending(
   const target = snapshot.navigation;
   return Boolean(
     target &&
-    (!target.contextKey ||
-      target.contextKey !== snapshot.context?.key ||
-      conversationLocationKey(target) !== conversationLocationKey(snapshot)),
+      (!target.contextKey ||
+        target.contextKey !== snapshot.context?.key ||
+        conversationLocationKey(target) !== conversationLocationKey(snapshot)),
   );
 }
 
@@ -147,16 +147,16 @@ export function assistantConversationReady(
 ): boolean {
   return Boolean(
     snapshot.sessionId &&
-    !assistantNavigationPending(snapshot) &&
-    ownership &&
-    executor &&
-    ownership.identity &&
-    ownership.identity.kind === "chat" &&
-    conversationLocationKey(snapshot) ===
-      conversationLocationKey(ownership.location) &&
-    ownership.identity.id === executor.id &&
-    snapshot.context?.key === executor.id &&
-    snapshot.context?.executor?.source === executor.source &&
-    snapshot.context?.executor?.id === executor.id,
+      !assistantNavigationPending(snapshot) &&
+      ownership &&
+      executor &&
+      ownership.identity &&
+      ownership.identity.kind === "chat" &&
+      conversationLocationKey(snapshot) ===
+        conversationLocationKey(ownership.location) &&
+      ownership.identity.id === executor.id &&
+      snapshot.context?.key === executor.id &&
+      snapshot.context?.executor?.source === executor.source &&
+      snapshot.context?.executor?.id === executor.id,
   );
 }

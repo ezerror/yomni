@@ -1,18 +1,9 @@
 import { cancellable } from "@anypal/plugin-host";
 import type { ToolSlotReply } from "../../shared/tool-slot-transport";
 import { randomUUID } from "node:crypto";
-import type {
-  PluginSlotRequest,
-  PluginUiRequest,
-  SessionId,
-} from "@anypal/contracts";
-import type { ToolExecutor } from "@anypal/agent-host";
+import type { PluginSlotRequest } from "@anypal/contracts";
+import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
 import type { PluginService } from "../plugins/plugin-service";
-import type { ProjectAccess as ProjectService } from "../projects/project-client";
-import type { ConversationService } from "../services/conversation-service";
-import { conversationScope, conversationWorkspace } from "../services/conversation-workspace";
-import type { ApprovalService } from "../tools/approval-service";
-import { toolUiState } from "../ipc/tool-ui-state";
 
 class ToolSlotCancelledError extends Error {
   constructor() {
@@ -26,14 +17,14 @@ export interface ToolSlotBinding {
   phase: "approval" | "result";
   callId: string;
 }
-/** Authoritative tool records supply context; consumers cannot submit preview/result data. */
+/** Window tokens and transport retain only the view supplied by the ordinary owner. */
 export class ToolSlotService {
   private readonly bindings = new Map<
     string,
     {
       sender: number;
       binding: ToolSlotBinding;
-      projectId: string;
+      projectId: string | undefined;
       workspacePath: string | undefined;
       controller: AbortController;
     }
@@ -41,17 +32,9 @@ export class ToolSlotService {
   private readonly epochs = new Map<number, number>();
   constructor(
     private plugins: PluginService,
-    private projects: ProjectService,
-    private conversations: ConversationService,
-    private approvals: ApprovalService,
-    private executor: ToolExecutor,
+    private executor: Pick<AgentToolsClient, "view">,
   ) {}
   async open(sender: number, binding: ToolSlotBinding) {
-    if (
-      [...this.bindings.values()].filter((b) => b.sender === sender).length >=
-      512
-    )
-      throw new Error("Too many tool presentations");
     const epoch = this.epochs.get(sender) ?? 0;
     const controller = new AbortController();
     const { context } = await this.hydrate(binding, controller.signal);
@@ -106,13 +89,13 @@ export class ToolSlotService {
       this.bindings.delete(token);
       return null;
     }
-    const { request, context, pendingApproval, previewOnly } = await this.hydrate(
+    const { request, context, readOnly, invokeError } = await this.hydrate(
       entry.binding,
       entry.controller.signal,
     );
     entry.controller.signal.throwIfAborted();
-    if (previewOnly && input.operation === "invoke")
-      throw new Error("Tool preview is read only");
+    if (invokeError && input.operation === "invoke")
+      throw new Error(invokeError);
     if (
       context.projectId !== entry.projectId ||
       context.workspacePath !== entry.workspacePath
@@ -121,7 +104,7 @@ export class ToolSlotService {
       this.bindings.delete(token);
       throw new Error("Tool presentation scope changed");
     }
-    const slot = `pal.app-tools.ui.tool.${entry.binding.phase}`;
+    const slot = request.id;
     const slotContext = {
       tool: {
         name: request.tool!.name,
@@ -142,20 +125,13 @@ export class ToolSlotService {
     } else if (input.operation === "update") {
       input = { ...input, context: slotContext };
     }
-    if (
-      input.operation === "invoke" &&
-      entry.binding.phase === "result" &&
-      request.tool?.result &&
-      toolUiState(request.tool.result, request.locale)
-    )
-      throw new Error("Tool action unavailable after failure");
     const result = await cancellable(
       this.plugins.toolSlotCall(
         `tool:${token}`,
         input,
         context,
         request,
-        entry.binding.phase === "approval" || pendingApproval || previewOnly,
+        readOnly,
       ),
       entry.controller.signal,
     );
@@ -164,88 +140,11 @@ export class ToolSlotService {
   }
   private async hydrate(binding: ToolSlotBinding, signal: AbortSignal) {
     signal.throwIfAborted();
-    const conversation = await this.conversations.get(
-      binding.sessionId as SessionId,
-    );
-    if (!conversation || conversation.deletedAt)
-      throw new Error("Conversation unavailable");
-    const scopeId = conversationScope(this.projects, conversation.projectId);
-    if (scopeId !== conversation.projectId)
-      throw new Error("Tool presentation scope changed");
-    let call, result: string | undefined;
-    let pendingApproval = false;
-    let previewOnly = false;
-    if (binding.phase === "approval") {
-      const pending = this.approvals
-        .list()
-        .find(
-          (item) =>
-            item.id === binding.callId && item.sessionId === conversation.id,
-        );
-      if (!pending) throw new Error("Approval no longer pending");
-      call = pending.call;
-      if (call.approvalPreview !== undefined)
-        result = JSON.stringify(call.approvalPreview);
-    } else {
-      const active = this.executor.activeCall(conversation.id, binding.callId);
-      const completed = this.executor.completedCall(
-        conversation.id,
-        binding.callId,
-      );
-      const pending = this.approvals
-        .list()
-        .find(
-          (item) =>
-            item.sessionId === conversation.id &&
-            item.call.id === binding.callId,
-        );
-      pendingApproval = !!pending;
-      const recorded = conversation.messages
-        .flatMap((message) => message.toolCalls ?? [])
-        .find((item) => item.id === binding.callId);
-      const preview = this.executor.previewCall(conversation.id, binding.callId);
-      previewOnly = !active && !completed && !pending && !recorded && !!preview;
-      call =
-        active ??
-        completed?.call ??
-        pending?.call ??
-        recorded ??
-        preview;
-      if (!call) throw new Error("Tool call unavailable");
-      if (!active)
-        result =
-          conversation.messages.find(
-            (message) =>
-              message.role === "tool" && message.toolCallId === binding.callId,
-          )?.content ?? completed?.content;
-    }
-    const workspacePath = (await conversationWorkspace(
-      this.projects, this.conversations, scopeId, conversation.id,
-    )).path;
+    const view = await this.executor.view(binding, {
+      sessionId: binding.sessionId,
+      signal,
+    });
     signal.throwIfAborted();
-    const request: PluginUiRequest = {
-      id: `pal.app-tools.ui.tool.${binding.phase}`,
-      sessionId: conversation.id,
-      locale: binding.locale,
-      toolCallId: call.id,
-      ...(binding.phase === "approval" ? { approvalId: binding.callId } : {}),
-      tool: {
-        name: call.name,
-        input: call.input,
-        ...(result !== undefined ? { result } : {}),
-      },
-    };
-    return {
-      request,
-      pendingApproval,
-      previewOnly,
-      context: {
-        sessionId: conversation.id,
-        projectId: scopeId,
-        ...(workspacePath ? { workspacePath } : {}),
-        runId: "tool-presentation",
-        signal,
-      },
-    };
+    return { ...view, context: { ...view.context, signal } };
   }
 }

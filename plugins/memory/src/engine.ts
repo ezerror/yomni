@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { getEmbedCommand } from "@vectorize-io/hindsight-all";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
@@ -9,7 +8,7 @@ import {
   sdk,
 } from "@vectorize-io/hindsight-client";
 import type { MemoryConfig, MemoryRow, Source } from "./types.ts";
-import type { PluginBackgroundModelLease } from "@anypal/contracts";
+import type { ModelWorkerTransportLease as PluginBackgroundModelLease } from "@anypal/contracts/background-models";
 
 export const bankId = (project: string) =>
   `pal-${createHash("sha256").update(project).digest("hex").slice(0, 32)}`;
@@ -187,6 +186,7 @@ export class HindsightEngine implements MemoryEngine {
 
 export class EngineRuntime {
   private modelLease: PluginBackgroundModelLease | undefined;
+  private detachLease: (() => void) | undefined;
   engine: HindsightEngine | undefined;
   status = "未配置";
   private controller: AbortController | undefined;
@@ -196,20 +196,39 @@ export class EngineRuntime {
     private readonly storageIdentity: string,
     private readonly changed: () => void,
   ) {}
-  start(config: MemoryConfig, key?: string, lease?: PluginBackgroundModelLease) {
+  start(
+    config: MemoryConfig,
+    key?: string,
+    lease?: PluginBackgroundModelLease,
+  ) {
     if (this.starting) return this.starting;
     this.starting = this.launch(config, key, lease).finally(() => {
       this.starting = undefined;
     });
     return this.starting;
   }
-  private async launch(config: MemoryConfig, key?: string, lease?: PluginBackgroundModelLease) {
+  private async launch(
+    config: MemoryConfig,
+    key?: string,
+    lease?: PluginBackgroundModelLease,
+  ) {
     this.controller = new AbortController();
     const signal = this.controller.signal;
     this.status = "正在连接";
     this.changed();
     try {
       this.modelLease = lease;
+      if (lease) {
+        const revoke = () => {
+          this.controller?.abort();
+          void this.stop();
+        };
+        this.detachLease = () =>
+          lease.signal.removeEventListener("abort", revoke);
+        lease.signal.addEventListener("abort", revoke, { once: true });
+        if (lease.signal.aborted) revoke();
+        signal.throwIfAborted();
+      }
       if (config.mode === "local") {
         this.local = true;
         const env: NodeJS.ProcessEnv = {
@@ -276,6 +295,8 @@ export class EngineRuntime {
   }
   async stop() {
     this.controller?.abort();
+    this.detachLease?.();
+    this.detachLease = undefined;
     await this.starting;
     this.engine = undefined;
     if (this.local) {
@@ -294,6 +315,7 @@ export class EngineRuntime {
     env: NodeJS.ProcessEnv,
     signal: AbortSignal,
   ) {
+    const { getEmbedCommand } = await import("@vectorize-io/hindsight-all");
     const [command, ...base] = getEmbedCommand({ embedVersion: "1.1.0" });
     await promisify(execFile)(command!, [...base, ...args], {
       env,

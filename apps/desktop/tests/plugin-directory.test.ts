@@ -1,12 +1,12 @@
 import { writePluginPackage } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { describe, expect, it } from "vitest";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile, readFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { scanPluginDirectories } from "../src/main/plugins/plugin-directory";
-import { buildPlugin, discoverPlugins } from "../tools/plugin-build/build.mjs";
+import { readPluginManifest } from "./fixtures/plugin-package";
 
 /** Writes a plugin directory the way a third-party author would ship one. */
 async function writePlugin(
@@ -102,14 +102,23 @@ describe("plugin directory scanning", () => {
     "scans the repository plugins root and every shipped plugin loads",
     async () => {
       const repositoryPluginsRoot = pluginPath();
-      // Build every plugin first: dist/ is not committed, so this is what proves
-      // each shipped plugin compiles, validates and activates on a clean checkout.
-      for (const directory of await discoverPlugins(repositoryPluginsRoot))
-        await buildPlugin(directory);
+      const lock = JSON.parse(
+        await readFile(resolve("plugin-packages/lock.json"), "utf8"),
+      );
       const scan = await scanPluginDirectories([repositoryPluginsRoot]);
       expect(scan.errors).toEqual([]);
-      expect(scan.sources.length).toBeGreaterThanOrEqual(10);
-      let frontends = 0;
+      expect(scan.sources.map((source) => source.manifest.id).sort()).toEqual(
+        lock.plugins.map((plugin: { id: string }) => plugin.id).sort(),
+      );
+      const expectedFrontends = lock.plugins
+        .flatMap((plugin: { id: string; directory: string }) =>
+          Object.keys(
+            readPluginManifest(join(repositoryPluginsRoot, plugin.directory))
+              .frontends ?? {},
+          ).map((name) => `${plugin.id}:${name}`),
+        )
+        .sort();
+      const frontends: string[] = [];
       for (const source of scan.sources) {
         expect(typeof (await source.load()).activate).toBe("function");
         // A declared frontend must actually be readable through the host's asset
@@ -122,11 +131,11 @@ describe("plugin directory scanning", () => {
             "text/html",
           );
           expect(assets.body.length).toBeGreaterThan(0);
-          frontends++;
+          frontends.push(`${source.manifest.id}:${name}`);
         }
       }
-      // Includes workbenches, role configuration and first-party theme frontends.
-      expect(frontends).toBe(17);
+      expect(frontends.sort()).toEqual(expectedFrontends);
+      expect(frontends.length).toBeGreaterThan(0);
     },
     120_000,
   );

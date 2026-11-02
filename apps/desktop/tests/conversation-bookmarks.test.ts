@@ -1,26 +1,19 @@
+const NOW = "2026-11-01T00:00:00.000Z";
 import { expect, it } from "vitest";
-import type { Conversation, SessionId } from "@anypal/contracts";
-import { ConversationService } from "../src/main/services/conversation-service";
+import { conversationOwner } from "./fixtures/conversation-owner";
 
 it("persists idempotent bookmarks without changing model history and serializes edits", async () => {
-  const records = new Map<SessionId, Conversation>();
-  const repository = {
-    list: async () => [...records.values()],
-    get: async (id: SessionId) => records.get(id) ?? null,
-    save: async (value: Conversation) => {
-      records.set(value.id, structuredClone(value));
-    },
-  };
-  const service = new ConversationService(repository);
+  const owner = await conversationOwner();
+  const service = owner.conversations;
   const { id } = await service.create("p");
   await service.appendMessage(
     id,
-    { id: "a", role: "user", content: "question", createdAt: "now" },
+    { id: "a", role: "user", content: "question", createdAt: NOW },
     "p",
   );
   await service.appendMessage(
     id,
-    { id: "b", role: "assistant", content: "answer", createdAt: "now" },
+    { id: "b", role: "assistant", content: "answer", createdAt: NOW },
     "p",
   );
   const messages = (await service.get(id))!.messages;
@@ -29,7 +22,7 @@ it("persists idempotent bookmarks without changing model history and serializes 
     service.setBookmark(id, "p", "b", true),
     service.setBookmark(id, "p", "a", true),
   ]);
-  const restarted = new ConversationService(repository);
+  const restarted = (await owner.reopen()).conversations;
   expect((await restarted.get(id))!.bookmarkedMessageIds).toEqual(["a", "b"]);
   expect((await restarted.get(id))!.messages).toEqual(messages);
   await restarted.setBookmark(id, "p", "a", false);

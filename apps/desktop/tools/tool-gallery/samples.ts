@@ -251,9 +251,13 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
   },
   ask_user_question: {
     input: {
-      question: "这次希望先优化哪个方向？",
-      options: ["工具卡片", "对话排版", "侧栏导航"],
-      multiple: false,
+      questions: [
+        {
+          title: "这次希望先优化哪个方向？",
+          options: ["工具卡片", "对话排版", "侧栏导航"],
+          multiSelect: false,
+        },
+      ],
     },
     output: {
       question: "这次希望先优化哪个方向？",

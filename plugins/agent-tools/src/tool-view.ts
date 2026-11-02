@@ -1,0 +1,145 @@
+import type {
+  PluginContext,
+  ServiceCallContext,
+  SessionId,
+  ToolCall,
+} from "@anypal/contracts";
+import type {
+  AgentToolView,
+  AgentToolViewInput,
+  AgentToolsApprovalSnapshot,
+  AgentToolsPresentation,
+} from "@anypal/contracts/agent-tools";
+import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+
+/** Composes the current data owner with this owner's live tool and approval records. */
+export async function toolView(
+  host: PluginContext,
+  input: AgentToolViewInput,
+  context: ServiceCallContext,
+  live: (projectId?: string) => AgentToolsPresentation,
+  approvals: () => AgentToolsApprovalSnapshot,
+): Promise<AgentToolView> {
+  if (
+    !input ||
+    typeof input.sessionId !== "string" ||
+    typeof input.callId !== "string" ||
+    !["approval", "result"].includes(input.phase) ||
+    typeof input.locale !== "string"
+  )
+    throw new Error("Choose a conversation tool presentation");
+  if (context.sessionId !== input.sessionId)
+    throw new Error("Tool presentation scope mismatch");
+  const scope = {
+    sessionId: input.sessionId,
+    ...(context.projectId ? { projectId: context.projectId } : {}),
+    signal: context.signal,
+  };
+  let query = host.services?.workflowQuery;
+  if (!query) {
+    const providers = host.catalog!.list().flatMap((row) =>
+      row.enabled && (row.available || row.demandable)
+        ? Object.entries(row.manifest.provides ?? {})
+            .filter(
+              ([, offer]) =>
+                offer.contract === "pal.conversations.workflow.query" &&
+                offer.apiVersion === 1 &&
+                (offer.transport ?? "clone") === "clone",
+            )
+            .map(([service]) => ({ provider: row.manifest.id, service }))
+        : [],
+    );
+    if (providers.length === 1)
+      query = await host.selectService!("workflowQuery", providers[0]!, scope);
+  }
+  if (!query)
+    throw new Error(
+      "Enable conversation records before opening this tool presentation",
+    );
+  const conversation = await conversationWorkflowClient({ query })
+    .withScope(scope)
+    .get(input.sessionId as SessionId);
+  if (!conversation || conversation.deletedAt)
+    throw new Error("Conversation unavailable");
+  if (context.projectId && context.projectId !== conversation.projectId)
+    throw new Error("Tool presentation scope changed");
+  const pending = approvals().pending.find(
+    (item) =>
+      item.sessionId === conversation.id &&
+      (input.phase === "approval"
+        ? item.id === input.callId
+        : item.call.id === input.callId),
+  );
+  let call: ToolCall | undefined, result: string | undefined;
+  let pendingApproval = false,
+    previewOnly = false;
+  if (input.phase === "approval") {
+    if (!pending) throw new Error("Approval no longer pending");
+    call = pending.call;
+    if (call.approvalPreview !== undefined)
+      result = JSON.stringify(call.approvalPreview);
+  } else {
+    const presentation = live(conversation.projectId);
+    const recorded = conversation.messages
+      .flatMap((message) => message.toolCalls ?? [])
+      .find((item) => item.id === input.callId);
+    pendingApproval = !!pending;
+    previewOnly =
+      !presentation.active &&
+      !presentation.completed &&
+      !pending &&
+      !recorded &&
+      !!presentation.preview;
+    call =
+      presentation.active ??
+      presentation.completed?.call ??
+      pending?.call ??
+      recorded ??
+      presentation.preview;
+    if (!call) throw new Error("Tool call unavailable");
+    if (!presentation.active)
+      result =
+        conversation.messages.find(
+          (message) =>
+            message.role === "tool" && message.toolCallId === input.callId,
+        )?.content ?? presentation.completed?.content;
+  }
+  const failed = (() => {
+    if (!result) return false;
+    try {
+      const value = JSON.parse(result);
+      return !!value && typeof value === "object" && "error" in value;
+    } catch {
+      return false;
+    }
+  })();
+  context.signal.throwIfAborted();
+  return {
+    request: {
+      id: `pal.agent-tools.ui.tool.${input.phase}`,
+      sessionId: conversation.id,
+      locale: input.locale,
+      toolCallId: call.id,
+      ...(input.phase === "approval" ? { approvalId: input.callId } : {}),
+      tool: {
+        name: call.name,
+        input: call.input,
+        ...(result !== undefined ? { result } : {}),
+      },
+    },
+    context: {
+      sessionId: conversation.id,
+      ...(conversation.projectId ? { projectId: conversation.projectId } : {}),
+      ...(conversation.workspaceBinding?.path
+        ? { workspacePath: conversation.workspaceBinding.path }
+        : {}),
+      runId: pending?.runId ?? conversation.run?.runId ?? "",
+    },
+    readOnly: input.phase === "approval" || pendingApproval || previewOnly,
+    ...(previewOnly
+      ? { invokeError: "Tool preview is read only" }
+      : input.phase === "result" && failed
+        ? { invokeError: "Tool action unavailable after failure" }
+        : {}),
+  };
+}

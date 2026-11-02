@@ -2,7 +2,43 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
-import { HindsightEngine, bankId } from "../src/engine.ts";
+import { HindsightEngine, EngineRuntime, bankId } from "../src/engine.ts";
+
+test("revoking a public model worker lease stops its engine and releases the endpoint", async (t) => {
+  const server = createServer((_req, res) => {
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ version: "1.1.0", features: {} }));
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const controller = new AbortController();
+  let released = 0;
+  const engine = new EngineRuntime("lease-test", () => {});
+  t.after(async () => {
+    await engine.stop();
+    server.closeAllConnections();
+    server.close();
+  });
+  await engine.start(
+    { mode: "remote", url: `http://127.0.0.1:${server.address().port}` },
+    undefined,
+    {
+      baseUrl: "http://127.0.0.1:1/v1",
+      apiKey: "loopback-token",
+      model: "fixture",
+      signal: controller.signal,
+      release: async () => {
+        released++;
+        controller.abort();
+      },
+    },
+  );
+  assert.ok(engine.engine);
+  controller.abort(new Error("Provider stopped"));
+  for (let i = 0; i < 30 && engine.engine; i++)
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  assert.equal(engine.engine, undefined);
+  assert.equal(released, 1);
+});
 
 test("official SDK sends scoped retain, operation, recall, source and delete requests", async (t) => {
   const requests = [];

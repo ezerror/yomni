@@ -1,5 +1,32 @@
 import type * as fs from "node:fs/promises";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { isRemotePath, remotePath } from "./workspace-path";
+
+const optionalOperations = new AsyncLocalStorage<boolean>();
+export function withOptionalRemoteOperations<T>(operation: () => T): T {
+  return optionalOperations.run(true, operation);
+}
+export function optionalRemoteOperations(): boolean {
+  return optionalOperations.getStore() === true;
+}
+export function assertOptionalRemoteConnection(connected: boolean): void {
+  if (optionalRemoteOperations() && !connected)
+    throw Object.assign(
+      new Error(
+        "SSH_WORKSPACE_OFFLINE: optional workspace material is unavailable",
+      ),
+      { code: "SSH_WORKSPACE_OFFLINE" },
+    );
+}
+export function isWorkspaceDisconnected(path?: string): boolean {
+  if (!isRemotePath(path)) return false;
+  try {
+    return remoteTransport().connected?.(remotePath(path).profileId) === false;
+  } catch {
+    return true;
+  }
+}
 
 export interface WorkspacePty {
   readonly pid: number;
@@ -14,6 +41,7 @@ export interface WorkspacePty {
   };
 }
 export interface RemoteWorkspaceTransport {
+  directory?(root: string, input?: string): Promise<string>;
   connected?(profileId: string): boolean;
   file(operation: string, args: unknown[]): Promise<unknown>;
   spawn(
@@ -23,30 +51,30 @@ export interface RemoteWorkspaceTransport {
   ): ChildProcess;
   pty(cwd: string, cols: number, rows: number): Promise<WorkspacePty>;
 }
-// Plugins bundle their SDK. A versioned symbol shares only this explicitly installed
-// backend port across those copies; it never patches Node's local filesystem APIs.
-const key = Symbol.for("pal.workspace-transport.v1");
-type Registry = typeof globalThis & {
-  [key]?: RemoteWorkspaceTransport;
-};
+// Explicit plugin setup binds only this plugin's bundled SDK instance.
+let moduleTransport: RemoteWorkspaceTransport | undefined;
+export function bindWorkspaceTransport(
+  transport: RemoteWorkspaceTransport,
+): () => void {
+  if (moduleTransport)
+    throw new Error(
+      "Workspace services are already connected for this plugin activation",
+    );
+  moduleTransport = transport;
+  return () => {
+    if (moduleTransport === transport) moduleTransport = undefined;
+  };
+}
+/** Explicit local port for standalone algorithm tests; product plugins use workspaceServices. */
 export function installRemoteWorkspaceTransport(
   transport: RemoteWorkspaceTransport,
 ): () => void {
-  const registry = globalThis as Registry;
-  if (registry[key])
-    throw new Error("Remote workspace transport already installed");
-  registry[key] = transport;
-  return () => {
-    if (registry[key] === transport) delete registry[key];
-  };
+  return bindWorkspaceTransport(transport);
 }
 export function remoteTransport(): RemoteWorkspaceTransport {
-  const registry = globalThis as Registry;
-  const transport = registry[key];
-  if (!transport)
-    throw new Error(
-      "SSH workspace unavailable; update the host and plugin SDK",
-    );
-  return transport;
+  if (moduleTransport) return moduleTransport;
+  throw new Error(
+    "Enable an SSH workspace provider and connect this plugin's declared workspace services",
+  );
 }
 export type WorkspaceFileSystem = typeof fs;

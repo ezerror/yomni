@@ -65,7 +65,6 @@ export type { SshProfileInput, SshProfile, SshApi } from "./ssh";
 export * from "./host-capabilities";
 
 export type {
-  PluginDesktopActivity,
   PluginDesktopWindowOptions,
   PluginDesktopWindow,
   PluginDesktopWindowsApi,
@@ -87,8 +86,6 @@ export * from "./panel-workspace";
 
 export * from "./connection-tasks";
 
-export * from "./resource-commands";
-export * from "./artifact-directories";
 export * from "./connection-task-commands";
 export * from "./connectors";
 
@@ -102,3 +99,17 @@ export type {
 export * from "./storage";
 export * from "./model-inference";
 export * from "./frontend-services";
+export * from "./attachments";
+
+export * from "./background-models";
+export * from "./local-embeddings";
+export * from "./model-background-transport";
+export * from "./tool-provider";
+export * from "./agent-tools";
+export * from "./preference-scope";
+
+export * from "./plugin-ui-host";
+
+export * from "./browser-annotations";
+
+export * from "./composer-attachments";

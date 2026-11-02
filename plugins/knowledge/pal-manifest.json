@@ -1,13 +1,16 @@
 {
   "title": "Knowledge",
-
   "author": "PAL",
   "category": "productivity",
   "icon": "book",
   "requiresHost": {
-    "pal.context.models.embeddings": 1,
     "pal.extension.conversation.before-composer": 1,
-    "pal.ui.workbench.hostRenderer": 1
+    "pal.ui.workbench.hostRenderer": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1
   },
   "extensions": ["pal.ui.workbench", "pal.conversation.before-composer"],
   "locales": {
@@ -60,6 +63,251 @@
           "slot": "pal.ui.workbench",
           "description": "编写、管理和检索项目知识文档"
         }
+      ],
+      "access": [
+        {
+          "id": "pal.knowledge.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.knowledge.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.knowledge.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.knowledge.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.knowledge.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.knowledge.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.knowledge.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.knowledge.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.knowledge.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        }
       ]
     },
     "consumes": {
@@ -73,7 +321,7 @@
         {
           "id": "pal.knowledge.result",
           "target": {
-            "slot": "pal.app-tools.ui.tool.result",
+            "slot": "pal.agent-tools.ui.tool.result",
             "version": 1
           },
           "content": {
@@ -92,8 +340,10 @@
   "permissions": [
     "pal.storage.read",
     "pal.storage.write",
-    "pal.models.background",
-    "pal.process.spawn"
+    "pal.process.spawn",
+    "pal.models.read",
+    "pal.models.generate",
+    "pal.agent-support.read"
   ],
   "hostRenderers": {
     "knowledge-presentation": {
@@ -115,5 +365,42 @@
         "anyToolAvailable": ["knowledge_search"]
       }
     }
-  ]
+  ],
+  "consumes": {
+    "backgroundCatalog": {
+      "contract": "pal.background-models.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "backgroundInference": {
+      "contract": "pal.background-models.inference",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "pal.knowledge.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.knowledge.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["pal.agent-support.read"],
+  "contributions": ["services"]
 }

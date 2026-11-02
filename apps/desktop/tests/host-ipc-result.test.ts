@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HostError } from "../src/main/infrastructure/host-error";
 import { hostIpcResult } from "../src/main/ipc/host-ipc-result";
 import { RemoteHostError, unwrapHostResult } from "@anypal/contracts";
+import { ServiceError } from "@anypal/plugin-host";
 
 describe("host IPC result", () => {
   it("preserves successful values across the run boundary", async () => {
@@ -39,6 +40,24 @@ describe("host IPC result", () => {
         message: "模型不支持视觉",
       });
     }
+  });
+
+  it("preserves normal service cancellation without rejecting Electron invoke", async () => {
+    const result = await hostIpcResult(() => {
+      throw new ServiceError("CANCELLED", "Frontend service channel closed");
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: "CANCELLED",
+        source: "plugin-service",
+        message: "Frontend service channel closed",
+        retryable: false,
+      },
+    });
+    expect(() => unwrapHostResult(result)).toThrow(
+      expect.objectContaining({ code: "CANCELLED" }),
+    );
   });
 
   it("does not disguise unknown failures as expected host errors", async () => {

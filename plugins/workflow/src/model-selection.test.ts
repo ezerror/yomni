@@ -1,3 +1,4 @@
+import { schedulingFixture } from "../tests/scheduling-fixture";
 import { expect, it, vi } from "vitest";
 import type {
   ModelSelection,
@@ -199,7 +200,12 @@ it.each(["none", "default", "max"] as const)(
       },
     } as unknown as WorkflowStore;
     expect(
-      (await new WorkflowRunner(host, store).run("flow", host.signal)).success,
+      (
+        await new WorkflowRunner(host, store, schedulingFixture(host)).run(
+          "flow",
+          host.signal,
+        )
+      ).success,
     ).toBe(true);
     expect(record.nodes.work?.target?.selection).toMatchObject({
       model: `only-${effort}`,

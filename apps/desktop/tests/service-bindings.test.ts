@@ -7,7 +7,7 @@ import {
 } from "@anypal/plugin-host";
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import type { PluginSource } from "@anypal/plugin-host";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import type { ServiceHandle, PluginManifest } from "@anypal/contracts";
 
 const contract = "example.text-transform";

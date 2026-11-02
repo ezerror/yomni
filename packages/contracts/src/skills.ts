@@ -1,0 +1,155 @@
+import type {
+  PreferenceScope,
+  PreferenceScopeSource,
+} from "./preference-scope";
+import type { MetadataLocales } from "./localization";
+
+export const SKILLS_OWNER = "pal.skills";
+export const SKILL_CATALOG_CONTRACT = {
+  contract: "pal.skills.catalog",
+  apiVersion: 1,
+} as const;
+export const SKILL_INSTRUCTIONS_CONTRACT = {
+  contract: "pal.skills.instructions",
+  apiVersion: 1,
+} as const;
+export const SKILL_MANAGEMENT_CONTRACT = {
+  contract: "pal.skills.management",
+  apiVersion: 1,
+} as const;
+export const SKILL_SOURCE_CONTRACT = {
+  contract: "pal.skills.source",
+  apiVersion: 1,
+} as const;
+export const SKILL_VALIDATION_CONTRACT = {
+  contract: "pal.skills.validation",
+  apiVersion: 1,
+} as const;
+export interface SkillValidationReference {
+  readonly provider: string;
+  readonly service?: string;
+  readonly reference: string;
+}
+export const SKILL_EXECUTE_TOOL = "skill_execute";
+export const SKILL_RESOURCE_TOOL = "skill_resource_read";
+
+/** Metadata is data only. Its source revision is checked again before and after a read. */
+export interface SkillMetadata {
+  readonly id: string;
+  readonly invocationId: string;
+  readonly name: string;
+  readonly description: string;
+  readonly allowedTools?: readonly string[];
+  readonly locales?: MetadataLocales;
+}
+export interface SkillSourceCatalog {
+  readonly revision: string;
+  readonly skills: readonly SkillMetadata[];
+}
+export interface SkillResourceTree {
+  readonly entries: readonly {
+    readonly path: string;
+    readonly kind: "file" | "directory";
+  }[];
+  readonly truncated?: boolean;
+  readonly unavailable?: boolean;
+}
+export interface SkillResourcePage {
+  readonly path: string;
+  readonly content: string;
+  readonly nextOffset: number | null;
+}
+export interface SkillSourceRequest {
+  readonly id: string;
+  readonly revision: string;
+  readonly execution?: SkillExecutionContext;
+}
+/** Data identifying the current execution's artifacts; this DTO grants no authority. */
+export interface SkillExecutionContext {
+  readonly runId: string;
+}
+export interface SkillDiscovery {
+  /** A registered resource, never an unchecked path copied from model arguments. */
+  readonly workspaceResource?: string;
+}
+export interface SkillView extends SkillMetadata {
+  readonly owner: string;
+  readonly origin: "plugin" | "global" | "workspace" | "installed";
+  readonly revision: string;
+  readonly enabled: boolean;
+  readonly shadowed: boolean;
+  readonly scopeEnabled: boolean;
+  readonly scopeSource: PreferenceScopeSource | "default";
+  readonly scopeOverride: boolean | null;
+}
+export interface SkillInstallPlan {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly hash: string;
+  readonly source: string;
+  readonly invocationId: string;
+}
+export interface SkillInstallSource {
+  readonly source?: string;
+  readonly attachmentId?: string;
+}
+export interface SkillInstallResolution {
+  readonly kind: "plans" | "candidates";
+  readonly plans?: readonly SkillInstallPlan[];
+  readonly candidates?: readonly string[];
+  readonly message?: string;
+}
+export interface SkillInstallTarget {
+  /** Omitted target installs into this owner's global skill root. */
+  readonly workspaceResource?: string;
+  readonly activation?: "enable" | "disabled";
+}
+export interface SkillInstallResult {
+  readonly status: "installed" | "already_installed";
+  readonly skillId: string;
+  readonly hash: string;
+}
+export interface SkillRoot {
+  readonly id: string;
+  readonly path: string;
+}
+export interface SkillsOperations {
+  list(discovery?: SkillDiscovery): Promise<readonly SkillView[]>;
+  refresh(discovery?: SkillDiscovery): Promise<readonly SkillView[]>;
+  read(
+    id: string,
+    revision?: string,
+    discovery?: SkillDiscovery,
+    execution?: SkillExecutionContext,
+  ): Promise<string>;
+  resources(
+    id: string,
+    revision?: string,
+    discovery?: SkillDiscovery,
+    execution?: SkillExecutionContext,
+  ): Promise<SkillResourceTree>;
+  resource(
+    id: string,
+    path: string,
+    offset?: number,
+    revision?: string,
+    discovery?: SkillDiscovery,
+    execution?: SkillExecutionContext,
+  ): Promise<SkillResourcePage>;
+  setEnabled(
+    ids: readonly string[],
+    enabled: boolean | null,
+    scope?: PreferenceScope,
+  ): Promise<void>;
+  roots(): Promise<readonly SkillRoot[]>;
+  addRoot(path: string): Promise<SkillRoot>;
+  removeRoot(id: string): Promise<void>;
+  resolve(input: SkillInstallSource): Promise<SkillInstallResolution>;
+  preview(id: string): Promise<SkillInstallPlan>;
+  install(id: string, target?: SkillInstallTarget): Promise<SkillInstallResult>;
+  forget(id: string): Promise<void>;
+}
+export function skillSourceServiceId(owner: string): string {
+  return `${owner}.skills`;
+}

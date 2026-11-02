@@ -1,0 +1,252 @@
+import { runApi } from "../../app/run-api";
+import { observePluginChanges } from "../../services";
+import { applicationPlatform } from "@anypal/plugin-sdk/application";
+import * as React from "react";
+import { createSlotsApi } from "@anypal/plugin-sdk/slots";
+import type {
+  PluginSlotMount,
+  PluginSlotSnapshot,
+  PluginSlotItem,
+} from "@anypal/contracts";
+import { AgentResultProvider } from "@anypal/ui/agent-result-link";
+import { ToolResultLink } from "../panels/PreviewLink";
+import { usePluginUi } from "./PluginUiProvider";
+import { loadTrustedComponent } from "./trusted-renderer-module";
+import { useTranslation } from "react-i18next";
+import { toolSlotAdmissionChanged } from "./tool-slot-admission";
+
+class Boundary extends React.Component<
+  { children: React.ReactNode; fallback: React.ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(error: unknown) {
+    // Never let a plugin renderer fail silently: the fallback card hides it.
+    console.error("[plugin-ui] tool presentation renderer failed", error);
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+/** Ordinary host UI consuming registered UI contributions; no tool-name routing here. */
+export function ToolPresentationSlot({
+  phase,
+  callId,
+  preview,
+  fallback,
+  state = "running",
+  open = true,
+  onOpenChange = () => {},
+}: {
+  phase: "approval" | "result";
+  callId: string;
+  preview?: import("@anypal/contracts").ToolInputPreview | undefined;
+  fallback: React.ReactNode;
+  state?: "running" | "done" | "failed" | "interrupted";
+  open?: boolean;
+  onOpenChange?: (value: boolean) => void;
+}) {
+  const { sessionId } = usePluginUi();
+  const { i18n } = useTranslation();
+  const [entry, setEntry] = React.useState<{
+    mount: PluginSlotMount;
+    snapshot: PluginSlotSnapshot;
+  }>();
+  React.useEffect(() => {
+    let alive = true,
+      token = "",
+      mount: PluginSlotMount | undefined,
+      stop: (() => void) | undefined;
+    setEntry(undefined);
+    let closing: Promise<void> | undefined;
+    const close = (): Promise<void> => {
+      if (!token) return Promise.resolve();
+      const selectedToken = token;
+      return (closing ??= (async () => {
+        stop?.();
+        try {
+          await mount?.dispose();
+        } finally {
+          await applicationPlatform()
+            .ui.toolSlotCall(selectedToken, { operation: "close" })
+            .catch(() => {});
+        }
+      })());
+    };
+    let opening = false,
+      retryQueued = false;
+    const start = async () => {
+      if (!alive || mount || !sessionId || state === "failed") return;
+      if (opening) {
+        // A record may arrive while the initial hydrate/mount is still failing.
+        // Retain one retry so admission does not depend on a later token delta.
+        retryQueued = true;
+        return;
+      }
+      opening = true;
+      retryQueued = false;
+      try {
+        const opened = await applicationPlatform().ui.toolSlotOpen({
+          sessionId,
+          phase,
+          callId,
+          locale: i18n.language,
+        });
+        const selectedToken = opened.token;
+        token = selectedToken;
+        if (!alive) {
+          await close();
+          return;
+        }
+        const api = createSlotsApi(
+          (input) =>
+            applicationPlatform().ui.toolSlotCall(selectedToken, input),
+          (listener) => observePluginChanges(() => listener()),
+          loadTrustedComponent,
+        );
+        mount = await api.mount({
+          slot: `pal.agent-tools.ui.tool.${phase}`,
+          context: {},
+        });
+        if (!alive) {
+          await close();
+          return;
+        }
+        const current = mount;
+        stop = current.subscribe(
+          (snapshot) => {
+            if (alive) setEntry({ mount: current, snapshot });
+          },
+          () => {
+            if (alive) setEntry(undefined);
+          },
+        );
+      } catch {
+        if (alive) setEntry(undefined);
+        await close().catch(() => {});
+        mount = undefined;
+        token = "";
+        closing = undefined;
+      } finally {
+        opening = false;
+        if (retryQueued && alive && !mount) void start();
+      }
+    };
+    void start();
+    // Tool-call events may precede authoritative execution/approval records.
+    // Retry admission on real changes, without inventing a client-side binding.
+    const retryUi = observePluginChanges(() => {
+      void start();
+    });
+    const retryRun = runApi.onEvent((event) => {
+      if (toolSlotAdmissionChanged(event, { sessionId, phase, callId }))
+        void start();
+    });
+    return () => {
+      alive = false;
+      retryUi();
+      retryRun();
+      void close().catch(() => {});
+    };
+  }, [sessionId, phase, callId, i18n.language, state]);
+  if (!entry?.snapshot.contributions.length) return <>{fallback}</>;
+  return (
+    <AgentResultProvider link={ToolResultLink}>
+      {entry.snapshot.contributions.map((item) => {
+        const content = (
+          <Boundary key={item.handle} fallback={fallback}>
+            <Component
+              mount={entry.mount}
+              item={item}
+              context={entry.snapshot.context}
+              presentation={{ state, open, onOpenChange, fallback, preview }}
+            />
+          </Boundary>
+        );
+        return entry.snapshot.contributions.length === 1 ? (
+          content
+        ) : (
+          <details key={item.handle} open>
+            <summary>{item.id}</summary>
+            {content}
+          </details>
+        );
+      })}
+    </AgentResultProvider>
+  );
+}
+function Component({
+  mount,
+  item,
+  context,
+  presentation,
+}: {
+  mount: PluginSlotMount;
+  item: PluginSlotItem;
+  context: Readonly<Record<string, unknown>>;
+  presentation: {
+    state: string;
+    open: boolean;
+    onOpenChange(value: boolean): void;
+    fallback: React.ReactNode;
+    preview?: import("@anypal/contracts").ToolInputPreview | undefined;
+  };
+}) {
+  const { openConversation } = usePluginUi();
+  const [component, setComponent] =
+    React.useState<React.ComponentType<Record<string, unknown>>>();
+  const [error, setError] = React.useState<unknown>();
+  const [controller, setController] = React.useState<AbortController>();
+  React.useEffect(() => {
+    let alive = true;
+    // Each effect setup owns its cancellation. StrictMode replays setup after
+    // cleanup, so a controller kept in useMemo would already be aborted.
+    const controller = new AbortController();
+    setController(controller);
+    const stop = mount.onDispose(() => controller.abort());
+    void mount.loadComponent!(item)
+      .then((value) => {
+        if (alive)
+          setComponent(
+            () => value as React.ComponentType<Record<string, unknown>>,
+          );
+      })
+      .catch((error) => {
+        if (alive) setError(error);
+      });
+    return () => {
+      alive = false;
+      stop();
+      controller.abort();
+    };
+  }, [mount, item.handle]);
+  const api = React.useMemo(() => {
+    const command = {
+      execute: (id: string, input: unknown) =>
+        mount.invoke(item, { command: id, input }),
+    };
+    return {
+      signal: controller?.signal,
+      command,
+      openConversation,
+      onInvalidate: (listener: () => void) =>
+        observePluginChanges((event) => {
+          if (!event.owner || event.owner === item.owner) listener();
+        }),
+    };
+  }, [mount, item.handle, controller, presentation.state, openConversation]);
+  if (error) throw error;
+  return component && controller && !controller.signal.aborted ? (
+    React.createElement(component, {
+      ...(item.content.props as object),
+      context,
+      presentation,
+      api,
+    })
+  ) : (
+    <>{presentation.fallback}</>
+  );
+}

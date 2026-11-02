@@ -10,7 +10,7 @@ import type {
 const cdn =
   "https://cdnjs.cloudflare.com https://esm.sh https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com https://fonts.gstatic.com https://fonts.bunny.net";
 const csp = `default-src 'none'; script-src 'unsafe-inline' ${cdn}; style-src 'unsafe-inline' ${cdn}; img-src data: blob: ${cdn}; font-src data: ${cdn}; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; sandbox allow-scripts allow-forms`;
-const htmlSchema = z.string().max(2 * 1024 * 1024);
+const htmlSchema = z.string();
 
 /** Generic native sandbox transport. No skills, file paths or model tools live here. */
 export class SandboxDocuments {
@@ -27,7 +27,6 @@ export class SandboxDocuments {
       expires: number;
     }
   >();
-  private previews = 0;
   constructor() {
     protocol.handle("pal-sandbox-document", (request) => {
       const doc =
@@ -45,11 +44,6 @@ export class SandboxDocuments {
   }
   private create(html: string, lease: string, sender: number) {
     htmlSchema.parse(html);
-    if (
-      [...this.documents.values()].filter((doc) => doc.sender === sender)
-        .length >= 64
-    )
-      throw new Error("Too many open sandbox documents");
     const url = `pal-sandbox-document://${randomUUID()}/index.html`;
     this.documents.set(url, { html, lease, sender });
     return { url };
@@ -147,24 +141,15 @@ export class SandboxDocuments {
         html: htmlSchema,
         width: z.number().int().min(320).max(1200),
         appearance: z.enum(["light", "dark"]),
-        waitMs: z.number().int().min(0).max(500),
-        inspect: z.string().max(30000),
-        actions: z.array(z.string().max(10000)).max(8),
+        waitMs: z.number().int().min(0),
+        inspect: z.string(),
+        actions: z.array(z.string()),
       })
       .strict()
       .parse(raw);
-    if (this.previews >= 2)
-      throw new Error(
-        "Preview capacity reached; retry after the active preview finishes",
-      );
-    this.previews++;
     const lease = randomUUID();
     const controller = new AbortController();
     const signal = AbortSignal.any([context.signal, controller.signal]);
-    const timeout = setTimeout(
-      () => controller.abort(new Error("Document preview timed out")),
-      10000,
-    );
     let window: BrowserWindow | undefined;
     let abort: (() => void) | undefined;
     try {
@@ -192,8 +177,7 @@ export class SandboxDocuments {
       const { url } = this.create(input.html, lease, win.webContents.id);
       const errors: string[] = [];
       win.webContents.on("console-message", (_event, level, message) => {
-        if (level >= 2 && errors.length < 20)
-          errors.push(message.slice(0, 2000));
+        if (level >= 2) errors.push(message);
       });
       await win.loadURL(url);
       const settle = () =>
@@ -240,8 +224,6 @@ export class SandboxDocuments {
         ],
       };
     } finally {
-      clearTimeout(timeout);
-      this.previews--;
       if (abort) signal.removeEventListener("abort", abort);
       this.release(lease);
       if (window && !window.isDestroyed()) window.destroy();

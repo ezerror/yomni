@@ -5,13 +5,41 @@ import {
 } from "@anypal/contracts";
 import { AgentLoop } from "./agent-loop";
 import { BASE_SYSTEM_POLICY } from "./system-prompt";
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { createExecutorSource } from "@anypal/plugin-sdk/executors";
 
-export const activate: PluginModule["activate"] = async (host) => ({
+const activateContributions: PluginModule["activate"] = async (host) => ({
   promptPolicy: {
     id: "pal.default-agent.system-policy",
     text: BASE_SYSTEM_POLICY,
   },
   services: {
+    "pal.default-agent.executors": createExecutorSource(host, {
+      list: async () => ({
+        title: "PAL",
+        items: [
+          {
+            id: "default",
+            name: "PAL",
+            description: "Start a conversation with the selected model",
+            kind: "default",
+          },
+        ],
+      }),
+      resolve: async (id) => {
+        if (id !== "default")
+          throw new Error(
+            "Choose the default PAL agent from the current catalog",
+          );
+        return {
+          id,
+          name: "PAL",
+          description: "Start a conversation with the selected model",
+          kind: "default",
+          revision: "1",
+        };
+      },
+    }),
     "pal.default-agent.runtime": {
       ...AGENT_RUNTIME_CONTRACT,
       methods: {
@@ -35,3 +63,6 @@ export const activate: PluginModule["activate"] = async (host) => ({
     },
   },
 });
+
+export const activate: PluginModule["activate"] = async (host) =>
+  agentSupportContributions(host, (await activateContributions(host)) ?? {});

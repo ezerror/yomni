@@ -1,42 +1,27 @@
-import { expect, it, vi } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { randomUUID } from "node:crypto";
-import type { Conversation, SessionId } from "@anypal/contracts";
-import * as atomic from "../src/main/infrastructure/atomic-json";
-import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
-it("shares one index read across concurrent lists and updates the cached snapshot only after saves", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-index-cache-"));
-  const spy = vi.spyOn(atomic, "readJson");
-  try {
-    const repository = new JsonConversationRepository(root);
-    await Promise.all(Array.from({ length: 40 }, () => repository.list()));
-    expect(
-      spy.mock.calls.filter(([path]) => path === join(root, "index.json")),
-    ).toHaveLength(1);
-    const value: Conversation = {
-      id: randomUUID() as SessionId,
-      projectId: "p",
-      title: "before",
-      createdAt: "now",
-      updatedAt: "now",
-      messages: [],
-    };
-    await repository.save(value);
-    const items = await repository.list();
-    expect(items[0]?.title).toBe("before");
-    Object.assign(items[0]!, { title: "caller mutation" });
-    expect((await repository.list())[0]?.title).toBe("before");
-    await repository.save({ ...value, title: "after" });
-    expect((await repository.list())[0]?.title).toBe("after");
-    await repository.rebuildIndex();
-    expect((await repository.list())[0]?.title).toBe("after");
-    expect((await new JsonConversationRepository(root).list())[0]?.title).toBe(
-      "after",
-    );
-  } finally {
-    spy.mockRestore();
-    await rm(root, { recursive: true, force: true });
-  }
+import { expect, it } from "vitest";
+import { conversationOwner } from "./fixtures/conversation-owner";
+
+it("serves concurrent authoritative catalog snapshots and changes them only after record commits", async () => {
+  const owner = await conversationOwner();
+  const lists = await Promise.all(
+    Array.from({ length: 24 }, () => owner.records.list()),
+  );
+  expect(lists.every((items) => !items.length)).toBe(true);
+  const record = await owner.records.create({
+    title: "before",
+    projectId: "p",
+  });
+  const items = await owner.records.list();
+  expect(items[0]?.title).toBe("before");
+  Object.assign(items[0]!, { title: "caller mutation" });
+  expect((await owner.records.list())[0]?.title).toBe("before");
+  await owner.records.commit({
+    id: record.id,
+    expectedRevision: record.revision,
+    patch: { title: "after" },
+  });
+  expect((await owner.records.list())[0]?.title).toBe("after");
+  const restarted = await owner.reopen();
+  expect((await restarted.records.list())[0]?.title).toBe("after");
+  expect((await restarted.conversations.catalog())[0]?.title).toBe("after");
 });

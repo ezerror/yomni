@@ -1,6 +1,6 @@
-import { expect, it } from "vitest";
-import { ToolResultStore } from "../../../packages/agent-host/src/tool-result-store";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { expect, it, vi } from "vitest";
+import { ToolResultStore } from "@anypal/tool-runtime";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
 import { SkillRegistry } from "../../../packages/agent-host/src/skill-registry";
 import { countTextTokens } from "@anypal/model-catalog/token-counter";
 const context = {
@@ -10,7 +10,7 @@ const context = {
   signal: new AbortController().signal,
 };
 
-it("uses token budgets without treating them as bytes and retains complete Unicode pages", () => {
+it("uses token budgets without treating them as bytes and retains complete Unicode pages", async () => {
   const store = new ToolResultStore();
   const document = {
     content: "<tr><td>项目观察、工具调用与知识库</td></tr>\n".repeat(2400),
@@ -28,12 +28,12 @@ it("uses token budgets without treating them as bytes and retains complete Unico
   let offset = 0,
     recovered = "";
   do {
-    const page = store.read(
+    const page = (await store.read(
       { resultRef: preview.resultRef, offset },
       context,
       undefined,
       16000,
-    ) as { content: string; nextOffset: number; hasMore: boolean };
+    )) as { content: string; nextOffset: number; hasMore: boolean };
     expect(countTextTokens(JSON.stringify(page))).toBeLessThanOrEqual(16000);
     recovered += page.content;
     expect(page.nextOffset).toBeGreaterThan(offset);
@@ -43,7 +43,7 @@ it("uses token budgets without treating them as bytes and retains complete Unico
   expect(recovered).toBe(serialized);
 });
 
-it("returns a complete document when the caller budget fits and fills large retained pages within UTF-8 bounds", () => {
+it("returns a complete document when the caller budget fits and fills large retained pages within UTF-8 bounds", async () => {
   const store = new ToolResultStore();
   const document = { content: '文档😀\\"\n'.repeat(12000), complete: true };
   const serialized = JSON.stringify(document);
@@ -59,11 +59,11 @@ it("returns a complete document when the caller budget fits and fills large reta
     recovered = "",
     pages = 0;
   do {
-    const page = store.read(
+    const page = (await store.read(
       { resultRef: preview.resultRef, offset },
       context,
       64000,
-    ) as {
+    )) as {
       content: string;
       nextOffset: number;
       hasMore: boolean;
@@ -78,36 +78,38 @@ it("returns a complete document when the caller budget fits and fills large reta
   } while (offset < serialized.length);
   expect(recovered).toBe(serialized);
   expect(pages).toBeLessThan(5);
-  const excerpt = store.read(
+  const excerpt = (await store.read(
     { resultRef: preview.resultRef, length: 128 },
     context,
-  ) as { content: string };
+  )) as { content: string };
   expect(excerpt.content).toBe(serialized.slice(0, 128));
 });
 
-it("scopes references and respects revocation with bounded paging", () => {
+it("scopes references and respects revocation with bounded paging", async () => {
   const store = new ToolResultStore();
   let allowed = true;
   const ref = store.put("x".repeat(150000), context, () => allowed)!;
-  expect(store.read({ resultRef: ref }, context)).toMatchObject({
+  expect(await store.read({ resultRef: ref }, context)).toMatchObject({
     hasMore: true,
     nextOffset: 128000,
   });
-  expect(() =>
+  await expect(
     store.read({ resultRef: ref }, { ...context, sessionId: "other" }),
-  ).toThrow("UNAVAILABLE");
-  expect(() =>
+  ).rejects.toThrow("UNAVAILABLE");
+  await expect(
     store.read({ resultRef: ref }, { ...context, projectId: "other" }),
-  ).toThrow("UNAVAILABLE");
-  expect(() => store.read({ resultRef: ref, length: 256001 }, context)).toThrow(
-    "INVALID",
-  );
+  ).rejects.toThrow("UNAVAILABLE");
+  expect(
+    await store.read({ resultRef: ref, length: 256001 }, context),
+  ).toMatchObject({ content: "x".repeat(150000), hasMore: false });
   allowed = false;
   expect(store.has(context)).toBe(false);
-  expect(() => store.read({ resultRef: ref }, context)).toThrow("UNAVAILABLE");
+  await expect(store.read({ resultRef: ref }, context)).rejects.toThrow(
+    "UNAVAILABLE",
+  );
 });
 
-it("preserves plain instruction text, pages UTF-8 oversized text, and leaves JSON tools unchanged", () => {
+it("preserves plain instruction text, pages UTF-8 oversized text, and leaves JSON tools unchanged", async () => {
   const store = new ToolResultStore();
   const text = "第一行\n第二行";
   expect(store.format(text, context, () => true, undefined, "text")).toBe(text);
@@ -119,7 +121,7 @@ it("preserves plain instruction text, pages UTF-8 oversized text, and leaves JSO
   let output = "",
     offset = 0;
   while (offset < large.length) {
-    const page = store.read({ resultRef: ref, offset }, context) as {
+    const page = (await store.read({ resultRef: ref, offset }, context)) as {
       content: string;
       nextOffset: number;
     };
@@ -201,17 +203,17 @@ it("delivers complete skill instructions in one execution when the model context
   skills.close();
 });
 
-it("evicts by capacity and expires references", () => {
+it("evicts by capacity and expires references", async () => {
   const store = new ToolResultStore(10);
   const first = store.put("123456", context, () => true)!;
   store.put("abcdef", context, () => true);
-  expect(() => store.read({ resultRef: first }, context)).toThrow(
+  await expect(store.read({ resultRef: first }, context)).rejects.toThrow(
     "UNAVAILABLE",
   );
   expect(store.put("x".repeat(11), context, () => true)).toBeUndefined();
   const expired = new ToolResultStore(10, 0);
   const ref = expired.put("a", context, () => true)!;
-  expect(() => expired.read({ resultRef: ref }, context)).toThrow(
+  await expect(expired.read({ resultRef: ref }, context)).rejects.toThrow(
     "UNAVAILABLE",
   );
 });
@@ -270,4 +272,43 @@ it("retrieves full oversized results without rerunning the source and stops on d
       ),
     ).error,
   ).toBe("RESULT_REFERENCE_UNAVAILABLE");
+});
+
+it("awaits remote retained-result verification and rechecks synchronous revocation after it settles", async () => {
+  const store = new ToolResultStore();
+  let finish!: (value: boolean) => void;
+  let available = true;
+  const reference = store.put(
+    "retained",
+    context,
+    () => available,
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  )!;
+  const first = store.read({ resultRef: reference }, context);
+  available = false;
+  finish(true);
+  await expect(first).rejects.toThrow("RESULT_REFERENCE_UNAVAILABLE");
+  available = true;
+  const second = store.read({ resultRef: reference }, context);
+  finish(false);
+  await expect(second).rejects.toThrow("RESULT_REFERENCE_UNAVAILABLE");
+});
+
+it("retains complete large results and earlier references without default count, capacity or expiry quotas", async () => {
+  vi.useFakeTimers();
+  try {
+    const store = new ToolResultStore();
+    const content = "x".repeat(8_000_001);
+    const first = store.put(content, context, () => true)!;
+    for (let i = 0; i < 70; i++) store.put(String(i), context, () => true);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(
+      await store.read({ resultRef: first, length: content.length }, context),
+    ).toMatchObject({ content, hasMore: false });
+  } finally {
+    vi.useRealTimers();
+  }
 });

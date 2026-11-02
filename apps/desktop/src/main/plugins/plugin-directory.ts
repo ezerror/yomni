@@ -42,28 +42,13 @@ export async function scanPluginDirectories(
         // directory that claims to be a plugin can fail as one.
         const file = join(directory, "package.json");
         const info = await lstat(file);
-        if (!info.isFile() || info.isSymbolicLink() || info.size > 256 * 1024)
+        if (!info.isFile() || info.isSymbolicLink())
           throw new Error("Invalid plugin package metadata");
         const handle = await open(file, "r");
         let metadata: { pal?: unknown };
         try {
-          // Bound the PAL-claim prefilter even if a file grows after lstat.
           // Formal package/declaration parsing remains in inspectPluginPackage.
-          const buffer = Buffer.alloc(256 * 1024 + 1);
-          let offset = 0;
-          while (offset < buffer.length) {
-            const read = await handle.read(
-              buffer,
-              offset,
-              buffer.length - offset,
-              offset,
-            );
-            if (!read.bytesRead) break;
-            offset += read.bytesRead;
-          }
-          if (offset > 256 * 1024)
-            throw new Error("Invalid plugin package metadata");
-          metadata = JSON.parse(buffer.subarray(0, offset).toString("utf8"));
+          metadata = JSON.parse(await handle.readFile("utf8"));
         } finally {
           await handle.close();
         }

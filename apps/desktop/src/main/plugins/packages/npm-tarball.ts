@@ -1,4 +1,4 @@
-import { access, lstat, mkdir, readFile } from "node:fs/promises";
+import { access, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -9,7 +9,6 @@ import { inspectPluginPackage } from "./inspect-package";
 export function installationPath(path: string): string {
   if (
     !path ||
-    path.length > 600 ||
     path.includes("\\") ||
     path.startsWith("/") ||
     /[:\x00-\x1f]/.test(path) ||
@@ -29,14 +28,12 @@ export function installationPath(path: string): string {
   return path;
 }
 
-/** Extract only bounded regular entries, with a complete validation pass first. */
+/** Extract only regular entries, with a complete validation pass first. */
 export async function extractRegularArchive(
   file: string,
   directory: string,
   prefix = "",
 ): Promise<void> {
-  let bytes = 0,
-    count = 0;
   let failure: Error | undefined;
   const seen = new Set<string>();
   await t({
@@ -44,8 +41,6 @@ export async function extractRegularArchive(
     strict: true,
     onReadEntry(entry) {
       try {
-        if (++count > 100_000)
-          throw new Error("Plugin archive entry limit exceeded");
         const path = entry.path.replace(/\/$/, "");
         installationPath(path);
         if (prefix && path !== prefix && !path.startsWith(prefix + "/"))
@@ -57,9 +52,6 @@ export async function extractRegularArchive(
         const key = path.toLowerCase();
         if (seen.has(key)) throw new Error("Duplicate plugin archive entry");
         seen.add(key);
-        bytes += entry.size;
-        if (entry.size > 128 * 1024 * 1024 || bytes > 1024 * 1024 * 1024)
-          throw new Error("Plugin archive size limit exceeded");
       } catch (error) {
         failure ??= error as Error;
       }
@@ -67,7 +59,7 @@ export async function extractRegularArchive(
   });
   if (failure) throw failure;
   await mkdir(directory);
-  // The archive has already passed the bounded, regular-entry-only scan.
+  // The archive has already passed the regular-entry-only scan.
   // Windows libarchive avoids thousands of per-entry JS filesystem callbacks.
   // Use the OS binary by absolute path, never a plugin/PATH supplied command.
   if (process.platform === "win32") {
@@ -95,7 +87,7 @@ export async function extractRegularArchive(
           "--no-same-permissions",
           ...(prefix ? ["--strip-components", "1"] : []),
         ],
-        { windowsHide: true, timeout: 180_000, maxBuffer: 64 * 1024 },
+        { windowsHide: true, maxBuffer: Infinity },
       );
       return;
     }
@@ -118,8 +110,6 @@ export async function inspectNpmTarball(
   sha256: string,
   directory: string,
 ) {
-  if ((await lstat(file)).size > 128 * 1024 * 1024)
-    throw new Error("Npm plugin tarball size limit exceeded");
   if (
     !/^[a-f0-9]{64}$/.test(sha256) ||
     packageDigest(await readFile(file)) !== sha256

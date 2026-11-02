@@ -1,5 +1,14 @@
+import { prepareAccount, nativeServiceCall } from "./native-services.mjs";
 /** Explicitly approve the known fixture provider through the real production trust flow. */
 export async function enableDefaultAgent(application, page) {
+  await prepareAccount(page);
+  const catalog = await nativeServiceCall(page, "pluginCatalog", "list", {});
+  if (
+    catalog.plugins.some(
+      (p) => p.manifest.id === "pal.default-agent" && p.effectiveEnabled,
+    )
+  )
+    return;
   await application.evaluate(({ dialog }) => {
     globalThis.__agentOriginalDialog = dialog.showMessageBox;
     dialog.showMessageBox = async (options) =>
@@ -8,17 +17,16 @@ export async function enableDefaultAgent(application, page) {
         : globalThis.__agentOriginalDialog(options);
   });
   try {
-    await page.waitForFunction(() => !!window.pal?.plugins);
-    await page.evaluate(async () => {
-      const ticket = await window.pal.plugins.prepareEnable(
-        "pal.default-agent",
-        true,
-      );
-      await window.pal.plugins.setEnabled(
-        "pal.default-agent",
-        true,
-        ticket.value.token,
-      );
+    const ticket = await nativeServiceCall(
+      page,
+      "pluginManagement",
+      "prepareEnable",
+      { id: "pal.default-agent", enabled: true },
+    );
+    await nativeServiceCall(page, "pluginManagement", "setEnabled", {
+      id: "pal.default-agent",
+      enabled: true,
+      token: ticket.token,
     });
   } finally {
     await application.evaluate(({ dialog }) => {

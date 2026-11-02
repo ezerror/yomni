@@ -1,4 +1,8 @@
 export type ModelProtocol = "openai-chat" | "anthropic-messages";
+export interface CliReasoningOption {
+  id: string;
+  label: string;
+}
 export type ReasoningEffort =
   | "none"
   | "minimal"
@@ -19,8 +23,33 @@ export interface PluginModelOption {
   /** Presence selects CLI-native reasoning semantics, including an empty option list.
    * IDs are opaque provider values. Omit selection.cliReasoning to follow the CLI default. */
   readonly cliReasoningOptions?: Readonly<
-    Record<string, readonly import("./connections").CliReasoningOption[]>
+    Record<string, readonly CliReasoningOption[]>
   >;
+}
+
+/** Presentation-ready chat choices. Endpoints and credentials remain with the model owner. */
+export interface ModelConversationOption {
+  readonly id: string;
+  readonly name: string;
+  readonly provider: string;
+  readonly vision: boolean;
+  readonly efforts: readonly ReasoningEffort[];
+  readonly defaultEffort: ReasoningEffort;
+  readonly agentRuntime?: string;
+}
+export interface ModelConversationRequest {
+  readonly modelId?: string;
+  readonly workspaceGuard?: "ask" | "allow";
+  readonly locale?: string;
+}
+export interface ModelConversationRequestPolicy {
+  readonly confirmation?: {
+    readonly title: string;
+    readonly message: string;
+    readonly detail: string;
+    readonly confirmLabel: string;
+    readonly cancelLabel: string;
+  };
 }
 
 export interface ModelRuntimeBudget {
@@ -34,7 +63,7 @@ export interface ModelRuntimeBudget {
 export interface ModelProfile {
   /** Optional durable binding; a provider need not be running to edit configuration. */
   readonly runtimeProvider?: ModelProviderKey;
-  /** Absent on older profiles, which are conversation models. */
+  /** Defaults to chat when the caller does not select another purpose. */
   readonly purpose?: "chat" | "embedding";
   /** Resolved catalog facts; never persisted as user overrides. */
   readonly modelCatalog?: Readonly<
@@ -57,7 +86,7 @@ export interface ModelProfile {
   readonly defaultModel: string;
   readonly models: readonly string[];
   readonly availableModels?: readonly string[];
-  /** Explicitly added IDs, retained when disabled. Absent on legacy profiles. */
+  /** Explicitly added IDs, retained when disabled. */
   readonly manualModels?: readonly string[];
   readonly hasApiKey: boolean;
   readonly updatedAt: string;
@@ -152,12 +181,17 @@ export interface ModelProviderPublication {
     readonly apiVersion: number;
     readonly transport?: "clone" | "reference";
   };
+  readonly endpoints?: ModelProviderPublication["service"];
+  readonly embeddings?: ModelProviderPublication["service"];
+  readonly workerTransport?: ModelProviderPublication["service"];
 }
 export interface ModelProviderReference {
   readonly owner: string;
   readonly id: string;
   readonly kind: ModelProviderPublication["kind"];
   readonly service: ModelProviderPublication["service"];
+  readonly embeddings?: ModelProviderPublication["service"];
+  readonly workerTransport?: ModelProviderPublication["service"];
 }
 export interface ModelProviderKey {
   readonly owner: string;
@@ -173,4 +207,9 @@ export interface ResolvedModelSelection {
 export interface ResolvedModelCredentials {
   readonly profile: ModelProfile;
   readonly apiKey: string;
+}
+export interface ModelCredentialsInput {
+  readonly id: string;
+  /** Configuration can inspect a disabled profile; inference always requires enabled selection. */
+  readonly purpose?: "inference" | "configuration";
 }

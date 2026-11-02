@@ -22,42 +22,37 @@ const selectorPattern = new RegExp(
 );
 export function npmPluginSelector(value: string) {
   const match = selectorPattern.exec(value.trim());
-  if (!match || value.length > 340)
+  if (!match || match[1]!.length > 214)
     throw new Error("Enter an npm package name or exact package@version");
   return { name: match[1]!, version: match[2] };
 }
-const registry = z
-  .string()
-  .max(2000)
-  .transform((value) => {
-    const url = new URL(value);
-    if (
-      url.protocol !== "https:" ||
-      url.username ||
-      url.password ||
-      url.search ||
-      url.hash ||
-      /[\r\n]/.test(value)
-    )
-      throw new Error("Plugin registry requires HTTPS without credentials");
-    if (!url.pathname.endsWith("/")) url.pathname += "/";
-    return url.href;
-  });
+const registry = z.string().transform((value) => {
+  const url = new URL(value);
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    /[\r\n]/.test(value)
+  )
+    throw new Error("Plugin registry requires HTTPS without credentials");
+  if (!url.pathname.endsWith("/")) url.pathname += "/";
+  return url.href;
+});
 export const marketSourceSchema = z
   .object({
     registry,
-    packages: z
-      .array(
-        z.string().refine((value) => {
-          try {
-            npmPluginSelector(value);
-            return true;
-          } catch {
-            return false;
-          }
-        }),
-      )
-      .max(100),
+    packages: z.array(
+      z.string().refine((value) => {
+        try {
+          npmPluginSelector(value);
+          return true;
+        } catch {
+          return false;
+        }
+      }),
+    ),
     autoUpdate: z.boolean().optional(),
   })
   .strict();
@@ -132,7 +127,6 @@ export class NpmPluginCatalog {
     if (
       !metadata.isFile() ||
       metadata.isSymbolicLink() ||
-      metadata.size > 128 * 1024 * 1024 ||
       packageDigest(await readFile(file)) !== sha256
     )
       throw new Error("Cached npm archive integrity mismatch");

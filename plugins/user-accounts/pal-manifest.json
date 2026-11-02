@@ -1,0 +1,502 @@
+{
+  "permissions": [
+    "pal.user-accounts.read",
+    "pal.user-accounts.authenticate",
+    "pal.user-accounts.manage",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.fs.read"
+  ],
+  "optionalPermissions": [],
+  "requiresHost": {
+    "pal.context.lifetime": 2,
+    "pal.services.callerAuthority": 1
+  },
+  "contributions": ["permissions", "services"],
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.user-accounts.read",
+          "title": "Read the current account",
+          "description": "View the current sign-in status and account profile",
+          "scope": "global"
+        },
+        {
+          "id": "pal.user-accounts.authenticate",
+          "title": "Sign in and update your profile",
+          "description": "Set up the first administrator, sign in or out, and change your own password or avatar",
+          "scope": "global"
+        },
+        {
+          "id": "pal.user-accounts.manage",
+          "title": "Manage local accounts",
+          "description": "Create and update local accounts and reset passwords as an administrator",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.user-accounts.session.session",
+          "title": "Read the current account",
+          "description": "View the current sign-in status and public account profile",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.session",
+            "operation": "session"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取当前账户",
+              "description": "查看当前登录状态和公开账户资料"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.session.snapshot",
+          "title": "Read account session updates",
+          "description": "Read the current account session with its update version",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.session",
+            "operation": "snapshot"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取账户状态更新",
+              "description": "读取当前账户状态及更新版本"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.authentication.setup",
+          "title": "Create the first administrator",
+          "description": "Create the first local administrator and sign in",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "setup"
+          },
+          "locales": {
+            "zh": {
+              "title": "创建首个管理员",
+              "description": "创建首个本地管理员并登录"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.authentication.login",
+          "title": "Sign in",
+          "description": "Sign in with a local account name and password",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "login"
+          },
+          "locales": {
+            "zh": {
+              "title": "登录账户",
+              "description": "使用本地账户名和密码登录"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.authentication.logout",
+          "title": "Sign out",
+          "description": "Sign out of the current local account",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "logout"
+          },
+          "locales": {
+            "zh": {
+              "title": "退出登录",
+              "description": "退出当前本地账户"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.authentication.change-password",
+          "title": "Change your password",
+          "description": "Confirm your current password and set a new one",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "changePassword"
+          },
+          "locales": {
+            "zh": {
+              "title": "修改自己的密码",
+              "description": "验证当前密码并设置新密码"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.authentication.set-avatar",
+          "title": "Update your avatar",
+          "description": "Choose or remove the current account avatar",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "setAvatar"
+          },
+          "locales": {
+            "zh": {
+              "title": "更新个人头像",
+              "description": "选择或移除当前账户头像"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.management.list",
+          "title": "List local accounts",
+          "description": "View local user accounts as an administrator",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.management",
+            "operation": "list"
+          },
+          "locales": {
+            "zh": {
+              "title": "查看本地账户列表",
+              "description": "以管理员身份查看本地用户账户"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.management.create",
+          "title": "Create a local account",
+          "description": "Add a local user or administrator account",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.management",
+            "operation": "create"
+          },
+          "locales": {
+            "zh": {
+              "title": "创建本地账户",
+              "description": "添加本地用户或管理员账户"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.management.update",
+          "title": "Update a local account",
+          "description": "Change an account display name, role or enabled state",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.management",
+            "operation": "update"
+          },
+          "locales": {
+            "zh": {
+              "title": "更新本地账户",
+              "description": "修改账户的显示名称、角色或启用状态"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.management.reset-password",
+          "title": "Reset an account password",
+          "description": "Set a new password for a local account as an administrator",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.management",
+            "operation": "resetPassword"
+          },
+          "locales": {
+            "zh": {
+              "title": "重置账户密码",
+              "description": "以管理员身份为本地账户设置新密码"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.session.changed",
+          "title": "Observe sign-in changes",
+          "description": "Receive changes to the signed-in account and its profile",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.user-accounts.session",
+            "operation": "changed"
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅登录状态变化",
+              "description": "接收当前登录账户及资料的变化"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.management.changed",
+          "title": "Observe account list changes",
+          "description": "Receive updates when local accounts are changed",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.user-accounts.management",
+            "operation": "changed"
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅账户列表变化",
+              "description": "接收本地账户发生变化的通知"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.read",
+          "title": "Read the current account",
+          "description": "View the current sign-in status and account profile",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.user-accounts.read"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取当前账户",
+              "description": "查看当前登录状态和账户资料"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.authenticate",
+          "title": "Sign in and update your profile",
+          "description": "Set up the first administrator, sign in or out, and change your own password or avatar",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.user-accounts.authenticate"
+          },
+          "locales": {
+            "zh": {
+              "title": "登录与更新个人资料",
+              "description": "创建首个管理员、登录或退出，并修改自己的密码和头像"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "pal.user-accounts.manage",
+          "title": "Manage local accounts",
+          "description": "Create and update local accounts and reset passwords as an administrator",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.user-accounts.manage"
+          },
+          "locales": {
+            "zh": {
+              "title": "管理本地账户",
+              "description": "以管理员身份创建和更新本地账户、重置密码"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Local accounts",
+            "locales": {
+              "zh": {
+                "title": "本地账户"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "provides": {
+    "pal.user-accounts.session": {
+      "contract": "pal.user-accounts.session",
+      "apiVersion": 1
+    },
+    "pal.user-accounts.authentication": {
+      "contract": "pal.user-accounts.authentication",
+      "apiVersion": 1
+    },
+    "pal.user-accounts.management": {
+      "contract": "pal.user-accounts.management",
+      "apiVersion": 1
+    }
+  },
+  "consumes": {
+    "secureStorage": {
+      "contract": "pal.platform.secure-storage",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "images": {
+      "contract": "pal.platform.image-codec",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "title": "User accounts"
+}

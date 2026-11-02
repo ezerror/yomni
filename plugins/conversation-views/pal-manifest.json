@@ -1,0 +1,705 @@
+{
+  "category": "system",
+  "permissions": [
+    "pal.app-conversations.read",
+    "pal.app-conversations.write",
+    "pal.app-projects.read",
+    "pal.workspace-resources.manage",
+    "pal.conversation-workflow.read",
+    "pal.conversation-workflow.write",
+    "pal.history.read",
+    "pal.runs.read",
+    "pal.runs.interact",
+    "pal.runs.observe",
+    "pal.app-workspaces.read",
+    "pal.app-workspaces.write"
+  ],
+  "optionalPermissions": [
+    "pal.runs.read",
+    "pal.runs.interact",
+    "pal.app-projects.read"
+  ],
+  "contributions": ["permissions", "services"],
+  "consumes": {
+    "runQuery": {
+      "contract": "pal.runs.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "runControl": {
+      "contract": "pal.runs.control",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "pal.projects.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true
+    },
+    "workspaceResources": {
+      "contract": "pal.workspaces.resources",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowQuery": {
+      "contract": "pal.conversations.workflow.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowWrite": {
+      "contract": "pal.conversations.workflow.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowRuns": {
+      "contract": "pal.conversations.workflow.runs",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowQueue": {
+      "contract": "pal.conversations.workflow.queue",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "historySearch": {
+      "contract": "pal.conversations.search",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workspaceBindings": {
+      "contract": "pal.conversations.workspaces",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.app-conversations.read",
+          "title": "Read conversations",
+          "description": "Read conversation messages and working directories, and observe saved changes",
+          "scope": "global"
+        },
+        {
+          "id": "pal.app-conversations.write",
+          "title": "Manage conversations",
+          "description": "Create, edit, branch and delete conversations and queued messages",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.app-conversations.read",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read conversations",
+          "description": "Read conversation messages and working directories, and observe saved changes",
+          "locales": {
+            "zh": {
+              "title": "读取会话",
+              "description": "读取会话消息与工作目录，并订阅保存后的变化"
+            }
+          },
+          "effect": "read",
+          "effects": ["read", "observe"],
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.app-conversations.read"
+          }
+        },
+        {
+          "id": "pal.app-conversations.write",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Manage conversations",
+          "description": "Create, edit, branch and delete conversations and queued messages",
+          "locales": {
+            "zh": {
+              "title": "管理会话",
+              "description": "创建、编辑、分支、删除会话并管理待发送消息"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.app-conversations.write"
+          }
+        },
+        {
+          "id": "pal.app-conversations.catalog.list",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "List conversations",
+          "description": "Read conversations in a selected project",
+          "locales": {
+            "zh": {
+              "title": "列出会话",
+              "description": "读取所选项目中的会话列表"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.catalog",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.app-conversations.catalog.get",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read conversation details",
+          "description": "Read saved messages, settings and run state for a conversation",
+          "locales": {
+            "zh": {
+              "title": "读取会话详情",
+              "description": "读取会话保存的消息、设置和运行状态"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.catalog",
+            "operation": "get"
+          }
+        },
+        {
+          "id": "pal.app-conversations.catalog.search",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Search conversations",
+          "description": "Search conversation titles and message content across selected projects",
+          "locales": {
+            "zh": {
+              "title": "搜索会话",
+              "description": "在所选项目中搜索会话标题和消息内容"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.catalog",
+            "operation": "search"
+          }
+        },
+        {
+          "id": "pal.app-conversations.catalog.workspace",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read conversation workspace",
+          "description": "Resolve the working directory and workspace source used by a conversation",
+          "locales": {
+            "zh": {
+              "title": "读取会话工作区",
+              "description": "查询会话使用的工作目录及其来源"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.catalog",
+            "operation": "workspace"
+          }
+        },
+        {
+          "id": "pal.app-conversations.catalog.preview-message-deletion",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Preview message deletion",
+          "description": "Read the messages and related data affected by deleting a turn",
+          "locales": {
+            "zh": {
+              "title": "预览消息删除",
+              "description": "查看删除一轮对话将影响的消息及相关数据"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.catalog",
+            "operation": "previewMessageDeletion"
+          }
+        },
+        {
+          "id": "pal.app-conversations.operations.create",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Create a conversation",
+          "description": "Create a conversation in a project and prepare its working directory",
+          "locales": {
+            "zh": {
+              "title": "创建会话",
+              "description": "在项目中创建会话并准备工作目录"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.operations",
+            "operation": "create"
+          }
+        },
+        {
+          "id": "pal.app-conversations.operations.update",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Update conversation settings",
+          "description": "Change the title, pin, archive, visibility or goal state of a conversation",
+          "locales": {
+            "zh": {
+              "title": "修改会话设置",
+              "description": "修改会话标题、置顶、归档、可见性或目标状态"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.operations",
+            "operation": "update"
+          }
+        },
+        {
+          "id": "pal.app-conversations.operations.remove",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Delete a conversation",
+          "description": "Delete a conversation and optionally forget data derived from it",
+          "locales": {
+            "zh": {
+              "title": "删除会话",
+              "description": "删除会话，并可选择清理由该会话生成的数据"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.operations",
+            "operation": "remove"
+          }
+        },
+        {
+          "id": "pal.app-conversations.operations.set-bookmark",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Change a message bookmark",
+          "description": "Add or remove a bookmark on a message",
+          "locales": {
+            "zh": {
+              "title": "修改消息书签",
+              "description": "添加或移除消息书签"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.operations",
+            "operation": "setBookmark"
+          }
+        },
+        {
+          "id": "pal.app-conversations.operations.delete-message-turn",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Delete a message turn",
+          "description": "Delete a reviewed conversation turn after checking its revision",
+          "locales": {
+            "zh": {
+              "title": "删除一轮消息",
+              "description": "核对版本后删除已预览的一轮对话"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.operations",
+            "operation": "deleteMessageTurn"
+          }
+        },
+        {
+          "id": "pal.app-conversations.operations.fork",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Branch a conversation",
+          "description": "Create a conversation branch at a message and copy its attachments",
+          "locales": {
+            "zh": {
+              "title": "创建会话分支",
+              "description": "从指定消息创建会话分支并复制附件"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.operations",
+            "operation": "fork"
+          }
+        },
+        {
+          "id": "pal.app-conversations.operations.clear-queue",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Clear queued messages",
+          "description": "Remove the reviewed set of messages waiting to be sent",
+          "locales": {
+            "zh": {
+              "title": "清空待发送消息",
+              "description": "移除已核对的一组待发送消息"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.operations",
+            "operation": "clearQueue"
+          }
+        },
+        {
+          "id": "pal.app-conversations.operations.change-queued-input",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Edit queued messages",
+          "description": "Edit, remove or reorder a message waiting to be sent",
+          "locales": {
+            "zh": {
+              "title": "调整待发送消息",
+              "description": "编辑、删除或调整待发送消息的顺序"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.operations",
+            "operation": "changeQueuedInput"
+          }
+        },
+        {
+          "id": "pal.app-conversations.catalog.changed",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Observe conversation changes",
+          "description": "Receive conversation updates after they are saved",
+          "locales": {
+            "zh": {
+              "title": "订阅会话变化",
+              "description": "接收会话保存后的更新"
+            }
+          },
+          "effect": "observe",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.conversations.catalog",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "pal.app-conversations.history.list",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "List conversations",
+          "description": "Read the conversation list in a project",
+          "locales": {
+            "zh": {
+              "title": "会话列表",
+              "description": "读取项目内的会话列表"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.history",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.app-conversations.history.snapshot",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read conversation snapshot",
+          "description": "Read messages and run state from a conversation",
+          "locales": {
+            "zh": {
+              "title": "会话快照",
+              "description": "读取会话消息和运行状态"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.history",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "pal.app-conversations.history.inherited-origins",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Resolve inherited message origins",
+          "description": "Resolve host-recorded branch origins for inherited text",
+          "locales": {
+            "zh": {
+              "title": "查找继承消息来源",
+              "description": "根据会话分支记录查找继承文本的原始会话"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.history",
+            "operation": "inheritedOrigins"
+          }
+        },
+        {
+          "id": "pal.app-conversations.events.changed",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Observe run events",
+          "description": "Receive conversation run and tool events",
+          "locales": {
+            "zh": {
+              "title": "运行事件",
+              "description": "订阅会话运行和工具事件"
+            }
+          },
+          "effect": "observe",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.conversations.events",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "pal.app-conversations.events.since",
+          "group": {
+            "id": "pal.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read recent run events",
+          "description": "Replay conversation events since a cursor",
+          "locales": {
+            "zh": {
+              "title": "运行事件回放",
+              "description": "读取游标之后的会话事件"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.conversations.events",
+            "operation": "since"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "id": "pal.app-projects.catalog.get",
+          "reason": "Check the project that owns a conversation"
+        },
+        {
+          "id": "pal.app-projects.catalog.snapshot",
+          "reason": "Reconcile conversation drafts with the current project catalog"
+        },
+        {
+          "id": "pal.app-projects.catalog.changed",
+          "reason": "Discard drafts after their project is removed"
+        },
+        {
+          "id": "pal.workspace-resources.resources.allocate",
+          "reason": "Allocate a directory resource for an independent conversation"
+        }
+      ]
+    }
+  },
+  "provides": {
+    "pal.app-conversations.catalog": {
+      "contract": "pal.conversations.catalog",
+      "apiVersion": 1
+    },
+    "pal.app-conversations.operations": {
+      "contract": "pal.conversations.operations",
+      "apiVersion": 1
+    },
+    "pal.app-conversations.history": {
+      "contract": "pal.conversations.history",
+      "apiVersion": 1
+    },
+    "pal.app-conversations.events": {
+      "contract": "pal.conversations.events",
+      "apiVersion": 1
+    }
+  },
+  "title": "Conversation views"
+}

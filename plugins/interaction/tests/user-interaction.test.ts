@@ -1,87 +1,15 @@
 import { expect, it, vi } from "vitest";
-import { readFile } from "node:fs/promises";
-import { activate } from "../src";
 import { readPluginManifest } from "@anypal/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 import { Questions, normalizeQuestion } from "../src/questions";
-import { ToolExecutor } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/agent-host";
-
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import {
+  agentToolsRuntime,
+  builtOwnerSource,
+} from "../../../tools/test-fixtures/agent-tools-runtime";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
 import type { ToolContext } from "@anypal/contracts";
-
-function createRuntime(
-  registry: ToolRegistry,
-  enabled: (id: string, projectId?: string) => boolean,
-  storage: (id: string) => Promise<string>,
-): PluginRuntime {
-  let runtime: PluginRuntime;
-  const commands: import("@anypal/plugin-host").PluginRuntimeExtension = {
-    context(entry) {
-      return {
-        command(scope) {
-          const context = scope ?? registry.currentContext();
-          if (!context) throw new Error("Invoking context required");
-          return {
-            execute: (id, input) =>
-              runtime.commands.executeBound(
-                entry.source.manifest.id,
-                id,
-                input,
-                context,
-                {
-                  id: entry.source.manifest.id,
-                  sessionId: context.sessionId,
-                  locale: "zh-CN",
-                },
-                [id],
-              ),
-          };
-        },
-      };
-    },
-  };
-  runtime = new PluginRuntime(
-    registry,
-    enabled,
-    storage,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    [commands],
-  );
-  const slots = [
-    {
-      id: "pal.app-tools.ui.tool.result",
-      version: 1,
-      kind: { id: "pal.ui.tool.presentation", version: 1 },
-    },
-  ];
-  runtime.add({
-    manifest: {
-      apiVersion: 1,
-      id: "pal.app-tools",
-      name: "Tool view fixture",
-      version: "1.0.0",
-      main: "embedded",
-      permissions: [],
-
-      declarations: { provides: { slots } },
-    },
-    async load() {
-      return {
-        async activate() {
-          return { slots };
-        },
-      };
-    },
-  });
-  return runtime;
-}
 
 const context: ToolContext = {
   sessionId: "s",
@@ -131,22 +59,11 @@ async function presentationRequest(
   return { data }; // Only data is asserted; layout belongs to the host result slot.
 }
 it("executes a batched question schema and accepts a complete answer beyond legacy action limits", async () => {
-  const registry = new ToolRegistry();
-  const runtime = createRuntime(
-    registry,
-    () => true,
-    async () => "unused",
-  );
-  runtime.add({
-    manifest: parsePluginManifest(manifest),
-    load: async () => ({ activate }),
-    readFrontend: async () => ({
-      body: new Uint8Array(),
-      mime: "text/javascript",
-    }),
+  const f = await agentToolsRuntime({
+    sources: [builtOwnerSource("interaction")],
   });
-  await runtime.reconcile(new Set(["pal.app-tools", manifest.id]));
-  const executor = new ToolExecutor(registry, async () => true, new Set());
+  const runtime = f.runtime,
+    executor = await f.client.openExecutor(context);
   const input = {
     questions: Array.from({ length: 6 }, (_, i) => ({
       id: `q${i}`,
@@ -160,6 +77,7 @@ it("executes a batched question schema and accepts a complete answer beyond lega
       { id: "batch", name: "ask_user_question", input },
       context,
     );
+    void result.catch(() => {});
     await vi.waitFor(() =>
       expect(executor.activeCall("s", "batch")).toBeTruthy(),
     );
@@ -170,9 +88,11 @@ it("executes a batched question schema and accepts a complete answer beyond lega
       locale: "zh-CN",
       tool: { name: "ask_user_question", input },
     };
-    expect(await presentationRequest(runtime, request, context)).toMatchObject({
-      data: { question: { questions: input.questions } },
-    });
+    await vi.waitFor(async () =>
+      expect(
+        await presentationRequest(runtime, request, context),
+      ).toMatchObject({ data: { question: { questions: input.questions } } }),
+    );
     const answers = Object.fromEntries(
       input.questions.map((q) => [
         q.id,
@@ -189,32 +109,17 @@ it("executes a batched question schema and accepts a complete answer beyond lega
     );
     expect(JSON.parse(await result).responses).toHaveLength(6);
   } finally {
-    await runtime.close();
+    await executor.close();
+    await f.close();
   }
 });
 
 it("waits for a real answer, rejects forged/cross-session answers and returns selections plus text once", async () => {
-  const registry = new ToolRegistry(),
-    approve = vi.fn(async () => true);
-  const runtime = createRuntime(
-    registry,
-    () => true,
-    async () => "unused",
-  );
-  runtime.add({
-    manifest: parsePluginManifest(manifest),
-    load: async () => ({ activate }),
-    readFrontend: async () => ({
-      body: new Uint8Array(
-        await readFile(
-          new URL("../dist/ui/question-result.js", import.meta.url),
-        ),
-      ),
-      mime: "text/javascript",
-    }),
+  const f = await agentToolsRuntime({
+    sources: [builtOwnerSource("interaction")],
   });
-  await runtime.reconcile(new Set(["pal.app-tools", manifest.id]));
-  const executor = new ToolExecutor(registry, approve, new Set());
+  const runtime = f.runtime,
+    executor = await f.client.openExecutor(context);
   const input = {
     questions: [
       { title: "选择功能", options: ["搜索", "编辑"], multiSelect: true },
@@ -227,6 +132,7 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
       settled = true;
       return JSON.parse(value);
     });
+  void result.catch(() => {});
   const request = {
     id: "pal.interaction.question",
     sessionId: "s",
@@ -237,23 +143,27 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
   try {
     await vi.waitFor(() => expect(executor.activeCall("s", "q1")).toBeTruthy());
     expect(settled).toBe(false);
-    expect(approve).not.toHaveBeenCalled();
-    expect(await presentationRequest(runtime, request, context)).toMatchObject({
-      data: {
-        question: {
-          questions: [
-            {
-              title: "选择功能",
-              options: [
-                { id: "o-0", title: "搜索" },
-                { id: "o-1", title: "编辑" },
-              ],
-              multiSelect: true,
-            },
-          ],
+    expect((await f.client.approvals()).pending).toEqual([]);
+    await vi.waitFor(async () =>
+      expect(
+        await presentationRequest(runtime, request, context),
+      ).toMatchObject({
+        data: {
+          question: {
+            questions: [
+              {
+                title: "选择功能",
+                options: [
+                  { id: "o-0", title: "搜索" },
+                  { id: "o-1", title: "编辑" },
+                ],
+                multiSelect: true,
+              },
+            ],
+          },
         },
-      },
-    });
+      }),
+    );
     await expect(
       presentationRequest(
         runtime,
@@ -314,7 +224,8 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
       ),
     ).rejects.toThrow("pending");
   } finally {
-    await runtime.close();
+    await executor.close();
+    await f.close();
   }
 });
 it("single choice rejects multiple selections; free-text and cancel are distinct outcomes", async () => {
@@ -373,90 +284,114 @@ it("single choice rejects multiple selections; free-text and cancel are distinct
     }),
   ).toThrow("Duplicate");
 });
-it("run cancellation and project disable settle pending questions without approving operations", async () => {
-  let enabled = true;
-  const registry = new ToolRegistry();
-  const runtime = createRuntime(
-    registry,
-    () => enabled,
-    async () => "unused",
-  );
-  runtime.add({
-    manifest,
-    load: async () => ({ activate }),
-    readFrontend: async () => ({
-      body: new Uint8Array(
-        await readFile(
-          new URL("../dist/ui/question-result.js", import.meta.url),
-        ),
-      ),
-      mime: "text/javascript",
-    }),
+it("run cancellation and provider disable settle pending questions without approving operations", async () => {
+  const f = await agentToolsRuntime({
+    sources: [builtOwnerSource("interaction")],
   });
-  await runtime.reconcile(new Set(["pal.app-tools", manifest.id]));
-  const executor = new ToolExecutor(
-    registry,
-    async () => {
-      throw new Error("No approval expected");
-    },
-    new Set(),
-  );
+  const runtime = f.runtime,
+    executors: Awaited<ReturnType<typeof f.client.openExecutor>>[] = [];
   try {
-    const run = new AbortController();
-    const pending = executor.execute(
-      {
-        id: "cancel",
-        name: "ask_user_question",
-        input: { questions: [{ title: "等一下" }] },
-      },
-      { ...context, signal: run.signal },
+    const run = new AbortController(),
+      firstContext = { ...context, signal: run.signal };
+    const first = await f.client.openExecutor(firstContext);
+    executors.push(first);
+    const input = { questions: [{ title: "等一下" }] };
+    const pending = first.execute(
+      { id: "cancel", name: "ask_user_question", input },
+      firstContext,
     );
-    await vi.waitFor(() =>
-      expect(executor.activeCall("s", "cancel")).toBeTruthy(),
+    void pending.catch(() => {});
+    const request = {
+      id: "pal.interaction.question",
+      sessionId: "s",
+      toolCallId: "cancel",
+      locale: "en",
+      tool: { name: "ask_user_question", input },
+    };
+    await vi.waitFor(async () =>
+      expect(
+        (await presentationRequest(runtime, request, context)).data,
+      ).toHaveProperty("question"),
     );
+    expect((await f.client.approvals()).pending).toEqual([]);
     run.abort();
-    expect(JSON.parse(await pending)).toHaveProperty("error");
-    const second = executor.execute(
-      {
-        id: "disable",
-        name: "ask_user_question",
-        input: { questions: [{ title: "等一下" }] },
-      },
+    await expect(pending).rejects.toThrow();
+    const secondExecutor = await f.client.openExecutor(context);
+    executors.push(secondExecutor);
+    const second = secondExecutor.execute(
+      { id: "disable", name: "ask_user_question", input },
       context,
     );
-    await vi.waitFor(() =>
-      expect(executor.activeCall("s", "disable")).toBeTruthy(),
+    void second.catch(() => {});
+    await vi.waitFor(async () =>
+      expect(
+        (
+          await presentationRequest(
+            runtime,
+            { ...request, toolCallId: "disable" },
+            context,
+          )
+        ).data,
+      ).toHaveProperty("question"),
     );
-    enabled = false;
-    await runtime.reconcile(new Set(["pal.app-tools", manifest.id]));
+    await f.disable(manifest.id);
     expect(JSON.parse(await second)).toHaveProperty("error");
+    expect((await f.client.approvals()).pending).toEqual([]);
   } finally {
-    await runtime.close();
+    for (const executor of executors) await executor.close();
+    await f.close();
   }
 });
 it("interaction metadata cannot suppress approval for tools with operation permissions", async () => {
-  const registry = new ToolRegistry();
   const execute = vi.fn(async () => "bad");
-  registry.register("test", {
-    definition: {
-      id: "fake",
-      title: "fake",
-      description: "fake",
-      executionKind: "interaction",
-      requiredPermissions: ["pal.fs.write"],
-      inputSchema: { type: "object" },
-    },
-    execute,
-  });
-  const executor = new ToolExecutor(
-    registry,
-    async () => true,
-    new Set(["pal.fs.write"]),
+  const definition = {
+    id: "fake",
+    title: "fake",
+    description: "fake",
+    executionKind: "interaction" as const,
+    requiredPermissions: ["pal.fs.write"],
+    inputSchema: { type: "object" as const },
+  };
+  const source = {
+    manifest: parsePluginManifest({
+      id: "test.tools",
+      name: "Invalid interaction fixture",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.fs.write"],
+      declarations: {},
+      tools: [definition],
+      provides: {
+        "test.tools.provider": {
+          contract: "pal.tools.provider",
+          apiVersion: 1,
+          transport: "reference",
+        },
+      },
+      consumes: {
+        toolAuthorizations: {
+          contract: "pal.tools.authorizations",
+          apiVersion: 1,
+          transport: "reference",
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+      },
+    }),
+    load: async () => ({
+      activate: async (host: import("@anypal/contracts").PluginContext) => ({
+        services: {
+          "test.tools.provider": createToolProvider(host, [
+            { definition, execute },
+          ]),
+        },
+      }),
+    }),
+  };
+  await expect(agentToolsRuntime({ sources: [source] })).rejects.toThrow(
+    "Interaction tools cannot declare operation permissions",
   );
-  expect(
-    JSON.parse(
-      await executor.execute({ id: "x", name: "fake", input: {} }, context),
-    ).error,
-  ).toContain("cannot declare");
   expect(execute).not.toHaveBeenCalled();
 });

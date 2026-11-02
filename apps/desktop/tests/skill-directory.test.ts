@@ -1,733 +1,241 @@
-import { ExecutionResources } from "../src/main/services/execution-resources";
 import {
   mkdtemp,
   mkdir,
   writeFile,
+  readFile,
   rm,
   symlink,
-  realpath,
-  readFile,
 } from "node:fs/promises";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
-import { PluginService } from "../src/main/plugins/plugin-service";
-import { scanSkillDirectory } from "../src/main/plugins/skill-directory";
-import { localSkillSource } from "../src/main/plugins/local-skill-source";
 import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
-import { skillEnvelope, skillCatalog } from "./fixtures/skill-envelope";
+import { createSkillSource } from "@anypal/plugin-sdk/skill-source";
+import type { PluginSource } from "@anypal/plugin-host";
+import { extensionOwnerFixture } from "./fixtures/extension-owner";
 
 const cleanups: (() => Promise<void>)[] = [];
-it("keeps local skills and prompt preparation usable without probing offline SSH projects", async () => {
-  const h = await setup();
-  await skill(join(h.global, "local-review"), "local-review", "Local guidance");
-  let connected = false;
-  const file = vi.fn(async (operation: string, args: unknown[]) => {
-    if (!connected) return new Promise(() => {});
-    if (operation === "realpath") return args[0];
-    if (operation === "readdir") return [];
-    throw new Error(`Unexpected operation: ${operation}`);
-  });
-  const uninstall = installRemoteWorkspaceTransport({
-    connected: () => connected,
-    file,
-    spawn: () => {
-      throw new Error("Unexpected remote spawn");
-    },
-    pty: async () => {
-      throw new Error("Unexpected remote terminal");
-    },
-  });
-  cleanups.push(async () => uninstall());
-  const remote = "ssh://offline/opt/component";
-  h.options.workspaces = new ExecutionResources(() => [
-    { id: "one", path: remote },
-  ]);
-  const sections = await h.service.collectPromptSections({
-    ...context,
-    workspacePath: remote,
-  });
-  expect(sections.some((section) => section.id === "ssh-workspace")).toBe(true);
-  expect(
-    sections.find((section) => section.id === "ssh-workspace")?.text,
-  ).toContain(
-    "Normal conversation and tools that do not access the server remain available",
-  );
-  expect(h.catalog().map((item) => item.id)).toContain("local-review");
-  expect(file).not.toHaveBeenCalled();
-  connected = true;
-  await h.service.collectPromptSections({ ...context, workspacePath: remote });
-  expect(file.mock.calls.map(([operation]) => operation)).toEqual([
-    "realpath",
-    "readdir",
-    "realpath",
-    "readdir",
-  ]);
+afterEach(async () => {
+  for (const close of cleanups.splice(0).reverse()) await close();
 });
-it("does not list offline SSH discovery roots as broken extensions and retries after reconnect", async () => {
-  const h = await setup();
-  let failure: Error | undefined = new Error(
-    "connect ECONNREFUSED 127.0.0.1:1070",
+async function setup(sources: readonly PluginSource[] = []) {
+  const root = await mkdtemp(join(tmpdir(), "pal-skill-discovery-")),
+    h = await extensionOwnerFixture(root, { sources });
+  cleanups.push(async () => {
+    await h.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const global = join(root, "global");
+  await mkdir(global);
+  const client = h.skills();
+  await client.addRoot(global);
+  return { ...h, root, global, client };
+}
+async function skill(path: string, name: string, body = "Instructions") {
+  await mkdir(path, { recursive: true });
+  await writeFile(
+    join(path, "SKILL.md"),
+    `---\nname: ${name}\ndescription: ${name} guidance\n---\n${body}`,
   );
-  const reads: string[] = [];
-  const uninstall = installRemoteWorkspaceTransport({
-    async file(operation, args) {
-      reads.push(operation);
-      if (failure) throw failure;
-      if (operation === "realpath") return args[0];
-      if (operation === "readdir") return [];
-      if (operation === "readFile")
-        throw Object.assign(new Error("Missing project configuration"), {
-          code: "ENOENT",
-        });
-      throw new Error(`Unexpected operation: ${operation}`);
-    },
+  return path;
+}
+
+it("keeps global skills available in projectless or offline-workspace scopes without probing remote project directories", async () => {
+  const h = await setup();
+  await skill(join(h.global, "review"), "local-review", "Local guidance");
+  const file = vi.fn(async () => {
+    throw new Error("Offline");
+  });
+  const off = installRemoteWorkspaceTransport({
+    connected: () => false,
+    file,
     spawn() {
       throw new Error("Unexpected spawn");
     },
     async pty() {
-      throw new Error("Unexpected pty");
+      throw new Error("Unexpected terminal");
     },
   });
-  cleanups.push(async () => uninstall());
-  const remote = "ssh://offline/opt/component";
-  h.options.workspaces = new ExecutionResources(() => [
-    { id: "one", path: remote },
-  ]);
-  expect((await h.service.listFresh("one")).errors).toEqual([]);
-  expect(reads.filter((operation) => operation !== "readFile")).toEqual([
-    "realpath",
-    "realpath",
-  ]);
-  failure = new Error("Permission denied");
-  expect((await h.service.listFresh("one")).errors).toHaveLength(2);
-  failure = undefined;
-  reads.length = 0;
-  expect((await h.service.listFresh("one")).errors).toEqual([]);
-  expect(reads.filter((operation) => operation !== "readFile")).toEqual([
-    "realpath",
-    "readdir",
-    "realpath",
-    "readdir",
-  ]);
+  cleanups.push(async () => off());
+  for (const projectId of [undefined, "offline-project"]) {
+    const client = h.client.withScope(projectId ? { projectId } : {});
+    expect(await client.read("review")).toContain("Local guidance");
+  }
+  expect(file).not.toHaveBeenCalled();
 });
-afterEach(async () => {
-  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-});
-
-it("identifies skills by directory ID, retaining distinct skills with the same display name", async () => {
+it("retains distinct directory invocation IDs for duplicate display names and discovers nested metadata fallbacks", async () => {
   const h = await setup();
-  await skill(join(h.global, "team-a", "review"), "Review", "A instructions");
-  await skill(join(h.global, "team-b", "review"), "Review", "B instructions");
-  await skill(
-    join(h.workspace, ".pal", "skills", "team-a", "review"),
-    "Project display name",
-    "Project A instructions",
-  );
-  await h.refresh();
-  expect(
-    h
-      .catalog()
-      .map((item) => item.id)
-      .sort(),
-  ).toEqual(["team-a/review", "team-b/review"]);
-  const execute = (id: string) =>
-    h.executor.execute(
-      { id, name: "skill_execute", input: { skill: id } },
-      context,
-    );
-  expect(skillEnvelope(await execute("team-a/review")).instructions).toBe(
-    "Project A instructions",
-  );
-  expect(skillEnvelope(await execute("team-b/review")).instructions).toBe(
-    "B instructions",
-  );
-  expect(JSON.parse(await execute("Review")).error).toContain(
-    "Skill unavailable",
+  await skill(join(h.global, "first"), "Same", "FIRST");
+  await skill(join(h.global, "second"), "Same", "SECOND");
+  await skill(join(h.global, "group", "inner"), "Nested", "NESTED");
+  await mkdir(join(h.global, "fallback"));
+  await writeFile(join(h.global, "fallback", "SKILL.md"), "No front matter");
+  const entries = await h.client.list();
+  expect(entries.filter((item) => item.name === "Same")).toHaveLength(2);
+  expect(await h.client.read("first")).toContain("FIRST");
+  expect(await h.client.read("second")).toContain("SECOND");
+  expect(await h.client.read("group/inner")).toContain("NESTED");
+  expect(entries.find((item) => item.invocationId === "fallback")?.name).toBe(
+    "fallback",
   );
 });
-
-it("discovers nested skill files and supplies metadata fallbacks from directory IDs", async () => {
-  const h = await setup();
-  await skill(join(h.global, "bundle"), "Bundle");
-  await mkdir(join(h.global, "bundle", "actions"), { recursive: true });
-  await writeFile(
-    join(h.global, "bundle", "actions", "SKILL.md"),
-    "Use the nested action instructions.",
-  );
-  await skill(join(h.global, "bundle", "examples", "ignored"), "Ignored");
-  await h.refresh();
-  expect(
-    h
-      .catalog()
-      .map((item) => item.id)
-      .sort(),
-  ).toEqual(["bundle", "bundle/actions"]);
-  const result = await h.executor.execute(
-    {
-      id: "nested",
-      name: "skill_execute",
-      input: { skill: "./bundle\\actions" },
-    },
-    context,
-  );
-  expect(result).toContain('The "actions" skill is loading');
-  expect(result).toContain("Use the nested action instructions.");
-});
-
-it("keeps skill module switches application-owned, ignores file enable, and preserves usage settings on restart", async () => {
-  const h = await setup();
-  const path = join(h.global, "review", "SKILL.md");
-  await skill(join(h.global, "review"), "Review");
-  await writeFile(
-    path,
-    "---\nname: Review\ndescription: Review guidance\nenable: false\nallowed-tools: [filesystem_read, terminal_execute]\n---\nFollow the review workflow.",
-  );
-  await h.refresh();
-  const original = await readFile(path, "utf8");
-  expect(h.catalog()).toHaveLength(1); // Snow's enable field is not a PAL preference.
-  const discovered = (await h.service.listFresh("one")).plugins[0]!;
-  await h.service.setEnabled("review", false);
-  expect(h.catalog()).toEqual([]);
-  expect(await readFile(join(h.root, "config.yml"), "utf8")).toContain(
-    discovered.manifest.id + ":",
-  );
-  expect(await readFile(path, "utf8")).toBe(original);
-  await h.service.setEnabled("review", true);
-  const result = await h.executor.execute(
-    { id: "review", name: "skill_execute", input: { skill: "review" } },
-    context,
-  );
-  expect(result).toMatch(/^<command-message>/);
-  expect(result).toContain("<tool-restrictions>");
-  expect(result).toContain("- filesystem_read\n- terminal_execute");
-  expect(h.executor.definitions({ ...context, projectId: "two" })).toHaveLength(
-    1,
-  );
-  await h.service.setEnabled("review", false);
-  expect(h.catalog()).toEqual([]); // Application disablement removes this module everywhere.
-  await h.service.setEnabled("review", false);
-  await h.service.setEnabled("review", true);
-  expect(await readFile(path, "utf8")).toBe(original);
-  expect(h.catalog()).toHaveLength(1); // Application enablement applies to both projects.
-  expect(h.executor.definitions({ ...context, projectId: "two" })).toHaveLength(
-    1,
-  );
-  await h.service.close();
-  const tools = new ToolRegistry();
-  const restarted = new PluginService(
-    join(h.root, "prefs.json"),
-    join(h.root, "storage"),
-    tools,
-    [],
-    h.options,
-  );
-  cleanups.push(() => restarted.close());
-  await restarted.initialize();
-  const executor = new ToolExecutor(tools, async () => true);
-  expect(executor.definitions(context)).toHaveLength(1);
-  expect(executor.definitions({ ...context, projectId: "two" })).toHaveLength(
-    1,
-  );
-  await restarted.setEnabled("review", true);
-  expect(executor.definitions(context)).toHaveLength(1);
-  expect(await readFile(path, "utf8")).toBe(original);
-});
-
-it("refreshes the source again at execution and returns full instructions as unescaped text", async () => {
-  const h = await setup();
-  const directory = join(h.global, "fresh");
-  await skill(directory, "Original", "Old body");
-  await h.refresh();
-  await skill(
-    directory,
-    "Changed",
-    "First line\nSecond line",
-    "Changed description",
-  );
-  const result = await h.executor.execute(
-    { id: "fresh", name: "skill_execute", input: { skill: "fresh" } },
-    context,
-  );
-  expect(result).toMatch(/^<command-message>The "Changed" skill is loading/);
-  expect(result).toContain("First line\nSecond line");
-  expect(() => JSON.parse(result)).toThrow();
-  expect(h.catalog()).toMatchObject([
-    { id: "fresh", description: "Changed description" },
-  ]);
-});
-const context = {
-  sessionId: "s",
-  runId: "r",
-  projectId: "one",
-  signal: new AbortController().signal,
-};
-it("refreshes explicitly imported skills without discovery roots, including invalid-file recovery", async () => {
-  const h = await setup();
-  await h.service.close();
-  const directory = join(h.root, "managed", "review");
-  await skill(directory, "Original", "Old body");
-  const tools = new ToolRegistry();
-  const create = () =>
-    new PluginService(
-      join(h.root, "managed-prefs.json"),
-      join(h.root, "managed-storage"),
-      tools,
-    );
-  let service = create();
-  cleanups.push(() => service.close());
-  await service.initialize();
-  await service.importDirectory(
-    join(directory, "SKILL.md"),
-    "skill",
-    undefined,
-    undefined,
-    "team/review",
-  );
-  await service.setEnabled("team/review", true);
-  const execute = () =>
-    tools
-      .get("skill_execute")!
-      .contribution.execute({ skill: "team/review" }, context);
-  await skill(directory, "Updated", "Fresh instructions");
-  expect(await execute()).toContain('The "Updated" skill is loading');
-  expect(await execute()).toContain("Fresh instructions");
-  await writeFile(
-    join(directory, "SKILL.md"),
-    "---\nname: [broken\n---\nInvalid",
-  );
-  await expect(execute()).rejects.toThrow("unavailable");
-  await skill(directory, "Recovered", "Recovered instructions");
-  await service.listFresh("one");
-  expect(await execute()).toContain("Recovered instructions");
-  await service.close();
-  // A further metadata edit while the host is stopped must also refresh on startup.
-  await skill(directory, "Restarted", "Restart instructions");
-  service = create();
-  await service.initialize();
-  expect(await execute()).toContain('The "Restarted" skill is loading');
-});
-
-it("lets a managed directory ID override a discovered copy without activating its disabled fallback", async () => {
-  const h = await setup();
-  await skill(join(h.global, "review"), "Shared", "Shared body");
-  const directory = join(h.root, "managed", "review");
-  await skill(directory, "Managed", "Managed body");
-  await h.service.importDirectory(join(directory, "SKILL.md"), "skill");
-  await h.service.setEnabled(
-    (await h.service.listFresh("one")).plugins[0]!.manifest.id,
-    true,
-  );
-  expect((await h.service.listFresh("one")).plugins).toHaveLength(1);
-  expect(
-    skillEnvelope(
-      await h.executor.execute(
-        { id: "managed", name: "skill_execute", input: { skill: "review" } },
-        context,
-      ),
-    ).instructions,
-  ).toBe("Managed body");
-  await h.service.config.setEnabled("skills", "review", false, null);
-  await h.service.prepareConfiguration(context);
-  expect(h.executor.definitions(context)).toEqual([]);
-});
-it("selects an imported workspace skill by its business ownership without making module enablement project-owned", async () => {
-  const h = await setup();
-  await skill(join(h.global, "review"), "Shared", "Shared body");
-  await skill(
-    join(h.workspace, ".agents", "skills", "review"),
-    "Discovered",
-    "Discovered body",
-  );
-  const directory = join(h.root, "managed", "review");
-  await skill(directory, "Managed", "Managed body");
-  await h.service.importDirectory(
-    join(directory, "SKILL.md"),
-    "skill",
-    undefined,
-    undefined,
-    undefined,
-    { projectId: "one" },
-  );
-  const selected = (await h.service.listFresh("one")).plugins[0]!;
-  expect(selected.manifest.skills?.[0]?.name).toBe("Managed");
-  await h.service.setEnabled(selected.manifest.id, true);
-  const execute = async (projectId: string) =>
-    skillEnvelope(
-      await h.executor.execute(
-        { id: projectId, name: "skill_execute", input: { skill: "review" } },
-        { ...context, projectId },
-      ),
-    ).instructions;
-  expect(await execute("one")).toBe("Managed body");
-  expect(await execute("two")).toBe("Shared body");
-  expect(
-    h.service
-      .list(null)
-      .plugins.find((item) => item.manifest.id === selected.manifest.id)?.state,
-  ).toBe("active");
-});
-
-async function skill(
-  directory: string,
-  name: string,
-  body = "Current instructions",
-  description = "Test skill",
-) {
-  await mkdir(directory, { recursive: true });
-  await writeFile(
-    join(directory, "SKILL.md"),
-    `---\nname: ${name}\ndescription: ${description}\n---\n${body}`,
-  );
-}
-async function setup() {
-  const root = await mkdtemp(join(tmpdir(), "pal-discovered-skills-"));
-  const global = join(root, ".agents", "skills");
-  const workspace = join(root, "project");
-  const tools = new ToolRegistry();
-  const options = {
-    skillDirectories: [global],
-    workspaces: new ExecutionResources(() => [
-      { id: "one", path: workspace },
-      { id: "two", path: join(root, "two") },
-    ]),
-  };
-  const service = new PluginService(
-    join(root, "prefs.json"),
-    join(root, "storage"),
-    tools,
-    [],
-    options,
-  );
-  await service.initialize();
-  cleanups.push(
-    () => rm(root, { recursive: true, force: true }),
-    () => service.close(),
-  );
-  const executor = new ToolExecutor(tools, async () => true);
-  const catalog = () =>
-    skillCatalog(
-      executor.definitions(context).find((t) => t.id === "skill_execute")
-        ?.description ?? "",
-    ) as { skill: string; id: string; description: string }[];
-  const refresh = () => service.collectPromptSections(context);
-  return {
-    root,
-    global,
-    workspace,
-    tools,
-    options,
-    service,
-    executor,
-    catalog,
-    refresh,
-  };
-}
-
-it("refreshes CLI-installed metadata, strips front matter, and removes invalid/deleted skills", async () => {
-  const h = await setup();
-  const directory = join(h.global, "custom-capability");
-  await skill(
-    directory,
-    "custom-capability",
-    "Invoke another available skill when required.",
-  );
-  await h.refresh();
-  expect(h.catalog()).toMatchObject([{ skill: "custom-capability" }]);
-  const result = skillEnvelope(
-    await h.executor.execute(
-      {
-        id: "invoke",
-        name: "skill_execute",
-        input: { skill: "custom-capability" },
-      },
-      context,
-    ),
-  );
-  expect(result.instructions).toBe(
-    "Invoke another available skill when required.",
-  );
-  expect(result.rootPath).toBe(await realpath(directory));
-  await writeFile(
-    join(directory, "SKILL.md"),
-    "---\ndescription: Test skill\n# Formatting changes do not stale the registry\nname: custom-capability\n---\nReformatted instructions",
-  );
-  await h.refresh();
-  expect(
-    skillEnvelope(
-      await h.executor.execute(
-        {
-          id: "formatted",
-          name: "skill_execute",
-          input: { skill: "custom-capability" },
-        },
-        context,
-      ),
-    ).instructions,
-  ).toBe("Reformatted instructions");
-  await skill(
-    directory,
-    "renamed-capability",
-    "Updated body",
-    "Updated description",
-  );
-  await h.refresh();
-  expect(h.catalog()).toMatchObject([
-    { skill: "custom-capability", description: "Updated description" },
-  ]);
-  await writeFile(
-    join(directory, "SKILL.md"),
-    "---\nname: [invalid\n---\nInvalid metadata",
-  );
-  await h.refresh();
-  expect(h.catalog()).toEqual([]);
-  expect(h.service.list("one").errors[0]?.message).toBeTruthy();
-  await skill(directory, "restored-capability");
-  await h.refresh();
-  expect(h.catalog()).toHaveLength(1);
-  await rm(directory, { recursive: true });
-  await h.refresh();
-  expect(h.catalog()).toEqual([]);
-});
-
-it("preserves user disablement across scans and restart and scopes project installs", async () => {
-  const h = await setup();
-  await skill(join(h.workspace, ".agents", "skills", "review"), "review");
-  await h.refresh();
-  const id = h.catalog()[0]!.id;
-  expect(h.executor.definitions({ ...context, projectId: "two" })).toEqual([]);
-  await h.service.setEnabled(id, false);
-  await h.refresh();
-  expect(h.catalog()).toEqual([]);
-  await h.service.close();
-  const tools = new ToolRegistry();
-  const restarted = new PluginService(
-    join(h.root, "prefs.json"),
-    join(h.root, "storage"),
-    tools,
-    [],
-    h.options,
-  );
-  cleanups.push(() => restarted.close());
-  await restarted.initialize();
-  expect(
-    new ToolExecutor(tools, async () => true).definitions(context),
-  ).toEqual([]);
-  await restarted.setEnabled(id, true);
-  expect(
-    new ToolExecutor(tools, async () => true).definitions(context),
-  ).toHaveLength(1);
-});
-
-it("uses the project copy of a global skill by name without advertising duplicates", async () => {
-  const h = await setup();
-  await skill(join(h.global, "review"), "review", "Global instructions");
-  await skill(
-    join(h.workspace, ".pal", "skills", "review"),
-    "review",
-    "Project instructions",
-  );
-  await h.refresh();
-  expect(h.catalog()).toHaveLength(1);
-  const call = {
-    id: "invoke",
-    name: "skill_execute",
-    input: { skill: "review" },
-  };
-  expect(
-    skillEnvelope(await h.executor.execute(call, context)).instructions,
-  ).toBe("Project instructions");
-  expect(
-    skillEnvelope(
-      await h.executor.execute(
-        { ...call, id: "other" },
-        { ...context, projectId: "two" },
-      ),
-    ).instructions,
-  ).toBe("Global instructions");
-  await h.service.config.setEnabled("skills", h.catalog()[0]!.id, false, "one");
-  await h.refresh();
-  expect(h.catalog()).toEqual([]);
-});
-
-it("follows CLI directory links, ignores native staging, and never evaluates scripts", async () => {
-  const h = await setup();
-  const actual = join(h.root, "actual");
-  await skill(actual, "linked");
+it("follows CLI directory links, ignores unresolved native staging and does not evaluate scripts", async () => {
+  const h = await setup(),
+    actual = await skill(join(h.root, "actual"), "Linked", "LINKED");
   await writeFile(
     join(actual, "index.cjs"),
-    'throw new Error("Must never execute");',
+    'throw new Error("Must never execute")',
   );
-  await mkdir(h.global, { recursive: true });
   await symlink(
     actual,
     join(h.global, "linked"),
     process.platform === "win32" ? "junction" : "dir",
   );
-  await skill(join(h.global, "staging", "unapproved"), "unapproved");
-  await skill(join(h.global, "installed", "managed"), "managed");
-  await h.refresh();
-  expect(h.catalog().map((t) => t.skill)).toEqual(["linked"]);
-  const scan = await scanSkillDirectory(h.global);
-  expect(scan.sources).toHaveLength(1);
-});
-
-it("uses the later configured global root for duplicate names and preserves its disabled state", async () => {
-  const h = await setup();
-  const palSkills = join(h.root, ".pal", "skills");
-  h.options.skillDirectories.push(palSkills);
-  await skill(join(h.global, "review"), "review", "Shared instructions");
-  await skill(join(palSkills, "review"), "review", "PAL instructions");
-  await h.refresh();
-  expect(h.catalog()).toHaveLength(1);
-  const result = skillEnvelope(
-    await h.executor.execute(
-      { id: "invoke", name: "skill_execute", input: { skill: "review" } },
-      context,
+  await skill(join(h.global, "staging", "unapproved"), "Unapproved");
+  await skill(join(h.global, "installed", "managed"), "Managed");
+  const entries = await h.client.list();
+  expect(entries.some((item) => item.invocationId === "linked")).toBe(true);
+  expect(
+    entries.some((item) =>
+      ["staging/unapproved", "installed/managed"].includes(item.invocationId),
     ),
-  );
-  expect(result.instructions).toBe("PAL instructions");
-  await h.service.config.setEnabled("skills", h.catalog()[0]!.id, false, "one");
-  await h.refresh();
-  expect(h.catalog()).toEqual([]);
+  ).toBe(false);
+  expect(await h.client.read("linked")).toContain("LINKED");
 });
-
-it("rejects metadata changed after catalog construction", async () => {
-  const h = await setup();
-  const directory = join(h.root, "race");
-  await skill(directory, "old-name");
-  const source = await localSkillSource(join(directory, "SKILL.md"));
-  const contribution = (await (await source.load()).activate({} as never))!
-    .skills![0]!;
-  await skill(directory, "new-name");
-  await expect(contribution.read(context)).rejects.toThrow("metadata changed");
+it("reads refreshed instructions as unescaped text and recovers invalid or removed discovery files", async () => {
+  const h = await setup(),
+    directory = await skill(
+      join(h.global, "review"),
+      "Review",
+      "<instructions>& exact text",
+    );
+  const before = (await h.client.list()).find(
+    (item) => item.invocationId === "review",
+  )!;
+  expect(await h.client.read(before.id)).toContain(
+    "<instructions>& exact text",
+  );
+  await writeFile(join(directory, "SKILL.md"), "---\nname: broken");
+  expect((await h.client.list()).some((item) => item.id === before.id)).toBe(
+    false,
+  );
+  await skill(directory, "Updated", "UPDATED");
+  expect(await h.client.read(before.id)).toContain("UPDATED");
+  await expect(h.client.read(before.id, before.revision)).rejects.toThrow(
+    /changed/,
+  );
+  await rm(directory, { recursive: true });
+  expect((await h.client.list()).some((item) => item.id === before.id)).toBe(
+    false,
+  );
 });
-
-it("refreshes settings from session-owned directories before any model request and isolates their execution", async () => {
-  const h = await setup();
-  await h.service.close();
-  const parent = join(h.root, "conversation-workspaces");
-  const owned = join(parent, "owner");
-  let workspaces = [
-    { projectId: "independent", sessionId: "owner", path: owned },
-  ];
-  const tools = new ToolRegistry();
-  const service = new PluginService(
-    join(h.root, "private-prefs.json"),
-    join(h.root, "private-storage"),
-    tools,
-    [],
-    {
-      skillDirectories: [h.global],
-      workspaces: new ExecutionResources(() => [
-        { id: "independent", path: parent },
-      ]),
-      skillWorkspaces: async () => workspaces,
-    },
-  );
-  cleanups.push(() => service.close());
-  await service.initialize();
-  await skill(join(owned, ".agents", "skills", "interview"), "interview");
-  const snapshot = await service.listFresh("independent", "owner");
-  expect(snapshot.plugins).toHaveLength(1);
-  expect(service.list(null).plugins.map((item) => item.manifest.id)).toContain(
-    snapshot.plugins[0]!.manifest.id,
-  );
-  expect(service.list("").plugins).toEqual([]);
-  expect(snapshot.plugins[0]).toMatchObject({
-    effectiveEnabled: true,
-  });
-  const executor = new ToolExecutor(tools, async () => true);
-  const ownContext = {
-    ...context,
-    projectId: "independent",
-    sessionId: "owner",
-    workspacePath: owned,
-  };
-  const siblingContext = {
-    ...ownContext,
-    sessionId: "sibling",
-    workspacePath: join(parent, "sibling"),
-  };
-  expect(executor.definitions(ownContext)).toHaveLength(1);
-  expect(executor.definitions(siblingContext)).toEqual([]);
-  const execute = tools.get("skill_execute")!.contribution.execute;
-  expect(await execute({ skill: "interview" }, ownContext)).toContain(
-    'The "interview" skill is loading',
-  );
-  await expect(execute({ skill: "interview" }, siblingContext)).rejects.toThrow(
-    "unavailable",
-  );
-  await service.collectPromptSections(ownContext);
-  workspaces = [];
-  expect((await service.listFresh("independent")).plugins).toEqual([]);
-});
-
-it("lists only the user copy of a bundled skill and keeps the disabled copy visible", async () => {
-  const h = await setup();
-  await h.service.close();
-  const bundled = join(h.root, "bundled", "catalog-helper");
-  await skill(bundled, "catalog-helper");
-  const defaults = join(h.root, "defaults.yml");
+it("keeps enablement in owner preferences, ignores file switches and preserves it across restart", async () => {
+  const h = await setup(),
+    directory = await skill(join(h.global, "review"), "Review");
   await writeFile(
-    defaults,
-    "version: 1\nprofiles:\n  default:\n    plugins:\n      pal.catalog-helper: { enabled: true }\n",
+    join(directory, "SKILL.md"),
+    "---\nname: Review\ndescription: Review\nenabled: false\n---\nBODY",
   );
-  await skill(join(h.global, "catalog-helper"), "catalog-helper");
-  const tools = new ToolRegistry();
-  const service = new PluginService(
-    join(h.root, "dedup-prefs.json"),
-    join(h.root, "dedup-storage"),
-    tools,
-    [],
-    {
-      ...h.options,
-      defaultComposition: defaults,
-      bundledSkills: [
-        await localSkillSource(join(bundled, "SKILL.md"), "pal.catalog-helper"),
-      ],
-    },
-  );
-  cleanups.push(() => service.close());
-  await service.initialize();
-  const snapshot = await service.listFresh("one");
-  expect(snapshot.plugins).toHaveLength(1);
-  expect(snapshot.plugins[0]!.origin).toBe("installed");
-  await service.setEnabled(snapshot.plugins[0]!.manifest.id, false);
-  const disabled = await service.listFresh("one");
-  expect(disabled.plugins).toHaveLength(1);
-  expect(disabled.plugins[0]!.effectiveEnabled).toBe(false);
+  const entry = (await h.client.list()).find(
+    (item) => item.invocationId === "review",
+  )!;
+  expect(entry.enabled).toBe(true);
+  await h.client.setEnabled([entry.id], false);
+  await h.restart(["pal.skills"]);
   expect(
-    new ToolExecutor(tools, async () => true).definitions(context),
-  ).toEqual([]);
+    (await h.client.list()).find((item) => item.id === entry.id)?.enabled,
+  ).toBe(false);
+  expect(await readFile(join(directory, "SKILL.md"), "utf8")).toContain(
+    "enabled: false",
+  );
+  await h.client.setEnabled([entry.id], true);
+  expect(await h.client.read(entry.id)).toContain("BODY");
 });
-
-it("keeps a workspace override local without hiding the global copy from sibling conversations", async () => {
+it("uses the later global root for duplicate invocations and does not fall back when its winning copy is disabled", async () => {
   const h = await setup();
-  await skill(join(h.global, "review"), "review", "Global body");
-  const local = join(h.root, "owned-workspace");
-  await skill(
-    join(local, ".agents", "skills", "review"),
-    "review",
-    "Session body",
-  );
-  const ownContext = { ...context, workspacePath: local };
-  await h.service.collectPromptSections(ownContext);
-  const call = {
-    id: "private",
-    name: "skill_execute",
-    input: { skill: "review" },
+  await skill(join(h.global, "review"), "Review", "FIRST");
+  const later = join(h.root, "later");
+  await skill(join(later, "review"), "Review", "LATER");
+  await h.client.addRoot(later);
+  expect(await h.client.read("review")).toContain("LATER");
+  const winner = (await h.client.list()).find(
+    (item) => item.invocationId === "review" && !item.shadowed,
+  )!;
+  await h.client.setEnabled([winner.id], false);
+  await expect(h.client.read("review")).rejects.toThrow(/unavailable/);
+  await h.restart(["pal.skills"]);
+  await expect(h.client.read("review")).rejects.toThrow(/unavailable/);
+});
+it("keeps workspace overrides local and refreshes a session's resources before the next skill read", async () => {
+  const h = await setup();
+  await skill(join(h.global, "review"), "Review", "GLOBAL");
+  const a = await h.resources.allocate(),
+    b = await h.resources.allocate();
+  await skill(join(a.path, ".agents/skills/review"), "Review", "A");
+  await skill(join(b.path, ".pal/skills/review"), "Review", "B");
+  const ac = h.client.withScope({ sessionId: "a" }),
+    bc = h.client.withScope({ sessionId: "b" });
+  expect(
+    await ac.read("review", undefined, { workspaceResource: a.id }),
+  ).toContain("A");
+  expect(
+    await bc.read("review", undefined, { workspaceResource: b.id }),
+  ).toContain("B");
+  const own = (await ac.list({ workspaceResource: a.id })).find(
+    (item) => item.invocationId === "review" && !item.shadowed,
+  )!;
+  await ac.setEnabled([own.id], false, { sessionId: "a" });
+  await expect(
+    ac.read("review", undefined, { workspaceResource: a.id }),
+  ).rejects.toThrow(/unavailable/);
+  expect(
+    await bc.read("review", undefined, { workspaceResource: b.id }),
+  ).toContain("B");
+  expect(await h.client.read("review")).toContain("GLOBAL");
+});
+it("selects a user copy over a static provider and restores the provider after explicit root removal", async () => {
+  const metadata = {
+    id: "example.skills.review",
+    invocationId: "review",
+    name: "Review",
+    description: "Review guidance",
   };
-  expect(
-    skillEnvelope(await h.executor.execute(call, ownContext)).instructions,
-  ).toBe("Session body");
-  expect(
-    skillEnvelope(
-      await h.executor.execute(
-        { ...call, id: "global" },
-        { ...context, sessionId: "other" },
-      ),
-    ).instructions,
-  ).toBe("Global body");
+  const source: PluginSource = {
+    manifest: {
+      id: "example.skills",
+      name: "Skill source",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.storage.read"],
+      declarations: {},
+      skills: [metadata],
+      provides: {
+        "example.skills.source": {
+          contract: "pal.skills.source",
+          apiVersion: 1,
+        },
+      },
+    },
+    load: async () => ({
+      activate: async (host) => ({
+        services: {
+          "example.skills.source": createSkillSource(
+            host,
+            [{ ...metadata, read: async () => "PROVIDER" }],
+            "1",
+          ),
+        },
+      }),
+    }),
+  };
+  const h = await setup([source]);
+  await skill(join(h.global, "review"), "Review", "USER");
+  expect(await h.client.read("review")).toContain("USER");
+  const root = (await h.client.roots()).find((item) => item.path === h.global)!;
+  await h.client.removeRoot(root.id);
+  expect(await h.client.read("review")).toContain("PROVIDER");
+  expect((await h.client.list()).some((item) => item.id === metadata.id)).toBe(
+    true,
+  );
 });

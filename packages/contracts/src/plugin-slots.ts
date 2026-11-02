@@ -55,6 +55,8 @@ export type PluginSlotRequest =
       handle: string;
       command: string;
       input?: unknown;
+      /** Narrow this invocation to commands declared read-only. */
+      readOnly?: boolean | undefined;
     }
   | { operation: "module"; mount: string; handle: string };
 export interface PluginSlotMount {
@@ -70,7 +72,11 @@ export interface PluginSlotMount {
   }): Promise<PluginSlotSnapshot>;
   invoke(
     item: PluginSlotItem,
-    request: { command: string; input?: unknown },
+    request: {
+      command: string;
+      input?: unknown;
+      readOnly?: boolean | undefined;
+    },
   ): Promise<unknown>;
   dispose(): Promise<void>;
   /** Available only in trusted host UI; loaded from the contributing plugin's declared module. */

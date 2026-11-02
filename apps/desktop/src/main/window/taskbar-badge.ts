@@ -1,4 +1,4 @@
-import { BrowserWindow, ipcMain, nativeImage } from "electron";
+import { app, BrowserWindow, ipcMain, nativeImage } from "electron";
 import { z } from "zod";
 
 const glyphs: Record<string, readonly string[]> = {
@@ -51,8 +51,29 @@ export function taskbarBadgeBitmap(count: number): Buffer {
   return bitmap;
 }
 
+const previous = new WeakMap<BrowserWindow, string>();
+export function setTaskbarBadge(
+  window: BrowserWindow,
+  count: number,
+  description = String(count),
+): void {
+  const key = JSON.stringify([count, description]);
+  if (previous.get(window) === key) return;
+  if (process.platform !== "win32") app.setBadgeCount(count);
+  else
+    window.setOverlayIcon(
+      count === 0
+        ? null
+        : nativeImage.createFromBitmap(taskbarBadgeBitmap(count), {
+            width: 64,
+            height: 64,
+          }),
+      count === 0 ? "" : description,
+    );
+  previous.set(window, key);
+}
+
 export function registerTaskbarBadge(): void {
-  const previous = new WeakMap<BrowserWindow, number>();
   ipcMain.handle("desktop-shell:unread-count", (event, input: unknown) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (
@@ -63,16 +84,6 @@ export function registerTaskbarBadge(): void {
     )
       throw new Error("Host window required");
     const count = z.number().int().nonnegative().max(1_000_000).parse(input);
-    if (process.platform !== "win32" || previous.get(window) === count) return;
-    window.setOverlayIcon(
-      count === 0
-        ? null
-        : nativeImage.createFromBitmap(taskbarBadgeBitmap(count), {
-            width: 64,
-            height: 64,
-          }),
-      count === 0 ? "" : `${count} 个未读对话`,
-    );
-    previous.set(window, count);
+    setTaskbarBadge(window, count, `${count} 个未读对话`);
   });
 }

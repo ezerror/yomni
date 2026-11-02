@@ -1,6 +1,3 @@
-export type PluginDesktopActivity =
-  "idle" | "running" | "waiting" | "failed" | "review";
-
 export interface PluginDesktopWindowOptions {
   id: string;
   title: string;

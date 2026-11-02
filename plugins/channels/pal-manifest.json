@@ -14,9 +14,9 @@
     "pal.app-projects.read",
     "pal.app-conversations.read",
     "pal.app-conversations.write",
-    "pal.app-runs.execute",
-    "pal.app-runs.observe",
-    "pal.app-runs.respond"
+    "pal.runs.execute",
+    "pal.runs.read",
+    "pal.runs.interact"
   ],
   "locales": {
     "zh-CN": {
@@ -72,15 +72,15 @@
           "reason": "Create conversations for channel threads"
         },
         {
-          "id": "pal.app-runs.execute",
+          "id": "pal.runs.execute",
           "reason": "Run channel messages in PAL"
         },
         {
-          "id": "pal.app-runs.observe",
+          "id": "pal.runs.read",
           "reason": "Return run output to the originating channel"
         },
         {
-          "id": "pal.app-runs.respond",
+          "id": "pal.runs.interact",
           "reason": "Relay the sender's approval and question responses"
         }
       ]

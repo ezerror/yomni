@@ -3,12 +3,10 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
-import { ToolRegistry } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 
 it("loads contract plugins from disk, preserves bindings through enable writes and switches after restart", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-service-binding-"));
-  const registry = new ToolRegistry();
   const globalComposition = join(root, "config.yml");
   const context = {
     sessionId: "s",
@@ -35,25 +33,19 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
         ...(consumer
           ? {
               consumes: { text: descriptor },
-              tools: [
-                {
-                  id: "binding_echo",
-                  title: "Echo",
-                  description: "Echo",
-                  inputSchema: { type: "string" },
-                  requiredPermissions: [],
+              provides: {
+                "example.consumer.echo": {
+                  contract: "example.echo",
+                  apiVersion: 1,
                 },
-              ],
+              },
             }
           : { provides: { [id + ".text"]: descriptor } }),
       });
       await writeFile(
         join(directory, "index.cjs"),
         consumer
-          ? `exports.activate = async host => ({tools:[{
-        definition:{id:'binding_echo',title:'Echo',description:'Echo',inputSchema:{type:'string'},requiredPermissions:[]},
-        execute:(input,context)=>host.services.text.call('run',input,context)
-      }]});`
+          ? `exports.activate = async host => ({services:{'example.consumer.echo':{contract:'example.echo',apiVersion:1,methods:{run:{call:(input,context)=>host.services.text.call('run',input,context)}}}}});`
           : `exports.activate = async () => ({services:{[${JSON.stringify(id)}+'.text']:{contract:'example.text',apiVersion:1,methods:{run:{call:async text=>${id === "example.upper" ? "String(text).toUpperCase()" : "'['+text+']'"}}}}}});`,
       );
     }
@@ -79,30 +71,31 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
         }),
       );
     const open = () =>
-      new PluginService(
-        join(root, "prefs.json"),
-        join(root, "storage"),
-        registry,
-        [],
-        { pluginDirectories: [plugins], globalComposition },
-      );
+      new PluginService(join(root, "prefs.json"), join(root, "storage"), [], {
+        pluginDirectories: [plugins],
+        globalComposition,
+      });
     await configure("example.upper");
     host = open();
     await host.initialize();
     expect(
       host.list("").plugins.every((plugin) => plugin.state === "inactive"),
     ).toBe(true);
-    expect(registry.entries()).toHaveLength(0);
+    expect(
+      host["runtime"].services.resolve("example.consumer.echo"),
+    ).toBeUndefined();
     for (const id of ["example.upper", "example.bracket", "example.consumer"])
       await host.setEnabled(id, true);
     expect(
       host.list("").plugins.every((plugin) => plugin.state === "active"),
     ).toBe(true);
     expect(
-      await registry
-        .entries()
-        .find((tool) => tool.contribution.definition.id === "binding_echo")!
-        .contribution.execute("hello", context),
+      await host["runtime"].services
+        .hostHandle(
+          { provider: "example.consumer", service: "example.consumer.echo" },
+          { contract: "example.echo", apiVersion: 1 },
+        )
+        .call("run", "hello", context),
     ).toBe("HELLO");
     expect(host.dump()).toHaveProperty(["serviceBindings", "example.consumer"]);
     await host.close();
@@ -114,17 +107,17 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
       host.list("").plugins.every((plugin) => plugin.state === "active"),
     ).toBe(true);
     expect(
-      await registry
-        .entries()
-        .find((tool) => tool.contribution.definition.id === "binding_echo")!
-        .contribution.execute("hello", context),
+      await host["runtime"].services
+        .hostHandle(
+          { provider: "example.consumer", service: "example.consumer.echo" },
+          { contract: "example.echo", apiVersion: 1 },
+        )
+        .call("run", "hello", context),
     ).toBe("[hello]");
     await host.setEnabled("example.bracket", false);
     expect(
-      registry
-        .entries()
-        .some((tool) => tool.contribution.definition.id === "binding_echo"),
-    ).toBe(false);
+      host["runtime"].services.resolve("example.consumer.echo"),
+    ).toBeUndefined();
   } finally {
     await host?.close();
     const inside = relative(resolve(tmpdir()), resolve(root));

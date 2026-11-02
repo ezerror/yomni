@@ -77,8 +77,7 @@ export const client = {
       call<void>("conversationRemove", { id, forgetDerivedData }),
   },
   executors: {
-    list: (_projectId: string) =>
-      result<ConversationExecutorCatalog>("executors"),
+    list: () => result<ConversationExecutorCatalog>("executors"),
   },
-  tools: { settings: (_input: unknown) => call<ToolSettingsSnapshot>("tools") },
+  tools: { settings: () => call<ToolSettingsSnapshot>("tools") },
 };

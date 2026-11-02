@@ -41,7 +41,7 @@ test("native handoff validates twice, requires same-parent claim and acknowledge
   expect(await result).toEqual(receipt);
   expect(() => broker.complete(1, request.requestId)).toThrow("unavailable");
 });
-test("native handoff rejects overlap, revocation and wrong-parent completion without sending", async () => {
+test("native handoff preserves revocation and wrong-parent completion without sending", async () => {
   const broker = new NativeConversationRequests(),
     validate = vi.fn(async () => {}),
     dispatch = vi.fn();
@@ -49,9 +49,6 @@ test("native handoff rejects overlap, revocation and wrong-parent completion wit
   const rejection = expect(result).rejects.toThrow("revoked");
   await vi.waitFor(() => expect(dispatch).toHaveBeenCalledOnce());
   const request = dispatch.mock.calls[0]![0];
-  await expect(broker.request(1, input, validate, dispatch)).rejects.toThrow(
-    "already pending",
-  );
   expect(() => broker.complete(2, request.requestId, "foreign")).toThrow(
     "unavailable",
   );
@@ -62,6 +59,36 @@ test("native handoff rejects overlap, revocation and wrong-parent completion wit
     broker.complete(1, request.requestId, "draft exists"),
   );
   await expect(next).rejects.toThrow("draft exists");
+});
+test("same-window requests remain independent without a default deadline and honour cancellation", async () => {
+  vi.useFakeTimers();
+  try {
+    const broker = new NativeConversationRequests();
+    const dispatch = vi.fn();
+    const controller = new AbortController();
+    const first = broker.request(1, input, async () => {}, dispatch);
+    const second = broker.request(
+      1,
+      input,
+      async () => {},
+      dispatch,
+      controller.signal,
+    );
+    const cancelled = expect(second).rejects.toThrow("source closed");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(dispatch).toHaveBeenCalledTimes(2);
+    const [a, b] = dispatch.mock.calls.map(([request]) => request);
+    expect(a.requestId).not.toBe(b.requestId);
+    controller.abort(new Error("source closed"));
+    await cancelled;
+    await expect(broker.claim(1, b.requestId)).rejects.toThrow("unavailable");
+    await broker.claim(1, a.requestId);
+    const receipt = { sessionId: "chat", runId: "run", messageId: "message" };
+    broker.complete(1, a.requestId, undefined, receipt);
+    await expect(first).resolves.toEqual(receipt);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 test("native handoff times out without automatic retry and cannot claim a late request", async () => {
   const broker = new NativeConversationRequests(10),

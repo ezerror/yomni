@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  AgentPluginRuntime,
-  ToolExecutor,
-  ToolRegistry,
-} from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime } from "@anypal/agent-host";
 import type {
   PluginPermission,
   ToolContext,

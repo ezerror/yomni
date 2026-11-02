@@ -5,12 +5,10 @@ import { PluginRevisionStore } from "./plugin-revisions";
 
 /** Explicitly trusted code only. No inherited credentials or production storage. */
 export class RevisionPreviewRunner {
-  private busy = false;
-  private child: ChildProcess | undefined;
+  private readonly children = new Set<ChildProcess>();
   private closed = false;
   private readonly lifetime = new AbortController();
-  private done: Promise<void> = Promise.resolve();
-  private finishDone: (() => void) | undefined;
+  private readonly running = new Set<Promise<void>>();
   constructor(
     private readonly store: PluginRevisionStore,
     private readonly worker: string,
@@ -19,13 +17,13 @@ export class RevisionPreviewRunner {
       digest: string,
       signal?: AbortSignal,
     ) => Promise<string>,
-    private readonly timeoutMs = 10_000,
+    private readonly timeoutMs?: number,
   ) {}
   close(): Promise<void> {
     this.closed = true;
     this.lifetime.abort(new Error("Preview cancelled by shutdown"));
-    this.child?.kill();
-    return this.done;
+    for (const child of this.children) child.kill();
+    return Promise.all([...this.running]).then(() => {});
   }
 
   async run(
@@ -33,16 +31,16 @@ export class RevisionPreviewRunner {
     expectedDigest: string,
     signal?: AbortSignal,
   ): Promise<RevisionPreview> {
-    if (this.closed || this.busy)
-      throw new Error("Preview runner unavailable or busy");
-    this.busy = true;
+    if (this.closed) throw new Error("Preview runner unavailable");
     const invocation = AbortSignal.any([
       this.lifetime.signal,
       ...(signal ? [signal] : []),
     ]);
-    this.done = new Promise((resolve) => {
-      this.finishDone = resolve;
+    let finish!: () => void;
+    const done = new Promise<void>((resolve) => {
+      finish = resolve;
     });
+    this.running.add(done);
     try {
       const { preview, directory, artifact } =
         await this.store.createPreview(id);
@@ -69,14 +67,13 @@ export class RevisionPreviewRunner {
         Object.assign(preview, result);
       } catch (error) {
         preview.status = "failed";
-        preview.detail = String(error).slice(0, 4000);
+        preview.detail = String(error);
       }
       await this.store.finishPreview(preview);
       return preview;
     } finally {
-      this.busy = false;
-      this.child = undefined;
-      this.finishDone?.();
+      this.running.delete(done);
+      finish();
     }
   }
 
@@ -101,7 +98,7 @@ export class RevisionPreviewRunner {
         },
         stdio: ["ignore", "pipe", "pipe", "ipc"],
       });
-      this.child = child;
+      this.children.add(child);
       let output = "";
       let result: { passed: boolean; detail?: string } | undefined;
       let failure: string | undefined;
@@ -111,12 +108,15 @@ export class RevisionPreviewRunner {
       };
       signal?.addEventListener("abort", cancel, { once: true });
       if (signal?.aborted) cancel();
-      const timer = setTimeout(() => {
-        failure = "Preview timed out";
-        child.kill();
-      }, this.timeoutMs);
+      const timer =
+        this.timeoutMs === undefined
+          ? undefined
+          : setTimeout(() => {
+              failure = "Preview timed out";
+              child.kill();
+            }, this.timeoutMs);
       const capture = (chunk: Buffer) => {
-        output = (output + chunk.toString("utf8")).slice(0, 16000);
+        output += chunk.toString("utf8");
       };
       child.stdout?.on("data", capture);
       child.stderr?.on("data", capture);
@@ -129,21 +129,21 @@ export class RevisionPreviewRunner {
         ) {
           const detail =
             "detail" in message && typeof message.detail === "string"
-              ? message.detail.slice(0, 4000)
+              ? message.detail
               : undefined;
           result = { passed: message.passed, ...(detail ? { detail } : {}) };
         }
       });
       child.once("error", (error) => {
+        this.children.delete(child);
         clearTimeout(timer);
         signal?.removeEventListener("abort", cancel);
         reject(error);
       });
-      child.once("exit", (code) => {
+      child.once("close", (code) => {
+        this.children.delete(child);
         clearTimeout(timer);
         signal?.removeEventListener("abort", cancel);
-        child.stdout?.destroy();
-        child.stderr?.destroy();
         const passed = !failure && !this.closed && code === 0 && result?.passed;
         resolve({
           status: passed ? "passed" : "failed",

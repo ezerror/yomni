@@ -1,0 +1,12 @@
+{
+  "name": "@anypal/agent-support-runtime",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0"
+  }
+}

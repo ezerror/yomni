@@ -73,8 +73,8 @@ export class ComputerService {
     session.controller.abort();
     await session.connection.close();
   }
-  async forget(projectId: string, sessionId: string) {
-    const key = JSON.stringify([projectId, sessionId]);
+  async forget(projectId: string | undefined, sessionId: string) {
+    const key = JSON.stringify([projectId ?? null, sessionId]);
     this.deleted.add(key);
     if (this.active?.key === key)
       this.active.controller.abort(new Error("Conversation deleted"));

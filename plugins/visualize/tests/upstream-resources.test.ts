@@ -1,10 +1,16 @@
 import { createHash } from "node:crypto";
-import { readFile, mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
+import {
+  readFile,
+  writeFile,
+  mkdir,
+  mkdtemp,
+  rm,
+  symlink,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { AgentContributions } from "../../../packages/agent-host/src/agent-contributions";
-import { ToolRegistry } from "../../../packages/agent-host/src/tool-registry";
+import { createDirectorySkillResources } from "@anypal/plugin-sdk/skill-source";
 
 const root = join(import.meta.dirname, "..");
 it("preserves every upstream file with its original identity and all companion skill resources", async () => {
@@ -30,95 +36,41 @@ it("preserves every upstream file with its original identity and all companion s
   );
 });
 
-it("exposes live skill resource roots instead of losing them behind portable metadata", () => {
-  const tools = new ToolRegistry();
-  const agent = new AgentContributions(
-    tools,
-    () => true,
-    () => true,
-    () => {},
+it("reads companion skill resources through relative data pages", async () => {
+  const resources = createDirectorySkillResources(
+    join(root, "skills/visualize"),
   );
-  const definition = {
-    id: "pal.visualize",
-    invocationId: "visualize",
-    name: "visualize",
-    description: "Visualize",
-  };
-  const skillRoot = join(root, "skills/visualize");
-  const unregister = agent.skills.register("pal.visualize", {
-    ...definition,
-    rootPath: skillRoot,
-    read: async () => "instructions",
+  expect((await resources.resources()).entries).toContainEqual({
+    path: "assets/tweak.js",
+    kind: "file",
   });
-  try {
-    const entry = {
-      source: { manifest: { id: "pal.visualize", skills: [definition] } },
-    };
-    const metadata = agent.metadata(
-      entry as Parameters<typeof agent.metadata>[0],
-    );
-    expect(metadata.skills[0]?.rootPath).toBe(skillRoot);
-    unregister();
-    expect(
-      agent.metadata(entry as Parameters<typeof agent.metadata>[0]).skills,
-    ).toEqual([definition]);
-  } finally {
-    unregister();
-  }
+  const page = await resources.resource("assets/tweak.js", 0);
+  expect(page.path).toBe("assets/tweak.js");
+  expect(page.content).toBe(
+    (
+      await readFile(join(root, "skills/visualize/assets/tweak.js"), "utf8")
+    ).slice(0, 16000),
+  );
 });
 
-it("accepts installation-owned skill resources but rejects outside roots and symlink escapes", async () => {
+it("keeps installation-owned resource pages inside their selected skill directory", async () => {
   const temporary = await mkdtemp(join(tmpdir(), "pal-skill-root-"));
-  const installed = join(temporary, "plugin"),
-    inside = join(installed, "skills/visualize"),
+  const inside = join(temporary, "plugin"),
     outside = join(temporary, "outside");
-  await mkdir(inside, { recursive: true });
+  await mkdir(inside);
   await mkdir(outside);
-  await symlink(outside, join(installed, "escape"), "junction");
+  await writeFile(join(inside, "note.txt"), "inside");
+  await writeFile(join(outside, "note.txt"), "outside");
+  await symlink(outside, join(inside, "escape"), "junction");
   try {
-    for (const path of [inside, outside, join(installed, "escape")]) {
-      const tools = new ToolRegistry();
-      const agent = new AgentContributions(
-        tools,
-        () => true,
-        () => true,
-        () => {},
-      );
-      const definition = {
-        id: "pal.visualize",
-        invocationId: "visualize",
-        name: "visualize",
-        description: "Visualize",
-      };
-      const entry = {
-        source: {
-          resourcePath: installed,
-          manifest: {
-            id: "pal.visualize",
-            skills: [definition],
-            permissions: [],
-          },
-        },
-        controller: new AbortController(),
-        disposers: [],
-        calls: new Set(),
-        state: "active",
-      };
-      const run = () =>
-        agent.activate(entry as Parameters<typeof agent.activate>[0], {
-          skills: [
-            { ...definition, rootPath: path, read: async () => "instructions" },
-          ],
-        });
-      if (path === inside) {
-        expect(run).not.toThrow();
-        expect(
-          agent.metadata(entry as Parameters<typeof agent.metadata>[0])
-            .skills[0]?.rootPath,
-        ).toBe(inside);
-      } else expect(run).toThrow("Activated skills differ");
-      for (const dispose of entry.disposers as (() => void)[]) dispose();
-    }
+    const resources = createDirectorySkillResources(inside);
+    expect((await resources.resource("note.txt", 0)).content).toBe("inside");
+    await expect(resources.resource("../outside/note.txt", 0)).rejects.toThrow(
+      "relative resource path",
+    );
+    await expect(resources.resource("escape/note.txt", 0)).rejects.toThrow(
+      "escapes its root",
+    );
   } finally {
     await rm(temporary, { recursive: true, force: true });
   }

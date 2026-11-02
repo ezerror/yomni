@@ -10,18 +10,13 @@ export function ToolLoadingSelect({
   value,
   onChange,
   disabled,
-  residentCount = 0,
-  residentLimit = 32,
 }: {
   label: string;
   value: ToolLoadingValue;
   onChange(value: ToolLoadingValue): void;
   disabled?: boolean;
-  residentCount?: number | undefined;
-  residentLimit?: number | undefined;
 }) {
   const zh = useUi().locale.startsWith("zh");
-  const full = value !== "resident" && residentCount >= residentLimit;
   return (
     <Select
       label={label}
@@ -34,14 +29,7 @@ export function ToolLoadingSelect({
         { value: "off", label: zh ? "关闭" : "Off" },
         {
           value: "resident",
-          label: full
-            ? zh
-              ? `常驻（上限 ${residentLimit} 项）`
-              : `Resident (${residentLimit} max)`
-            : zh
-              ? "常驻"
-              : "Resident",
-          disabled: full,
+          label: zh ? "常驻" : "Resident",
         },
         { value: "on-demand", label: zh ? "按需" : "On demand" },
       ]}

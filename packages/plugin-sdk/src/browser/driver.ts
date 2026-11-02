@@ -19,8 +19,8 @@ const launch: LaunchBrowser = async (executablePath, signal) => {
       "--disable-quic",
       "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     ],
-    timeout: 15000,
-    protocolTimeout: 15000,
+    timeout: 0,
+    protocolTimeout: 0,
     signal,
     handleSIGINT: false,
     handleSIGTERM: false,
@@ -28,14 +28,13 @@ const launch: LaunchBrowser = async (executablePath, signal) => {
   });
 };
 
-/** One active operation and at most eight admitted operations per plugin instance.
+/** Operations are queued per plugin instance.
  * Each operation gets a fresh incognito context; only the empty process is reused. */
 export class BrowserDriver {
   private browser: Browser | undefined;
   private path = "";
   private queue: Promise<unknown> = Promise.resolve();
   private pending = 0;
-  private idle: ReturnType<typeof setTimeout> | undefined;
   private readonly lifetime = new AbortController();
   constructor(
     private readonly launcher: LaunchBrowser = launch,
@@ -54,10 +53,8 @@ export class BrowserDriver {
   ): Promise<T> {
     signal.throwIfAborted();
     this.lifetime.signal.throwIfAborted();
-    if (this.pending >= 8) throw new Error("BROWSER_BUSY: queue limit reached");
     options.trace?.("queued", { pending: this.pending });
     this.pending++;
-    clearTimeout(this.idle);
     const combined = AbortSignal.any([signal, this.lifetime.signal]);
     const work = this.queue.then(async () => {
       combined.throwIfAborted();
@@ -95,6 +92,8 @@ export class BrowserDriver {
         });
         combined.throwIfAborted();
         const page = await context.newPage();
+        page.setDefaultTimeout(0);
+        page.setDefaultNavigationTimeout(0);
         combined.throwIfAborted();
         options.trace?.("page.created");
         if (options.dynamic)
@@ -112,7 +111,7 @@ export class BrowserDriver {
         });
         await page.setJavaScriptEnabled(!!options.dynamic);
         await page.setRequestInterception(true);
-        // Content is supplied by the pinned, bounded HTTP reader. No page subrequests.
+        // Content is supplied by the pinned HTTP reader. No page subrequests.
         page.on("request", (request) => {
           void (
             options.dynamic && /^(https?:|data:|blob:)/.test(request.url())
@@ -138,18 +137,11 @@ export class BrowserDriver {
       .catch(() => {})
       .finally(() => {
         this.pending--;
-        if (!this.pending && !this.lifetime.signal.aborted) {
-          this.idle = setTimeout(() => {
-            this.queue = this.queue.then(() => this.closeBrowser());
-          }, 30000);
-          this.idle.unref();
-        }
       });
     // Queued cancellation returns promptly; the queued job later observes the same signal.
     return abortable(work, combined);
   }
   async close() {
-    clearTimeout(this.idle);
     this.lifetime.abort(new Error("PLUGIN_DEACTIVATED"));
     await this.closeBrowser();
     await this.queue;
@@ -159,21 +151,10 @@ export class BrowserDriver {
     const browser = this.browser;
     this.browser = undefined;
     if (!browser) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([
-        browser.close(),
-        new Promise<void>((resolve) => {
-          timer = setTimeout(() => {
-            browser.process()?.kill();
-            resolve();
-          }, 2000);
-        }),
-      ]);
+      await browser.close();
     } catch {
       browser.process()?.kill();
-    } finally {
-      clearTimeout(timer);
     }
   }
 }

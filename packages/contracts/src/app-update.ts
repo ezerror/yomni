@@ -45,3 +45,12 @@ export interface AppUpdateApi {
   install(): Promise<void>;
   onChanged(listener: (state: AppUpdateState) => void): () => void;
 }
+
+export const APP_UPDATE_QUERY_CONTRACT = {
+  contract: "pal.updates.query",
+  apiVersion: 1,
+} as const;
+export const APP_UPDATE_OPERATIONS_CONTRACT = {
+  contract: "pal.updates.operations",
+  apiVersion: 1,
+} as const;

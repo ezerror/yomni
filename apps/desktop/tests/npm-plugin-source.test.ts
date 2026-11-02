@@ -79,10 +79,16 @@ it("does not follow a package-provided download origin", async () => {
     ),
   ).rejects.toThrow("origin");
 });
-it("bounds registry metadata and honours cancellation before fetching", async () => {
+it("accepts complete registry metadata and honours cancellation before fetching", async () => {
   vi.stubGlobal(
     "fetch",
-    vi.fn(async () => new Response(" ".repeat(2 * 1024 * 1024 + 1))),
+    vi.fn(async (url: URL) =>
+      url.pathname.endsWith(".tgz")
+        ? new Response(bytes)
+        : new Response(
+            " ".repeat(2 * 1024 * 1024 + 1) + JSON.stringify(metadata),
+          ),
+    ),
   );
   await expect(
     fetchNpmPlugin(
@@ -91,7 +97,7 @@ it("bounds registry metadata and honours cancellation before fetching", async ()
       "https://registry.example/",
       new AbortController().signal,
     ),
-  ).rejects.toThrow("limit");
+  ).resolves.toMatchObject({ archive: bytes });
   const signal = AbortSignal.abort();
   await expect(
     fetchNpmPlugin(

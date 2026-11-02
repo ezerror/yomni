@@ -3,39 +3,8 @@ import {
   fileURLToPath as localFilePath,
 } from "node:url";
 import native, { posix } from "node:path";
-
-/** Opaque host profile ID; credentials and host names never form filesystem paths. */
-export function isRemotePath(
-  path: unknown,
-): path is string & { readonly __sshWorkspace: unique symbol } {
-  return typeof path === "string" && path.startsWith("ssh://");
-}
-export function remotePath(path: string): { profileId: string; path: string } {
-  const url = new URL(path);
-  if (
-    url.protocol !== "ssh:" ||
-    !/^[a-zA-Z0-9-]+$/.test(url.hostname) ||
-    url.username ||
-    url.password ||
-    url.port ||
-    url.search ||
-    url.hash
-  )
-    throw new Error("Invalid remote workspace path");
-  const decoded = decodeURIComponent(url.pathname);
-  if (decoded.includes("\0") || decoded.includes("\\"))
-    throw new Error("Invalid remote path");
-  return { profileId: url.hostname, path: posix.normalize(decoded) };
-}
-export function workspaceUri(profileId: string, path: string): string {
-  if (
-    !/^[a-zA-Z0-9-]+$/.test(profileId) ||
-    !posix.isAbsolute(path) ||
-    /[\0\\]/.test(path)
-  )
-    throw new Error("Invalid remote workspace");
-  return `ssh://${profileId}${posix.normalize(path).split("/").map(encodeURIComponent).join("/")}`;
-}
+import { isRemotePath, remotePath, workspaceUri } from "@anypal/contracts/ssh";
+export { isRemotePath, remotePath, workspaceUri } from "@anypal/contracts/ssh";
 export function join(...parts: string[]): string {
   if (!isRemotePath(parts[0])) return native.join(...parts);
   const root = remotePath(parts[0]);

@@ -1,5 +1,10 @@
 export type TaskStatus =
-  "queued" | "running" | "cancelling" | "succeeded" | "failed" | "cancelled";
+  | "queued"
+  | "running"
+  | "cancelling"
+  | "succeeded"
+  | "failed"
+  | "cancelled";
 export interface TaskProgress {
   completed: number;
   total?: number;
@@ -10,17 +15,38 @@ export interface TaskContext {
   readonly signal: AbortSignal;
   update(progress: TaskProgress): void;
 }
+/** Backend callbacks remain local to their owning plugin; frontend tasks submit commands. */
+export interface PluginTaskContext extends TaskContext {
+  readonly invocation: import("./plugins").ToolContext;
+}
+export interface PluginTaskStart<T = unknown> {
+  readonly title: string;
+  readonly context?: import("./plugins").ToolContext;
+  readonly scope?: Exclude<TaskSnapshot["scope"], "view">;
+  /** Explicit resource ownership, independent of the launching request. */
+  readonly signal?: AbortSignal;
+  run(context: PluginTaskContext): Promise<T>;
+}
+export interface PluginTasksApi {
+  start<T = unknown>(input: PluginTaskStart<T>): TaskHandle<T>;
+}
 export interface TaskSnapshot {
   id: string;
   owner: string;
   title: string;
+  /** Optional presentation hints; task execution does not perform delivery. */
+  presentation?: {
+    ownerLabel?: string;
+    locale?: string;
+    notify?: TaskSubmit["notify"];
+  };
   revision: number;
   binding: {
     projectId?: string | undefined;
     sessionId?: string | undefined;
     workspacePath?: string | undefined;
   };
-  scope: "view" | "session" | "project";
+  scope: "view" | "session" | "project" | "plugin";
   status: TaskStatus;
   cancellable?: boolean;
   startedAt?: number;

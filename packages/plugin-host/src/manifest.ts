@@ -5,7 +5,6 @@ import { z } from "zod";
 import { declarationsSchema } from "./declarations-schema";
 import {
   CLIPBOARD_COMMAND_DEFINITIONS,
-  RESOURCE_COMMAND_DEFINITIONS,
   CONNECTION_TASK_COMMAND_DEFINITIONS,
   PUBLIC_COMMAND_DEFINITIONS,
   FRONTEND_COMMAND_DEFINITIONS,
@@ -17,15 +16,15 @@ import { PLUGIN_API_VERSION, type PluginManifest } from "@anypal/contracts";
 
 // The provider is resolved by the runtime; consumers may request another
 // plugin's declared permission without claiming ownership of its namespace.
-const permissionSchema = z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/);
+const permissionSchema = z.string().regex(/^[a-z][a-z0-9.-]*$/);
 
 const locales = z.record(
-  z.string().max(30),
+  z.string(),
   z
     .object({
-      name: z.string().max(200).optional(),
-      title: z.string().max(200).optional(),
-      description: z.string().max(6000).optional(),
+      name: z.string().optional(),
+      title: z.string().optional(),
+      description: z.string().optional(),
     })
     .strict(),
 );
@@ -50,7 +49,7 @@ const themePalette = z
   })
   .strict();
 const manifestSchema = z.object({
-  connectors: z.array(connectorDefinitionSchema).max(500).optional(),
+  connectors: z.array(connectorDefinitionSchema).optional(),
   declarations: declarationsSchema.optional(),
   workspaceTargets: z
     .array(z.enum(["local", "ssh"]))
@@ -58,7 +57,7 @@ const manifestSchema = z.object({
     .optional(),
   hostInjection: z
     .object({
-      frontend: z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+      frontend: z.string().regex(/^[a-z][a-z0-9-]*$/),
       script: z
         .string()
         .regex(/^[a-zA-Z0-9._/-]+\.js$/)
@@ -82,7 +81,7 @@ const manifestSchema = z.object({
       dark: themePalette.optional(),
       chatBackground: z
         .object({
-          frontend: z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+          frontend: z.string().regex(/^[a-z][a-z0-9-]*$/),
           asset: z
             .string()
             .regex(/^[a-zA-Z0-9._/-]+\.(?:png|jpg|jpeg|webp)$/)
@@ -92,8 +91,8 @@ const manifestSchema = z.object({
         .optional(),
       components: z
         .object({
-          radius: z.number().min(0).max(24),
-          borderWidth: z.number().min(0).max(3),
+          radius: z.number().min(0),
+          borderWidth: z.number().min(0),
           surface: z.enum(["flat", "raised", "glass"]),
         })
         .strict(),
@@ -128,7 +127,6 @@ const manifestSchema = z.object({
         "pal.ui.settings",
       ]),
     )
-    .max(15)
     .refine(
       (values) => new Set(values).size === values.length,
       "Duplicate extension declaration",
@@ -160,7 +158,6 @@ const manifestSchema = z.object({
         "runHooks",
       ]),
     )
-    .max(15)
     .refine(
       (values) => new Set(values).size === values.length,
       "Duplicate contribution declaration",
@@ -168,14 +165,10 @@ const manifestSchema = z.object({
     .optional(),
   icon: z
     .string()
-    .max(65536)
-    .regex(
-      /^(?:[a-z][a-z-]{0,40}|data:image\/(?:png|webp);base64,[A-Za-z0-9+/=]+)$/,
-    )
+    .regex(/^(?:[a-z][a-z-]*|data:image\/(?:png|webp);base64,[A-Za-z0-9+/=]+)$/)
     .optional(),
   banner: z
     .string()
-    .max(196608)
     .regex(/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/)
     .optional(),
   settings: z
@@ -183,8 +176,8 @@ const manifestSchema = z.object({
       renderMode: z.literal("host-injection").optional(),
       waitForReady: z.boolean().optional(),
       width: z.enum(["standard", "wide"]).optional(),
-      title: z.string().min(1).max(200),
-      frontend: z.string().min(1).max(50),
+      title: z.string().min(1),
+      frontend: z.string().min(1),
       locales: locales.optional(),
     })
     .strict()
@@ -192,20 +185,18 @@ const manifestSchema = z.object({
   config: configSchema.optional(),
   frontends: z
     .record(
-      z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+      z.string().regex(/^[a-z][a-z0-9-]*$/),
       z
         .object({
           root: z
             .string()
             .min(1)
-            .max(200)
             .refine(
               (value) => !value.includes("..") && !/^[\\/]|:/.test(value),
             ),
           entry: z
             .string()
             .min(1)
-            .max(200)
             .refine(
               (value) =>
                 value.endsWith(".html") &&
@@ -215,44 +206,40 @@ const manifestSchema = z.object({
         })
         .strict(),
     )
-    .refine((value) => Object.keys(value).length <= 10)
     .optional(),
   httpRoutes: z
     .array(
       z
         .object({
-          frontend: z.string().min(1).max(50),
+          frontend: z.string().min(1),
           path: z
             .string()
-            .regex(/^[a-z][a-z0-9/-]{0,99}$/)
+            .regex(/^[a-z][a-z0-9/-]*$/)
             .refine(
               (value) =>
                 !value.includes("//") && !value.split("/").includes(".."),
             ),
           method: z.enum(["GET", "POST"]),
-          service: z.string().min(1).max(120),
-          operation: z.string().min(1).max(120),
+          service: z.string().min(1),
+          operation: z.string().min(1),
         })
         .strict(),
     )
-    .max(16)
     .optional(),
   hostRenderers: z
     .record(
-      z.string().regex(/^[a-z][a-z0-9-]{0,50}$/),
+      z.string().regex(/^[a-z][a-z0-9-]*$/),
       z
         .object({
           root: z
             .string()
             .min(1)
-            .max(200)
             .refine(
               (value) => !value.includes("..") && !/^[\\/]|:/.test(value),
             ),
           entry: z
             .string()
             .min(1)
-            .max(200)
             .refine(
               (value) =>
                 value.endsWith(".js") &&
@@ -262,21 +249,20 @@ const manifestSchema = z.object({
         })
         .strict(),
     )
-    .refine((value) => Object.keys(value).length <= 10)
     .optional(),
   locales: locales.optional(),
   kind: z.enum(["plugin", "skill"]).optional(),
-  author: z.string().max(100).optional(),
-  category: z.string().max(100).optional(),
+  author: z.string().optional(),
+  category: z.string().optional(),
   skills: z
     .array(
       z.object({
-        invocationId: z.string().min(1).max(500).optional(),
-        allowedTools: z.array(z.string().min(1).max(200)).max(100).optional(),
+        invocationId: z.string().min(1).optional(),
+        allowedTools: z.array(z.string().min(1)).optional(),
         sourceValidation: z
           .object({
-            pluginId: z.string().min(1).max(200),
-            reference: z.string().min(1).max(4000),
+            pluginId: z.string().min(1),
+            reference: z.string().min(1),
           })
           .strict()
           .optional(),
@@ -286,15 +272,15 @@ const manifestSchema = z.object({
         description: z.string(),
       }),
     )
-    .max(100)
     .optional(),
   tools: z
     .array(
       z.object({
+        loadingMode: z.enum(["resident", "on-demand"]).optional(),
         id: z
           .string()
           .regex(
-            /^[a-zA-Z0-9_]{1,64}$/,
+            /^[a-zA-Z0-9_]+$/,
             "Tool IDs allow letters, digits and underscores only",
           ),
         presentation: z
@@ -329,17 +315,16 @@ const manifestSchema = z.object({
               "question",
               "browser",
             ]),
-            targets: z.array(z.string().max(80)).max(8).optional(),
+            targets: z.array(z.string()).optional(),
             metrics: z
               .array(
                 z.object({
-                  path: z.string().max(80),
-                  label: z.string().max(50),
-                  labelEn: z.string().max(50).optional(),
+                  path: z.string(),
+                  label: z.string(),
+                  labelEn: z.string().optional(),
                   format: z.enum(["count", "chars", "number", "ms"]).optional(),
                 }),
               )
-              .max(6)
               .optional(),
           })
           .optional(),
@@ -348,7 +333,7 @@ const manifestSchema = z.object({
         description: z.string(),
         inputSchema: z.record(z.unknown()),
         requiredPermissions: z.array(permissionSchema),
-        approvalGroup: z.string().min(1).max(100).optional(),
+        approvalGroup: z.string().min(1).optional(),
         executionKind: z.enum(["operation", "interaction"]).optional(),
         contextCategory: z
           .enum(["tools", "agents", "mcp", "skills"])
@@ -357,18 +342,16 @@ const manifestSchema = z.object({
         workspaceEffects: z.enum(["none", "input"]).optional(),
       }),
     )
-    .max(100)
     .optional(),
   requiresHost: z
     .record(
-      z.string().regex(/^[a-zA-Z][a-zA-Z0-9.-]{0,119}$/),
-      z.number().int().positive().max(10000),
+      z.string().regex(/^[a-zA-Z][a-zA-Z0-9.-]*$/),
+      z.number().int().positive(),
     )
     .optional(),
   apiVersion: z.literal(PLUGIN_API_VERSION),
   id: z
     .string()
-    .max(120)
     .regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/)
     .refine((id) => !isHostNamespace(id), "Host namespace is reserved")
     .refine((id) => !["constructor", "prototype"].includes(id)),
@@ -377,10 +360,17 @@ const manifestSchema = z.object({
   description: z.string().optional(),
   main: z.string().optional().default(""),
   lightweight: z
-    .object({ frontend: z.string().min(1).max(100) })
+    .object({ frontend: z.string().min(1) })
     .strict()
     .optional(),
   permissions: z.array(permissionSchema).default([]),
+  optionalPermissions: z
+    .array(permissionSchema)
+    .refine(
+      (values) => new Set(values).size === values.length,
+      "Optional permissions must be unique",
+    )
+    .optional(),
   dependencies: z
     .array(
       z.object({
@@ -396,7 +386,7 @@ const manifestSchema = z.object({
         .object({
           apiVersion: z.number().int().positive(),
           optional: z.boolean().optional(),
-          contract: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/),
+          contract: z.string().regex(/^[a-z][a-z0-9.-]*$/),
           transport: z.enum(["clone", "reference"]).optional(),
           autoBind: z.boolean().optional(),
           bindingMode: z.literal("dynamic").optional(),
@@ -417,7 +407,7 @@ const manifestSchema = z.object({
     .record(
       z
         .object({
-          contract: z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/),
+          contract: z.string().regex(/^[a-z][a-z0-9.-]*$/),
           apiVersion: z.number().int().positive(),
           transport: z.enum(["clone", "reference"]).optional(),
         })
@@ -439,10 +429,10 @@ export const pluginPackageDeclarationSchema = manifestSchema
     lightweight: true,
   })
   .extend({
-    title: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1),
     frontend: z
       .string()
-      .regex(/^[a-z][a-z0-9-]{0,50}$/)
+      .regex(/^[a-z][a-z0-9-]*$/)
       .optional(),
   })
   .strict();
@@ -485,6 +475,14 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     );
   }
   let parsed = result.data as PluginManifest;
+  if (
+    (parsed.optionalPermissions ?? []).some(
+      (permission) => !parsed.permissions.includes(permission),
+    )
+  )
+    throw new Error(
+      "Optional permissions must be a subset of requested permissions",
+    );
   const connectorIds = new Set<string>();
   const connectorTools = new Set<string>();
   for (const connector of parsed.connectors ?? []) {
@@ -559,7 +557,6 @@ export function parsePluginManifest(input: unknown): PluginManifest {
           ...FILE_COMMAND_DEFINITIONS,
           ...PROCESS_COMMAND_DEFINITIONS,
           ...CLIPBOARD_COMMAND_DEFINITIONS,
-          ...RESOURCE_COMMAND_DEFINITIONS,
           ...CONNECTION_TASK_COMMAND_DEFINITIONS,
           ...PUBLIC_COMMAND_DEFINITIONS,
           ...FRONTEND_COMMAND_DEFINITIONS,
@@ -633,7 +630,7 @@ export function parsePluginManifest(input: unknown): PluginManifest {
   )
     throw new Error("Theme background frontend must be declared");
   for (const name of Object.keys(parsed.consumes ?? {})) {
-    if (!/^[a-z][a-zA-Z0-9_]{0,63}$/.test(name))
+    if (!/^[a-z][a-zA-Z0-9_]*$/.test(name))
       throw new Error("Invalid service alias: " + name);
   }
   const routes = new Set<string>();
@@ -650,11 +647,7 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     routes.add(key);
   }
   for (const name of Object.keys(parsed.provides ?? {}))
-    if (
-      !name.startsWith(parsed.id + ".") ||
-      name.length > 200 ||
-      name === parsed.id + "."
-    )
+    if (!name.startsWith(parsed.id + ".") || name === parsed.id + ".")
       throw new Error("Provided service must be owned by the plugin: " + name);
   return parsed;
 }

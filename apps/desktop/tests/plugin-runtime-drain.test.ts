@@ -33,6 +33,7 @@ async function fixture(
   const projectionReady = gate();
   const projectionCompleted = gate();
   const cleanupEntered = gate();
+  const releaseCleanup = gate();
   const listeners = new Set<(value: unknown) => void>();
   let runLease!: PluginFinalizationLease;
   let storageHandle!: ServiceHandle;
@@ -186,7 +187,7 @@ async function fixture(
           await events.return?.();
           if (options.blockProjectionCleanup) {
             cleanupEntered.resolve();
-            await new Promise<void>(() => {});
+            await releaseCleanup.promise;
           }
         });
         context.signal.addEventListener(
@@ -231,6 +232,7 @@ async function fixture(
     releaseWriter,
     writerEntered,
     cleanupEntered,
+    releaseCleanup,
     storageHandle,
     runHandle,
     runLease: () => runLease,
@@ -337,14 +339,20 @@ it("records failed cleanup and continues releasing other plugins after terminal 
   ).toBe("inactive");
 });
 
-it("bounds a stuck projection disposer and still closes its run and storage providers", async () => {
+it("waits for a projection disposer before closing its run and storage providers", async () => {
   vi.useFakeTimers();
   const f = await fixture({ blockProjectionCleanup: true });
   const closing = f.runtime.close();
   await f.writerEntered.promise;
   f.releaseWriter.resolve();
   await f.cleanupEntered.promise;
-  await vi.advanceTimersByTimeAsync(5_001);
+  let settled = false;
+  void closing.then(() => {
+    settled = true;
+  });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(settled).toBe(false);
+  f.releaseCleanup.resolve();
   await closing;
   expect(f.saved).toEqual(f.projected);
   expect(f.saved).toHaveLength(1);
@@ -360,20 +368,28 @@ it("bounds a stuck projection disposer and still closes its run and storage prov
   expect(
     f.runtime.list().find((entry) => entry.manifest.id === "example.projection")
       ?.state,
-  ).toBe("error");
+  ).toBe("inactive");
   expect(f.listeners.size).toBe(0);
   await expect(f.runHandle.call("start", {})).rejects.toThrow(
     /unavailable|disabled/i,
   );
 });
 
-it("bounds an uncooperative writer and rejects its late old-generation publication after graph teardown", async () => {
+it("waits without a default deadline and rejects late publication after explicit cancellation", async () => {
   vi.useFakeTimers();
   const f = await fixture();
   const closing = f.runtime.close();
   await f.writerEntered.promise;
   expect(f.listeners.size).toBe(1);
-  await vi.advanceTimersByTimeAsync(5_001);
+  let settled = false;
+  void closing.then(() => {
+    settled = true;
+  });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(settled).toBe(false);
+  expect(f.runLease().signal.aborted).toBe(false);
+  for (const context of f.contexts.values())
+    context.lifetime.revoke(new Error("Explicitly cancelled"));
   await closing;
   expect(f.order).toEqual(
     expect.arrayContaining([

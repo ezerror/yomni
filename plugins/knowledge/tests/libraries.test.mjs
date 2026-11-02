@@ -90,16 +90,22 @@ test("library deletion removes documents and index even if an embedding request 
   });
   const h = await pluginFixture({
     host: {
-      models: {
-        listEmbeddings: async () => [
-          { id: "m", label: "m", provider: "fixture" },
-        ],
-        embed: async (_model, texts) => {
-          entered();
-          await new Promise((resolve) => {
-            release = resolve;
-          });
-          return texts.map(() => [1, 0]);
+      services: {
+        backgroundCatalog: {
+          call: async (method) => {
+            assert.equal(method, "listEmbeddings");
+            return [{ id: "m", label: "m", provider: "fixture" }];
+          },
+        },
+        backgroundInference: {
+          call: async (method, input) => {
+            assert.equal(method, "embed");
+            entered();
+            await new Promise((resolve) => {
+              release = resolve;
+            });
+            return input.texts.map(() => [1, 0]);
+          },
         },
       },
     },

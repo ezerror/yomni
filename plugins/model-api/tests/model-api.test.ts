@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
-import type { PluginManifest, ServiceHandle } from "@anypal/contracts/plugin";
+import type {
+  PluginManifest,
+  ServiceHandle,
+  PluginContext,
+} from "@anypal/contracts/plugin";
 import type { ModelProfile } from "@anypal/contracts/model-profiles";
 import type {
   ModelInferenceEvent,
@@ -18,6 +22,11 @@ import pkg from "../package.json";
 import declaration from "../pal-manifest.json";
 import { activate } from "../src/index";
 import { modelInferenceAdapter } from "../../../packages/agent-host/src/model-inference-client";
+import {
+  ModelProfilesClient,
+  type ModelProfilesClientPorts,
+} from "../../../packages/plugin-sdk/src/model-profiles";
+import { MODEL_ENDPOINT_CONTRACT } from "@anypal/contracts/model-endpoint";
 
 const owner = parsePluginPackage(modelsPackage, modelsDeclaration).manifest;
 const provider = parsePluginPackage(pkg, declaration).manifest;
@@ -127,19 +136,48 @@ async function fixture(protocol = "openai-chat", explicit = true) {
     load: async () => __bindPluginModule({ activate }),
   });
   let handles: Readonly<Record<string, ServiceHandle>> = {};
+  let actor!: PluginContext;
+  let selectService: ModelProfilesClientPorts["selectService"];
   runtime.add({
     manifest: {
       ...manifest("test.consumer"),
       permissions: [
+        "pal.models.read",
+        "pal.models.use",
         "pal.models.write",
-        "pal.model-api.use",
-        "pal.network.fetch",
+        "pal.models.generate",
       ],
       consumes: {
         operations: {
           contract: "pal.models.operations",
           apiVersion: 1,
           autoBind: true,
+        },
+        profiles: {
+          contract: "pal.models.profiles",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        catalog: {
+          contract: "pal.models.catalog",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        selection: {
+          contract: "pal.models.selection",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        endpoints: {
+          contract: "pal.models.endpoints",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        modelEndpoints: {
+          ...MODEL_ENDPOINT_CONTRACT,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
         },
         inference: {
           contract: "pal.models.inference",
@@ -150,7 +188,9 @@ async function fixture(protocol = "openai-chat", explicit = true) {
     },
     load: async () => ({
       activate: async (context) => {
+        actor = context;
         handles = context.services!;
+        selectService = context.selectService?.bind(context);
       },
     }),
   });
@@ -186,10 +226,309 @@ async function fixture(protocol = "openai-chat", explicit = true) {
     messages: [message],
     tools: [],
   };
-  return { runtime, enabled, api: handles.inference!, profile, input };
+  const client = new ModelProfilesClient({
+    profiles: handles.profiles!,
+    operations: handles.operations!,
+    catalog: handles.catalog!,
+    selection: handles.selection!,
+    endpoints: handles.endpoints!,
+    ...(selectService ? { selectService } : {}),
+  });
+  return {
+    runtime,
+    enabled,
+    api: handles.inference!,
+    profile,
+    input,
+    client,
+    actor,
+  };
 }
 
 describe("standard API model provider", () => {
+  it("rejects readonly and reduced-budget generation before any HTTP request", async () => {
+    const f = await fixture();
+    const fetcher = vi.fn(async () => response());
+    vi.stubGlobal("fetch", fetcher);
+    for (const policy of [
+      { readOnly: true },
+      { permissionBudget: ["pal.models.read"] },
+    ]) {
+      const events = await f.actor.withCallPolicy!(policy, () =>
+        collect(f.api.stream("generate", f.input)),
+      );
+      expect(events).toEqual([expect.objectContaining({ type: "error" })]);
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("rejects readonly and reduced-budget endpoint probes before network effects", async () => {
+    const f = await fixture();
+    const fetcher = vi.fn(async () => response());
+    vi.stubGlobal("fetch", fetcher);
+    const input = {
+      protocol: "openai-chat" as const,
+      baseUrl: "https://fixture.invalid/v1",
+      seedModels: [],
+      model: "fixture",
+    };
+    for (const policy of [
+      { readOnly: true },
+      { permissionBudget: ["pal.models.read"] },
+    ]) {
+      await expect(
+        f.actor.withCallPolicy!(policy, () => f.client.discover(input)),
+      ).rejects.toMatchObject({ code: "PERMISSION" });
+      await expect(
+        f.actor.withCallPolicy!(policy, () => f.client.test(input)),
+      ).rejects.toMatchObject({ code: "PERMISSION" });
+    }
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+  it("charges the original recovery budget once for a granted transient retry", async () => {
+    const f = await fixture();
+    const fetcher = vi.fn(async () =>
+      fetcher.mock.calls.length === 1
+        ? new Response("busy", { status: 503 })
+        : response(),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const tryConsume = vi.fn(() => true);
+    const adapter = modelInferenceAdapter(f.api, {
+      profileId: f.profile.id,
+      model: "fixture",
+      reasoningEffort: "none",
+    });
+    const events = await collect(
+      adapter.stream({
+        sessionId: "upstream",
+        runId: "upstream",
+        messages: [message],
+        tools: [],
+        signal: new AbortController().signal,
+        recovery: { limit: 1, used: 0, tryConsume, resetAfterSuccess() {} },
+      } as never),
+    );
+    expect(events.at(-1)).toMatchObject({ type: "completed" });
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(tryConsume).toHaveBeenCalledExactlyOnceWith("transport");
+  });
+
+  it("returning an inference stream cancels its real HTTP body reader", async () => {
+    const f = await fixture();
+    let stopped = false;
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url, init: RequestInit) => {
+        signal = init.signal as AbortSignal;
+        return new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                new TextEncoder().encode(
+                  'data: {"choices":[{"delta":{"content":"partial"},"finish_reason":null}]}\n\n',
+                ),
+              );
+            },
+            cancel() {
+              stopped = true;
+            },
+          }),
+          { headers: { "content-type": "text/event-stream" } },
+        );
+      }),
+    );
+    const stream = f.api.stream("generate", f.input);
+    expect((await stream.next()).value).toMatchObject({
+      type: "text-delta",
+      text: "partial",
+    });
+    await stream.return?.();
+    expect(signal!.aborted).toBe(true);
+    expect(stopped).toBe(true);
+  });
+
+  it("uses the public client and caller-authorized endpoint selection to test a disabled profile without exposing its key", async () => {
+    const f = await fixture();
+    await f.client.setEnabled(f.profile.id, false);
+    const profile = await f.client.resolveProfile(f.profile.id);
+    expect(profile.enabled).toBe(false);
+    expect(profile).not.toHaveProperty("apiKey");
+    const fetcher = vi.fn(async (_url, init: RequestInit) => {
+      expect(new Headers(init.headers).get("authorization")).toBe(
+        "Bearer test-secret",
+      );
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: "OK" } }] }),
+        { headers: { "content-type": "application/json" } },
+      );
+    });
+    vi.stubGlobal("fetch", fetcher);
+    expect(
+      await f.client.test({
+        profileId: profile.id,
+        protocol: profile.protocol,
+        baseUrl: profile.baseUrl,
+        seedModels: [],
+        model: "fixture",
+      }),
+    ).toMatchObject({ model: "fixture", elapsedMs: expect.any(Number) });
+    expect(
+      (await collect(f.api.stream("generate", f.input))).at(-1),
+    ).toMatchObject({ type: "error" });
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+
+  it("discovers purpose-filtered models, retains manual seeds and never reuses a saved key at a changed endpoint", async () => {
+    const f = await fixture();
+    const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+      expect(url).toBe("https://new.example/v1/models");
+      expect(new Headers(init.headers).has("authorization")).toBe(false);
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: "chat-a", capabilities: { chat: true } },
+            { id: "embed-a", capabilities: { embedding: true } },
+            { id: "voice-a", type: "audio" },
+          ],
+        }),
+      );
+    });
+    vi.stubGlobal("fetch", fetcher);
+    expect(
+      await f.client.discover({
+        profileId: f.profile.id,
+        protocol: "openai-chat",
+        baseUrl: "https://new.example/v1",
+        seedModels: ["manual-choice"],
+      }),
+    ).toEqual(["manual-choice", "chat-a"]);
+    expect(
+      await f.client.discover({
+        profileId: f.profile.id,
+        protocol: "openai-chat",
+        baseUrl: "https://new.example/v1",
+        purpose: "embedding",
+        seedModels: ["manual-embedding"],
+      }),
+    ).toEqual(["manual-embedding", "embed-a"]);
+  });
+
+  it("reports multiple endpoint providers as ambiguous and selects only an explicit owner through selectService", async () => {
+    const f = await fixture();
+    const other = "test.other-api";
+    f.enabled.add(other);
+    f.runtime.add({
+      manifest: {
+        ...manifest(other),
+        permissions: ["pal.models.providers.publish", "pal.models.write"],
+        consumes: {
+          registry: {
+            contract: "pal.models.providers",
+            apiVersion: 1,
+            autoBind: true,
+          },
+        },
+        provides: {
+          [`${other}.inference`]: {
+            contract: "test.other.inference",
+            apiVersion: 1,
+          },
+          [`${other}.endpoints`]: MODEL_ENDPOINT_CONTRACT,
+        },
+      },
+      load: async () => ({
+        activate: async (context) => {
+          await context.services!.registry!.call("publish", {
+            id: "api",
+            kind: "api",
+            protocols: ["openai-chat"],
+            profiles: [],
+            service: {
+              id: `${other}.inference`,
+              contract: "test.other.inference",
+              apiVersion: 1,
+            },
+            endpoints: { id: `${other}.endpoints`, ...MODEL_ENDPOINT_CONTRACT },
+          });
+          return {
+            services: {
+              [`${other}.inference`]: {
+                contract: "test.other.inference",
+                apiVersion: 1,
+                methods: { describe: { call: async () => ({}) } },
+              },
+              [`${other}.endpoints`]: {
+                ...MODEL_ENDPOINT_CONTRACT,
+                methods: {
+                  discover: {
+                    requiredPermissions: ["pal.models.write"],
+                    call: async () => ["other-model"],
+                  },
+                },
+              },
+            },
+          };
+        },
+      }),
+    });
+    await f.runtime.reconcile(f.enabled);
+    const input = {
+      protocol: "openai-chat" as const,
+      baseUrl: "https://example.com/v1",
+      seedModels: [],
+    };
+    await expect(f.client.discover(input)).rejects.toThrow("ambiguous");
+    expect(
+      await f.client.discover({
+        ...input,
+        runtimeProvider: { owner: other, id: "api" },
+      }),
+    ).toEqual(["other-model"]);
+    f.enabled.delete(other);
+    await f.runtime.reconcile(f.enabled);
+    await expect(
+      f.client.discover({
+        ...input,
+        runtimeProvider: { owner: other, id: "api" },
+      }),
+    ).rejects.toThrow("unavailable");
+  });
+
+  it("cancels an endpoint HTTP request using the selected handle's caller scope", async () => {
+    const f = await fixture();
+    let requestSignal: AbortSignal | undefined;
+    const started = Promise.withResolvers<void>();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url, init: RequestInit) => {
+        requestSignal = init.signal as AbortSignal;
+        started.resolve();
+        return new Promise<Response>((_resolve, reject) =>
+          requestSignal!.addEventListener(
+            "abort",
+            () => reject(requestSignal!.reason),
+            { once: true },
+          ),
+        );
+      }),
+    );
+    const stop = new AbortController();
+    const pending = f.client.discover(
+      {
+        protocol: "openai-chat",
+        baseUrl: "https://example.com/v1",
+        seedModels: [],
+      },
+      { signal: stop.signal },
+    );
+    const rejected = expect(pending).rejects.toThrow();
+    await started.promise;
+    stop.abort(new Error("Configuration cancelled"));
+    await rejected;
+    expect(requestSignal!.aborted).toBe(true);
+  });
+
   it("constructs its transport and streams tool arguments, images, endpoint/header overrides and complete usage", async () => {
     const f = await fixture();
     const fetcher = vi.fn(async (url: string, init: RequestInit) => {

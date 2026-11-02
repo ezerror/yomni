@@ -64,7 +64,6 @@ test("desktop document includes its own renderer without remote code", () => {
 test("renderer acknowledges decoded images and reports invalid image dimensions", () => {
   const messages: { type: string }[] = [];
   let receiveData: (data: unknown) => void = () => {};
-  let receiveActivity: (activity: string) => void = () => {};
   let loaded: {
     naturalWidth: number;
     naturalHeight: number;
@@ -98,16 +97,21 @@ test("renderer acknowledges decoded images and reports invalid image dimensions"
           receiveData = callback;
         },
         onPointer() {},
-        onActivity: (callback: typeof receiveActivity) => { receiveActivity = callback; },
         send: (message: { type: string }) => messages.push(message),
       },
       matchMedia: () => ({ matches: false, addEventListener() {} }),
       addEventListener() {},
     },
-    document: { querySelector: (selector: string) => selector === "img" ? sprite : canvas, addEventListener() {} },
+    document: {
+      querySelector: (selector: string) =>
+        selector === "img" ? sprite : canvas,
+      addEventListener() {},
+    },
     Image: FakeImage,
     requestAnimationFrame() {},
-    setTimeout() { return 1; },
+    setTimeout() {
+      return 1;
+    },
     clearTimeout() {},
   });
   receiveData({
@@ -154,57 +158,104 @@ test("renderer acknowledges decoded images and reports invalid image dimensions"
   loaded!.naturalWidth = 320;
   loaded!.naturalHeight = 320;
   loaded!.onload();
-  receiveActivity("running");
+  receiveData({ activity: "running" });
   assert.equal(sprite.src, "data:image/webp;base64,running");
-  receiveActivity("waiting");
+  receiveData({ activity: "waiting" });
   assert.equal(sprite.src, "data:image/webp;base64,idle");
 });
 
 test("animated pet selects a 16-way look frame and restores task motion near the pet", () => {
   let receiveData: (data: any) => void = () => {};
   let receivePointer: (point: { x: number; y: number }) => void = () => {};
-  let receiveActivity: (activity: string) => void = () => {};
-  let loaded: { onload: () => void; naturalWidth: number; naturalHeight: number };
+  let loaded: {
+    onload: () => void;
+    naturalWidth: number;
+    naturalHeight: number;
+  };
   class FakeImage {
     onload = () => {};
     onerror = () => {};
     naturalWidth = 320;
     naturalHeight = 320;
-    constructor() { loaded = this; }
+    constructor() {
+      loaded = this;
+    }
   }
   const sprite = { hidden: true, src: "", setAttribute() {} };
   const canvas = {
     style: { opacity: "1" },
-    getBoundingClientRect: () => ({ left: 48, top: 52, width: 96, height: 104 }),
-    getContext: () => ({ clearRect() {}, drawImage() {}, getImageData: () => ({ data: new Uint8ClampedArray(192 * 208 * 4) }) }),
-    setAttribute() {}, addEventListener() {},
+    getBoundingClientRect: () => ({
+      left: 48,
+      top: 52,
+      width: 96,
+      height: 104,
+    }),
+    getContext: () => ({
+      clearRect() {},
+      drawImage() {},
+      getImageData: () => ({ data: new Uint8ClampedArray(192 * 208 * 4) }),
+    }),
+    setAttribute() {},
+    addEventListener() {},
   };
   runInNewContext(desktopHtml().match(/<script>([\s\S]*)<\/script>/)![1], {
     window: {
       palDesktop: {
-        onData: (fn: typeof receiveData) => { receiveData = fn; },
-        onPointer: (fn: typeof receivePointer) => { receivePointer = fn; },
-        onActivity: (fn: typeof receiveActivity) => { receiveActivity = fn; },
-        send() {}, setInteractive() {},
+        onData: (fn: typeof receiveData) => {
+          receiveData = fn;
+        },
+        onPointer: (fn: typeof receivePointer) => {
+          receivePointer = fn;
+        },
+        send() {},
+        setInteractive() {},
       },
       matchMedia: () => ({ matches: false, addEventListener() {} }),
       addEventListener() {},
     },
-    document: { querySelector: (selector: string) => selector === "img" ? sprite : canvas, addEventListener() {} },
-    Image: FakeImage, requestAnimationFrame() {}, setTimeout() { return 1; }, clearTimeout() {},
+    document: {
+      querySelector: (selector: string) =>
+        selector === "img" ? sprite : canvas,
+      addEventListener() {},
+    },
+    Image: FakeImage,
+    requestAnimationFrame() {},
+    setTimeout() {
+      return 1;
+    },
+    clearTimeout() {},
   });
-  receiveData({ name: "Pet", version: 3, animationSet: {
-    idle: { animatedSrc: "idle" }, running: { animatedSrc: "running" },
-  }, lookFrameSet: Array.from({ length: 16 }, (_, index) => `look${index}`),
-  tracking: { sampleMs: 16, nearRadiusPx: 24, relativeRadius: 0.1, farAxisPx: null } });
+  receiveData({
+    name: "Pet",
+    version: 3,
+    animationSet: {
+      idle: { animatedSrc: "idle" },
+      running: { animatedSrc: "running" },
+    },
+    lookFrameSet: Array.from({ length: 16 }, (_, index) => `look${index}`),
+    tracking: {
+      sampleMs: 16,
+      nearRadiusPx: 24,
+      relativeRadius: 0.1,
+      farAxisPx: null,
+    },
+  });
   loaded!.onload();
   receivePointer({ x: 250, y: 104 });
   assert.equal(sprite.src, "look4");
   receivePointer({ x: 96, y: 104 });
-  receiveActivity("running");
+  receiveData({ activity: "running" });
   assert.equal(sprite.src, "running");
   receivePointer({ x: 250, y: 104 });
-  assert.equal(sprite.src, "running", "cursor tracking must not hide the active task animation");
-  receiveActivity("idle");
-  assert.equal(sprite.src, "look4", "look tracking returns after the task finishes");
+  assert.equal(
+    sprite.src,
+    "running",
+    "cursor tracking must not hide the active task animation",
+  );
+  receiveData({ activity: "idle" });
+  assert.equal(
+    sprite.src,
+    "look4",
+    "look tracking returns after the task finishes",
+  );
 });

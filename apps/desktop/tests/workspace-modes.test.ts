@@ -1,9 +1,3 @@
-import {
-  workspaceShellSource,
-  WORKSPACE_SHELL_OWNER,
-  workspaceModeKinds,
-  workspaceModeSlots,
-} from "../src/main/plugins/embedded/workspace-modes";
 import { describe, expect, it } from "vitest";
 import type { PluginSlotSnapshot, ToolContext } from "@anypal/contracts";
 import {
@@ -13,13 +7,16 @@ import {
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
 import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
-import {
-  appShellSource,
-  APP_SHELL_OWNER,
-} from "../src/main/plugins/embedded/app-shell";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+const WORKSPACE_SHELL_OWNER = "pal.app-shell";
 
 describe("workspace modes", () => {
   it("admits unrelated providers through the same UI slot with global contributor command scope", async () => {
+    const packageSource = await builtSource("workbench");
+    const workspaceModeKinds =
+      packageSource.manifest.declarations!.provides!.kinds!;
+    const workspaceModeSlots =
+      packageSource.manifest.declarations!.provides!.slots!;
     const available = () => true;
     const registry = new SlotRegistry(available);
     const commands = new CommandRegistry(available);
@@ -129,12 +126,12 @@ describe("workspace modes", () => {
   });
 
   it("publishes the original project shell as an ordinary UI contribution and asset", async () => {
-    const source = appShellSource(() => {});
+    const source = await builtSource("workbench");
     expect(
       requiredHostCapabilities(source.manifest)["pal.ui.workspace-mode"],
     ).toBe(1);
     const registry = new SlotRegistry(() => true);
-    const declarations = workspaceShellSource.manifest.declarations!;
+    const declarations = source.manifest.declarations!;
     registry.register(
       WORKSPACE_SHELL_OWNER,
       declarations.provides!.kinds!,
@@ -142,7 +139,7 @@ describe("workspace modes", () => {
       [],
     );
     registry.register(
-      APP_SHELL_OWNER,
+      WORKSPACE_SHELL_OWNER,
       [],
       [],
       source.manifest.declarations!.consumes!.slots!,
@@ -158,8 +155,10 @@ describe("workspace modes", () => {
       title: "Projects",
     });
     const asset = await source.readFrontend!("projects", "projects.js");
-    expect(new TextDecoder().decode(asset.body)).toContain(
-      "return props.defaultLayout",
+    const module = await import(
+      /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(asset.body).toString("base64")}`
     );
+    const layout = { contents: "existing layout" };
+    expect(module.default({ defaultLayout: layout })).toBe(layout);
   });
 });

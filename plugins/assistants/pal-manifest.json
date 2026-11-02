@@ -1,6 +1,5 @@
 {
   "category": "productivity",
-
   "permissions": [
     "pal.app-assistants.read",
     "pal.app-assistants.write",
@@ -9,13 +8,17 @@
     "pal.storage.read",
     "pal.storage.write",
     "pal.process.spawn",
-    "pal.models.background",
-    "pal.app-conversations.read",
-    "pal.app-conversations.write",
     "pal.app-projects.read",
-    "pal.app-workspaces.read",
-    "pal.app-workspaces.write",
-    "pal.app-executors.read"
+    "pal.models.read",
+    "pal.models.generate",
+    "pal.agent-support.read",
+    "pal.agent-support.manage",
+    "pal.agent-support.observe",
+    "pal.conversation-workflow.read",
+    "pal.conversation-workflow.write",
+    "pal.workspace-resources.manage",
+    "pal.agent-tools.read",
+    "pal.executors.read"
   ],
   "tools": [
     {
@@ -90,8 +93,7 @@
           },
           "timeoutMs": {
             "type": "integer",
-            "minimum": 0,
-            "maximum": 60000
+            "minimum": 0
           }
         }
       },
@@ -116,6 +118,31 @@
     "pal.app-assistants.domain": {
       "contract": "pal.assistants",
       "apiVersion": 1
+    },
+    "pal.app-assistants.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.app-assistants.agent-support.context": {
+      "contract": "pal.agent-support.context-provider",
+      "apiVersion": 1
+    },
+    "pal.app-assistants.agent-support.cleanups": {
+      "contract": "pal.agent-support.cleanup-provider",
+      "apiVersion": 1
+    },
+    "pal.app-assistants.agent-support.observations": {
+      "contract": "pal.agent-support.observation-provider",
+      "apiVersion": 1
+    },
+    "pal.app-assistants.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    },
+    "pal.app-assistants.source": {
+      "contract": "pal.executors.source",
+      "apiVersion": 1
     }
   },
   "declarations": {
@@ -136,26 +163,6 @@
       ],
       "commands": [
         {
-          "id": "pal.app-assistants.executor.list",
-          "title": "Personal assistants",
-          "readOnly": true,
-          "visibility": "private",
-          "requiredPermissions": [],
-          "inputSchema": {
-            "type": "object"
-          }
-        },
-        {
-          "id": "pal.app-assistants.executor.resolve",
-          "title": "Personal assistants",
-          "readOnly": true,
-          "visibility": "private",
-          "requiredPermissions": [],
-          "inputSchema": {
-            "type": "object"
-          }
-        },
-        {
           "id": "pal.app-assistants.conversation.resolve",
           "title": "Locate assistant conversation",
           "readOnly": true,
@@ -164,12 +171,11 @@
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["projectId", "sessionId"],
+            "required": ["sessionId"],
             "properties": {
               "projectId": {
                 "type": "string",
-                "minLength": 1,
-                "maxLength": 80
+                "minLength": 1
               },
               "sessionId": {
                 "type": "string",
@@ -597,58 +603,6 @@
           }
         },
         {
-          "id": "pal.app-assistants.executor.list",
-          "effect": "read",
-          "scope": "global",
-          "target": {
-            "kind": "command",
-            "id": "pal.app-assistants.executor.list"
-          },
-          "title": "List selectable assistants",
-          "description": "Show available assistants in the conversation assistant picker.",
-          "group": {
-            "id": "pal.app-assistants",
-            "title": "Assistants",
-            "locales": {
-              "zh-CN": {
-                "title": "助理"
-              }
-            }
-          },
-          "locales": {
-            "zh-CN": {
-              "title": "列出可选助理",
-              "description": "在聊天的助理选择器中显示可用助理。"
-            }
-          }
-        },
-        {
-          "id": "pal.app-assistants.executor.resolve",
-          "effect": "read",
-          "scope": "global",
-          "target": {
-            "kind": "command",
-            "id": "pal.app-assistants.executor.resolve"
-          },
-          "title": "Read assistant configuration",
-          "description": "Read the selected assistant's instructions, tools, model and child-agent configuration for a conversation.",
-          "group": {
-            "id": "pal.app-assistants",
-            "title": "Assistants",
-            "locales": {
-              "zh-CN": {
-                "title": "助理"
-              }
-            }
-          },
-          "locales": {
-            "zh-CN": {
-              "title": "读取助理执行配置",
-              "description": "为聊天读取所选助理的指令、工具、模型和子智能体配置。"
-            }
-          }
-        },
-        {
           "id": "pal.app-assistants.conversation.resolve",
           "effect": "read",
           "scope": "global",
@@ -700,27 +654,443 @@
               "description": "在助理工作区中查看和管理助理、打开聊天，以及查看或修改本地记忆。"
             }
           }
+        },
+        {
+          "id": "pal.app-assistants.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.app-assistants.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.app-assistants.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.app-assistants.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.app-assistants.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.app-assistants.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.app-assistants.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.app-assistants.support.context-provider.collect",
+          "title": "Collect relevant context",
+          "description": "Collect relevant context",
+          "locales": {
+            "zh": {
+              "title": "收集相关上下文",
+              "description": "收集相关上下文"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.context-provider",
+            "operation": "collect"
+          }
+        },
+        {
+          "id": "pal.app-assistants.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.app-assistants.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "pal.app-assistants.support.cleanup-provider.deliver",
+          "title": "Remove deleted conversation data",
+          "description": "Remove deleted conversation data",
+          "locales": {
+            "zh": {
+              "title": "清理已删除会话的数据",
+              "description": "清理已删除会话的数据"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.cleanup-provider",
+            "operation": "deliver"
+          }
+        },
+        {
+          "id": "pal.app-assistants.support.observation-provider.catalog",
+          "title": "Read completion observers",
+          "description": "Read completion observers",
+          "locales": {
+            "zh": {
+              "title": "读取运行完成订阅声明",
+              "description": "读取运行完成订阅声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observation-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.app-assistants.support.observation-provider.deliver",
+          "title": "Process a completed run",
+          "description": "Process a completed run",
+          "locales": {
+            "zh": {
+              "title": "处理已完成的运行",
+              "description": "处理已完成的运行"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observation-provider",
+            "operation": "deliver"
+          }
+        },
+        {
+          "id": "pal.app-assistants.support.observation-provider.schedule",
+          "title": "Update observation timing",
+          "description": "Update observation timing",
+          "locales": {
+            "zh": {
+              "title": "更新后续处理时间",
+              "description": "更新后续处理时间"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observation-provider",
+            "operation": "schedule"
+          }
+        },
+        {
+          "id": "pal.app-assistants.source.list",
+          "title": "List available agents and teams",
+          "description": "List available agents and teams",
+          "locales": {
+            "zh": {
+              "title": "列出可用智能体与团队",
+              "description": "列出可用智能体与团队"
+            }
+          },
+          "group": {
+            "id": "pal.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.executors.source",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.app-assistants.source.resolve",
+          "title": "Read a selected execution policy",
+          "description": "Read a selected execution policy",
+          "locales": {
+            "zh": {
+              "title": "读取所选执行策略",
+              "description": "读取所选执行策略"
+            }
+          },
+          "group": {
+            "id": "pal.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.executors.source",
+            "operation": "resolve"
+          }
         }
       ]
     },
     "consumes": {
       "slots": [
-        {
-          "id": "pal.app-assistants.source",
-          "target": {
-            "slot": "pal.app-executors.sources",
-            "version": 1
-          },
-          "content": {
-            "title": "Personal assistants",
-            "list": "pal.app-assistants.executor.list",
-            "resolve": "pal.app-assistants.executor.resolve"
-          },
-          "commands": [
-            "pal.app-assistants.executor.list",
-            "pal.app-assistants.executor.resolve"
-          ]
-        },
         {
           "id": "pal.app-assistants.workspace-mode",
           "target": {
@@ -766,46 +1136,100 @@
     }
   },
   "consumes": {
-    "conversations": {
-      "contract": "pal.conversations.catalog",
-      "apiVersion": 1,
-      "autoBind": true
-    },
     "projects": {
       "contract": "pal.projects.catalog",
       "apiVersion": 1,
-      "autoBind": true
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     },
     "executors": {
       "contract": "pal.conversations.executors",
       "apiVersion": 1,
       "autoBind": true
     },
-    "conversationOperations": {
-      "contract": "pal.conversations.operations",
+    "backgroundCatalog": {
+      "contract": "pal.background-models.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "backgroundInference": {
+      "contract": "pal.background-models.inference",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "observationGeneration": {
+      "contract": "pal.runs.observation-generation",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowQuery": {
+      "contract": "pal.conversations.workflow.query",
       "apiVersion": 1,
       "autoBind": true
     },
-    "workspaceBindings": {
-      "contract": "pal.conversations.workspaces",
+    "workflowWrite": {
+      "contract": "pal.conversations.workflow.write",
       "apiVersion": 1,
       "autoBind": true
+    },
+    "workspaceResources": {
+      "contract": "pal.workspaces.resources",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "delegation": {
+      "contract": "pal.runs.delegation",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsCatalog": {
+      "contract": "pal.agent-tools.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "requiresHost": {
-    "pal.context.runBackground": 1,
     "pal.ui.workspace-mode": 1,
     "pal.ui.workspace-mode.conversation-routing": 1,
-    "pal.context.models.text": 1,
     "pal.conversations.executors.policy-mode": 1,
-    "pal.conversations.executors.resolve": 1
+    "pal.conversations.executors.resolve": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1,
+    "pal.tasks.start": 1
   },
-  "contributions": [
-    "permissions",
-    "commands",
-    "slotContributions",
-    "contextProviders",
-    "sessionDeleted",
-    "runCompleted"
+  "contributions": ["permissions", "commands", "slotContributions", "services"],
+  "optionalPermissions": [
+    "pal.agent-support.read",
+    "pal.agent-support.manage",
+    "pal.agent-support.observe",
+    "pal.agent-tools.read",
+    "pal.app-projects.read",
+    "pal.models.read",
+    "pal.models.generate",
+    "pal.runs.delegate",
+    "pal.runs.observe",
+    "pal.executors.read"
   ]
 }

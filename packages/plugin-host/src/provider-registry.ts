@@ -61,6 +61,12 @@ export interface ProviderPreferences {
   changed(): void;
 }
 /** Data-only routing. Every implementation executes through the existing command dispatcher. */
+/** Metadata preference scope. Reading a provider directory never creates a run or session. */
+export interface ProviderCatalogScope {
+  readonly projectId?: string;
+  readonly sessionId?: string;
+  readonly signal: AbortSignal;
+}
 export class ProviderRegistry {
   private readonly definitions = new Map<string, Definition>();
   private readonly implementations = new Map<string, Implementation>();
@@ -91,8 +97,6 @@ export class ProviderRegistry {
   ): () => void {
     if (host !== isHostNamespace(owner))
       throw new Error("Host capability namespace is reserved");
-    if (capabilities.length > 30 || providers.length > 30)
-      throw new Error("Too many provider registrations");
     const lifetime = new AbortController();
     const registrationSignal = AbortSignal.any([signal, lifetime.signal]);
     const definitions = capabilities.map((input): [string, Definition] => {
@@ -144,7 +148,7 @@ export class ProviderRegistry {
   private definition(
     id: string,
     version: number,
-    context: ToolContext,
+    context: Pick<ToolContext, "projectId">,
   ): Definition | undefined {
     const entry = this.definitions.get(key(id, version));
     return entry &&
@@ -226,7 +230,7 @@ export class ProviderRegistry {
       this.candidates(owner, definition, context, request, budget).length > 0
     );
   }
-  catalog(context: ToolContext): PluginProviderSnapshot[] {
+  catalog(context: ProviderCatalogScope): PluginProviderSnapshot[] {
     return [...this.definitions.values()]
       .filter(
         (entry) =>
@@ -255,23 +259,27 @@ export class ProviderRegistry {
                       version: entry.value.version,
                       provider: provider.value.id,
                     },
-                    context,
+                    context as ToolContext,
                     {
                       id: "settings.providers",
-                      sessionId: context.sessionId,
+                      ...(context.sessionId
+                        ? { sessionId: context.sessionId }
+                        : {}),
                       locale: "en",
-                    },
+                    } as PluginUiRequest,
                     true,
                   )
                 : this.commands.isAvailable(
                     provider.owner,
                     provider.value.command,
-                    context,
+                    context as ToolContext,
                     {
                       id: "settings.providers",
-                      sessionId: context.sessionId,
+                      ...(context.sessionId
+                        ? { sessionId: context.sessionId }
+                        : {}),
                       locale: "en",
-                    },
+                    } as PluginUiRequest,
                     [provider.value.command],
                   )),
           )
@@ -285,7 +293,7 @@ export class ProviderRegistry {
     id: string,
     version: number,
     provider: string | undefined,
-    context: ToolContext,
+    context: ProviderCatalogScope,
   ): Promise<void> {
     const capability = this.catalog(context).find(
       (entry) => entry.id === id && entry.version === version,

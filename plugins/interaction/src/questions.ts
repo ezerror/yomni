@@ -1,5 +1,7 @@
 import type { PluginContext } from "@anypal/plugin-sdk";
 import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import { AsyncResource } from "node:async_hooks";
+import { NotificationPendingClient } from "@anypal/plugin-sdk/notifications";
 
 export interface Question {
   questions: BatchQuestion[];
@@ -135,6 +137,9 @@ export function normalizeQuestion(raw: unknown): Question {
 }
 /** Only UI actions can settle these promises; model arguments never contain answers. */
 export class Questions {
+  private readonly notificationOperation = AsyncResource.bind(
+    <T>(operation: () => T) => operation(),
+  );
   private pending = new Map<string, Pending>();
   private finished = new Map<string, { question: Question; answer: Answer }>();
   constructor(private host: PluginContext) {}
@@ -165,19 +170,14 @@ export class Questions {
       this.finished.has(key)
     )
       throw new Error("Question already exists or capacity reached");
-    let noticeId: string | undefined;
-    const notifications = this.host.public?.(context).notification;
+    let activity: { close(): Promise<void> } | undefined;
+    const notifications = this.host.services?.notificationPending;
     let settled = false;
     return new Promise((resolve) => {
       const finish = (answer: Answer) => {
         if (!this.pending.delete(key)) return;
         settled = true;
-        if (noticeId)
-          void notifications
-            ?.update(noticeId, { pending: false })
-            .catch((error) =>
-              console.warn("Question notification update failed", error),
-            );
+        if (activity) void activity.close();
         signal.removeEventListener("abort", cancelled);
         if (this.finished.size >= 32)
           this.finished.delete(this.finished.keys().next().value!);
@@ -196,20 +196,27 @@ export class Questions {
       signal.addEventListener("abort", cancelled, { once: true });
       this.host.invalidateUi?.(context.sessionId);
       if (signal.aborted) cancelled();
-      if (!settled)
-        void notifications
-          ?.publish({
+      if (!settled && notifications)
+        void this.notificationOperation(() =>
+          new NotificationPendingClient(notifications, {
+            signal,
+            ...(context.projectId ? { projectId: context.projectId } : {}),
+            sessionId: context.sessionId,
+          }).open({
             key: `question:${context.toolCallId}`,
-            title: "等待你的回答",
-            body: `${question.questions.length} 个问题：${question.questions[0]!.title}`,
+            title: "Your answer is needed",
+            body: question.questions
+              .map((item) => item.title)
+              .join("\n")
+              .slice(0, 4000),
             level: "info",
             pending: true,
             target: { type: "conversation", sessionId: context.sessionId },
-          })
+          }),
+        )
           .then((item) => {
-            noticeId = item.id;
-            if (settled)
-              return notifications?.update(item.id, { pending: false });
+            activity = item;
+            if (settled) return item.close();
           })
           .catch((error) =>
             console.warn("Question notification failed", error),

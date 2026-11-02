@@ -2,25 +2,29 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
-import { PluginService } from "../src/main/plugins/plugin-service";
-import { AgentLoop } from "./fixtures/default-agent";
-import type { SessionId, RunId } from "@anypal/contracts";
+import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
+import { SkillsClient } from "@anypal/plugin-sdk/skills";
+import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+import type { SessionId, RunId, ToolContribution } from "@anypal/contracts";
 
 it("discovers a CLI install before the next model snapshot and supports instruction-driven forwarding", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-skill-cli-loop-"));
-  const registry = new ToolRegistry();
   const directory = join(root, ".agents", "skills");
-  const service = new PluginService(
-    join(root, "prefs.json"),
-    join(root, "storage"),
-    registry,
+  const enabled = new Set<string>();
+  const runtime = new PluginRuntime(
     [],
-    { skillDirectories: [directory] },
+    (id) => enabled.has(id),
+    async (id) => join(root, "storage", id),
   );
+  let executor:
+    | Awaited<ReturnType<AgentToolsClient["openExecutor"]>>
+    | undefined;
   try {
-    await service.initialize();
-    registry.register("fixture", {
+    const installer: ToolContribution = {
       definition: {
         id: "fixture_install",
         title: "Install fixture",
@@ -45,18 +49,154 @@ it("discovers a CLI install before the next model snapshot and supports instruct
         }
         return { exitCode: 0 };
       },
+    };
+    for (const name of ["skills", "agent-tools", "agent-support"]) {
+      const source = await builtSource(name);
+      runtime.add(source);
+      enabled.add(source.manifest.id);
+    }
+    const source: PluginSource = {
+      manifest: {
+        id: "fixture.installer",
+        name: "CLI install fixture",
+        version: "1",
+        apiVersion: 1,
+        main: "test",
+        permissions: [],
+        declarations: {},
+        tools: [installer.definition],
+        provides: {
+          "fixture.installer.tools": {
+            contract: "pal.tools.provider",
+            apiVersion: 1,
+            transport: "reference",
+          },
+        },
+        consumes: {
+          toolAuthorizations: {
+            contract: "pal.tools.authorizations",
+            apiVersion: 1,
+            transport: "reference",
+            optional: true,
+            autoBind: true,
+            bindingMode: "dynamic",
+          },
+        },
+      },
+      load: async () => ({
+        activate: async (host) => ({
+          services: {
+            "fixture.installer.tools": createToolProvider(host, [installer]),
+          },
+        }),
+      }),
+    };
+    runtime.add(source);
+    enabled.add(source.manifest.id);
+    let skills!: SkillsClient,
+      tools!: AgentToolsClient,
+      support!: AgentSupportClient;
+    runtime.add({
+      manifest: {
+        id: "fixture.skill-loop",
+        name: "Skill loop consumer",
+        version: "1",
+        apiVersion: 1,
+        main: "test",
+        declarations: {},
+        permissions: [
+          "pal.skills.read",
+          "pal.skills.manage",
+          "pal.storage.read",
+          "pal.storage.write",
+          "pal.fs.read",
+          "pal.fs.write",
+          "pal.agent-tools.execute",
+          "pal.agent-tools.manage",
+          "pal.agent-support.read",
+        ],
+        consumes: {
+          catalog: {
+            contract: "pal.skills.catalog",
+            apiVersion: 1,
+            autoBind: true,
+          },
+          management: {
+            contract: "pal.skills.management",
+            apiVersion: 1,
+            autoBind: true,
+          },
+          execution: {
+            contract: "pal.agent-tools.execution",
+            apiVersion: 1,
+            transport: "reference",
+            autoBind: true,
+          },
+          toolsManagement: {
+            contract: "pal.agent-tools.management",
+            apiVersion: 1,
+            autoBind: true,
+          },
+          prompts: {
+            contract: "pal.agent-support.prompts",
+            apiVersion: 1,
+            autoBind: true,
+          },
+        },
+      },
+      load: async () => ({
+        activate: async (host) => {
+          skills = new SkillsClient({
+            catalog: host.services!.catalog!,
+            management: host.services!.management!,
+          });
+          tools = new AgentToolsClient({
+            execution: host.services!.execution!,
+            management: host.services!.toolsManagement!,
+          });
+          support = new AgentSupportClient({
+            prompts: host.services!.prompts!,
+          });
+        },
+      }),
     });
+    enabled.add("fixture.skill-loop");
+    await runtime.reconcile(enabled);
+    expect(
+      runtime
+        .list()
+        .filter((entry) => entry.state !== "active")
+        .map((entry) => [entry.manifest.id, entry.error]),
+    ).toEqual([]);
+    await mkdir(directory, { recursive: true });
+    await skills.addRoot(directory);
+    await tools.setApprovalMode("full");
+    await tools.setLoadingMode(
+      ["fixture_install", "skill_execute"],
+      "resident",
+    );
+    executor = await tools.openExecutor({
+      sessionId: "s",
+      runId: "r",
+      signal: new AbortController().signal,
+    });
+
     let step = 0;
     const agent = new AgentLoop({
-      executor: new ToolExecutor(registry, async () => true),
-      collectPromptSections: (request) =>
-        service.collectPromptSections(request),
+      executor,
+      collectPromptSections: ({ signal, ...request }) =>
+        support
+          .withScope({ signal, sessionId: request.sessionId })
+          .collectPromptSections(request),
       model: {
         async *stream(request) {
           step++;
-          const skills = request.tools.find((t) => t.id === "skill_execute");
+          const guidance = request.messages
+            .filter((message) => message.role === "system")
+            .map((message) => message.content)
+            .join("\n");
           if (step === 1) {
-            expect(skills).toBeUndefined();
+            expect(guidance).not.toContain("custom-alias");
             yield {
               type: "tool-call",
               id: "install",
@@ -64,11 +204,12 @@ it("discovers a CLI install before the next model snapshot and supports instruct
               input: {},
             };
           } else if (step === 2) {
-            expect(skills?.description).toContain("custom-alias");
-            expect(skills?.description).toContain("custom-target");
-            expect(skills?.description).not.toContain(
-              "Invoke skill_execute with",
+            expect(request.tools.map((tool) => tool.id)).toContain(
+              "skill_execute",
             );
+            expect(guidance).toContain("custom-alias");
+            expect(guidance).toContain("custom-target");
+            expect(guidance).not.toContain("Invoke skill_execute with");
             yield {
               type: "tool-call",
               id: "alias",
@@ -115,7 +256,8 @@ it("discovers a CLI install before the next model snapshot and supports instruct
     }
     expect(step).toBe(4);
   } finally {
-    await service.close();
+    await executor?.close();
+    await runtime.close();
     await rm(root, { recursive: true, force: true });
   }
 });

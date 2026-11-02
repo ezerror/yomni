@@ -28,8 +28,6 @@ import {
   MAX_FILE_CHUNK_BYTES,
 } from "./file-preview-service";
 
-const MAX_TEXT_BYTES = 10 * 1024 * 1024;
-
 /** Registers file commands; authorization and grant persistence have separate owners. */
 export class FileCommandService {
   private readonly grants: FileGrantStore;
@@ -89,13 +87,12 @@ export class FileCommandService {
             additionalProperties: false,
             required: ["path", "expectedVersion"],
             properties: {
-              path: { type: "string", minLength: 1, maxLength: 4096 },
+              path: { type: "string", minLength: 1 },
               expectedVersion: {
                 type: "string",
                 minLength: 1,
-                maxLength: 2048,
               },
-              content: { type: "string", maxLength: MAX_TEXT_BYTES },
+              content: { type: "string" },
             },
           },
           run: async (input, execution) =>
@@ -178,7 +175,7 @@ export class FileCommandService {
         result = await this.transactions.snapshot(
           path,
           signal,
-          Number(input.maxBytes ?? 2097152),
+          input.maxBytes === undefined ? undefined : Number(input.maxBytes),
         );
         await this.policy.authorize(
           String(input.path),
@@ -323,7 +320,10 @@ export class FileCommandService {
         };
       } else if (operation === "list") {
         const entries = await fs.readdir(path, { withFileTypes: true });
-        if (entries.length > Number(input.maxEntries ?? 10000))
+        if (
+          input.maxEntries !== undefined &&
+          entries.length > Number(input.maxEntries)
+        )
           throw new Error("Directory exceeds entry limit");
         result = entries.map((e) => ({
           name: e.name,
@@ -335,7 +335,9 @@ export class FileCommandService {
       } else if (operation === "readVersion" && isRemotePath(path)) {
         const value = (await remoteTransport().file("readVersion", [
           path,
-          { maxBytes: MAX_TEXT_BYTES },
+          input.maxBytes === undefined
+            ? {}
+            : { maxBytes: Number(input.maxBytes) },
         ])) as { content: Buffer | null; version: unknown };
         result = {
           content: value.content?.toString("base64") ?? null,
@@ -343,14 +345,16 @@ export class FileCommandService {
         };
       } else {
         const info = await fs.stat(path);
-        if (!info.isFile() || info.size > 25 * 1024 * 1024)
-          throw new Error("File exceeds 25 MiB or is not a file");
+        if (!info.isFile()) throw new Error("Expected a regular file");
+        if (input.maxBytes !== undefined && info.size > Number(input.maxBytes))
+          throw new Error("File exceeds byte limit");
         const bytes = await fs.readFile(path);
         check();
-        if (bytes.length > 25 * 1024 * 1024)
-          throw new Error("File exceeds 25 MiB");
-        if (input.encoding !== "base64" && bytes.length > MAX_TEXT_BYTES)
-          throw new Error("Text file exceeds 10 MiB");
+        if (
+          input.maxBytes !== undefined &&
+          bytes.length > Number(input.maxBytes)
+        )
+          throw new Error("File exceeds byte limit");
         result = {
           content: bytes.toString(
             input.encoding === "base64" ? "base64" : "utf8",
@@ -360,11 +364,7 @@ export class FileCommandService {
         };
       }
     } else if (operation === "save" || operation === "writeVersion") {
-      if (
-        typeof input.content !== "string" ||
-        Buffer.byteLength(input.content) > MAX_TEXT_BYTES
-      )
-        throw new Error("Invalid content or exceeds 10 MiB");
+      if (typeof input.content !== "string") throw new Error("Invalid content");
       if (isRemotePath(path)) {
         if (!input.expectedVersion || typeof input.expectedVersion !== "object")
           throw new Error("Remote expected version required");

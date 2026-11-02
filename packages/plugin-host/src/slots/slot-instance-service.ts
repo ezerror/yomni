@@ -105,11 +105,6 @@ export class SlotInstanceService {
     moduleSource: (owner: string, module: string) => Promise<string>,
   ): Promise<unknown> {
     if (input.operation === "mount") {
-      if (
-        [...this.instances.values()].filter((v) => v.source.key === source.key)
-          .length >= 64
-      )
-        throw new Error("Too many slot instances");
       source.context.signal.throwIfAborted();
       source = {
         ...source,
@@ -176,7 +171,6 @@ export class SlotInstanceService {
     const signal = AbortSignal.any([
       entry.source.context.signal,
       entry.controller.signal,
-      AbortSignal.timeout(5000),
     ]);
     if (input.operation === "module") {
       if (snapshot.mode !== "ui")
@@ -202,7 +196,7 @@ export class SlotInstanceService {
     if (!(match.contribution.commands ?? []).includes(input.command))
       throw new Error("Command not admitted by contribution");
     if (
-      entry.source.readOnly &&
+      (entry.source.readOnly || input.readOnly === true) &&
       !this.commands.bound(match.owner, input.command).readOnly
     )
       throw new Error("Read-only slot cannot execute a writing command");

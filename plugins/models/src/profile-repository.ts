@@ -25,6 +25,7 @@ export interface SecretCodec {
 
 export class ModelProfileRepository {
   private writes: Promise<unknown> = Promise.resolve();
+  private snapshot: Promise<StoredModelProfile[]> | undefined;
   constructor(
     private readonly path: string,
     private readonly secrets: SecretCodec,
@@ -102,8 +103,7 @@ export class ModelProfileRepository {
         updatedAt: new Date().toISOString(),
       };
       validateProfile(stored);
-      await writeJson(
-        this.path,
+      await this.persist(
         existing
           ? profiles.map((profile) => (profile.id === id ? stored : profile))
           : [...profiles, stored],
@@ -121,8 +121,7 @@ export class ModelProfileRepository {
         enabled,
         updatedAt: new Date().toISOString(),
       };
-      await writeJson(
-        this.path,
+      await this.persist(
         profiles.map((item) => (item.id === id ? updated : item)),
       );
       return toPublicProfile(updated);
@@ -133,10 +132,7 @@ export class ModelProfileRepository {
     return this.mutate(async () => {
       const profiles = await this.read();
       requireProfile(profiles, id);
-      await writeJson(
-        this.path,
-        profiles.filter((item) => item.id !== id),
-      );
+      await this.persist(profiles.filter((item) => item.id !== id));
     });
   }
 
@@ -153,7 +149,7 @@ export class ModelProfileRepository {
         updatedAt: new Date().toISOString(),
       };
       validateProfile(copy);
-      await writeJson(this.path, [...profiles, copy]);
+      await this.persist([...profiles, copy]);
       return toPublicProfile(copy);
     });
   }
@@ -177,27 +173,19 @@ export class ModelProfileRepository {
     };
   }
 
+  private async persist(profiles: StoredModelProfile[]): Promise<void> {
+    await writeJson(this.path, profiles);
+    this.snapshot = Promise.resolve(structuredClone(profiles));
+  }
+
   private async read(): Promise<StoredModelProfile[]> {
-    const profiles = await readJson<StoredModelProfile[]>(this.path, []);
-    return profiles.map((profile) => {
-      if (profile.purpose !== "embedding") return profile;
-      // Old discovery results have no provenance. Preserve selected IDs; newly
-      // hand-entered IDs have a separate durable list, including disabled ones.
-      const manualModels = uniqueModelIds([
-        ...(profile.manualModels ?? profile.models),
-        ...profile.models,
-      ]);
-      return {
-        ...profile,
-        manualModels,
-        availableModels: manualModels,
-        modelConfigurations: Object.fromEntries(
-          Object.entries(profile.modelConfigurations ?? {}).filter(([id]) =>
-            manualModels.includes(id),
-          ),
-        ),
-      };
-    });
+    this.snapshot ??= readJson<StoredModelProfile[]>(this.path, []).catch(
+      (error) => {
+        this.snapshot = undefined;
+        throw error;
+      },
+    );
+    return structuredClone(await this.snapshot);
   }
 }
 
@@ -209,7 +197,6 @@ function toPublicProfile(profile: StoredModelProfile): ModelProfile {
   const { encryptedApiKey, ...publicProfile } = profile;
   return {
     ...publicProfile,
-    enabled: publicProfile.enabled ?? true,
     hasApiKey: Boolean(encryptedApiKey),
   };
 }

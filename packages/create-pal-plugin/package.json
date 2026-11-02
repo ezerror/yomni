@@ -13,7 +13,8 @@
   "files": [
     "bin",
     "template",
-    "dist"
+    "dist",
+    "examples/plugins/hello"
   ],
   "scripts": {
     "prepack": "node tools/prepare.mjs",

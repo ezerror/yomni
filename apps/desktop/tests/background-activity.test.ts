@@ -1,7 +1,7 @@
 import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { expect, it, vi } from "vitest";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import type { PluginContext } from "@anypal/contracts";

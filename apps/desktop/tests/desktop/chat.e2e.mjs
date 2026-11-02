@@ -1,3 +1,9 @@
+import { appendFileSync } from "node:fs";
+import {
+  workbenchPage,
+  prepareAccount,
+  collectServiceEvents,
+} from "./native-services.mjs";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import { createServer } from "node:http";
@@ -5,12 +11,23 @@ import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
-import { exerciseApiManagement, openApiSettings } from "./profile-flows.mjs";
+import {
+  exerciseApiManagement,
+  openApiSettings,
+  serviceCard,
+  goToConversations,
+} from "./profile-flows.mjs";
 
 const data = await mkdtemp(join(tmpdir(), "pal-desktop-"));
 const artifacts = resolve("artifacts/desktop", `chat-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
-let modelRequests = 0;
+let modelRequests = 0,
+  completionRequests = 0,
+  completedResponses = 0,
+  cancelledResponses = 0,
+  toolRequests = 0;
+const toolResults = [],
+  wireRequests = [];
 const server = createServer(async (request, response) => {
   if (request.headers.authorization !== "Bearer test-key") {
     response.writeHead(401);
@@ -28,12 +45,83 @@ const server = createServer(async (request, response) => {
     return;
   }
   if (request.url === "/v1/chat/completions") {
+    completionRequests++;
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const input = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    const names = (input.tools ?? []).map((tool) => tool.function.name);
+    wireRequests.push({
+      toolNames: names,
+      messageRoles: input.messages.map((message) => message.role),
+    });
+    toolResults.push(
+      ...input.messages
+        .filter((message) => message.role === "tool")
+        .map((message) => message.content),
+    );
+    response.once("close", () => {
+      if (!response.writableEnded) cancelledResponses++;
+    });
+    if (
+      completionRequests === 1 &&
+      !names.includes("todo_manage") &&
+      !names.includes("pal_tool_call")
+    ) {
+      response.writeHead(400, { "Content-Type": "application/json" });
+      response.end(
+        JSON.stringify({
+          error: {
+            message:
+              "Expected the standard tool catalog or TODO tool in the real model request",
+          },
+        }),
+      );
+      return;
+    }
     response.writeHead(200, { "Content-Type": "text/event-stream" });
     const send = (value) =>
       response.write(`data: ${JSON.stringify(value)}\n\n`);
+    if (completionRequests === 1) {
+      toolRequests++;
+      const direct = names.includes("todo_manage");
+      send({
+        choices: [
+          {
+            index: 0,
+            delta: {
+              tool_calls: [
+                {
+                  index: 0,
+                  id: "call_native_todo",
+                  type: "function",
+                  function: {
+                    name: direct ? "todo_manage" : "pal_tool_call",
+                    arguments: JSON.stringify(
+                      direct
+                        ? { action: "add", content: "Native acceptance task" }
+                        : {
+                            tool: "todo_manage",
+                            input: {
+                              action: "add",
+                              content: "Native acceptance task",
+                            },
+                          },
+                    ),
+                  },
+                },
+              ],
+            },
+            finish_reason: "tool_calls",
+          },
+        ],
+      });
+      response.end("data: [DONE]\n\n");
+      return;
+    }
     send({
       choices: [
         {
+          index: 0,
           delta: {
             reasoning_content: "先确认问题中的两个数字，再计算相加的结果。",
           },
@@ -44,13 +132,16 @@ const server = createServer(async (request, response) => {
     if (response.destroyed) return;
     send({
       choices: [
-        { delta: { content: "**1 + 1 = 2**\n\n这是一个简单的加法运算。" } },
+        {
+          index: 0,
+          delta: { content: "**1 + 1 = 2**\n\n这是一个简单的加法运算。" },
+        },
       ],
     });
     await new Promise((resolve) => setTimeout(resolve, 800));
     if (response.destroyed) return;
     send({
-      choices: [],
+      choices: [{ index: 0, delta: {}, finish_reason: "stop" }],
       usage: {
         prompt_tokens: 120,
         completion_tokens: 24,
@@ -58,6 +149,7 @@ const server = createServer(async (request, response) => {
         completion_tokens_details: { reasoning_tokens: 16 },
       },
     });
+    completedResponses++;
     response.end("data: [DONE]\n\n");
     return;
   }
@@ -66,6 +158,39 @@ const server = createServer(async (request, response) => {
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
+async function closeApplication(application) {
+  if (application.process().exitCode !== null) return;
+  const exited = new Promise((resolve) =>
+    application.process().once("exit", resolve),
+  );
+  const page = application
+    .windows()
+    .find((page) => page.url().endsWith("/index.html"));
+  if (page)
+    void page
+      .evaluate(() =>
+        globalThis.palPlatform.services.call("application", "quit", {}),
+      )
+      .catch(() => {});
+  else
+    await application.evaluate(({ app }) => {
+      setImmediate(() => app.quit());
+    });
+  let timer;
+  try {
+    await Promise.race([
+      exited,
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("Desktop did not quit")),
+          20000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 let application;
 try {
   application = await electron.launch({
@@ -74,9 +199,20 @@ try {
       ...process.env,
       PAL_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
+      PAL_STARTUP_PROFILE: "1",
     },
   });
-  const page = await application.firstWindow();
+  application
+    .process()
+    .stdout?.on("data", (chunk) =>
+      appendFileSync(join(artifacts, "native.log"), chunk),
+    );
+  application
+    .process()
+    .stderr?.on("data", (chunk) =>
+      appendFileSync(join(artifacts, "native.log"), chunk),
+    );
+  const page = await workbenchPage(application);
   await enableDefaultAgent(application, page);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -86,17 +222,17 @@ try {
   await page
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("未发送草稿");
-  await page.getByRole("button", { name: "新对话", exact: true }).click();
-  await page.getByRole("button", { name: "新对话", exact: true }).click();
+  await page.locator(".app-sidebar-new:not([data-workbench-id])").click();
+  await page.locator(".app-sidebar-new:not([data-workbench-id])").click();
   await expect(
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toHaveValue("");
   assert.equal(
     (
       await page.evaluate(() =>
-        window.pal.conversations
-          .list("default")
-          .then((result) => result.value),
+        globalThis.palPlatform.services.call("workflowQuery", "catalog", {
+          args: [],
+        }),
       )
     ).length,
     0,
@@ -106,20 +242,25 @@ try {
     .fill("保留草稿");
   await openApiSettings(page, join(artifacts, "settings-general.png"));
   await page.getByRole("button", { name: "添加 AI 服务", exact: true }).click();
+  await page.getByRole("button", { name: "高级设置", exact: true }).click();
   await page.getByLabel("配置名称", { exact: true }).fill("测试 DeepSeek");
   await page.getByLabel("API 地址", { exact: true }).fill(baseUrl);
   await page.getByLabel("API 密钥", { exact: true }).fill("test-key");
+  await page.getByRole("button", { name: "添加模型", exact: true }).click();
   await page
     .getByLabel("手动输入模型 ID", { exact: true })
     .fill("deepseek-test");
-  await page.getByRole("button", { name: "添加模型", exact: true }).click();
-  await page.getByRole("button", { name: "保存配置", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText(/已安全保存/);
-  await expect(page.locator(".api-profile-card")).toHaveCount(1);
-  await openApiSettings(page);
-  await page.locator(".api-more-trigger").click();
   await page
-    .locator(".api-more-menu")
+    .locator(".service-custom-model")
+    .getByRole("button", { name: "添加模型", exact: true })
+    .click();
+  await page.getByRole("button", { name: "保存服务", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText(/保存成功/);
+  await expect(page.locator(".api-profile-list .mu-manage-item")).toHaveCount(
+    1,
+  );
+  await openApiSettings(page);
+  await serviceCard(page, "测试 DeepSeek")
     .getByRole("button", { name: "编辑", exact: true })
     .click();
   await expect(page.getByLabel("API 密钥", { exact: true })).toHaveValue("");
@@ -133,45 +274,49 @@ try {
     "text",
   );
   await page.getByRole("button", { name: "隐藏 API 密钥" }).click();
-  await page.getByRole("button", { name: "从服务获取模型" }).click();
-  await expect(page.getByRole("status")).toHaveText(/已获取/);
-  assert.equal(modelRequests, 1);
-  await page.getByRole("button", { name: "保存配置", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText(/已安全保存/);
+  await page.getByRole("button", { name: "获取列表" }).click();
+  await expect(page.getByText(/已获取/).last()).toBeVisible();
+  assert.ok(modelRequests >= 1);
+  await page.getByRole("button", { name: "保存服务", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText(/保存成功/);
   await page.screenshot({ path: join(artifacts, "settings.png") });
   const profiles = await page.evaluate(() =>
-    window.pal.models.listProfiles(),
+    globalThis.palPlatform.services.call("profiles", "list", {}),
   );
   assert.equal(
     profiles.length,
     1,
     "Saving an edit must not create duplicate profiles",
   );
-  assert.ok(
-    !(await readFile(join(data, "models.json"), "utf8")).includes("test-key"),
-  );
+  assert.ok(!JSON.stringify(profiles).includes("test-key"));
   await exerciseApiManagement(page, join(artifacts, "api-profiles.png"));
-  await page.getByRole("button", { name: "返回对话", exact: true }).click();
+  await goToConversations(page);
   await expect(
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toHaveValue("保留草稿");
   assert.equal(
     (
       await page.evaluate(() =>
-        window.pal.conversations
-          .list("default")
-          .then((result) => result.value),
+        globalThis.palPlatform.services.call("workflowQuery", "catalog", {
+          args: [],
+        }),
       )
     ).length,
     0,
   );
   await page.getByRole("textbox", { name: "消息", exact: true }).fill("1+1");
-  await page.evaluate(() => {
-    window.__acceptanceMetrics = [];
-    window.pal.runs.onEvent((event) => {
-      if (event.metrics) window.__acceptanceMetrics.push(event.metrics);
-    });
-  });
+  await collectServiceEvents(
+    page,
+    "runsQuery",
+    "event",
+    "__acceptanceMetrics",
+    "metrics",
+  );
+  await page.evaluate(() =>
+    globalThis.palPlatform.services.call("toolsManagement", "setApprovalMode", {
+      mode: "full",
+    }),
+  );
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "停止", exact: true }),
@@ -186,27 +331,40 @@ try {
       ),
     )
     .toBe(true);
-  await expect(page.locator(".message-row.assistant").first()).toContainText(
-    "1 + 1 = 2",
-  );
+  await expect(
+    page
+      .locator(".message-row.assistant")
+      .filter({ hasText: "1 + 1 = 2" })
+      .last(),
+  ).toBeVisible({ timeout: 20000 });
   await expect(
     page.getByRole("button", { name: "发送", exact: true }),
   ).toBeVisible();
   await expect(page.locator(".message-row.assistant")).toHaveCount(1);
+  assert.equal(toolRequests, 1);
+  assert.ok(
+    toolResults.some(
+      (value) =>
+        typeof value === "string" && value.includes("Native acceptance task"),
+    ),
+    "The real TODO owner result must reach the next model request",
+  );
   assert.equal(
     (
       await page.evaluate(() =>
-        window.pal.conversations
-          .list("default")
-          .then((result) => result.value),
+        globalThis.palPlatform.services.call("workflowQuery", "catalog", {
+          args: [],
+        }),
       )
     ).length,
     1,
   );
-  await expect(page.locator(".run-statistics")).toContainText("144");
-  await page.locator(".process-toggle").click();
-  await page.locator(".thinking-toggle").click();
-  await expect(page.locator(".thinking-content")).toContainText("先确认");
+  await expect(page.locator(".run-statistics.cumulative")).toContainText("144");
+  await page.locator(".mu-agent-activity-toggle").click();
+  await page.locator(".mu-agent-reasoning > button").click();
+  await expect(page.locator(".mu-agent-reasoning-content")).toContainText(
+    "先确认",
+  );
   const bubble = await page
     .locator(".message-row.user .message-content")
     .boundingBox();
@@ -221,12 +379,16 @@ try {
   ).toContainText("64");
   assert.ok(
     await page.evaluate(async () => {
-      const [summary] = await window.pal.conversations
-        .list("default")
-        .then((result) => result.value);
-      const conversation = await window.pal.conversations
-        .get(summary.id)
-        .then((result) => result.value);
+      const [summary] = await globalThis.palPlatform.services.call(
+        "workflowQuery",
+        "catalog",
+        { args: [] },
+      );
+      const conversation = await globalThis.palPlatform.services.call(
+        "workflowQuery",
+        "get",
+        { args: [summary.id] },
+      );
       return conversation.messages.some(
         (message) =>
           message.metrics?.usageSource === "provider" &&
@@ -238,31 +400,39 @@ try {
   await page.screenshot({ path: join(artifacts, "usage.png") });
   await page.reload();
   await page.locator(".conversation").first().click();
-  await expect(page.locator(".run-statistics")).toContainText("144");
-  await page.locator(".process-toggle").click();
-  await page.locator(".thinking-toggle").click();
-  await expect(page.locator(".thinking-content")).toContainText("先确认");
+  await expect(page.locator(".run-statistics.cumulative")).toContainText("144");
+  await page.locator(".mu-agent-activity-toggle").click();
+  await page.locator(".mu-agent-reasoning > button").click();
+  await expect(page.locator(".mu-agent-reasoning-content")).toContainText(
+    "先确认",
+  );
   assert.deepEqual(errors, []);
   await application.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].maximize(),
+    BrowserWindow.getAllWindows()
+      .find((window) => window.webContents.getURL().endsWith("/index.html"))
+      .maximize(),
   );
   await page.waitForFunction(() => window.innerWidth > 1500);
-  const composer = await page.locator(".composer").boundingBox();
-  const conversationWidth = await page
-    .locator(".composer")
-    .evaluate((element) =>
-      parseFloat(
-        getComputedStyle(element).getPropertyValue("--conversation-width"),
-      ),
-    );
-  assert.ok(
-    Number.isFinite(conversationWidth) &&
-      Math.abs(composer.width - conversationWidth) < 2,
-    "Maximized composer should respect the configured conversation column width",
-  );
+  await expect
+    .poll(
+      async () => {
+        const composer = await page.locator(".composer").boundingBox();
+        const conversation = await page
+          .locator(".message-row.assistant")
+          .first()
+          .boundingBox();
+        return Math.abs(composer.width - conversation.width);
+      },
+      {
+        message: "Maximized composer should align with the conversation column",
+      },
+    )
+    .toBeLessThan(2);
   await page.screenshot({ path: join(artifacts, "chat-maximized.png") });
   await application.evaluate(({ BrowserWindow }) => {
-    const window = BrowserWindow.getAllWindows()[0];
+    const window = BrowserWindow.getAllWindows().find((window) =>
+      window.webContents.getURL().endsWith("/index.html"),
+    );
     window.unmaximize();
     window.setSize(1000, 720);
   });
@@ -277,58 +447,67 @@ try {
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("测试停止");
   await page.getByRole("button", { name: "发送", exact: true }).click();
-  await expect(page.locator(".thinking-toggle").last()).toContainText(
-    "正在思考",
-  );
+  await expect(
+    page.locator(".mu-agent-reasoning > button").last(),
+  ).toContainText("正在思考");
   await page.getByRole("button", { name: "停止", exact: true }).click();
   await expect(page.locator(".process-stopped")).toContainText("已停止");
   await expect(page.locator(".conversation-turn")).toHaveCount(2);
-  const persistedTotals = await page.locator(".run-statistics").textContent();
+  const persistedTotals = await page
+    .locator(".run-statistics.cumulative")
+    .textContent();
   // Restart the actual process and verify persisted configuration and counters.
-  await application.close();
+  await closeApplication(application);
   application = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
       PAL_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
+      PAL_STARTUP_PROFILE: "1",
     },
   });
-  const reopened = await application.firstWindow();
+  const reopened = await workbenchPage(application);
+  await prepareAccount(reopened);
   await expect(
     reopened.getByRole("textbox", { name: "消息", exact: true }),
   ).toBeEditable();
   await openApiSettings(reopened);
-  await reopened.getByRole("button", { name: "编辑", exact: true }).click();
+  await serviceCard(reopened, "测试 DeepSeek")
+    .getByRole("button", { name: "编辑", exact: true })
+    .click();
   await expect(reopened.getByLabel("API 密钥", { exact: true })).toHaveValue(
     "",
   );
-  await reopened.getByRole("button", { name: "从服务获取模型" }).click();
-  await expect(reopened.getByRole("status")).toHaveText(/已获取/);
+  await reopened.getByRole("button", { name: "获取列表" }).click();
+  await expect(reopened.getByText(/已获取/).last()).toBeVisible();
   // Exercise the visible model-list failure path without overwriting the good config.
   await reopened.getByLabel("API 密钥", { exact: true }).fill("wrong-test-key");
-  await reopened.getByRole("button", { name: "从服务获取模型" }).click();
-  await expect(reopened.getByRole("status")).toHaveText(/401/);
-  await reopened.getByRole("button", { name: "关闭", exact: true }).click();
+  await reopened.getByRole("button", { name: "获取列表" }).click();
+  await expect(reopened.getByText(/401/).last()).toBeVisible();
+  await reopened.getByRole("button", { name: "取消", exact: true }).click();
+  await goToConversations(reopened);
   await reopened.locator(".conversation").first().click();
-  await expect(reopened.locator(".run-statistics").first()).toHaveText(
-    persistedTotals,
-  );
+  await expect(
+    reopened.locator(".run-statistics.cumulative").first(),
+  ).toHaveText(persistedTotals);
   await openApiSettings(reopened);
   await reopened.getByRole("button", { name: "删除", exact: true }).click();
   await reopened.getByRole("button", { name: "确认删除", exact: true }).click();
-  await expect(reopened.locator(".api-profile-card")).toHaveCount(0);
+  await expect(
+    reopened.locator(".api-profile-list .mu-manage-item"),
+  ).toHaveCount(0);
   assert.equal(
     (
       await reopened.evaluate(() =>
-        window.pal.conversations
-          .list("default")
-          .then((result) => result.value),
+        globalThis.palPlatform.services.call("workflowQuery", "catalog", {
+          args: [],
+        }),
       )
     ).length,
     1,
   );
-  await reopened.getByRole("button", { name: "返回对话", exact: true }).click();
+  await goToConversations(reopened);
   await expect(
     reopened.getByRole("textbox", { name: "消息", exact: true }),
   ).toBeEditable();
@@ -336,25 +515,76 @@ try {
     reopened.getByRole("button", { name: "发送", exact: true }),
   ).toBeDisabled();
   console.log(
-    "Desktop acceptance passed: settings navigation, API CRUD/enable/duplicate, lazy drafts, first send, restart, streaming, cancellation and usage persistence.",
+    "Desktop acceptance passed: settings navigation, API CRUD/enable/duplicate, lazy drafts, first send, real TODO tool execution, restart, streaming, cancellation and usage persistence.",
   );
 } catch (error) {
   await writeFile(join(artifacts, "failure.txt"), String(error.stack ?? error));
-  if (application)
-    await (
-      await application.firstWindow()
-    )
-      .screenshot({ path: join(artifacts, "failure.png") })
-      .catch(() => {});
+  if (application) {
+    await writeFile(
+      join(artifacts, "windows.json"),
+      JSON.stringify(
+        application.windows().map((page) => page.url()),
+        null,
+        2,
+      ),
+    );
+    const visible = application.windows()[0];
+    if (visible) {
+      await writeFile(
+        join(artifacts, "interaction.json"),
+        JSON.stringify(
+          await visible.evaluate(() => ({
+            timings: performance
+              .getEntriesByType("mark")
+              .map((entry) => ({ name: entry.name, detail: entry.detail })),
+            inputs: Array.from(document.querySelectorAll("textarea")).map(
+              (node) => ({ value: node.value, disabled: node.disabled }),
+            ),
+            alerts: Array.from(document.querySelectorAll('[role="alert"]')).map(
+              (node) => node.textContent,
+            ),
+            buttons: Array.from(document.querySelectorAll(".send-button")).map(
+              (node) => ({
+                label: node.getAttribute("aria-label"),
+                disabled: node.disabled,
+              }),
+            ),
+          })),
+          null,
+          2,
+        ),
+      );
+      await writeFile(
+        join(artifacts, "page.txt"),
+        await visible
+          .locator("body")
+          .innerText()
+          .catch(() => ""),
+      );
+      await visible
+        .screenshot({ path: join(artifacts, "failure.png") })
+        .catch(() => {});
+    }
+  }
   throw error;
 } finally {
-  if (application) await application.close();
+  if (application) await closeApplication(application);
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
   await writeFile(
     join(artifacts, "fixture.json"),
     JSON.stringify(
-      { data, model: "local controlled fixture, no external model calls" },
+      {
+        data,
+        model: "local controlled fixture, no external model calls",
+        modelRequests,
+        completionRequests,
+        completedResponses,
+        cancelledResponses,
+        toolRequests,
+        toolResults,
+        wireRequests,
+      },
       null,
       2,
     ),

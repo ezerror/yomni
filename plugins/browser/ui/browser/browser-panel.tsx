@@ -1,3 +1,5 @@
+import { BrowserAnnotationsClient } from "@anypal/plugin-sdk/browser-annotations";
+import { createFrontendServiceHandle } from "@anypal/plugin-sdk/frontend-services";
 import { readUiThemeTokens } from "@anypal/ui/provider";
 import React, {
   useCallback,
@@ -85,6 +87,19 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
     initial?.url,
     initial?.managed,
   );
+  const annotations = useMemo(
+    () =>
+      new BrowserAnnotationsClient(
+        createFrontendServiceHandle(api.services, "annotations"),
+      ),
+    [api],
+  );
+  const removeAnnotation = async (id: string) => {
+    if (!state.activeTab)
+      throw new Error("Open the source page to change this annotation");
+    await annotations.remove({ instanceId: state.activeTab, id });
+    await execute({ type: "state" });
+  };
   const root = useRef<HTMLDivElement>(null),
     viewport = useRef<HTMLDivElement>(null);
   useStoreConfirmation(
@@ -137,6 +152,12 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
       .catch(() => {})
       .then(() => execute({ type: "annotation-options", ...value }));
     void annotationOptions.current.catch(report);
+  };
+  const reportAnnotation = (error: unknown) => {
+    console.error("Browser annotation failed", error);
+    void api.toast
+      .show({ level: "error", text: text.annotationFailed })
+      .catch(() => {});
   };
   const [address, setAddress] = useState("");
   const addressFocused = useRef(false);
@@ -1231,7 +1252,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
                 setAnnotationBusy(true);
                 try {
                   for (const item of state.annotations?.comments ?? [])
-                    await execute({ type: "annotation-remove", id: item.id });
+                    await removeAnnotation(item.id);
                   await execute({ type: "annotation-cancel" });
                 } catch (error) {
                   report(error);
@@ -1289,15 +1310,14 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
           selection={state.annotations.selection}
           viewport={viewport.current}
           text={text}
-          fail={report}
+          fail={reportAnnotation}
           cancel={() => command({ type: "annotation-dismiss" })}
           exit={() => command({ type: "annotation-cancel" })}
           remove={() => {
             if (state.annotations?.selection?.commentId)
-              command({
-                type: "annotation-remove",
-                id: state.annotations.selection.commentId,
-              });
+              void removeAnnotation(
+                state.annotations.selection.commentId,
+              ).catch(reportAnnotation);
           }}
           previewStyle={async (property, value) => {
             await execute({
@@ -1308,11 +1328,12 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
             });
           }}
           submit={async (comment) => {
-            await execute({
-              type: "annotation-submit",
+            await annotations.submit({
+              ...(state.activeTab ? { instanceId: state.activeTab } : {}),
               token: state.annotations!.selection!.token,
               comment,
             });
+            await execute({ type: "state" });
           }}
         />
       )}

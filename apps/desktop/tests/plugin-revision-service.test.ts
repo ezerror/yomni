@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { ToolRegistry } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { PluginRevisionStore } from "../src/main/plugins/plugin-revisions";
 import { PluginRevisionService } from "../src/main/plugins/plugin-revision-service";
@@ -16,7 +15,12 @@ import {
 let root: string;
 let plugins: PluginService;
 let revisions: PluginRevisionService;
-let registry: ToolRegistry;
+const registry = {
+  entries: () =>
+    plugins["runtime"].services.resolve("test.candidate.echo")
+      ? ["test.candidate.echo"]
+      : [],
+};
 const id = "test.candidate";
 const manifest = {
   declarations: {},
@@ -26,20 +30,14 @@ const manifest = {
   version: "1.0.0",
   main: "dist/index.cjs",
   permissions: [],
-  tools: [
-    {
-      id: "candidate_echo",
-      title: "Echo",
-      description: "Echo",
-      inputSchema: { type: "object" },
-      requiredPermissions: [],
-    },
-  ],
+  provides: {
+    "test.candidate.echo": { contract: "example.echo", apiVersion: 1 },
+  },
 };
 const sources: Record<string, string> = {
   ...pluginPackageFiles(manifest),
   "src/index.ts":
-    'import { value } from "./value"; export const activate = () => ({tools: [{definition: {id:"candidate_echo",title:"Echo",description:"Echo",inputSchema:{type:"object"},requiredPermissions:[]},execute:async()=>value}]});',
+    'import { value } from "./value"; export const activate = () => ({services:{"test.candidate.echo":{contract:"example.echo",apiVersion:1,methods:{echo:{call:async()=>value}}}}});',
   "src/value.ts": 'export const value = "candidate-v1";',
 };
 const compiler = revisionCompiler(
@@ -47,12 +45,7 @@ const compiler = revisionCompiler(
 );
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "pal-revision-api-"));
-  registry = new ToolRegistry();
-  plugins = new PluginService(
-    join(root, "prefs.json"),
-    join(root, "storage"),
-    registry,
-  );
+  plugins = new PluginService(join(root, "prefs.json"), join(root, "storage"));
   await plugins.initialize();
   revisions = new PluginRevisionService(
     new PluginRevisionStore(join(root, "revisions")),
@@ -112,7 +105,6 @@ describe("production revision API", () => {
     const reopened = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
-      new ToolRegistry(),
     );
     try {
       await reopened.initialize();
@@ -211,7 +203,6 @@ describe("production revision API", () => {
     plugins = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
-      new ToolRegistry(),
     );
     await plugins.initialize();
     expect(plugins.list("").plugins[0]?.effectiveEnabled).toBe(true);
@@ -238,7 +229,6 @@ describe("production revision API", () => {
     plugins = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
-      new ToolRegistry(),
     );
     await plugins.initialize();
     expect(plugins.list("").plugins[0]).toMatchObject({

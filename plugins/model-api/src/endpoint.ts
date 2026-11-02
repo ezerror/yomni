@@ -1,4 +1,17 @@
 import type { ModelProtocol } from "@anypal/contracts/model-profiles";
+import { resolveHeaderVariables } from "@anypal/model-catalog";
+export function modelsEndpoint(
+  baseUrl: string,
+  protocol: ModelProtocol,
+): string {
+  const value = baseUrl.trim().replace(/\/+$/, "");
+  if (/\/(chat\/completions|messages)$/i.test(value))
+    return value.replace(/\/(chat\/completions|messages)$/i, "/models");
+  if (/\/v1(beta)?$/i.test(value)) return `${value}/models`;
+  return protocol === "anthropic-messages"
+    ? `${value}/v1/models`
+    : `${value}/models`;
+}
 export function completionEndpoint(
   baseUrl: string,
   protocol: ModelProtocol,
@@ -19,7 +32,10 @@ export function headers(
   requestId?: string,
 ): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const [name, value] of Object.entries(input)) {
+  // Configured affinity templates resolve only from the caller's opaque key.
+  for (const [name, value] of Object.entries(
+    resolveHeaderVariables(input, requestId),
+  )) {
     if (
       !/^[!#$%&'*+.^_`|~0-9a-z-]+$/i.test(name) ||
       /^(authorization|proxy-authorization|cookie|set-cookie|host|content-length|content-type|connection|transfer-encoding|x-api-key|api-key)$/i.test(

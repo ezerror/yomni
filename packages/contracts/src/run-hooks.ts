@@ -1,6 +1,6 @@
-/** Host-owned run lifecycle events shared by built-in and installed plugins. */
+/** Run lifecycle events shared through the execution service. */
 export interface RunHookContext {
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly sessionId: string;
   readonly runId: string;
   readonly workspacePath?: string;
@@ -13,7 +13,7 @@ export interface PromptHookRequest extends RunHookContext {
 }
 
 export interface SessionCreatedHookEvent {
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly sessionId: string;
   readonly runId: string;
   readonly workspacePath?: string;

@@ -1,0 +1,13 @@
+.ssh-host-key-identity {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.ssh-host-key-identity dt {
+  color: var(--mu-muted);
+  font-size: 12px;
+}
+.ssh-host-key-identity dd {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}

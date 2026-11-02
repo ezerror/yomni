@@ -11,7 +11,7 @@ import {
 } from "../src/main/plugin-surfaces/policy";
 
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "../../../packages/agent-host/src/tool-registry";
+import { ToolRegistry } from "@anypal/tool-runtime";
 
 const manifest = parsePluginManifest({
   apiVersion: 1,
@@ -51,12 +51,13 @@ it("frontend manifest paths and IPC bindings reject authority injection", () => 
   ])
     expect(() => assetPath(url, "pal-plugin-ui://one")).toThrow();
 });
-it("only frontend assets are served, bounded and confined to the declared root", async () => {
+it("complete frontend assets are served only from their declared root", async () => {
   const root = await mkdtemp(join(tmpdir(), "df-frontend-"));
   try {
     await mkdir(join(root, "ui"));
     await writeFile(join(root, "ui/index.html"), "<main>hello</main>");
     await writeFile(join(root, "ui/tutorial.gif"), Buffer.from("GIF89a"));
+    await writeFile(join(root, "ui/background.webp"), Buffer.from("RIFFwebp"));
     await writeFile(join(root, "ui/clip.mp4"), Buffer.from("video"));
     await mkdir(join(root, "ui/fonts"));
     await writeFile(join(root, "ui/fonts/inter.ttf"), Buffer.from("font"));
@@ -70,16 +71,15 @@ it("only frontend assets are served, bounded and confined to the declared root",
     const read = frontendAssets(root, manifest);
     expect((await read("main", "index.html")).mime).toBe("text/html");
     expect((await read("main", "tutorial.gif")).mime).toBe("image/gif");
+    expect((await read("main", "background.webp")).mime).toBe("image/webp");
     expect((await read("main", "clip.mp4")).mime).toBe("video/mp4");
     expect((await read("main", "fonts/inter.ttf")).mime).toBe("font/ttf");
     expect((await read("main", "fonts/geist.woff2")).mime).toBe("font/woff2");
-    for (const path of [
-      "../backend.js",
-      "secrets.json",
-      "huge.js",
-      "C:/secret.js",
-    ])
+    for (const path of ["../backend.js", "secrets.json", "C:/secret.js"])
       await expect(read("main", path)).rejects.toThrow();
+    expect((await read("main", "huge.js")).body.byteLength).toBe(
+      4 * 1024 * 1024 + 1,
+    );
     await expect(read("unknown", "index.html")).rejects.toThrow();
   } finally {
     await rm(root, { recursive: true, force: true });

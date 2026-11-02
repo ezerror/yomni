@@ -1,8 +1,11 @@
+import { scheduleDeadline } from "./deadline";
 import { isHostNamespace } from "./host-namespace";
-import { AsyncLocalStorage } from "node:async_hooks";
+import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import { ProviderRegistry } from "./provider-registry";
 import { TaskService } from "./tasks/task-service";
 import { ResourceLifetime } from "./resource-lifetime";
+import { immutableMetadata } from "./immutable-metadata";
+import { eventIterator, managedIterator } from "./service-channel";
 import type {
   PluginManifest,
   PluginModule,
@@ -14,8 +17,12 @@ import type {
 import { TranslationRegistry } from "./translation-registry";
 import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
-import { ComposerRegistry } from "./composer-registry";
 import { CommandRegistry } from "./command-registry";
+import {
+  backgroundCommandAuthority,
+  type CommandAuthority,
+} from "./command-dispatcher";
+import { backendCommandClient } from "./backend-command-client";
 import { PermissionRegistry } from "./permission-registry";
 import { platformPermissions } from "./platform-permissions";
 import {
@@ -43,15 +50,32 @@ export interface PluginSource {
   readonly manifest: PluginManifest;
   load(): Promise<PluginModule>;
 }
+interface SelectedService {
+  readonly binding: import("@anypal/contracts").ServiceBinding;
+  readonly providerSignal: AbortSignal;
+  readonly signal: AbortSignal;
+  readonly operation: boolean;
+}
+interface CapturedAuthorization {
+  readonly grantedPermissions: readonly import("@anypal/contracts").PluginPermission[];
+  readonly requiredPermissions: readonly import("@anypal/contracts").PluginPermission[];
+  readonly signal: AbortSignal;
+  readonly completionSignal: AbortSignal;
+  available(completion?: boolean): boolean;
+  refresh(): void;
+}
 export interface PluginRuntimeEntry {
   generation: number;
   activating?: boolean;
   permissionProviders?: Readonly<Record<string, string>>;
+  optionalPermissionProviders?: Readonly<Record<string, string>>;
+  authorizations?: Set<CapturedAuthorization>;
   requiredProviders?: readonly string[];
   serviceBindings?: Readonly<
     Record<string, import("@anypal/contracts").ServiceBinding>
   >;
   serviceProviders?: ReadonlyMap<string, AbortSignal | undefined>;
+  selectedServices?: Map<string, Set<SelectedService>>;
   settings?: import("@anypal/contracts").PluginSettingsContribution;
   source: PluginSource;
   module?: PluginModule;
@@ -75,6 +99,7 @@ export interface PluginRuntimeExtension {
   remove?(id: string): void;
   available?(id: string): boolean;
   context?(entry: PluginRuntimeEntry): object;
+  declaredContributions?(manifest: PluginManifest): readonly string[];
   contextData?(context: ToolContext): Readonly<Record<string, unknown>>;
   executionSignal?(context: Partial<ToolContext>): AbortSignal;
   activate?(
@@ -88,8 +113,12 @@ export interface PluginRuntimeExtension {
 const hostContextKeys = new Set([
   "pluginId",
   "lifetime",
+  "tasks",
   "resourcePath",
   "services",
+  "selectService",
+  "catalog",
+  "withCallPolicy",
   "serviceEvents",
   "config",
   "storagePath",
@@ -107,7 +136,6 @@ const hostContributionKeys = new Set([
   "services",
   "settings",
   "openers",
-  "composer",
   "translations",
   "ui",
   "commands",
@@ -124,6 +152,85 @@ const hostUiContextKeys = new Set([
 
 /** No Electron, disk discovery or product state. Owns its mutation ordering. */
 export class PluginRuntime {
+  private ownedOperation<T>(operation: () => T): T {
+    return this.finalizing.exit(() =>
+      this.callPolicies.exit(() =>
+        this.commands.withoutInvocation(() =>
+          this.services.withoutInvocation(operation),
+        ),
+      ),
+    );
+  }
+  private readonly callPolicies = new AsyncLocalStorage<CommandAuthority>();
+
+  currentServiceCall(owner: string) {
+    return this.services.currentInvocation(owner);
+  }
+
+  /** Only actual dispatcher state and owner-bound restrictions contribute authority. */
+  currentCallPolicy(): CommandAuthority | undefined {
+    const current = this.commands.currentContext();
+    const command = current ? this.commands.authority(current) : undefined;
+    const policy = this.callPolicies.getStore();
+    if (!policy) return command;
+    const left = command?.permissionBudget;
+    const right = policy.permissionBudget;
+    const permissionBudget =
+      left && right
+        ? right.filter((permission) => left.includes(permission))
+        : (left ?? right);
+    return {
+      ...command,
+      ...policy,
+      ...(permissionBudget ? { permissionBudget } : {}),
+      ...(command?.readOnly || policy.readOnly ? { readOnly: true } : {}),
+    };
+  }
+
+  private withCallPolicy<T>(
+    entry: PluginRuntimeEntry,
+    activation: AbortController,
+    policy: import("@anypal/contracts").PluginCallPolicy,
+    operation: () => T,
+  ): T {
+    const finalizing = this.finalizing.getStore();
+    // A service recipient may narrow the caller's real completion lease too.
+    const service = this.currentServiceCall(entry.source.manifest.id);
+    if (service?.finalization) service.finalization.assertActive();
+    else if (
+      finalizing?.owner === entry &&
+      finalizing.generation === entry.generation
+    )
+      finalizing.lease.assertActive();
+    else {
+      activation.signal.throwIfAborted();
+      entry.lifetime!.signal.throwIfAborted();
+    }
+    if (
+      this.entries.get(entry.source.manifest.id) !== entry ||
+      entry.controller !== activation
+    )
+      throw new Error("Plugin call policy generation expired");
+    const inherited = this.currentCallPolicy();
+    const requested = policy.permissionBudget;
+    const permissionBudget = requested
+      ? [...new Set(requested)].filter(
+          (permission) =>
+            !inherited?.permissionBudget ||
+            inherited.permissionBudget.includes(permission),
+        )
+      : inherited?.permissionBudget;
+    return this.callPolicies.run(
+      {
+        ...inherited,
+        ...(permissionBudget
+          ? { permissionBudget: Object.freeze([...permissionBudget]) }
+          : {}),
+        ...(inherited?.readOnly || policy.readOnly ? { readOnly: true } : {}),
+      },
+      operation,
+    );
+  }
   private mutation = Promise.resolve();
   private mutationActive = false;
   private readonly mutationContext = new AsyncLocalStorage<{
@@ -135,6 +242,96 @@ export class PluginRuntime {
     lease: import("@anypal/contracts").PluginFinalizationLease;
   }>();
   private readonly draining = new Map<PluginRuntimeEntry, Promise<void>>();
+  private readonly authorizationCache = new WeakMap<
+    PluginRuntimeEntry,
+    Map<string, CapturedAuthorization>
+  >();
+  private readonly handleCache = new WeakMap<
+    PluginRuntimeEntry,
+    Map<string, import("@anypal/contracts").ServiceHandle>
+  >();
+  private readonly manifestCache = new WeakMap<
+    PluginRuntimeEntry,
+    { source: PluginSource; generation: number; manifest: PluginManifest }
+  >();
+  private callerManifest(entry: PluginRuntimeEntry): PluginManifest {
+    const cached = this.manifestCache.get(entry);
+    if (
+      cached?.source === entry.source &&
+      cached.generation === entry.generation
+    )
+      return cached.manifest;
+    const manifest = immutableMetadata(structuredClone(entry.source.manifest));
+    this.manifestCache.set(entry, {
+      source: entry.source,
+      generation: entry.generation,
+      manifest,
+    });
+    return manifest;
+  }
+  private catalogRevision = 0;
+  private readonly catalogListeners = new Set<(revision: number) => void>();
+
+  private catalogChanged(): void {
+    this.refreshAuthorizations();
+    const revision = ++this.catalogRevision;
+    for (const emit of this.catalogListeners) emit(revision);
+  }
+
+  private catalogFor(
+    entry: PluginRuntimeEntry,
+  ): import("@anypal/contracts").PluginCatalogApi {
+    const lifetime = entry.lifetime!;
+    const generation = entry.generation;
+    const check = () => {
+      lifetime.signal.throwIfAborted();
+      if (
+        this.entries.get(entry.source.manifest.id) !== entry ||
+        entry.generation !== generation
+      )
+        throw new Error("Plugin catalog generation expired");
+    };
+    return Object.freeze({
+      list: () => {
+        check();
+        return immutableMetadata(
+          [...this.entries.values()].map((value) => ({
+            manifest: structuredClone(value.source.manifest),
+            generation: value.generation,
+            enabled:
+              this.wanted.has(value.source.manifest.id) &&
+              this.enabled(value.source.manifest.id),
+            available: this.available(value.source.manifest.id),
+            demandable: this.canDemand(value.source.manifest.id),
+            state: value.state,
+            grantedPermissions: [
+              ...this.grantedPermissions(value.source.manifest.id),
+            ],
+          })),
+        );
+      },
+      changes: (requestSignal?: AbortSignal) => {
+        check();
+        const signal = AbortSignal.any([
+          lifetime.signal,
+          ...(requestSignal ? [requestSignal] : []),
+        ]);
+        const source = eventIterator(
+          (emit) => {
+            this.catalogListeners.add(emit);
+            return () => this.catalogListeners.delete(emit);
+          },
+          signal,
+          (value) => value,
+        );
+        return managedIterator(
+          source,
+          { signal, check, close() {} },
+          (value) => value,
+        ) as AsyncIterableIterator<number>;
+      },
+    });
+  }
 
   private serviceAvailable(id: string, activating = false): boolean {
     const authority = this.finalizing.getStore();
@@ -174,6 +371,7 @@ export class PluginRuntime {
         } finally {
           context.active = false;
           this.mutationActive = false;
+          this.catalogChanged();
         }
       }),
     );
@@ -263,16 +461,218 @@ export class PluginRuntime {
   private serviceDependencies(entry: PluginRuntimeEntry): string[] {
     return [...(entry.requiredProviders ?? [])];
   }
-  private grantedPermissions(id: string) {
+  private permissionHeld(
+    id: string,
+    permission: string,
+    completing = false,
+    visited = new Set<string>(),
+  ): boolean {
+    if (platformPermissions.has(permission)) return true;
     const entry = this.entries.get(id);
-    return (entry?.source.manifest.permissions ?? []).filter(
-      (permission) =>
-        platformPermissions.has(permission) ||
-        (entry?.permissionProviders?.[permission] !== undefined &&
-          this.permissions.owner(permission) ===
-            entry.permissionProviders[permission]),
+    if (!entry) return false;
+    const optional =
+      entry.source.manifest.optionalPermissions?.includes(permission) === true;
+    const owner =
+      entry.permissionProviders?.[permission] ??
+      entry.optionalPermissionProviders?.[permission];
+    if (!owner) return false;
+    if (
+      owner === id &&
+      !optional &&
+      entry.activating &&
+      !entry.controller?.signal.aborted
+    )
+      return true;
+    if (this.permissions.owner(permission) !== owner) return false;
+    const provider = this.entries.get(owner);
+    if (
+      !provider ||
+      provider.controller?.signal.aborted ||
+      provider.lifetime?.revokedSignal.aborted
+    )
+      return false;
+    if (completing && this.draining.has(provider)) return true;
+    if (owner === id)
+      return (
+        entry.state === "active" &&
+        !entry.lifetime?.signal.aborted &&
+        this.enabled(id)
+      );
+    return this.isAvailable(owner, new Set([...visited, id]), false);
+  }
+  private holdsPermission(
+    id: string,
+    permission: import("@anypal/contracts").PluginPermission,
+  ): boolean {
+    if (!this.entries.get(id)?.source.manifest.permissions.includes(permission))
+      return false;
+    const finalizing = this.finalizing.getStore();
+    let completing = false;
+    try {
+      finalizing?.lease.assertActive();
+      completing = !!finalizing;
+    } catch {
+      /* expired completion authority */
+    }
+    return this.permissionHeld(id, permission, completing);
+  }
+  private grantedPermissions(id: string) {
+    const finalizing = this.finalizing.getStore();
+    let completing = false;
+    try {
+      finalizing?.lease.assertActive();
+      completing = !!finalizing;
+    } catch {
+      /* expired completion authority grants nothing extra */
+    }
+    return (this.entries.get(id)?.source.manifest.permissions ?? []).filter(
+      (permission) => this.permissionHeld(id, permission, completing),
     );
   }
+  private refreshAuthorizations(): void {
+    for (const entry of this.entries.values()) {
+      this.handleCache.delete(entry);
+      for (const authorization of entry.authorizations ?? [])
+        authorization.refresh();
+    }
+  }
+  private captureAuthorization(
+    id: string,
+    required?: readonly import("@anypal/contracts").PluginPermission[],
+  ): CapturedAuthorization | undefined {
+    const entry = this.entries.get(id);
+    const activation = entry?.controller;
+    const lifetime = entry?.lifetime;
+    if (!entry || !activation || !lifetime) return undefined;
+    const generation = entry.generation;
+    const grantedPermissions = Object.freeze([...this.grantedPermissions(id)]);
+    const grants = new Set(grantedPermissions);
+    const requiredPermissions = Object.freeze([
+      ...new Set(required ?? grantedPermissions),
+    ]);
+    const providers = new Map(
+      grantedPermissions.flatMap((permission) => {
+        if (platformPermissions.has(permission)) return [];
+        const owner =
+          entry.permissionProviders?.[permission] ??
+          entry.optionalPermissionProviders?.[permission];
+        const provider = owner ? this.entries.get(owner) : undefined;
+        return provider?.controller && provider.lifetime
+          ? [
+              [
+                permission,
+                {
+                  owner: owner!,
+                  entry: provider,
+                  activation: provider.controller,
+                  lifetime: provider.lifetime,
+                },
+              ] as const,
+            ]
+          : [];
+      }),
+    );
+    const captures = (entry.authorizations ??= new Set());
+    const key = JSON.stringify([...requiredPermissions].sort());
+    let cache = this.authorizationCache.get(entry);
+    if (!cache) this.authorizationCache.set(entry, (cache = new Map()));
+    const current = cache.get(key);
+    if (current?.available(true)) {
+      const previous = current.grantedPermissions;
+      if (
+        previous.length === grantedPermissions.length &&
+        grantedPermissions.every(
+          (permission, index) => previous[index] === permission,
+        )
+      )
+        return current;
+    }
+    const revoked = new AbortController();
+    const withdrawn = new Set<import("@anypal/contracts").PluginPermission>();
+    // A channel depends on its declared service permissions, not every optional
+    // capability the caller/provider happens to hold for unrelated services.
+    const requiredProviders = requiredPermissions.flatMap((permission) => {
+      const provider = providers.get(permission);
+      return provider ? [provider] : [];
+    });
+    const completionSignal = AbortSignal.any([
+      revoked.signal,
+      lifetime.revokedSignal,
+      ...requiredProviders.map((provider) => provider.lifetime.revokedSignal),
+    ]);
+    const signal = AbortSignal.any([
+      completionSignal,
+      lifetime.signal,
+      ...requiredProviders.map((provider) => provider.lifetime.signal),
+    ]);
+    const grantCurrent = (
+      permission: import("@anypal/contracts").PluginPermission,
+      completion: boolean,
+    ) => {
+      if (!grants.has(permission) || withdrawn.has(permission)) return false;
+      if (platformPermissions.has(permission)) return true;
+      const provider = providers.get(permission);
+      return (
+        !!provider &&
+        this.entries.get(provider.owner) === provider.entry &&
+        provider.entry.controller === provider.activation &&
+        (entry.permissionProviders?.[permission] ??
+          entry.optionalPermissionProviders?.[permission]) === provider.owner &&
+        this.permissionHeld(
+          id,
+          permission,
+          completion && this.draining.has(entry),
+        )
+      );
+    };
+    const valid = (completion = false) =>
+      !completionSignal.aborted &&
+      this.entries.get(id) === entry &&
+      entry.generation === generation &&
+      entry.controller === activation &&
+      !activation.signal.aborted &&
+      ((completion && this.draining.has(entry)) ||
+        this.consumerAvailable(id)) &&
+      requiredPermissions.every((permission) =>
+        grantCurrent(permission, completion),
+      );
+    const authorization: CapturedAuthorization = {
+      // Mirror only grants still belonging to this snapshot's original epochs.
+      // Losing an unrelated grant narrows this mirror without cancelling the
+      // channel; restoring the same permission name never revives its old epoch.
+      get grantedPermissions() {
+        return Object.freeze(
+          grantedPermissions.filter((permission) =>
+            grantCurrent(permission, true),
+          ),
+        );
+      },
+      requiredPermissions,
+      signal,
+      completionSignal,
+      available: (completion = false) =>
+        (completion || !signal.aborted) && valid(completion),
+      refresh: () => {
+        for (const permission of grantedPermissions)
+          if (!grantCurrent(permission, true)) withdrawn.add(permission);
+        if (!valid(true))
+          revoked.abort(new Error("Service authorization was withdrawn"));
+        if (completionSignal.aborted) captures.delete(authorization);
+      },
+    };
+    captures.add(authorization);
+    cache.set(key, authorization);
+    completionSignal.addEventListener(
+      "abort",
+      () => {
+        captures.delete(authorization);
+        if (cache.get(key) === authorization) cache.delete(key);
+      },
+      { once: true },
+    );
+    return authorization;
+  }
+
   readonly tasks = new TaskService((task) =>
     this.changed(task ? { owner: task.owner } : {}),
   );
@@ -283,13 +683,205 @@ export class PluginRuntime {
     });
     return AbortSignal.any(signals);
   }
+  private backendTasks(
+    entry: PluginRuntimeEntry,
+    controller: AbortController,
+  ): import("@anypal/contracts/plugin").PluginTasksApi {
+    const owner = entry.source.manifest.id;
+    const generation = entry.generation;
+    const lifetime = entry.lifetime!;
+    const runOwned = AsyncResource.bind(<T>(callback: () => T) =>
+      callback(),
+    ) as <T>(callback: () => T) => T;
+    const assertOwner = () => {
+      controller.signal.throwIfAborted();
+      lifetime.signal.throwIfAborted();
+      if (
+        this.entries.get(owner) !== entry ||
+        entry.generation !== generation ||
+        !this.available(owner)
+      )
+        throw new Error("Task owner is no longer available");
+    };
+    const handle = <T>(
+      id: string,
+    ): import("@anypal/contracts/plugin").TaskHandle<T> => {
+      const check = () => {
+        const completion = this.finalizing.getStore();
+        const lease =
+          completion?.owner === entry && completion.generation === generation
+            ? completion.lease
+            : undefined;
+        if (lease) lease.assertActive();
+        else assertOwner();
+        if (
+          this.entries.get(owner) !== entry ||
+          entry.generation !== generation ||
+          (!lease && this.tasks.revoked(id)) ||
+          this.tasks.snapshot(id).owner !== owner
+        )
+          throw new Error("Task is no longer available");
+        return lease;
+      };
+      return {
+        id,
+        snapshot: async () => {
+          check();
+          return this.tasks.snapshot(id);
+        },
+        cancel: async () => {
+          check();
+          return this.tasks.cancel(id);
+        },
+        result: async () => {
+          const lease = check();
+          const result = await cancellable(
+            this.tasks.result(id),
+            lease?.signal ?? lifetime.signal,
+          );
+          check();
+          return result as T;
+        },
+        subscribe: (listener, onError) => {
+          assertOwner();
+          check();
+          let closed = false;
+          const off = this.tasks.subscribe((snapshot) => {
+            if (closed || (snapshot && snapshot.id !== id)) return;
+            try {
+              check();
+              listener(this.tasks.snapshot(id));
+            } catch (error) {
+              close();
+              onError?.(error);
+            }
+          });
+          const close = () => {
+            if (closed) return;
+            closed = true;
+            off();
+            lifetime.signal.removeEventListener("abort", close);
+          };
+          lifetime.signal.addEventListener("abort", close, { once: true });
+          listener(this.tasks.snapshot(id));
+          return close;
+        },
+      };
+    };
+    return {
+      start: <T>(
+        input: import("@anypal/contracts/plugin").PluginTaskStart<T>,
+      ) => {
+        assertOwner();
+        if (
+          !input ||
+          typeof input.title !== "string" ||
+          !input.title.trim() ||
+          typeof input.run !== "function"
+        )
+          throw new Error("Give the background task a title and operation");
+        const parent = this.commands.currentContext();
+        const service = this.currentServiceCall(owner);
+        const requested = input.context ??
+          parent ?? {
+            ...(service?.projectId === undefined
+              ? {}
+              : { projectId: service.projectId }),
+            sessionId: service?.sessionId ?? "",
+            runId: "",
+            signal: controller.signal,
+          };
+        requested.signal.throwIfAborted();
+        service?.signal.throwIfAborted();
+        input.signal?.throwIfAborted();
+        const matches = (context: ToolContext) =>
+          context.projectId === requested.projectId &&
+          context.sessionId === requested.sessionId &&
+          context.runId === requested.runId &&
+          context.workspacePath === requested.workspacePath &&
+          context.toolCallId === requested.toolCallId;
+        const admittedParent = parent && matches(parent) ? parent : null;
+        if (
+          !admittedParent &&
+          service &&
+          (service.projectId !== requested.projectId ||
+            (service.sessionId ?? "") !== requested.sessionId)
+        )
+          throw new Error("Task scope does not match its invoking service");
+        if (parent && !admittedParent && !service)
+          throw new Error("Task scope does not match its invoking command");
+        const {
+          signal: _request,
+          reportProgress: _progress,
+          ...metadata
+        } = requested;
+        const data = structuredClone(metadata);
+        const scope =
+          input.scope ??
+          (data.sessionId ? "session" : data.projectId ? "project" : "plugin");
+        if (
+          !["session", "project", "plugin"].includes(scope) ||
+          (scope === "session" && !data.sessionId) ||
+          (scope === "project" && !data.projectId)
+        )
+          throw new Error("Choose an available background task scope");
+        const invocationData =
+          scope === "plugin" ? { sessionId: "", runId: data.runId } : data;
+        const authority = backgroundCommandAuthority(this.currentCallPolicy());
+        const callerSignals =
+          scope === "plugin"
+            ? []
+            : [
+                ...(service?.ownerSignal ? [service.ownerSignal] : []),
+                ...(authority?.callers ?? []).flatMap((caller) => {
+                  const signal = this.entries.get(caller)?.lifetime?.signal;
+                  return signal ? [signal] : [];
+                }),
+              ];
+        const id = this.startTask({
+          owner,
+          title: input.title,
+          scope,
+          binding:
+            scope === "plugin"
+              ? {}
+              : {
+                  projectId: data.projectId,
+                  sessionId: data.sessionId,
+                  workspacePath: data.workspacePath,
+                },
+          signal: AbortSignal.any([
+            lifetime.signal,
+            ...callerSignals,
+            ...(input.signal ? [input.signal] : []),
+          ]),
+          run: (task) => {
+            const invocation = Object.freeze({
+              ...invocationData,
+              signal: task.signal,
+            });
+            return runOwned(() =>
+              this.callPolicies.run(authority ?? {}, () =>
+                this.commands.withBackgroundContext(
+                  invocation,
+                  () => input.run(Object.freeze({ ...task, invocation })),
+                  admittedParent,
+                ),
+              ),
+            );
+          },
+        });
+        return handle<T>(id);
+      },
+    };
+  }
   startTask(options: Parameters<TaskService["start"]>[0]): string {
     const entry = this.entries.get(options.owner);
     if (!entry?.controller || !this.available(options.owner))
       throw new Error("PLUGIN_DISABLED");
-    if (entry.calls.size >= 32)
-      throw new Error("Background task limit reached");
     const cancellation = new AbortController();
+    const authorization = this.captureAuthorization(options.owner);
+    if (!authorization) throw new Error("Task owner authorization unavailable");
     const call = { controller: cancellation };
     entry.calls.add(call);
     try {
@@ -297,9 +889,16 @@ export class PluginRuntime {
         ...options,
         signal: AbortSignal.any([
           entry.controller.signal,
+          entry.lifetime!.signal,
+          authorization.signal,
           options.signal,
           cancellation.signal,
         ]),
+        run: (context) => {
+          const work = Promise.resolve().then(() => options.run(context));
+          entry.lifetime!.retain(work);
+          return work;
+        },
         settled: () => {
           entry.calls.delete(call);
           options.settled?.();
@@ -314,9 +913,6 @@ export class PluginRuntime {
   readonly translations = new TranslationRegistry();
   readonly permissions = new PermissionRegistry();
   readonly ui: UiRegistry;
-  readonly composer = new ComposerRegistry((id, projectId) =>
-    this.available(id),
-  );
   readonly commands = new CommandRegistry(
     (id) => this.available(id),
     (id) => this.grantedPermissions(id),
@@ -356,6 +952,7 @@ export class PluginRuntime {
   );
   readonly openers: OpenerRegistry;
   readonly services: ServiceRegistry;
+
   /**
    * Activation happens once, before any project is chosen, so handles are built
    * machine-wide and scope is re-checked on every call instead. A declared
@@ -369,14 +966,12 @@ export class PluginRuntime {
       Record<string, import("@anypal/contracts").ServiceHandle>
     >;
   } {
-    const handles = this.services.handles(
-      id,
-      entry.source.manifest.consumes ?? {},
-      undefined,
-      entry.serviceBindings,
-      entry.controller?.signal,
-      true,
-    );
+    const handles: Record<string, import("@anypal/contracts").ServiceHandle> =
+      {};
+    for (const alias of Object.keys(entry.source.manifest.consumes ?? {})) {
+      const handle = this.resolvedServiceHandle(id, entry, alias);
+      if (handle) handles[alias] = handle;
+    }
     entry.serviceProviders = new Map(
       Object.keys(handles).map((alias) => [
         alias,
@@ -388,7 +983,9 @@ export class PluginRuntime {
     for (const [alias, requirement] of Object.entries(
       entry.source.manifest.consumes ?? {},
     )) {
-      if (requirement.bindingMode !== "dynamic") continue;
+      const original = handles[alias];
+      if (requirement.bindingMode !== "dynamic" && !original) continue;
+      const pinned = entry.serviceProviders.get(alias);
       Object.defineProperty(handles, alias, {
         enumerable: true,
         configurable: true,
@@ -396,21 +993,55 @@ export class PluginRuntime {
           if (
             !activation ||
             activation.aborted ||
-            entry.controller?.signal !== activation
+            entry.controller?.signal !== activation ||
+            (requirement.bindingMode !== "dynamic" &&
+              (!pinned ||
+                pinned !==
+                  this.entries.get(
+                    entry.serviceBindings?.[alias]?.provider ?? "",
+                  )?.controller?.signal))
           )
-            return undefined;
-          return this.services.handles(
-            id,
-            { [alias]: requirement },
-            undefined,
-            entry.serviceBindings,
-            activation,
-            true,
-          )[alias];
+            return requirement.bindingMode === "dynamic" ? undefined : original;
+          return (
+            this.resolvedServiceHandle(id, entry, alias) ??
+            (requirement.bindingMode === "dynamic" ? undefined : original)
+          );
         },
       });
     }
     return Object.keys(handles).length ? { services: handles } : {};
+  }
+  private resolvedServiceHandle(
+    id: string,
+    entry: PluginRuntimeEntry,
+    alias: string,
+    projectId?: string,
+  ) {
+    const requirement = entry.source.manifest.consumes?.[alias];
+    if (!requirement) return undefined;
+    const binding = entry.serviceBindings?.[alias];
+    const key = JSON.stringify([
+      entry.generation,
+      alias,
+      projectId,
+      binding?.provider,
+      binding?.service,
+      binding ? this.entries.get(binding.provider)?.generation : undefined,
+    ]);
+    let cache = this.handleCache.get(entry);
+    if (!cache) this.handleCache.set(entry, (cache = new Map()));
+    const cached = cache.get(key);
+    if (cached) return cached;
+    const handle = this.services.handles(
+      id,
+      { [alias]: requirement },
+      projectId,
+      binding ? { [alias]: binding } : undefined,
+      entry.controller?.signal,
+      true,
+    )[alias];
+    if (handle) cache.set(key, handle);
+    return handle;
   }
   /** Surface adapter: use the consumer's declared alias and current binding. */
   serviceHandle(id: string, alias: string, projectId?: string) {
@@ -423,17 +1054,149 @@ export class PluginRuntime {
       !this.available(id)
     )
       throw new Error("Service consumer unavailable");
-    const binding = entry.serviceBindings?.[alias];
+    const handle = this.resolvedServiceHandle(id, entry, alias, projectId);
+    if (!handle) throw new Error("Service binding unavailable");
+    return handle;
+  }
+  /** Explicit per-operation selection for an already declared dynamic contract. */
+  selectService(
+    id: string,
+    alias: string,
+    binding: import("@anypal/contracts").ServiceBinding,
+    scope?: import("@anypal/contracts").ServiceCallScope,
+  ): Promise<import("@anypal/contracts").ServiceHandle> {
+    const entry = this.entries.get(id);
+    if (!entry || !entry.controller)
+      return Promise.reject(new Error("Service consumer unavailable"));
+    return this.selectServiceFor(
+      entry,
+      entry.controller,
+      alias,
+      binding,
+      scope,
+    );
+  }
+  private async selectServiceFor(
+    consumer: PluginRuntimeEntry,
+    controller: AbortController,
+    alias: string,
+    requested: import("@anypal/contracts").ServiceBinding,
+    scope?: import("@anypal/contracts").ServiceCallScope,
+  ): Promise<import("@anypal/contracts").ServiceHandle> {
+    const id = consumer.source.manifest.id;
+    const selectedScope = { ...scope };
+    const check = () => {
+      controller.signal.throwIfAborted();
+      selectedScope.signal?.throwIfAborted();
+      if (
+        this.entries.get(id) !== consumer ||
+        consumer.controller !== controller ||
+        !this.enabled(id) ||
+        !this.available(id)
+      )
+        throw new Error("Service consumer generation unavailable");
+    };
+    check();
+    const requirement = consumer.source.manifest.consumes?.[alias];
+    if (
+      !requirement ||
+      requirement.optional !== true ||
+      requirement.autoBind !== true ||
+      requirement.bindingMode !== "dynamic"
+    )
+      throw new Error(
+        "Explicit selection requires a declared optional dynamic service alias",
+      );
+    const binding = {
+      provider: requested.provider,
+      service: requested.service,
+    };
+    const target = this.entries.get(binding.provider);
+    const offered = target?.source.manifest.provides?.[binding.service];
+    if (!target || !offered)
+      throw new Error("Requested service is not declared by its provider");
+    const issue = serviceContractIssue(requirement, offered);
+    if (issue)
+      throw new Error(`Requested service does not satisfy ${alias}: ${issue}`);
+    if (!this.wanted.has(binding.provider) || !this.canDemand(binding.provider))
+      throw new Error("Requested service provider is not enabled or available");
+    const generation =
+      target.generation +
+      (target.activating || target.state === "active" ? 0 : 1);
+    await this.demand(binding.provider);
+    check();
+    if (
+      this.entries.get(binding.provider) !== target ||
+      target.generation !== generation ||
+      !this.available(binding.provider)
+    )
+      throw new Error("Requested service provider changed during selection");
     const handle = this.services.handles(
       id,
       { [alias]: requirement },
-      projectId,
-      binding ? { [alias]: binding } : undefined,
-      entry.controller?.signal,
+      undefined,
+      { [alias]: binding },
+      controller.signal,
       true,
     )[alias];
-    if (!handle) throw new Error("Service binding unavailable");
-    return handle;
+    if (!handle) {
+      this.services.check(id, alias, requirement, binding);
+      throw new Error("Selected service is unavailable");
+    }
+    const selections = (consumer.selectedServices ??= new Map());
+    const selected = selections.get(alias) ?? new Set<SelectedService>();
+    selections.set(alias, selected);
+    const signal = AbortSignal.any([
+      controller.signal,
+      ...(selectedScope.signal ? [selectedScope.signal] : []),
+    ]);
+    if (
+      selectedScope.signal ||
+      ![...selected].some(
+        (value) =>
+          !value.operation &&
+          value.binding.provider === binding.provider &&
+          value.binding.service === binding.service &&
+          value.providerSignal === target.controller!.signal,
+      )
+    ) {
+      const selection: SelectedService = {
+        binding,
+        providerSignal: target.controller!.signal,
+        signal,
+        operation: !!selectedScope.signal,
+      };
+      selected.add(selection);
+      signal.addEventListener(
+        "abort",
+        () => {
+          selected.delete(selection);
+          if (!selected.size) selections.delete(alias);
+          if (!selection.operation) this.changed({ owner: id });
+        },
+        { once: true },
+      );
+      if (!selection.operation) this.changed({ owner: id });
+    }
+    const callScope = (
+      next?: import("@anypal/contracts").ServiceCallScope,
+    ) => ({
+      ...selectedScope,
+      ...next,
+      signal: AbortSignal.any([
+        controller.signal,
+        ...(selectedScope.signal ? [selectedScope.signal] : []),
+        ...(next?.signal ? [next.signal] : []),
+      ]),
+    });
+    return {
+      apiVersion: handle.apiVersion,
+      call: (method, input, next) =>
+        handle.call(method, input, callScope(next)),
+      stream: (method, input, next) =>
+        handle.stream(method, input, callScope(next)),
+      subscribe: (event, next) => handle.subscribe(event, callScope(next)),
+    };
   }
   constructor(
     protected readonly extensions: readonly PluginRuntimeExtension[],
@@ -480,6 +1243,7 @@ export class PluginRuntime {
           return false;
         }
       },
+      (owner, work) => this.entries.get(owner)?.lifetime?.retain(work),
     );
     this.openers = new OpenerRegistry((id, project) => this.available(id));
     this.services = new ServiceRegistry(
@@ -530,6 +1294,40 @@ export class PluginRuntime {
         };
       },
       () => this.finalizing.getStore()?.lease,
+      (owner, work) => this.entries.get(owner)?.lifetime?.retain(work),
+      (consumer, captured, completion) => {
+        const entry = this.entries.get(consumer);
+        const activation = entry?.controller;
+        const lifetime = entry?.lifetime;
+        if (!entry || !activation || !lifetime) return undefined;
+        const generation = entry.generation;
+        const authorization = captured ?? this.captureAuthorization(consumer);
+        if (!authorization) return undefined;
+        const policy = this.currentCallPolicy();
+        const manifest = this.callerManifest(entry);
+        return Object.freeze({
+          pluginId: consumer,
+          get grantedPermissions() {
+            return authorization.grantedPermissions;
+          },
+          manifest,
+          signal: completion
+            ? authorization.completionSignal
+            : authorization.signal,
+          ...(policy?.permissionBudget
+            ? { permissionBudget: Object.freeze([...policy.permissionBudget]) }
+            : {}),
+          ...(policy?.readOnly ? { readOnly: true } : {}),
+          available: () =>
+            this.entries.get(consumer) === entry &&
+            entry.generation === generation &&
+            entry.controller === activation &&
+            !activation.signal.aborted &&
+            authorization.available(completion),
+        });
+      },
+      (owner, permissions) => this.captureAuthorization(owner, permissions),
+      (owner, permission) => this.holdsPermission(owner, permission),
     );
   }
 
@@ -578,6 +1376,7 @@ export class PluginRuntime {
       this.entries.delete(source.manifest.id);
       throw cause;
     }
+    this.catalogChanged();
   }
   list() {
     return [...this.entries.values()].map((entry) => ({
@@ -613,92 +1412,118 @@ export class PluginRuntime {
       MISSING_BINDING: "binding-missing",
     };
     return structuredClone(
-      Object.entries(entry.source.manifest.consumes ?? {}).map(
+      Object.entries(entry.source.manifest.consumes ?? {}).flatMap(
         ([alias, requirement]) => {
-          const binding =
-            entry.state === "active"
-              ? entry.serviceBindings?.[alias]
-              : desired[alias];
-          const pending = desired[alias];
-          const restartRequired =
-            entry.state === "active" &&
-            (binding?.provider !== pending?.provider ||
-              binding?.service !== pending?.service);
-          const provider = binding && this.entries.get(binding.provider);
-          const offer =
-            binding && provider?.source.manifest.provides?.[binding.service];
-          const state = (): PluginServiceConnectionState => {
-            if (!binding) {
-              if (restartRequired) return "restart-required";
-              if (
-                this.matchingProviders(id, requirement, this.wanted).length >
-                  1 &&
-                requirement.autoBind
-              )
-                return "binding-ambiguous";
-              const compatible = this.matchingProviders(
-                id,
-                requirement,
-                new Set(this.entries.keys()),
-              );
-              if (compatible.length) {
-                if (!requirement.autoBind) return "binding-missing";
-                return compatible.every(([owner]) => !granted(owner))
-                  ? "provider-unapproved"
-                  : "provider-disabled";
-              }
-              const offers = [...this.entries.values()]
-                .flatMap((value) =>
-                  Object.values(value.source.manifest.provides ?? {}),
+          const selected = [
+            ...(entry.selectedServices?.get(alias) ?? []),
+          ].filter((value) => !value.signal.aborted);
+          const distinct = new Map<string, SelectedService>();
+          for (const value of selected) {
+            const key = JSON.stringify(value.binding);
+            const current = this.entries.get(value.binding.provider)?.controller
+              ?.signal;
+            if (!distinct.has(key) || value.providerSignal === current)
+              distinct.set(key, value);
+          }
+          return (distinct.size ? [...distinct.values()] : [undefined]).map(
+            (selection) => {
+              const binding = selection
+                ? selection.binding
+                : entry.state === "active"
+                  ? entry.serviceBindings?.[alias]
+                  : desired[alias];
+              const pending = desired[alias];
+              const restartRequired =
+                !selection &&
+                entry.state === "active" &&
+                (binding?.provider !== pending?.provider ||
+                  binding?.service !== pending?.service);
+              const provider = binding && this.entries.get(binding.provider);
+              const offer =
+                binding &&
+                provider?.source.manifest.provides?.[binding.service];
+              const state = (): PluginServiceConnectionState => {
+                if (!binding) {
+                  if (restartRequired) return "restart-required";
+                  if (
+                    this.matchingProviders(id, requirement, this.wanted)
+                      .length > 1 &&
+                    requirement.autoBind
+                  )
+                    return "binding-ambiguous";
+                  const compatible = this.matchingProviders(
+                    id,
+                    requirement,
+                    new Set(this.entries.keys()),
+                  );
+                  if (compatible.length) {
+                    if (!requirement.autoBind) return "binding-missing";
+                    return compatible.every(([owner]) => !granted(owner))
+                      ? "provider-unapproved"
+                      : "provider-disabled";
+                  }
+                  const offers = [...this.entries.values()]
+                    .flatMap((value) =>
+                      Object.values(value.source.manifest.provides ?? {}),
+                    )
+                    .filter((value) => value.contract === requirement.contract);
+                  if (!offers.length) return "provider-missing";
+                  return offers.some(
+                    (value) => value.apiVersion === requirement.apiVersion,
+                  )
+                    ? "transport-mismatch"
+                    : "version-mismatch";
+                }
+                if (!provider) return "provider-missing";
+                if (!offer) return "service-missing";
+                const issue = serviceContractIssue(requirement, offer);
+                if (issue) return failures[issue]!;
+                if (!granted(binding.provider)) return "provider-unapproved";
+                if (!enabled(provider)) return "provider-disabled";
+                if (provider.state === "error") return "provider-error";
+                if (!this.available(binding.provider))
+                  return "provider-unavailable";
+                try {
+                  this.services.check(id, alias, requirement, binding);
+                } catch (error) {
+                  return (
+                    failures[(error as { code?: string }).code ?? ""] ??
+                    "service-missing"
+                  );
+                }
+                if (!granted(id) || !enabled(entry) || entry.state !== "active")
+                  return "consumer-inactive";
+                if (!this.available(id)) return "consumer-unavailable";
+                if (
+                  selection &&
+                  selection.providerSignal !== provider.controller?.signal
                 )
-                .filter((value) => value.contract === requirement.contract);
-              if (!offers.length) return "provider-missing";
-              return offers.some(
-                (value) => value.apiVersion === requirement.apiVersion,
-              )
-                ? "transport-mismatch"
-                : "version-mismatch";
-            }
-            if (!provider) return "provider-missing";
-            if (!offer) return "service-missing";
-            const issue = serviceContractIssue(requirement, offer);
-            if (issue) return failures[issue]!;
-            if (!granted(binding.provider)) return "provider-unapproved";
-            if (!enabled(provider)) return "provider-disabled";
-            if (provider.state === "error") return "provider-error";
-            if (!this.available(binding.provider))
-              return "provider-unavailable";
-            try {
-              this.services.check(id, alias, requirement, binding);
-            } catch (error) {
-              return (
-                failures[(error as { code?: string }).code ?? ""] ??
-                "service-missing"
-              );
-            }
-            if (!granted(id) || !enabled(entry) || entry.state !== "active")
-              return "consumer-inactive";
-            if (!this.available(id)) return "consumer-unavailable";
-            if (
-              requirement.bindingMode !== "dynamic" &&
-              (!entry.serviceProviders?.has(alias) ||
-                entry.serviceProviders.get(alias) !==
-                  provider.controller?.signal)
-            )
-              return "restart-required";
-            return "connected";
-          };
-          const connectionState = state();
-          return {
-            alias,
-            requirement,
-            ...(binding ? { binding } : {}),
-            state: connectionState,
-            restartRequired:
-              restartRequired || connectionState === "restart-required",
-            ...(restartRequired && pending ? { pendingBinding: pending } : {}),
-            ...(offer ? { offeredVersion: offer.apiVersion } : {}),
-          };
+                  return "selection-expired";
+                if (
+                  requirement.bindingMode !== "dynamic" &&
+                  (!entry.serviceProviders?.has(alias) ||
+                    entry.serviceProviders.get(alias) !==
+                      provider.controller?.signal)
+                )
+                  return "restart-required";
+                return "connected";
+              };
+              const connectionState = state();
+              return {
+                alias,
+                requirement,
+                ...(selection ? { selection: "operation" as const } : {}),
+                ...(binding ? { binding } : {}),
+                state: connectionState,
+                restartRequired:
+                  restartRequired || connectionState === "restart-required",
+                ...(restartRequired && pending
+                  ? { pendingBinding: pending }
+                  : {}),
+                ...(offer ? { offeredVersion: offer.apiVersion } : {}),
+              };
+            },
+          );
         },
       ),
     );
@@ -759,13 +1584,14 @@ export class PluginRuntime {
       return false;
     visited.add(id);
     return (
-      entry.source.manifest.permissions.every(
-        (permission) =>
-          this.grantedPermissions(id).includes(permission) ||
-          (allowActivating &&
-            entry.activating &&
-            entry.permissionProviders?.[permission] === id),
-      ) &&
+      entry.source.manifest.permissions
+        .filter(
+          (permission) =>
+            !entry.source.manifest.optionalPermissions?.includes(permission),
+        )
+        .every((permission) =>
+          this.permissionHeld(id, permission, false, visited),
+        ) &&
       this.serviceDependencies(entry).every((provider) =>
         this.isAvailable(provider, new Set(visited), false),
       ) &&
@@ -794,6 +1620,8 @@ export class PluginRuntime {
   }
   /** Activate an already selected plugin and its required providers on first demand. */
   demand(id: string): Promise<void> {
+    // An active provider needs no lifecycle mutation or catalog invalidation.
+    if (this.available(id)) return Promise.resolve();
     return this.mutate(async () => {
       if (!this.wanted.has(id) || !this.enabled(id))
         throw new Error("Plugin is not enabled: " + id);
@@ -824,6 +1652,8 @@ export class PluginRuntime {
     const stopping: PluginRuntimeEntry[] = [];
     for (const [id, entry] of this.entries) {
       const discovered = this.resolvedBindings(id, wanted);
+      entry.optionalPermissionProviders =
+        this.plan.optionalPermissionProviders[id] ?? {};
       const autoBindingChanged = Object.entries(
         entry.source.manifest.consumes ?? {},
       ).some(
@@ -869,6 +1699,7 @@ export class PluginRuntime {
       )
         stopping.push(entry);
     }
+    this.refreshAuthorizations();
     await this.stopAll(stopping);
     for (const id of this.plan.blocked) {
       const entry = this.entries.get(id);
@@ -961,11 +1792,10 @@ export class PluginRuntime {
       throw new Error(
         "Settings command unavailable; enable this plugin in the selected scope",
       );
-    const encoded = JSON.stringify(input);
-    if (encoded === undefined || encoded.length > 4000)
-      throw new Error("Settings command input too large");
-    if (entry.calls.size >= 32) throw new Error("Plugin task limit reached");
     const controller = new AbortController();
+    const cancelDeadline = scheduleDeadline(entry.settings.timeoutMs, () =>
+      controller.abort(new Error("Settings command timed out")),
+    );
     const context = {
       ...(projectId ? { projectId } : {}),
       signal: AbortSignal.any([
@@ -973,9 +1803,6 @@ export class PluginRuntime {
         ...(source ? [source.signal] : []),
         entry.controller!.signal,
         this.lifetime(id).signal,
-        AbortSignal.timeout(
-          Math.max(1000, Math.min(120000, entry.settings.timeoutMs ?? 15000)),
-        ),
       ]),
     };
     const call = { context, controller };
@@ -1008,13 +1835,12 @@ export class PluginRuntime {
               context.signal.throwIfAborted();
               if (this.entries.get(id) !== entry || !this.available(id))
                 throw new Error("Settings command unavailable");
-              if (JSON.stringify(result ?? null).length > 100000)
-                throw new Error("Settings response too large");
             },
           },
         ),
       );
     } finally {
+      cancelDeadline();
       entry.calls.delete(call);
     }
   }
@@ -1057,6 +1883,8 @@ export class PluginRuntime {
       visiting.add(id);
       const plan = this.plan ?? this.resolvePlan(wanted);
       entry.permissionProviders = plan.permissionProviders[id] ?? {};
+      entry.optionalPermissionProviders =
+        plan.optionalPermissionProviders[id] ?? {};
       entry.requiredProviders = [
         ...new Set(
           plan.edges
@@ -1111,7 +1939,12 @@ export class PluginRuntime {
         entry.source.manifest.consumes ?? {},
       )) {
         const owner = entry.serviceBindings[name]?.provider;
-        if (requirement.optional && this.startup !== undefined && (!owner || !this.startup.has(owner))) continue;
+        if (
+          requirement.optional &&
+          this.startup !== undefined &&
+          (!owner || !this.startup.has(owner))
+        )
+          continue;
         if (
           requirement.contract &&
           !requirement.optional &&
@@ -1158,88 +1991,127 @@ export class PluginRuntime {
           throw new Error("Plugin activation was superseded");
       };
       assertCurrent();
-      const module = await lifecycle(entry.source.load());
+      const module = await lifecycle(
+        this.ownedOperation(() => entry.source.load()),
+      );
       assertCurrent();
       if (typeof module.activate !== "function")
         throw new Error("Plugin must export activate()");
       entry.module = module;
-      entry.lifetime = new ResourceLifetime(controller.signal, {
+      const lifetime = new ResourceLifetime(controller.signal, {
         runFinalizer: (lease, callback) =>
-          this.finalizing.run({ owner: entry, generation, lease }, callback),
+          this.ownedOperation(() =>
+            this.finalizing.run({ owner: entry, generation, lease }, callback),
+          ),
         awaitDisposal: () => this.draining.get(entry) ?? Promise.resolve(),
       });
+      entry.lifetime = lifetime;
       entry.activating = true;
       const storagePath = await lifecycle(this.storagePath(id));
       assertCurrent();
+      const runtime = this;
       const contributions = await lifecycle(
-        module.activate({
-          pluginId: id,
-          providers: {
-            isAvailable: (capability, context, version = 1) => {
-              if (controller.signal.aborted) return false;
-              const bound = this.commands.currentContext() ?? context;
-              const request = this.commands.authority(bound)?.request ?? {
-                id: `${id}.providers`,
-                sessionId: bound.sessionId,
-                locale: "en",
-              };
-              return this.providers.isAvailable(
-                id,
-                capability,
-                version,
-                bound,
-                request,
-                [{ id: capability, version }],
-              );
+        this.ownedOperation(() =>
+          module.activate({
+            pluginId: id,
+            catalog: this.catalogFor(entry),
+            withCallPolicy: (policy, operation) =>
+              this.withCallPolicy(entry, controller, policy, operation),
+            providers: {
+              isAvailable: (capability, context, version = 1) => {
+                if (controller.signal.aborted) return false;
+                const bound = this.commands.currentContext() ?? context;
+                const request = this.commands.authority(bound)?.request ?? {
+                  id: `${id}.providers`,
+                  sessionId: bound.sessionId,
+                  locale: "en",
+                };
+                return this.providers.isAvailable(
+                  id,
+                  capability,
+                  version,
+                  bound,
+                  request,
+                  [{ id: capability, version }],
+                );
+              },
+              execute: async <T>(
+                capability: string,
+                input: unknown,
+                context: ToolContext,
+                version = 1,
+              ) => {
+                controller.signal.throwIfAborted();
+                const bound = this.commands.currentContext() ?? context;
+                const request = this.commands.authority(bound)?.request ?? {
+                  id: `${id}.providers`,
+                  sessionId: bound.sessionId,
+                  locale: "en",
+                };
+                return (await this.providers.execute(
+                  id,
+                  capability,
+                  version,
+                  input,
+                  bound,
+                  request,
+                  [{ id: capability, version }],
+                  undefined,
+                  AbortSignal.any([
+                    controller.signal,
+                    this.lifetime(id).signal,
+                  ]),
+                )) as T;
+              },
             },
-            execute: async <T>(
-              capability: string,
-              input: unknown,
-              context: ToolContext,
-              version = 1,
-            ) => {
-              controller.signal.throwIfAborted();
-              const bound = this.commands.currentContext() ?? context;
-              const request = this.commands.authority(bound)?.request ?? {
-                id: `${id}.providers`,
-                sessionId: bound.sessionId,
-                locale: "en",
-              };
-              return (await this.providers.execute(
-                id,
-                capability,
-                version,
-                input,
-                bound,
-                request,
-                [{ id: capability, version }],
-                undefined,
-                AbortSignal.any([controller.signal, this.lifetime(id).signal]),
-              )) as T;
+            lifetime,
+            tasks: this.backendTasks(entry, controller),
+            command: backendCommandClient({
+              owner: id,
+              activation: controller.signal,
+              registry: this.commands,
+              serviceContext: () => this.currentServiceCall(id),
+              callPolicy: () => this.currentCallPolicy(),
+              resourceSignal: (context) =>
+                AbortSignal.any([
+                  entry.lifetime!.signal,
+                  this.executionSignal(context),
+                ]),
+            }),
+            ...this.extensionContext(entry),
+            ...(entry.source.resourcePath
+              ? { resourcePath: entry.source.resourcePath }
+              : {}),
+            ...this.serviceHandles(id, entry),
+            selectService: (alias, binding, scope) =>
+              this.selectServiceFor(entry, controller, alias, binding, scope),
+            serviceEvents: {
+              hasSubscribers: (service, event, context) => {
+                if (controller.signal.aborted || !this.serviceAvailable(id))
+                  return false;
+                return this.services.hasSubscribers(
+                  id,
+                  service,
+                  event,
+                  context,
+                );
+              },
             },
-          },
-          lifetime: entry.lifetime,
-          ...this.extensionContext(entry),
-          ...(entry.source.resourcePath
-            ? { resourcePath: entry.source.resourcePath }
-            : {}),
-          ...this.serviceHandles(id, entry),
-          serviceEvents: {
-            hasSubscribers: (service, event, context) => {
-              if (controller.signal.aborted || !this.serviceAvailable(id))
-                return false;
-              return this.services.hasSubscribers(id, service, event, context);
+            ...(this.config ? { config: this.config(id) } : {}),
+            storagePath,
+            get grantedPermissions() {
+              return new Set(runtime.grantedPermissions(id));
             },
-          },
-          ...(this.config ? { config: this.config(id) } : {}),
-          storagePath,
-          grantedPermissions: new Set(entry.source.manifest.permissions),
-          signal: entry.lifetime.signal,
-          invalidateUi: (sessionId) => {
-            if (!controller.signal.aborted)
-              this.changed({ owner: id, ...(sessionId ? { sessionId } : {}) });
-          },
-        }),
+            signal: lifetime.signal,
+            invalidateUi: (sessionId) => {
+              if (!controller.signal.aborted)
+                this.changed({
+                  owner: id,
+                  ...(sessionId ? { sessionId } : {}),
+                });
+            },
+          }),
+        ),
       );
       assertCurrent();
       const supported = new Set([
@@ -1253,20 +2125,29 @@ export class PluginRuntime {
           throw new Error(
             "Unsupported contribution; host extension required: " + key,
           );
-      validateContributionDeclarations(entry.source.manifest, contributions);
+      validateContributionDeclarations(
+        entry.source.manifest,
+        contributions,
+        new Set(
+          this.extensions.flatMap(
+            (extension) =>
+              extension.declaredContributions?.(entry.source.manifest) ?? [],
+          ),
+        ),
+      );
       validateDeclarations(entry.source.manifest, contributions);
       for (const extension of this.extensions)
         extension.activate?.(entry, contributions);
       if (contributions?.settings) {
         if (
           (contributions.settings.timeoutMs !== undefined &&
-            !Number.isFinite(contributions.settings.timeoutMs)) ||
+            (!Number.isSafeInteger(contributions.settings.timeoutMs) ||
+              contributions.settings.timeoutMs < 0)) ||
           !entry.source.manifest.settings ||
           Object.keys(contributions.settings).some(
             (key) => key !== "commands" && key !== "timeoutMs",
           ) ||
           !Array.isArray(contributions.settings.commands) ||
-          contributions.settings.commands.length > 20 ||
           contributions.settings.commands.some(
             (command) =>
               !contributions.commands?.some(
@@ -1283,7 +2164,6 @@ export class PluginRuntime {
       }
       if (contributions?.openers?.length) {
         if (
-          contributions.openers.length > 4 ||
           contributions.openers.some(
             (item) =>
               typeof item.id !== "string" ||
@@ -1303,7 +2183,6 @@ export class PluginRuntime {
       }
       if (contributions?.services) {
         const services = Object.entries(contributions.services);
-        if (services.length > 8) throw new Error("Too many plugin services");
         for (const [name, service] of services) {
           if (
             !service ||
@@ -1347,17 +2226,6 @@ export class PluginRuntime {
           throw new Error("Missing advertised service: " + name);
       for (const translation of contributions?.translations ?? [])
         entry.disposers.push(this.translations.register(id, translation));
-      if ((contributions?.ui?.length ?? 0) > 20)
-        throw new Error("Too many UI contributions");
-      if (contributions?.composer)
-        entry.disposers.push(
-          this.composer.register(
-            id,
-            contributions.composer,
-            entry.source.manifest.permissions,
-            controller.signal,
-          ),
-        );
       if (contributions?.permissions?.length)
         entry.disposers.push(
           this.permissions.define(id, contributions.permissions),
@@ -1566,6 +2434,9 @@ export class PluginRuntime {
         entry.state = "inactive";
         delete entry.activating;
       }
+      // Retained completion authority belongs only to consumers in this drain.
+      // An unrelated active consumer loses an optional grant at quiesce too.
+      this.refreshAuthorizations();
       for (const entry of ordered) {
         for (const call of entry.calls)
           if (!call.completion) call.controller.abort(reason);
@@ -1575,7 +2446,9 @@ export class PluginRuntime {
         entry.lifetime?.quiesce(reason);
       }
       const drained = await Promise.allSettled(
-        ordered.map((entry) => entry.lifetime?.drain()),
+        ordered.map(async (entry) => {
+          await entry.lifetime?.drain();
+        }),
       );
       drained.forEach((result, index) => {
         if (result.status === "rejected")
@@ -1624,7 +2497,8 @@ export class PluginRuntime {
     entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
     delete entry.controller;
     try {
-      if (module?.deactivate) await lifecycle(module.deactivate());
+      if (module?.deactivate)
+        await lifecycle(this.ownedOperation(() => module.deactivate!()));
     } catch (cause) {
       failures.push(cause);
     }

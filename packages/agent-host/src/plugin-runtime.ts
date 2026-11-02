@@ -1,5 +1,5 @@
 import { PluginRuntime } from "@anypal/plugin-host";
-import { ToolRegistry } from "./tool-registry";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import { AgentContributions } from "./agent-contributions";
 import type {
   PluginConfigApi,
@@ -50,7 +50,9 @@ export class AgentPluginRuntime extends PluginRuntime {
               context,
               {
                 id: `${owner}.run-changes`,
-                projectId: context.projectId,
+                ...(context.projectId === undefined
+                  ? {}
+                  : { projectId: context.projectId }),
                 sessionId: context.sessionId,
                 locale: "en",
               },

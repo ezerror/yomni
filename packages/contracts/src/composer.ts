@@ -112,3 +112,53 @@ export interface ComposerContribution extends ComposerContributionDescriptor {
     context: ToolContext,
   ): Promise<ComposerResolvedContext>;
 }
+
+/** Ordinary input coordination and producer services. All callbacks remain in their producer. */
+export const COMPOSER_QUERY_CONTRACT = {
+  contract: "pal.composer.query",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const COMPOSER_OPERATIONS_CONTRACT = {
+  contract: "pal.composer.operations",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const COMPOSER_SOURCE_CONTRACT = {
+  contract: "pal.composer.source",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export interface ComposerSourceDefinition
+  extends ComposerContributionDescriptor {
+  readonly requiredPermissions: readonly PluginPermission[];
+}
+export interface ComposerSourceCatalog {
+  readonly revision: string;
+  readonly definitions: readonly ComposerSourceDefinition[];
+}
+export type ComposerOperation = "search" | "execute" | "resolve" | "submit";
+export interface ComposerOperationResults {
+  search: ComposerSearchResult;
+  execute: readonly ComposerEdit[];
+  resolve: ComposerResolvedContext;
+  submit: { sessionId: string; runId: string } | undefined;
+}
+export interface ComposerInvocation<
+  Operation extends ComposerOperation = ComposerOperation,
+> {
+  readonly id: string;
+  readonly operation: Operation;
+  readonly request: ComposerRequest;
+  readonly requestId?: string;
+}
+export interface ComposerSourceInvocation extends ComposerInvocation {
+  readonly revision: string;
+  readonly context: {
+    readonly operationId: string;
+    readonly workspacePath?: string;
+  };
+}
+export type ComposerOwnedDescriptor = ComposerContributionDescriptor & {
+  readonly owner: string;
+};

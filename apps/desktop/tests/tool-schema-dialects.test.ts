@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
 
 it("executes mixed schema dialects without weakening tuple or unevaluated-property validation", async () => {
   const registry = new ToolRegistry();

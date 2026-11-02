@@ -3,6 +3,7 @@ import { join } from "node:path";
 import {
   HOST_CAPABILITIES,
   HOST_CAPABILITY_TYPES,
+  HOST_CAPABILITY_MEMBERS,
   requiredHostCapabilities,
 } from "@anypal/contracts";
 export function inferHostRequirements(directory, manifest) {
@@ -25,6 +26,16 @@ export function inferHostRequirements(directory, manifest) {
   ).options;
   const program = ts.createProgram(files, options);
   const checker = program.getTypeChecker();
+  const requireExactMember = (owner, name) => {
+    const exact = HOST_CAPABILITY_MEMBERS[`${owner}.${name}`];
+    if (!exact) return false;
+    for (const key of exact) {
+      if (!HOST_CAPABILITIES[key])
+        throw new Error(`Missing capability registration for ${key}`);
+      requirements[key] = HOST_CAPABILITIES[key];
+    }
+    return true;
+  };
   const requireLifecycleMember = (owner, name) => {
     if (
       owner === "PluginLifetime" ||
@@ -34,7 +45,7 @@ export function inferHostRequirements(directory, manifest) {
       requirements["pal.context.lifetime"] = 2;
     if (
       owner === "ServiceCallContext" &&
-      ["ownerSignal", "finalization"].includes(name)
+      ["ownerSignal", "authorizationSignal", "finalization"].includes(name)
     )
       requirements[`pal.services.context.${name}`] = 1;
     if (owner === "PluginServiceEvent" && name === "completion")
@@ -70,16 +81,6 @@ export function inferHostRequirements(directory, manifest) {
               owner = `${parent.parent.parent.name.text}.${parent.parent.name.getText()}`;
             requireLifecycleMember(owner, name);
             if (
-              owner === "PluginBackgroundModelsApi" &&
-              ["listEmbeddings", "embed"].includes(name)
-            )
-              requirements["pal.context.models.embeddings"] = 1;
-            if (
-              owner === "PluginBackgroundModelsApi" &&
-              ["listTextModels", "complete"].includes(name)
-            )
-              requirements["pal.context.models.text"] = 1;
-            if (
               (owner === "WorkspaceModeSnapshot" && name === "navigation") ||
               [
                 "WorkspaceModeNavigation",
@@ -108,6 +109,7 @@ export function inferHostRequirements(directory, manifest) {
               requirements["pal.ui.workbench.hostRenderer"] = 1;
               continue;
             }
+            if (requireExactMember(owner, name)) continue;
             for (const prefix of HOST_CAPABILITY_TYPES[owner] ?? []) {
               const key = `${prefix}.${name}`;
               if (!HOST_CAPABILITIES[key])
@@ -125,8 +127,10 @@ export function inferHostRequirements(directory, manifest) {
         const type = checker.getContextualType(node.parent);
         const name = node.name.text;
         for (const declaration of type?.getProperty(name)?.declarations ?? []) {
-          if (ts.isInterfaceDeclaration(declaration.parent))
+          if (ts.isInterfaceDeclaration(declaration.parent)) {
             requireLifecycleMember(declaration.parent.name.text, name);
+            requireExactMember(declaration.parent.name.text, name);
+          }
         }
       }
       if (ts.isBindingElement(node) && ts.isObjectBindingPattern(node.parent)) {
@@ -135,8 +139,10 @@ export function inferHostRequirements(directory, manifest) {
           const type = checker.getTypeAtLocation(node.parent);
           for (const declaration of type.getProperty(key.text)?.declarations ??
             []) {
-            if (ts.isInterfaceDeclaration(declaration.parent))
+            if (ts.isInterfaceDeclaration(declaration.parent)) {
               requireLifecycleMember(declaration.parent.name.text, key.text);
+              requireExactMember(declaration.parent.name.text, key.text);
+            }
           }
         }
       }

@@ -2,7 +2,7 @@ import { writePluginPackage } from "./fixtures/plugin-package.ts";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 import { it, expect } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { inferHostRequirements } from "../../../packages/plugin-build/dist/requirements.mjs";
 import { execFile } from "node:child_process";
@@ -18,6 +18,102 @@ import {
   samePluginApproval,
 } from "@anypal/contracts";
 const exec = promisify(execFile);
+it("treats scheduled execution options as a public service DTO without legacy context capabilities", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-scheduling-dto-"));
+  try {
+    await mkdir(join(root, "src"));
+    await writeFile(
+      join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          paths: {
+            "@anypal/contracts": [
+              resolve("../../packages/contracts/src/index.ts"),
+            ],
+          },
+        },
+      }),
+    );
+    await writeFile(
+      join(root, "src/index.ts"),
+      'import type {ScheduledRunOptions} from "@anypal/contracts"; export function executor(options:ScheduledRunOptions){return options.executor;}',
+    );
+    const requirements = inferHostRequirements(root, {
+      apiVersion: 1,
+      id: "example.scheduling-options",
+      name: "Options",
+      version: "1",
+      main: "dist/index.cjs",
+      permissions: [],
+    });
+    expect(
+      Object.keys(requirements).filter((key) =>
+        key.startsWith("pal.context.scheduling"),
+      ),
+    ).toEqual([]);
+  } finally {
+    if (dirname(resolve(root)) !== resolve(tmpdir()))
+      throw new Error("Unexpected capability test directory");
+    await rm(root, { recursive: true, force: true });
+  }
+});
+it("maps catalog and caller value members to their atomic capabilities, including destructuring", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-value-capabilities-"));
+  try {
+    await mkdir(join(root, "src"));
+    await writeFile(
+      join(root, "tsconfig.json"),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          module: "ESNext",
+          moduleResolution: "Bundler",
+          paths: {
+            "@anypal/contracts": [
+              resolve("../../packages/contracts/src/index.ts"),
+            ],
+          },
+        },
+      }),
+    );
+    await writeFile(
+      join(root, "src/index.ts"),
+      `import type {PluginCatalogApi, ServiceCallerAuthority, PluginContext} from "@anypal/contracts";
+      export function inspect(catalog: PluginCatalogApi, caller: ServiceCallerAuthority, context: PluginContext) {
+        catalog.list(); catalog.changes(); const { pluginId, grantedPermissions, manifest, signal, available, permissionBudget, readOnly } = caller;
+        available(); context.withCallPolicy?.({permissionBudget: [], readOnly: true}, () => pluginId);
+        return { grantedPermissions, manifest, signal, permissionBudget, readOnly };
+      }`,
+    );
+    const required = inferHostRequirements(root, {
+      apiVersion: 1,
+      id: "example.values",
+      name: "Values",
+      version: "1",
+      main: "dist/index.cjs",
+      permissions: [],
+    });
+    expect(required).toMatchObject({
+      "pal.context.catalog": 1,
+      "pal.services.callerAuthority": 1,
+      "pal.context.withCallPolicy": 1,
+    });
+    expect(
+      Object.keys(required).filter(
+        (name) =>
+          name.startsWith("pal.services.callerAuthority.") ||
+          name.startsWith("pal.context.catalog."),
+      ),
+    ).toEqual([]);
+  } finally {
+    if (dirname(resolve(root)) !== resolve(tmpdir()))
+      throw new Error("Unexpected capability fixture cleanup path");
+    await rm(root, { recursive: true, force: true });
+  }
+});
 it("infers the host workbench contract from published props without inventing member capabilities", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-workbench-requirements-"));
   try {
@@ -163,7 +259,7 @@ it("infers specific domain API members through explicit entry aliases without ha
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type { AgentPluginContext } from "@anypal/plugin-sdk/agent"; import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop"; export function activate(context: AgentPluginContext & DesktopPluginCapabilities) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = context.models; void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
+      `import { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models"; import type { AgentPluginContext } from "@anypal/plugin-sdk/agent"; import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop"; export function activate(context: AgentPluginContext & DesktopPluginCapabilities) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = new BackgroundModelsClient({ catalog: context.services?.backgroundCatalog, inference: context.services?.backgroundInference }); void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -175,10 +271,8 @@ it("infers specific domain API members through explicit entry aliases without ha
       extensions: ["pal.ui.panel"],
     });
     expect(result).toMatchObject({
-      "pal.context.models": 1,
+      "pal.context.services": 1,
       "pal.context.localData": 1,
-      "pal.context.models.embeddings": 1,
-      "pal.context.models.text": 1,
       "pal.extension.ui.panel": 1,
       "pal.context.public": 1,
       "pal.toast.show": 1,
@@ -188,6 +282,13 @@ it("infers specific domain API members through explicit entry aliases without ha
       "pal.context.config.read": 1,
     });
     expect(result["pal.context.notifications.show"]).toBeUndefined();
+    expect(result["pal.context.models"]).toBeUndefined();
+    expect(
+      hostCompatibilityIssues({
+        apiVersion: 1,
+        requiresHost: { "pal.context.models": 1 },
+      }),
+    ).toContain("Unsupported host capability: pal.context.models@1");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -247,14 +348,6 @@ it("packs inferred public APIs and retains capability gates in the actual packag
             },
             { id: "pal.message.show", reason: "Public interaction test" },
             { id: "pal.message.update", reason: "Public interaction test" },
-            {
-              id: "pal.notification.publish",
-              reason: "Public interaction test",
-            },
-            {
-              id: "pal.notification.update",
-              reason: "Public interaction test",
-            },
             { id: "pal.dialog.alert", reason: "Public interaction test" },
             { id: "pal.dialog.confirm", reason: "Public interaction test" },
             { id: "pal.dialog.prompt", reason: "Public interaction test" },
@@ -298,8 +391,6 @@ it("packs inferred public APIs and retains capability gates in the actual packag
         await pal.dialog.confirm({ title: "Confirm" });
         await pal.dialog.prompt({ title: "Name" });
         await pal.picker.directory(); await pal.picker.files();
-        await pal.notification.publish({ title: "Done", body: "Work finished" });
-        await pal.notification.update("id", { pending: false });
         await pal.tasks.submit({ title: "Work", command: "example.worker.run", input: {} });
         await pal.tasks.list(); await pal.tasks.get("id");
       }
@@ -340,8 +431,6 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       "pal.dialog.prompt": 1,
       "pal.picker.directory": 1,
       "pal.picker.files": 1,
-      "pal.notification.publish": 1,
-      "pal.notification.update": 1,
       "pal.tasks.submit": 1,
       "pal.tasks.list": 1,
       "pal.tasks.snapshot": 1,
@@ -361,3 +450,18 @@ it("packs inferred public APIs and retains capability gates in the actual packag
     await rm(root, { recursive: true, force: true });
   }
 }, 30_000);
+
+it("requires the physical annotation capture protocol for the browser owner", async () => {
+  const manifest = JSON.parse(
+    await readFile(resolve("../../plugins/browser/pal-manifest.json"), "utf8"),
+  );
+  expect(hostCompatibilityIssues(manifest)).toEqual([]);
+  expect(
+    hostCompatibilityIssues(manifest, {
+      ...HOST_CAPABILITIES,
+      "pal.frontend.webPreview.annotations": 2,
+    }),
+  ).toContain(
+    "Unsupported host capability: pal.frontend.webPreview.annotations@3",
+  );
+});

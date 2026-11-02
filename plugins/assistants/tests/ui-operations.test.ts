@@ -5,14 +5,13 @@ import type {
   ServiceCallContext,
   ToolContext,
 } from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
 import { assistantUi } from "../src/ui";
 import type { AssistantService } from "../src/assistant-service";
 import type { AssistantUiOperationReceipt } from "../shared/ui-operations";
 import type { Conversation } from "../shared/types";
 
-const runtimes: AgentPluginRuntime[] = [];
+const runtimes: PluginRuntime[] = [];
 const owner = "example.memory";
 const command = {
   id: `${owner}.ui`,
@@ -74,12 +73,25 @@ async function fixture(
   },
 ) {
   const executions: ToolContext[] = [];
-  const runtime = new AgentPluginRuntime(
-    new ToolRegistry(),
+  const runtime = new PluginRuntime(
+    [],
     () => true,
     async () => "storage",
   );
   runtimes.push(runtime);
+  const deletionListeners = new Set<(id: string) => Promise<void>>();
+  const stopListeners = new Set<() => Promise<void>>();
+  const service = {
+    conversation,
+    onDeletingSession: (listener: (id: string) => Promise<void>) => {
+      deletionListeners.add(listener);
+      return () => deletionListeners.delete(listener);
+    },
+    onStopping: (listener: () => Promise<void>) => {
+      stopListeners.add(listener);
+      return () => stopListeners.delete(listener);
+    },
+  } as AssistantService;
   runtime.add({
     manifest: parsePluginManifest({
       apiVersion: 1,
@@ -95,10 +107,7 @@ async function fixture(
     }),
     load: async () => ({
       activate: async (host) => {
-        const ui = assistantUi(
-          host,
-          () => ({ conversation }) as AssistantService,
-        );
+        const ui = assistantUi(host, () => service);
         return {
           commands: [
             {
@@ -154,7 +163,15 @@ async function fixture(
         invoke("operationResult", { id: receipt.id }),
     };
   };
-  return { runtime, mount, executions, ...(await mount()) };
+  return {
+    runtime,
+    mount,
+    executions,
+    deleteSession: async (id: string) => {
+      await Promise.all([...deletionListeners].map((listener) => listener(id)));
+    },
+    ...(await mount()),
+  };
 }
 
 it.each(["memoryManage", "memorySave", "memoryRemove"])(
@@ -297,6 +314,48 @@ it("cancels work and discards receipts when the plugin is disabled", async () =>
   });
 });
 
+it("awaits the running callback's cleanup before completing session deletion", async () => {
+  let cleaned = false;
+  let activeSignal: AbortSignal | undefined;
+  const f = await fixture({
+    memoryManage: {
+      call: async (_input, context) => {
+        activeSignal = context.signal;
+        await new Promise<void>((resolve) =>
+          context.signal.addEventListener("abort", () => resolve(), {
+            once: true,
+          }),
+        );
+        await new Promise<void>((resolve) => setTimeout(resolve, 50));
+        cleaned = true;
+      },
+    },
+  });
+  const session = await f.mount({ sessionId: "session-without-project" });
+  const receipt = (await session.invoke(
+    "memoryManage",
+  )) as AssistantUiOperationReceipt;
+  await vi.advanceTimersByTimeAsync(1);
+  expect(f.runtime.tasks.list()[0]!.binding).toEqual({
+    sessionId: "session-without-project",
+  });
+  let deleted = false;
+  const deletion = f.deleteSession("session-without-project").then(() => {
+    deleted = true;
+  });
+  await vi.advanceTimersByTimeAsync(1);
+  expect(activeSignal?.aborted).toBe(true);
+  expect(deleted).toBe(false);
+  expect(cleaned).toBe(false);
+  await vi.advanceTimersByTimeAsync(50);
+  await deletion;
+  expect(cleaned).toBe(true);
+  expect(await session.result(receipt)).toEqual({
+    status: "failed",
+    code: "OPERATION_UNAVAILABLE",
+  });
+});
+
 it("expires completed results while leaving the memory data with its owner", async () => {
   const f = await fixture({
     memoryRemove: { call: async () => ({ removed: true }) },
@@ -340,7 +399,6 @@ it("evicts old completed receipts without evicting an operation that is still ru
 it("distinguishes ordinary conversations from assistant-owned conversations without starting a task", async () => {
   const conversation: Conversation = {
     id: "8c1ac330-e865-47ee-a474-a978112f2812" as Conversation["id"],
-    projectId: "independent",
     title: "Conversation",
     messages: [],
     createdAt: "2026-10-30T00:00:00Z",

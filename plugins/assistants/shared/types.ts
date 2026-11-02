@@ -1,9 +1,8 @@
+import type { RunId, SessionId } from "@anypal/contracts";
 import type {
-  Conversation as NativeConversation,
-  ConversationSummary as NativeConversationSummary,
-  RunId,
-  SessionId,
-} from "@anypal/contracts";
+  ConversationWorkflowSnapshot as NativeConversation,
+  ConversationWorkflowSummary as NativeConversationSummary,
+} from "@anypal/contracts/conversation-workflow";
 import type { ConversationExecutorRef } from "@anypal/contracts";
 import type { DelegateDefinition } from "@anypal/contracts";
 import type { ModelSelection } from "@anypal/contracts";

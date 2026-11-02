@@ -4,13 +4,12 @@ import { packageDigest } from "./package-digest";
 
 async function body(
   url: URL,
-  maximum: number,
   signal: AbortSignal,
   request: typeof fetch,
 ): Promise<Buffer> {
   const response = await request(url, {
     redirect: "error",
-    signal: AbortSignal.any([signal, AbortSignal.timeout(45_000)]),
+    signal,
     credentials: "omit",
   });
   if (!response.ok || !response.body) {
@@ -19,14 +18,10 @@ async function body(
   }
   const reader = response.body.getReader();
   const chunks: Buffer[] = [];
-  let bytes = 0;
   try {
     while (true) {
       const chunk = await reader.read();
       if (chunk.done) break;
-      bytes += chunk.value.byteLength;
-      if (bytes > maximum)
-        throw new Error("Plugin registry response limit exceeded");
       chunks.push(Buffer.from(chunk.value));
     }
     return Buffer.concat(chunks);
@@ -47,7 +42,7 @@ export async function fetchNpmPlugin(
   if (
     !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/.test(name) ||
     name.length > 214 ||
-    (version !== undefined && !/^[0-9A-Za-z.+-]{5,120}$/.test(version))
+    (version !== undefined && !/^[0-9A-Za-z.+-]+$/.test(version))
   )
     throw new Error("Explicit npm plugin name and version required");
   const registry = new URL(registryInput);
@@ -67,7 +62,6 @@ export async function fetchNpmPlugin(
           `${encodeURIComponent(name)}/${encodeURIComponent(version ?? "latest")}`,
           registry,
         ),
-        2 * 1024 * 1024,
         signal,
         request,
       )
@@ -92,7 +86,7 @@ export async function fetchNpmPlugin(
     !/^sha512-[A-Za-z0-9+/]+={0,2}$/.test(integrity)
   )
     throw new Error("Npm plugin requires SHA-512 integrity");
-  const archive = await body(tarball, 128 * 1024 * 1024, signal, request);
+  const archive = await body(tarball, signal, request);
   if (
     `sha512-${createHash("sha512").update(archive).digest("base64")}` !==
     integrity

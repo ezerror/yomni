@@ -1,0 +1,26 @@
+{
+  "name": "@anypal/model-transport",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@earendil-works/pi-ai": "^1.1.0",
+    "zod": "^3.24.1"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json"
+  },
+  "devDependencies": {
+    "@anypal/agent-host": "0.1.0",
+    "vitest": "^3.2.7",
+    "ajv": "^8.17.1",
+    "@types/node": "^24.3.0",
+    "typescript": "^5.9.2"
+  }
+}

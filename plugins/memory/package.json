@@ -10,7 +10,7 @@
     "LICENSE",
     "THIRD_PARTY_NOTICES"
   ],
-  "exports": "./dist/index.js",
+  "exports": "./dist/index.cjs",
   "engines": {
     "node": ">=22.21.1"
   },

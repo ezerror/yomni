@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 
-test("plugin document accepts a large merge preview within the bounded UI contract", async () => {
+test("plugin document accepts a large merge preview without an implicit UI character limit", async () => {
   const controller = new AbortController();
   const context = {
     sessionId: "one",
@@ -35,5 +35,8 @@ test("plugin document accepts a large merge preview within the bounded UI contra
     text: content,
   });
   content = "x".repeat(32_001);
-  await expect(registry.request(request, context)).rejects.toThrow();
+  expect((await registry.request(request, context)).children[0]).toMatchObject({
+    type: "document",
+    text: content,
+  });
 });

@@ -5,7 +5,7 @@ export const composerDraftBindingSchema = z
     workspaceKey: z.string().min(1).max(200),
     draftId: z.string().uuid(),
     revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
-    projectId: z.string().min(1).max(200),
+    projectId: z.string().min(1).max(200).optional(),
     workbenchId: z.string().min(1).max(200),
     surfaceId: z.string().uuid(),
     reference: z
@@ -26,7 +26,7 @@ export const composerDraftBindingSchema = z
           })
           .strict(),
       )
-      .max(16)
+
       .refine(
         (items) =>
           new Set(

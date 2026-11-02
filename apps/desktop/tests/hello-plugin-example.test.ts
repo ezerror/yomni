@@ -2,20 +2,18 @@ import { examplePath } from "../tools/workspace-paths.mjs";
 import { it, expect } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "../../../packages/agent-host/src/tool-registry";
+import { agentToolsRuntime } from "../../../tools/test-fixtures/agent-tools-runtime";
 
 it("the no-build hello example imports through the standard loader and shares tool/UI state", async () => {
   const storage = await mkdtemp(join(tmpdir(), "pal-hello-"));
-  const tools = new ToolRegistry();
-  const runtime = new PluginRuntime(
-    tools,
-    () => true,
-    async () => storage,
-  );
+  const owner = await agentToolsRuntime({
+    root: storage,
+    sources: [await localPluginSource(examplePath("plugins/hello"))],
+  });
+  const runtime = owner.runtime;
   const context = {
     sessionId: "one",
     projectId: "project",
@@ -28,8 +26,7 @@ it("the no-build hello example imports through the standard loader and shares to
     locale: "zh-CN",
   };
   try {
-    runtime.add(await localPluginSource(examplePath("plugins/hello")));
-    await runtime.reconcile(new Set(["example.hello"]));
+    await owner.client.setLoadingMode("example_hello", "resident");
     expect(runtime.ui.list("project")).toHaveLength(4);
     expect(
       runtime.ui.list("project").every((item) => item.frontend === "greeting"),
@@ -39,12 +36,19 @@ it("the no-build hello example imports through the standard loader and shares to
       context,
     );
     expect(await runtime.ui.request(panel, context)).toMatchObject({
-      children: [{ text: "人工问候" }, { type: "form" }],
+      children: [{ text: "人工问候" }],
+      data: { editable: true },
     });
-    const tool = tools.get("example_hello")!.contribution;
-    const result = await tool.execute({ message: "模型问候" }, context);
+    const tool = await owner.client.openExecutor(context);
+    const execute = (input: unknown) =>
+      tool.execute(
+        { id: "hello-" + Math.random(), name: "example_hello", input },
+        context,
+      );
+    const result = JSON.parse(await execute({ message: "模型问候" }));
     expect(await runtime.ui.request(panel, context)).toMatchObject({
-      children: [{ text: "模型问候" }, { type: "form" }],
+      children: [{ text: "模型问候" }],
+      data: { editable: true },
     });
     expect(
       await runtime.ui.request(
@@ -52,7 +56,8 @@ it("the no-build hello example imports through the standard loader and shares to
         { ...context, sessionId: "two" },
       ),
     ).toMatchObject({
-      children: [{ text: "Hello!" }, { type: "form" }],
+      children: [{ text: "Hello!" }],
+      data: { editable: true },
     });
     await runtime.ui.request(
       { ...panel, action: { id: "save", value: "之后的修改" } },
@@ -73,21 +78,31 @@ it("the no-build hello example imports through the standard loader and shares to
     expect(card).toMatchObject({
       children: [{ text: "模型问候" }, { type: "open-slot", target: panel.id }],
     });
-    await expect(tool.execute({ message: " " }, context)).rejects.toThrow();
+    expect(JSON.parse(await execute({ message: " " }))).toHaveProperty("error");
+    await tool.close();
+    const longGreeting = "Hello ".repeat(1000).trim();
+    await runtime.ui.request(
+      { ...panel, action: { id: "save", value: longGreeting } },
+      context,
+    );
+    expect(await runtime.ui.request(panel, context)).toMatchObject({
+      data: { message: longGreeting },
+    });
     await expect(
       runtime.ui.request(
-        { ...panel, action: { id: "save", value: "x".repeat(201) } },
+        { ...panel, action: { id: "save", value: " " } },
         context,
       ),
-    ).rejects.toThrow();
+    ).rejects.toThrow("greeting");
     await runtime.reconcile(new Set());
     expect(runtime.ui.list("project")).toEqual([]);
-    await runtime.reconcile(new Set(["example.hello"]));
+    await runtime.reconcile(owner.enabled);
     expect(await runtime.ui.request(panel, context)).toMatchObject({
-      children: [{ text: "Hello!" }, { type: "form" }],
+      children: [{ text: "Hello!" }],
+      data: { editable: true },
     });
   } finally {
-    await runtime.close();
+    await owner.close();
     await rm(storage, { recursive: true, force: true });
   }
 });

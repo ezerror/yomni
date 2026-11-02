@@ -1,7 +1,6 @@
 {
   "title": "Terminal",
   "workspaceTargets": ["local", "ssh"],
-
   "author": "PAL",
   "category": "development",
   "icon": "terminal",
@@ -15,9 +14,13 @@
       "entry": "tool-presentation.js"
     }
   },
-  "permissions": ["pal.storage.read", "pal.storage.write"],
+  "permissions": [
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.agent-support.read",
+    "pal.agent-support.manage"
+  ],
   "extensions": ["pal.ui.settings"],
-
   "config": {
     "agentEnvironment": {
       "type": "enum",
@@ -176,7 +179,8 @@
       },
       "requiredPermissions": ["pal.process.spawn"],
       "title": "执行终端命令",
-      "workspaceEffects": "input"
+      "workspaceEffects": "input",
+      "loadingMode": "resident"
     },
     {
       "id": "terminal_session",
@@ -232,7 +236,8 @@
       },
       "requiredPermissions": ["pal.process.spawn"],
       "title": "管理终端任务",
-      "workspaceEffects": "input"
+      "workspaceEffects": "input",
+      "loadingMode": "resident"
     },
     {
       "id": "terminal_open",
@@ -566,7 +571,13 @@
     "pal.context.command": 1,
     "pal.context.processPort": 1,
     "pal.command.settings": 1,
-    "pal.plugin.tools.workspaceEffects": 1
+    "pal.plugin.tools.workspaceEffects": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1,
+    "pal.tasks.start": 1
   },
   "declarations": {
     "provides": {
@@ -882,6 +893,276 @@
             "kind": "command",
             "id": "pal.terminal.presentation.act"
           }
+        },
+        {
+          "id": "pal.terminal.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.terminal.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.terminal.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.terminal.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.terminal.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.terminal.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.terminal.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.terminal.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.terminal.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "pal.terminal.support.cleanup-provider.deliver",
+          "title": "Remove deleted conversation data",
+          "description": "Remove deleted conversation data",
+          "locales": {
+            "zh": {
+              "title": "清理已删除会话的数据",
+              "description": "清理已删除会话的数据"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.cleanup-provider",
+            "operation": "deliver"
+          }
         }
       ],
       "commands": [
@@ -1145,7 +1426,7 @@
         {
           "id": "pal.terminal.approval",
           "target": {
-            "slot": "pal.app-tools.ui.tool.approval",
+            "slot": "pal.agent-tools.ui.tool.approval",
             "version": 1
           },
           "content": {
@@ -1161,7 +1442,7 @@
         {
           "id": "pal.terminal.result",
           "target": {
-            "slot": "pal.app-tools.ui.tool.result",
+            "slot": "pal.agent-tools.ui.tool.result",
             "version": 1
           },
           "content": {
@@ -1245,6 +1526,49 @@
           "terminal_list"
         ]
       }
+    },
+    {
+      "id": "pal.terminal.ssh-workspace",
+      "description": "Remote terminal workspace guidance",
+      "mode": "dynamic",
+      "when": {
+        "anyToolAvailable": ["terminal_execute", "terminal_open"]
+      }
     }
-  ]
+  ],
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceProcess": {
+      "contract": "pal.workspaces.remote-process",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "pal.terminal.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.terminal.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    },
+    "pal.terminal.agent-support.cleanups": {
+      "contract": "pal.agent-support.cleanup-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["pal.agent-support.read", "pal.agent-support.manage"],
+  "contributions": ["services"]
 }

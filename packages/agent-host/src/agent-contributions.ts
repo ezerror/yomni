@@ -11,13 +11,14 @@ import {
   type PluginRuntimeEntry,
   type PluginRuntimeExtension,
 } from "@anypal/plugin-host";
-import { ToolRegistry } from "./tool-registry";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import { SkillRegistry } from "./skill-registry";
 import { ContextRegistry } from "./context-registry";
 import { PromptSectionRegistry } from "./prompt-section-registry";
 import { PromptDocumentRegistry } from "./prompt-document-registry";
 import { RunChangesRegistry } from "./run-changes-registry";
 import { RunHookRegistry } from "./run-hook-registry";
+import { validateAgentContributions } from "./validate-agent-contributions";
 interface Entry extends PluginRuntimeEntry {
   validateSkillSource?: NonNullable<
     import("@anypal/contracts").PluginContributions["validateSkillSource"]
@@ -34,6 +35,15 @@ interface Entry extends PluginRuntimeEntry {
 }
 
 export class AgentContributions implements PluginRuntimeExtension {
+  declaredContributions(
+    manifest: import("@anypal/contracts").PluginManifest,
+  ): readonly string[] {
+    return [
+      ...(manifest.tools?.length ? ["tools"] : []),
+      ...(manifest.skills?.length ? ["skills"] : []),
+      ...(manifest.promptSections?.length ? ["promptSections"] : []),
+    ];
+  }
   readonly contributionKeys = [
     "runChanges",
     "tools",
@@ -75,7 +85,7 @@ export class AgentContributions implements PluginRuntimeExtension {
       owner: string,
       context: import("@anypal/contracts").RunChangesContext,
     ) => NonNullable<import("@anypal/contracts").RunChangesContext["command"]>,
-    runChangeScopeSignal?: (owner: string, projectId: string) => AbortSignal,
+    runChangeScopeSignal?: (owner: string, projectId?: string) => AbortSignal,
     private readonly operationSignal: (
       context: Partial<ToolContext>,
     ) => AbortSignal = () => AbortSignal.any([]),
@@ -108,7 +118,6 @@ export class AgentContributions implements PluginRuntimeExtension {
         const signal = AbortSignal.any([
           context.signal,
           entry.controller!.signal,
-          AbortSignal.timeout(1500),
         ]);
         return cancellable(
           entry.validateSkillSource(source.reference, {
@@ -133,8 +142,6 @@ export class AgentContributions implements PluginRuntimeExtension {
     const disposers: (() => void)[] = [];
     this.entries.set(manifest.id, entry);
     try {
-      if ((manifest.tools?.length ?? 0) > 100)
-        throw new Error("Too many plugin tools");
       for (const definition of manifest.tools ?? []) {
         if (
           !definition.requiredPermissions.every((permission) =>
@@ -258,7 +265,6 @@ export class AgentContributions implements PluginRuntimeExtension {
       shutdown,
       entry.controller!.signal,
       controller.signal,
-      AbortSignal.timeout(15_000),
     ]);
     try {
       signal.throwIfAborted();
@@ -282,15 +288,13 @@ export class AgentContributions implements PluginRuntimeExtension {
           throw new Error("Plugin session cleanup pending");
         if (!entry.runCompleted || !this.isAvailable(id, event.projectId))
           return;
-        if (entry.calls.size >= 32)
-          throw new Error("Plugin task limit reached");
         const cancellation = new AbortController();
         const call = { context: event, controller: cancellation };
         entry.calls.add(call);
         const signal = AbortSignal.any([
           entry.controller!.signal,
           cancellation.signal,
-          AbortSignal.timeout(90_000),
+
           ...(sourceSignal ? [sourceSignal] : []),
         ]);
         const taskId = `${id}:observation:${++this.taskSequence}`;
@@ -300,14 +304,15 @@ export class AgentContributions implements PluginRuntimeExtension {
             id: taskId,
             owner: id,
             sessionId: event.sessionId,
-            projectId: event.projectId,
+            ...(event.projectId === undefined
+              ? {}
+              : { projectId: event.projectId }),
             label: "Processing completed run",
             startedAt: Date.now(),
             stopping: false,
           },
         });
         this.changed({ owner: id, sessionId: event.sessionId });
-        let generated = false;
         try {
           signal.throwIfAborted();
           await cancellable(
@@ -322,9 +327,6 @@ export class AgentContributions implements PluginRuntimeExtension {
                   )
                 )
                   throw new Error("Model capability unavailable");
-                if (generated || instructions.length > 16000)
-                  throw new Error("Observation model budget exceeded");
-                generated = true;
                 return generate(instructions, signal, onUsage);
               },
             }),
@@ -397,7 +399,6 @@ export class AgentContributions implements PluginRuntimeExtension {
                   request.signal,
                   this.operationSignal(request),
                   controller.signal,
-                  AbortSignal.timeout(5000),
                 ]);
                 const result = await cancellable(
                   this.promptDocuments.preview({ ...request, signal }),
@@ -416,6 +417,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     source: PluginRuntimeEntry,
     contributions: PluginContributions | void,
   ): void {
+    validateAgentContributions(source.source.manifest, contributions);
     const entry = source as Entry;
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
@@ -582,8 +584,6 @@ export class AgentContributions implements PluginRuntimeExtension {
       )
         throw new Error("UI renderer must target plugin-owned tools");
     }
-    if ((contributions?.tools?.length ?? 0) > 100)
-      throw new Error("Too many plugin tools");
     for (const tool of contributions?.tools ?? [])
       if (
         !tool.definition.requiredPermissions.every((permission) =>
@@ -762,7 +762,6 @@ export class AgentContributions implements PluginRuntimeExtension {
     }
     if (contributions?.contextProviders?.length) {
       if (
-        contributions.contextProviders.length > 4 ||
         contributions.contextProviders.some(
           (item) => typeof item.provide !== "function",
         )

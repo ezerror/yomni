@@ -1,3 +1,6 @@
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
+import { readPluginManifest } from "../../../packages/plugin-host/src/testing";
+const manifest = readPluginManifest(new URL("..", import.meta.url));
 import { expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -40,7 +43,7 @@ it("runs four webpage reads on separate browser lanes and closes every lane", as
   const host = {
     pluginId: "pal.websearch",
     storagePath: "unused",
-    grantedPermissions: new Set(),
+    grantedPermissions: new Set(manifest.permissions),
     signal: new AbortController().signal,
     command: (context: any) => ({
       execute: (id: string, input: unknown) =>
@@ -52,13 +55,20 @@ it("runs four webpage reads on separate browser lanes and closes every lane", as
           }),
     }),
   };
-  contributions = await activate(host);
-  const fetch = contributions!.tools!.find(
-    (tool) => tool.definition.id === "web_fetch",
-  )!;
-  expect(fetch.definition.concurrency).toBe("independent-read");
+  const provider = await toolProviderFixture(activate, host, manifest);
+  contributions = provider.contributions;
+  expect(
+    (
+      await provider.catalog({
+        sessionId: "s",
+        runId: "r",
+        signal: host.signal,
+      })
+    ).definitions.find((tool) => tool.id === "web_fetch")!.concurrency,
+  ).toBe("independent-read");
   const work = Array.from({ length: 4 }, (_, index) =>
-    fetch.execute(
+    provider.invoke(
+      "web_fetch",
       { url: `https://example.com/${index}` },
       { sessionId: "s", runId: "r", signal: new AbortController().signal },
     ),

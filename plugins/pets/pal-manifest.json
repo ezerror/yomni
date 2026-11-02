@@ -1,6 +1,5 @@
 {
   "title": "Desktop Pets",
-
   "author": "PAL",
   "category": "personalization",
   "icon": "paw-print",
@@ -9,7 +8,7 @@
     "pal.storage.read",
     "pal.storage.write",
     "pal.network.fetch",
-    "pal.runs.observe"
+    "pal.runs.read"
   ],
   "extensions": ["pal.ui.settings"],
   "settings": {
@@ -272,13 +271,19 @@
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "id": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
               "offset": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 20971520
               },
-              "animated": { "type": "boolean" }
+              "animated": {
+                "type": "boolean"
+              }
             },
             "required": ["id"]
           }
@@ -396,6 +401,12 @@
           "id": "pal.frontend.settings",
           "reason": "使用已声明前端的宿主能力"
         }
+      ],
+      "access": [
+        {
+          "id": "pal.runs.read",
+          "reason": "Animate the pet from current run activity when the Runs provider is enabled"
+        }
       ]
     }
   },
@@ -408,5 +419,15 @@
     "pal.command.accountMenu.dynamic": 1,
     "pal.context.desktopWindows": 1,
     "pal.frontend.toast": 1
+  },
+  "optionalPermissions": ["pal.runs.read"],
+  "consumes": {
+    "runs": {
+      "contract": "pal.runs.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
   }
 }

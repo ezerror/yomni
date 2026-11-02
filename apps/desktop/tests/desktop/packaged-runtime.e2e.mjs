@@ -38,7 +38,7 @@ const {makePdf,makeDocx} = require(${JSON.stringify(fixtures)});
  assert.match(output,/PAL_PTY_OK/);
  for (const [format,bytes,mime] of [["pdf",makePdf("PAL_PDF_OK"),"application/pdf"],["docx",await makeDocx("PAL_DOCX_OK"),"application/vnd.openxmlformats-officedocument.wordprocessingml.document"]]) {
   const result = await new Promise((resolve,reject)=>{
-   const worker=new Worker(path.join(product,"resources/app/out/main/attachment-text.worker.cjs"),{workerData:{metadata:{id:format,name:"Evidence."+format,mimeType:mime,size:bytes.length},bytes}});
+   const worker=new Worker(path.join(product,"resources/plugins/content/dist/attachment-text.worker.cjs"),{workerData:{metadata:{id:format,name:"Evidence."+format,mimeType:mime,size:bytes.length},bytes}});
    const timer=setTimeout(()=>{worker.terminate();reject(new Error("Extraction timeout"));},20000);
    worker.once("error",reject);worker.once("message",message=>{clearTimeout(timer);worker.terminate();if(!message.ok)reject(new Error(message.error));else resolve(message.result);});
   });

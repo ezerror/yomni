@@ -1,5 +1,5 @@
 export interface UsageRecord {
-  projectId: string;
+  projectId?: string;
   sessionId: string;
   runId: string;
   createdAt: string;

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { SessionId } from "@anypal/contracts";
@@ -28,7 +28,10 @@ async function fixture() {
   const rows = new Map<string, Conversation>();
   let sequence = 1;
   const ports: AssistantServicePorts = {
-    projects: { get: async (id) => ({ id }) },
+    projects: { get: vi.fn(async (id) => ({ id })) },
+    resources: {
+      register: async (path) => ({ resourceId: `resource-${path}`, path }),
+    },
     conversations: {
       list: async () =>
         [...rows.values()].map(({ assistant: _legacy, ...native }) => native),
@@ -36,7 +39,7 @@ async function fixture() {
       create: async (projectId, workspaceBinding) => {
         const row = {
           id: `00000000-0000-4000-8000-${String(sequence++).padStart(12, "0")}` as SessionId,
-          projectId,
+          ...(projectId ? { projectId } : {}),
           title: "New chat",
           createdAt: "2026-10-29T00:00:00Z",
           updatedAt: "2026-10-29T00:00:00Z",
@@ -52,7 +55,11 @@ async function fixture() {
         return row;
       },
       bind: async (id, projectId, workspaceBinding) => {
-        const row = { ...rows.get(id)!, projectId, workspaceBinding };
+        const row = {
+          ...rows.get(id)!,
+          ...(projectId ? { projectId } : {}),
+          workspaceBinding,
+        };
         rows.set(id, row);
         return row;
       },
@@ -61,88 +68,6 @@ async function fixture() {
   };
   return { root, rows, ports };
 }
-it.each(["legacy", "mainSessionId"])(
-  "imports %s navigation before hiding chats and preserves legacy tasks and directories",
-  async (mode) => {
-    const { root, rows, ports } = await fixture();
-    const id = "legacy";
-    const sessionId = "00000000-0000-4000-8000-000000000099" as SessionId;
-    const assistant: AssistantSummary = {
-      id,
-      name: "Saved",
-      prompt: "Saved instructions",
-      executor: { source: "pal.app-assistants.source", id },
-      memoryEnabled: true,
-      workspacePath: join(root, "existing-workspace"),
-      mainSessionId: sessionId,
-      createdAt: "old",
-      updatedAt: "old",
-    };
-    const tasks = [
-      {
-        id: "old-task",
-        assistantId: id,
-        sessionId: "old-task-session",
-        status: "running",
-        extra: { untouched: true },
-      },
-    ];
-    await writeFile(
-      join(root, "assistants.json"),
-      JSON.stringify({ version: 1, assistants: [assistant], tasks }),
-    );
-    rows.set(sessionId, {
-      id: sessionId,
-      projectId: "independent",
-      title: "History",
-      createdAt: "old",
-      updatedAt: "old",
-      messages: [
-        {
-          id: "message",
-          role: "user",
-          content: "Preserve me",
-          createdAt: "old",
-        },
-      ],
-      ...(mode === "legacy"
-        ? { assistant: { id, kind: "chat" as const } }
-        : {}),
-    });
-    const update = ports.conversations.update;
-    ports.conversations.update = async (id, patch) => {
-      const committed = JSON.parse(
-        await readFile(join(root, "assistants.json"), "utf8"),
-      );
-      expect(committed.sessions[sessionId]).toEqual({
-        id: "legacy",
-        kind: "chat",
-      });
-      return update(id, patch);
-    };
-    const mem = memory();
-    const service = new AssistantService(
-      root,
-      ports,
-      mem as unknown as AssistantMemoryService,
-    );
-    await service.initialize();
-    expect(service.get(id).workspacePath.toLowerCase()).toBe(
-      assistant.workspacePath.toLowerCase(),
-    );
-    expect(rows.get(sessionId)).toMatchObject({
-      hidden: true,
-      messages: [{ content: "Preserve me" }],
-    });
-    expect(await service.conversations(id)).toMatchObject([
-      { id: sessionId, hidden: true },
-    ]);
-    expect(
-      JSON.parse(await readFile(join(root, "assistants.json"), "utf8")).tasks,
-    ).toEqual(tasks);
-    await service.dispose();
-  },
-);
 it("creates multiple ordinary hidden chats and durably owns their navigation without host assistant fields", async () => {
   const { root, rows, ports } = await fixture();
   const mem = memory();
@@ -156,6 +81,9 @@ it("creates multiple ordinary hidden chats and durably owns their navigation wit
   const first = await service.open(identity.id);
   const second = await service.open(identity.id, { fresh: true });
   expect(first.id).not.toBe(second.id);
+  expect(first).not.toHaveProperty("projectId");
+  expect(ports.projects.get).not.toHaveBeenCalled();
+  expect(first.workspaceBinding?.resourceId).not.toMatch(/^assistant:/);
   expect(rows.get(first.id)).toMatchObject({
     hidden: true,
     workspaceBinding: { path: identity.workspacePath },
@@ -207,8 +135,7 @@ it("awaits memory teardown and disposes it once", async () => {
   const stopped = vi.fn();
   const first = service.dispose().then(stopped);
   const second = service.dispose();
-  await Promise.resolve();
-  await Promise.resolve();
+  await vi.waitFor(() => expect(mem.dispose).toHaveBeenCalledOnce());
   expect(stopped).not.toHaveBeenCalled();
   release();
   await Promise.all([first, second]);

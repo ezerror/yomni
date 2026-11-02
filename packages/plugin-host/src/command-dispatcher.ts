@@ -47,11 +47,28 @@ export type CommandAuthority = Pick<
   CommandCall,
   "permissionBudget" | "readOnly" | "callers" | "originRequest" | "acceptResult"
 > & { readonly request?: PluginUiRequest };
+/** A new task owns result admission; it only inherits the initiating operation's restrictions. */
+export function backgroundCommandAuthority(
+  authority?: CommandAuthority,
+): CommandAuthority | undefined {
+  if (!authority) return undefined;
+  const { acceptResult: _accept, ...inherited } = authority;
+  return {
+    ...inherited,
+    ...(inherited.permissionBudget
+      ? { permissionBudget: [...inherited.permissionBudget] }
+      : {}),
+    ...(inherited.callers ? { callers: [...inherited.callers] } : {}),
+  };
+}
 /** One execution policy for surface roots and same/cross-plugin composition. */
 export class CommandDispatcher {
   private readonly invocations = new AsyncLocalStorage<ToolContext>();
   currentContext(): ToolContext | undefined {
     return this.invocations.getStore();
+  }
+  withoutInvocation<T>(operation: () => T): T {
+    return this.invocations.exit(operation);
   }
   /** Host task handoff replaces the short request signal, retaining its policy. */
   withBackgroundContext<T>(
@@ -60,7 +77,9 @@ export class CommandDispatcher {
     parent: ToolContext | null = this.currentContext() ?? null,
   ): T {
     const bound = Object.freeze({ ...(parent ?? {}), ...context });
-    const authority = parent ? this.policies.get(parent) : undefined;
+    const authority = backgroundCommandAuthority(
+      parent ? this.policies.get(parent) : undefined,
+    );
     if (authority) this.policies.set(bound, authority);
     return this.invocations.run(bound, operation);
   }
@@ -88,6 +107,10 @@ export class CommandDispatcher {
     ) => boolean = () => false,
     private readonly approvedDelegation: (call: CommandCall) => boolean = () =>
       false,
+    private readonly retainExecution: (
+      owner: string,
+      work: Promise<unknown>,
+    ) => void = () => {},
   ) {}
 
   admit(call: CommandCall, validateInput = true): CommandEntry {
@@ -138,7 +161,6 @@ export class CommandDispatcher {
       throw unavailable("command-unusable-in-context");
     if (entry.owner !== caller && entry.command.visibility !== "public")
       throw unavailable("command-not-public");
-    if (depth >= 16) throw new Error("Command nesting limit exceeded");
     const delegated = this.approvedDelegation(call);
     const permissions = entry.command.requiredPermissions ?? [];
     const has = (
@@ -274,6 +296,11 @@ export class CommandDispatcher {
         return Promise.reject(error);
       }
     })();
+    for (const owner of new Set([
+      ...(call.hostCaller ? [] : [caller]),
+      ...(entry.host ? [] : [entry.owner]),
+    ]))
+      this.retainExecution(owner, operation);
     try {
       const result = await (call.awaitSettlement
         ? operation

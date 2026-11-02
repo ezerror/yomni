@@ -14,7 +14,7 @@ export type HostResult<T> =
   | {
       readonly ok: false;
       readonly error: {
-        readonly code: HostErrorCode;
+        readonly code: string;
         readonly source: string;
         readonly message: string;
         readonly retryable: boolean;
@@ -23,7 +23,7 @@ export type HostResult<T> =
 
 export class RemoteHostError extends Error {
   constructor(
-    readonly code: HostErrorCode,
+    readonly code: string,
     readonly source: string,
     message: string,
     readonly retryable: boolean,

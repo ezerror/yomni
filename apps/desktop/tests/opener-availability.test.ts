@@ -1,9 +1,8 @@
-import { ExecutionResources } from "../src/main/services/execution-resources";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import type { PluginSource } from "@anypal/plugin-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 
@@ -44,15 +43,9 @@ async function setup() {
   const service = new PluginService(
     join(root, "prefs.json"),
     join(root, "storage"),
-    new ToolRegistry(),
     [builtin],
     {
-      workspaces: new ExecutionResources(() =>
-        ["project-a", "project-b"].map((id) => ({
-          id,
-          path: join(root, id),
-        })),
-      ),
+      configurationWorkspace: async (id) => (id ? join(root, id) : undefined),
     },
   );
   await service.initialize();

@@ -127,7 +127,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             return store.updateDraft(
               value.sessionId,
               value.runId,
-              value.draft as Parameters<RunStateStore["updateDraft"]>[2],
+              value.draft,
               scope.signal,
             );
           }),
@@ -181,7 +181,20 @@ export const activate: PluginModule["activate"] = async (host) => {
             return store.readQueue(
               value.sessionId,
               scope.caller,
-              value.options,
+              {
+                ...(value.options.claim !== undefined
+                  ? { claim: value.options.claim }
+                  : {}),
+                ...(value.options.limit !== undefined
+                  ? { limit: value.options.limit }
+                  : {}),
+                ...(value.options.mode !== undefined
+                  ? { mode: value.options.mode }
+                  : {}),
+                ...(value.options.closeIfEmpty !== undefined
+                  ? { closeIfEmpty: value.options.closeIfEmpty }
+                  : {}),
+              },
               scope.signal,
             );
           }),
@@ -203,7 +216,20 @@ export const activate: PluginModule["activate"] = async (host) => {
             return store.changeQueue(
               value.sessionId,
               value.messageId,
-              value.change,
+              {
+                ...(value.change.content !== undefined
+                  ? { content: value.change.content }
+                  : {}),
+                ...(value.change.remove !== undefined
+                  ? { remove: value.change.remove }
+                  : {}),
+                ...(value.change.move !== undefined
+                  ? { move: value.change.move }
+                  : {}),
+                ...(value.change.steer !== undefined
+                  ? { steer: value.change.steer }
+                  : {}),
+              },
               scope.signal,
             );
           }),

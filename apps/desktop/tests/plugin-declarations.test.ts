@@ -6,8 +6,10 @@ import type {
   PluginUiContribution,
 } from "@anypal/contracts";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime } from "@anypal/agent-host";
 import { validateContributionDeclarations } from "../../../packages/plugin-host/src/contribution-declarations";
+import { validateAgentContributions } from "../../../packages/agent-host/src/validate-agent-contributions";
 
 const manifest: PluginManifest = {
   declarations: {},
@@ -75,7 +77,9 @@ it.each(keys)(
     try {
       await runtime.reconcile(new Set([manifest.id]));
       expect(runtime.list()[0]).toMatchObject({ state: "error" });
-      expect(runtime.list()[0]?.error).toContain("Undeclared");
+      expect(runtime.list()[0]?.error).toContain(
+        key === "composer" ? "Unsupported contribution" : "Undeclared",
+      );
       expect(activate).not.toHaveBeenCalled();
       expect(runtime.available(manifest.id)).toBe(false);
     } finally {
@@ -437,22 +441,30 @@ it("requires dedicated catalogs rather than accepting similarly named UI declara
     skills: [{ ...skill, read: async () => "Instructions" }],
     settings,
   };
-  for (const key of ["tools", "skills", "settings"] as const)
+  for (const key of ["tools", "skills"] as const)
     expect(() =>
-      validateContributionDeclarations(
+      validateAgentContributions(
         { ...manifest, extensions: ["pal.ui.settings"] },
         { [key]: contributions[key] },
       ),
     ).toThrow(`Undeclared contribution: ${key}`);
+  const declared = {
+    ...manifest,
+    tools: [tool],
+    skills: [skill],
+    settings: { title: "Settings", frontend: "settings" },
+  };
+  expect(() =>
+    validateAgentContributions(declared, contributions),
+  ).not.toThrow();
+  expect(() =>
+    validateContributionDeclarations(manifest, { settings }),
+  ).toThrow("Undeclared contribution: settings");
   expect(() =>
     validateContributionDeclarations(
-      {
-        ...manifest,
-        tools: [tool],
-        skills: [skill],
-        settings: { title: "Settings", frontend: "settings" },
-      },
+      declared,
       contributions,
+      new Set(["tools", "skills"]),
     ),
   ).not.toThrow();
 });

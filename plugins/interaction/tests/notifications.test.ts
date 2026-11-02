@@ -1,112 +1,149 @@
-import { expect, test, vi } from "vitest";
-import type { PluginContext } from "@anypal/plugin-sdk";
+import { afterEach, expect, test } from "vitest";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative, isAbsolute } from "node:path";
+import { PluginRuntime } from "@anypal/plugin-host";
+import {
+  NOTIFICATIONS_PENDING,
+  NOTIFICATIONS_QUERY,
+} from "@anypal/contracts/notifications-entry";
+import { NotificationsClient } from "@anypal/plugin-sdk/notifications";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { Questions } from "../src/questions";
-
-function fixture() {
-  const publish = vi.fn(async () => ({ id: "notice" }));
-  const update = vi.fn(async () => {});
-  const controller = new AbortController();
-  const handlers = new Map<
-    string,
-    (values: { selected: string[]; text: string }) => void | Promise<void>
-  >();
-  const onAction = vi.fn(
-    (
-      id: string,
-      handler: (values: {
-        selected: string[];
-        text: string;
-      }) => void | Promise<void>,
-    ) => {
-      handlers.set(id, handler);
-      return () => {
-        handlers.delete(id);
-      };
-    },
+const cleanup: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of cleanup.splice(0).reverse()) await close();
+});
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), "pal-question-notification-"));
+  const enabled = new Set(["pal.notifications", "example.questions"]);
+  const runtime = new PluginRuntime(
+    [],
+    (id) => enabled.has(id),
+    async (id) => join(root, id),
   );
-  const host = {
-    signal: controller.signal,
-    public: () => ({ notification: { publish, update } }),
-  } as unknown as PluginContext;
+  cleanup.push(async () => {
+    await runtime.close();
+    const path = relative(tmpdir(), root);
+    if (!path || path.startsWith("..") || isAbsolute(path))
+      throw Error("Unexpected fixture directory");
+    await rm(root, { recursive: true, force: true });
+  });
+  runtime.add(await builtSource("notifications"));
+  let questions!: Questions;
+  runtime.add({
+    manifest: {
+      id: "example.questions",
+      name: "Questions",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.notifications.show", "pal.notifications.read"],
+      declarations: {},
+      consumes: {
+        notificationPending: { ...NOTIFICATIONS_PENDING, autoBind: true },
+        query: { ...NOTIFICATIONS_QUERY, autoBind: true },
+      },
+    },
+    load: async () => ({
+      activate: async (host) => {
+        questions = new Questions(host);
+        return {};
+      },
+    }),
+  });
+  await runtime.reconcile(enabled);
+  expect(
+    runtime
+      .list()
+      .filter((row) => row.state !== "active")
+      .map((row) => row.error),
+  ).toEqual([]);
+  const client = new NotificationsClient({
+    query: runtime.serviceHandle("example.questions", "query")!,
+  });
+  const controller = new AbortController();
   const context = {
     projectId: "project",
-    sessionId: "session",
+    sessionId: "00000000-0000-4000-8000-000000000001",
     runId: "run",
     toolCallId: "call",
-    signal: new AbortController().signal,
+    signal: controller.signal,
   };
-  return {
-    questions: new Questions(host),
-    publish,
-    update,
-    controller,
-    context,
-    handlers,
-  };
+  return { questions, client, controller, context, enabled, runtime };
 }
-test("a real answer ends its pending notice without going through notification approval", async () => {
-  const { questions, publish, update, context } = fixture();
-  const answer = questions.ask(
+test("a real answer settles its ordinary pending notification without a notification approval", async () => {
+  const f = await fixture();
+  const answer = f.questions.ask(
     { questions: [{ title: "Choose", options: ["One"] }] },
-    context,
+    f.context,
   );
-  await Promise.resolve();
-  questions.respond(
+  await expect
+    .poll(async () => (await f.client.snapshot()).items[0]?.pending)
+    .toBe(true);
+  f.questions.respond(
     "call",
     JSON.stringify({
       answers: {
         "q-0": { questionId: "q-0", selectedIds: ["o-0"], otherText: "" },
       },
     }),
-    context,
+    f.context,
   );
   await expect(answer).resolves.toMatchObject({
     answered: true,
     answers: ["One"],
   });
-  expect(publish).toHaveBeenCalledWith(
-    expect.objectContaining({
-      pending: true,
-      target: { type: "conversation", sessionId: "session" },
-    }),
-  );
-  expect(update).toHaveBeenCalledWith("notice", { pending: false });
+  await expect
+    .poll(async () => (await f.client.snapshot()).items[0]?.pending)
+    .toBe(false);
+  expect((await f.client.snapshot()).items[0]).toMatchObject({
+    source: "example.questions",
+    projectId: "project",
+    target: { type: "conversation", sessionId: f.context.sessionId },
+  });
 });
-test("notifications only link to the conversation; answers and cancellation use the chat UI", async () => {
-  const { questions, context, handlers, publish } = fixture();
-  const result = questions.ask(
+test("notification only navigates; explicit chat cancellation settles the question", async () => {
+  const f = await fixture();
+  const answer = f.questions.ask(
     {
       questions: [
         { title: "Choose", options: ["One", "Two"], multiSelect: true },
       ],
     },
-    context,
+    f.context,
   );
-  expect(publish.mock.calls[0]?.[0]).not.toHaveProperty("interaction");
-  expect(handlers.size).toBe(0);
-  questions.respond("call", undefined, context, true);
-  await expect(result).resolves.toMatchObject({
-    answered: false,
-    cancelled: true,
-  });
-});
-test("cancellation during asynchronous publication still settles the eventual notice", async () => {
-  const { questions, publish, update, controller, context } = fixture();
-  let finishPublish!: (item: { id: string }) => void;
-  publish.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        finishPublish = resolve;
-      }),
+  await expect
+    .poll(async () => (await f.client.snapshot()).items.length)
+    .toBe(1);
+  expect((await f.client.snapshot()).items[0]).not.toHaveProperty(
+    "interaction",
   );
-  const answer = questions.ask({ questions: [{ title: "Choose" }] }, context);
-  controller.abort();
+  f.questions.respond("call", undefined, f.context, true);
   await expect(answer).resolves.toMatchObject({
     cancelled: true,
     answered: false,
   });
-  finishPublish({ id: "notice" });
-  await Promise.resolve();
-  await Promise.resolve();
-  expect(update).toHaveBeenCalledWith("notice", { pending: false });
+  await expect
+    .poll(async () => (await f.client.snapshot()).items[0]?.pending)
+    .toBe(false);
+});
+test("run cancellation releases pending notification while the question source remains enabled", async () => {
+  const f = await fixture();
+  const answer = f.questions.ask(
+    { questions: [{ title: "Choose" }] },
+    f.context,
+  );
+  await expect
+    .poll(async () => (await f.client.snapshot()).items[0]?.pending)
+    .toBe(true);
+  f.controller.abort();
+  await expect(answer).resolves.toMatchObject({
+    cancelled: true,
+    answered: false,
+  });
+  await expect
+    .poll(async () => (await f.client.snapshot()).items[0]?.pending)
+    .toBe(false);
+  expect(f.runtime.available("example.questions")).toBe(true);
 });

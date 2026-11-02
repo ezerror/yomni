@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import type { RemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { panel } from "./command-panel-fixture";
 
 it("keeps simultaneous command results separate without rereading an open resource", async () => {
   const calls: { operation: string; path: unknown }[] = [];
-  const stop = installRemoteWorkspaceTransport({
+  const transport: RemoteWorkspaceTransport = {
     async file(operation, args) {
       calls.push({ operation, path: args[0] });
       if (operation === "realpath") return args[0];
@@ -30,37 +30,33 @@ it("keeps simultaneous command results separate without rereading an open resour
     async pty() {
       throw Error("unused");
     },
+  };
+  const p = await panel("ssh://test/project", transport);
+  const request = {
+    ...p.request,
+    resource: JSON.stringify({ path: "a.txt" }),
+  };
+  expect((await p.render(request)).data).toMatchObject({
+    resourceFile: { content: "text" },
   });
-  try {
-    const p = await panel("ssh://test/project");
-    const request = {
-      ...p.request,
-      resource: JSON.stringify({ path: "a.txt" }),
-    };
-    expect((await p.render(request)).data).toMatchObject({
-      resourceFile: { content: "text" },
-    });
-    calls.length = 0;
-    const [first, second] = await Promise.all([
-      p.run("list", { path: "one" }, request),
-      p.run("list", { path: "two" }, { ...request }, { ...p.context }),
-    ]);
-    expect(first.result.path).toBe("one");
-    expect(second.result.path).toBe("two");
-    expect(calls.some((c) => c.operation === "readVersion")).toBe(false);
-    expect(
-      calls
-        .filter((c) => c.operation === "readdir")
-        .map((c) => c.path)
-        .sort(),
-    ).toEqual(["ssh://test/project/one", "ssh://test/project/two"]);
-  } finally {
-    stop();
-  }
+  calls.length = 0;
+  const [first, second] = await Promise.all([
+    p.run("list", { path: "one" }, request),
+    p.run("list", { path: "two" }, { ...request }, { ...p.context }),
+  ]);
+  expect(first.result.path).toBe("one");
+  expect(second.result.path).toBe("two");
+  expect(calls.some((c) => c.operation === "readVersion")).toBe(false);
+  expect(
+    calls
+      .filter((c) => c.operation === "readdir")
+      .map((c) => c.path)
+      .sort(),
+  ).toEqual(["ssh://test/project/one", "ssh://test/project/two"]);
 });
 it("expands and refreshes only the requested remote directory without per-entry stats", async () => {
   const calls: { operation: string; path: unknown }[] = [];
-  const stop = installRemoteWorkspaceTransport({
+  const transport: RemoteWorkspaceTransport = {
     async file(operation, args) {
       calls.push({ operation, path: args[0] });
       if (operation === "realpath") return args[0];
@@ -88,35 +84,31 @@ it("expands and refreshes only the requested remote directory without per-entry 
     async pty() {
       throw Error("unused");
     },
+  };
+  const p = await panel("ssh://test/project", transport);
+  expect((await p.render()).data).toMatchObject({
+    rootEntries: [{ name: "visible.txt" }],
   });
-  try {
-    const p = await panel("ssh://test/project");
-    expect((await p.render()).data).toMatchObject({
-      rootEntries: [{ name: "visible.txt" }],
-    });
-    calls.length = 0;
-    expect((await p.run("list", { path: "folder" })).result).toMatchObject({
-      path: "folder",
-      entries: [{ name: "visible.txt" }],
-    });
-    expect(calls.filter((c) => c.operation === "readdir")).toEqual([
-      { operation: "readdir", path: "ssh://test/project/folder" },
-    ]);
-    expect(
-      calls.some(
-        (c) =>
-          (c.operation === "stat" || c.operation === "statIdentity") &&
-          /visible\.txt$/.test(String(c.path)),
-      ),
-    ).toBe(false);
-    calls.length = 0;
-    expect((await p.run("list", { path: "" })).result.entries).toEqual([
-      expect.objectContaining({ name: "visible.txt" }),
-    ]);
-    expect(calls.filter((c) => c.operation === "readdir")).toEqual([
-      { operation: "readdir", path: "ssh://test/project" },
-    ]);
-  } finally {
-    stop();
-  }
+  calls.length = 0;
+  expect((await p.run("list", { path: "folder" })).result).toMatchObject({
+    path: "folder",
+    entries: [{ name: "visible.txt" }],
+  });
+  expect(calls.filter((c) => c.operation === "readdir")).toEqual([
+    { operation: "readdir", path: "ssh://test/project/folder" },
+  ]);
+  expect(
+    calls.some(
+      (c) =>
+        (c.operation === "stat" || c.operation === "statIdentity") &&
+        /visible\.txt$/.test(String(c.path)),
+    ),
+  ).toBe(false);
+  calls.length = 0;
+  expect((await p.run("list", { path: "" })).result.entries).toEqual([
+    expect.objectContaining({ name: "visible.txt" }),
+  ]);
+  expect(calls.filter((c) => c.operation === "readdir")).toEqual([
+    { operation: "readdir", path: "ssh://test/project" },
+  ]);
 });

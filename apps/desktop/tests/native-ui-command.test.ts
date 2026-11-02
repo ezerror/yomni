@@ -1,3 +1,4 @@
+import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 import { expect, it, vi } from "vitest";
 vi.mock("electron", () => ({
   ipcMain: { handle: vi.fn() },
@@ -10,7 +11,8 @@ import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 it("binds native preparation commands to the host frame, project and declared UI", async () => {
   const command = vi.fn(async () => ({ started: true }));
   const render = vi.fn();
-  const account = new AbortController();
+  const workspaces = await nativeWorkspaceFixture();
+  const { conversation, path } = await workspaces.withWorkspace("p");
   registerPluginUiIpc(
     {
       uiList: () => [
@@ -27,26 +29,25 @@ it("binds native preparation commands to the host frame, project and declared UI
       uiCommand: command,
       uiRequest: render,
       onUiChanged() {},
-      publicCapabilities: {
-        accountSignal: account.signal,
-        windowSignal: () => account.signal,
-      },
     } as never,
-    { get: () => ({ id: "p", path: "workspace" }) } as never,
     {} as never,
-    {} as never,
-    {} as never,
+    undefined,
+    undefined,
+    workspaces.contexts,
+    () => new AbortController().signal,
   );
   const handler = vi
     .mocked(ipcMain.handle)
-    .mock.calls.findLast(([name]) => name === "pal.ui.command.execute")![1];
+    .mock.calls.slice()
+    .reverse()
+    .find(([name]) => name === "pal.ui.command.execute")![1];
   const sender = { mainFrame: {} };
   const event = { sender, senderFrame: sender.mainFrame } as never;
   const input = {
     request: {
       id: "example.microphone",
       projectId: "p",
-      sessionId: "",
+      sessionId: conversation.id,
       locale: "en",
     },
     id: "example.prepare",
@@ -57,8 +58,8 @@ it("binds native preparation commands to the host frame, project and declared UI
     input.request,
     expect.objectContaining({
       projectId: "p",
-      workspacePath: "workspace",
-      sessionId: "",
+      workspacePath: path,
+      sessionId: conversation.id,
     }),
     input.id,
     {},

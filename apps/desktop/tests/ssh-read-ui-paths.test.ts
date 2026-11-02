@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { registerHostCommandStubs } from "./host-command-stubs";
 import { expect, it, vi } from "vitest";
 vi.mock("electron", () => ({
@@ -5,10 +6,11 @@ vi.mock("electron", () => ({
   BrowserWindow: { getAllWindows: () => [] },
 }));
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
-import { ToolRegistry, AgentPluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
-import { installRemoteWorkspaceTransport } from "../../../packages/plugin-sdk/src/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { builtPlugin } from "./built-plugin";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
 
@@ -67,6 +69,7 @@ it("built file browser passes IPC, service and registry without project probes o
     const notify = vi.fn();
     const service = {
       runtime,
+      operations: new AsyncLocalStorage(),
       toolRegistry,
       notify,
     };
@@ -81,23 +84,6 @@ it("built file browser passes IPC, service and registry without project probes o
             context,
           ),
       } as never,
-      {
-        get: () => ({ id: "p" }),
-        workspacePath: () => "ssh://test/project",
-        ensureWorkspace: () => {
-          throw new Error(
-            "UI must not probe the remote project before every action",
-          );
-        },
-      } as never,
-      {
-        get: async () => ({
-          id: "11111111-1111-4111-8111-111111111111",
-          projectId: "p",
-          messages: [],
-        }),
-      } as never,
-      {} as never,
       {} as never,
     );
     const request = {

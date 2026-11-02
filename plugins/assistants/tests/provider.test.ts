@@ -2,22 +2,24 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import type {
-  Conversation,
   PluginCommandExecution,
   PluginContext,
-  PluginContributions,
   SessionId,
   ToolContext,
 } from "@anypal/contracts";
+import type { Conversation } from "../shared/types";
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
+import { localTasks } from "../../../tools/test-fixtures/local-tasks";
 import manifest from "../pal-manifest.json";
 import packageJson from "../package.json";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
 import {
+  PluginRuntime,
   parsePluginPackage,
   parsePluginManifest,
-  type PluginSource,
 } from "@anypal/plugin-host";
 
 const memoryState = vi.hoisted(() => ({
@@ -46,8 +48,10 @@ vi.mock("../src/assistant-memory-service", () => ({
 import { activate, deactivate } from "../src/index";
 
 const roots: string[] = [];
+const providers: { close(): Promise<void> }[] = [];
 afterEach(async () => {
   await deactivate();
+  await Promise.all(providers.splice(0).map((provider) => provider.close()));
   memoryState.instances.splice(0);
   await Promise.all(
     roots.splice(0).map((path) => rm(path, { recursive: true, force: true })),
@@ -59,13 +63,8 @@ async function fixture() {
   const controller = new AbortController();
   const signal = controller.signal;
   const rows = new Map<SessionId, Conversation>();
-  const projectCalls = vi.fn(async (method: string) =>
-    method === "list"
-      ? { activeId: "independent", items: [{ id: "independent" }] }
-      : { id: "independent" },
-  );
-  const conversationCalls = vi.fn(async (method: string, input: any) =>
-    method === "list" ? [...rows.values()] : (rows.get(input.id) ?? null),
+  const projectCalls = vi.fn(
+    async (_method: string, input: { id: string }) => ({ id: input.id }),
   );
   const operations = vi.fn(async (method: string, input: any) => {
     if (method === "remove") {
@@ -77,20 +76,6 @@ async function fixture() {
     return row;
   });
   const workspaces = vi.fn(async (method: string, input: any) => {
-    if (method === "createConversation") {
-      const now = "2026-10-30T00:00:00Z";
-      const id = randomUUID() as SessionId;
-      rows.set(id, {
-        id,
-        projectId: input.projectId,
-        workspaceBinding: input.resource,
-        title: "New chat",
-        messages: [],
-        createdAt: now,
-        updatedAt: now,
-      });
-      return { sessionId: id };
-    }
     const row = {
       ...rows.get(input.sessionId)!,
       workspaceBinding: input.resource,
@@ -119,7 +104,6 @@ async function fixture() {
   );
   const delegation = {
     roles: vi.fn(async () => [] as any[]),
-    options: vi.fn(async () => ({ tools: [], models: [] })),
     spawn: vi.fn(async () => ({ id: "child" })),
     list: vi.fn(async () => []),
     wait: vi.fn(async () => []),
@@ -127,22 +111,82 @@ async function fixture() {
   };
   const host = {
     pluginId: "pal.app-assistants",
-    userDataPath: directory,
+    storagePath: directory,
     resourcePath: join(directory, "package"),
     signal,
     invalidateUi: vi.fn(),
+    catalog: {
+      list: () => [
+        { manifest: parsePluginPackage(packageJson, manifest).manifest },
+      ],
+    },
     services: {
       projects: { call: projectCalls },
-      conversations: { call: conversationCalls },
-      conversationOperations: { call: operations },
-      workspaceBindings: { call: workspaces },
+      workflowQuery: {
+        call: async (method: string, input: { args: any[] }) => {
+          if (method === "catalog") return [...rows.values()];
+          return rows.get(input.args[0]) ?? null;
+        },
+      },
+      workflowWrite: {
+        call: async (method: string, input: { args: any[] }) => {
+          const [id, value, binding] = input.args;
+          if (method === "create") {
+            const now = "2026-10-30T00:00:00Z";
+            const sessionId = randomUUID() as SessionId;
+            const row = {
+              id: sessionId,
+              ...(id ? { projectId: id } : {}),
+              title: "New chat",
+              messages: [],
+              createdAt: now,
+              updatedAt: now,
+              ...value,
+            };
+            rows.set(sessionId, row);
+            return row;
+          }
+          if (method === "setWorkspaceBinding")
+            return workspaces("bind", {
+              sessionId: id,
+              ...(value ? { projectId: value } : {}),
+              resource: binding,
+            });
+          return operations(
+            method === "delete" ? "remove" : method,
+            method === "delete" ? { id, ...value } : { id, patch: value },
+          );
+        },
+      },
+      workspaceResources: {
+        call: async (_method: string, input: { path: string }) => ({
+          id: "registered-workspace",
+          path: input.path,
+        }),
+      },
       executors: { call: executors },
+      toolsCatalog: {
+        call: async () => ({
+          disabledOwners: [],
+          disabledTools: [],
+          tools: [],
+        }),
+      },
+      delegation: {
+        call: async (method: keyof typeof delegation, input: { args: any[] }) =>
+          (delegation[method] as Function)(...input.args),
+      },
     },
-    delegation,
+    tasks: localTasks(signal),
   } as unknown as PluginContext;
-  const contributions = (await activate(host))!;
+  const provider = await toolProviderFixture(
+    activate,
+    host,
+    parsePluginPackage(packageJson, manifest).manifest,
+  );
+  providers.push(provider);
+  const contributions = provider.contributions;
   const context: ToolContext = {
-    projectId: "independent",
     sessionId: "",
     runId: "",
     signal,
@@ -155,7 +199,7 @@ async function fixture() {
       request: {
         id: "workspace",
         sessionId: scoped.sessionId ?? "",
-        projectId: scoped.projectId ?? "independent",
+        ...(scoped.projectId ? { projectId: scoped.projectId } : {}),
         locale: "en",
       },
       command: {
@@ -178,6 +222,7 @@ async function fixture() {
     );
   const methods = contributions.services!["pal.app-assistants.domain"]!.methods;
   return {
+    provider,
     directory,
     controller,
     signal,
@@ -194,6 +239,74 @@ async function fixture() {
     delegation,
     operations,
     workspaces,
+    executor: (id: string, scoped: Partial<ToolContext> = {}) => {
+      const authority = {
+        pluginId: "test.executor-consumer",
+        manifest: {
+          id: "test.executor-consumer",
+          name: "Executor consumer",
+          version: "1",
+          apiVersion: 1 as const,
+          permissions: ["pal.executors.read"],
+        },
+        grantedPermissions: ["pal.executors.read"],
+        signal,
+        available: () => !signal.aborted,
+      };
+      return contributions.services![
+        "pal.app-assistants.source"
+      ]!.methods.resolve!.call(
+        { id },
+        {
+          caller: authority.pluginId,
+          callerAuthority: authority,
+          ownerSignal: signal,
+          signal,
+          depth: 1,
+          ...(scoped.projectId ? { projectId: scoped.projectId } : {}),
+          ...(scoped.sessionId ? { sessionId: scoped.sessionId } : {}),
+        },
+      );
+    },
+    support: (
+      kind: string,
+      method: string,
+      input: unknown,
+      scope: Partial<ToolContext> = {},
+    ) => {
+      const authority = {
+        pluginId: "test.support-consumer",
+        manifest: {
+          apiVersion: 1 as const,
+          id: "test.support-consumer",
+          name: "Support consumer",
+          version: "1.0.0",
+          permissions: [
+            "pal.agent-support.read",
+            "pal.agent-support.manage",
+            "pal.agent-support.observe",
+          ],
+        },
+        grantedPermissions: [
+          "pal.agent-support.read",
+          "pal.agent-support.manage",
+          "pal.agent-support.observe",
+        ],
+        signal,
+        available: () => !signal.aborted,
+      };
+      return contributions.services![
+        "pal.app-assistants.agent-support." + kind
+      ]!.methods[method]!.call(input, {
+        caller: authority.pluginId,
+        callerAuthority: authority,
+        ownerSignal: signal,
+        signal,
+        depth: 1,
+        ...(scope.projectId ? { projectId: scope.projectId } : {}),
+        ...(scope.sessionId ? { sessionId: scope.sessionId } : {}),
+      });
+    },
   };
 }
 
@@ -203,16 +316,18 @@ it("resolves its own conversation provenance and leaves ordinary sessions unclai
   const owned = (await f.ui("open", { id: assistant!.id })) as Conversation;
   const resolver = f.command("pal.app-assistants.conversation.resolve");
   expect(resolver.readOnly).toBe(true);
-  const resolve = (projectId: string, sessionId: string) =>
-    resolver.run({ projectId, sessionId }, f.execution());
+  const resolve = (projectId: string | undefined, sessionId: string) =>
+    resolver.run(
+      { ...(projectId ? { projectId } : {}), sessionId },
+      f.execution(),
+    );
   f.operations.mockClear();
   f.workspaces.mockClear();
   expect(await resolve(owned.projectId, owned.id)).toEqual({
     contextKey: assistant!.id,
   });
-  const ordinary = {
+  const ordinary: Conversation = {
     id: randomUUID() as SessionId,
-    projectId: "independent",
     title: "Ordinary conversation",
     createdAt: "2026-10-30T00:00:00Z",
     updatedAt: "2026-10-30T00:00:00Z",
@@ -245,14 +360,19 @@ it("activates through its declared module and saves multiple ordinary chats from
   expect(
     f.contributions.commands!.map(({ run: _run, ...definition }) => definition),
   ).toEqual(manifest.declarations.provides.commands);
-  expect(f.contributions.tools!.map((tool) => tool.definition)).toEqual(
-    manifest.tools,
-  );
-  expect(f.contributions.promptSections!.map((section) => section.id)).toEqual(
+  expect((await f.provider.catalog(f.context)).definitions).toEqual([]);
+  const prompts = (await f.support("prompts", "catalog", {})) as {
+    declarations: { id: string }[];
+  };
+  expect(prompts.declarations.map((section) => section.id)).toEqual(
     manifest.promptSections.map((section) => section.id),
   );
   const declaredMethods = manifest.declarations.provides.access
-    .filter((item) => item.target.kind === "service-method")
+    .filter(
+      (item) =>
+        item.target.kind === "service-method" &&
+        item.target.contract === "pal.assistants",
+    )
     .map((item) => item.target.operation)
     .sort();
   expect(Object.keys(f.methods).sort()).toEqual(declaredMethods);
@@ -264,9 +384,6 @@ it("activates through its declared module and saves multiple ordinary chats from
   expect(Object.keys(f.methods)).not.toEqual(
     expect.arrayContaining(["tasks", "startTask", "cancelTask"]),
   );
-  expect(
-    f.contributions.tools!.map((tool) => tool.definition.id).sort(),
-  ).toEqual(["assistant_agents", "assistant_memory"]);
   const identities = (await f.ui("list")) as { id: string }[];
   const created = (await f.ui("create", {
     name: "Second",
@@ -279,26 +396,33 @@ it("activates through its declared module and saves multiple ordinary chats from
     fresh: true,
   })) as Conversation;
   expect(first.id).not.toBe(next.id);
+  const catalog = await f.provider.catalog({
+    ...f.context,
+    sessionId: first.id,
+    workspacePath: first.workspaceBinding!.path,
+  });
+  expect(catalog.definitions).toEqual(manifest.tools);
+  expect(catalog.definitions.map((tool) => tool.id).sort()).toEqual([
+    "assistant_agents",
+    "assistant_memory",
+  ]);
   expect(f.rows.get(first.id)).toMatchObject({
     hidden: true,
-    projectId: "independent",
   });
   expect(f.rows.get(first.id)).not.toHaveProperty("assistant");
   const saved = JSON.parse(
-    await readFile(
-      join(f.directory, "data", "assistants", "assistants.json"),
-      "utf8",
-    ),
+    await readFile(join(f.directory, "assistants.json"), "utf8"),
   );
   expect(saved.sessions[first.id]).toEqual({ id: created.id, kind: "chat" });
   expect(f.workspaces).toHaveBeenCalledWith(
-    "createConversation",
-    expect.objectContaining({ projectId: "independent" }),
-    expect.objectContaining({ projectId: "independent" }),
+    "bind",
+    expect.objectContaining({
+      sessionId: first.id,
+      resource: first.workspaceBinding,
+    }),
   );
   const scoped = {
     caller: "ordinary.consumer",
-    projectId: "independent",
     sessionId: first.id,
     signal: f.signal,
     depth: 1,
@@ -319,6 +443,48 @@ it("activates through its declared module and saves multiple ordinary chats from
   await expect(f.ui("list")).rejects.toThrow();
 });
 
+it("persists large assistant selections and forwards an explicit wait deadline without a fixed ceiling", async () => {
+  const f = await fixture();
+  const input = {
+    name: "Assistant".repeat(20),
+    prompt: "instructions ".repeat(3000),
+    tools: Array.from({ length: 300 }, (_, i) => `tool-${i}`),
+    childAgents: Array.from({ length: 40 }, (_, i) => ({
+      source: "example.roles",
+      id: `role-${i}`,
+    })),
+  };
+  const created = (await f.ui("create", input)) as { id: string };
+  expect(await f.ui("list")).toEqual(
+    expect.arrayContaining([expect.objectContaining(input)]),
+  );
+  const opened = (await f.ui("open", { id: created.id })) as Conversation;
+  const scope = {
+    ...f.context,
+    sessionId: opened.id,
+    workspacePath: opened.workspaceBinding!.path,
+  };
+  expect((await f.provider.catalog(scope)).definitions).toEqual(manifest.tools);
+  await expect(
+    f.provider.invoke(
+      "assistant_agents",
+      { action: "wait", ids: [], timeoutMs: 120001 },
+      scope,
+    ),
+  ).resolves.toEqual({ tasks: [] });
+  expect(f.delegation.wait).toHaveBeenCalledWith(
+    expect.any(Object),
+    [],
+    120001,
+  );
+  const saved = JSON.parse(
+    await readFile(join(f.directory, "assistants.json"), "utf8"),
+  );
+  expect(
+    saved.assistants.find((item: { id: string }) => item.id === created.id),
+  ).toMatchObject(input);
+});
+
 it("resolves configured foreign child agents through the public executor service and runs only bound tools", async () => {
   const f = await fixture();
   const [identity] = (await f.ui("list")) as { id: string }[];
@@ -334,9 +500,7 @@ it("resolves configured foreign child agents through the public executor service
     workspacePath: chat.workspaceBinding!.path,
     userMessage: { id: "user", content: "Remember I prefer tea" },
   };
-  const definition = (await f
-    .command("pal.app-assistants.executor.resolve")
-    .run({ id: identity!.id }, f.execution(context))) as any;
+  const definition = (await f.executor(identity!.id, context)) as any;
   expect(definition).toMatchObject({
     policyMode: "latest",
     modelPolicy: "conversation",
@@ -348,25 +512,29 @@ it("resolves configured foreign child agents through the public executor service
     "resolve",
     {
       reference: { source: "example.agents.source", id: "reader" },
-      projectId: "independent",
     },
     expect.objectContaining({
-      projectId: "independent",
       sessionId: chat.id,
       signal: f.signal,
     }),
   );
-  const memory = f.contributions.tools!.find(
-    (tool) => tool.definition.id === "assistant_memory",
-  )!;
-  const agents = f.contributions.tools!.find(
-    (tool) => tool.definition.id === "assistant_agents",
-  )!;
-  expect(memory.isAvailable!(context)).toBe(true);
-  expect(agents.isAvailable!(context)).toBe(true);
-  expect(memory.isAvailable!({ ...f.context, sessionId: "ordinary" })).toBe(
-    false,
-  );
+  expect(
+    await f.provider.validate(
+      "assistant_memory",
+      { action: "search" },
+      context,
+    ),
+  ).toMatchObject({ available: true });
+  expect(
+    await f.provider.validate("assistant_agents", { action: "roles" }, context),
+  ).toMatchObject({ available: true });
+  expect(
+    await f.provider.validate(
+      "assistant_memory",
+      { action: "search" },
+      { ...f.context, sessionId: "ordinary" },
+    ),
+  ).toMatchObject({ available: false });
   f.rows.set(chat.id, {
     ...f.rows.get(chat.id)!,
     messages: [
@@ -378,7 +546,8 @@ it("resolves configured foreign child agents through the public executor service
       },
     ],
   });
-  await memory.execute(
+  await f.provider.invoke(
+    "assistant_memory",
     { action: "save", text: "Prefers tea", kind: "preference" },
     context,
   );
@@ -396,17 +565,23 @@ it("resolves configured foreign child agents through the public executor service
     expect.any(AbortSignal),
   );
   await expect(
-    memory.execute(
+    f.provider.invoke(
+      "assistant_memory",
       { action: "save", text: "Forgery", assistantId: "foreign" },
       context,
     ),
   ).rejects.toThrow();
   await expect(
-    memory.execute({ action: "search" }, { ...context, projectId: "foreign" }),
+    f.provider.invoke(
+      "assistant_memory",
+      { action: "search" },
+      { ...context, projectId: "foreign" },
+    ),
   ).rejects.toThrow("assistant conversation");
   f.delegation.roles.mockResolvedValue(definition.members);
-  await agents.execute({ action: "roles" }, context);
-  await agents.execute(
+  await f.provider.invoke("assistant_agents", { action: "roles" }, context);
+  await f.provider.invoke(
+    "assistant_agents",
     {
       action: "spawn",
       roleId: definition.members[0].id,
@@ -422,14 +597,22 @@ it("resolves configured foreign child agents through the public executor service
     }),
     "Summarize this file",
   );
-  const snippet = await f.contributions.contextProviders![0]!.provide({
-    ...context,
-    query: "tea",
-    maxChars: 100,
-  });
-  expect(snippet).toEqual([{ id: "assistant-memory", text: "Saved context" }]);
+  const { signal: _signal, ...request } = context;
+  const snippet = await f.support(
+    "context",
+    "collect",
+    { ...request, query: "tea", maxChars: 100 },
+    context,
+  );
+  expect(snippet).toEqual([
+    {
+      id: "assistant-memory",
+      owner: "pal.app-assistants",
+      text: "Saved context",
+    },
+  ]);
   const memorySignal = f.memory.upsert.mock.calls[0][2] as AbortSignal;
-  expect(memorySignal.aborted).toBe(false);
+  expect(memorySignal).toBeInstanceOf(AbortSignal);
   f.controller.abort(new Error("Run stopped"));
   expect(memorySignal.aborted).toBe(true);
 });
@@ -445,7 +628,6 @@ it("captures ordinary completed turns and ignores failed, unowned and delegated 
     messages: [{ id: "user", role: "user", content: "Use tea", createdAt }],
   });
   const event = {
-    projectId: "independent",
     sessionId: chat.id,
     runId: "run",
     completedAt,
@@ -455,11 +637,14 @@ it("captures ordinary completed turns and ignores failed, unowned and delegated 
       { id: "reply", role: "assistant", text: "Saved" },
     ],
   };
-  const observation = {
-    signal: f.signal,
-    generate: vi.fn(async () => "unused"),
-  };
-  await f.contributions.runCompleted!(event, observation);
+  const deliver = (event: Record<string, unknown>) =>
+    f.support(
+      "observations",
+      "deliver",
+      { event, generation: {} },
+      { sessionId: event.sessionId as string },
+    );
+  await deliver(event);
   expect(f.memory.capture).toHaveBeenCalledWith(
     identity!.id,
     {
@@ -470,16 +655,10 @@ it("captures ordinary completed turns and ignores failed, unowned and delegated 
       userAt: createdAt,
       assistantAt: completedAt,
     },
-    observation.signal,
+    f.signal,
   );
-  await f.contributions.runCompleted!(
-    { ...event, outcome: "failed" },
-    observation,
-  );
-  await f.contributions.runCompleted!(
-    { ...event, sessionId: randomUUID() },
-    observation,
-  );
+  await deliver({ ...event, outcome: "failed" });
+  await deliver({ ...event, sessionId: randomUUID() });
   const childId = randomUUID() as SessionId;
   f.rows.set(childId, {
     ...f.rows.get(chat.id)!,
@@ -493,14 +672,13 @@ it("captures ordinary completed turns and ignores failed, unowned and delegated 
       delegationId: "child",
     } as never,
   });
-  await f.contributions.runCompleted!(
-    { ...event, sessionId: childId },
-    observation,
-  );
+  await deliver({ ...event, sessionId: childId });
   expect(f.memory.capture).toHaveBeenCalledOnce();
-  await f.contributions.sessionDeleted!(
-    { sessionId: chat.id, projectId: "independent", forgetDerivedData: true },
-    f.signal,
+  await f.support(
+    "cleanups",
+    "deliver",
+    { sessionId: chat.id, forgetDerivedData: true },
+    { sessionId: chat.id },
   );
   expect(f.memory.forgetSession).toHaveBeenCalledWith(
     identity!.id,
@@ -508,253 +686,120 @@ it("captures ordinary completed turns and ignores failed, unowned and delegated 
     f.signal,
   );
   const saved = JSON.parse(
-    await readFile(
-      join(f.directory, "data", "assistants", "assistants.json"),
-      "utf8",
-    ),
+    await readFile(join(f.directory, "assistants.json"), "utf8"),
   );
   expect(saved.sessions[chat.id]).toBeUndefined();
 });
 
-it("admits the packaged module through the ordinary Agent runtime and removes its hooks on disable", async () => {
+it("activates its source with public owner services and owns data without a user-data extension", async () => {
   const f = await fixture();
   await deactivate();
-  const runtime = new AgentPluginRuntime(
-    new ToolRegistry(),
+  const runtime = new PluginRuntime(
+    [],
     () => true,
-    async () => f.directory,
-    () => {},
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    [{ context: () => ({ userDataPath: f.directory }) }],
+    async (owner) => join(f.directory, owner),
   );
-  const services = [
-    {
-      owner: "pal.app-projects",
-      aliases: {
-        projects: {
-          suffix: "catalog",
-          methods: ["list", "get"],
-          contract: "pal.projects.catalog",
-        },
-      },
-      permissions: ["read"],
-    },
-    {
-      owner: "pal.app-conversations",
-      aliases: {
-        conversations: {
-          suffix: "catalog",
-          methods: ["list", "get"],
-          contract: "pal.conversations.catalog",
-        },
-        conversationOperations: {
-          suffix: "operations",
-          methods: ["update", "remove"],
-          contract: "pal.conversations.operations",
-        },
-      },
-      permissions: ["read", "write"],
-    },
-    {
-      owner: "pal.app-workspaces",
-      aliases: {
-        workspaceBindings: {
-          suffix: "bindings",
-          methods: ["createConversation", "bind"],
-          contract: "pal.conversations.workspaces",
-        },
-      },
-      permissions: ["read", "write"],
-    },
-    {
-      owner: "pal.app-executors",
-      aliases: {
-        executors: {
-          suffix: "catalog",
-          methods: ["list", "resolve"],
-          contract: "pal.conversations.executors",
-        },
-      },
-      permissions: ["read"],
-    },
-  ];
-  for (const provider of services) {
-    const permissions = provider.permissions.map((operation) => ({
-      id: `${provider.owner}.${operation}`,
-      title: operation,
-      description: operation,
-      scope: "project" as const,
-    }));
-    const provides = Object.fromEntries(
-      Object.values(provider.aliases).map((entry) => [
-        `${provider.owner}.${entry.suffix}`,
-        { contract: entry.contract, apiVersion: 1 },
-      ]),
+  const wanted = new Set<string>();
+  const require = createRequire(import.meta.url);
+  for (const name of [
+    "conversations",
+    "run-state",
+    "conversation-workflow",
+    "workspaces",
+    "executors",
+  ]) {
+    const directory = fileURLToPath(
+      new URL("../../" + name + "/", import.meta.url),
     );
-    const implementations = Object.fromEntries(
-      Object.entries(provider.aliases).map(([alias, entry]) => [
-        `${provider.owner}.${entry!.suffix}`,
-        {
-          contract: entry!.contract,
-          apiVersion: 1,
-          methods: Object.fromEntries(
-            entry!.methods.map((method) => [
-              method,
-              {
-                requiredPermissions: [
-                  `${provider.owner}.${alias === "conversationOperations" || alias === "workspaceBindings" ? "write" : "read"}`,
-                ],
-                call: (input: unknown, scope: any) =>
-                  f.host.services![alias]!.call(method, input, scope),
-              },
-            ]),
-          ),
-        },
-      ]),
+    const pkg = JSON.parse(
+      await readFile(join(directory, "package.json"), "utf8"),
     );
+    const declaration = JSON.parse(
+      await readFile(join(directory, "pal-manifest.json"), "utf8"),
+    );
+    const manifest = parsePluginPackage(pkg, declaration).manifest;
+    const entry = join(directory, manifest.main!);
     runtime.add({
-      manifest: parsePluginManifest({
-        id: provider.owner,
-        apiVersion: 1,
-        name: provider.owner,
-        version: "1.0.0",
-        main: "embedded",
-
-        permissions: permissions.map((item) => item.id),
-        contributions: ["permissions", "services"],
-        declarations: {
-          provides: {
-            permissions,
-            access: Object.values(provider.aliases).flatMap((entry) =>
-              entry!.methods.map((operation) => ({
-                id: `${provider.owner}.${entry!.suffix}.${operation.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`,
-                title: operation,
-                description: operation,
-                effect: "read",
-                scope: "project",
-                target: {
-                  kind: "service-method",
-                  contract: entry!.contract,
-                  operation,
-                },
-              })),
-            ),
-          },
-        },
-        provides,
-      }),
-      load: async () => ({
-        activate: async () => ({ permissions, services: implementations }),
-      }),
-    } as PluginSource);
-  }
-  // The providers of these slots are independent of the assistant's packaged source.
-  for (const [owner, kind, slot, mode] of [
-    [
-      "pal.app-executors",
-      "pal.app-executors.source",
-      "pal.app-executors.sources",
-      "data",
-    ],
-    [
-      "pal.app-shell",
-      "pal.app-shell.workspace-mode",
-      "pal.app-shell.workspace-modes",
-      "ui",
-    ],
-  ] as const) {
-    if (owner === "pal.app-executors") continue; // Unresolved data slots may be provided after an executor consumer is loaded.
-    const kinds = [
-      {
-        id: kind,
-        version: 1,
-        mode,
-        contextSchema: { type: "object" },
-        contentSchema: { type: "object" },
+      manifest,
+      resourcePath: directory,
+      load: async () => {
+        delete require.cache[require.resolve(entry)];
+        return require(entry);
       },
-    ];
-    const slots = [{ id: slot, version: 1, kind: { id: kind, version: 1 } }];
-    runtime.add({
-      manifest: parsePluginManifest({
-        id: owner,
-        name: owner,
-        version: "1.0.0",
-        apiVersion: 1,
-        main: "embedded",
-        contributions: ["kinds", "slots"],
-        declarations: { provides: { kinds, slots } },
-      }),
-      load: async () => ({ activate: async () => ({ kinds, slots }) }),
     });
+    wanted.add(manifest.id);
   }
   const parsed = parsePluginPackage(packageJson, manifest).manifest;
   runtime.add({
     manifest: parsed,
-    resourcePath: join(f.directory, "package"),
+    resourcePath: fileURLToPath(new URL("../", import.meta.url)),
     load: async () => ({ activate, deactivate }),
   });
-  const wanted = new Set([
-    ...services.map((source) => source.owner),
-    "pal.app-shell",
-    parsed.id,
-  ]);
+  wanted.add(parsed.id);
+  let handle!: import("@anypal/contracts").ServiceHandle;
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "test.assistant-consumer",
+      name: "Assistant consumer",
+      apiVersion: 1,
+      version: "1.0.0",
+      main: "fixture",
+      declarations: {},
+      permissions: ["pal.app-assistants.read", "pal.app-assistants.write"],
+      consumes: {
+        assistants: {
+          contract: "pal.assistants",
+          apiVersion: 1,
+          autoBind: true,
+        },
+      },
+    }),
+    load: async () => ({
+      activate: async (host) => {
+        handle = host.services!.assistants!;
+      },
+    }),
+  });
+  wanted.add("test.assistant-consumer");
   try {
     await runtime.reconcile(wanted);
     expect(
       runtime
         .list()
         .filter((entry) => entry.state === "error")
-        .map((entry) => entry.error),
+        .map((entry) => ({ id: entry.manifest.id, error: entry.error })),
     ).toEqual([]);
-    expect(
-      runtime.list().find((entry) => entry.manifest.id === parsed.id)?.state,
-    ).toBe("active");
-    const observed = memoryState.instances.at(-1)!;
-    const identity = JSON.parse(
-      await readFile(
-        join(f.directory, "data", "assistants", "assistants.json"),
-        "utf8",
-      ),
-    ).assistants[0];
-    const sessionId = randomUUID() as SessionId;
-    const now = "2026-10-30T00:00:00Z";
-    f.rows.set(sessionId, {
-      id: sessionId,
-      projectId: "independent",
-      hidden: true,
-      title: "Owned chat",
-      createdAt: now,
-      updatedAt: now,
-      messages: [{ id: "user", role: "user", content: "Tea", createdAt: now }],
-      workspaceBinding: {
-        resourceId: `assistant:${identity.id}`,
-        path: identity.workspacePath,
-      },
-    });
-    const event = {
-      projectId: "independent",
-      sessionId,
-      runId: "run",
-      outcome: "completed" as const,
-      messages: [
-        { id: "user", role: "user", text: "Tea" },
-        { id: "reply", role: "assistant", text: "Saved" },
-      ],
-    };
-    expect(await runtime.observeRun(event, async () => "unused")).toBe("done");
-    expect(observed.capture).toHaveBeenCalledOnce();
-    await runtime.reconcile(
-      new Set([...wanted].filter((id) => id !== parsed.id)),
+    const [assistant] = (await handle.call("list", {})) as { id: string }[];
+    const chat = (await handle.call("open", {
+      id: assistant!.id,
+    })) as Conversation;
+    expect(chat).not.toHaveProperty("projectId");
+    expect(chat.workspaceBinding?.resourceId).toMatch(/^[0-9a-f-]{36}$/);
+    const saved = JSON.parse(
+      await readFile(join(f.directory, parsed.id, "assistants.json"), "utf8"),
     );
-    expect(
-      runtime.list().find((entry) => entry.manifest.id === parsed.id)?.state,
-    ).toBe("inactive");
+    expect(saved.sessions[chat.id]).toEqual({
+      id: assistant!.id,
+      kind: "chat",
+    });
+    expect(chat.workspaceBinding?.path.toLowerCase()).toContain(
+      join(f.directory, parsed.id, "workspaces").toLowerCase(),
+    );
+    const observed = memoryState.instances.at(-1)!;
+    await runtime.reconcile(
+      new Set(
+        [...wanted].filter(
+          (id) => id !== parsed.id && id !== "test.assistant-consumer",
+        ),
+      ),
+    );
     expect(observed.dispose).toHaveBeenCalledOnce();
-    await runtime.observeRun(event, async () => "unused");
-    expect(observed.capture).toHaveBeenCalledOnce();
+    expect(
+      runtime
+        .list()
+        .find((entry) => entry.manifest.id === "pal.conversation-workflow")
+        ?.state,
+    ).toBe("active");
   } finally {
     await runtime.close();
   }

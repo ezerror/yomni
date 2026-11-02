@@ -1,3 +1,8 @@
+import { ResourceContentClient } from "@anypal/plugin-sdk/resource-content";
+import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
+import { composerSourceContributions } from "@anypal/plugin-sdk/composer-source";
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
 import type { PluginCommandDeclaration } from "@anypal/contracts";
 import manifest from "../pal-manifest.json";
 import { declaredTool, type ToolContext } from "@anypal/plugin-sdk/agent";
@@ -9,12 +14,14 @@ import { workspaceMentions } from "./composer";
 import { withFileCommands } from "./files";
 import { FileChangeEvents } from "./change-events";
 import { StreamingFilePreview } from "./stream-preview";
+import { createFilesystemByteService } from "./byte-service";
 import {
   DocumentAttachmentExtractor,
   type DocumentAttachmentInput,
 } from "./attachment-document";
 
-export const activate: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule["activate"] = async (host) => {
+  workspaceServices(host);
   const documents = new DocumentAttachmentExtractor();
   host.signal.addEventListener("abort", () => documents.clear(), {
     once: true,
@@ -63,13 +70,38 @@ export const activate: PluginModule["activate"] = async (host) => {
               );
             return documents.read(
               input as DocumentAttachmentInput,
-              execution.command,
+              new ResourceContentClient(
+                { read: host.services?.resourceRead },
+                {
+                  ...(execution.context.projectId
+                    ? { projectId: execution.context.projectId }
+                    : {}),
+                  ...(execution.context.sessionId
+                    ? { sessionId: execution.context.sessionId }
+                    : {}),
+                  signal: execution.context.signal,
+                },
+              ),
               execution.context.signal,
               host.resourcePath,
             );
           }
           return withFileCommands(execution.command, async () => {
             const action = definition.id.slice("pal.filesystem.".length);
+            if (action.startsWith("preview-")) {
+              const operation = action.slice("preview-".length) as
+                | "create"
+                | "edit"
+                | "copy";
+              return writer.execute(
+                operation,
+                {
+                  ...(input as Record<string, unknown>),
+                  [operation === "copy" ? "phase" : "mode"]: "preview",
+                },
+                execution.context,
+              );
+            }
             if (action === "read")
               return readWorkspace(input, execution.context, host.resourcePath);
             return writer.execute(
@@ -91,7 +123,10 @@ export const activate: PluginModule["activate"] = async (host) => {
   ] as const;
   return {
     ...registered,
-    services: { "pal.filesystem.changes": changeEvents.service },
+    services: {
+      "pal.filesystem.changes": changeEvents.service,
+      "pal.filesystem.bytes": createFilesystemByteService(host),
+    },
     composer: [
       {
         ...workspaceMentions,
@@ -135,8 +170,8 @@ export const activate: PluginModule["activate"] = async (host) => {
               const input = raw as Record<string, unknown>;
               const key = action === "copy" ? "phase" : "mode";
               const preview = (await client(context).execute(
-                `pal.filesystem.${action}`,
-                { ...input, [key]: "preview" },
+                `pal.filesystem.preview-${action}`,
+                input,
               )) as { previewId: string };
               await context.reportProgress?.("文件改动已准备，等待执行");
               return {
@@ -157,3 +192,15 @@ export const activate: PluginModule["activate"] = async (host) => {
     })),
   };
 };
+
+export const activate: typeof activateContributions = async (host) =>
+  composerSourceContributions(
+    host,
+    toolProviderContributions(
+      host,
+      agentSupportContributions(
+        host,
+        (await activateContributions(host)) ?? {},
+      ),
+    ),
+  );

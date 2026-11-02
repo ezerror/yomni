@@ -52,8 +52,8 @@ await build({
     contents: `
 import React,{useEffect,useState}from'react';
 import{createRoot}from'react-dom/client';
-import{RunStreamStore,connectRunStreams}from'./src/renderer/src/features/chat/run-stream-store';
-import{useRunningSessions,useSessionRunStream}from'./src/renderer/src/features/chat/useRunStreams';
+import{RunStreamStore,connectRunStreams}from'./../../plugins/workbench/src/frontend/features/chat/run-stream-store';
+import{useRunningSessions,useSessionRunStream}from'./../../plugins/workbench/src/frontend/features/chat/useRunStreams';
 const store=new RunStreamStore();
 const sessions=${JSON.stringify(sessions)};
 const counters={shell:0,bodies:{'session-a':0,'session-b':0,'unrelated':0},notifications:{'session-a':0,'session-b':0,'unrelated':0},rawPackets:0,refreshes:0};

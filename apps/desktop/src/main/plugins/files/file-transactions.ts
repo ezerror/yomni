@@ -9,7 +9,6 @@ import {
 } from "@anypal/plugin-sdk/workspace-path";
 import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
 
-const LIMIT = 2 * 1024 * 1024;
 const digest = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
 type RemoteVersion = { exists: boolean; mode?: number };
@@ -37,10 +36,13 @@ export class FileTransactions {
   async snapshot(
     path: string,
     signal: AbortSignal,
-    maxBytes = LIMIT,
+    maxBytes?: number,
     stagingLink = false,
   ): Promise<FileSnapshot | null> {
-    if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > LIMIT)
+    if (
+      maxBytes !== undefined &&
+      (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
+    )
       throw new Error("Invalid snapshot byte limit");
     signal.throwIfAborted();
     if (isRemotePath(path)) {
@@ -50,7 +52,10 @@ export class FileTransactions {
       ])) as { content: Buffer | null; version: RemoteVersion };
       signal.throwIfAborted();
       if (!value.version.exists) return null;
-      if (!value.content || value.content.length > maxBytes)
+      if (
+        !value.content ||
+        (maxBytes !== undefined && value.content.length > maxBytes)
+      )
         throw new Error("Snapshot exceeds byte limit");
       return {
         content: value.content.toString("base64"),
@@ -70,7 +75,7 @@ export class FileTransactions {
       const before = await handle.stat();
       if (
         !before.isFile() ||
-        before.size > maxBytes ||
+        (maxBytes !== undefined && before.size > maxBytes) ||
         (stagingLink
           ? before.nlink < 1 || before.nlink > 2
           : before.nlink !== 1) ||
@@ -81,7 +86,7 @@ export class FileTransactions {
         throw new Error(
           "Expected a regular single-link file within snapshot byte limit",
         );
-      const bytes = Buffer.alloc(maxBytes + 1);
+      const bytes = Buffer.alloc(before.size + 1);
       let count = 0;
       while (count < bytes.length) {
         signal.throwIfAborted();
@@ -97,7 +102,7 @@ export class FileTransactions {
       const after = await handle.stat();
       const target = await fs.stat(path);
       if (
-        count > maxBytes ||
+        (maxBytes !== undefined && count > maxBytes) ||
         count !== before.size ||
         identity(before) !== identity(after) ||
         identity(before) !== identity(target)
@@ -130,29 +135,19 @@ export class FileTransactions {
       path: string;
       expectedVersion: string | null;
     }[];
-    if (
-      !Array.isArray(raw) ||
-      !raw.length ||
-      raw.length > 16 ||
-      !Array.isArray(observed) ||
-      observed.length > 16
-    )
-      throw new Error("Expected 1–16 changes and at most 16 observations");
-    let total = 0;
+    if (!Array.isArray(raw) || !raw.length || !Array.isArray(observed))
+      throw new Error(
+        "Expected changes and observations arrays with at least one change",
+      );
     const changes = await Promise.all(
       raw.map(async (item) => {
         if (
           typeof item.content !== "string" ||
-          item.content.length > Math.ceil(LIMIT / 3) * 4 ||
-          !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
-            item.content,
-          )
+          item.content.length % 4 !== 0 ||
+          !/^[A-Za-z0-9+/]*={0,2}$/.test(item.content)
         )
-          throw new Error("Expected bounded base64 content");
+          throw new Error("Expected base64 content");
         const bytes = Buffer.from(item.content, "base64");
-        total += bytes.length;
-        if (bytes.length > LIMIT || total > 8 * LIMIT)
-          throw new Error("Commit exceeds byte limit");
         return { ...item, path: await authorize(item.path, true), bytes };
       }),
     );
@@ -319,7 +314,7 @@ export class FileTransactions {
           const current = await this.snapshot(
             item.path,
             new AbortController().signal,
-            LIMIT,
+            undefined,
             !item.before,
           );
           if (

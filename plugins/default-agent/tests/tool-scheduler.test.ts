@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { completionOrder, toolBatches } from "../src/tool-scheduler";
 import type { ToolDefinition } from "@anypal/contracts";
 import { AgentLoop } from "../src/agent-loop";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
 import type { RunId, SessionId } from "@anypal/contracts";
 
 const definitions: ToolDefinition[] = [

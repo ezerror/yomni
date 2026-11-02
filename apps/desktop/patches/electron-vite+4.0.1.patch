@@ -1,0 +1,14 @@
+diff --git a/node_modules/electron-vite/dist/chunks/lib-ClgyQuZx.js b/node_modules/electron-vite/dist/chunks/lib-ClgyQuZx.js
+--- a/node_modules/electron-vite/dist/chunks/lib-ClgyQuZx.js
++++ b/node_modules/electron-vite/dist/chunks/lib-ClgyQuZx.js
+@@ -851,7 +851,9 @@ function esmShimPlugin() {
+                 if (code.includes(CJSShim) || !CJSyntaxRe.test(code)) {
+                     return null;
+                 }
+-                const lastESMImport = findStaticImports(code).pop();
++                // Parse real module statements: tokenizer dictionaries and other string
++                // literals can contain text that looks like an import declaration.
++                const lastESMImport = this.parse(code).body.filter(node => node.type === 'ImportDeclaration').pop();
+                 const indexToAppend = lastESMImport ? lastESMImport.end : 0;
+                 const s = new MagicString(code);
+                 s.appendRight(indexToAppend, CJSShim);

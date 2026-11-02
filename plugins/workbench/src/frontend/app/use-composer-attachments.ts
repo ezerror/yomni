@@ -1,0 +1,66 @@
+import { useEffect } from "react";
+import {
+  COMPOSER_ATTACHMENT_DRAFT_TOPIC,
+  type ComposerAttachmentDraft,
+} from "@anypal/contracts/composer-attachments";
+import { applicationPlatform } from "@anypal/plugin-sdk/application";
+import {
+  composerDraftKey,
+  readComposerDraft,
+  updateComposerDraft,
+} from "./composer-draft-store";
+
+/** The source scope is supplied by the host, independently of the currently visible chat. */
+export function useComposerAttachments(): void {
+  useEffect(
+    () =>
+      applicationPlatform().window.onDelivery((delivery) => {
+        if (
+          delivery.topic !== COMPOSER_ATTACHMENT_DRAFT_TOPIC ||
+          delivery.source !== "pal.composer"
+        )
+          return;
+        const value = delivery.payload as ComposerAttachmentDraft;
+        let accepted = false;
+        try {
+          const key = composerDraftKey(
+            value.projectId ?? "independent",
+            value.sessionId || undefined,
+          );
+          const current = readComposerDraft(key);
+          if ("removeAnnotationId" in value) {
+            accepted = updateComposerDraft(key, {
+              ...current,
+              attachments: current.attachments.filter(
+                (file) =>
+                  file.browserAnnotation?.id !== value.removeAnnotationId,
+              ),
+            });
+          } else if ("attachment" in value) {
+            const attachment = value.attachment;
+            const index = current.attachments.findIndex(
+              (file) =>
+                file.id === attachment.id ||
+                (attachment.browserAnnotation &&
+                  file.browserAnnotation?.id ===
+                    attachment.browserAnnotation.id),
+            );
+            accepted = updateComposerDraft(key, {
+              ...current,
+              attachments:
+                index >= 0
+                  ? current.attachments.map((file, position) =>
+                      position === index ? attachment : file,
+                    )
+                  : [...current.attachments, attachment],
+            });
+          }
+        } finally {
+          void applicationPlatform()
+            .window.respondDelivery(delivery.id, { accepted })
+            .catch(() => {});
+        }
+      }),
+    [],
+  );
+}

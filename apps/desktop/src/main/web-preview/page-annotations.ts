@@ -402,15 +402,13 @@ export class PageAnnotations {
     const entry = this.entries.get(contents);
     if (!entry?.selection || !entry.image || !this.take(contents, token))
       return;
-    const body = comment.trim().slice(0, 20000);
+    const body = comment.trim();
     if (!body) return;
     const existing = entry.selection.commentId
       ? entry.comments.findIndex(
           ({ value }) => value.id === entry.selection!.commentId,
         )
       : -1;
-    if (existing < 0 && entry.comments.length >= 20)
-      throw new Error("每个页面最多添加 20 条批注");
     const value: PageAnnotationComment = {
       ...entry.selection,
       id: existing < 0 ? randomUUID() : entry.comments[existing]!.value.id,

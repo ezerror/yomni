@@ -20,6 +20,7 @@ const fixture = vi.hoisted(() => {
   };
 });
 vi.mock("electron", () => ({
+  app: { setBadgeCount: vi.fn() },
   BrowserWindow: { fromWebContents: fixture.fromWebContents },
   ipcMain: { handle: fixture.handle },
   nativeImage: { createFromBitmap: fixture.createFromBitmap },

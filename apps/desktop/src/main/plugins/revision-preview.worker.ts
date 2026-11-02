@@ -1,5 +1,5 @@
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import { localPluginSource } from "./local-plugin-source";
 
 // This process is crash isolation for explicitly trusted Node code, not a sandbox.
@@ -38,12 +38,12 @@ process.once(
       if (item?.state !== "active")
         throw new Error(item?.error ?? "Preview activation failed");
     } catch (error) {
-      failure = String(error).slice(0, 4000);
+      failure = String(error);
     }
     try {
       await runtime?.close();
     } catch (error) {
-      failure = String(error).slice(0, 4000);
+      failure = String(error);
     }
     const stopped = runtime?.list()[0];
     if (stopped?.state === "error")

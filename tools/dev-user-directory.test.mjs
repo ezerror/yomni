@@ -133,6 +133,10 @@ test("workspace dev sets the child data directory and does not forward user flag
     await mkdir(join(root, "apps/desktop"), { recursive: true });
     for (const name of ["workspace.mjs", "dev-user-directory.mjs"])
       await cp(new URL(name, import.meta.url), join(root, "tools", name));
+    await writeFile(
+      join(root, "tools/ensure-dev-assets.mjs"),
+      "export async function ensureDevAssets() {}\n",
+    );
     const npm = join(root, "npm.mjs");
     await writeFile(
       npm,
@@ -177,6 +181,7 @@ test("workspace dev sets the child data directory and does not forward user flag
       assert.equal(result.status, 0, result.stderr);
       const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
       assert.deepEqual(output.args, [
+        "--ignore-scripts",
         "run",
         "dev",
         "--",
@@ -199,6 +204,7 @@ test("workspace dev sets the child data directory and does not forward user flag
       const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
       assert.equal(output.dataDir, join(root, "custom data"));
       assert.deepEqual(output.args, [
+        "--ignore-scripts",
         "run",
         "dev",
         "--",
@@ -211,7 +217,7 @@ test("workspace dev sets the child data directory and does not forward user flag
   }
 });
 
-test("plugin development uses the selected data directory across source rebuilds", async () => {
+test("plugin development uses the selected data directory across explicit source restarts", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-plugin-user-cli-"));
   let child;
   try {
@@ -250,7 +256,6 @@ test("plugin development uses the selected data directory across source rebuilds
       "plugin-dev.mjs",
       "dev-user-directory.mjs",
       "plugin-build-cache.mjs",
-      "dev-host-lifecycle.mjs",
       "shared-plugin-cache.mjs",
     ])
       await cp(new URL(name, import.meta.url), join(host, "tools", name));
@@ -354,30 +359,29 @@ test("plugin development uses the selected data directory across source rebuilds
       { userDir: "new", environmentDir: join(root, "ignored-env") },
     ]) {
       await writeFile(captured, "");
-      child = spawn(
-        process.execPath,
-        [
-          launcher,
-          ...(userDir === undefined ? [] : ["--user-dir", userDir]),
-          "--forward",
-        ],
-        {
-          cwd: root,
-          windowsHide: true,
-          stdio: ["ignore", "pipe", "pipe", "ipc"],
-          env: {
-            ...process.env,
-            npm_execpath: npm,
-            PAL_DATA_DIR: environmentDir ?? "",
+      const launch = (argumentsToForward) => {
+        child = spawn(
+          process.execPath,
+          [launcher, ...argumentsToForward, "--forward"],
+          {
+            cwd: root,
+            windowsHide: true,
+            stdio: ["ignore", "pipe", "pipe", "ipc"],
+            env: {
+              ...process.env,
+              npm_execpath: npm,
+              PAL_DATA_DIR: environmentDir ?? "",
+            },
           },
-        },
-      );
-      child.stdout.on("data", (data) => {
-        output += data;
-      });
-      child.stderr.on("data", (data) => {
-        output += data;
-      });
+        );
+        child.stdout.on("data", (data) => {
+          output += data;
+        });
+        child.stderr.on("data", (data) => {
+          output += data;
+        });
+      };
+      launch(userDir === undefined ? [] : ["--user-dir", userDir]);
       const [first] = await launches(1);
       const expected =
         userDir === undefined && !environmentDir
@@ -392,7 +396,12 @@ test("plugin development uses the selected data directory across source rebuilds
       else assert.equal(first.dataDir, expected);
       assert.ok(!first.args.includes("--user-dir"));
       assert.ok(first.args.includes("--forward"));
+      const firstStopped = new Promise((done) => child.once("exit", done));
+      child.send("stop");
+      await firstStopped;
+      assert.equal(child.exitCode, 130, output);
       await writeFile(source, `changed source ${userDir}`);
+      launch(["--user-dir", first.dataDir]);
       const [, second] = await launches(2);
       assert.equal(second.dataDir, first.dataDir);
       assert.ok(output.includes(`PAL data: ${first.dataDir}`));

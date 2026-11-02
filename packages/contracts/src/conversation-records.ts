@@ -76,6 +76,16 @@ export interface ConversationRecordCreate {
   readonly id?: string;
   readonly title?: string;
   readonly projectId?: string;
+  /** Initial content and producer events share the single created boundary at cursor/revision 1. Creation has no commit receipt; callers needing uncertain-response recovery supply id and query it. */
+  readonly initial?: {
+    readonly pinned?: boolean;
+    readonly archived?: boolean;
+    readonly preferences?: ConversationRecordPreferences;
+    readonly messages?: readonly ConversationRecordMessage[];
+    readonly draft?: ConversationRecordDraft | null;
+    readonly attachmentRefs?: readonly string[];
+    readonly events?: readonly ConversationRecordInputEvent[];
+  };
 }
 export interface ConversationRecordQuery {
   /** Omitted lists all records; null selects records without a project relation. */

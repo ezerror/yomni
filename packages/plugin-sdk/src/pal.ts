@@ -7,10 +7,11 @@ import {
   assertPalAccess,
   bindPalCallbacks,
   currentPalBinding,
+  currentPalOperationContext,
   palLifetime,
 } from "./pal-binding";
 
-type Pal = Omit<PluginContext, "command" | "public"> &
+type Pal = Omit<PluginContext, "command" | "public" | "tasks"> &
   PublicCapabilitiesApi &
   Omit<PluginRegistration, "context" | "command" | "providers" | "slots"> & {
     command: PluginRegistration["command"] & {
@@ -19,6 +20,8 @@ type Pal = Omit<PluginContext, "command" | "public"> &
     providers: NonNullable<PluginContext["providers"]> &
       PluginRegistration["providers"];
     slots: PluginRegistration["slots"];
+    tasks: PublicCapabilitiesApi["tasks"] &
+      import("@anypal/contracts/plugin").PluginTasksApi;
   };
 const publicNames = new Set([
   "toast",
@@ -36,8 +39,11 @@ const contextNames = new Set([
   "resourcePath",
   "grantedPermissions",
   "services",
+  "selectService",
   "serviceEvents",
   "providers",
+  "catalog",
+  "withCallPolicy",
   "command",
   "config",
   "invalidateUi",
@@ -93,18 +99,25 @@ export const pal: Pal = new Proxy({} as Pal, {
         },
         execute: (id: string, input: unknown) => {
           assertPalAccess(binding, key);
-          const client = binding.context.command?.();
+          const client = binding.context.command?.(
+            currentPalOperationContext(binding),
+          );
           if (!client) throw new Error("Host commands unavailable");
           return client.execute(id, input);
         },
       };
     const source = publicNames.has(String(key))
       ? () =>
-          (
-            binding.context.public?.() as unknown as
-              | Record<PropertyKey, unknown>
-              | undefined
-          )?.[key]
+          key === "tasks"
+            ? {
+                ...binding.context.public?.()?.tasks,
+                ...binding.context.tasks,
+              }
+            : (
+                binding.context.public?.() as unknown as
+                  | Record<PropertyKey, unknown>
+                  | undefined
+              )?.[key]
       : () => runtime[key];
     const item = source();
     const extra = registration?.[key];
@@ -138,7 +151,9 @@ export const pal: Pal = new Proxy({} as Pal, {
                   return Reflect.apply(
                     value,
                     owner,
-                    bindPalCallbacks(args, binding),
+                    key === "tasks" && method === "start"
+                      ? args
+                      : bindPalCallbacks(args, binding),
                   );
                 }
               : value;

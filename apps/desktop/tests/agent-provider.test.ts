@@ -18,7 +18,8 @@ import {
 } from "@anypal/contracts";
 
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry, serviceAgentFactory } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { serviceAgentFactory } from "@anypal/agent-host";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
 const input = (): ModelRequest => ({
@@ -110,9 +111,13 @@ it("pins a running provider and supports a second loop by changing only the bind
     // npm install or resolve SDK sources through the host workspace.
     const contracts = join(example, "node_modules/@anypal/contracts");
     await mkdir(contracts, { recursive: true });
-    await cp(resolve("../../packages/contracts/dist"), join(contracts, "dist"), {
-      recursive: true,
-    });
+    await cp(
+      resolve("../../packages/contracts/dist"),
+      join(contracts, "dist"),
+      {
+        recursive: true,
+      },
+    );
     await cp(
       resolve("../../packages/contracts/package.json"),
       join(contracts, "package.json"),

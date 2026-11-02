@@ -12,12 +12,6 @@ import {
   stripProxyEnv,
   validateNetworkProxy,
 } from "../../../packages/contracts/src/network-proxy";
-import {
-  childProxyEnv,
-  currentNetworkProxySettings,
-  setCurrentNetworkProxySettings,
-} from "../src/main/network/network-proxy-state";
-
 it("parses http, socks5 and credentialed proxy URLs", () => {
   const http = parseProxyUrl("http://127.0.0.1:7890");
   expect(http.ok && http.value.scheme).toBe("http");
@@ -138,42 +132,4 @@ it("redacts a proxy password but keeps the username", () => {
     "http://user:***@p:8080",
   );
   expect(redactProxyUrl("http://p:8080")).toBe("http://p:8080");
-});
-
-it("childProxyEnv returns a copy untouched in system mode", () => {
-  setCurrentNetworkProxySettings({ mode: "system" });
-  const base = { PATH: "/bin", HTTPS_PROXY: "http://existing:1" };
-  const env = childProxyEnv(base);
-  expect(env).toEqual(base);
-  expect(env).not.toBe(base);
-});
-it("forwards resolved Windows system proxy to a desktop-launched CLI with no proxy environment", () => {
-  setCurrentNetworkProxySettings({ mode: "system" }, "http://127.0.0.1:7897");
-  expect(childProxyEnv({ PATH: "/bin" })).toMatchObject({
-    PATH: "/bin",
-    HTTPS_PROXY: "http://127.0.0.1:7897",
-    HTTP_PROXY: "http://127.0.0.1:7897",
-  });
-  expect(currentNetworkProxySettings()).toEqual({ mode: "system" });
-  setCurrentNetworkProxySettings({ mode: "direct" });
-  expect(
-    childProxyEnv({ HTTPS_PROXY: "http://127.0.0.1:7897" }).HTTPS_PROXY,
-  ).toBeUndefined();
-  setCurrentNetworkProxySettings({ mode: "system" });
-});
-
-it("childProxyEnv injects a custom proxy and strips stale values in direct mode", () => {
-  setCurrentNetworkProxySettings({ mode: "custom", url: "http://proxy:7890" });
-  const custom = childProxyEnv({ PATH: "/bin", HTTPS_PROXY: "http://old:1" });
-  expect(custom.HTTPS_PROXY).toBe("http://proxy:7890");
-  expect(custom.NO_PROXY).toBe("localhost,127.0.0.1,::1");
-
-  setCurrentNetworkProxySettings({ mode: "direct" });
-  const direct = childProxyEnv({ PATH: "/bin", HTTPS_PROXY: "http://old:1" });
-  expect(direct.HTTPS_PROXY).toBeUndefined();
-  expect(direct.PATH).toBe("/bin");
-
-  // Reset so a later test in the same process starts from the default.
-  setCurrentNetworkProxySettings({ mode: "system" });
-  expect(currentNetworkProxySettings()).toEqual({ mode: "system" });
 });

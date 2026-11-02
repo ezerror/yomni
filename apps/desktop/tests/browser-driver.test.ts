@@ -14,6 +14,8 @@ it("reuses one launch, isolates each operation and replaces a changed executable
           return {
             close: async () => {},
             newPage: async () => ({
+              setDefaultTimeout: vi.fn(),
+              setDefaultNavigationTimeout: vi.fn(),
               setJavaScriptEnabled: async () => {},
               setRequestInterception: async () => {},
               on: () => {},
@@ -38,13 +40,15 @@ it("reuses one launch, isolates each operation and replaces a changed executable
   }
   expect(close).toHaveBeenCalledTimes(2);
 });
-it("bounds admission, returns queued cancellation promptly and skips cancelled work", async () => {
+it("admits queues beyond eight, returns queued cancellation promptly and skips cancelled work", async () => {
   let release!: () => void;
   const started = new Promise<void>((resolve) => {
     release = resolve;
   });
   const close = vi.fn(async () => {});
   const page = {
+    setDefaultTimeout: vi.fn(),
+    setDefaultNavigationTimeout: vi.fn(),
     setJavaScriptEnabled: async () => {},
     setRequestInterception: async () => {},
     on: () => {},
@@ -68,11 +72,8 @@ it("bounds admission, returns queued cancellation promptly and skips cancelled w
   );
   const controller = new AbortController();
   const task = vi.fn(async () => true);
-  const queued = Array.from({ length: 7 }, () =>
+  const queued = Array.from({ length: 20 }, () =>
     driver.withPage("one", controller.signal, task),
-  );
-  await expect(driver.withPage("one", controller.signal, task)).rejects.toThrow(
-    "BROWSER_BUSY",
   );
   controller.abort(new Error("cancelled"));
   expect(
@@ -84,4 +85,6 @@ it("bounds admission, returns queued cancellation promptly and skips cancelled w
   await active;
   await driver.close();
   expect(task).not.toHaveBeenCalled();
+  expect(page.setDefaultTimeout).toHaveBeenCalledWith(0);
+  expect(page.setDefaultNavigationTimeout).toHaveBeenCalledWith(0);
 });

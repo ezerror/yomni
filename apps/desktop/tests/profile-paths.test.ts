@@ -6,19 +6,22 @@ import {
 } from "../src/main/infrastructure/profile-paths";
 
 describe("profile paths", () => {
-  it("keeps Electron, durable data, logs and workspaces in the selected profile", () => {
-    const paths = profilePaths(join(process.cwd(), "example profile"));
+  it("keeps native runtime and plugin-platform storage in the selected profile", () => {
+    const root = join(process.cwd(), "example profile");
+    const paths = profilePaths(root);
     expect(profilePathsFromElectron(paths.electron)).toEqual(paths);
-    expect(paths.conversations).toBe(join(paths.root, "data", "conversations"));
-    expect(paths.events).toBe(join(paths.conversations, "events"));
-    expect(paths.pluginStorage).toBe(
-      join(paths.root, "data", "plugins", "storage"),
-    );
-    expect(paths.defaultWorkspace).toBe(
-      join(paths.root, "workspaces", "default"),
-    );
-    expect(paths.taskWorktrees).toBe(
-      join(paths.root, "workspaces", "task-worktrees"),
-    );
+    expect(paths).toEqual({
+      root,
+      electron: join(root, "runtime", "electron"),
+      settings: join(root, "data", "settings"),
+      state: join(root, "data", "state"),
+      plugins: join(root, "data", "plugins"),
+      pluginStorage: join(root, "data", "plugins", "storage"),
+      pluginSecrets: join(root, "data", "plugins", "secrets"),
+      pluginMarket: join(root, "data", "plugins", "market"),
+      pluginRevisions: join(root, "data", "plugins", "revisions"),
+      browserExtensions: join(root, "data", "plugins", "browser-extensions"),
+      logs: join(root, "logs"),
+    });
   });
 });

@@ -19,7 +19,7 @@ vi.mock("electron", () => ({
   },
 }));
 import { registerDocumentProtocol } from "../src/main/plugin-surfaces/document-protocol";
-it("serves bounded ephemeral documents only to the host and clears them on navigation", async () => {
+it("serves complete ephemeral documents without a quota and clears them on navigation", async () => {
   registerDocumentProtocol({} as never);
   const sender = Object.assign(new EventEmitter(), {
     id: 1,
@@ -31,7 +31,13 @@ it("serves bounded ephemeral documents only to the host and clears them on navig
   expect(() => create({ ...event, senderFrame: {} }, "x")).toThrow(
     "Host renderer",
   );
-  expect(() => create(event, "x".repeat(262145))).toThrow();
+  const content = "x".repeat(262145);
+  const large = create(event, content);
+  expect(await (await mocks.serve!(new Request(large))).text()).toBe(content);
+  for (let i = 0; i < 32; i++)
+    expect(
+      (await mocks.serve!(new Request(create(event, "document")))).status,
+    ).toBe(200);
   const url = create(event, "<script>plugin()</script>");
   const response = await mocks.serve!(new Request(url));
   expect(await response.text()).toContain("plugin()");

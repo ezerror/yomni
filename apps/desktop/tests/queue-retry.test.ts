@@ -2,42 +2,42 @@ import { expect, it } from "vitest";
 import type {
   AgentRuntimeFactory,
   Conversation,
+  ModelRequest,
   RunEvent,
   SessionId,
 } from "@anypal/contracts";
-import { SessionEventJournal } from "@anypal/agent-host";
-import { ConversationService } from "../src/main/services/conversation-service";
-import { RunService } from "../src/main/services/run-service";
+import { conversationOwner } from "./fixtures/conversation-owner";
+import { randomUUID } from "node:crypto";
+import { attachRunOwner } from "./fixtures/run-owner";
 
 it.each([false, true])(
   "retries once and runs legacy timing markers after the turn (%s)",
   async (legacySafeBoundary) => {
-    const records = new Map<SessionId, Conversation>();
-    const conversations = new ConversationService({
-      list: async () => [...records.values()],
-      get: async (id) => records.get(id) ?? null,
-      save: async (value) => {
-        records.set(value.id, structuredClone(value));
-      },
-    });
+    const owner = await conversationOwner();
+    const conversations = owner.conversations;
     const { id } = await conversations.create("p");
     const user = (id: string) => ({
       id,
       role: "user" as const,
       content: id,
-      createdAt: "now",
+      createdAt: new Date().toISOString(),
     });
-    await conversations.appendMessage(id, user("initial"), "p");
-    await conversations.queueInput(id, "p", user("head"), () => true);
-    await conversations.queueInput(
+    const now = new Date().toISOString();
+    const seeded: Conversation = {
       id,
-      "p",
-      {
-        ...user("tail"),
-        queueTiming: legacySafeBoundary ? "safe-boundary" : "after-turn",
-      },
-      () => true,
-    );
+      projectId: "p",
+      title: "Task",
+      createdAt: now,
+      updatedAt: now,
+      messages: [user("initial")],
+      pendingInputs: [
+        user("head"),
+        {
+          ...user("tail"),
+          queueTiming: legacySafeBoundary ? "safe-boundary" : "after-turn",
+        },
+      ],
+    };
     let releaseProfile!: () => void;
     const profileGate = new Promise<void>((resolve) => {
       releaseProfile = resolve;
@@ -50,49 +50,45 @@ it.each([false, true])(
     const runGate = new Promise<void>((resolve) => {
       releaseRun = resolve;
     });
-    const events: RunEvent[] = [];
     const seen: string[][] = [];
-    const agent: AgentRuntimeFactory = () => ({
-      async *run(request) {
-        seen.push(request.messages.map((message) => message.id));
-        await runGate;
-        yield { type: "text-delta", text: "done" };
-        yield { type: "completed" };
-      },
-    });
-    const service = new RunService(
-      conversations,
-      {
-        async resolve() {
-          profileEntered();
-          await profileGate;
-          return {
-            id: "profile",
-            enabled: true,
-            protocol: "openai-chat",
-            models: ["fixture"],
-            baseUrl: "https://fixture.invalid",
-          };
-        },
-      } as never,
-      new SessionEventJournal({ list: async () => [], append: async () => {} }),
-      (event) => {
-        events.push(event);
-      },
-      () => ({
-        async *stream() {
+    const running = await attachRunOwner(owner, {
+      adapter: {
+        async *stream(request: ModelRequest) {
+          seen.push(
+            request.messages
+              .filter((message) => message.role !== "system")
+              .map((message) => message.id),
+          );
+          await runGate;
+          yield { type: "text-delta", text: "done" };
           yield { type: "completed" };
         },
-      }),
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      agent,
-    );
+      },
+      resolveProfile: async () => {
+        profileEntered();
+        await profileGate;
+        return {
+          id: "profile",
+          name: "Fixture",
+          hasApiKey: false,
+          updatedAt: "",
+          enabled: true,
+          protocol: "openai-chat",
+          models: ["fixture"],
+          baseUrl: "https://fixture.invalid",
+        };
+      },
+    });
+    const { service, events } = running;
+    const workspace = await running.resources.allocate();
+    await running.workflow.setWorkspaceBinding(id, "p", {
+      resourceId: workspace.id,
+      path: workspace.path,
+    });
+    await owner.seed({
+      ...seeded,
+      workspaceBinding: { resourceId: workspace.id, path: workspace.path },
+    });
     const input = {
       sessionId: id,
       projectId: "p",

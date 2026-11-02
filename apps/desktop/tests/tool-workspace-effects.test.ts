@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
+import { ToolRegistry, ToolExecutor } from "@anypal/tool-runtime";
 
 it("evaluates declared workspace effects for arbitrary owners and retains capture on unknown or failed evaluation", () => {
   const registry = new ToolRegistry();

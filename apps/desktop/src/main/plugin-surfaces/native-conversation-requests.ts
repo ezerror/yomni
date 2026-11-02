@@ -15,53 +15,61 @@ interface Pending {
 /** Two-phase handoff: validate again immediately before the standard renderer sends. */
 export class NativeConversationRequests {
   private pending = new Map<string, Pending>();
-  private parents = new Set<number>();
-  constructor(private readonly timeoutMs = 30000) {}
+  constructor(private readonly timeoutMs?: number) {}
   async request(
     parentId: number,
     input: Omit<NativeConversationRequest, "requestId">,
     validate: () => Promise<void>,
     dispatch: (request: NativeConversationRequest) => void,
+    signal?: AbortSignal,
   ): Promise<NativeConversationReceipt | undefined> {
-    if (this.parents.has(parentId))
-      throw new Error("Native conversation request already pending");
-    this.parents.add(parentId);
-    try {
-      await validate();
-      const request = { ...input, requestId: randomUUID() };
-      return await new Promise<NativeConversationReceipt | undefined>(
-        (resolve, reject) => {
-          const timer = setTimeout(
-            () =>
-              entry.finish(
-                "Native conversation request timed out; do not automatically retry",
-              ),
-            this.timeoutMs,
+    signal?.throwIfAborted();
+    await validate();
+    signal?.throwIfAborted();
+    const request = { ...input, requestId: randomUUID() };
+    return await new Promise<NativeConversationReceipt | undefined>(
+      (resolve, reject) => {
+        const timer =
+          this.timeoutMs === undefined
+            ? undefined
+            : setTimeout(
+                () =>
+                  entry.finish(
+                    "Native conversation request timed out; do not automatically retry",
+                  ),
+                this.timeoutMs,
+              );
+        const entry: Pending = {
+          parentId,
+          request,
+          phase: "pending",
+          validate,
+          finish: (error, receipt) => {
+            if (this.pending.get(request.requestId) !== entry) return;
+            clearTimeout(timer);
+            signal?.removeEventListener("abort", cancelled);
+            this.pending.delete(request.requestId);
+            if (error) reject(new Error(error));
+            else resolve(receipt);
+          },
+        };
+        const cancelled = () =>
+          entry.finish(
+            String(signal?.reason ?? "Native conversation request cancelled"),
           );
-          const entry: Pending = {
-            parentId,
-            request,
-            phase: "pending",
-            validate,
-            finish: (error, receipt) => {
-              if (this.pending.get(request.requestId) !== entry) return;
-              clearTimeout(timer);
-              this.pending.delete(request.requestId);
-              if (error) reject(new Error(error));
-              else resolve(receipt);
-            },
-          };
-          this.pending.set(request.requestId, entry);
-          try {
-            dispatch(structuredClone(request));
-          } catch (cause) {
-            entry.finish(String(cause));
-          }
-        },
-      );
-    } finally {
-      this.parents.delete(parentId);
-    }
+        this.pending.set(request.requestId, entry);
+        signal?.addEventListener("abort", cancelled, { once: true });
+        if (signal?.aborted) {
+          cancelled();
+          return;
+        }
+        try {
+          dispatch(structuredClone(request));
+        } catch (cause) {
+          entry.finish(String(cause));
+        }
+      },
+    );
   }
   async claim(parentId: number, requestId: string): Promise<void> {
     const entry = this.pending.get(requestId);

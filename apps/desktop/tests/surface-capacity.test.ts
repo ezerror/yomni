@@ -1,4 +1,5 @@
 import { expect, it, vi } from "vitest";
+import { EventEmitter } from "node:events";
 vi.mock("electron", () => ({
   BrowserWindow: {},
   WebContentsView: class {},
@@ -16,7 +17,6 @@ function fixture() {
   // Exercise the actual admission path without spawning native windows.
   const service = Object.create(SurfaceService.prototype);
   service.entries = new Map();
-  service.pending = new Map();
   service.attachments = [];
   service.nativePanels = new Map();
   service.conversations = { get: async () => ({ projectId: "p" }) };
@@ -56,6 +56,41 @@ function fixture() {
   });
   return { parent, service };
 }
+
+it("waits for the real page scope response beyond three seconds and still honours cancellation", async () => {
+  vi.useFakeTimers();
+  try {
+    const { service } = fixture();
+    const contents = Object.assign(new EventEmitter(), { send: vi.fn() });
+    service.pageScopeRequests = new Map();
+    service.navigationWindow = () => ({ webContents: contents });
+    const controller = new AbortController();
+    const context = {
+      projectId: "p",
+      sessionId: "",
+      runId: "",
+      signal: controller.signal,
+    };
+    let settled = false;
+    const pending = service.currentPageContext(context).finally(() => {
+      settled = true;
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(settled).toBe(false);
+    const request = contents.send.mock.calls[0]![1];
+    service.resolvePageScope(contents, request.requestId, "selected-chat");
+    await expect(pending).resolves.toMatchObject({
+      projectId: "p",
+      sessionId: "selected-chat",
+    });
+    const cancelled = service.currentPageContext(context);
+    controller.abort(new Error("user cancelled"));
+    await expect(cancelled).rejects.toThrow("user cancelled");
+    expect(service.pageScopeRequests.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
+});
 
 it("does not allocate a native frontend surface for a workbench", async () => {
   const { parent, service } = fixture();
@@ -147,12 +182,12 @@ it("serializes overlapping snapshots and actions without rejecting normal concur
     return { title: "ok" };
   });
   await Promise.all(
-    Array.from({ length: 24 }, (_, i) =>
+    Array.from({ length: 96 }, (_, i) =>
       service.invoke(sender, i % 2 ? { id: "visit" } : undefined),
     ),
   );
   expect(peak).toBe(1);
-  expect(service.requestUi).toHaveBeenCalledTimes(24);
+  expect(service.requestUi).toHaveBeenCalledTimes(96);
   expect(service.entries.get("s").queuedRequests).toBe(0);
 });
 
@@ -190,7 +225,7 @@ it("releases failed requests and rejects queued work after the surface closes", 
   ).toBe(true);
 });
 
-it("counts in-flight inline mounts and releases reservations after failure", async () => {
+it("admits inline mounts beyond the former capacity and recovers after failure", async () => {
   const { parent, service } = fixture();
   const rejects: ((reason: Error) => void)[] = [];
   service.create.mockImplementation(
@@ -199,15 +234,13 @@ it("counts in-flight inline mounts and releases reservations after failure", asy
         rejects.push(fail);
       }),
   );
-  const pending = Array.from({ length: 8 }, () =>
+  const pending = Array.from({ length: 48 }, () =>
     service.mount(parent, { id: "tool", sessionId: "s" }),
   );
   const failures = pending.map((item) =>
     expect(item).rejects.toThrow("load failed"),
   );
-  await expect(
-    service.mount(parent, { id: "tool", sessionId: "s" }),
-  ).rejects.toThrow("8 pending");
+  await vi.waitFor(() => expect(rejects).toHaveLength(48));
   rejects.forEach((reject) => reject(new Error("load failed")));
   await Promise.all(failures);
   service.create.mockResolvedValue("recovered");

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { activate, type ProjectState } from "../src/index";
 import type { PluginContext } from "@anypal/plugin-sdk";
+import { ResourceLifetime } from "../../../packages/plugin-host/src/resource-lifetime";
 
 test("header snapshots return while Git is deferred, and refresh does not duplicate a running job", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "pal-actions-background-"));
@@ -17,10 +18,32 @@ test("header snapshots return while Git is deferred, and refresh does not duplic
     pluginId: "pal.project-actions",
     signal,
     storagePath: directory,
-    runBackground: (
-      _context: unknown,
-      task: (signal: AbortSignal) => Promise<void>,
-    ) => tasks.push(task),
+    lifetime: new ResourceLifetime(signal),
+    tasks: {
+      start: (input: import("@anypal/contracts").PluginTaskStart) => {
+        let resolve!: (value: unknown) => void,
+          reject!: (error: unknown) => void;
+        const result = new Promise((done, fail) => {
+          resolve = done;
+          reject = fail;
+        });
+        tasks.push(async (signal) => {
+          try {
+            resolve(
+              await input.run({
+                signal,
+                invocation: { ...input.context!, signal },
+                update() {},
+              }),
+            );
+          } catch (error) {
+            reject(error);
+            throw error;
+          }
+        });
+        return { id: String(tasks.length), result: () => result };
+      },
+    },
     command: () => ({
       execute: async (id: string, input: unknown) => {
         calls.push(id);

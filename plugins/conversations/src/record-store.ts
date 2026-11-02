@@ -71,8 +71,23 @@ export const createInput = z
     id: id.optional(),
     title: z.string().optional(),
     projectId: z.string().min(1).optional(),
+    initial: z
+      .object({
+        pinned: z.boolean().optional(),
+        archived: z.boolean().optional(),
+        preferences: preferences.optional(),
+        messages: z.array(message).optional(),
+        draft: draft.nullable().optional(),
+        attachmentRefs: references.optional(),
+        events: z
+          .array(z.object({ type: z.string().min(1), payload: json }).strict())
+          .optional(),
+      })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .transform(exactJson);
 export const commitInput = z
   .object({
     id,
@@ -91,7 +106,8 @@ export const commitInput = z
   .refine(
     (value) => !(value.messages && value.appendMessages),
     "Choose replacement or appended messages",
-  );
+  )
+  .transform(exactJson);
 const logged = z
   .object({
     version: z.literal(1),
@@ -157,7 +173,8 @@ const tombstone = z
       value.snapshot.revision === value.change.revision &&
       value.snapshot.deletedAt === value.change.time,
     "Conversation deletion marker identity or cursor mismatch",
-  );
+  )
+  .transform(exactJson);
 
 export class ConversationRecordError extends Error {
   constructor(
@@ -597,17 +614,18 @@ export class ConversationRecordStore {
           ? { projectId: action.value.projectId }
           : {}),
         title: action.value.title ?? "",
-        pinned: false,
-        archived: false,
-        preferences: {},
+        pinned: action.value.initial?.pinned ?? false,
+        archived: action.value.initial?.archived ?? false,
+        preferences: action.value.initial?.preferences ?? {},
         createdAt: event.time,
         updatedAt: event.time,
         revision: event.cursor,
         cursor: event.cursor,
-        messages: [],
-        draft: null,
+        messages: action.value.initial?.messages ?? [],
+        draft: action.value.initial?.draft ?? null,
         attachmentRefs: [],
       };
+      extraRefs = action.value.initial?.attachmentRefs ?? [];
     } else {
       if (
         !previous ||
@@ -665,7 +683,10 @@ export class ConversationRecordStore {
         previous?.snapshot.attachmentRefs.filter(
           (ref) => !refs.includes(ref),
         ) ?? [],
-      events: action.kind === "committed" ? (action.value.events ?? []) : [],
+      events:
+        action.kind === "committed"
+          ? (action.value.events ?? [])
+          : (action.value.initial?.events ?? []),
       ...(action.kind === "committed" && action.value.operationId
         ? { operationId: action.value.operationId }
         : {}),
@@ -723,4 +744,24 @@ export class ConversationRecordStore {
 function fingerprint(value: ConversationRecordCommit): string {
   const { expectedRevision: _precondition, ...effects } = value;
   return createHash("sha256").update(JSON.stringify(effects)).digest("hex");
+}
+
+type ExactJson<T> = T extends ConversationRecordJson
+  ? T
+  : T extends readonly (infer Item)[]
+    ? ExactJson<Item>[]
+    : T extends object
+      ? {
+          [Key in keyof T as undefined extends T[Key] ? never : Key]: ExactJson<
+            T[Key]
+          >;
+        } & {
+          [Key in keyof T as undefined extends T[Key]
+            ? Key
+            : never]?: ExactJson<Exclude<T[Key], undefined>>;
+        }
+      : T;
+/** JSON persistence omits absent optional fields before exposing a snapshot. */
+function exactJson<T>(value: T): ExactJson<T> {
+  return JSON.parse(JSON.stringify(value)) as ExactJson<T>;
 }

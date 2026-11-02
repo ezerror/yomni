@@ -1,3 +1,8 @@
+import { ResourceLifetime } from "@anypal/plugin-host";
+import { VisualizationDirectories } from "../src/source-directories";
+import { DirectoryGrantsClient } from "@anypal/plugin-sdk/directory-grants";
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
+import { readPluginManifest } from "../../../packages/plugin-host/src/testing";
 import { expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,12 +16,20 @@ it("uses bound history for branch tools and returns a separate editable source",
   try {
     const workspace = join(root, "workspace");
     await mkdir(workspace);
-    const artifact = (session: string) => {
-      const path = join(root, "store/artifacts/2026/10/27", session);
-      return { path, writablePath: join(path, "sources") };
+    const lifetime = new ResourceLifetime(new AbortController().signal);
+    const grant = {
+      call: async () => ({ signal: lifetime.signal, release: () => {} }),
     };
-    await mkdir(artifact("parent").writablePath, { recursive: true });
-    const source = join(artifact("parent").writablePath, "seasons.html");
+    const ownDirectories = new VisualizationDirectories(
+      join(root, "store/artifacts"),
+      new DirectoryGrantsClient(grant as never),
+      lifetime,
+    );
+    const parentDirectory = await ownDirectories.directory(
+      { projectId: "p", sessionId: "parent" },
+      lifetime.signal,
+    );
+    const source = join(parentDirectory.writablePath, "seasons.html");
     await writeFile(source, "<p>Spring</p>");
     const context: ToolContext = {
       projectId: "p",
@@ -41,28 +54,29 @@ it("uses bound history for branch tools and returns a separate editable source",
       storagePath: join(root, "store"),
       resourcePath: join(import.meta.dirname, ".."),
       signal: context.signal,
-      services: { history: { call } },
-      artifactDirectories: {
-        directory: async (context: ToolContext) => artifact(context.sessionId),
-      },
+      lifetime,
+      services: { history: { call }, directoryGrants: grant },
     } as unknown as PluginContext;
-    const contributions = (await activate(host))!;
-    const tools = new Map(
-      contributions.tools!.map((tool) => [tool.definition.id, tool]),
-    );
+    const manifest = readPluginManifest(new URL("..", import.meta.url));
+    const provider = await toolProviderFixture(activate, host, manifest);
+    const contributions = provider.contributions;
     const commands = new Map(
       contributions.commands!.map((command) => [command.id, command]),
     );
-    const publication = (await tools
-      .get("ui_publish")!
-      .execute({ path: pathToFileURL(source).href }, context)) as {
+    const publication = (await provider.invoke(
+      "ui_publish",
+      { path: pathToFileURL(source).href },
+      context,
+    )) as {
       path: string;
     };
     published = publication.path;
     const branch = { ...context, sessionId: "branch", runId: "branch-run" };
-    const result = (await tools
-      .get("ui_read")!
-      .execute({ path: published }, branch)) as {
+    const result = (await provider.invoke(
+      "ui_read",
+      { path: published },
+      branch,
+    )) as {
       path: string;
       sourcePath: string;
       html: string;
@@ -83,8 +97,50 @@ it("uses bound history for branch tools and returns a separate editable source",
       .run({ path: published }, { context } as never)) as { state: unknown };
     expect(parent.state).toBeNull();
     expect(call).toHaveBeenCalledOnce();
-    const skill = await contributions.skills![0]!.read!(branch);
+    const request = {
+      id: manifest.skills![0]!.id,
+      revision: "visualize-1",
+      execution: { runId: branch.runId },
+    };
+    const skill = await provider.serviceCall(
+      "pal.skills.source",
+      "read",
+      request,
+      branch,
+    );
     expect(skill).toContain("/branch/sources/branch-run/<title>.html");
+    const resources = (await provider.serviceCall(
+      "pal.skills.source",
+      "resources",
+      request,
+      branch,
+    )) as import("@anypal/contracts/skills").SkillResourceTree;
+    expect(resources.entries).toContainEqual({
+      path: "assets/tweak.js",
+      kind: "file",
+    });
+    const page = (await provider.serviceCall(
+      "pal.skills.source",
+      "resource",
+      { ...request, path: "assets/tweak.js", offset: 0 },
+      branch,
+    )) as import("@anypal/contracts/skills").SkillResourcePage;
+    expect(page.content).toBe(
+      (
+        await readFile(
+          join(host.resourcePath!, "skills/visualize/assets/tweak.js"),
+          "utf8",
+        )
+      ).slice(0, 16000),
+    );
+    await expect(
+      provider.serviceCall(
+        "pal.skills.source",
+        "read",
+        { ...request, execution: undefined },
+        branch,
+      ),
+    ).rejects.toThrow("active conversation run");
   } finally {
     await rm(root, { recursive: true, force: true });
   }

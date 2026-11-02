@@ -1,5 +1,9 @@
 import type { ConversationPatch, SessionId } from "./session";
 
+export const CONVERSATION_OWNER = "pal.app-conversations";
+export const CONVERSATION_READ = `${CONVERSATION_OWNER}.read`;
+export const CONVERSATION_WRITE = `${CONVERSATION_OWNER}.write`;
+
 /** The same public read and write contracts are consumed by the desktop shell and plugins. */
 export const CONVERSATION_CATALOG_CONTRACT = {
   contract: "pal.conversations.catalog",
@@ -13,7 +17,7 @@ export const CONVERSATION_OPERATIONS_CONTRACT = {
 /** Invalidates previously read data after a successful durable save. Read get/list again. */
 export interface ConversationCatalogEvent {
   readonly sessionId: SessionId;
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly deleted: boolean;
 }
 export interface ConversationTarget {
@@ -21,7 +25,7 @@ export interface ConversationTarget {
   readonly projectId?: string;
 }
 export interface ConversationProjectQuery {
-  readonly projectId: string;
+  readonly projectId?: string;
 }
 export interface ConversationSearchQuery {
   readonly projectIds: readonly string[];
@@ -31,7 +35,7 @@ export interface ConversationWorkspaceQuery extends ConversationProjectQuery {
   readonly sessionId?: string;
 }
 export interface ConversationMessageTarget extends ConversationTarget {
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly messageId: string;
 }
 export interface ConversationCreateInput extends ConversationProjectQuery {
@@ -55,7 +59,7 @@ export interface ConversationForkInput extends ConversationMessageTarget {
   readonly editContent?: string;
 }
 export interface ConversationClearQueueInput extends ConversationTarget {
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly expectedIds: readonly string[];
   readonly expectedContents?: readonly string[];
 }

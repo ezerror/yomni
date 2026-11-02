@@ -1,3 +1,4 @@
+import { localTasks } from "../../../tools/test-fixtures/local-tasks";
 import { processHost } from "./helpers/process-host.mjs";
 import { expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -18,10 +19,7 @@ it.each(["user", "agent"] as const)(
       storagePath: root,
       grantedPermissions: new Set(["pal.process.spawn"]),
       signal: controller.signal,
-      runBackground: (_context, run) => {
-        tasks.push(run(controller.signal));
-        return "task";
-      },
+      tasks: localTasks(controller.signal, (promise) => tasks.push(promise)),
     });
     const context = {
       sessionId: "s",

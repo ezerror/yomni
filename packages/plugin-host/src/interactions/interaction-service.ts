@@ -64,15 +64,6 @@ export class InteractionService {
     if (old) {
       this.close(source, old.record.id);
     }
-    const same = [...this.entries.values()].filter((e) =>
-      kind === "toast"
-        ? e.record.kind === kind
-        : e.record.kind === kind && e.source.id === source.id,
-    );
-    if (same.length >= (kind === "toast" ? 3 : 50)) {
-      if (kind === "toast") this.remove(same[0]!.record.id, null);
-      else throw new Error("Message limit reached");
-    }
     const record = this.record(source, kind, input.text);
     record.level = input.level ?? "info";
     if (input.actions) record.actions = structuredClone(input.actions);
@@ -144,14 +135,6 @@ export class InteractionService {
     },
   ): Promise<boolean | string | null> {
     source.signal.throwIfAborted();
-    if (
-      [...this.entries.values()].filter(
-        (e) =>
-          e.source.id === source.id &&
-          ["alert", "confirm", "prompt", "approval"].includes(e.record.kind),
-      ).length >= 8
-    )
-      throw new Error("Dialog queue full");
     return new Promise((resolve) => {
       const record = {
         ...this.record(source, kind, input.content ?? ""),

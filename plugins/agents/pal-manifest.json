@@ -1,10 +1,14 @@
 {
   "title": "Agents",
   "author": "PAL",
-
   "category": "productivity",
   "icon": "box",
-  "permissions": ["pal.storage.read", "pal.storage.write", "pal.runs.delegate"],
+  "permissions": [
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.runs.delegate",
+    "pal.executors.read"
+  ],
   "extensions": ["pal.ui.settings"],
   "locales": {
     "zh-CN": {
@@ -14,10 +18,12 @@
   },
   "requiresHost": {
     "pal.conversations.executors": 1,
-    "pal.runs.delegate.roles": 1,
     "pal.conversations.executors.settings": 1,
     "pal.conversations.executors.identity": 1,
-    "pal.context.delegation.options": 2
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1
   },
   "tools": [
     {
@@ -124,58 +130,6 @@
     "provides": {
       "access": [
         {
-          "id": "pal.agents.list",
-          "title": "List agents and teams",
-          "description": "Read the active personal and project agents and teams available in the current project.",
-          "locales": {
-            "zh-CN": {
-              "title": "列出智能体与团队",
-              "description": "读取当前项目可用的个人与项目智能体、团队列表，排除已归档条目。"
-            }
-          },
-          "effect": "read",
-          "scope": "project",
-          "group": {
-            "id": "pal.agents",
-            "title": "Agents and teams",
-            "locales": {
-              "zh-CN": {
-                "title": "智能体与团队"
-              }
-            }
-          },
-          "target": {
-            "kind": "command",
-            "id": "pal.agents.list"
-          }
-        },
-        {
-          "id": "pal.agents.resolve",
-          "title": "Read agent configuration",
-          "description": "Read an agent or team with its prompt, model, tools, limits and member configurations.",
-          "locales": {
-            "zh-CN": {
-              "title": "读取智能体配置",
-              "description": "读取智能体或团队的提示词、模型、工具、运行限制和成员配置。"
-            }
-          },
-          "effect": "read",
-          "scope": "project",
-          "group": {
-            "id": "pal.agents",
-            "title": "Agents and teams",
-            "locales": {
-              "zh-CN": {
-                "title": "智能体与团队"
-              }
-            }
-          },
-          "target": {
-            "kind": "command",
-            "id": "pal.agents.resolve"
-          }
-        },
-        {
           "id": "pal.agents.settings.read",
           "title": "Read agent settings",
           "description": "Read personal and project configurations, their revision, and available model and tool options.",
@@ -254,40 +208,252 @@
             "kind": "command",
             "id": "pal.agents.settings.mutate"
           }
+        },
+        {
+          "id": "pal.agents.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.agents.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.agents.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.agents.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.agents.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.agents.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.agents.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.agents.source.list",
+          "title": "List available agents and teams",
+          "description": "List available agents and teams",
+          "locales": {
+            "zh": {
+              "title": "列出可用智能体与团队",
+              "description": "列出可用智能体与团队"
+            }
+          },
+          "group": {
+            "id": "pal.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.executors.source",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.agents.source.resolve",
+          "title": "Read a selected execution policy",
+          "description": "Read a selected execution policy",
+          "locales": {
+            "zh": {
+              "title": "读取所选执行策略",
+              "description": "读取所选执行策略"
+            }
+          },
+          "group": {
+            "id": "pal.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.executors.source",
+            "operation": "resolve"
+          }
         }
       ],
       "commands": [
-        {
-          "id": "pal.agents.list",
-          "title": "智能体目录",
-          "visibility": "private",
-          "readOnly": true,
-          "requiredPermissions": ["pal.storage.read"],
-          "inputSchema": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": false
-          }
-        },
-        {
-          "id": "pal.agents.resolve",
-          "title": "智能体目录",
-          "visibility": "private",
-          "readOnly": true,
-          "requiredPermissions": ["pal.storage.read"],
-          "inputSchema": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 64
-              }
-            },
-            "required": ["id"],
-            "additionalProperties": false
-          }
-        },
         {
           "id": "pal.agents.settings.read",
           "title": "读取智能体设置",
@@ -483,22 +649,7 @@
       ]
     },
     "consumes": {
-      "slots": [
-        {
-          "id": "pal.agents.source",
-          "target": {
-            "slot": "pal.app-executors.sources",
-            "version": 1
-          },
-          "content": {
-            "title": "智能体",
-            "list": "pal.agents.list",
-            "resolve": "pal.agents.resolve",
-            "settings": true
-          },
-          "commands": ["pal.agents.list", "pal.agents.resolve"]
-        }
-      ]
+      "slots": []
     }
   },
   "settings": {
@@ -512,5 +663,35 @@
       "root": "dist/ui",
       "entry": "settings.html"
     }
-  }
+  },
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "delegation": {
+      "contract": "pal.runs.delegation",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "pal.agents.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.agents.source": {
+      "contract": "pal.executors.source",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["pal.runs.delegate", "pal.executors.read"],
+  "contributions": ["services"]
 }

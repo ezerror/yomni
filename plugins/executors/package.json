@@ -1,0 +1,37 @@
+{
+  "name": "@anypal/plugin-executors",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Agent and team catalogs from ordinary plugin sources.",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "pal-manifest.json",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "exports": "./dist/index.cjs",
+  "pal": {
+    "id": "pal.executors",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack ."
+  },
+  "dependencies": {
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/plugin-host": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@types/node": "^24.3.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7"
+  }
+}

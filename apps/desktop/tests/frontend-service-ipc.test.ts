@@ -1,9 +1,11 @@
+import { unwrapHostResult, type HostResult } from "@anypal/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (...args: any[]) => any>(),
 }));
 vi.mock("electron", () => ({
+  app: { on: vi.fn() },
   BrowserWindow: { fromWebContents: () => ({}), getAllWindows: () => [] },
   ipcMain: {
     handle: (name: string, handler: (...args: any[]) => any) =>
@@ -61,6 +63,15 @@ async function fixture() {
                 call: async () => {
                   for (const listener of listeners) listener({ revision: 1 });
                   return { revision: 1 };
+                },
+              },
+              conflict: {
+                call: async () => {
+                  throw Object.assign(new Error("Changed elsewhere"), {
+                    code: "CONFLICT",
+                    source: "example.data",
+                    retryable: true,
+                  });
                 },
               },
               echo: { call: async (input) => input },
@@ -125,11 +136,11 @@ async function fixture() {
             },
           ]
         : [],
-    cloneServiceHandle: vi.fn(
-      (actual: string, alias: string, project: string) => {
+    frontendServiceHandle: vi.fn(
+      (actual: string, alias: string, scope: { projectId?: string }) => {
         if (actual !== owner || alias !== "data")
           throw new Error("Frontend service must be a declared data service");
-        return runtime.serviceHandle(actual, alias, project);
+        return runtime.serviceHandle(actual, alias, scope.projectId);
       },
     ),
     hostRenderer: async () => "module",
@@ -187,16 +198,27 @@ it("guest IPC binds real sender and epoch, keeps registration ahead of snapshot 
     ipc.handlers.get(`pal.service.${operation}`)!(host.event, {
       ...(input as object),
       epoch,
-    }),
+    }).then(unwrapHostResult),
   );
   const handle = createFrontendServiceHandle(transport, "data");
   const events = handle.subscribe("changed");
   expect(await handle.call("snapshot", {})).toEqual({ revision: 1 });
+  await expect(handle.call("conflict", {})).rejects.toMatchObject({
+    name: "RemoteHostError",
+    code: "CONFLICT",
+    source: "example.data",
+    retryable: true,
+  });
   expect(await events.next()).toMatchObject({ value: { revision: 1 } });
-  expect(host.plugins.cloneServiceHandle).toHaveBeenCalledWith(
+  expect(host.plugins.frontendServiceHandle).toHaveBeenCalledWith(
     host.owner,
     "data",
-    "project",
+    {
+      projectId: "project",
+      sessionId: "bound-session",
+      signal: expect.any(AbortSignal),
+    },
+    undefined,
   );
   const value = { body: "large message ".repeat(20_000) };
   expect(await handle.call("echo", value)).toEqual(value);
@@ -258,13 +280,7 @@ it("guest IPC binds real sender and epoch, keeps registration ahead of snapshot 
 
 it("trusted panel services share the broker and revoke token channels on suspend, close and plugin removal", async () => {
   const host = await fixture();
-  registerPluginUiIpc(
-    host.plugins as never,
-    { get: (id: string) => ({ id }) } as never,
-    {} as never,
-    {} as never,
-    {} as never,
-  );
+  registerPluginUiIpc(host.plugins as never, {} as never);
   const opened = await ipc.handlers.get("plugins:host-panel-open")!(
     host.event,
     {
@@ -283,11 +299,19 @@ it("trusted panel services share the broker and revoke token channels on suspend
       }),
     );
   const transport = createFrontendServiceTransport((operation, input) =>
-    call(`services.${operation}`, input),
+    call(`services.${operation}`, input).then((value) =>
+      unwrapHostResult(value as HostResult<unknown>),
+    ),
   );
   const handle = createFrontendServiceHandle(transport, "data");
   const events = handle.subscribe("changed");
   expect(await handle.call("snapshot", {})).toEqual({ revision: 1 });
+  await expect(handle.call("conflict", {})).rejects.toMatchObject({
+    name: "RemoteHostError",
+    code: "CONFLICT",
+    source: "example.data",
+    retryable: true,
+  });
   expect(await events.next()).toMatchObject({ value: { revision: 1 } });
   const stream = handle.stream("stream", {});
   expect(await stream.next()).toMatchObject({ value: 1 });

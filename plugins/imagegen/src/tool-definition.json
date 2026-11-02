@@ -1,0 +1,52 @@
+{
+  "id": "image_generate",
+  "title": "Generate image",
+  "description": "Generate one image, or edit authorized project images. Images are saved outside the project in an isolated, dated conversation resource directory; display the returned Markdown in the reply. Paid operation: no automatic retries. Configure the independent image model and credential in settings.",
+  "requiredPermissions": [
+    "pal.network.fetch",
+    "pal.fs.read",
+    "pal.fs.write",
+    "pal.models.generate",
+    "pal.storage.read"
+  ],
+  "inputSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["prompt"],
+    "properties": {
+      "prompt": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 32000
+      },
+      "references": {
+        "type": "array",
+        "maxItems": 8,
+        "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        }
+      },
+      "size": {
+        "type": "string",
+        "enum": ["auto", "1024x1024", "1536x1024", "1024x1536"]
+      },
+      "quality": {
+        "type": "string",
+        "enum": ["auto", "low", "medium", "high"]
+      }
+    }
+  },
+  "presentation": {
+    "icon": "camera",
+    "tone": "violet",
+    "kind": "file",
+    "targets": ["prompt"]
+  },
+  "locales": {
+    "zh-CN": {
+      "title": "生成图片"
+    }
+  }
+}

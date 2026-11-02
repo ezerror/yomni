@@ -16,11 +16,10 @@ import {
   ServiceError,
 } from "./service-channel";
 export { ServiceError } from "./service-channel";
+import { scheduleDeadline } from "./deadline";
 
-export const SERVICE_CALL_TIMEOUT_MS = 5_000;
-export const SERVICE_CHANNEL_TIMEOUT_MS = 300_000;
-export const SERVICE_MAX_TIMEOUT_MS = 1_800_000;
-export const SERVICE_MAX_DEPTH = 8;
+export const SERVICE_CALL_TIMEOUT_MS = 0;
+export const SERVICE_CHANNEL_TIMEOUT_MS = 0;
 const HOST = "\0host"; // Not a valid manifest ID; never injected into plugin context.
 const callDepth = new AsyncLocalStorage<number>();
 
@@ -62,27 +61,53 @@ function copy(
     );
   }
 }
-function budget(
-  value: number | undefined,
-  fallback: number,
-  reference = false,
-): number {
-  if (value === 0 && reference) return 0;
+function budget(value: number | undefined, fallback: number): number {
   const result = value ?? fallback;
-  if (
-    !Number.isSafeInteger(result) ||
-    result < 1 ||
-    result > SERVICE_MAX_TIMEOUT_MS
-  )
+  if (!Number.isSafeInteger(result) || result < 0)
     throw new ServiceError(
       "INVALID_TIMEOUT",
-      "Service timeout must be 1..1800000 ms",
+      "Service timeout must be a non-negative integer",
     );
   return result;
 }
 
 /** Explicitly bound, permission-checked, instance-pinned in-process channels. */
+export interface ServiceAuthorization {
+  readonly grantedPermissions: readonly PluginPermission[];
+  readonly signal: AbortSignal;
+  readonly completionSignal: AbortSignal;
+  available(completion?: boolean): boolean;
+}
 export class ServiceRegistry {
+  /** Owner lifecycle work starts a new call chain, independent of whoever caused a load or stop. */
+  withoutInvocation<T>(operation: () => T): T {
+    return this.invocations.exit(() => callDepth.run(0, operation));
+  }
+  private readonly invocations = new AsyncLocalStorage<{
+    owner: string;
+    context: ServiceCallContext;
+    check(): void;
+  }>();
+
+  /** Platform adapters may reuse only a currently executing provider's real call scope. */
+  currentInvocation(owner: string): ServiceCallContext | undefined {
+    const invocation = this.invocations.getStore();
+    if (!invocation || invocation.owner !== owner) return undefined;
+    invocation.context.signal.throwIfAborted();
+    invocation.check();
+    return invocation.context;
+  }
+
+  private dispatch<T>(
+    owner: string,
+    lease: { context: ServiceCallContext; check(): void },
+    action: () => T,
+  ): T {
+    return this.invocations.run(
+      { owner, context: lease.context, check: lease.check },
+      () => callDepth.run(lease.context.depth, action),
+    );
+  }
   private readonly entries = new Map<string, Registered>();
   private readonly subscribers = new Set<{
     name: string;
@@ -94,7 +119,6 @@ export class ServiceRegistry {
     signal: AbortSignal;
     available(): boolean;
   }>();
-  private readonly active = new Map<string, number>();
   constructor(
     private readonly available: (owner: string, projectId?: string) => boolean,
     private readonly permissions: (
@@ -117,6 +141,23 @@ export class ServiceRegistry {
     private readonly finalization?: () =>
       | import("@anypal/contracts").PluginFinalizationLease
       | undefined,
+    private readonly retainExecution: (
+      owner: string,
+      work: Promise<unknown>,
+    ) => void = () => {},
+    private readonly callerAuthority?: (
+      consumer: string,
+      authorization?: ServiceAuthorization,
+      completion?: boolean,
+    ) => import("@anypal/contracts").ServiceCallerAuthority | undefined,
+    private readonly captureAuthorization?: (
+      owner: string,
+      permissions: readonly PluginPermission[],
+    ) => ServiceAuthorization | undefined,
+    private readonly permissionHeld?: (
+      owner: string,
+      permission: PluginPermission,
+    ) => boolean,
   ) {}
 
   register(
@@ -153,11 +194,7 @@ export class ServiceRegistry {
         if (!service.contract) throw new Error("Service needs a contract");
         const methods = Object.entries(service.methods);
         const events = Object.entries(service.events ?? {});
-        if (
-          methods.length + events.length < 1 ||
-          methods.length > 32 ||
-          events.length > 32
-        )
+        if (methods.length + events.length < 1)
           throw new Error(`Invalid service method count: ${name}`);
         for (const [method, implementation] of methods) {
           if (
@@ -167,11 +204,7 @@ export class ServiceRegistry {
               typeof implementation.stream !== "function")
           )
             throw new Error(`Invalid service method: ${name}.${method}`);
-          budget(
-            implementation.timeoutMs,
-            SERVICE_CALL_TIMEOUT_MS,
-            service.transport === "reference",
-          );
+          budget(implementation.timeoutMs, SERVICE_CALL_TIMEOUT_MS);
         }
         for (const [event, implementation] of events) {
           if (
@@ -179,11 +212,7 @@ export class ServiceRegistry {
             typeof implementation?.subscribe !== "function"
           )
             throw new Error(`Invalid service event: ${name}.${event}`);
-          budget(
-            implementation.timeoutMs,
-            SERVICE_CHANNEL_TIMEOUT_MS,
-            service.transport === "reference",
-          );
+          budget(implementation.timeoutMs, SERVICE_CHANNEL_TIMEOUT_MS);
         }
         const lifetime = new AbortController();
         const entry = {
@@ -231,16 +260,26 @@ export class ServiceRegistry {
         return true;
     return false;
   }
-  satisfies(consumer: string, service: PluginService): boolean {
+  private holds(
+    consumer: string,
+    requiredPermissions: readonly PluginPermission[],
+  ): boolean {
     if (consumer === HOST) return true;
+    if (!requiredPermissions.length) return true;
+    if (this.permissionHeld)
+      return requiredPermissions.every((permission) =>
+        this.permissionHeld!(consumer, permission),
+      );
     const held = this.permissions(consumer);
+    return requiredPermissions.every((permission) => held.has(permission));
+  }
+
+  satisfies(consumer: string, service: PluginService): boolean {
     return [
       ...Object.values(service.methods),
       ...Object.values(service.events ?? {}),
-    ].every((method) =>
-      (method.requiredPermissions ?? []).every((permission) =>
-        held.has(permission),
-      ),
+    ].some((operation) =>
+      this.holds(consumer, operation.requiredPermissions ?? []),
     );
   }
 
@@ -281,6 +320,21 @@ export class ServiceRegistry {
         "PERMISSION",
         "Undeclared service permission: " + alias,
       );
+    if (
+      ![
+        ...Object.values(entry.service.methods),
+        ...Object.values(entry.service.events ?? {}),
+      ].some(
+        (operation) =>
+          this.holds(consumer, operation.requiredPermissions ?? []) &&
+          this.holds(entry.owner, operation.requiredPermissions ?? []),
+      )
+    )
+      throw new ServiceError(
+        "PERMISSION",
+        "Service provider no longer holds its declared operation permission: " +
+          name,
+      );
     return name;
   }
 
@@ -301,6 +355,31 @@ export class ServiceRegistry {
         continue;
       }
       const entry = this.entries.get(name)!;
+      // Pin each operation's grants when the handle is acquired. An unrelated
+      // write permission must not revoke a read channel, while a stale write
+      // channel must never acquire a newly restored permission epoch.
+      const capture = (permissions: readonly PluginPermission[] = []) => ({
+        authorization:
+          consumer === HOST
+            ? undefined
+            : this.captureAuthorization?.(consumer, permissions),
+        providerAuthorization: this.captureAuthorization?.(
+          entry.owner,
+          permissions,
+        ),
+      });
+      const methods = new Map(
+        Object.entries(entry.service.methods).map(([method, operation]) => [
+          method,
+          capture(operation.requiredPermissions),
+        ]),
+      );
+      const events = new Map(
+        Object.entries(entry.service.events ?? {}).map(([event, operation]) => [
+          event,
+          capture(operation.requiredPermissions),
+        ]),
+      );
       if (
         (!scopeIndependent && !this.available(entry.owner, projectId)) ||
         entry.signal.aborted
@@ -317,6 +396,8 @@ export class ServiceRegistry {
             input,
             scope,
             consumerSignal,
+            methods.get(method)?.authorization,
+            methods.get(method)?.providerAuthorization,
           ),
         stream: (method, input, scope) =>
           this.stream(
@@ -327,9 +408,20 @@ export class ServiceRegistry {
             input,
             scope,
             consumerSignal,
+            methods.get(method)?.authorization,
+            methods.get(method)?.providerAuthorization,
           ),
         subscribe: (event, scope) =>
-          this.subscribe(consumer, name, entry, event, scope, consumerSignal),
+          this.subscribe(
+            consumer,
+            name,
+            entry,
+            event,
+            scope,
+            consumerSignal,
+            events.get(event)?.authorization,
+            events.get(event)?.providerAuthorization,
+          ),
       };
     }
     return handles;
@@ -358,11 +450,17 @@ export class ServiceRegistry {
     consumer: string,
     name: string,
     entry: Registered,
+    requiredPermissions: readonly PluginPermission[],
     scope: ServiceCallScope | undefined,
     maximum: number,
     consumerSignal?: AbortSignal,
     completion?: CompletionChannel,
+    authorization?: ServiceAuthorization,
+    providerAuthorization?: ServiceAuthorization,
   ) {
+    const finalization = this.finalization?.();
+    finalization?.assertActive();
+    const completing = !!completion || !!finalization;
     const check = () => {
       if (
         this.entries.get(name) !== entry ||
@@ -378,7 +476,23 @@ export class ServiceRegistry {
           !completion?.available())
       )
         throw new ServiceError("DISABLED", "PLUGIN_DISABLED");
-      if (!this.satisfies(consumer, entry.service))
+      const authorized = (owner: string, captured?: ServiceAuthorization) => {
+        if (!completing || !captured)
+          return (
+            this.holds(owner, requiredPermissions) &&
+            captured?.available() !== false
+          );
+        return (
+          captured.available(true) &&
+          requiredPermissions.every((permission) =>
+            captured.grantedPermissions.includes(permission),
+          )
+        );
+      };
+      if (
+        !authorized(consumer, authorization) ||
+        !authorized(entry.owner, providerAuthorization)
+      )
         throw new ServiceError(
           "PERMISSION",
           "Service permission not held: " + name,
@@ -386,18 +500,19 @@ export class ServiceRegistry {
     };
     check();
     const depth = (callDepth.getStore() ?? 0) + 1;
-    if (depth > SERVICE_MAX_DEPTH)
-      throw new ServiceError("DEPTH", "Service call depth exceeded: " + name);
     const requested =
       scope?.timeoutMs === undefined
         ? maximum
         : budget(scope.timeoutMs, maximum);
-    const timeout = maximum === 0 ? requested : Math.min(requested, maximum);
+    const timeout =
+      maximum === 0
+        ? requested
+        : requested === 0
+          ? maximum
+          : Math.min(requested, maximum);
     const owners = [
       ...new Set([...(consumer === HOST ? [] : [consumer]), entry.owner]),
     ];
-    if (owners.some((owner) => (this.active.get(owner) ?? 0) >= 32))
-      throw new ServiceError("LIMIT", "Service task limit reached");
     const controller = new AbortController();
     const signal = AbortSignal.any([
       controller.signal,
@@ -406,41 +521,63 @@ export class ServiceRegistry {
       ...(scope?.signal ? [scope.signal] : []),
       ...(this.operationSignal ? [this.operationSignal(scope)] : []),
       ...(completion ? [completion.signal] : []),
+      ...(authorization
+        ? [completing ? authorization.completionSignal : authorization.signal]
+        : []),
+      ...(providerAuthorization
+        ? [
+            completing
+              ? providerAuthorization.completionSignal
+              : providerAuthorization.signal,
+          ]
+        : []),
     ]);
     signal.throwIfAborted();
-    for (const owner of owners)
-      this.active.set(owner, (this.active.get(owner) ?? 0) + 1);
     const releases = owners.map((owner) =>
       this.track(owner, scope?.projectId, controller, !!completion),
     );
-    const timer =
-      timeout === 0
-        ? undefined
-        : setTimeout(
-            () =>
-              controller.abort(
-                new ServiceError("TIMEOUT", "Service call timed out: " + name),
-              ),
-            timeout,
-          );
+    const cancelDeadline = scheduleDeadline(timeout, () =>
+      controller.abort(
+        new ServiceError("TIMEOUT", "Service call timed out: " + name),
+      ),
+    );
     let closed = false;
     const close = () => {
       if (closed) return;
       closed = true;
-      clearTimeout(timer);
+      cancelDeadline();
       for (const release of releases) release();
-      for (const owner of owners) {
-        const remaining = (this.active.get(owner) ?? 1) - 1;
-        if (remaining) this.active.set(owner, remaining);
-        else this.active.delete(owner);
-      }
       controller.abort(new ServiceError("CANCELLED", "Service channel closed"));
     };
-    const finalization = this.finalization?.();
+    const callerAuthority =
+      consumer === HOST
+        ? undefined
+        : this.callerAuthority?.(consumer, authorization, completing);
     const context: ServiceCallContext = {
       caller: consumer === HOST ? "host" : consumer,
+      ...(callerAuthority ? { callerAuthority } : {}),
       depth,
       signal,
+      ...(authorization || providerAuthorization
+        ? {
+            authorizationSignal: AbortSignal.any([
+              ...(authorization
+                ? [
+                    completing
+                      ? authorization.completionSignal
+                      : authorization.signal,
+                  ]
+                : []),
+              ...(providerAuthorization
+                ? [
+                    completing
+                      ? providerAuthorization.completionSignal
+                      : providerAuthorization.signal,
+                  ]
+                : []),
+            ]),
+          }
+        : {}),
       ...(consumerSignal ? { ownerSignal: consumerSignal } : {}),
       ...(finalization ? { finalization } : {}),
       ...(scope?.projectId === undefined ? {} : { projectId: scope.projectId }),
@@ -452,6 +589,13 @@ export class ServiceRegistry {
       close,
       context,
       abort: (error: unknown) => controller.abort(error),
+      retain: <T>(operation: () => T | PromiseLike<T>): Promise<T> => {
+        // Invoke synchronously, as before; retain the real promise rather than
+        // raceAbort's early rejection when a provider is still unwinding.
+        const work = new Promise<T>((resolve) => resolve(operation()));
+        for (const owner of owners) this.retainExecution(owner, work);
+        return work;
+      },
     };
   }
   private async invoke(
@@ -462,6 +606,8 @@ export class ServiceRegistry {
     input: unknown,
     scope?: ServiceCallScope,
     signal?: AbortSignal,
+    authorization?: ServiceAuthorization,
+    providerAuthorization?: ServiceAuthorization,
   ) {
     const implementation = Object.hasOwn(entry.service.methods, method)
       ? entry.service.methods[method]
@@ -475,13 +621,13 @@ export class ServiceRegistry {
       consumer,
       name,
       entry,
+      implementation.requiredPermissions ?? [],
       scope,
-      budget(
-        implementation.timeoutMs,
-        SERVICE_CALL_TIMEOUT_MS,
-        entry.service.transport === "reference",
-      ),
+      budget(implementation.timeoutMs, SERVICE_CALL_TIMEOUT_MS),
       signal,
+      undefined,
+      authorization,
+      providerAuthorization,
     );
     try {
       const payload = copy(
@@ -490,9 +636,9 @@ export class ServiceRegistry {
         name,
         entry.service.transport === "reference",
       );
-      const result = await callDepth.run(lease.context.depth, () =>
+      const result = await this.dispatch(entry.owner, lease, () =>
         raceAbort(
-          () => implementation.call(payload, lease.context),
+          () => lease.retain(() => implementation.call(payload, lease.context)),
           lease.signal,
         ),
       );
@@ -515,6 +661,8 @@ export class ServiceRegistry {
     input: unknown,
     scope?: ServiceCallScope,
     signal?: AbortSignal,
+    authorization?: ServiceAuthorization,
+    providerAuthorization?: ServiceAuthorization,
   ) {
     const implementation = Object.hasOwn(entry.service.methods, method)
       ? entry.service.methods[method]
@@ -528,13 +676,13 @@ export class ServiceRegistry {
       consumer,
       name,
       entry,
+      implementation.requiredPermissions ?? [],
       scope,
-      budget(
-        implementation.timeoutMs,
-        SERVICE_CHANNEL_TIMEOUT_MS,
-        entry.service.transport === "reference",
-      ),
+      budget(implementation.timeoutMs, SERVICE_CHANNEL_TIMEOUT_MS),
       signal,
+      undefined,
+      authorization,
+      providerAuthorization,
     );
     try {
       const payload = copy(
@@ -543,13 +691,23 @@ export class ServiceRegistry {
         name,
         entry.service.transport === "reference",
       );
-      const source = callDepth.run(lease.context.depth, () =>
+      const source = this.dispatch(entry.owner, lease, () =>
         implementation.stream!(payload, lease.context)[Symbol.asyncIterator](),
       );
       return managedIterator(
         {
-          next: () => callDepth.run(lease.context.depth, () => source.next()),
-          ...(source.return ? { return: () => source.return!() } : {}),
+          next: () =>
+            lease.retain(() =>
+              this.dispatch(entry.owner, lease, () => source.next()),
+            ),
+          ...(source.return
+            ? {
+                return: () =>
+                  lease.retain(() =>
+                    this.dispatch(entry.owner, lease, () => source.return!()),
+                  ),
+              }
+            : {}),
         },
         lease,
         (value) =>
@@ -567,6 +725,8 @@ export class ServiceRegistry {
     event: string,
     scope?: ServiceCallScope,
     signal?: AbortSignal,
+    authorization?: ServiceAuthorization,
+    providerAuthorization?: ServiceAuthorization,
   ) {
     const implementation = Object.hasOwn(entry.service.events ?? {}, event)
       ? entry.service.events![event]
@@ -583,14 +743,13 @@ export class ServiceRegistry {
       consumer,
       name,
       entry,
+      implementation.requiredPermissions ?? [],
       scope,
-      budget(
-        implementation.timeoutMs,
-        SERVICE_CHANNEL_TIMEOUT_MS,
-        entry.service.transport === "reference",
-      ),
+      budget(implementation.timeoutMs, SERVICE_CHANNEL_TIMEOUT_MS),
       signal,
       completion,
+      authorization,
+      providerAuthorization,
     );
     try {
       const subscriber = {
@@ -615,13 +774,12 @@ export class ServiceRegistry {
       lease.signal.addEventListener("abort", remove, { once: true });
       const source = eventIterator(
         (emit) =>
-          callDepth.run(lease.context.depth, () =>
+          this.dispatch(entry.owner, lease, () =>
             implementation.subscribe(emit, lease.context),
           ),
         lease.signal,
         (value) =>
           copy(value, "event", name, entry.service.transport === "reference"),
-        64,
         lease.abort,
       );
       return managedIterator(source, lease, (value) => value);

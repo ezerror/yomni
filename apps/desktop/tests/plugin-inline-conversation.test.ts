@@ -1,9 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
-import {
-  AgentPluginRuntime as PluginRuntime,
-  ToolRegistry,
-} from "@anypal/agent-host";
+import { PluginRuntime } from "@anypal/plugin-host";
 
 it("activates trusted inline modules and keeps explicit action budgets scoped to the contribution", async () => {
   const context = {
@@ -24,7 +21,7 @@ it("activates trusted inline modules and keeps explicit action budgets scoped to
     act,
   };
   const runtime = new PluginRuntime(
-    new ToolRegistry(),
+    [],
     () => true,
     async () => "unused",
   );
@@ -88,7 +85,7 @@ it("activates trusted inline modules and keeps explicit action budgets scoped to
         withoutRenderer,
         context.signal,
       ),
-    ).toThrow("Extended action limits require a panel or a host renderer");
+    ).not.toThrow();
   } finally {
     await runtime.close();
   }

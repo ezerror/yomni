@@ -401,14 +401,18 @@ it("consumed graph references require the declared sync action, unique pinned id
     [{ ...reference, providerId: "foreign.nodes" }],
     [reference, reference],
     [{ ...reference, revision: "" }],
-    Array.from({ length: 17 }, (_, i) => ({
-      ...reference,
-      resourceId: `a-${i}`,
-    })),
   ]) {
     consumed = invalid;
     await expect(registry.request(request, context)).rejects.toThrow();
   }
+  consumed = Array.from({ length: 40 }, (_, i) => ({
+    ...reference,
+    resourceId: `a-${i}`,
+  }));
+  expect(
+    (await registry.request(request, context)).conversationView
+      ?.composerDrafts?.[0]?.consumedReferences,
+  ).toEqual(consumed);
   consumed = [reference];
   const undeclared = new UiRegistry(() => true);
   const metadata = { ...contribution.conversationView! };

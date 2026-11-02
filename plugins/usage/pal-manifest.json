@@ -1,6 +1,5 @@
 {
   "title": "Usage",
-
   "author": "PAL",
   "category": "productivity",
   "icon": "chart-no-axes-column-increasing",
@@ -27,13 +26,18 @@
       "description": "在本地统计服务端返回的 Token 用量和活跃趋势。"
     }
   },
-  "contributions": ["runCompleted"],
+  "contributions": ["services"],
   "requiresHost": {
     "pal.command.callable": 1,
     "pal.command.dispatch": 1,
     "pal.context.command": 1,
     "pal.plugin.declarations": 1,
-    "pal.command.settings": 1
+    "pal.command.settings": 1,
+    "pal.context.catalog": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.withCallPolicy": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.selectService": 1
   },
   "declarations": {
     "provides": {
@@ -62,6 +66,87 @@
           "target": {
             "kind": "command",
             "id": "pal.usage.snapshot"
+          }
+        },
+        {
+          "id": "pal.usage.support.observation-provider.catalog",
+          "title": "Read completion observers",
+          "description": "Read completion observers",
+          "locales": {
+            "zh": {
+              "title": "读取运行完成订阅声明",
+              "description": "读取运行完成订阅声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observation-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.usage.support.observation-provider.deliver",
+          "title": "Process a completed run",
+          "description": "Process a completed run",
+          "locales": {
+            "zh": {
+              "title": "处理已完成的运行",
+              "description": "处理已完成的运行"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observation-provider",
+            "operation": "deliver"
+          }
+        },
+        {
+          "id": "pal.usage.support.observation-provider.schedule",
+          "title": "Update observation timing",
+          "description": "Update observation timing",
+          "locales": {
+            "zh": {
+              "title": "更新后续处理时间",
+              "description": "更新后续处理时间"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observation-provider",
+            "operation": "schedule"
           }
         }
       ],
@@ -93,5 +178,17 @@
       ]
     }
   },
-  "permissions": ["pal.storage.write", "pal.runs.observe"]
+  "permissions": [
+    "pal.storage.write",
+    "pal.runs.observe",
+    "pal.agent-support.observe"
+  ],
+  "provides": {
+    "pal.usage.agent-support.observations": {
+      "contract": "pal.agent-support.observation-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["pal.agent-support.observe"],
+  "consumes": {}
 }

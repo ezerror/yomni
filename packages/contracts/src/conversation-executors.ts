@@ -47,7 +47,7 @@ export interface ConversationExecutorCatalog {
 }
 export interface ConversationExecutorResolutionInput {
   readonly reference: ConversationExecutorRef;
-  readonly projectId: string;
+  readonly projectId?: string;
   /** May only repeat the calling context's host-bound session. */
   readonly sessionId?: string;
 }
@@ -74,6 +74,18 @@ export const EXECUTOR_CATALOG_CONTRACT = {
   contract: "pal.conversations.executors",
   apiVersion: 1,
 } as const;
+/** Sources publish data through the ordinary service registry. */
+export const EXECUTOR_SOURCE_CONTRACT = {
+  contract: "pal.executors.source",
+  apiVersion: 1,
+} as const;
+export const EXECUTOR_READ_PERMISSION = "pal.executors.read";
+export interface ConversationExecutorSourceCatalog {
+  readonly title: string;
+  readonly settings?: boolean;
+  readonly panelId?: string;
+  readonly items: readonly ConversationExecutorItem[];
+}
 export const EXECUTOR_SOURCE_SLOT = "pal.app-executors.sources";
 export const WELCOME_SLOTS = [
   "pal.conversation.welcome.hero",

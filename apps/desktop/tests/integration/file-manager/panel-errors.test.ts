@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import type { RemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { panel } from "./command-panel-fixture";
 const roots: string[] = [];
 afterEach(async () => {
@@ -54,7 +54,7 @@ it("keeps a working tree when the requested file is missing", async () => {
   expect((await render(bound, context)).data).toHaveProperty("resourceError");
 });
 it("returns a file manager view when the remote connection is refused", async () => {
-  const stop = installRemoteWorkspaceTransport({
+  const transport: RemoteWorkspaceTransport = {
     file: async () => {
       throw new Error("connect ECONNREFUSED 127.0.0.1:1070");
     },
@@ -64,16 +64,13 @@ it("returns a file manager view when the remote connection is refused", async ()
     pty: async () => {
       throw new Error("unused");
     },
+  };
+  const { render, run, context, request } = await panel(
+    "ssh://profile/project",
+    transport,
+  );
+  expect((await render(request, context)).data).toMatchObject({
+    rootEntries: [],
+    rootError: expect.stringContaining("ECONNREFUSED"),
   });
-  try {
-    const { render, run, context, request } = await panel(
-      "ssh://profile/project",
-    );
-    expect((await render(request, context)).data).toMatchObject({
-      rootEntries: [],
-      rootError: expect.stringContaining("ECONNREFUSED"),
-    });
-  } finally {
-    stop();
-  }
 });

@@ -12,10 +12,8 @@ import {
   PROCESS_COMMAND_DEFINITIONS,
   type PluginModule,
 } from "@anypal/contracts";
-import {
-  AgentPluginRuntime,
-  ToolRegistry,
-} from "../../../packages/agent-host/src/index";
+import { AgentPluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import { parsePluginManifest } from "../../../packages/plugin-host/src/manifest";
 import { registerClipboardCommands } from "../src/main/plugins/clipboard/clipboard-command-service";
 import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";

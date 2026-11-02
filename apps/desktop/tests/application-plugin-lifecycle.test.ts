@@ -1,14 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
 import type { ServiceHandle } from "@anypal/contracts";
-import { ExecutionResources } from "../src/main/services/execution-resources";
 
 it("runs without projects and releases A without restarting the shared provider or cancelling B and application calls", async () => {
-  let workspaces = [
-    { id: "a", path: "/a" },
-    { id: "b", path: "/b" },
-  ];
-  const resources = new ExecutionResources(() => workspaces);
+  const operation = new AbortController();
   const activate = vi.fn(),
     deactivate = vi.fn();
   const pending = new Map<
@@ -17,7 +12,7 @@ it("runs without projects and releases A without restarting the shared provider 
   >();
   const contract = { contract: "example.records", apiVersion: 1 };
   const runtime = new PluginRuntime(
-    [{ executionSignal: (context) => resources.signal(context) }],
+    [],
     () => true,
     async () => "storage",
   );
@@ -44,6 +39,11 @@ it("runs without projects and releases A without restarting the shared provider 
                 wait: {
                   call: async (input, context) =>
                     new Promise<string>((finish) => {
+                      context.signal.addEventListener(
+                        "abort",
+                        () => finish("cancelled"),
+                        { once: true },
+                      );
                       pending.set(String(input), {
                         signal: context.signal,
                         finish,
@@ -88,12 +88,11 @@ it("runs without projects and releases A without restarting the shared provider 
   };
   try {
     await runtime.reconcile(wanted, bindings);
-    const a = handle.call("wait", "a", { projectId: "a" });
+    const a = handle.call("wait", "a", { signal: operation.signal });
     const rejectedA = expect(a).rejects.toThrow("EXECUTION_RESOURCE_REMOVED");
-    const b = handle.call("wait", "b", { projectId: "b" });
+    const b = handle.call("wait", "b");
     const application = handle.call("wait", "application");
-    workspaces = workspaces.filter((item) => item.id !== "a");
-    await resources.refresh();
+    operation.abort(new Error("EXECUTION_RESOURCE_REMOVED"));
     await runtime.reconcile(wanted, bindings);
     await rejectedA;
     expect(pending.get("a")!.signal.aborted).toBe(true);
@@ -106,8 +105,6 @@ it("runs without projects and releases A without restarting the shared provider 
     expect(await b).toBe("B continues");
     expect(await application).toBe("Application continues");
     // No business catalog is required to keep either plugin active.
-    workspaces = [];
-    await resources.refresh();
     await runtime.reconcile(wanted, bindings);
     const noProject = handle.call("wait", "no-project");
     pending.get("no-project")!.finish("Ready");
@@ -115,7 +112,6 @@ it("runs without projects and releases A without restarting the shared provider 
     expect(activate).toHaveBeenCalledOnce();
   } finally {
     await runtime.close();
-    await resources.close();
   }
   expect(deactivate).toHaveBeenCalledOnce();
 });

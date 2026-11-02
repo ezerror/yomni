@@ -1,9 +1,14 @@
+import { readFileSync } from "node:fs";
+import { modelOwnerFixture } from "./fixtures/model-owner";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile, copyFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "esbuild";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+import { startConversationRuntime } from "../../../tools/test-fixtures/conversation-runtime";
+import { runSchedulingProtocol } from "../../../tools/test-fixtures/run-scheduling";
+import type { RunSchedulingOperations } from "@anypal/contracts/run-execution";
 import { afterEach, describe, expect, it } from "vitest";
 import type {
   ChatMessage,
@@ -16,16 +21,8 @@ import type {
   RunId,
   ToolContext,
 } from "@anypal/contracts";
-import {
-  CodexRuntime,
-  type ThreadBinding,
-} from "../src/main/connections/protocols/codex-runtime";
-import type {
-  AgentRpc,
-  RpcMessage,
-} from "../src/main/connections/transport/stdio-rpc";
-import { publicModelOption } from "../src/main/services/public-model-option";
-import { reasoningOptionProfile } from "./fixtures/reasoning-option-profile";
+import { publicModelOption } from "../../../tools/test-fixtures/public-model-option";
+import { reasoningOptionProfile } from "../../../tools/test-fixtures/reasoning-option-profile";
 
 interface WorkflowPayloadNode {
   id: string;
@@ -49,53 +46,6 @@ interface WorkflowRunFixture {
   error?: string;
   nodes: Record<string, { sessionId?: string }>;
 }
-
-interface WorkflowServiceFixture {
-  initialize(): Promise<void>;
-  dispose(): void;
-  snapshot(
-    context: ToolContext,
-    toolCallId?: string,
-    projectWide?: boolean,
-  ): { workflows: WorkflowDefinitionFixture[] };
-  act(
-    input: { action: string; value?: string },
-    context: ToolContext,
-    toolCallId?: string,
-    projectWide?: boolean,
-  ): Promise<unknown>;
-  store: { flow(id: string): WorkflowRunFixture | undefined };
-}
-
-// Keep the plugin's compilation boundary: the host enables stricter optional
-// property checks than this independently built plugin. Bundle its real source
-// in memory rather than making host tsc re-typecheck unrelated plugin methods.
-const bundledWorkflow = await build({
-  stdin: {
-    contents:
-      'export { WorkflowService } from "./src/service.ts"; export { WorkflowStore } from "./src/store.ts";',
-    resolveDir: fileURLToPath(
-      new URL("../../../plugins/workflow/", import.meta.url),
-    ),
-    loader: "ts",
-  },
-  bundle: true,
-  write: false,
-  platform: "node",
-  format: "esm",
-  logLevel: "silent",
-});
-const workflowModuleUrl = `data:text/javascript;base64,${Buffer.from(bundledWorkflow.outputFiles[0]!.contents).toString("base64")}`;
-const workflowModule = await import(workflowModuleUrl);
-const WorkflowService = workflowModule.WorkflowService as new (
-  host: PluginContext,
-) => WorkflowServiceFixture;
-const WorkflowStore = workflowModule.WorkflowStore as new (
-  directory: string,
-) => {
-  load(): Promise<void>;
-  workflow(id: string): WorkflowDefinitionFixture | undefined;
-};
 
 const cliProfile: ModelProfile = {
   id: "fixture-cli",
@@ -139,60 +89,13 @@ const cliProfile: ModelProfile = {
   },
 };
 
-/** Only the RPC transport is substituted. CodexRuntime still builds every thread/turn request. */
-class CompletedCodexRpc implements AgentRpc {
-  readonly listeners = new Set<(message: RpcMessage) => void>();
-  readonly calls: { method: string; params: Record<string, unknown> }[] = [];
-  closed = false;
-  constructor(
-    private readonly threadId: string,
-    private readonly turnId: string,
-  ) {}
-  async request<T = unknown>(method: string, params: unknown): Promise<T> {
-    this.calls.push({
-      method,
-      params: structuredClone(params) as Record<string, unknown>,
-    });
-    if (method === "thread/start" || method === "thread/resume")
-      return { thread: { id: this.threadId } } as T;
-    if (method === "turn/start") {
-      for (const listener of this.listeners) {
-        listener({
-          method: "item/agentMessage/delta",
-          params: {
-            threadId: this.threadId,
-            delta: "<handoff>Fixture completed.</handoff>",
-          },
-        });
-        listener({
-          method: "turn/completed",
-          params: {
-            threadId: this.threadId,
-            turn: { id: this.turnId, status: "completed" },
-          },
-        });
-      }
-      return { turn: { id: this.turnId } } as T;
-    }
-    throw new Error(`Unexpected fixture RPC: ${method}`);
-  }
-  notify() {}
-  reply() {}
-  reject() {}
-  subscribe(listener: (message: RpcMessage) => void) {
-    this.listeners.add(listener);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-  close() {
-    this.closed = true;
-  }
+interface CompletedCodexRpc {
+  calls: { method: string; params: Record<string, unknown> }[];
+  closed: boolean;
 }
-
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+  for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 
 const lowSelection: ModelSelection = {
@@ -237,16 +140,34 @@ const graph = (nodes: WorkflowPayloadNode[] = [task()]) => ({
 async function fixture() {
   const directory = await mkdtemp(join(tmpdir(), "pal-workflow-cli-runtime-"));
   const controller = new AbortController();
-  let dispose = () => {};
   cleanups.push(async () => {
     controller.abort();
-    dispose();
     await rm(directory, { recursive: true, force: true });
   });
   const rpcConnections: CompletedCodexRpc[] = [];
+  const modelOwner = await modelOwnerFixture(join(directory, "models"));
+  cleanups.push(() => modelOwner.close());
+  const cliClient = await modelOwner.enableCli();
+  const wireLog = join(directory, "wire.jsonl"),
+    entry = join(directory, "native.cjs"),
+    shim = join(directory, "native.cmd");
+  await copyFile(
+    fileURLToPath(new URL("./fixtures/workflow-codex.cjs", import.meta.url)),
+    entry,
+  );
+  await writeFile(shim, '@"node" "%dp0%\\native.cjs" %*');
+  const actualConnection = await cliClient.save({
+    name: "Native fixture",
+    adapterId: "codex",
+    authentication: "cli",
+    enabled: true,
+    executable: shim,
+    models: cliProfile.models,
+  });
+  await cliClient.inspect(actualConnection.id);
+  await writeFile(wireLog, "");
   const apiDispatches: ModelSelection[] = [];
-  const background: ((signal: AbortSignal) => Promise<void>)[] = [];
-  const bindings = new Map<string, ThreadBinding>();
+
   const transcripts = new Map<string, ChatMessage[]>();
   const results = new Map<string, ScheduledRunSnapshot>();
   // This is the actual host producer, not a plugin-specific reimplementation of model metadata.
@@ -254,8 +175,12 @@ async function fixture() {
     publicModelOption(cliProfile, cliProfile.models),
     publicModelOption(reasoningOptionProfile, reasoningOptionProfile.models),
   ];
-  const scheduling: PluginSchedulingApi = {
-    options: async () => ({ conversations: [], models }),
+  const scheduling: Partial<RunSchedulingOperations> = {
+    options: async () => ({
+      conversations: [],
+      models,
+      isolatedWorkspaces: false,
+    }),
     target: async (projectId, sessionId, selection) => ({
       projectId,
       sessionId,
@@ -283,8 +208,6 @@ async function fixture() {
         });
         return { runId };
       }
-      const rpc = new CompletedCodexRpc(target.sessionId, runId);
-      rpcConnections.push(rpc);
       const history = transcripts.get(target.sessionId) ?? [];
       history.push({
         id: randomUUID(),
@@ -293,18 +216,9 @@ async function fixture() {
         createdAt: new Date().toISOString(),
       });
       transcripts.set(target.sessionId, history);
-      const runtime = new CodexRuntime(
-        {
-          connect: async () => rpc,
-          load: async (sessionId) => bindings.get(sessionId),
-          save: async (sessionId, binding) => {
-            bindings.set(sessionId, binding);
-          },
-          approve: async () => {
-            throw new Error("Offline fixture must not ask for approval");
-          },
-        },
-        target.selection,
+      const runtime = await modelOwner.nativeRuntime(
+        { ...target.selection, profileId: actualConnection.id },
+        { signal },
       );
       const request = {
         sessionId: target.sessionId,
@@ -321,41 +235,70 @@ async function fixture() {
         if (event.type === "completed") completed = true;
       }
       expect(completed).toBe(true);
-      expect(rpc.closed).toBe(true);
+      const all = readFileSync(wireLog, "utf8")
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+      const latest = all.slice(
+        all.map((row: { kind?: string }) => row.kind).lastIndexOf("spawn"),
+      );
+      const pid = latest[0]!.pid as number;
+      await expect
+        .poll(() => {
+          try {
+            process.kill(pid, 0);
+            return true;
+          } catch {
+            return false;
+          }
+        })
+        .toBe(false);
+      rpcConnections.push({
+        closed: true,
+        calls: latest.filter(
+          (row: { method?: string }) =>
+            row.method &&
+            ["thread/start", "thread/resume", "turn/start"].includes(
+              row.method,
+            ),
+        ),
+      });
       results.set(runId, { outcome: "completed", text, tools: [] });
       return { runId };
     },
     snapshot: async (_target, runId) =>
       results.get(runId) ?? { outcome: "unknown", text: "", tools: [] },
   };
-  const host = {
-    storagePath: directory,
-    signal: controller.signal,
-    scheduling,
-    runBackground: (
-      _context: unknown,
-      operation: (signal: AbortSignal) => Promise<void>,
-    ) => {
-      background.push(operation);
-    },
-    invalidateUi() {},
-  } as unknown as PluginContext;
+  const schedulingSource = runSchedulingProtocol(scheduling, (_method, call) =>
+    expect(call.caller).toBe("pal.workflow"),
+  );
+  const workflowSource = await builtSource("workflow");
+  const h = await startConversationRuntime({
+    root: join(directory, "runtime"),
+    sources: [schedulingSource, workflowSource],
+  });
+  cleanups.push(() => h.close());
+  const storage = join(h.root, "pal.workflow", "workflow-workbench.json");
+  const snapshot = async () =>
+    JSON.parse(await readFile(storage, "utf8")) as {
+      workflows: WorkflowDefinitionFixture[];
+      flows: (WorkflowRunFixture & { id: string; taskId?: string })[];
+    };
   const context = {
     projectId: "fixture-project",
     sessionId: "",
+    runId: "",
     workspacePath: directory,
     signal: controller.signal,
-  } as ToolContext;
-  let service = new WorkflowService(host);
-  dispose = () => service.dispose();
-  await service.initialize();
+  };
+  const request = { id: "pal.workflow.workbench", sessionId: "", locale: "en" };
   const act = (action: string, value: Record<string, unknown>) =>
-    service.act(
-      { action, value: JSON.stringify(value) },
+    h.runtime.ui.request(
+      { ...request, action: { id: action, value: JSON.stringify(value) } },
       context,
-      undefined,
-      true,
     );
+
   return {
     models,
     rpcConnections,
@@ -366,16 +309,23 @@ async function fixture() {
           .filter((call) => call.method === "turn/start")
           .map((call) => call.params),
       ),
-    service: () => service,
     create: async (
       selection: ModelSelection,
       nodes: WorkflowPayloadNode[] = [task()],
     ) => {
-      const { id } = (await act("createWorkflow", {
+      const before = new Set(
+        (await snapshot().catch(() => ({ workflows: [] }))).workflows.map(
+          (row) => row.id,
+        ),
+      );
+      await act("createWorkflow", {
         title: "CLI reasoning regression",
         graph: graph(nodes),
         selection,
-      })) as { id: string };
+      });
+      const id = (await snapshot()).workflows.find(
+        (row) => !before.has(row.id),
+      )!.id;
       return id;
     },
     update: (
@@ -390,29 +340,38 @@ async function fixture() {
         selection,
       }),
     reopen: async (id: string) => {
-      // Read independently from disk before reopening the service used to execute it.
-      const store = new WorkflowStore(directory);
-      await store.load();
-      const stored = store.workflow(id);
+      const stored = (await snapshot()).workflows.find((row) => row.id === id);
       expect(stored).toBeDefined();
-      service.dispose();
-      service = new WorkflowService(host);
-      await service.initialize();
+      const selected = new Set(
+        h.runtime
+          .list()
+          .filter((row) => row.state === "active")
+          .map((row) => row.manifest.id),
+      );
+      selected.delete("pal.workflow");
+      await h.runtime.reconcile(selected);
+      selected.add("pal.workflow");
+      await h.runtime.reconcile(selected);
+      const view = await h.runtime.ui.request(request, context);
       expect(
-        service
-          .snapshot(context, undefined, true)
-          .workflows.find((row) => row.id === id),
+        (
+          view.data as { workflows: WorkflowDefinitionFixture[] }
+        ).workflows.find((row) => row.id === id),
       ).toEqual(stored);
       return stored!;
     },
     run: async (workflowId: string) => {
-      const { flowId } = (await act("runWorkflow", { workflowId })) as {
-        flowId: string;
-      };
-      const operation = background.shift();
-      expect(operation).toBeDefined();
-      await operation!(controller.signal);
-      const flow = service.store.flow(flowId)!;
+      const before = new Set((await snapshot()).flows.map((row) => row.id));
+      const tasksBefore = new Set(h.runtime.tasks.list().map((row) => row.id));
+      await act("runWorkflow", { workflowId });
+      const task = h.runtime.tasks
+        .list()
+        .find(
+          (row) => row.owner === "pal.workflow" && !tasksBefore.has(row.id),
+        );
+      expect(task).toBeDefined();
+      await h.runtime.tasks.result(task!.id);
+      const flow = (await snapshot()).flows.find((row) => !before.has(row.id))!;
       expect(
         flow.status,
         JSON.stringify({ error: flow.error, nodes: flow.nodes }),

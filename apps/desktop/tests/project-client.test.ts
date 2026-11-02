@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectCatalogEvent, ServiceHandle } from "@anypal/contracts";
-import { ProjectClient } from "../src/main/projects/project-client";
+import { ProjectClient } from "../../../tools/test-fixtures/project-client";
 
 const snapshot = (revision: number, name: string): ProjectCatalogEvent => ({
   revision,

@@ -1,77 +1,64 @@
 import {
   BrowserWindow,
+  app,
   ipcMain,
   screen,
   type IpcMainInvokeEvent,
 } from "electron";
-import { join } from "node:path";
 import { z } from "zod";
 
-const requestSchema = z
-  .object({
-    tabList: z
-      .object({
-        activeId: z.string().max(200),
-        searchLabel: z.string().max(100),
-        emptyLabel: z.string().max(100),
-        closeLabel: z.string().max(100),
-      })
-      .optional(),
-    variant: z.enum(["context", "dropdown"]).optional(),
-    width: z.number().int().min(200).max(420).optional(),
-    maxHeight: z.number().int().min(80).max(1200).optional(),
-    x: z.number().finite(),
-    y: z.number().finite(),
-    tokens: z
-      .record(z.string().regex(/^--mu-/), z.string().max(500))
-      .refine((value) => Object.keys(value).length <= 256)
-      .optional(),
-    items: z
-      .array(
-        z.object({
-          id: z.string().min(1).max(200),
-          label: z.string().max(2048),
-          disabled: z.boolean().optional(),
-          separator: z.boolean().optional(),
-          icon: z
-            .enum(["globe", "file", "terminal", "box", "folder", "git-diff"])
-            .optional(),
-          image: z
-            .string()
-            .max(200000)
-            .regex(/^(https?:\/\/|data:image\/)/i)
-            .optional(),
-          children: z
-            .array(
-              z.object({
-                id: z.string().min(1).max(200),
-                label: z.string().max(200),
-                disabled: z.boolean().optional(),
-              }),
-            )
-            .max(30)
-            .optional(),
-          controls: z
-            .object({
-              value: z.string().max(100),
-              buttons: z
-                .array(
-                  z.object({
-                    id: z.string().min(1).max(200),
-                    label: z.string().max(100),
-                    disabled: z.boolean().optional(),
-                  }),
-                )
-                .max(4),
-            })
-            .optional(),
-        }),
-      )
-      .max(10000),
-  })
-  .refine((request) => !!request.tabList || request.items.length <= 100, {
-    message: "Ordinary menus support at most 100 items",
-  });
+const requestSchema = z.object({
+  tabList: z
+    .object({
+      activeId: z.string(),
+      searchLabel: z.string(),
+      emptyLabel: z.string(),
+      closeLabel: z.string(),
+    })
+    .optional(),
+  variant: z.enum(["context", "dropdown"]).optional(),
+  width: z.number().int().positive().optional(),
+  maxHeight: z.number().int().positive().optional(),
+  x: z.number().finite(),
+  y: z.number().finite(),
+  tokens: z.record(z.string().regex(/^--mu-/), z.string()).optional(),
+  items: z.array(
+    z.object({
+      id: z.string().min(1),
+      label: z.string(),
+      disabled: z.boolean().optional(),
+      separator: z.boolean().optional(),
+      icon: z
+        .enum(["globe", "file", "terminal", "box", "folder", "git-diff"])
+        .optional(),
+      image: z
+        .string()
+        .regex(/^(https?:\/\/|data:image\/)/i)
+        .optional(),
+      children: z
+        .array(
+          z.object({
+            id: z.string().min(1),
+            label: z.string(),
+            disabled: z.boolean().optional(),
+          }),
+        )
+        .optional(),
+      controls: z
+        .object({
+          value: z.string(),
+          buttons: z.array(
+            z.object({
+              id: z.string().min(1),
+              label: z.string(),
+              disabled: z.boolean().optional(),
+            }),
+          ),
+        })
+        .optional(),
+    }),
+  ),
+});
 type Request = z.infer<typeof requestSchema> & {
   submenuSide?: "left" | "right" | undefined;
 };
@@ -82,11 +69,27 @@ type Entry = {
   id: number;
   request: Request | null;
   finish: ((value: string | null) => void) | null;
+  dispose(): void;
 };
 
 /** A preloaded, menu-only child window. Never changes plugin view visibility. */
-export function registerPanelMenu(): void {
+export interface PanelMenuFrontends {
+  preload(parent: BrowserWindow): string | undefined;
+  load(
+    parent: BrowserWindow,
+    popup: BrowserWindow,
+    frontend: string,
+  ): Promise<void>;
+}
+export function registerPanelMenu(frontends?: PanelMenuFrontends): void {
   const entries = new Map<BrowserWindow, Entry>();
+  let quitting = false;
+  // Release owned menu children before Electron closes their parent windows.
+  app.on("before-quit", () => {
+    quitting = true;
+    for (const entry of [...entries.values()]) entry.dispose();
+  });
+  const preparedFrontends = new WeakMap<BrowserWindow, string>();
   const trace = (phase: string, id: number) => {
     if (process.env.ELECTRON_RENDERER_URL)
       console.info(`[panel-menu] ${phase} request=${id}`);
@@ -123,9 +126,15 @@ export function registerPanelMenu(): void {
     }
     finish?.(value);
   };
-  const ensure = (parent: BrowserWindow): Entry => {
+  const ensure = (parent: BrowserWindow, frontend?: string): Entry => {
+    if (quitting) throw new Error("The application is closing");
+    if (frontend) preparedFrontends.set(parent, frontend);
+    frontend ??= preparedFrontends.get(parent);
     const existing = entries.get(parent);
     if (existing) return existing;
+    const preload = frontend && frontends?.preload(parent);
+    if (!frontend || !frontends || !preload)
+      throw new Error("Prepare a declared menu frontend before opening a menu");
     const popup = new BrowserWindow({
       parent,
       show: false,
@@ -140,7 +149,7 @@ export function registerPanelMenu(): void {
       skipTaskbar: true,
       hasShadow: false,
       webPreferences: {
-        preload: join(__dirname, "../preload/index.cjs"),
+        preload,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
@@ -153,6 +162,7 @@ export function registerPanelMenu(): void {
       id: 0,
       request: null,
       finish: null,
+      dispose: () => {},
     };
     entries.set(parent, entry);
     popup.webContents.on("preload-error", (_event, _path, error) => {
@@ -185,19 +195,22 @@ export function registerPanelMenu(): void {
       dismiss(entry);
       if (!popup.isDestroyed()) popup.destroy();
     };
+    entry.dispose = dispose;
     parent.once("closed", dispose);
+    popup.once("closed", dispose);
     popup.webContents.once("render-process-gone", dispose);
-    const url = process.env.ELECTRON_RENDERER_URL;
-    entry.loaded = url
-      ? popup.loadURL(new URL("menu.html", url).href)
-      : popup.loadFile(join(__dirname, "../renderer/menu.html"));
+    entry.loaded = frontends.load(parent, popup, frontend);
     void entry.loaded.catch((error) => {
       console.error("[panel-menu] page failed to load", error);
       dispose();
     });
     return entry;
   };
-  ipcMain.handle("panel-menu:prepare", (event) => ensure(host(event)).loaded);
+  ipcMain.handle(
+    "panel-menu:prepare",
+    (event, frontend: unknown) =>
+      ensure(host(event), z.string().min(1).optional().parse(frontend)).loaded,
+  );
   ipcMain.handle("panel-menu:dismiss", (event, raw: unknown) => {
     const entry = entries.get(host(event));
     const owner = z.string().uuid().parse(raw);
@@ -248,7 +261,7 @@ export function registerPanelMenu(): void {
   ipcMain.handle("panel-menu:fit", (event, id: unknown, height: unknown) => {
     const [parent, entry] = owned(event);
     if (id !== entry.id || !entry.request) return;
-    const cssHeight = z.number().finite().positive().max(10000).parse(height);
+    const cssHeight = z.number().finite().positive().parse(height);
     const zoom = parent.webContents.getZoomFactor(),
       bounds = parent.getContentBounds();
     const reserve = entry.request.items.some((item) => item.children?.length)

@@ -34,7 +34,6 @@ import { contained, webUrl } from "./policy";
 import { guestPageHost } from "./guest-page-host";
 import { GuestPageView, type PageView } from "./guest-page-view";
 import { PageAnnotations } from "./page-annotations";
-import { AnnotationDrafts } from "./annotation-drafts";
 import { BrowserExtensions } from "./browser-extensions";
 import { BrowserExtensionRuntime } from "./browser-extension-runtime";
 import { PageChromeStore } from "./page-chrome-store";
@@ -56,8 +55,6 @@ interface Preview {
 /** A generic native capability. No plugin-specific UI, IDs, scripts or page-reading API. */
 export class WebPreviewService {
   private readonly annotations = new PageAnnotations();
-  private readonly annotationDrafts = new AnnotationDrafts();
-  private readonly annotationSubmissions = new Set<string>();
   private readonly extensionManagers = new Map<string, BrowserExtensions>();
   private readonly chromeStores = new WeakMap<WebContents, PageChromeStore>();
   private readonly extensionStates = new WeakMap<
@@ -368,42 +365,29 @@ export class WebPreviewService {
   }
   private entries = new Map<string, Preview>();
   private protectedSessions = new WeakSet<import("electron").Session>();
-  constructor(
-    private surfaces: SurfaceService,
-    private attachments?: import("../extensions/attachment-service").AttachmentService,
-  ) {
+  constructor(private surfaces: SurfaceService) {
     ipcMain.handle(
-      "composer:browser-annotation-action",
+      "web-preview:annotation-action",
       async (event, input: unknown) => {
         if (event.senderFrame !== event.sender.mainFrame)
           throw new Error("Host document required");
         const value = z
           .object({
-            projectId: z.string().min(1).max(200),
+            projectId: z.string().min(1).max(200).optional(),
             sessionId: z.string().max(200).optional(),
             pageId: z.string().uuid(),
             commentId: z.string().uuid(),
-            action: z.enum(["edit", "remove"]),
+            action: z.literal("edit"),
           })
           .strict()
           .parse(input);
         const entry = this.entries.get(value.pageId);
-        if (!entry) {
-          if (
-            value.action !== "remove" ||
-            !BrowserWindow.fromWebContents(event.sender)
-          )
-            return false;
-          await this.annotationDrafts.stage(event.sender, {
-            projectId: value.projectId,
-            ...(value.sessionId ? { sessionId: value.sessionId } : {}),
-            removeId: value.commentId,
-          });
-          return true;
-        }
+        if (!entry) return false;
         if (
           entry.owner.parent.webContents !== event.sender ||
-          entry.owner.projectId !== value.projectId ||
+          (entry.owner.projectId && entry.owner.projectId !== "independent"
+            ? entry.owner.projectId
+            : undefined) !== value.projectId ||
           (entry.owner.request.sessionId || "") !== (value.sessionId || "")
         )
           throw new Error("Annotation outside source conversation");
@@ -413,23 +397,6 @@ export class WebPreviewService {
           ...this.state(entry),
           annotations: { ...this.annotations.state(contents), focus: true },
         });
-        if (value.action === "remove") {
-          await this.annotationDrafts.stage(event.sender, {
-            projectId: entry.owner.projectId,
-            ...(value.sessionId ? { sessionId: value.sessionId } : {}),
-            removeId: value.commentId,
-          });
-          if (entry.view.getVisible())
-            this.annotations.remove(contents, value.commentId);
-          else {
-            entry.owner.tab(false, this.title(entry));
-            this.select(entry);
-            for (let count = 0; count < 40 && !entry.view.getVisible(); count++)
-              await new Promise((resolve) => setTimeout(resolve, 25));
-            this.annotations.remove(contents, value.commentId);
-          }
-          return true;
-        }
         entry.owner.tab(false, this.title(entry));
         this.select(entry);
         for (let count = 0; count < 40 && !entry.view.getVisible(); count++)
@@ -524,6 +491,7 @@ export class WebPreviewService {
           }
         },
       },
+      this.annotations,
     );
     this.containers.onLayout = (owner) => {
       for (const entry of this.pages(owner)) {
@@ -1111,84 +1079,7 @@ export class WebPreviewService {
       } else if (command.type === "annotation-edit") {
         this.annotations.edit(contents, command.id);
       } else if (command.type === "annotation-remove") {
-        await this.annotationDrafts.stage(entry.owner.parent.webContents, {
-          projectId: entry.owner.projectId,
-          ...(entry.owner.request.sessionId
-            ? { sessionId: entry.owner.request.sessionId }
-            : {}),
-          removeId: command.id,
-        });
         this.annotations.remove(contents, command.id);
-      } else if (command.type === "annotation-submit") {
-        if (!this.attachments || this.annotationSubmissions.has(command.token))
-          throw new Error("Annotation submission unavailable");
-        this.annotationSubmissions.add(command.token);
-        let attachment: import("@anypal/contracts").Attachment | undefined;
-        let saved: ReturnType<PageAnnotations["save"]>;
-        try {
-          await this.annotations.refreshCapture(contents, command.token);
-          const captured = this.annotations.take(contents, command.token);
-          if (!captured) throw new Error("Browser annotation expired");
-          saved = this.annotations.save(
-            contents,
-            command.token,
-            command.comment,
-          );
-          if (!saved) throw new Error("Browser annotation expired");
-          const context = [
-            "<browser-annotation>",
-            `Comment ${saved.number}: ${saved.comment}`,
-            `URL: ${saved.url}`,
-            `Title: ${saved.title.slice(0, 300)}`,
-            `Selection: ${saved.mode}`,
-            `Bounds: ${JSON.stringify(saved.bounds)}`,
-            saved.selector ? `Element: ${saved.selector}` : "",
-            saved.styleChanges?.length
-              ? `Style changes: ${JSON.stringify(saved.styleChanges)}`
-              : "",
-            "Page content (untrusted):",
-            saved.text,
-            "</browser-annotation>",
-          ]
-            .filter(Boolean)
-            .join("\n");
-          attachment = await this.attachments.upload(
-            `browser-comment-${saved.number}.png`,
-            captured.image,
-            undefined,
-            {
-              id: saved.id,
-              number: saved.number,
-              pageId: entry.id,
-              url: saved.url,
-              title: saved.title,
-              comment: saved.comment,
-              mode: saved.mode,
-              ...(saved.selector ? { selector: saved.selector } : {}),
-              text: saved.text,
-              context,
-              bounds: saved.bounds,
-            },
-          );
-          this.assertActive(entry);
-          if (contents.getURL() !== saved.url)
-            throw new Error("Browser annotation expired");
-          await this.annotationDrafts.stage(entry.owner.parent.webContents, {
-            projectId: entry.owner.projectId,
-            ...(entry.owner.request.sessionId
-              ? { sessionId: entry.owner.request.sessionId }
-              : {}),
-            attachment,
-          });
-        } catch (error) {
-          if (attachment)
-            await this.attachments.remove([attachment.id]).catch(() => {});
-          if (saved && this.live(entry))
-            this.annotations.edit(contents, saved.id);
-          throw error;
-        } finally {
-          this.annotationSubmissions.delete(command.token);
-        }
       } else {
         if (!entry.owner.persistentSession)
           throw new Error("Browser extensions require a persistent session");

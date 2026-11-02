@@ -1,0 +1,44 @@
+{
+  "name": "@anypal/plugin-skills",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Skill discovery, instructions, scoped preferences and reviewed installation",
+  "license": "MIT",
+  "files": [
+    "pal-manifest.json",
+    "dist"
+  ],
+  "exports": "./dist/index.cjs",
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "zod": "^3.24.1",
+    "yaml": "^2.8.1",
+    "yauzl": "^3.4.0"
+  },
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-host": "0.1.0",
+    "@types/node": "^24.3.0",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7",
+    "@types/yauzl": "^3.4.0"
+  },
+  "pal": {
+    "id": "pal.skills",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/skills"
+  }
+}

@@ -3,7 +3,7 @@ vi.mock("../src/process", () => ({ runCommand: vi.fn() }));
 import { runCommand, type CommandResult } from "../src/process";
 import { activate } from "../src/index";
 import { TerminalLogs } from "../src/logs";
-import { terminalFixture, executePrepared } from "./helpers/terminal-fixture";
+import { terminalFixture } from "./helpers/terminal-fixture";
 import type { ToolContext } from "@anypal/plugin-sdk/agent";
 
 const processes: { finish(): void }[] = [];
@@ -47,14 +47,13 @@ async function fixture(
   ) => Promise<void>,
 ) {
   const f = await terminalFixture();
-  const contribution = await activate(f.host);
-  const tool = contribution!.tools!.find(
-    (t) => t.definition.id === "terminal_execute",
-  )!;
+  const provider = await f.activate();
+  const contribution = provider.contributions;
+  const toolId = "terminal_execute";
   const pending: Promise<unknown>[] = [];
   const start = (input: Record<string, unknown> = {}, context = f.context) => {
-    const call = executePrepared(
-      tool,
+    const call = provider.invoke(
+      toolId,
       {
         command: "echo fake",
         description: "work",
@@ -128,46 +127,45 @@ it("releases reservations after directory revalidation and background registrati
   const { join } = await import("node:path");
   await fixture(async (f) => {
     await mkdir(join(f.root, "gone"));
-    const contribution = await activate(f.host);
-    const tool = contribution!.tools!.find(
-      (t) => t.definition.id === "terminal_execute",
-    )!;
+    const provider = await f.activate();
+    const contribution = provider.contributions;
+    const toolId = "terminal_execute";
     const input = {
       command: "echo fake",
       description: "work",
       workingDirectory: "gone",
     };
     const plans = await Promise.all([
-      tool.prepare!(input, f.context),
-      tool.prepare!(input, f.context),
+      provider.prepare(toolId, input, f.context),
+      provider.prepare(toolId, input, f.context),
     ]);
     await rm(join(f.root, "gone"), { recursive: true });
     for (const plan of plans)
-      await expect(tool.execute(plan.input, f.context)).rejects.toThrow();
-    const original = f.host.runBackground;
-    f.host.runBackground = () => {
+      await expect(provider.execute(toolId, plan, f.context)).rejects.toThrow();
+    const original = f.host.tasks!.start;
+    f.host.tasks!.start = () => {
       throw new Error("registration failed");
     };
     try {
       for (let i = 0; i < 2; i++)
         await expect(
-          executePrepared(
-            tool,
+          provider.invoke(
+            toolId,
             { command: "echo", description: "work" },
             f.context,
           ),
         ).rejects.toThrow("registration failed");
     } finally {
-      f.host.runBackground = original;
+      f.host.tasks!.start = original;
     }
     const calls = [
-      executePrepared(
-        tool,
+      provider.invoke(
+        toolId,
         { command: "echo", description: "work" },
         f.context,
       ),
-      executePrepared(
-        tool,
+      provider.invoke(
+        toolId,
         { command: "echo", description: "work" },
         f.context,
       ),
@@ -208,8 +206,8 @@ it("releases a registration failure even when closing its log also fails", () =>
           throw new Error("log close failed");
         },
       });
-    const original = f.host.runBackground;
-    f.host.runBackground = () => {
+    const original = f.host.tasks!.start;
+    f.host.tasks!.start = () => {
       throw new Error("registration failed");
     };
     try {
@@ -218,7 +216,7 @@ it("releases a registration failure even when closing its log also fails", () =>
           "log close failed",
         );
     } finally {
-      f.host.runBackground = original;
+      f.host.tasks!.start = original;
       create.mockRestore();
     }
     const first = f.start(),
@@ -261,36 +259,39 @@ it("cancelling a pending foreground call stops its process and rejects the old r
   }));
 it("foreground and background use different waiting budgets and no yieldTimeMs schema", () =>
   fixture(async (f) => {
-    const contributions = await activate(f.host);
-    const tool = contributions!.tools!.find(
-      (tool) => tool.definition.id === "terminal_execute",
-    )!;
+    const provider = await f.activate();
+    const contributions = provider.contributions;
+    const toolId = "terminal_execute";
     expect(
-      (tool.definition.inputSchema.properties as any).yieldTimeMs,
+      (
+        (await provider.catalog(f.context)).definitions.find(
+          (item) => item.id === toolId,
+        )!.inputSchema.properties as any
+      ).yieldTimeMs,
     ).toBeUndefined();
     for (const [input, budget] of [
       [{}, 1805000],
       [{ background: true }, 60000],
       [{ timeout: 1000000 }, 1005000],
     ] as const) {
-      const prepared = await tool.prepare!(
+      const prepared = await provider.prepare(
+        toolId,
         { command: "echo test", description: "测试", ...input },
         f.context,
       );
       expect(prepared.executionTimeoutMs).toBe(budget);
-      prepared.dispose?.();
+      await provider.release(prepared.id, f.context);
     }
   }));
 
 it("a foreground card can inspect and stop its own pending command without a public job ID", () =>
   fixture(async (f) => {
-    const contributions = await activate(f.host);
-    const tool = contributions!.tools!.find(
-      (tool) => tool.definition.id === "terminal_execute",
-    )!;
+    const provider = await f.activate();
+    const contributions = provider.contributions;
+    const toolId = "terminal_execute";
     const context = { ...f.context, toolCallId: "foreground" };
-    const pending = executePrepared(
-      tool,
+    const pending = provider.invoke(
+      toolId,
       { command: "echo test", description: "测试等待" },
       context,
     );

@@ -5,9 +5,10 @@ import type {
   RunEvent,
   SessionId,
 } from "@anypal/contracts";
-import { SessionEventJournal } from "@anypal/agent-host";
-import { ConversationService } from "../src/main/services/conversation-service";
-import { RunService } from "./fixtures/default-agent";
+import { conversationOwner } from "./fixtures/conversation-owner";
+import { randomUUID } from "node:crypto";
+import { attachRunOwner } from "./fixtures/run-owner";
+import type { DesktopRunClient } from "../../../tools/test-fixtures/run-client";
 
 it.each([
   "after-turn",
@@ -19,18 +20,11 @@ it.each([
   "interrupt-timeout",
   "interrupt-delete",
 ] as const)("default Agent queue scheduling: %s", async (timing) => {
-  const records = new Map<SessionId, Conversation>();
-  const conversations = new ConversationService({
-    list: async () => [...records.values()],
-    get: async (id) => records.get(id) ?? null,
-    save: async (value) => {
-      records.set(value.id, structuredClone(value));
-    },
-  });
+  const owner = await conversationOwner();
+  const conversations = owner.conversations;
   const { id } = await conversations.create("p");
-  const events: RunEvent[] = [];
   const requests: { runId: string; content: string[] }[] = [];
-  let service!: RunService;
+  let service!: DesktopRunClient;
   let releaseStuck!: () => void;
   const stuck = new Promise<void>((resolve) => {
     releaseStuck = resolve;
@@ -69,6 +63,9 @@ it.each([
           request.signal.throwIfAborted();
         }
         if (timing === "interrupt-timeout") {
+          request.signal.addEventListener("abort", observeAbort, {
+            once: true,
+          });
           await stuck;
           request.signal.throwIfAborted();
         }
@@ -80,7 +77,7 @@ it.each([
           request.signal.throwIfAborted();
         }
         if (timing === "cancel") {
-          service.cancel(request.runId);
+          await service.cancel(request.runId);
           request.signal.throwIfAborted();
         }
       }
@@ -92,27 +89,30 @@ it.each([
     },
   };
   let resolved = 0;
-  service = new RunService(
-    conversations,
-    {
-      async resolve() {
-        if (++resolved > 1 && timing === "startup-failure")
-          throw new Error("Profile unavailable for next turn");
-        return {
-          id: "profile",
-          enabled: true,
-          protocol: "openai-chat",
-          models: ["fixture"],
-          baseUrl: "https://fixture.invalid",
-        };
-      },
-    } as never,
-    new SessionEventJournal({ list: async () => [], append: async () => {} }),
-    (event) => {
-      events.push(event);
+  const running = await attachRunOwner(owner, {
+    adapter,
+    resolveProfile: async () => {
+      if (++resolved > 1 && timing === "startup-failure")
+        throw new Error("Profile unavailable for next turn");
+      return {
+        id: "profile",
+        name: "Fixture",
+        hasApiKey: false,
+        updatedAt: "",
+        enabled: true,
+        protocol: "openai-chat",
+        models: ["fixture"],
+        baseUrl: "https://fixture.invalid",
+      };
     },
-    () => adapter,
-  );
+  });
+  service = running.service;
+  const events = running.events;
+  const workspace = await running.resources.allocate();
+  await running.workflow.setWorkspaceBinding(id, "p", {
+    resourceId: workspace.id,
+    path: workspace.path,
+  });
   await service.start({
     sessionId: id,
     projectId: "p",
@@ -148,8 +148,12 @@ it.each([
     }
     expect(await replacement).toBeInstanceOf(Error);
     expect(await conversations.get(id)).toBeNull();
-    expect(records.get(id)?.deletedAt).toBeTruthy();
-    expect(records.get(id)?.messages).toEqual([]);
+    expect(
+      await owner.records.get({ id, includeDeleted: true }),
+    ).toHaveProperty("deletedAt");
+    expect(
+      (await owner.records.get({ id, includeDeleted: true }))?.messages,
+    ).toEqual([]);
     expect(requests).toHaveLength(1);
     expect(events.filter((event) => event.type === "run.started")).toHaveLength(
       1,
@@ -175,6 +179,7 @@ it.each([
           },
         })
         .catch((error) => error);
+      await aborted;
       await vi.advanceTimersByTimeAsync(30001);
       expect(await result).toBeInstanceOf(Error);
       expect((await result).message).toContain("has not stopped");
@@ -255,6 +260,17 @@ it.each([
     return;
   }
   const conversation = await conversations.get(id);
+  if (timing !== "cancel") {
+    expect((await owner.runs.get(id))?.data.inputClosed).toBe(true);
+    await expect(
+      owner.domainClient.queueInput(id, "p", {
+        id: "late-after-finish",
+        role: "user",
+        content: "Late input",
+        createdAt: new Date().toISOString(),
+      }),
+    ).rejects.toThrow();
+  }
   if (timing === "cancel") {
     expect(requests).toHaveLength(1);
     expect(

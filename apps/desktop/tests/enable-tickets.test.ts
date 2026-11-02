@@ -19,3 +19,12 @@ it("binds confirmation, rejects replay and expires", () => {
     vi.useRealTimers();
   }
 });
+
+it("keeps every outstanding unexpired confirmation", () => {
+  const tickets = new EnableTickets();
+  const tokens = Array.from({ length: 64 }, (_, index) =>
+    tickets.issue(String(index)),
+  );
+  for (const [index, token] of tokens.entries())
+    expect(() => tickets.consume(token, String(index))).not.toThrow();
+});

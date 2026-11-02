@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import { settingsRequestSchema } from "../src/main/plugin-surfaces/policy";
 
 it("accepts the built-in project ID for settings and leaves existence validation to the host", () => {
@@ -47,8 +47,17 @@ it("settings commands accept structured data directly and expire with their sour
           {
             ...command,
             run: async (input, execution) => {
-              if ((input as { wait?: boolean }).wait)
-                return new Promise(() => {});
+              if ((input as { wait?: boolean }).wait) {
+                await new Promise<void>((resolve) => {
+                  if (execution.context.signal.aborted) resolve();
+                  else
+                    execution.context.signal.addEventListener(
+                      "abort",
+                      () => resolve(),
+                      { once: true },
+                    );
+                });
+              }
               return {
                 input,
                 project: execution.context.projectId,

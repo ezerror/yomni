@@ -9,6 +9,24 @@ export interface WebPageInfo {
 export type WebPageCommand =
   | { type: "list" }
   | {
+      type: "annotation-capture";
+      instanceId?: string;
+      token: string;
+      comment: string;
+    }
+  | {
+      type: "annotation-validate";
+      instanceId: string;
+      id: string;
+      token: string;
+      url: string;
+    }
+  | {
+      type: "annotation-edit" | "annotation-remove";
+      instanceId: string;
+      id: string;
+    }
+  | {
       type: "cookies";
       instanceId?: string;
       domain?: string;

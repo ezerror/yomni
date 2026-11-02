@@ -3,10 +3,10 @@ import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { nextOccurrence, type Recurrence } from "./recurrence";
 import type {
-  ScheduledRunTarget,
-  CompletedRunObservation,
-} from "@anypal/plugin-sdk/agent";
-import type { PluginSchedulingApi } from "@anypal/contracts";
+  RunExecutionTarget as ScheduledRunTarget,
+  RunSchedulingOperations as PluginSchedulingApi,
+} from "@anypal/contracts/run-execution";
+import type { CompletedRunObservation } from "@anypal/plugin-sdk/agent";
 
 export interface ScheduledJob {
   id: string;

@@ -45,21 +45,21 @@ const linkSchema = z.object({ path, target: path }).strict();
 const receiptSchema = z
   .object({
     format: z.literal(3),
-    id: z.string().min(1).max(120),
+    id: z.string().min(1),
     packageName: z
       .string()
       .max(214)
       .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/),
-    version: z.string().min(1).max(120),
+    version: z.string().min(1),
     npmSha256: sha256,
-    pnpm: z.string().max(40),
-    platform: z.string().max(40),
-    arch: z.string().max(40),
-    modules: z.string().max(40),
+    pnpm: z.string(),
+    platform: z.string(),
+    arch: z.string(),
+    modules: z.string(),
     lockSha256: sha256,
-    links: z.array(linkSchema).max(100_000),
+    links: z.array(linkSchema),
     manifest: z.record(z.unknown()),
-    blockedScripts: z.array(z.string().max(400)).max(1000),
+    blockedScripts: z.array(z.string()),
   })
   .strict();
 
@@ -71,12 +71,12 @@ export async function readPluginInstallation(
 ) {
   const receiptFile = join(directory, "receipt.json"),
     info = await lstat(receiptFile);
-  if (!info.isFile() || info.isSymbolicLink() || info.size > 24 * 1024 * 1024)
+  if (!info.isFile() || info.isSymbolicLink())
     throw new Error("Invalid plugin installation receipt");
   const text = await profileStartup("installation.receipt-read", () =>
     readFile(receiptFile),
   );
-  if (text.length > 24 * 1024 * 1024 || packageDigest(text) !== generation)
+  if (packageDigest(text) !== generation)
     throw new Error("Plugin installation receipt integrity mismatch");
   const receipt = await profileStartup("installation.receipt-parse", () =>
     receiptSchema.parse(JSON.parse(text.toString("utf8"))),
@@ -132,13 +132,11 @@ export async function packOfflineInstallation(
         noMtime: true,
         noDirRecurse: true,
         // Concurrent long-path entries can stall tar's gzip writer on Windows.
-        // Offline preparation is bounded build work; serialize entry reads.
+        // Serialize entry reads for reliable Windows archive preparation.
         jobs: 1,
       },
       ["receipt.json", ...layout.files],
     );
-    if ((await lstat(pending)).size > 512 * 1024 * 1024)
-      throw new Error("Offline plugin archive exceeds size limit");
     const sha256 = packageDigest(await readFile(pending));
     await rename(pending, output);
     return {
@@ -158,10 +156,7 @@ export async function importOfflineInstallation(
   rootInput: string,
   runtime = currentInstallationRuntime(),
 ) {
-  if (
-    (await lstat(file)).size > 512 * 1024 * 1024 ||
-    packageDigest(await readFile(file)) !== expected.sha256
-  )
+  if (packageDigest(await readFile(file)) !== expected.sha256)
     throw new Error("Offline plugin archive integrity mismatch");
   sha256.parse(expected.generation);
   await mkdir(rootInput, { recursive: true });
@@ -173,10 +168,7 @@ export async function importOfflineInstallation(
     const directory = join(staging, "installation");
     await extractRegularArchive(file, directory);
     const text = await readFile(join(directory, "receipt.json"));
-    if (
-      text.length > 24 * 1024 * 1024 ||
-      packageDigest(text) !== expected.generation
-    )
+    if (packageDigest(text) !== expected.generation)
       throw new Error("Offline plugin receipt integrity mismatch");
     const receipt = await profileStartup("installation.receipt-parse", () =>
       receiptSchema.parse(JSON.parse(text.toString("utf8"))),

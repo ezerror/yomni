@@ -13,9 +13,8 @@ import { CommandRegistry } from "../../../packages/plugin-host/src/command-regis
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import type { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
-import { ArtifactDirectories } from "../src/main/plugins/files/artifact-directories";
 import type { ToolContext } from "@anypal/contracts";
-import { installRemoteWorkspaceTransport } from "../../../packages/plugin-sdk/src/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
 const directories: string[] = [];
 const services: FileCommandService[] = [];
 afterEach(async () => {
@@ -89,145 +88,6 @@ async function fixture(
     },
   };
 }
-it("grants only issued conversation source roots and revokes them with plugin lifetime", async () => {
-  let artifacts: ArtifactDirectories;
-  const f = await fixture((context) => artifacts.writableRoots(context));
-  artifacts = new ArtifactDirectories(
-    join(f.root, "plugin-storage"),
-    async (context) =>
-      ({
-        id: "session",
-        projectId: "project",
-        title: "Test",
-        createdAt: "2026-10-27T00:00:00Z",
-        updatedAt: "now",
-        messages: [],
-      }) as never,
-  );
-  const context = {
-    projectId: "project",
-    sessionId: "session",
-    runId: "ui",
-    workspacePath: f.a,
-    signal: f.scope.signal,
-  };
-  const lifetime = new AbortController();
-  const directory = await artifacts.directory(
-    "example.visual",
-    context,
-    lifetime.signal,
-  );
-  const commit = (path: string) =>
-    f.call("example.a", "pal.fs.write", {
-      operation: "commit",
-      path,
-      changes: [
-        {
-          path,
-          expectedVersion: null,
-          content: Buffer.from("<p>Test</p>").toString("base64"),
-        },
-      ],
-    });
-  const path = join(directory.writablePath, "run/scene.html");
-  await commit(path);
-  expect(await readFile(path, "utf8")).toBe("<p>Test</p>");
-  await symlink(
-    f.b,
-    join(directory.writablePath, "redirect"),
-    process.platform === "win32" ? "junction" : "dir",
-  );
-  await expect(
-    commit(join(directory.writablePath, "redirect/escape.html")),
-  ).rejects.toThrow("PermissionDenied");
-  const remoteLocalFile = join(directory.writablePath, "remote-session.html");
-  await f.call(
-    "example.a",
-    "pal.fs.write",
-    {
-      operation: "commit",
-      path: remoteLocalFile,
-      changes: [{ path: remoteLocalFile, expectedVersion: null, content: "" }],
-    },
-    "ssh://offline/work/project",
-  );
-  await symlink(
-    f.b,
-    join(f.root, "plugin-storage/example.link"),
-    process.platform === "win32" ? "junction" : "dir",
-  );
-  await expect(
-    artifacts.directory("example.link", context, lifetime.signal),
-  ).rejects.toThrow("Unsafe artifact");
-  await expect(
-    commit(join(directory.path, "snapshots/scene.html")),
-  ).rejects.toThrow("PermissionDenied");
-  await expect(commit(join(f.root, "other/scene.html"))).rejects.toThrow(
-    "PermissionDenied",
-  );
-  expect(
-    await artifacts.writableRoots({ ...context, sessionId: "other" }),
-  ).toEqual([]);
-  await expect(
-    artifacts.directory(
-      "example.visual",
-      { ...context, projectId: "other" },
-      lifetime.signal,
-    ),
-  ).rejects.toThrow("Bound conversation");
-  lifetime.abort();
-  await expect(
-    commit(join(directory.writablePath, "after-disable.html")),
-  ).rejects.toThrow("PermissionDenied");
-});
-it("restores existing conversation sources after a host restart", async () => {
-  let artifacts: ArtifactDirectories;
-  const lifetime = new AbortController();
-  const f = await fixture(async (context) => {
-    await artifacts.restoreExisting(context, [
-      { id: "example.visual", lifetime: lifetime.signal },
-    ]);
-    return artifacts.writableRoots(context);
-  });
-  const storage = join(f.root, "plugin-storage");
-  const conversation = async (context: ToolContext) =>
-    context.sessionId === "session" && context.projectId === "project"
-      ? ({
-          id: "session",
-          projectId: "project",
-          createdAt: "2026-10-27T00:00:00Z",
-        } as never)
-      : null;
-  const context = {
-    projectId: "project",
-    sessionId: "session",
-    runId: "run",
-    workspacePath: f.a,
-    signal: f.scope.signal,
-  };
-  artifacts = new ArtifactDirectories(storage, conversation);
-  const directory = await artifacts.directory(
-    "example.visual",
-    context,
-    lifetime.signal,
-  );
-  const path = join(directory.writablePath, "scene.html");
-  await writeFile(path, "<p>Visualization</p>");
-
-  artifacts = new ArtifactDirectories(storage, conversation);
-  expect(
-    ((await f.call("example.a", "pal.fs.read", { path })) as any).content,
-  ).toBe("<p>Visualization</p>");
-  await expect(
-    artifacts.restoreExisting({ ...context, sessionId: "other" }, [
-      { id: "example.visual", lifetime: lifetime.signal },
-    ]),
-  ).rejects.toThrow("Bound conversation");
-  lifetime.abort();
-  await expect(f.call("example.a", "pal.fs.read", { path })).rejects.toThrow(
-    "PermissionDenied",
-  );
-});
 it("commits binary changes and creates parents without changing encoding bytes", async () => {
   const f = await fixture();
   const snapshot = (await f.call("example.a", "pal.fs.read", {
@@ -367,9 +227,9 @@ it("reads bounded chunks beyond the text limit and detects concurrent changes", 
     }),
   ).rejects.toThrow("File changed");
 });
-it("reads and saves complete text above the former 2 MiB ceiling", async () => {
+it("reads and saves complete text above the former 10 and 25 MiB ceilings", async () => {
   const f = await fixture();
-  const content = "x".repeat(3 * 1024 * 1024);
+  const content = "x".repeat(26 * 1024 * 1024);
   const file = (await f.call("example.a", "pal.fs.read", {
     path: "same.txt",
   })) as any;
@@ -382,6 +242,59 @@ it("reads and saves complete text above the former 2 MiB ceiling", async () => {
     ((await f.call("example.a", "pal.fs.read", { path: "same.txt" })) as any)
       .content,
   ).toBe(content);
+  await expect(
+    f.call("example.a", "pal.fs.read", {
+      path: "same.txt",
+      maxBytes: 10 * 1024 * 1024,
+    }),
+  ).rejects.toThrow("byte limit");
+});
+
+it("snapshots large files and commits more than sixteen files without a default batch byte limit", async () => {
+  const f = await fixture();
+  const original = Buffer.alloc(3 * 1024 * 1024, "a");
+  await writeFile(join(f.a, "same.txt"), original);
+  const snapshot = (await f.call("example.a", "pal.fs.read", {
+    operation: "snapshot",
+    path: "same.txt",
+  })) as { content: string; version: string; size: number };
+  expect(Buffer.from(snapshot.content, "base64").equals(original)).toBe(true);
+  expect(snapshot.size).toBe(original.length);
+  expect(
+    await f.call("example.a", "pal.fs.read", {
+      operation: "snapshot",
+      path: "same.txt",
+      maxBytes: 4 * 1024 * 1024,
+    }),
+  ).toMatchObject({ size: original.length, version: snapshot.version });
+  await expect(
+    f.call("example.a", "pal.fs.read", {
+      operation: "snapshot",
+      path: "same.txt",
+      maxBytes: 2 * 1024 * 1024,
+    }),
+  ).rejects.toThrow("byte limit");
+  const changed = Buffer.alloc(3 * 1024 * 1024, "b");
+  const extra = Buffer.alloc(1024 * 1024, "c");
+  const result = await f.call("example.a", "pal.fs.write", {
+    operation: "commit",
+    path: "same.txt",
+    changes: [
+      {
+        path: "same.txt",
+        expectedVersion: snapshot.version,
+        content: changed.toString("base64"),
+      },
+      ...Array.from({ length: 19 }, (_, index) => ({
+        path: `extra-${index}.bin`,
+        expectedVersion: null,
+        content: extra.toString("base64"),
+      })),
+    ],
+  });
+  expect(result).toEqual({ applied: true, count: 20 });
+  expect((await readFile(join(f.a, "same.txt"))).equals(changed)).toBe(true);
+  expect((await readFile(join(f.a, "extra-18.bin"))).equals(extra)).toBe(true);
 });
 it("streams media ranges, HEAD and rejects invalid ranges and stale versions", async () => {
   const f = await fixture();

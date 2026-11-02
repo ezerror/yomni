@@ -1,6 +1,5 @@
 {
   "title": "System prompts",
-
   "category": "knowledge",
   "icon": "file",
   "locales": {
@@ -9,7 +8,12 @@
       "description": "像编辑文档一样调整系统提示词，点击正文查看插件来源。"
     }
   },
-  "permissions": ["pal.prompts.read", "pal.storage.read"],
+  "permissions": [
+    "pal.prompts.read",
+    "pal.storage.read",
+    "pal.agent-support.intercept",
+    "pal.agent-support.read"
+  ],
   "frontends": {
     "settings": {
       "root": "dist/ui",
@@ -28,14 +32,17 @@
     }
   },
   "extensions": ["pal.ui.settings"],
-  "contributions": ["promptEditor"],
+  "contributions": ["services"],
   "requiresHost": {
     "pal.command.callable": 1,
     "pal.command.dispatch": 1,
     "pal.context.command": 1,
     "pal.plugin.declarations": 1,
     "pal.command.settings": 1,
-    "pal.context.promptDocuments.inspect": 1
+    "pal.context.catalog": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.withCallPolicy": 1,
+    "pal.services.callerAuthority": 1
   },
   "declarations": {
     "provides": {
@@ -92,6 +99,33 @@
             "kind": "command",
             "id": "pal.prompt-manager.save"
           }
+        },
+        {
+          "id": "pal.prompt-manager.support.prompt-editor-provider.edits",
+          "title": "Read prompt overrides",
+          "description": "Read prompt overrides",
+          "locales": {
+            "zh": {
+              "title": "读取提示词覆盖",
+              "description": "读取提示词覆盖"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-editor-provider",
+            "operation": "edits"
+          }
         }
       ],
       "commands": [
@@ -100,7 +134,11 @@
           "title": "读取系统提示词",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": ["pal.prompts.read", "pal.storage.read"],
+          "requiredPermissions": [
+            "pal.prompts.read",
+            "pal.storage.read",
+            "pal.agent-support.read"
+          ],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -121,7 +159,8 @@
             "pal.prompts.read",
             "pal.storage.read",
             "pal.prompts.write",
-            "pal.storage.write"
+            "pal.storage.write",
+            "pal.agent-support.read"
           ],
           "inputSchema": {
             "type": "object",
@@ -163,5 +202,24 @@
         }
       ]
     }
-  }
+  },
+  "consumes": {
+    "prompts": {
+      "contract": "pal.agent-support.prompts",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "pal.prompt-manager.agent-support.promptEditor": {
+      "contract": "pal.agent-support.prompt-editor-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": [
+    "pal.agent-support.intercept",
+    "pal.agent-support.read"
+  ]
 }

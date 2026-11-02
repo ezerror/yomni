@@ -1,6 +1,5 @@
 {
   "title": "Notifications",
-
   "extensions": [],
   "author": "PAL",
   "category": "productivity",
@@ -40,8 +39,11 @@
     "pal.command.dispatch": 1,
     "pal.context.command": 1,
     "pal.plugin.declarations": 2,
-    "pal.context.public": 1,
-    "pal.notification.publish": 1
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1
   },
   "declarations": {
     "provides": {
@@ -71,12 +73,820 @@
             "kind": "command",
             "id": "pal.notifications.publish"
           }
+        },
+        {
+          "id": "pal.notifications.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.notifications.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.notifications.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.notifications.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.notifications.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.notifications.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.notifications.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.notifications.read",
+          "title": "Read notification history",
+          "description": "Read notification messages, preferences and presentation state",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取通知记录",
+              "description": "读取通知内容、偏好设置和呈现状态"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.notifications.read"
+          }
+        },
+        {
+          "id": "pal.notifications.manage",
+          "title": "Manage notifications",
+          "description": "Mark messages read, resolve actions and change preferences",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "管理通知",
+              "description": "标为已读、处理操作及修改通知偏好"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.notifications.manage"
+          }
+        },
+        {
+          "id": "pal.notifications.query.snapshot",
+          "title": "Read notification history",
+          "description": "Read notification history using the notification owner",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取通知记录",
+              "description": "读取通知记录，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.query",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "pal.notifications.query.overlay",
+          "title": "Read presentation state",
+          "description": "Read presentation state using the notification owner",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取呈现状态",
+              "description": "读取呈现状态，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.query",
+            "operation": "overlay"
+          }
+        },
+        {
+          "id": "pal.notifications.management.action",
+          "title": "Resolve notification action",
+          "description": "Resolve notification action using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "处理通知操作",
+              "description": "处理通知操作，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "action"
+          }
+        },
+        {
+          "id": "pal.notifications.management.change",
+          "title": "Update notification state",
+          "description": "Update notification state using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新通知状态",
+              "description": "更新通知状态，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "change"
+          }
+        },
+        {
+          "id": "pal.notifications.management.read-all",
+          "title": "Mark all notifications read",
+          "description": "Mark all notifications read using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "全部标为已读",
+              "description": "全部标为已读，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "readAll"
+          }
+        },
+        {
+          "id": "pal.notifications.management.clear-read",
+          "title": "Clear resolved history",
+          "description": "Clear resolved history using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "清除已读记录",
+              "description": "清除已读记录，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "clearRead"
+          }
+        },
+        {
+          "id": "pal.notifications.management.preferences",
+          "title": "Change notification preferences",
+          "description": "Change notification preferences using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "修改通知偏好",
+              "description": "修改通知偏好，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "preferences"
+          }
+        },
+        {
+          "id": "pal.notifications.management.context",
+          "title": "Update active conversation context",
+          "description": "Update active conversation context using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新活动会话状态",
+              "description": "更新活动会话状态，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "context"
+          }
+        },
+        {
+          "id": "pal.notifications.management.center",
+          "title": "Show notification center",
+          "description": "Show notification center using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "显示通知中心",
+              "description": "显示通知中心，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "center"
+          }
+        },
+        {
+          "id": "pal.notifications.management.preview",
+          "title": "Show notification preview",
+          "description": "Show notification preview using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "显示通知预览",
+              "description": "显示通知预览，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.notifications.management.dismiss",
+          "title": "Dismiss notification overlay",
+          "description": "Dismiss notification overlay using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "关闭通知浮层",
+              "description": "关闭通知浮层，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "dismiss"
+          }
+        },
+        {
+          "id": "pal.notifications.management.release-context",
+          "title": "Release presentation context",
+          "description": "Release presentation context using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放呈现状态",
+              "description": "释放呈现状态，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "releaseContext"
+          }
+        },
+        {
+          "id": "pal.notifications.publisher.publish",
+          "title": "Publish a message",
+          "description": "Publish a message using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "发布消息",
+              "description": "发布消息，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.publisher",
+            "operation": "publish"
+          }
+        },
+        {
+          "id": "pal.notifications.publisher.update",
+          "title": "Update a published message",
+          "description": "Update a published message using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新已发布消息",
+              "description": "更新已发布消息，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.publisher",
+            "operation": "update"
+          }
+        },
+        {
+          "id": "pal.notifications.publisher.settle",
+          "title": "Resolve a published request",
+          "description": "Resolve a published request using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "结束已发布请求",
+              "description": "结束已发布请求，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.publisher",
+            "operation": "settle"
+          }
+        },
+        {
+          "id": "pal.notifications.query.changed",
+          "title": "Follow notification history",
+          "description": "Follow notification history through ordinary notification events",
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅通知记录",
+              "description": "通过普通通知事件订阅通知记录"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.notifications.query",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "pal.notifications.query.presentation",
+          "title": "Follow overlay presentation",
+          "description": "Follow overlay presentation through ordinary notification events",
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅浮层呈现",
+              "description": "通过普通通知事件订阅浮层呈现"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.notifications.query",
+            "operation": "presentation"
+          }
+        },
+        {
+          "id": "pal.notifications.query.navigate",
+          "title": "Follow notification navigation",
+          "description": "Follow notification navigation through ordinary notification events",
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅通知跳转",
+              "description": "通过普通通知事件订阅通知跳转"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.notifications.query",
+            "operation": "navigate"
+          }
+        },
+        {
+          "id": "pal.notifications.management.fit-banner",
+          "title": "Fit notification overlay",
+          "description": "Fit notification overlay for the calling window",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "适配通知浮层尺寸",
+              "description": "为当前窗口适配通知浮层尺寸"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "fitBanner"
+          }
+        },
+        {
+          "id": "pal.notifications.management.settings",
+          "title": "Open notification settings",
+          "description": "Open notification settings for the calling window",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "打开通知设置",
+              "description": "为当前窗口打开通知设置"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.management",
+            "operation": "settings"
+          }
+        },
+        {
+          "id": "pal.notifications.pending.publish",
+          "title": "Show a pending request",
+          "description": "Show a request until the source activity completes or is cancelled",
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "显示待处理请求",
+              "description": "显示请求，直至来源活动完成或取消"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.notifications.pending",
+            "operation": "publish"
+          }
         }
       ],
       "commands": [
         {
           "id": "pal.notifications.publish",
-          "title": "发布通知",
+          "title": "Publish notification",
           "visibility": "public",
           "readOnly": false,
           "requiredPermissions": ["pal.notifications.show"],
@@ -97,19 +907,133 @@
             "required": ["title", "body"]
           }
         }
-      ]
-    },
-    "consumes": {
-      "commands": [
+      ],
+      "permissions": [
         {
-          "id": "pal.notification.publish",
-          "reason": "将重要任务结果发布到现有消息中心"
+          "id": "pal.notifications.read",
+          "title": "Read notification history",
+          "description": "Read notification messages, preferences and presentation state",
+          "scope": "global"
         },
         {
-          "id": "pal.notification.update",
-          "reason": "将重要任务结果发布到现有消息中心"
+          "id": "pal.notifications.manage",
+          "title": "Manage notifications",
+          "description": "Mark messages read, resolve actions and change notification preferences",
+          "scope": "global"
         }
       ]
     }
-  }
+  },
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "nativeNotifications": {
+      "contract": "pal.platform.native-notifications",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "actions": {
+      "contract": "pal.notifications.actions",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationQuery": {
+      "contract": "pal.notifications.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationManagement": {
+      "contract": "pal.notifications.management",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "tasks": {
+      "contract": "pal.platform.tasks.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsCatalog": {
+      "contract": "pal.agent-tools.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "runs": {
+      "contract": "pal.runs.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "conversations": {
+      "contract": "pal.conversations.workflow.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "pal.notifications.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.notifications.query": {
+      "contract": "pal.notifications.query",
+      "apiVersion": 1
+    },
+    "pal.notifications.management": {
+      "contract": "pal.notifications.management",
+      "apiVersion": 1
+    },
+    "pal.notifications.publisher": {
+      "contract": "pal.notifications.publisher",
+      "apiVersion": 1
+    },
+    "pal.notifications.pending": {
+      "contract": "pal.notifications.pending",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "contributions": ["services", "permissions"],
+  "permissions": [
+    "pal.notifications.show",
+    "pal.notifications.read",
+    "pal.notifications.manage",
+    "pal.plugins.presentation.read",
+    "pal.agent-tools.read",
+    "pal.runs.read",
+    "pal.conversation-workflow.read"
+  ],
+  "frontends": {
+    "overlay": {
+      "root": "dist/ui",
+      "entry": "overlay.html"
+    }
+  },
+  "optionalPermissions": [
+    "pal.plugins.presentation.read",
+    "pal.agent-tools.read",
+    "pal.runs.read",
+    "pal.conversation-workflow.read"
+  ]
 }

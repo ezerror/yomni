@@ -1,3 +1,4 @@
+import { modelInferenceService } from "@anypal/model-transport";
 import type {
   PluginModule,
   PluginPermissionDefinition,
@@ -9,36 +10,69 @@ import {
 } from "@anypal/contracts/model-inference";
 import manifest from "../pal-manifest.json";
 import { inference } from "./inference";
+import { MODEL_ENDPOINT_CONTRACT } from "@anypal/contracts/model-endpoint";
+import { discover, test } from "./configuration";
+import { ApiBackgroundTransport } from "./background-transport";
+import {
+  MODEL_EMBEDDINGS_CONTRACT,
+  MODEL_WORKER_TRANSPORT_CONTRACT,
+} from "@anypal/contracts/model-background-transport";
 
 export const activate: PluginModule["activate"] = async (host) => {
+  const background = new ApiBackgroundTransport(host);
+  host.lifetime.defer(() => background.close());
   await host.services!.registry!.call("publish", {
     id: "api",
     kind: "api",
     protocols: ["openai-chat", "anthropic-messages"],
     profiles: [],
     service: { id: `${host.pluginId}.inference`, ...MODEL_INFERENCE_CONTRACT },
+    endpoints: { id: `${host.pluginId}.endpoints`, ...MODEL_ENDPOINT_CONTRACT },
+    embeddings: {
+      id: `${host.pluginId}.embeddings`,
+      ...MODEL_EMBEDDINGS_CONTRACT,
+    },
+    workerTransport: {
+      id: `${host.pluginId}.worker-transport`,
+      ...MODEL_WORKER_TRANSPORT_CONTRACT,
+    },
   });
   host.signal.throwIfAborted();
   return {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      [`${host.pluginId}.inference`]: {
-        ...MODEL_INFERENCE_CONTRACT,
+      [`${host.pluginId}.embeddings`]: {
+        ...MODEL_EMBEDDINGS_CONTRACT,
         methods: {
-          generate: {
-            requiredPermissions: ["pal.model-api.use", "pal.network.fetch"],
-            timeoutMs: 1_800_000,
-            stream: (input, context) => inference(host, input, context),
-            async call(input, context): Promise<ModelInferenceResult> {
-              const events: ModelInferenceOutputEvent[] = [];
-              for await (const event of inference(host, input, context)) {
-                if (event.type === "error")
-                  return { events, error: event.error };
-                if (event.type !== "transport-retry") events.push(event);
-              }
-              return { events };
-            },
+          embed: {
+            requiredPermissions: ["pal.models.generate"],
+            call: (input, context) => background.embed(input, context),
+          },
+        },
+      },
+      [`${host.pluginId}.worker-transport`]: {
+        ...MODEL_WORKER_TRANSPORT_CONTRACT,
+        methods: {
+          lease: {
+            requiredPermissions: ["pal.models.generate"],
+            call: (input, context) => background.lease(input, context),
+          },
+        },
+      },
+      [`${host.pluginId}.inference`]: modelInferenceService((input, context) =>
+        inference(host, input, context),
+      ),
+      [`${host.pluginId}.endpoints`]: {
+        ...MODEL_ENDPOINT_CONTRACT,
+        methods: {
+          discover: {
+            requiredPermissions: ["pal.models.write"],
+            call: (input, context) => discover(host, input, context),
+          },
+          test: {
+            requiredPermissions: ["pal.models.write"],
+            call: (input, context) => test(host, input, context),
           },
         },
       },

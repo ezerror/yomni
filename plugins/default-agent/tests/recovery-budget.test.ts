@@ -6,7 +6,7 @@ import {
   type ModelAdapter,
 } from "@anypal/contracts";
 import { RecoveryBudget } from "../src/recovery-budget";
-import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
+import { ToolRegistry, ToolExecutor } from "@anypal/tool-runtime";
 import type { RunId, SessionId } from "@anypal/contracts";
 
 const request = {

@@ -9,7 +9,7 @@ import {
   writeFile,
   realpath,
 } from "node:fs/promises";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
 import {
   createPluginInstallWorkspace,
@@ -21,10 +21,15 @@ import {
   scanInstallationLayout,
   removeInstallationLinks,
   restoreInstallationLinks,
+  removeFailedOptionalLinks,
   type InstallationLink,
 } from "./installation-layout";
 import { packageDigest } from "./package-digest";
-import { PLUGIN_PNPM_VERSION, runPluginPnpm } from "./pnpm-runner";
+import {
+  PLUGIN_PNPM_VERSION,
+  runPluginPnpm,
+  type PluginPnpmNetwork,
+} from "./pnpm-runner";
 import { fetchNpmPlugin } from "./npm-source";
 
 export interface PluginInstallationReceipt {
@@ -84,6 +89,7 @@ export class PluginInstallationService {
     onOutput?: (text: string) => void,
     expected?: { name: string; version: string; pal: { id: string } },
     approvedBuilds: readonly string[] = [],
+    options: { offline?: boolean; network?: PluginPnpmNetwork } = {},
   ) {
     signal.throwIfAborted();
     await mkdir(this.root, { recursive: true });
@@ -94,8 +100,6 @@ export class PluginInstallationService {
     let createdDestination: string | undefined;
     let complete = false;
     try {
-      if ((await lstat(file)).size > 128 * 1024 * 1024)
-        throw new Error("Npm plugin tarball size limit exceeded");
       const source = join(staging, "source.tgz");
       await cp(file, source);
       const inspected = await inspectNpmTarball(
@@ -139,6 +143,10 @@ export class PluginInstallationService {
           configDirectory,
           mode,
           signal,
+          ...(options.offline !== undefined
+            ? { offline: options.offline }
+            : {}),
+          ...(options.network ? { network: options.network } : {}),
           ...(onOutput ? { onOutput } : {}),
         });
       await run("resolve");
@@ -176,6 +184,10 @@ export class PluginInstallationService {
       )
         throw new Error("Installed plugin identity mismatch");
       let layout = await scanInstallationLayout(workspace, signal);
+      const dependencyLinks = new Map(
+        layout.links.map((link) => [link.path, link.target]),
+      );
+      const optionalTargets = new Set<string>();
       const blockedScripts: string[] = [];
       for (const path of layout.files)
         if (
@@ -185,6 +197,25 @@ export class PluginInstallationService {
           const metadata = JSON.parse(
             await readFile(join(workspace, path), "utf8"),
           );
+          if (typeof metadata.name === "string") {
+            const packageDirectory = dirname(path);
+            const modulesDirectory = metadata.name.startsWith("@")
+              ? dirname(dirname(packageDirectory))
+              : dirname(packageDirectory);
+            for (const name of Object.keys(
+              metadata.optionalDependencies ?? {},
+            )) {
+              for (const directory of [
+                modulesDirectory,
+                join(packageDirectory, "node_modules"),
+              ]) {
+                const target = dependencyLinks.get(
+                  join(directory, name).replaceAll("\\", "/"),
+                );
+                if (target) optionalTargets.add(target);
+              }
+            }
+          }
           if (
             // Registry/npm tarballs already contain prepare output. prepare is
             // a source/pack hook, not a dependency-install hook for these sources.
@@ -231,8 +262,17 @@ export class PluginInstallationService {
           mode: "rebuild",
           builds: names,
           signal,
+          ...(options.offline !== undefined
+            ? { offline: options.offline }
+            : {}),
+          ...(options.network ? { network: options.network } : {}),
           ...(onOutput ? { onOutput } : {}),
         });
+        await removeFailedOptionalLinks(
+          workspace,
+          layout.links,
+          optionalTargets,
+        );
         for (let index = blockedScripts.length - 1; index >= 0; index--)
           if (approvedBuilds.includes(blockedScripts[index]!))
             blockedScripts.splice(index, 1);

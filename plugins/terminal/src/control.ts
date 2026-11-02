@@ -70,10 +70,14 @@ function stripAnsi(value: string): string {
 export class TerminalControl {
   private sessions = new Map<string, ControlledTerminal>();
   private focused = new Map<string, string>();
+  private readonly scopes = new Map<string, AbortController>();
   constructor(private host: DomainPluginContext) {
     host.signal.addEventListener("abort", () => this.dispose(), { once: true });
   }
-  private scope(context: ToolContext) {
+  private scope(context: {
+    readonly sessionId: string;
+    readonly projectId?: string;
+  }) {
     return `${context.sessionId}:${context.projectId ?? ""}`;
   }
   private owned(context: ToolContext, requested?: string): ControlledTerminal {
@@ -132,8 +136,12 @@ export class TerminalControl {
   ) {
     context.signal.throwIfAborted();
     this.host.signal.throwIfAborted();
-    const resourceSignal =
-      this.host.resources?.signal(context) ?? this.host.signal;
+    const scope = this.scope(context);
+    if (!this.scopes.has(scope)) this.scopes.set(scope, new AbortController());
+    const resourceSignal = AbortSignal.any([
+      this.host.signal,
+      this.scopes.get(scope)!.signal,
+    ]);
     const check = () => {
       context.signal.throwIfAborted();
       resourceSignal.throwIfAborted();
@@ -484,5 +492,20 @@ export class TerminalControl {
   dispose() {
     for (const item of [...this.sessions.values()]) this.kill(item);
     this.focused.clear();
+    this.scopes.clear();
+  }
+  deleteSession(event: {
+    readonly projectId?: string;
+    readonly sessionId: string;
+  }) {
+    const scope = this.scope(event);
+    if (!this.scopes.has(scope)) this.scopes.set(scope, new AbortController());
+    this.scopes.get(scope)!.abort();
+    for (const item of [...this.sessions.values()])
+      if (
+        item.ownerSession === event.sessionId &&
+        item.projectId === event.projectId
+      )
+        this.kill(item);
   }
 }

@@ -1,0 +1,268 @@
+import { expect, it, vi } from "vitest";
+import type { PluginContext, PluginManifest } from "@anypal/contracts";
+import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+
+const contract = { contract: "example.inference", apiVersion: 1 };
+const binding = (owner: string) => ({
+  provider: owner,
+  service: `${owner}.inference`,
+});
+const manifest = (id: string, extra: Partial<PluginManifest> = {}) =>
+  parsePluginManifest({
+    id,
+    name: id,
+    version: "1",
+    apiVersion: 1,
+    main: "index.js",
+    declarations: {},
+    permissions: ["pal.fs.read"],
+    ...extra,
+  });
+async function fixture(permissions: string[] = ["pal.fs.read"]) {
+  const enabled = new Set([
+    "example.consumer",
+    "example.alpha",
+    "example.beta",
+  ]);
+  const runtime = new PluginRuntime(
+    [],
+    (id) => enabled.has(id),
+    async () => "storage",
+  );
+  const loads = new Map<string, ReturnType<typeof vi.fn>>();
+  let context!: PluginContext;
+  for (const owner of ["example.alpha", "example.beta"]) {
+    const load = vi.fn(async () => ({
+      activate: async () => ({
+        services: {
+          [`${owner}.inference`]: {
+            ...contract,
+            methods: {
+              generate: {
+                requiredPermissions: ["pal.fs.read"],
+                call: async (
+                  _input: unknown,
+                  call: import("@anypal/contracts").ServiceCallContext,
+                ) => ({
+                  owner,
+                  caller: call.caller,
+                  activation: !!call.ownerSignal && !call.ownerSignal.aborted,
+                }),
+              },
+            },
+          },
+        },
+      }),
+    }));
+    loads.set(owner, load);
+    runtime.add({
+      manifest: manifest(owner, {
+        provides: { [`${owner}.inference`]: contract },
+      }),
+      load,
+    });
+  }
+  runtime.add({
+    manifest: manifest("example.consumer", {
+      permissions,
+      consumes: {
+        inference: {
+          ...contract,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+        fixed: { ...contract, optional: true },
+      },
+    }),
+    load: async () => ({
+      activate: async (value) => {
+        context = value;
+      },
+    }),
+  });
+  await runtime.reconcile(enabled, {}, new Set(["example.consumer"]));
+  return { runtime, context, loads, enabled };
+}
+
+it("selects two explicit providers without changing the alias or loading unrelated implementations", async () => {
+  const f = await fixture();
+  try {
+    expect(f.context.services?.inference).toBeUndefined();
+    const first = await f.context.selectService!(
+      "inference",
+      binding("example.alpha"),
+    );
+    expect(f.loads.get("example.alpha")).toHaveBeenCalledOnce();
+    expect(f.loads.get("example.beta")).not.toHaveBeenCalled();
+    const second = await f.context.selectService!(
+      "inference",
+      binding("example.beta"),
+    );
+    expect(await first.call("generate", {})).toEqual({
+      owner: "example.alpha",
+      caller: "example.consumer",
+      activation: true,
+    });
+    expect(await second.call("generate", {})).toMatchObject({
+      owner: "example.beta",
+      caller: "example.consumer",
+    });
+    expect(
+      f.runtime
+        .serviceConnections("example.consumer")
+        .filter((value) => value.alias === "inference"),
+    ).toEqual([
+      expect.objectContaining({
+        selection: "operation",
+        binding: binding("example.alpha"),
+        state: "connected",
+      }),
+      expect.objectContaining({
+        selection: "operation",
+        binding: binding("example.beta"),
+        state: "connected",
+      }),
+    ]);
+    expect(f.context.services?.inference).toBeUndefined();
+  } finally {
+    await f.runtime.close();
+  }
+});
+
+it("does not let selection introduce a contract or replace a static alias", async () => {
+  const f = await fixture();
+  try {
+    await expect(
+      f.context.selectService!("missing", binding("example.alpha")),
+    ).rejects.toThrow("declared optional dynamic");
+    await expect(
+      f.context.selectService!("fixed", binding("example.alpha")),
+    ).rejects.toThrow("declared optional dynamic");
+    await expect(
+      f.context.selectService!("inference", {
+        ...binding("example.alpha"),
+        service: "example.beta.inference",
+      }),
+    ).rejects.toThrow("not declared");
+    expect(f.loads.get("example.alpha")).not.toHaveBeenCalled();
+  } finally {
+    await f.runtime.close();
+  }
+});
+
+it("never enables a disabled provider or grants its method permissions", async () => {
+  const f = await fixture([]);
+  try {
+    f.enabled.delete("example.beta");
+    await expect(
+      f.context.selectService!("inference", binding("example.beta")),
+    ).rejects.toThrow("not enabled");
+    expect(f.loads.get("example.beta")).not.toHaveBeenCalled();
+    await expect(
+      f.context.selectService!("inference", binding("example.alpha")),
+    ).rejects.toThrow("permission");
+  } finally {
+    await f.runtime.close();
+  }
+});
+
+it("pins both provider generations and the selection's cancellation scope", async () => {
+  const f = await fixture();
+  try {
+    const abort = new AbortController();
+    const scoped = await f.context.selectService!(
+      "inference",
+      binding("example.alpha"),
+      { signal: abort.signal },
+    );
+    abort.abort(new Error("Request ended"));
+    await expect(scoped.call("generate", {})).rejects.toThrow("Request ended");
+    expect(
+      f.runtime
+        .serviceConnections("example.consumer")
+        .filter((value) => value.alias === "inference"),
+    ).toEqual([expect.objectContaining({ state: "binding-ambiguous" })]);
+    const old = await f.context.selectService!(
+      "inference",
+      binding("example.alpha"),
+    );
+    f.enabled.delete("example.alpha");
+    await f.runtime.reconcile(f.enabled, {}, new Set(["example.consumer"]));
+    f.enabled.add("example.alpha");
+    await f.runtime.reconcile(f.enabled, {}, new Set(["example.consumer"]));
+    await f.runtime.demand("example.alpha");
+    expect(
+      f.runtime
+        .serviceConnections("example.consumer")
+        .find((value) => value.alias === "inference"),
+    ).toMatchObject({ state: "selection-expired", restartRequired: false });
+    const current = await f.context.selectService!(
+      "inference",
+      binding("example.alpha"),
+    );
+    await expect(old.call("generate", {})).rejects.toThrow();
+    expect(await current.call("generate", {})).toMatchObject({
+      owner: "example.alpha",
+    });
+  } finally {
+    await f.runtime.close();
+  }
+});
+
+it("does not revive a selector captured from a previous consumer activation", async () => {
+  const f = await fixture();
+  try {
+    const select = f.context.selectService!;
+    f.enabled.delete("example.consumer");
+    await f.runtime.reconcile(f.enabled, {}, new Set());
+    f.enabled.add("example.consumer");
+    await f.runtime.reconcile(f.enabled, {}, new Set(["example.consumer"]));
+    await expect(
+      select("inference", binding("example.alpha")),
+    ).rejects.toThrow();
+    expect(f.loads.get("example.alpha")).not.toHaveBeenCalled();
+  } finally {
+    await f.runtime.close();
+  }
+});
+
+it.each(["request", "consumer"] as const)(
+  "rejects a selection whose %s ends while the provider is loading",
+  async (ended) => {
+    const f = await fixture();
+    let release!: () => void;
+    let entered!: () => void;
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = f.loads.get("example.alpha")!;
+    const original = load.getMockImplementation()!;
+    load.mockImplementationOnce(async () => {
+      entered();
+      await pending;
+      return original();
+    });
+    const abort = new AbortController();
+    try {
+      const selection = f.context.selectService!(
+        "inference",
+        binding("example.alpha"),
+        { signal: abort.signal },
+      );
+      const rejected = expect(selection).rejects.toThrow();
+      await started;
+      if (ended === "request")
+        abort.abort(new Error("Request ended during load"));
+      else f.enabled.delete("example.consumer");
+      release();
+      await rejected;
+    } finally {
+      release();
+      await f.runtime.close();
+    }
+  },
+);

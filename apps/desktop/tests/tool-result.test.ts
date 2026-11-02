@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { serializeToolResult } from "../../../packages/agent-host/src/tool-result";
+import { serializeToolResult } from "@anypal/tool-runtime";
 
 it("preserves ordinary structured results exactly", () => {
   const value = { path: "a.ts", lines: ["one", "two"], hasMore: false };

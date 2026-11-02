@@ -122,12 +122,7 @@ test("workbench owns new conversations and shows tasks across project scopes", a
     context,
     { id: ui.id, sessionId: "", locale: "zh-CN" },
   );
-  expect(capture).toHaveBeenCalledWith(
-    "independent",
-    "",
-    target.selection,
-    "p",
-  );
+  expect(capture).toHaveBeenCalledWith(undefined, "", target.selection, "p");
   expect((await store.list())[0]).toMatchObject({
     ownedConversation: true,
     newConversationEachRun: true,

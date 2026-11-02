@@ -1,3 +1,4 @@
+import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
 import { randomUUID } from "node:crypto";
 import {
   PROCESS_COMMAND_DEFINITIONS,
@@ -183,23 +184,33 @@ export class ProcessCommandService {
     ]);
     context.signal.throwIfAborted();
     lifetime.throwIfAborted();
-    const root = await realpath(context.workspacePath);
-    const cwd = await realpath(
-      isAbsolute(input.cwd) || isRemotePath(input.cwd)
-        ? input.cwd
-        : resolve(root, input.cwd),
-    );
-    const delta = relative(root, cwd);
-    if (
-      isRemotePath(root) !== isRemotePath(cwd) ||
-      isAbsolute(delta) ||
-      delta === ".." ||
-      /^\.\.[/\\]/.test(delta) ||
-      !(await stat(cwd)).isDirectory()
-    )
-      throw new Error(
-        "Process execution outside the bound workspace is not authorized",
+    let cwd: string;
+    if (isRemotePath(context.workspacePath)) {
+      const transport = remoteTransport();
+      if (!transport.directory)
+        throw new Error(
+          "Update the SSH workspace provider before opening a remote process",
+        );
+      cwd = await transport.directory(context.workspacePath, input.cwd);
+    } else {
+      const root = await realpath(context.workspacePath);
+      cwd = await realpath(
+        isAbsolute(input.cwd) || isRemotePath(input.cwd)
+          ? input.cwd
+          : resolve(root, input.cwd),
       );
+      const delta = relative(root, cwd);
+      if (
+        isRemotePath(root) !== isRemotePath(cwd) ||
+        isAbsolute(delta) ||
+        delta === ".." ||
+        /^\.\.[/\\]/.test(delta) ||
+        !(await stat(cwd)).isDirectory()
+      )
+        throw new Error(
+          "Process execution outside the bound workspace is not authorized",
+        );
+    }
     context.signal.throwIfAborted();
     lifetime.throwIfAborted();
     this.prune();

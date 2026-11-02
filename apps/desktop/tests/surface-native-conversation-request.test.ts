@@ -1,12 +1,26 @@
-import { expect, test, vi } from "vitest";
+import { ComposerInputsClient } from "@anypal/plugin-sdk/composer";
+import { afterEach, expect, test, vi } from "vitest";
+import { join } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import type { PluginService, ServiceHandle } from "@anypal/contracts/plugin";
+import {
+  ComposerClient,
+  COMPOSER_DRAFTS_CONTRACT,
+} from "@anypal/plugin-sdk/composer-drafts";
+import { ModelConversationClient } from "@anypal/plugin-sdk/model-profiles";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+import { dialog } from "electron";
 vi.mock("electron", () => ({
   BrowserWindow: {},
   WebContentsView: class {},
-  dialog: {},
+  dialog: { showMessageBox: vi.fn(async () => ({ response: 1 })) },
   session: {},
 }));
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
 import { NativeConversationRequests } from "../src/main/plugin-surfaces/native-conversation-requests";
+import { materialServiceHandles } from "./fixtures/material-service-handles";
 
 function fixture() {
   const service = Object.create(SurfaceService.prototype);
@@ -40,24 +54,45 @@ function fixture() {
   const plugins = {
     uiList: vi.fn(() => [descriptor]),
     canReadHistory: vi.fn(() => true),
-    composerList: vi.fn(() => [{ id: "plugin.materials", owner: "plugin" }]),
   };
+  const composerCatalog = vi.fn(() => [
+    { id: "plugin.materials", owner: "plugin" },
+  ]);
   const entries = new Map([[entry.id, entry]]);
   const requestUi = vi.fn(async () => ({
     conversationView: { workspaceKey: "canvas" },
   }));
   const conversations = {
     get: vi.fn(async () => ({
-      id: "native",
+      id: "22222222-2222-4222-8222-222222222222",
       projectId: "project",
-      run: { runId: "accepted", startMessageId: "question" },
+      run: {
+        runId: "33333333-3333-4333-8333-333333333333",
+        startMessageId: "question",
+      },
       messages: [{ id: "question", role: "user" }],
     })),
   };
+  const composerInputs = new ComposerInputsClient({
+    query: {
+      apiVersion: 1,
+      call: async () => composerCatalog(),
+      stream: async function* () {},
+      subscribe: async function* () {},
+    },
+  });
+  const modelCall = vi.fn(async (method: string) =>
+    method === "conversationOptions" ? [] : {},
+  );
+  const modelChoices = new ModelConversationClient({
+    call: modelCall,
+  } as unknown as ServiceHandle);
   Object.assign(service, {
+    modelChoices,
     entries,
     plugins,
     requestUi,
+    composerInputs,
     conversations,
     nativeRequests: new NativeConversationRequests(),
   });
@@ -80,15 +115,156 @@ function fixture() {
     entries,
     descriptor,
     plugins,
+    composerCatalog,
     requestUi,
     conversations,
+    modelCall,
     send,
     input,
   };
 }
-test("native conversation requests bind project and workbench, revalidate workspace, and complete through parent", async () => {
-  const f = fixture(),
-    result = f.service.requestConversation(f.sender as never, f.input);
+const closes: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of closes.splice(0).reverse()) await close();
+});
+async function connectComposer(f: ReturnType<typeof fixture>) {
+  const root = await mkdtemp(join(tmpdir(), "native-composer-owner-"));
+  const runtime = new PluginRuntime(
+    [],
+    () => true,
+    async (id) => join(root, id),
+  );
+  closes.push(async () => {
+    await runtime.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const source = (
+    id: string,
+    permissions: string[],
+    service: PluginService,
+  ) => ({
+    manifest: parsePluginManifest({
+      id,
+      name: id,
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "test",
+      permissions,
+      contributions: ["permissions", "services"],
+      provides: {
+        [`${id}.service`]: {
+          contract: service.contract,
+          apiVersion: 1,
+          transport: "clone",
+        },
+      },
+      declarations: {
+        provides: {
+          permissions: permissions.map((id) => ({
+            id,
+            title: id,
+            description: id,
+            scope: "global",
+          })),
+        },
+      },
+    }),
+    load: async () => ({
+      activate: async () => ({
+        permissions: permissions.map((id) => ({
+          id,
+          title: id,
+          description: id,
+          scope: "global" as const,
+        })),
+        services: { [`${id}.service`]: service },
+      }),
+    }),
+  });
+  // Only the external protocol ports are doubled; the receipt checks execute in the shipped owner.
+  runtime.add(
+    source("pal.ui-frames", ["pal.ui-frames.read", "pal.ui-frames.write"], {
+      contract: "pal.platform.ui-frames",
+      apiVersion: 1,
+      transport: "clone",
+      methods: {
+        snapshot: {
+          requiredPermissions: ["pal.ui-frames.read"],
+          call: async () => {
+            throw new Error("No draft frame needed for a standard request");
+          },
+        },
+        action: {
+          requiredPermissions: ["pal.ui-frames.write"],
+          call: async () => {
+            throw new Error("A receipt must not edit the frame");
+          },
+        },
+      },
+    }),
+  );
+  runtime.add(
+    source("pal.runs", ["pal.runs.execute"], {
+      contract: "pal.runs.commands",
+      apiVersion: 1,
+      transport: "clone",
+      methods: {
+        start: {
+          requiredPermissions: ["pal.runs.execute"],
+          call: async () => {
+            throw new Error("Already started by the real request recipient");
+          },
+        },
+      },
+    }),
+  );
+  runtime.add(
+    source("pal.conversation-workflow", ["pal.conversation-workflow.read"], {
+      contract: "pal.conversations.workflow.query",
+      apiVersion: 1,
+      transport: "clone",
+      methods: {
+        get: {
+          requiredPermissions: ["pal.conversation-workflow.read"],
+          call: async () => f.conversations.get(),
+        },
+      },
+    }),
+  );
+  runtime.add(await builtSource("composer"));
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "example.native",
+      name: "Native adapter",
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.composer.read", "pal.composer.write"],
+      declarations: {},
+      consumes: { drafts: { ...COMPOSER_DRAFTS_CONTRACT, autoBind: true } },
+    }),
+    load: async () => ({
+      activate: async (host) => {
+        Object.assign(f.service, {
+          composer: new ComposerClient(host.services!.drafts!),
+        });
+      },
+    }),
+  });
+  await runtime.reconcile(
+    new Set(runtime.list().map((row) => row.manifest.id)),
+  );
+  expect(
+    runtime
+      .list()
+      .filter((row) => row.state !== "active")
+      .map((row) => [row.manifest.id, row.error]),
+  ).toEqual([]);
+}
+test("native conversation requests bind project and workbench, revalidate workspace, and complete through the actual Composer owner", async () => {
+  const f = fixture();
+  await connectComposer(f);
+  const result = f.service.requestConversation(f.sender as never, f.input);
   await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
   const request = f.send.mock.calls[0]![1];
   expect(request).toMatchObject({
@@ -105,18 +281,22 @@ test("native conversation requests bind project and workbench, revalidate worksp
     f.parent as never,
     request.requestId,
     undefined,
-    { sessionId: "native", runId: "accepted" },
+    {
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      runId: "33333333-3333-4333-8333-333333333333",
+    },
   );
   expect(await result).toEqual({
-    sessionId: "native",
-    runId: "accepted",
+    sessionId: "22222222-2222-4222-8222-222222222222",
+    runId: "33333333-3333-4333-8333-333333333333",
     messageId: "question",
   });
 });
 
-test("startup receipts require authoritative same-project native run and user message", async () => {
-  const f = fixture(),
-    result = f.service.requestConversation(f.sender as never, f.input);
+test("startup receipts are checked by the actual Composer owner before native acknowledgement", async () => {
+  const f = fixture();
+  await connectComposer(f);
+  const result = f.service.requestConversation(f.sender as never, f.input);
   const rejected = expect(result).rejects.toThrow("finish test");
   await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
   const id = f.send.mock.calls[0]![1].requestId;
@@ -126,20 +306,23 @@ test("startup receipts require authoritative same-project native run and user me
   ).rejects.toThrow("identity required");
   await expect(
     f.service.completeConversationRequest(f.parent as never, id, undefined, {
-      sessionId: "native",
-      runId: "invented",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      runId: "44444444-4444-4444-8444-444444444444",
     }),
   ).rejects.toThrow("identity unavailable");
   f.conversations.get.mockResolvedValueOnce({
-    id: "native",
+    id: "22222222-2222-4222-8222-222222222222",
     projectId: "other",
-    run: { runId: "accepted", startMessageId: "question" },
+    run: {
+      runId: "33333333-3333-4333-8333-333333333333",
+      startMessageId: "question",
+    },
     messages: [{ id: "question", role: "user" }],
   });
   await expect(
     f.service.completeConversationRequest(f.parent as never, id, undefined, {
-      sessionId: "native",
-      runId: "accepted",
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      runId: "33333333-3333-4333-8333-333333333333",
     }),
   ).rejects.toThrow("identity unavailable");
   await f.service.completeConversationRequest(
@@ -152,15 +335,24 @@ test("startup receipts require authoritative same-project native run and user me
 
 test("workbench conversation rebinding retains the surface and rejects foreign projects", async () => {
   const f = fixture();
-  await f.service.rebindConversation(f.parent as never, f.entry.id, "native");
-  expect(f.entry.request.sessionId).toBe("native");
+  await f.service.rebindConversation(
+    f.parent as never,
+    f.entry.id,
+    "22222222-2222-4222-8222-222222222222",
+  );
+  expect(f.entry.request.sessionId).toBe(
+    "22222222-2222-4222-8222-222222222222",
+  );
   expect(f.entries.get(f.entry.id)).toBe(f.entry);
   await f.service.rebindConversation(f.parent as never, f.entry.id, "");
   expect(f.entry.request.sessionId).toBe("");
   f.conversations.get.mockResolvedValueOnce({
     id: "foreign",
     projectId: "other",
-    run: { runId: "accepted", startMessageId: "question" },
+    run: {
+      runId: "33333333-3333-4333-8333-333333333333",
+      startMessageId: "question",
+    },
     messages: [{ id: "question", role: "user" }],
   });
   await expect(
@@ -169,7 +361,11 @@ test("workbench conversation rebinding retains the surface and rejects foreign p
   expect(f.entry.request.sessionId).toBe("");
   f.plugins.canReadHistory.mockReturnValue(false);
   await expect(
-    f.service.rebindConversation(f.parent as never, f.entry.id, "native"),
+    f.service.rebindConversation(
+      f.parent as never,
+      f.entry.id,
+      "22222222-2222-4222-8222-222222222222",
+    ),
   ).rejects.toThrow("binding required");
 });
 test("unknown/hidden guests, undeclared capability and foreign references cannot request native execution", async () => {
@@ -229,6 +425,7 @@ test("selected material revision is owner-scoped and changing the source prevent
     id = "22222222-2222-4222-8222-222222222222";
   const extractMaterial = vi.fn(async () => ({ revision }));
   Object.assign(f.service, { attachmentFiles: { extractMaterial } });
+  Object.assign(f.plugins, materialServiceHandles({ extractMaterial }));
   const result = f.service.requestConversation(f.sender as never, {
     ...f.input,
     sourceMaterial: { id, revision },
@@ -246,5 +443,59 @@ test("selected material revision is owner-scoped and changing the source prevent
       f.send.mock.calls[0]![1].requestId,
     ),
   ).rejects.toThrow("source changed");
+  await rejected;
+});
+
+test("native model choices and execution confirmation use the model owner's public presentation", async () => {
+  const f = fixture();
+  const choices = [
+    {
+      id: "profile::model",
+      name: "Model",
+      provider: "Provider",
+      vision: false,
+      efforts: [],
+      defaultEffort: "default",
+    },
+  ];
+  const confirmation = {
+    title: "Execution access",
+    message: "Allow execution?",
+    detail: "Provider execution policy",
+    cancelLabel: "Cancel",
+    confirmLabel: "Allow",
+  };
+  f.modelCall.mockImplementation(async (method) =>
+    method === "conversationOptions" ? choices : { confirmation },
+  );
+  expect(await f.service.listModels(f.sender as never)).toEqual(choices);
+  const pending = f.service.requestConversation(f.sender as never, {
+    ...f.input,
+    modelId: "profile::model",
+    workspaceGuard: "allow",
+  });
+  const rejected = expect(pending).rejects.toThrow("finish test");
+  await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
+  expect(f.modelCall).toHaveBeenCalledWith(
+    "inspectConversationRequest",
+    { modelId: "profile::model", workspaceGuard: "allow", locale: "en" },
+    undefined,
+  );
+  expect(dialog.showMessageBox).toHaveBeenCalledWith(f.parent, {
+    type: "warning",
+    buttons: ["Cancel", "Allow"],
+    defaultId: 0,
+    cancelId: 0,
+    title: confirmation.title,
+    message: confirmation.message,
+    detail: confirmation.detail,
+  });
+  const requestId = f.send.mock.calls[0]![1].requestId;
+  await f.service.claimConversationRequest(f.parent as never, requestId);
+  await f.service.completeConversationRequest(
+    f.parent as never,
+    requestId,
+    "finish test",
+  );
   await rejected;
 });

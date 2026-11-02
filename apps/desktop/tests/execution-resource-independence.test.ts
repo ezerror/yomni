@@ -2,23 +2,63 @@ import { expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
 import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
-import { executionResourcesSource, EXECUTION_RESOURCES_OWNER } from "../src/main/plugins/embedded/execution-resources";
 import { projectOwnerSources } from "./fixtures/project-owner";
 
 it("keeps an independent execution lease when the project owner stops", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-execution-resources-"));
-  const runtime = new PluginRuntime([], () => true, async (id) => join(root, id));
+  const runtime = new PluginRuntime(
+    [],
+    () => true,
+    async (id) => join(root, id),
+  );
+  const EXECUTION_RESOURCES_OWNER = "test.execution-resources";
+  let resources!: WorkspaceResourceClient;
+  const executionResourcesSource: PluginSource = {
+    manifest: {
+      id: EXECUTION_RESOURCES_OWNER,
+      name: "Execution resource consumer",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      declarations: {},
+      permissions: [
+        "pal.workspace-resources.manage",
+        "pal.workspace-resources.use",
+      ],
+      consumes: {
+        resources: {
+          contract: "pal.workspaces.resources",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        leases: {
+          contract: "pal.workspaces.leases",
+          apiVersion: 1,
+          transport: "reference",
+          autoBind: true,
+        },
+      },
+    },
+    load: async () => ({
+      activate: async (host) => {
+        resources = new WorkspaceResourceClient(
+          host.services!.resources!,
+          host.services!.leases!,
+        );
+      },
+    }),
+  };
   try {
     const sources = await projectOwnerSources();
-    for (const source of [...sources, executionResourcesSource]) runtime.add(source);
-    const selected = new Set([...sources.map((source) => source.manifest.id), EXECUTION_RESOURCES_OWNER]);
+    for (const source of [...sources, executionResourcesSource])
+      runtime.add(source);
+    const selected = new Set([
+      ...sources.map((source) => source.manifest.id),
+      EXECUTION_RESOURCES_OWNER,
+    ]);
     await runtime.reconcile(selected);
-    const resources = new WorkspaceResourceClient(
-      runtime.serviceHandle(EXECUTION_RESOURCES_OWNER, "resources"),
-      runtime.serviceHandle(EXECUTION_RESOURCES_OWNER, "leases"),
-    );
     const directory = await resources.allocate();
     const lease = await resources.acquire(directory.id);
     selected.delete("pal.app-projects");

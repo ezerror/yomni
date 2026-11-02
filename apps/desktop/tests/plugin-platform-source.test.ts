@@ -1,0 +1,359 @@
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  InteractionService,
+  PluginRuntime,
+  parsePluginManifest,
+} from "@anypal/plugin-host";
+import type {
+  PluginContext,
+  PluginStatus,
+  PluginUiChange,
+} from "@anypal/contracts";
+import {
+  PluginCatalogClient,
+  PlatformPresentationClient,
+  PLUGIN_CATALOG_CONTRACT,
+  PLUGIN_CONFIGURATION_CONTRACT,
+  PLUGIN_ASSETS_CONTRACT,
+  PLUGIN_MANAGEMENT_CONTRACT,
+  PLATFORM_INTERACTIONS_CONTRACT,
+  PLATFORM_TASKS_CONTRACT,
+  PLUGIN_READ_PERMISSION,
+  PLUGIN_MANAGE_PERMISSION,
+  PLATFORM_PRESENTATION_READ_PERMISSION,
+  PLATFORM_PRESENTATION_RESPOND_PERMISSION,
+} from "@anypal/plugin-sdk/plugin-catalog";
+import {
+  pluginPlatformSource,
+  PLUGIN_PLATFORM_OWNER,
+  type PluginPlatformPorts,
+} from "../src/main/platform/plugin-platform-source";
+const runtimes: PluginRuntime[] = [];
+afterEach(async () => {
+  await Promise.all(runtimes.splice(0).map((runtime) => runtime.close()));
+});
+async function fixture() {
+  const runtime = new PluginRuntime(
+    [],
+    () => true,
+    async () => "storage",
+  );
+  runtimes.push(runtime);
+  const manifest = parsePluginManifest({
+    id: "example.package",
+    name: "Example package",
+    version: "1.0.0",
+    apiVersion: 1,
+    main: "embedded",
+    permissions: [],
+    declarations: {},
+  });
+  const status = { manifest, granted: false } as unknown as PluginStatus;
+  const listeners = new Set<(change: PluginUiChange) => void>(),
+    publicListeners = new Set<() => void>();
+  const interactions = new InteractionService(() => {
+    for (const listener of publicListeners) listener();
+  });
+  let revision = 0;
+  let overrides: Record<string, string | boolean | number> = {};
+  const setEnabled = vi.fn(async (_id: string, _enabled: boolean) => {});
+  const readFrontend = vi.fn(async () => ({
+    mime: "text/javascript",
+    body: new TextEncoder().encode("export const example=1;"),
+  }));
+  const providerCatalog = vi.fn(
+    (_scope: { projectId?: string; sessionId?: string }) => [
+      {
+        id: "example.capability",
+        version: 1,
+        title: "Example",
+        providers: [{ id: "example.provider", title: "Example provider" }],
+      },
+    ],
+  );
+  const selectProvider = vi.fn(async () => {}),
+    revokeProviderApproval = vi.fn(async () => {}),
+    fileAccessAdd = vi.fn(async () => {}),
+    fileAccessRemove = vi.fn(async () => {});
+  const ports = {
+    providerCatalog,
+    selectProvider,
+    revokeProviderApproval,
+    fileAccessAdd,
+    fileAccessRemove,
+    providerApprovals: () => [
+      {
+        id: "grant",
+        source: "source",
+        capability: "example.capability",
+        provider: "example.provider",
+        version: 1,
+        createdAt: "",
+      },
+    ],
+    fileAccessList: () => [
+      { id: "directory", path: "C:/selected", write: false },
+    ],
+    readCatalog: async () => ({ plugins: [status], errors: [] }),
+    list: () => ({ plugins: [status], errors: [] }),
+    onUiChanged: (listener: (event: PluginUiChange) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    uiList: () => [],
+    settingsList: () => [],
+    commandList: () => [],
+    composerList: () => [],
+    translations: () => [],
+    config: {
+      fresh: async () => ({
+        revision,
+        values: { ...overrides },
+        overrides: { ...overrides },
+        inherited: {},
+        sources: {},
+      }),
+    },
+    updateConfig: async (input: {
+      revision: number;
+      overrides: typeof overrides;
+    }) => {
+      if (input.revision !== revision) throw new Error("Configuration changed");
+      overrides = { ...input.overrides };
+      revision++;
+      for (const listener of listeners) listener({});
+    },
+    frontend: () => ({ entry: "index.js", read: readFrontend }),
+    hostRenderer: async () => "export const renderer=1;",
+    hostRendererAsset: readFrontend,
+    themeBackground: async () => null,
+    hostInjection: async () => ({}),
+    setEnabled,
+    importDirectory: async () => {},
+    uninstall: async () => {},
+    reimportChangedId: async () => "example.package",
+    taskSnapshots: () => runtime.tasks.list(),
+    taskResult: (id: string) => runtime.tasks.result(id),
+    cancelTask: (id: string) => runtime.tasks.cancel(id),
+    dismissTask: (id: string) => runtime.tasks.dismiss(id),
+  } as unknown as PluginPlatformPorts["plugins"];
+  const source = pluginPlatformSource({
+    plugins: ports,
+    pickDirectory: async () => "C:/selected",
+    publicUi: {
+      list: () => interactions.list(),
+      respond: (id, value) => interactions.respond(id, value),
+      action: async () => {},
+      subscribe: (listener) => {
+        publicListeners.add(listener);
+        return () => publicListeners.delete(listener);
+      },
+    },
+    subscribeTasks: (listener) => runtime.tasks.subscribe(listener),
+  });
+  parsePluginManifest(source.manifest);
+  runtime.add(source);
+  let context!: PluginContext;
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "example.consumer",
+      name: "Consumer",
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "embedded",
+      permissions: [
+        PLUGIN_READ_PERMISSION,
+        PLUGIN_MANAGE_PERMISSION,
+        PLATFORM_PRESENTATION_READ_PERMISSION,
+        PLATFORM_PRESENTATION_RESPOND_PERMISSION,
+      ],
+      declarations: {},
+      consumes: Object.fromEntries(
+        Object.entries({
+          catalog: PLUGIN_CATALOG_CONTRACT,
+          configuration: PLUGIN_CONFIGURATION_CONTRACT,
+          management: PLUGIN_MANAGEMENT_CONTRACT,
+          assets: PLUGIN_ASSETS_CONTRACT,
+          interactions: PLATFORM_INTERACTIONS_CONTRACT,
+          tasks: PLATFORM_TASKS_CONTRACT,
+        }).map(([alias, contract]) => [alias, { ...contract, autoBind: true }]),
+      ),
+    }),
+    load: async () => ({
+      activate: async (host) => {
+        context = host;
+      },
+    }),
+  });
+  await runtime.reconcile(new Set([PLUGIN_PLATFORM_OWNER, "example.consumer"]));
+  expect(
+    runtime.list().map((item) => [item.manifest.id, item.state, item.error]),
+  ).toEqual([
+    [PLUGIN_PLATFORM_OWNER, "active", undefined],
+    ["example.consumer", "active", undefined],
+  ]);
+  const client = new PluginCatalogClient({
+    catalog: context.services!.catalog!,
+    configuration: context.services!.configuration!,
+    management: context.services!.management!,
+    assets: context.services!.assets!,
+  });
+  const presentation = new PlatformPresentationClient({
+    interactions: context.services!.interactions!,
+    tasks: context.services!.tasks!,
+  });
+  return {
+    runtime,
+    client,
+    presentation,
+    listeners,
+    publicListeners,
+    interactions,
+    setEnabled,
+    providerCatalog,
+    selectProvider,
+    revokeProviderApproval,
+    fileAccessAdd,
+    fileAccessRemove,
+  };
+}
+it("reads catalog and module DTOs and observes configuration changes through ordinary handles", async () => {
+  const f = await fixture();
+  expect((await f.client.list()).plugins[0]?.manifest.id).toBe(
+    "example.package",
+  );
+  const changes = f.client.changes(),
+    changed = changes.next();
+  const config = await f.client.config({ id: "example.package" });
+  await f.client.saveConfig({
+    id: "example.package",
+    revision: config.revision,
+    overrides: { mode: "compact" },
+  });
+  expect((await changed).done).toBe(false);
+  expect((await f.client.config({ id: "example.package" })).values).toEqual({
+    mode: "compact",
+  });
+  expect(
+    await f.client.frontendModule({
+      owner: "example.package",
+      frontend: "main",
+    }),
+  ).toEqual({ owner: "example.package", frontend: "main", entry: "index.js" });
+  const asset = await f.client.frontendAsset({
+    owner: "example.package",
+    frontend: "main",
+    path: "index.js",
+  });
+  expect(asset.body).toBeInstanceOf(Uint8Array);
+  expect(new TextDecoder().decode(asset.body)).toContain("example=1");
+  await changes.return?.();
+  expect(f.listeners.size).toBe(0);
+});
+it("uses the existing reviewed enable workflow over declared management handles", async () => {
+  const f = await fixture(),
+    confirmation = await f.client.prepareEnable({
+      id: "example.package",
+      enabled: true,
+    });
+  expect(confirmation.manifest.id).toBe("example.package");
+  await f.client.setEnabled({
+    id: "example.package",
+    enabled: true,
+    token: confirmation.token,
+  });
+  expect(f.setEnabled).toHaveBeenCalledWith(
+    "example.package",
+    true,
+    undefined,
+    expect.any(AbortSignal),
+  );
+  await f.client.setEnabled({ id: "example.package", enabled: false });
+  expect(f.setEnabled).toHaveBeenLastCalledWith(
+    "example.package",
+    false,
+    undefined,
+    expect.any(AbortSignal),
+  );
+});
+it("presents existing dialogs and the real TaskService lifecycle", async () => {
+  const f = await fixture(),
+    changes = f.presentation.changes(),
+    changed = changes.next(),
+    controller = new AbortController();
+  const answer = f.interactions.dialog(
+    {
+      id: "source",
+      owner: "example.source",
+      label: "Example",
+      signal: controller.signal,
+      visible: () => true,
+    },
+    "confirm",
+    { title: "Continue?" },
+  );
+  await changed;
+  const [dialog] = await f.presentation.list();
+  expect(dialog?.title).toBe("Continue?");
+  await f.presentation.respond({ id: dialog!.id, value: true });
+  expect(await answer).toBe(true);
+  const taskChanges = f.presentation.taskChanges(),
+    taskChanged = taskChanges.next();
+  const id = f.runtime.tasks.start({
+    owner: "example.source",
+    title: "Download model",
+    scope: "plugin",
+    binding: {},
+    signal: controller.signal,
+    run: async () => ({ bytes: 4 }),
+  });
+  await taskChanged;
+  expect((await f.presentation.tasks())[0]?.id).toBe(id);
+  expect(await f.presentation.taskResult({ id })).toEqual({ bytes: 4 });
+  await f.presentation.dismissTask({ id });
+  expect(await f.presentation.tasks()).toEqual([]);
+  await changes.return?.();
+  await taskChanges.return?.();
+  expect(f.publicListeners.size).toBe(0);
+});
+
+it("keeps provider preferences and file grants scoped without inventing a run", async () => {
+  const f = await fixture(),
+    client = f.client.withScope({ projectId: "project", sessionId: "session" });
+  expect((await client.defaultProviders())[0]?.id).toBe("example.capability");
+  const scope = f.providerCatalog.mock.calls[0]![0] as unknown as Record<
+    string,
+    unknown
+  >;
+  expect(scope).toMatchObject({ projectId: "project", sessionId: "session" });
+  expect(scope).not.toHaveProperty("runId");
+  await client.setDefaultProvider({
+    capability: "example.capability",
+    version: 1,
+    provider: "example.provider",
+  });
+  expect(f.selectProvider).toHaveBeenCalledWith(
+    "example.capability",
+    1,
+    "example.provider",
+    expect.objectContaining({ projectId: "project", sessionId: "session" }),
+  );
+  expect((await client.providerApprovals())[0]?.id).toBe("grant");
+  await client.revokeProviderApproval({ id: "grant" });
+  expect(f.revokeProviderApproval).toHaveBeenCalledWith("grant", "project");
+  expect(
+    (await client.fileAccessList({ owner: "example.package" }))[0]?.id,
+  ).toBe("directory");
+  await client.chooseFileAccess({ owner: "example.package", write: false });
+  expect(f.fileAccessAdd).toHaveBeenCalledWith(
+    "example.package",
+    "project",
+    "C:/selected",
+    false,
+  );
+  await client.removeFileAccess({ owner: "example.package", id: "directory" });
+  expect(f.fileAccessRemove).toHaveBeenCalledWith(
+    "example.package",
+    "directory",
+  );
+});

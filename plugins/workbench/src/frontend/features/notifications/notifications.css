@@ -1,0 +1,34 @@
+.sidebar-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sidebar-footer-actions > .mu-animated-sidebar-item {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+}
+.notification-entry {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mu-muted);
+  cursor: pointer;
+}
+.notification-entry > span {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  background: var(--mu-accent);
+  color: #fff;
+  border-radius: 9px;
+  min-width: 15px;
+  padding: 1px 4px;
+  font-size: 9px;
+}

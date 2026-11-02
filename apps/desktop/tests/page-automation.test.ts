@@ -80,6 +80,73 @@ it("a shell without a conversation keeps the delayed panel-open path", async () 
   );
   expect(pageScope).not.toHaveBeenCalled();
 });
+
+it("waits for page work without a default deadline, preserves large results and still cancels", async () => {
+  vi.useFakeTimers();
+  const deadline = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const controller = new AbortController();
+    setTimeout(() => controller.abort(new Error("implicit deadline")), ms);
+    return controller.signal;
+  });
+  try {
+    let release!: () => void;
+    const navigation = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const content = "x".repeat(110000);
+    const wc = {
+      getURL: () => "https://example.test/",
+      getTitle: () => "Page",
+      isLoading: () => false,
+      loadURL: vi.fn(() => navigation),
+      executeJavaScript: vi.fn(async () => content),
+      isDestroyed: () => false,
+      stop: vi.fn(),
+    };
+    const page = { id: "page", view: { getVisible: () => true } } as Surface;
+    const api = new PageAutomation(
+      { pageScope: async () => [page] } as unknown as SurfaceService,
+      () => wc as unknown as Electron.WebContents,
+    );
+    const controller = new AbortController();
+    const context = {
+      sessionId: "chat",
+      runId: "run",
+      signal: controller.signal,
+    };
+    let settled = false;
+    const pending = api
+      .execute(
+        "provider",
+        { type: "navigate", url: "https://example.test/" },
+        context,
+      )
+      .finally(() => {
+        settled = true;
+      });
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(settled).toBe(false);
+    release();
+    await pending;
+    await expect(
+      api.execute(
+        "provider",
+        { type: "evaluate", expression: content },
+        context,
+      ),
+    ).resolves.toBe(content);
+    const cancelled = api.execute(
+      "provider",
+      { type: "navigate", url: "https://example.test/" },
+      context,
+    );
+    controller.abort(new Error("user cancelled"));
+    await expect(cancelled).rejects.toThrow("user cancelled");
+  } finally {
+    deadline.mockRestore();
+    vi.useRealTimers();
+  }
+});
 it("only resolves pages returned by the owner/conversation scope and restricts CDP methods", async () => {
   const contents = vi.fn(
     () =>
@@ -128,4 +195,86 @@ it("only resolves pages returned by the owner/conversation scope and restricts C
     "plugin",
     expect.objectContaining({ projectId: "p", sessionId: "s" }),
   );
+});
+
+it("exposes native annotation capture bytes and verifies the same saved page without attachment or draft work", async () => {
+  let url = "https://example.test/";
+  const saved = {
+    id: "comment",
+    token: "selection",
+    url,
+    screenshot: "native-preview",
+    number: 1,
+    comment: "Keep this",
+  };
+  const annotations = {
+    refreshCapture: vi.fn(async () => {}),
+    take: vi.fn(() => ({ image: Buffer.from([1, 2, 3]) })),
+    save: vi.fn(() => saved),
+    state: vi.fn(() => ({ comments: [saved] })),
+    edit: vi.fn(() => saved),
+    remove: vi.fn(() => true),
+  };
+  const page = { id: "page", view: { getVisible: () => true } } as Surface;
+  const api = new PageAutomation(
+    { pageScope: async () => [page] } as unknown as SurfaceService,
+    () => ({ getURL: () => url }) as Electron.WebContents,
+    undefined,
+    annotations as unknown as import("../src/main/web-preview/page-annotations").PageAnnotations,
+  );
+  const context = {
+    sessionId: "chat",
+    runId: "",
+    signal: new AbortController().signal,
+  };
+  await expect(
+    api.execute(
+      "example.browser",
+      {
+        type: "annotation-capture",
+        instanceId: "page",
+        token: "selection",
+        comment: "Keep this",
+      },
+      context,
+    ),
+  ).resolves.toEqual({
+    pageId: "page",
+    annotation: {
+      id: "comment",
+      token: "selection",
+      url,
+      number: 1,
+      comment: "Keep this",
+    },
+    image: new Uint8Array([1, 2, 3]),
+  });
+  expect(annotations.refreshCapture).toHaveBeenCalledBefore(annotations.save);
+  await expect(
+    api.execute(
+      "example.browser",
+      {
+        type: "annotation-validate",
+        instanceId: "page",
+        id: "comment",
+        token: "selection",
+        url,
+      },
+      context,
+    ),
+  ).resolves.toEqual({ current: true });
+  url = "https://example.test/next";
+  await expect(
+    api.execute(
+      "example.browser",
+      {
+        type: "annotation-validate",
+        instanceId: "page",
+        id: "comment",
+        token: "selection",
+        url: saved.url,
+      },
+      context,
+    ),
+  ).rejects.toThrow("expired");
 });

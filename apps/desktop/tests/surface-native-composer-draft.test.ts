@@ -1,3 +1,7 @@
+import { ComposerInputsClient } from "@anypal/plugin-sdk/composer";
+import type { ServiceHandle } from "@anypal/contracts/plugin";
+import { ComposerClient } from "@anypal/plugin-sdk/composer-drafts";
+import { currentNativeWindow } from "../src/main/platform/native-window-context";
 import { expect, test, vi } from "vitest";
 vi.mock("electron", () => ({
   BrowserWindow: {},
@@ -34,8 +38,10 @@ function fixture() {
   const plugins = {
     uiList: vi.fn(() => [descriptor]),
     canReadHistory: vi.fn(() => true),
-    composerList: vi.fn(() => [{ id: "plugin.drafts", owner: "plugin" }]),
   };
+  const composerCatalog = vi.fn(() => [
+    { id: "plugin.drafts", owner: "plugin" },
+  ]);
   const entries = new Map([[entry.id, entry]]);
   const input = {
     workspaceKey: "canvas",
@@ -55,7 +61,15 @@ function fixture() {
     conversationView: { workspaceKey: "canvas", composerDrafts: [draft] },
   };
   const requestUi = vi.fn(async () => view);
-  Object.assign(service, { entries, plugins, requestUi });
+  const composerInputs = new ComposerInputsClient({
+    query: {
+      apiVersion: 1,
+      call: async () => composerCatalog(),
+      stream: async function* () {},
+      subscribe: async function* () {},
+    },
+  });
+  Object.assign(service, { entries, plugins, requestUi, composerInputs });
   return {
     service,
     sender,
@@ -65,6 +79,7 @@ function fixture() {
     entries,
     descriptor,
     plugins,
+    composerCatalog,
     input,
     draft,
     view,
@@ -171,7 +186,7 @@ test("focus captures only registered same-owner consumed references and rejects 
       { providerId: "plugin.nodes", resourceId: "node", revision: "body" },
     ];
     Object.assign(f.draft, { consumedReferences: consumed });
-    f.plugins.composerList.mockReturnValue([
+    f.composerCatalog.mockReturnValue([
       { id: "plugin.drafts", owner: "plugin" },
       ...(mode === "missing"
         ? []
@@ -201,288 +216,63 @@ test("focus captures only registered same-owner consumed references and rejects 
   }
 });
 
-function commitFixture() {
-  const f = fixture();
+test("native draft operations use the public composer client in the actual invoking window", async () => {
+  const service = Object.create(SurfaceService.prototype),
+    parent = { isDestroyed: () => false };
   const binding = {
-    ...f.input,
-    projectId: "project",
-    workbenchId: "plugin.canvas",
-    surfaceId: "surface",
-    reference: f.draft.reference,
+    surfaceId: "66666666-6666-4666-8666-666666666666",
+    projectId: "navigation",
+    workbenchId: "example.canvas",
+    workspaceKey: "canvas",
+    draftId: "22222222-2222-4222-8222-222222222222",
+    revision: 3,
+    reference: {
+      providerId: "example.canvas.context",
+      resourceId: "draft",
+      title: "Draft",
+    },
   };
-  const conversation = {
-    projectId: "project",
-    deletedAt: undefined as string | undefined,
-    run: { runId: "run", startMessageId: "question" },
-    messages: [{ id: "question", role: "user", contextMode: "compiled" }],
+  const receipt = {
+    sessionId: "33333333-3333-4333-8333-333333333333",
+    runId: "44444444-4444-4444-8444-444444444444",
+    messageId: "message",
   };
-  const get = vi.fn(async () => conversation),
-    invoke = vi.fn(async () => undefined);
-  Object.assign(f.entry, {
-    composerFrame: true,
-    composerBindings: new Map([[binding.draftId, binding]]),
+  const call = vi.fn(async (method: string, input: unknown) => {
+    expect(currentNativeWindow()).toBe(parent);
+    return method === "lookup" ? { revision: 3, receipt } : receipt;
   });
-  Object.assign(f.descriptor.conversationView, {
-    nativeComposer: true,
-    draftCommitAction: "drafts.commit",
-  });
-  Object.assign(f.service, { conversations: { get }, invoke });
-  return {
-    ...f,
-    binding,
-    conversation,
-    get,
-    invoke,
-    started: { sessionId: "new-session", runId: "run" },
+  const composer = new ComposerClient({ call } as unknown as ServiceHandle);
+  Object.assign(service, { composer });
+  const input = {
+    projectId: "navigation",
+    sessionId: receipt.sessionId,
+    content: "compiled",
+    contextMode: "compiled",
+    contextInput: "question",
+    selection: {
+      profileId: "model",
+      model: "model",
+      reasoningEffort: "default",
+    },
   };
-}
-
-test("draft commit uses only the exact native startup message and declared action", async () => {
-  const f = commitFixture();
-  const receipt = await f.service.commitComposerDraft(
-    f.parent as never,
-    f.binding,
-    f.started,
+  expect(
+    await service.startComposerDraft(parent as never, binding, input as never),
+  ).toEqual(receipt);
+  const { projectId: _navigation, ...data } = input;
+  expect(call).toHaveBeenCalledWith(
+    "start",
+    { binding, input: data },
+    undefined,
   );
-  expect(receipt).toEqual({ ...f.started, messageId: "question" });
-  expect(f.invoke).toHaveBeenCalledExactlyOnceWith(f.sender, {
-    id: "drafts.commit",
-    value: JSON.stringify({
-      canvasId: "canvas",
-      draftId: f.input.draftId,
-      revision: 3,
-      sessionId: "new-session",
-      messageId: "question",
-    }),
+  expect(await service.composerDraftReceipt(parent as never, binding)).toEqual({
+    revision: 3,
+    receipt,
   });
-  await expect(
-    f.service.commitComposerDraft(f.parent as never, f.binding, f.started),
-  ).rejects.toThrow();
-  expect(f.invoke).toHaveBeenCalledTimes(1);
-});
-
-test("foreign, stale and revoked native startup receipts cannot attach a draft", async () => {
-  for (const reason of [
-    "project",
-    "deleted",
-    "run",
-    "message",
-    "mode",
-    "revision",
-    "revoke",
-  ] as const) {
-    const f = commitFixture();
-    if (reason === "project") f.conversation.projectId = "other";
-    if (reason === "deleted") f.conversation.deletedAt = "deleted";
-    if (reason === "run") f.conversation.run.runId = "other";
-    if (reason === "message") f.conversation.run.startMessageId = "missing";
-    if (reason === "mode") f.conversation.messages[0]!.contextMode = "normal";
-    if (reason === "revision") f.binding.revision++;
-    if (reason === "revoke")
-      f.get.mockImplementationOnce(async () => {
-        f.plugins.canReadHistory.mockReturnValue(false);
-        return f.conversation;
-      });
-    // Main stores an immutable copy; renderer mutations must not alter it.
-    if (reason === "revision")
-      Object.assign(f.entry, {
-        composerBindings: new Map([
-          [f.binding.draftId, { ...f.binding, revision: 3 }],
-        ]),
-      });
-    await expect(
-      f.service.commitComposerDraft(f.parent as never, f.binding, f.started),
-    ).rejects.toThrow();
-    expect(f.invoke).not.toHaveBeenCalled();
-  }
-});
-
-test("durable receipt is required and binds its exact user even after a newer native run", async () => {
-  for (const reason of [
-    "missing",
-    "revision",
-    "session",
-    "run",
-    "exact",
-  ] as const) {
-    const f = commitFixture();
-    const record = {
-      revision: 3,
-      receipt: { ...f.started, messageId: "question" },
-    };
-    if (reason === "revision") record.revision++;
-    if (reason === "session") record.receipt.sessionId = "foreign";
-    if (reason === "run") record.receipt.runId = "foreign";
-    if (reason === "exact") {
-      f.conversation.run.runId = "newer-run";
-      f.conversation.run.startMessageId = "newer-user";
-    }
-    Object.assign(f.service, {
-      composerStartJournal: {
-        lookup: vi.fn(async () => (reason === "missing" ? undefined : record)),
-      },
-    });
-    if (reason === "exact") {
-      expect(
-        await f.service.commitComposerDraft(
-          f.parent as never,
-          f.binding,
-          f.started,
-        ),
-      ).toEqual({ ...f.started, messageId: "question" });
-      expect(f.invoke).toHaveBeenCalledOnce();
-    } else {
-      await expect(
-        f.service.commitComposerDraft(f.parent as never, f.binding, f.started),
-      ).rejects.toThrow("Authoritative");
-      expect(f.invoke).not.toHaveBeenCalled();
-    }
-  }
-});
-
-function startupFixture() {
-  const f = commitFixture();
-  const surfaceId = "66666666-6666-4666-8666-666666666666";
-  f.binding.surfaceId = surfaceId;
-  f.entry.id = surfaceId;
-  f.entries.clear();
-  f.entries.set(surfaceId, f.entry);
-  const journal = {
-    start: vi.fn(async (_scope, validate, execute) => {
-      await validate();
-      return execute();
+  expect(
+    await service.commitComposerDraft(parent as never, binding, {
+      sessionId: receipt.sessionId,
+      runId: receipt.runId,
     }),
-    lookup: vi.fn(async () => ({
-      revision: 3,
-      receipt: { ...f.started, messageId: "question" },
-    })),
-  };
-  Object.assign(f.service, { composerStartJournal: journal });
-  return { ...f, journal };
-}
-test("guard invokes the standard executor only for the authoritative canvas draft and execution scope", async () => {
-  for (const reason of [
-    "project",
-    "workbench",
-    "revision",
-    "workspace",
-    "hidden",
-    "closed",
-    "provider",
-    "valid",
-  ] as const) {
-    const f = startupFixture(),
-      execute = vi.fn(async () => f.started);
-    if (reason === "revision") f.draft.revision++;
-    if (reason === "workspace") f.view.conversationView.workspaceKey = "other";
-    if (reason === "hidden") f.entry.visible = false;
-    if (reason === "closed") f.parent.isDestroyed.mockReturnValue(true);
-    if (reason === "provider") f.plugins.composerList.mockReturnValue([]);
-    const result = f.service.startComposerDraft(
-      f.parent as never,
-      f.binding,
-      reason === "project" ? "other" : "project",
-      reason === "workbench" ? "foreign" : "plugin.canvas",
-      execute,
-    );
-    if (reason === "valid") {
-      expect(await result).toEqual({ ...f.started, messageId: "question" });
-      expect(execute).toHaveBeenCalledOnce();
-      expect(f.journal.start.mock.calls[0]![0]).toMatchObject({
-        owner: "plugin",
-        projectId: "project",
-        workspaceKey: "canvas",
-        draftId: f.input.draftId,
-        revision: 3,
-      });
-    } else {
-      await expect(result).rejects.toThrow();
-      expect(execute).not.toHaveBeenCalled();
-    }
-  }
-});
-test("receipt lookup revalidates permission and the current draft after reading the durable record", async () => {
-  for (const reason of ["revoke", "revision", "valid"] as const) {
-    const f = startupFixture();
-    if (reason === "revoke")
-      f.journal.lookup.mockImplementationOnce(async () => {
-        f.plugins.canReadHistory.mockReturnValue(false);
-        return {
-          revision: 3,
-          receipt: { ...f.started, messageId: "question" },
-        };
-      });
-    if (reason === "revision")
-      f.journal.lookup.mockImplementationOnce(async () => {
-        f.draft.revision++;
-        return {
-          revision: 3,
-          receipt: { ...f.started, messageId: "question" },
-        };
-      });
-    const result = f.service.composerDraftReceipt(f.parent as never, f.binding);
-    if (reason === "valid")
-      expect(await result).toEqual({
-        revision: 3,
-        receipt: { ...f.started, messageId: "question" },
-      });
-    else await expect(result).rejects.toThrow();
-  }
-});
-
-test.each([
-  "missing",
-  "foreign-owner",
-  "after-read",
-  "before-dispatch",
-  "valid",
-])("startup rechecks each consumed provider during %s", async (mode) => {
-  const f = startupFixture(),
-    execute = vi.fn(async () => f.started);
-  const consumedReferences = [
-    { providerId: "plugin.nodes", resourceId: "node", revision: "body" },
-  ];
-  Object.assign(f.binding, { consumedReferences });
-  Object.assign(f.draft, {
-    consumedReferences: structuredClone(consumedReferences),
-  });
-  const graphProvider = { id: "plugin.drafts", owner: "plugin" };
-  f.plugins.composerList.mockReturnValue([
-    graphProvider,
-    ...(mode === "missing"
-      ? []
-      : [
-          {
-            id: "plugin.nodes",
-            owner: mode === "foreign-owner" ? "foreign" : "plugin",
-          },
-        ]),
-  ]);
-  if (mode === "after-read")
-    f.requestUi.mockImplementationOnce(async () => {
-      f.plugins.composerList.mockReturnValue([graphProvider]);
-      return f.view;
-    });
-  if (mode === "before-dispatch")
-    f.journal.start.mockImplementationOnce(
-      async (_scope, validate, dispatch) => {
-        f.plugins.composerList.mockReturnValue([graphProvider]);
-        await validate();
-        return dispatch();
-      },
-    );
-  const result = f.service.startComposerDraft(
-    f.parent as never,
-    f.binding,
-    "project",
-    "plugin.canvas",
-    execute,
-  );
-  if (mode === "valid") {
-    expect(await result).toEqual({ ...f.started, messageId: "question" });
-    expect(execute).toHaveBeenCalledOnce();
-  } else {
-    await expect(result).rejects.toThrow("binding changed");
-    expect(execute).not.toHaveBeenCalled();
-  }
+  ).toEqual(receipt);
+  expect(call).toHaveBeenCalledTimes(3);
 });

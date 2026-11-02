@@ -26,7 +26,10 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env,
   });
-  app.process().stderr?.on("data", (chunk) => stderr.push(String(chunk)));
+  app.process().stderr?.on("data", (chunk) => {
+    stderr.push(String(chunk));
+    if (process.env.PAL_E2E_VERBOSE === "1") process.stderr.write(chunk);
+  });
   const account = await app.firstWindow();
   await account.waitForFunction(() => !!window.pal?.userAccounts);
   await account.evaluate(() =>
@@ -174,6 +177,14 @@ try {
   await app.close();
   app = undefined;
   assert.deepEqual(errors, []);
+  assert(
+    !stderr.some((line) =>
+      /Error occurred in handler|UnhandledPromiseRejection|Conversation subscription ended/.test(
+        line,
+      ),
+    ),
+    stderr.join("\n"),
+  );
   await writeFile(
     join(artifacts, "result.json"),
     JSON.stringify(

@@ -116,7 +116,7 @@ describe("plugin manifest", () => {
     ).toThrow();
   });
 });
-it("accepts bounded embedded banner images and rejects remote or executable images", () => {
+it("accepts embedded banner images without a host capacity limit and rejects remote or executable images", () => {
   const manifest = {
     apiVersion: 1,
     id: "example.banner",
@@ -129,10 +129,13 @@ it("accepts bounded embedded banner images and rejects remote or executable imag
     parsePluginManifest({ ...manifest, banner: "data:image/jpeg;base64,YQ==" })
       .banner,
   ).toBe("data:image/jpeg;base64,YQ==");
+  const large = "data:image/jpeg;base64," + "A".repeat(200000);
+  expect(parsePluginManifest({ ...manifest, banner: large }).banner).toBe(
+    large,
+  );
   for (const banner of [
     "https://example.com/banner.jpg",
     "data:image/svg+xml;base64,YQ==",
-    "data:image/jpeg;base64," + "A".repeat(196608),
   ])
     expect(() => parsePluginManifest({ ...manifest, banner })).toThrow();
 });

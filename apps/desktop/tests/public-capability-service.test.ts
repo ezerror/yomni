@@ -1,9 +1,4 @@
 import { expect, it, vi } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { NotificationService } from "../src/main/notifications/notification-service";
-import { NotificationStore } from "../src/main/notifications/notification-store";
 vi.mock("electron", () => ({
   BrowserWindow: class {},
   dialog: { showOpenDialog: vi.fn() },
@@ -23,7 +18,7 @@ import {
   type PublicSource,
 } from "../src/main/public-capabilities/public-capability-service";
 function fixture(
-  notifications?: NotificationService,
+  _unused?: undefined,
   mayCall: (owner: string, id: string) => boolean = () => true,
 ) {
   const commands = new CommandRegistry(
@@ -83,17 +78,13 @@ function fixture(
     admits: () => true,
   };
   const notify = vi.fn(async () => {});
-  const service = new PublicCapabilityService(
-    {
-      commands,
-      tasks,
-      startTask: (options: Parameters<TaskService["start"]>[0]) =>
-        tasks.start(options),
-    } as unknown as PluginRuntime,
-    notify,
-    () => notifications,
-  );
-  return { service, source, tasks, notify, authority, commands };
+  const service = new PublicCapabilityService({
+    commands,
+    tasks,
+    startTask: (options: Parameters<TaskService["start"]>[0]) =>
+      tasks.start(options),
+  } as unknown as PluginRuntime);
+  return { service, source, tasks, authority, commands };
 }
 it("presents interactions without declarations while isolating plugins and individual views", async () => {
   const { service, source, commands, authority } = fixture(
@@ -239,8 +230,8 @@ it("rejects old generation results after disable and reenable", async () => {
     "unavailable",
   );
 });
-it("deduplicates active submissions, honours notification policy, and uses the original binding", async () => {
-  const { service, source, notify } = fixture();
+it("deduplicates active submissions, preserves notification presentation metadata, and uses the original binding", async () => {
+  const { service, source, tasks } = fixture();
   const request = {
     title: "echo",
     command: "test.worker.echo",
@@ -254,13 +245,10 @@ it("deduplicates active submissions, honours notification policy, and uses the o
   ]);
   expect(a).toBe(b);
   await service.call(source, "tasks.result", { id: a });
-  await vi.waitFor(() => expect(notify).toHaveBeenCalledOnce());
-  expect(notify.mock.calls[0]).toMatchObject([
-    "test.worker",
-    "test",
-    { key: `task:${a}`, target: { type: "conversation", sessionId: "s" } },
-    "a",
-  ]);
+  expect(tasks.snapshot(a as string)).toMatchObject({
+    binding: { projectId: "a", sessionId: "s" },
+    presentation: { ownerLabel: "test", locale: "zh", notify: "on-complete" },
+  });
 });
 it("picker cancellation settles when authority is revoked and never grants filesystem access", async () => {
   const { service, source } = fixture();
@@ -530,55 +518,3 @@ it.each(["session", "project"] as const)(
     ).toBe("kept result");
   },
 );
-
-it("public notifications retain ownership and settle pending state when their source ends", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pal-public-notice-"));
-  const store = new NotificationStore(join(directory, "notifications.json"));
-  await store.initialize();
-  const notifications = new NotificationService(store);
-  const { service, source } = fixture(notifications);
-  const controller = new AbortController();
-  const bound = { ...source, signal: controller.signal };
-  try {
-    const notice = (await service.call(bound, "notification.publish", {
-      title: "Waiting",
-      body: "Question",
-      pending: true,
-    })) as import("@anypal/contracts").NotificationRecord;
-    expect(notice).toMatchObject({
-      source: source.owner,
-      projectId: "a",
-      pending: true,
-    });
-    await expect(
-      service.call({ ...bound, owner: "other.plugin" }, "notification.update", {
-        id: notice.id,
-        patch: { body: "foreign" },
-      }),
-    ).rejects.toThrow("unavailable");
-    await expect(
-      service.call({ ...bound, admits: () => false }, "notification.publish", {
-        title: "Undeclared",
-        body: "",
-      }),
-    ).rejects.toThrow("Undeclared");
-    await service.call(bound, "notification.update", {
-      id: notice.id,
-      patch: { body: "Updated" },
-    });
-    controller.abort(new Error("Source ended"));
-    await vi.waitFor(() =>
-      expect(notifications.snapshot().items[0]).toMatchObject({
-        body: "Updated",
-        pending: false,
-      }),
-    );
-    await expect(
-      service.call(bound, "notification.publish", { title: "Late", body: "" }),
-    ).rejects.toThrow("Source ended");
-    expect(notifications.snapshot().items).toHaveLength(1);
-  } finally {
-    controller.abort();
-    await rm(directory, { recursive: true, force: true });
-  }
-});

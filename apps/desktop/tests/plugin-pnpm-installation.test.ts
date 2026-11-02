@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   mkdtemp,
   mkdir,
@@ -19,6 +19,7 @@ import {
 } from "../src/main/plugins/packages/offline-installation";
 import { PluginInstallationService } from "../src/main/plugins/packages/plugin-installation-service";
 import { packageDigest } from "../src/main/plugins/packages/package-digest";
+import * as pnpm from "../src/main/plugins/packages/pnpm-runner";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -29,7 +30,11 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
   }
 });
-async function fixture(version = "1.0.0", script = true) {
+async function fixture(
+  version = "1.0.0",
+  script = true,
+  dependencies: Record<string, string> = { "is-number": "7.0.0" },
+) {
   const root = await mkdtemp(join(tmpdir(), "pal-real-pnpm-"));
   roots.push(root);
   const directory = join(root, "package");
@@ -41,14 +46,14 @@ async function fixture(version = "1.0.0", script = true) {
       version,
       type: "module",
       exports: "./dist/index.js",
-      dependencies: { "is-number": "7.0.0" },
+      dependencies,
       scripts: {
         prepare:
           "node -e \"require('fs').writeFileSync('UNEXPECTED_PREPARE','executed')\"",
         ...(script
           ? {
               postinstall:
-                "node -e \"require('fs').writeFileSync('UNEXPECTED_SCRIPT',JSON.stringify({abi:process.versions.modules,runtime:process.env.npm_config_runtime,target:process.env.npm_config_target,headers:process.env.npm_config_disturl}))\"",
+                "node -e \"require('fs').writeFileSync('UNEXPECTED_SCRIPT',JSON.stringify({abi:process.versions.modules,runtime:process.env.npm_config_runtime,target:process.env.npm_config_target,headers:process.env.npm_config_disturl,httpProxy:process.env.HTTP_PROXY,httpsProxy:process.env.HTTPS_PROXY,noProxy:process.env.NO_PROXY}))\"",
             }
           : {}),
       },
@@ -66,7 +71,9 @@ async function fixture(version = "1.0.0", script = true) {
   );
   await writeFile(
     join(directory, "dist/index.js"),
-    'import isNumber from "is-number"; export const result = isNumber(42);',
+    dependencies["is-number"]
+      ? 'import isNumber from "is-number"; export const result = isNumber(42);'
+      : "export const result = true;",
   );
   const archive = join(root, "plugin.tgz");
   await c({ file: archive, gzip: true, cwd: root }, ["package"]);
@@ -74,6 +81,87 @@ async function fixture(version = "1.0.0", script = true) {
 }
 
 describe("pnpm-backed plugin preparation", () => {
+  it("prepares and explicitly rebuilds a local package offline without changing the normal install default", async () => {
+    const run = vi.spyOn(pnpm, "runPluginPnpm");
+    try {
+      const { root, archive, sha256 } = await fixture("1.0.0", true, {});
+      const service = new PluginInstallationService(
+        join(root, "installations"),
+        "https://registry.npmjs.org/",
+      );
+      const signal = new AbortController().signal;
+      const network = {
+        HTTP_PROXY: "http://127.0.0.1:9",
+        HTTPS_PROXY: "http://127.0.0.1:9",
+        NO_PROXY: "localhost",
+      };
+      const blocked = await service.installTarball(
+        archive,
+        sha256,
+        signal,
+        undefined,
+        undefined,
+        [],
+        { offline: true, network },
+      );
+      expect(blocked.ready).toBe(false);
+      const result = await service.installTarball(
+        archive,
+        sha256,
+        signal,
+        undefined,
+        undefined,
+        ["@example/pal-install-fixture@1.0.0"],
+        { offline: true, network },
+      );
+      expect(result.ready).toBe(true);
+      expect(result.receipt.blockedScripts).toEqual([]);
+      const script = JSON.parse(
+        await readFile(
+          join(
+            result.directory,
+            "node_modules/@example/pal-install-fixture/UNEXPECTED_SCRIPT",
+          ),
+          "utf8",
+        ),
+      );
+      expect(script.abi).toBe(process.versions.modules);
+      expect(script).toMatchObject({
+        httpProxy: network.HTTP_PROXY,
+        httpsProxy: network.HTTPS_PROXY,
+        noProxy: network.NO_PROXY,
+      });
+      expect(
+        run.mock.calls.every(([options]) => options.network === network),
+      ).toBe(true);
+      expect(run.mock.calls.map(([options]) => options.mode)).toEqual([
+        "resolve",
+        "install",
+        "resolve",
+        "install",
+        "rebuild",
+      ]);
+      expect(
+        run.mock.calls.every(([options]) => options.offline === true),
+      ).toBe(true);
+      run.mockClear();
+      const next = await fixture("1.0.1", false, {});
+      await service.installTarball(next.archive, next.sha256, signal);
+      expect(run.mock.calls.map(([options]) => options.mode)).toEqual([
+        "resolve",
+        "install",
+      ]);
+      expect(
+        run.mock.calls.every(([options]) => options.offline === undefined),
+      ).toBe(true);
+      expect(
+        run.mock.calls.every(([options]) => options.network === undefined),
+      ).toBe(true);
+    } finally {
+      run.mockRestore();
+    }
+  }, 60000);
+
   it.runIf(process.env.PAL_REAL_PNPM_TEST === "1")(
     "runs explicitly approved dependency builds through pnpm",
     async () => {

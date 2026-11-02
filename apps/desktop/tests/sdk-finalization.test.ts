@@ -23,6 +23,21 @@ it("commits through declared services from SDK finalizers without reopening ordi
   const release = gate();
   const lateRelease = gate();
   const writes: unknown[] = [];
+  const failures: unknown[] = [];
+  const checked =
+    (
+      callback: (
+        lease: import("@anypal/contracts").PluginFinalizationLease,
+      ) => Promise<void>,
+    ) =>
+    async (lease: import("@anypal/contracts").PluginFinalizationLease) => {
+      try {
+        await callback(lease);
+      } catch (error) {
+        failures.push(error);
+        throw error;
+      }
+    };
   let ordinaryServices: PluginContext["services"];
   let ordinaryCommand!: typeof pal.command;
   let existing!: ServiceHandle;
@@ -74,8 +89,21 @@ it("commits through declared services from SDK finalizers without reopening ordi
                       })();
                       void lateProvider.catch(() => {});
                     }
-                    writes.push(value);
-                    return value;
+                    return pal.withCallPolicy!(
+                      { permissionBudget: [], readOnly: false },
+                      () => {
+                        if ((value as { writer: string }).writer === "parent") {
+                          expect(
+                            runtime.currentCallPolicy()?.permissionBudget,
+                          ).toEqual([]);
+                          expect(runtime.currentCallPolicy()?.readOnly).toBe(
+                            true,
+                          );
+                        }
+                        writes.push(value);
+                        return value;
+                      },
+                    );
                   },
                   stream: async function* (value, context) {
                     expect(context.finalization).toBeDefined();
@@ -121,37 +149,45 @@ it("commits through declared services from SDK finalizers without reopening ordi
             lease.assertActive();
             await pal.services!.records!.call("save", { writer: "child" });
           });
-          lifetime.finalize(async (lease) => {
-            entered.resolve();
-            await release.promise;
-            lease.assertActive();
-            expect(signal.aborted).toBe(true);
-            expect(pal.lifetime.phase).toBe("draining");
-            expect(pal.services!.records).toBe(existing);
-            expect(() => pal.command).toThrow("Only completion services");
-            expect(() => pal.tasks).toThrow("Only completion services");
-            expect(() => pal.picker).toThrow("Only completion services");
-            expect(() => pal.lifetime.fork()).toThrow("Lifetime mutation");
-            await pal.services!.records!.call("save", { writer: "parent" });
-            const streamed: unknown[] = [];
-            for await (const value of pal.services!.records!.stream("save", {
-              streamed: true,
-            }))
-              streamed.push(value);
-            expect(streamed).toEqual([{ streamed: true }, { finished: true }]);
-            const subscribers = pal.serviceEvents!.hasSubscribers;
-            expiredServiceEvents = () =>
-              subscribers("unused", "terminal", {
-                sessionId: "",
-                runId: "",
-                signal: lease.signal,
-              });
-            late = (async () => {
-              await lateRelease.promise;
-              return pal.services!.records!.call("save", { writer: "late" });
-            })();
-            void late.catch(() => {});
-          });
+          lifetime.finalize(
+            checked(async (lease) => {
+              entered.resolve();
+              await release.promise;
+              lease.assertActive();
+              expect(signal.aborted).toBe(true);
+              expect(pal.lifetime.phase).toBe("draining");
+              expect(pal.services!.records).toBeDefined();
+              expect(() => pal.command).toThrow("Only completion services");
+              expect(() => pal.tasks).toThrow("Only completion services");
+              expect(() => pal.picker).toThrow("Only completion services");
+              expect(() => pal.lifetime.fork()).toThrow("Lifetime mutation");
+              await pal.withCallPolicy!(
+                { permissionBudget: [], readOnly: true },
+                () => existing.call("save", { writer: "parent" }),
+              );
+              const streamed: unknown[] = [];
+              for await (const value of pal.services!.records!.stream("save", {
+                streamed: true,
+              }))
+                streamed.push(value);
+              expect(streamed).toEqual([
+                { streamed: true },
+                { finished: true },
+              ]);
+              const subscribers = pal.serviceEvents!.hasSubscribers;
+              expiredServiceEvents = () =>
+                subscribers("unused", "terminal", {
+                  sessionId: "",
+                  runId: "",
+                  signal: lease.signal,
+                });
+              late = (async () => {
+                await lateRelease.promise;
+                return pal.services!.records!.call("save", { writer: "late" });
+              })();
+              void late.catch(() => {});
+            }),
+          );
         }),
       ),
   });
@@ -167,6 +203,7 @@ it("commits through declared services from SDK finalizers without reopening ordi
     expect(() => ordinaryCommand.execute("example.any", {})).toThrow();
     release.resolve();
     await closing;
+    expect(failures).toEqual([]);
     expect(writes).toEqual([{ writer: "child" }, { writer: "parent" }]);
     expect(() => expiredServiceEvents()).toThrow();
     lateRelease.resolve();

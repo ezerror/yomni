@@ -58,7 +58,7 @@ it.skipIf(process.platform !== "win32")(
       const module = join(root, "helper.cjs");
       await build({
         entryPoints: [
-          resolve("src/main/updates/windows-update.ts"),
+          resolve("../../plugins/updates/src/windows-installer.ts"),
         ],
         outfile: module,
         bundle: true,
@@ -119,7 +119,12 @@ it.skipIf(process.platform !== "win32")(
       ).toContain(`/D=${application}`);
     } finally {
       if (!process.env.PAL_KEEP_UPDATE_TEST)
-        await rm(root, { recursive: true, force: true });
+        await rm(root, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 100,
+        });
     }
   },
   30000,

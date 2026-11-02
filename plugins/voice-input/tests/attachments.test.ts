@@ -1,3 +1,4 @@
+import declaration from "../pal-manifest.json";
 import { afterEach, expect, it, vi } from "vitest";
 import { activate } from "../src/index";
 import { SpeechBackend } from "../src/backend";
@@ -34,7 +35,6 @@ async function plugin(values: Record<string, unknown> = {}) {
   let contributions: Awaited<ReturnType<typeof activate>>;
   const client = {
     execute: async (id: string, input: unknown): Promise<unknown> => {
-      if (id === "pal.host.resources.read") return read(input);
       return contributions!.commands!.find((command) => command.id === id)!
         .run!(input, {
         context,
@@ -44,6 +44,19 @@ async function plugin(values: Record<string, unknown> = {}) {
     },
   };
   contributions = await activate({
+    services: {
+      resourceRead: {
+        call: async (_method: string, input: unknown) => {
+          const value = await read(input);
+          return {
+            bytes: Uint8Array.from(Buffer.from(value.data, "base64")),
+            mimeType: "audio/wav",
+          };
+        },
+      },
+    },
+    pluginId: "pal.voice-input",
+    grantedPermissions: new Set(declaration.permissions),
     storagePath: "unused",
     signal: controller.signal,
     config: { read: async () => ({ values }) },

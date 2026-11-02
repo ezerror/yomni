@@ -18,6 +18,12 @@ const sourceRoot = join(artifactPath, "sources");
 await mkdir(sourceRoot, { recursive: true });
 const source = join(sourceRoot, "simulation.html");
 await writeFile(
+  join(temporary, "store/artifacts/directories.json"),
+  JSON.stringify([
+    { scope: { projectId: "project", sessionId }, path: artifactPath },
+  ]),
+);
+await writeFile(
   source,
   `<style>#simulation{padding:16px}label{display:block}output{font-size:32px}button{margin-top:12px;padding:8px}section{height:160px}</style>
 <div id="simulation"><label>Date <input aria-label="Date" type="range" min="1" max="365" value="80"></label><output id="date">80</output><section class="card" aria-label="Orbit diagram"><svg viewBox="0 0 400 120"><circle cx="200" cy="60" r="30" fill="var(--viz-series-1)"/></svg></section><button id="follow">Explain selection</button><button id="animate">Animate</button><span id="frame">0</span></div>
@@ -111,6 +117,8 @@ await build({
     contents: `
 import {app,BrowserWindow,ipcMain,protocol} from 'electron';
 import {activate} from '../../plugins/visualize/src/index';
+import {toolProviderFixture,readPluginManifest} from '../../tools/test-fixtures/tool-provider-client';
+import {ResourceLifetime} from '@anypal/plugin-host';
 import {SandboxDocuments} from './src/main/plugin-surfaces/sandbox-documents';
 import {join} from 'node:path';
 protocol.registerSchemesAsPrivileged([{scheme:'pal-sandbox-document',privileges:{standard:true,secure:true}}]);
@@ -118,14 +126,15 @@ app.whenReady().then(async()=>{
  const scope={projectId:'project',sessionId:${JSON.stringify(sessionId)},workspacePath:${JSON.stringify(workspace)}};
  const documents=new SandboxDocuments();
  const context={...scope,runId:'fixture',signal:new AbortController().signal};
- const contributions=await activate({pluginId:'pal.visualize',storagePath:${JSON.stringify(join(temporary, "store"))},resourcePath:${JSON.stringify(resolve(root, "../../plugins/visualize"))},signal:context.signal,artifactDirectories:{directory:async()=>({path:${JSON.stringify(artifactPath)},writablePath:${JSON.stringify(sourceRoot)}})},grantedPermissions:new Set(['pal.storage.read','pal.storage.write','pal.fs.read','pal.browser.control']),sandboxDocuments:{preview:(input,context)=>documents.preview(input,context)}});
- const tools=new Map(contributions.tools.map(tool=>[tool.definition.id,tool]));
+ const lifetime=new ResourceLifetime(context.signal);
+ const provider=await toolProviderFixture(activate,{pluginId:'pal.visualize',lifetime,storagePath:${JSON.stringify(join(temporary, "store"))},resourcePath:${JSON.stringify(resolve(root, "../../plugins/visualize"))},signal:context.signal,services:{directoryGrants:{call:async()=>({signal:lifetime.signal,release:()=>{}})}},sandboxDocuments:{preview:(input,context)=>documents.preview(input,context)}},readPluginManifest(${JSON.stringify(resolve(root, "../../plugins/visualize"))}));
+ const contributions=provider.contributions;
  const commands=new Map(contributions.commands.map(command=>[command.id,command]));
  const open=path=>commands.get('pal.visualize.open').run({path},{context});
- const publication=await tools.get('ui_publish').execute({path:${JSON.stringify(source)},title:'Season simulator'},context);
+ const publication=await provider.invoke('ui_publish',{path:${JSON.stringify(source)},title:'Season simulator'},context);
  if(!publication.directive.startsWith('visualize'))throw new Error('Missing publication directive');
  const snapshot=await open(publication.path);
- globalThis.testTools={preview:input=>tools.get('ui_preview').execute(input,context),read:()=>tools.get('ui_read').execute({path:snapshot.path},context),useFile:async path=>{const next=await tools.get('ui_publish').execute({path},context);Object.assign(snapshot,await open(next.path));},scope,snapshot};
+ globalThis.testTools={preview:input=>provider.invoke('ui_preview',input,context),read:()=>provider.invoke('ui_read',{path:snapshot.path},context),useFile:async path=>{const next=await provider.invoke('ui_publish',{path},context);Object.assign(snapshot,await open(next.path));},scope,snapshot};
  ipcMain.handle('test:fixture',()=>({path:snapshot.path}));
  ipcMain.handle('test:command',(event,value)=>{if(event.senderFrame!==event.sender.mainFrame)throw new Error('Host required');return commands.get(value.id).run(value.input,{context});});
  ipcMain.handle('test:document',(event,value)=>{if(event.senderFrame!==event.sender.mainFrame)throw new Error('Host required');if(value.type==='open')return documents.open(event.sender,'fixture',value.input);if(value.type==='release')return documents.release('fixture',value.input);return documents.consume(event.sender.id,'fixture',value.input);});

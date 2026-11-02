@@ -1,53 +1,30 @@
 import Ajv from "ajv";
 import { readFileSync } from "node:fs";
-import browser from "@pal-fixtures/browser/pal-manifest.json";
-import workspace from "@pal-fixtures/filesystem/pal-manifest.json";
-import search from "@pal-fixtures/search/pal-manifest.json";
-import terminal from "@pal-fixtures/terminal/pal-manifest.json";
-import todo from "@pal-fixtures/todo/pal-manifest.json";
-import question from "@pal-fixtures/interaction/pal-manifest.json";
-import web from "@pal-fixtures/websearch/pal-manifest.json";
-import { searchUi } from "@pal-fixtures/websearch/src/search";
-import { fetchUi } from "@pal-fixtures/websearch/src/fetch-ui";
-import { writeUi } from "@pal-fixtures/filesystem/src/ui";
-import { todoUi } from "@pal-fixtures/todo/src/ui";
-import { terminalUi } from "@pal-fixtures/terminal/src/ui";
-import { sessionUi } from "@pal-fixtures/terminal/src/session-ui";
-import { questionUi } from "@pal-fixtures/interaction/src/ui";
+import { join } from "node:path";
+import { parsePluginPackage } from "@anypal/plugin-host";
 import { samples, extraSamples, markdown } from "./samples";
-export async function collect() {
-  const definitions = [
-    web,
-    browser,
-    workspace,
-    search,
-    terminal,
-    todo,
-    question,
-  ].flatMap((m) => m.tools ?? []);
+export async function collect(pluginsRoot: string) {
+  // Read only public package declarations. Previewing a tool never loads its backend.
+  const manifests = [
+    "websearch",
+    "browser",
+    "filesystem",
+    "search",
+    "terminal",
+    "todo",
+    "interaction",
+  ].map((name) => {
+    const directory = join(pluginsRoot, name);
+    const pkg = JSON.parse(
+      readFileSync(join(directory, "package.json"), "utf8"),
+    );
+    return parsePluginPackage(
+      pkg,
+      JSON.parse(readFileSync(join(directory, pkg.pal.manifest), "utf8")),
+    ).manifest;
+  });
+  const definitions = manifests.flatMap((m) => m.tools ?? []);
   const ajv = new Ajv({ strict: false });
-  const sessions = { logs: {}, snapshot: () => undefined };
-  const interactive = {
-    snapshot: () => ({
-      ...samples.terminal_execute.output,
-      status: "running",
-      interactive: true,
-      inputReady: true,
-      output: "Preparing build…\nContinue? [y/n]",
-    }),
-  };
-  const questions = {
-    snapshot: () => ({ question: samples.ask_user_question.input }),
-  };
-  const uis = [
-    searchUi,
-    fetchUi,
-    ...writeUi(),
-    ...todoUi(async () => ({})),
-    ...terminalUi(sessions as never, interactive as never),
-    sessionUi(),
-    questionUi(questions as never),
-  ].filter((ui) => ui.slot === "pal.tool.result");
   const fixtures = [];
   for (const definition of definitions) {
     if (!definition.presentation || !samples[definition.id])
@@ -71,30 +48,6 @@ export async function collect() {
     const definition = definitions.find((d) => d.id === fixture.tool)!;
     if (!ajv.validate(definition.inputSchema, fixture.input))
       throw new Error(`${fixture.id}: ${ajv.errorsText()}`);
-    const ui = uis.find((item) => item.toolNames?.includes(fixture.tool));
-    if (!ui) continue;
-    const tool = { name: fixture.tool, input: fixture.input };
-    const request = {
-      id: ui.id,
-      sessionId: "gallery",
-      toolCallId: "gallery-call",
-      locale: "zh-CN",
-      tool,
-    };
-    const context = {
-      sessionId: "gallery",
-      runId: "gallery",
-      signal: new AbortController().signal,
-    };
-    fixture.view = await ui.render(
-      { ...request, tool: { ...tool, result: JSON.stringify(fixture.output) } },
-      context,
-    );
-    try {
-      fixture.pendingView = await ui.render(request, context);
-    } catch {
-      /* No live view: production fallback is displayed. */
-    }
   }
   return { definitions, fixtures, markdown };
 }

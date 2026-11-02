@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import type { ServiceCallContext } from "@anypal/contracts/plugin";
+import type { ComposerRequest } from "@anypal/contracts/composer";
+import declaration from "../pal-manifest.json";
 import { expect, it, vi, afterEach } from "vitest";
 import { activate } from "../src/index";
 import { SpeechBackend } from "../src/backend";
@@ -7,11 +11,18 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
+const audio = {
+  fixture: Buffer.alloc(48, 1).toString("base64"),
+  chunk: Buffer.alloc(48, 2).toString("base64"),
+  all: Buffer.alloc(48, 3).toString("base64"),
+};
 const signal = new AbortController().signal;
 const context = { projectId: "p", sessionId: "s", runId: "audio", signal };
 async function plugin(values: Record<string, unknown> = {}) {
   let contributions: Awaited<ReturnType<typeof activate>>;
   contributions = await activate({
+    pluginId: "pal.voice-input",
+    grantedPermissions: new Set(declaration.permissions),
     storagePath: "unused",
     signal,
     config: { read: async () => ({ values }) },
@@ -27,33 +38,76 @@ async function plugin(values: Record<string, unknown> = {}) {
       },
     }),
   } as unknown as Parameters<typeof activate>[0]);
-  return contributions!;
+  const source = contributions!.services!["pal.voice-input.composer-source"]!;
+  const caller = (scope: typeof context): ServiceCallContext => ({
+    caller: "test.composer",
+    depth: 0,
+    projectId: scope.projectId,
+    sessionId: scope.sessionId,
+    signal: scope.signal,
+    ownerSignal: scope.signal,
+    callerAuthority: {
+      pluginId: "test.composer",
+      grantedPermissions: ["pal.composer.read", "pal.composer.coordinate"],
+      signal: scope.signal,
+      available: () => !scope.signal.aborted,
+      manifest: {
+        id: "test.composer",
+        permissions: ["pal.composer.read", "pal.composer.coordinate"],
+        provides: {
+          "test.composer.operations": {
+            contract: "pal.composer.operations",
+            apiVersion: 1,
+          },
+        },
+      } as never,
+    },
+  });
+  return {
+    contributions: contributions!,
+    execute: async (request: ComposerRequest, scope: typeof context) => {
+      const call = caller(scope),
+        catalog = (await source.methods.catalog!.call({}, call)) as {
+          revision: string;
+          definitions: { id: string }[];
+        };
+      return source.methods.call!.call(
+        {
+          id: catalog.definitions[0]!.id,
+          revision: catalog.revision,
+          operation: "execute",
+          request,
+          context: { operationId: randomUUID() },
+        },
+        call,
+      );
+    },
+  };
 }
 it("defaults to final-only recognition and cheap local cleanup", async () => {
   vi.spyOn(SpeechBackend.prototype, "ready").mockResolvedValue(true);
   const transcribe = vi
     .spyOn(SpeechBackend.prototype, "transcribe")
     .mockResolvedValue("你好 世界");
-  const contributions = await plugin();
+  const { contributions, execute } = await plugin();
   expect(
     await contributions.ui![0]!.render(
       { id: "pal.voice-input.microphone", sessionId: "s", locale: "zh-CN" },
       context,
     ),
   ).toMatchObject({ audioInput: { realtime: false, optimize: true } });
-  const execute = contributions.composer![0]!.execute!;
   await expect(
     execute(
       {
         locale: "zh",
         query: "",
-        audio: { mimeType: "audio/wav", base64: "fixture" },
+        audio: { mimeType: "audio/wav", base64: audio.fixture },
       },
       context,
     ),
   ).resolves.toEqual([{ type: "insertText", text: "你好 世界" }]);
   expect(transcribe).toHaveBeenCalledWith(
-    "fixture",
+    audio.fixture,
     "auto",
     2,
     expect.any(AbortSignal),
@@ -80,14 +134,14 @@ it("uses project model settings, bounds CPU threads, and routes ordered live chu
       recognitionModel: "zipformer-small",
       threads: 200,
     })
-  ).composer![0]!.execute!;
+  ).execute;
   const id = "b455b609-dc0e-4bde-8ed2-f3e3a2f7b317";
   await expect(
     execute(
       {
         locale: "zh",
         query: "",
-        audio: { mimeType: "audio/wav", base64: "chunk" },
+        audio: { mimeType: "audio/wav", base64: audio.chunk },
         audioSession: { id, operation: "chunk", sequence: 0 },
       },
       context,
@@ -96,7 +150,7 @@ it("uses project model settings, bounds CPU threads, and routes ordered live chu
   expect(preview).toHaveBeenCalledWith(
     JSON.stringify(["p", "s", id]),
     0,
-    "chunk",
+    audio.chunk,
     "zipformer-bilingual",
     8,
     expect.any(AbortSignal),
@@ -111,12 +165,12 @@ it("uses project model settings, bounds CPU threads, and routes ordered live chu
     {
       locale: "zh",
       query: "",
-      audio: { mimeType: "audio/wav", base64: "all" },
+      audio: { mimeType: "audio/wav", base64: audio.all },
     },
     context,
   );
   expect(transcribe).toHaveBeenCalledWith(
-    "all",
+    audio.all,
     "auto",
     8,
     expect.any(AbortSignal),
@@ -124,14 +178,18 @@ it("uses project model settings, bounds CPU threads, and routes ordered live chu
   );
 });
 it("rejects live chunks when realtime is disabled", async () => {
-  const execute = (await plugin()).composer![0]!.execute!;
+  const execute = (await plugin()).execute;
   await expect(
     execute(
       {
         locale: "en",
         query: "",
-        audio: { mimeType: "audio/wav", base64: "x" },
-        audioSession: { id: "x", operation: "chunk", sequence: 0 },
+        audio: { mimeType: "audio/wav", base64: audio.chunk },
+        audioSession: {
+          id: "b455b609-dc0e-4bde-8ed2-f3e3a2f7b317",
+          operation: "chunk",
+          sequence: 0,
+        },
       },
       context,
     ),

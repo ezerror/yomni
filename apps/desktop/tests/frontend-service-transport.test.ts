@@ -141,6 +141,8 @@ async function fixture() {
         contract: "example.transport.data",
         apiVersion: 1,
         autoBind: true,
+        optional: true,
+        bindingMode: "dynamic",
       },
       reference: {
         contract: "example.transport.reference",
@@ -150,9 +152,14 @@ async function fixture() {
       },
     },
   };
+  let pageContext!: import("@anypal/contracts").PluginContext;
   runtime.add({
     manifest: consumer,
-    load: async () => ({ async activate() {} }),
+    load: async () => ({
+      async activate(context) {
+        pageContext = context;
+      },
+    }),
   });
   const wanted = new Set([provider.id, consumer.id]);
   await runtime.reconcile(wanted);
@@ -173,11 +180,17 @@ async function fixture() {
     key,
     signal: controller.signal,
     scope: { projectId: "bound-project", sessionId: "bound-session" },
-    handle: (alias: string) => {
+    handle: (
+      alias: string,
+      binding?: import("@anypal/contracts").ServiceBinding,
+      scope?: import("@anypal/contracts").ServiceCallScope,
+    ) => {
       const required = consumer.consumes?.[alias];
       if (!required || required.transport === "reference")
         throw new Error("Frontend data service required");
-      return runtime.serviceHandle(consumer.id, alias, "bound-project");
+      return binding
+        ? runtime.selectService(consumer.id, alias, binding, scope)
+        : runtime.serviceHandle(consumer.id, alias, "bound-project");
     },
   };
   const transport: FrontendServiceTransport = {
@@ -193,6 +206,7 @@ async function fixture() {
   };
   return {
     runtime,
+    pageContext,
     provider,
     consumer,
     wanted,
@@ -229,7 +243,7 @@ it("opens subscriptions before snapshots and clones complete data beyond the for
 
 it("does not prefetch streams or advance a retry checkpoint until the next pull", async () => {
   const host = await fixture();
-  const opened = host.broker.open(host.source, {
+  const opened = await host.broker.open(host.source, {
     kind: "stream",
     alias: "data",
     method: "sequence",
@@ -336,7 +350,62 @@ it("SDK aborts a call and cleans up subscription registration completed after re
   const events = handle.subscribe("changed");
   await events.return?.();
   expect(host.subscribers.size).toBe(0);
-  await expect(
-    handle.call("echo", {}, { projectId: "forged" }),
-  ).rejects.toThrow("bound by the host");
+  expect(
+    await handle.call(
+      "echo",
+      { value: "project data" },
+      { projectId: "other-project", sessionId: "other-session" },
+    ),
+  ).toEqual({ value: "project data" });
+  expect(host.contexts.at(-1)).toMatchObject({
+    caller: host.consumer.id,
+    projectId: "other-project",
+    sessionId: "other-session",
+  });
+});
+
+it("keeps concurrent conversation scopes independent through an explicitly selected provider", async () => {
+  const host = await fixture();
+  const handle = createFrontendServiceHandle(host.transport, "data", 1, {
+    provider: host.provider.id,
+    service: "example.transport-provider.data",
+  });
+  const results = await Promise.all([
+    handle.call("echo", { conversation: "first" }, { sessionId: "first" }),
+    handle.call("echo", { conversation: "second" }, { sessionId: "second" }),
+  ]);
+  expect(results).toEqual([
+    { conversation: "first" },
+    { conversation: "second" },
+  ]);
+  expect(
+    host.contexts.map(({ caller, sessionId }) => ({ caller, sessionId })),
+  ).toEqual([
+    { caller: host.consumer.id, sessionId: "first" },
+    { caller: host.consumer.id, sessionId: "second" },
+  ]);
+});
+
+it("selecting an already active provider leaves declaration subscriptions unchanged", async () => {
+  const host = await fixture();
+  const controller = new AbortController();
+  const changes = host.pageContext.catalog!.changes(controller.signal);
+  let invalidations = 0;
+  const pending = changes.next().then(
+    () => {
+      invalidations++;
+    },
+    () => {},
+  );
+  const handle = createFrontendServiceHandle(host.transport, "data", 1, {
+    provider: host.provider.id,
+    service: "example.transport-provider.data",
+  });
+  await handle.call("echo", { value: 1 });
+  await handle.call("echo", { value: 2 });
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(invalidations).toBe(0);
+  controller.abort();
+  await pending;
+  await changes.return?.();
 });

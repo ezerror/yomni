@@ -1,4 +1,4 @@
-import { TaskGateway } from "./task-gateway";
+import { TaskGateway } from "@anypal/plugin-host";
 import type { PublicSource } from "./source";
 export type { PublicSource } from "./source";
 import { BrowserWindow, dialog, webContents } from "electron";
@@ -46,10 +46,6 @@ const idInput = z.object({ id: z.string().min(1).max(200) }).strict();
 /** Desktop adapter: all callers arrive with a host-resolved source, never an owner from input. */
 export class PublicCapabilityService {
   private readonly taskGateway: TaskGateway;
-  private readonly pendingNotifications = new Map<
-    string,
-    { owner: string; release(): void }
-  >();
   private accountController = new AbortController();
   get accountSignal() {
     return this.accountController.signal;
@@ -92,19 +88,24 @@ export class PublicCapabilityService {
   }
   private readonly pickers = new Set<number>();
   private readonly windows = new Map<number, InteractionService>();
-  constructor(
-    private readonly runtime: PluginRuntime,
-    notify: (
-      owner: string,
-      label: string,
-      input: import("@anypal/contracts").NotificationInput,
-      projectId?: string,
-    ) => Promise<unknown>,
-    private readonly notifications: () =>
-      | import("../notifications/notification-service").NotificationService
-      | undefined,
-  ) {
-    this.taskGateway = new TaskGateway(runtime, notify);
+  private readonly presentationListeners = new Map<number, Set<() => void>>();
+  /** The native adapter binds the actual invoking window before selecting this event source. */
+  subscribe(window: BrowserWindow, listener: () => void): () => void {
+    this.interactions(window);
+    let listeners = this.presentationListeners.get(window.id);
+    if (!listeners) {
+      listeners = new Set();
+      this.presentationListeners.set(window.id, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size) this.presentationListeners.delete(window.id);
+    };
+  }
+
+  constructor(private readonly runtime: PluginRuntime) {
+    this.taskGateway = new TaskGateway(runtime);
   }
   private interactions(window: BrowserWindow) {
     let service = this.windows.get(window.id);
@@ -112,12 +113,23 @@ export class PublicCapabilityService {
       service = new InteractionService(() => {
         if (!window.isDestroyed()) {
           window.webContents.send("public:changed");
+          for (const listener of this.presentationListeners.get(window.id) ??
+            []) {
+            try {
+              listener();
+            } catch (error) {
+              console.warn("Platform interaction listener failed", error);
+            }
+          }
           for (const guest of webContents.getAllWebContents())
             if (!guest.isDestroyed()) guest.send("pal.frontend.changed");
         }
       });
       this.windows.set(window.id, service);
-      window.once("closed", () => this.windows.delete(window.id));
+      window.once("closed", () => {
+        this.windows.delete(window.id);
+        this.presentationListeners.delete(window.id);
+      });
     }
     return service;
   }
@@ -195,74 +207,6 @@ export class PublicCapabilityService {
       throw new Error("Undeclared host capability: " + capability);
     if (operation.startsWith("tasks."))
       return this.taskGateway.call(source, operation, input);
-    if (operation === "notification.publish") {
-      const notifications = this.notifications();
-      if (!notifications) throw new Error("Notifications unavailable");
-      const value = input as import("@anypal/contracts").NotificationInput;
-      const result = await notifications.publish(
-        source.owner,
-        source.label,
-        value,
-        source.context.projectId,
-      );
-      this.pendingNotifications.get(result.id)?.release();
-      if (value.pending) {
-        const release = () => {
-          source.signal.removeEventListener("abort", aborted);
-          if (this.pendingNotifications.get(result.id) === record)
-            this.pendingNotifications.delete(result.id);
-        };
-        const record = { owner: source.owner, release };
-        const aborted = () => {
-          if (this.pendingNotifications.get(result.id) !== record) return;
-          release();
-          // Host cleanup only closes this source's pending state; it cannot edit content or republish.
-          void notifications
-            .update(
-              source.owner,
-              result.id,
-              { pending: false },
-              source.context.projectId,
-            )
-            .catch((error) =>
-              console.warn("[Pending notification cleanup]", error),
-            );
-        };
-        this.pendingNotifications.set(result.id, record);
-        source.signal.addEventListener("abort", aborted, { once: true });
-        if (source.signal.aborted) aborted();
-      }
-      return result;
-    }
-    if (operation === "notification.update") {
-      const v = z
-        .object({
-          id: z.string().uuid(),
-          patch: z
-            .object({
-              title: z.string().max(200).optional(),
-              body: z.string().max(4000).optional(),
-              pending: z.boolean().optional(),
-            })
-            .strict(),
-        })
-        .strict()
-        .parse(input);
-      const notifications = this.notifications();
-      if (!notifications) throw new Error("Notifications unavailable");
-      await notifications.update(
-        source.owner,
-        v.id,
-        JSON.parse(JSON.stringify(v.patch)),
-        source.context.projectId,
-      );
-      if (
-        v.patch.pending === false &&
-        this.pendingNotifications.get(v.id)?.owner === source.owner
-      )
-        this.pendingNotifications.get(v.id)?.release();
-      return;
-    }
     const window = source.window;
     if (!window || window.isDestroyed())
       throw new Error("Source window unavailable");

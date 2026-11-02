@@ -5,9 +5,11 @@ import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext, ToolContribution } from "@anypal/plugin-sdk/agent";
+import type { ToolContext } from "@anypal/plugin-sdk/agent";
 import { readPluginManifest } from "../../../../packages/plugin-host/src/testing";
 import { ResourceLifetime } from "../../../../packages/plugin-host/src/resource-lifetime";
+import { activate } from "../../src";
+import { toolProviderFixture } from "../../../../tools/test-fixtures/tool-provider-client";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 const manifest = readPluginManifest(new URL("../..", import.meta.url));
@@ -27,12 +29,31 @@ export async function terminalFixture() {
     storagePath: root,
     grantedPermissions: new Set(manifest.permissions),
     signal: lifetime.signal,
-    resources: { signal: () => scope.signal },
-    runBackground: (_context, run) => {
-      const signal = AbortSignal.any([lifetime.signal, scope.signal]);
-      const task = Promise.resolve().then(() => run(signal));
-      tasks.add(task);
-      void task.finally(() => tasks.delete(task)).catch(() => {});
+    tasks: {
+      start: (input) => {
+        const controller = new AbortController();
+        const signal = AbortSignal.any([
+          lifetime.signal,
+          scope.signal,
+          controller.signal,
+          ...(input.signal ? [input.signal] : []),
+        ]);
+        const task = Promise.resolve().then(() =>
+          input.run({ signal, invocation: input.context!, update() {} }),
+        );
+        tasks.add(task as Promise<void>);
+        void task
+          .finally(() => tasks.delete(task as Promise<void>))
+          .catch(() => {});
+        return {
+          id: "task",
+          result: () => task,
+          cancel: async () => {
+            controller.abort();
+            await task;
+          },
+        } as never;
+      },
     },
   };
   const context: ToolContext = {
@@ -46,6 +67,7 @@ export async function terminalFixture() {
   return {
     root,
     host,
+    activate: () => toolProviderFixture(activate, host, manifest),
     context,
     drain,
     revokeScope() {
@@ -64,19 +86,6 @@ export async function terminalFixture() {
       });
     },
   };
-}
-
-export async function executePrepared(
-  tool: ToolContribution,
-  input: unknown,
-  context: ToolContext,
-) {
-  const plan = await tool.prepare!(input, context);
-  try {
-    return await tool.execute(plan.input, context);
-  } finally {
-    plan.dispose?.();
-  }
 }
 
 export function nodeCommand(script: string) {

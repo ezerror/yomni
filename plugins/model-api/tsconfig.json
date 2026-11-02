@@ -13,7 +13,8 @@
     "baseUrl": ".",
     "paths": {
       "@anypal/contracts": ["../../packages/contracts/src/index.ts"],
-      "@anypal/contracts/*": ["../../packages/contracts/src/*"]
+      "@anypal/contracts/*": ["../../packages/contracts/src/*"],
+      "@anypal/model-transport": ["../../packages/model-transport/src/index.ts"]
     }
   },
   "include": ["src"]

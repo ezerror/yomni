@@ -17,7 +17,6 @@ export type {
 export type { PluginPanelsApi } from "./plugin-panels";
 export type { WebPagesApi, WebPageCommand, WebPageInfo } from "./web-pages";
 export type {
-  PluginDesktopActivity,
   PluginDesktopWindowOptions,
   PluginDesktopWindow,
   PluginDesktopWindowsApi,

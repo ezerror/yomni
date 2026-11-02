@@ -5,7 +5,7 @@ import { packOfflineInstallation } from "../../src/main/plugins/packages/offline
 import { packageDigest } from "../../src/main/plugins/packages/package-digest";
 
 /** Invoked with the actual desktop Electron executable in run-as-node mode. */
-async function main() {
+async function main(signal: AbortSignal) {
   const [archive, cache, output, resultFile, approvalJson] =
     process.argv.slice(2);
   const approvedBuilds: unknown = approvalJson ? JSON.parse(approvalJson) : [];
@@ -26,7 +26,6 @@ async function main() {
     throw new Error(
       "Offline preparation requires the target Electron runtime and archive/cache/output/result paths",
     );
-  const signal = AbortSignal.timeout(300_000);
   const installer = new PluginInstallationService(
     resolve(cache),
     "https://registry.npmjs.org/",
@@ -38,11 +37,22 @@ async function main() {
     (line) => process.stdout.write(line),
     undefined,
     approvedBuilds,
+    {
+      ...(process.env.PAL_PLUGIN_PREPARE_OFFLINE === "1"
+        ? { offline: true }
+        : {}),
+      network: Object.fromEntries(
+        (["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"] as const)
+          .filter((key) => process.env[key] !== undefined)
+          .map((key) => [key, process.env[key]!]),
+      ),
+    },
   );
   if (!prepared.ready)
     throw new Error(
       `Dependency preparation approval required: ${prepared.receipt.blockedScripts.join(", ")}`,
     );
+  signal.throwIfAborted();
   await mkdir(output, { recursive: true });
   const filename = `${prepared.receipt.id}-${prepared.receipt.version}-${process.platform}-${process.arch}-${process.versions.modules}-${prepared.generation.slice(0, 12)}.pal.tgz`;
   const packed = await packOfflineInstallation(
@@ -50,6 +60,7 @@ async function main() {
     prepared.generation,
     join(output, filename),
   );
+  signal.throwIfAborted();
   await writeFile(
     resultFile,
     JSON.stringify(
@@ -66,18 +77,17 @@ async function main() {
     ) + "\n",
   );
 }
-let timeout: ReturnType<typeof setTimeout>;
-void Promise.race([
-  main(),
-  new Promise<never>((_, reject) => {
-    timeout = setTimeout(
-      () => reject(new Error("Offline preparation timed out")),
-      360_000,
-    );
-  }),
-])
+const controller = new AbortController();
+const cancel = () =>
+  controller.abort(new Error("Offline preparation cancelled"));
+process.once("SIGINT", cancel);
+process.once("SIGTERM", cancel);
+void main(controller.signal)
   .catch((error) => {
     console.error(error);
     process.exitCode = 1;
   })
-  .finally(() => clearTimeout(timeout));
+  .finally(() => {
+    process.off("SIGINT", cancel);
+    process.off("SIGTERM", cancel);
+  });

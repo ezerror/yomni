@@ -1,3 +1,5 @@
+import { taskFixture } from "../tests/task-fixture";
+import { schedulingFixture } from "../tests/scheduling-fixture";
 import { describe, expect, it } from "vitest";
 import type {
   PluginContext,
@@ -368,12 +370,7 @@ it.each([
     let successorPrompt = "";
     const host = {
       signal: new AbortController().signal,
-      runBackground: (
-        _context: unknown,
-        run: (signal: AbortSignal) => Promise<void>,
-      ) => {
-        void run(new AbortController().signal);
-      },
+      tasks: taskFixture(),
       command: () => ({
         execute: async (id: string, input: unknown) => {
           calls.push(id);
@@ -422,10 +419,11 @@ it.each([
         record = structuredClone(value);
       },
     } as unknown as WorkflowStore;
-    const outcome = await new WorkflowRunner(host, store).run(
-      "flow",
-      host.signal,
-    );
+    const outcome = await new WorkflowRunner(
+      host,
+      store,
+      schedulingFixture(host),
+    ).run("flow", host.signal);
     expect(outcome.success).toBe(exitCode === 0);
     expect(calls).toEqual([
       "pal.process.start",
@@ -498,12 +496,7 @@ it.each([0, 2, null])(
     const prompts = new Map<string, string>();
     const host = {
       signal: new AbortController().signal,
-      runBackground: (
-        _context: unknown,
-        run: (signal: AbortSignal) => Promise<void>,
-      ) => {
-        void run(new AbortController().signal);
-      },
+      tasks: taskFixture(),
       command: () => ({
         execute: async (id: string) =>
           id === "pal.process.start"
@@ -544,10 +537,11 @@ it.each([0, 2, null])(
         record = structuredClone(value);
       },
     } as unknown as WorkflowStore;
-    const outcome = await new WorkflowRunner(host, store).run(
-      "flow",
-      host.signal,
-    );
+    const outcome = await new WorkflowRunner(
+      host,
+      store,
+      schedulingFixture(host),
+    ).run("flow", host.signal);
     if (exitCode === null) {
       expect(outcome.success).toBe(false);
       expect(record.nodes.check?.status).toBe("failed");
@@ -652,10 +646,11 @@ it.each([
         record = structuredClone(value);
       },
     } as unknown as WorkflowStore;
-    const outcome = await new WorkflowRunner(host, store).run(
-      "flow",
-      host.signal,
-    );
+    const outcome = await new WorkflowRunner(
+      host,
+      store,
+      schedulingFixture(host),
+    ).run("flow", host.signal);
     expect(outcome.success).toBe(true);
     expect(record.nodes.route?.branchId).toBe(
       selected === "ready" ? "case-1" : selected === "warn" ? "case-2" : "else",
@@ -750,10 +745,11 @@ it("starts independent roots together and waits before their successor", async (
       record = structuredClone(value);
     },
   } as unknown as WorkflowStore;
-  const outcome = await new WorkflowRunner(host, store).run(
-    "flow",
-    host.signal,
-  );
+  const outcome = await new WorkflowRunner(
+    host,
+    store,
+    schedulingFixture(host),
+  ).run("flow", host.signal);
   expect(outcome.success).toBe(true);
   expect(new Set(started.slice(0, 2))).toEqual(new Set(["a", "b"]));
   expect(started[2]).toBe("c");
@@ -837,10 +833,11 @@ it.each([])(
         record = structuredClone(value);
       },
     } as unknown as WorkflowStore;
-    const outcome = await new WorkflowRunner(host, store).run(
-      "flow",
-      host.signal,
-    );
+    const outcome = await new WorkflowRunner(
+      host,
+      store,
+      schedulingFixture(host),
+    ).run("flow", host.signal);
     expect(outcome.success).toBe(!unavailable);
     expect(preparations).toBe(1);
     expect(sources).toEqual([
@@ -912,11 +909,11 @@ it("continues a failed node in its existing bound task conversation", async () =
       record = structuredClone(value);
     },
   } as unknown as WorkflowStore;
-  const outcome = await new WorkflowRunner(host, store).run(
-    "flow",
-    host.signal,
-    "a",
-  );
+  const outcome = await new WorkflowRunner(
+    host,
+    store,
+    schedulingFixture(host),
+  ).run("flow", host.signal, "a");
   expect(outcome.success).toBe(true);
   expect(freshStarts).toBe(1);
   expect(preparedConversations).toBe(0);

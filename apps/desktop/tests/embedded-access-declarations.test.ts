@@ -1,23 +1,51 @@
-import { workspaceShellSource } from "../src/main/plugins/embedded/workspace-modes";
+import {
+  DirectoryGrantRegistry,
+  directoryGrantsSource,
+} from "../src/main/platform/directory-grants-source";
+import { configurationLifecycleSource } from "../src/main/platform/configuration-lifecycle-source";
+import { commandsSource } from "../src/main/platform/commands-source";
+import { networkSource } from "../src/main/platform/network-source";
+import { storageSource } from "../src/main/platform/storage-source";
+import { uiFramesSource } from "../src/main/platform/ui-frames-source";
+import { pluginPlatformSource } from "../src/main/platform/plugin-platform-source";
 import { describe, expect, it } from "vitest";
 import { parsePluginManifest } from "@anypal/plugin-host";
 import { electronPlatformSource } from "../src/main/platform/electron-platform-source";
-import { workspaceBindingsSource } from "../src/main/plugins/embedded/workspace-bindings";
-import { conversationProviderSource } from "../src/main/plugins/embedded/conversations";
-import { conversationRunsSource } from "../src/main/plugins/embedded/conversation-runs";
-import { executorSource } from "../src/main/plugins/embedded/executors";
-import { appShellSource } from "../src/main/plugins/embedded/app-shell";
 import { readPluginManifest } from "./fixtures/plugin-package";
 import { fileURLToPath } from "node:url";
 import { readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { collectPluginAccess } from "../src/renderer/src/features/settings/plugins/plugin-access-catalog";
+import { collectPluginAccess } from "@anypal/ui/plugin-access-catalog";
+import type { PluginStatus } from "@anypal/contracts";
 const interaction = readPluginManifest(
   fileURLToPath(new URL("../../../plugins/interaction", import.meta.url)),
 );
 
 // Construct declarations without activating providers or opening user data.
 const sources = [
+  directoryGrantsSource(new DirectoryGrantRegistry(async (owner) => owner)),
+  configurationLifecycleSource({ forget: async () => {} }),
+  commandsSource({
+    list: () => [],
+    executeMenu: async () => {},
+    execute: async () => {},
+  }),
+  networkSource({
+    start() {},
+    close: async () => {},
+    status: async () => ({ platform: "test", systemProxy: "" }),
+    configure: async () => {},
+    probe: async () => ({ status: 200 }),
+    fetch,
+  }),
+  storageSource({
+    measure: async () => ({ totalBytes: 0, buckets: [], measuredAt: 0 }),
+  }),
+  uiFramesSource({
+    snapshot: async () => ({}) as never,
+    action: async () => ({}) as never,
+  }),
+  pluginPlatformSource({ plugins: {} as never }),
   {
     manifest: readPluginManifest(
       fileURLToPath(new URL("../../../plugins/workspaces", import.meta.url)),
@@ -32,12 +60,13 @@ const sources = [
     shell: { openPath: async () => "" },
     openers: { list: async () => [], open: async () => false },
   }),
-  workspaceBindingsSource({} as never),
-  conversationProviderSource({ conversations: {} } as never).source,
-  conversationRunsSource({} as never),
-  executorSource(() => ({}) as never),
-  workspaceShellSource,
-  appShellSource(() => {}),
+  {
+    manifest: readPluginManifest(
+      fileURLToPath(
+        new URL("../../../plugins/conversation-views", import.meta.url),
+      ),
+    ),
+  },
 ];
 
 describe("embedded access declarations", () => {
@@ -55,11 +84,54 @@ describe("embedded access declarations", () => {
         )
         .map((entry) => readPluginManifest(join(directory, entry.name))),
     ];
-    const incomplete = manifests.flatMap((manifest) =>
-      collectPluginAccess(manifest, [], undefined, "en", manifests)
-        .requested.filter((row) => row.effect === "unspecified")
-        .map((row) => `${manifest.id}: ${row.technicalTarget}`),
-    );
+    const incomplete = manifests.flatMap((manifest) => {
+      const missingOptional = Object.entries(manifest.consumes ?? {}).filter(
+        ([, requirement]) =>
+          requirement.optional &&
+          !manifests.some((provider) =>
+            Object.values(provider.provides ?? {}).some(
+              (offer) =>
+                offer.contract === requirement.contract &&
+                offer.apiVersion === requirement.apiVersion &&
+                (offer.transport ?? "clone") ===
+                  (requirement.transport ?? "clone"),
+            ),
+          ),
+      );
+      const unavailableRows = new Set(
+        missingOptional.map(([alias]) => `service:${alias}`),
+      );
+      if (missingOptional.length) {
+        const consumer = {
+          manifest,
+          granted: true,
+          effectiveEnabled: true,
+          serviceConnections: missingOptional.map(([alias, requirement]) => ({
+            alias,
+            requirement,
+            state: "provider-missing",
+            restartRequired: false,
+          })),
+        } as unknown as PluginStatus;
+        const runtimeRows = collectPluginAccess(
+          manifest,
+          [],
+          consumer,
+          "en",
+          manifests,
+        ).requested;
+        for (const id of unavailableRows)
+          expect(runtimeRows.find((row) => row.id === id)).toMatchObject({
+            effect: "unspecified",
+            state: "provider-missing",
+          });
+      }
+      return collectPluginAccess(manifest, [], undefined, "en", manifests)
+        .requested.filter(
+          (row) => row.effect === "unspecified" && !unavailableRows.has(row.id),
+        )
+        .map((row) => `${manifest.id}: ${row.technicalTarget}`);
+    });
     expect(incomplete).toEqual([]);
   });
   it.each(sources.map((source) => [source.manifest.id, source] as const))(

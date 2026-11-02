@@ -18,13 +18,21 @@
     "pal.storage.write",
     "pal.app-workspaces.read",
     "pal.app-workspaces.write",
-    "pal.workspace-resources.manage"
+    "pal.workspace-resources.manage",
+    "pal.worktrees.read",
+    "pal.worktrees.manage",
+    "pal.workspace-resources.use",
+    "pal.agent-support.manage",
+    "pal.composer.read",
+    "pal.composer.coordinate"
   ],
   "consumes": {
     "workspaceBindings": {
       "contract": "pal.conversations.workspaces",
       "apiVersion": 1,
-      "autoBind": true
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     },
     "workspaceResources": {
       "contract": "pal.workspaces.resources",
@@ -36,10 +44,59 @@
       "apiVersion": 1,
       "transport": "reference",
       "autoBind": true
+    },
+    "resources": {
+      "contract": "pal.workspaces.resources",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "leases": {
+      "contract": "pal.workspaces.leases",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true
+    },
+    "removals": {
+      "contract": "pal.workspaces.removals",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true
+    },
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceRead": {
+      "contract": "pal.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceWrite": {
+      "contract": "pal.workspaces.remote-write",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceProcess": {
+      "contract": "pal.workspaces.remote-process",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
     }
   },
   "extensions": ["pal.composer.environment"],
-  "contributions": ["composer"],
+  "contributions": ["services", "permissions"],
   "config": {
     "workers": {
       "type": "enum",
@@ -582,6 +639,531 @@
             "kind": "command",
             "id": "pal.worktrees.project.select"
           }
+        },
+        {
+          "id": "pal.worktrees.read",
+          "title": "Inspect registered Git worktrees",
+          "description": "Inspect registered Git worktrees",
+          "locales": {
+            "zh": {
+              "title": "查看已登记的 Git 工作树",
+              "description": "查看已登记的 Git 工作树"
+            }
+          },
+          "group": {
+            "id": "pal.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "permission",
+            "id": "pal.worktrees.read"
+          }
+        },
+        {
+          "id": "pal.worktrees.manage",
+          "title": "Create Git worktrees, branches and archive idle worktrees",
+          "description": "Create Git worktrees, branches and archive idle worktrees",
+          "locales": {
+            "zh": {
+              "title": "创建 Git 工作树、分支并归档空闲工作树",
+              "description": "创建 Git 工作树、分支并归档空闲工作树"
+            }
+          },
+          "group": {
+            "id": "pal.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "permission",
+            "id": "pal.worktrees.manage"
+          }
+        },
+        {
+          "id": "pal.worktrees.resources.available",
+          "title": "Check a registered Git repository",
+          "description": "Check a registered Git repository",
+          "locales": {
+            "zh": {
+              "title": "检查已登记的 Git 仓库",
+              "description": "检查已登记的 Git 仓库"
+            }
+          },
+          "group": {
+            "id": "pal.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.worktrees.resources",
+            "operation": "available"
+          }
+        },
+        {
+          "id": "pal.worktrees.resources.allocate",
+          "title": "Allocate an owned Git checkout",
+          "description": "Allocate an owned Git checkout",
+          "locales": {
+            "zh": {
+              "title": "分配有明确归属的 Git 检出",
+              "description": "分配有明确归属的 Git 检出"
+            }
+          },
+          "group": {
+            "id": "pal.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.worktrees.resources",
+            "operation": "allocate"
+          }
+        },
+        {
+          "id": "pal.worktrees.resources.get",
+          "title": "Read worktree ownership and resource identity",
+          "description": "Read worktree ownership and resource identity",
+          "locales": {
+            "zh": {
+              "title": "读取工作树归属和资源标识",
+              "description": "读取工作树归属和资源标识"
+            }
+          },
+          "group": {
+            "id": "pal.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.worktrees.resources",
+            "operation": "get"
+          }
+        },
+        {
+          "id": "pal.worktrees.resources.inspect",
+          "title": "Inspect worktree branch and local changes",
+          "description": "Inspect worktree branch and local changes",
+          "locales": {
+            "zh": {
+              "title": "查看工作树分支和本地改动",
+              "description": "查看工作树分支和本地改动"
+            }
+          },
+          "group": {
+            "id": "pal.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.worktrees.resources",
+            "operation": "inspect"
+          }
+        },
+        {
+          "id": "pal.worktrees.resources.create-branch",
+          "title": "Create a branch in an idle worktree",
+          "description": "Create a branch in an idle worktree",
+          "locales": {
+            "zh": {
+              "title": "在空闲工作树中创建分支",
+              "description": "在空闲工作树中创建分支"
+            }
+          },
+          "group": {
+            "id": "pal.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.worktrees.resources",
+            "operation": "createBranch"
+          }
+        },
+        {
+          "id": "pal.worktrees.resources.archive",
+          "title": "Archive an idle clean worktree and retain its branch",
+          "description": "Archive an idle clean worktree and retain its branch",
+          "locales": {
+            "zh": {
+              "title": "归档空闲且干净的工作树并保留分支",
+              "description": "归档空闲且干净的工作树并保留分支"
+            }
+          },
+          "group": {
+            "id": "pal.worktrees",
+            "title": "Git worktrees",
+            "locales": {
+              "zh": {
+                "title": "Git 工作树"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.worktrees.resources",
+            "operation": "archive"
+          }
+        },
+        {
+          "id": "pal.worktrees.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.worktrees.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.worktrees.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.worktrees.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.worktrees.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.worktrees.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.worktrees.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.worktrees.support.workspace-preparation-provider.plan",
+          "title": "Plan workspace preparation",
+          "description": "Plan workspace preparation",
+          "locales": {
+            "zh": {
+              "title": "规划工作区准备操作",
+              "description": "规划工作区准备操作"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.workspace-preparation-provider",
+            "operation": "plan"
+          }
+        },
+        {
+          "id": "pal.worktrees.support.workspace-preparation-provider.prepare",
+          "title": "Prepare a workspace",
+          "description": "Prepare a workspace",
+          "locales": {
+            "zh": {
+              "title": "准备工作区",
+              "description": "准备工作区"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.workspace-preparation-provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.worktrees.composer-source.catalog",
+          "title": "Read composer contributions",
+          "description": "Read composer contributions",
+          "locales": {
+            "zh": {
+              "title": "读取输入贡献",
+              "description": "读取输入贡献"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.source",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.worktrees.composer-source.call",
+          "title": "Invoke composer contributions",
+          "description": "Invoke composer contributions",
+          "locales": {
+            "zh": {
+              "title": "调用输入贡献",
+              "description": "调用输入贡献"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.source",
+            "operation": "call"
+          }
+        }
+      ],
+      "permissions": [
+        {
+          "id": "pal.worktrees.read",
+          "title": "Inspect registered Git worktrees",
+          "description": "Inspect registered Git worktrees",
+          "scope": "global"
+        },
+        {
+          "id": "pal.worktrees.manage",
+          "title": "Create Git worktrees, branches and archive idle worktrees",
+          "description": "Create Git worktrees, branches and archive idle worktrees",
+          "scope": "global"
         }
       ]
     },
@@ -609,12 +1191,44 @@
     }
   },
   "requiresHost": {
-    "pal.plugin.slots": 1
+    "pal.plugin.slots": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.catalog": 1,
+    "pal.context.selectService": 1
   },
   "hostRenderers": {
     "project-entry": {
       "root": "dist/ui",
       "entry": "project-entry.js"
+    }
+  },
+  "optionalPermissions": [
+    "pal.app-workspaces.read",
+    "pal.app-workspaces.write",
+    "pal.agent-support.manage",
+    "pal.composer.read",
+    "pal.composer.coordinate"
+  ],
+  "provides": {
+    "pal.worktrees.resources": {
+      "contract": "pal.worktrees.resources",
+      "apiVersion": 1
+    },
+    "pal.worktrees.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.worktrees.agent-support.workspace": {
+      "contract": "pal.agent-support.workspace-preparation-provider",
+      "apiVersion": 1
+    },
+    "pal.worktrees.composer-source": {
+      "contract": "pal.composer.source",
+      "apiVersion": 1,
+      "transport": "clone"
     }
   }
 }

@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { PluginSlotRequest, PluginSlotSnapshot } from "@anypal/contracts";
 import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
 import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
@@ -14,17 +14,18 @@ vi.mock("electron", () => ({
 import { ipcMain } from "electron";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
-import {
-  WORKSPACE_SHELL_OWNER,
-  workspaceModeKinds,
-  workspaceModeSlots,
-} from "../src/main/plugins/embedded/workspace-modes";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+import { AsyncLocalStorage } from "node:async_hooks";
+const WORKSPACE_SHELL_OWNER = "pal.app-shell";
 
 beforeEach(() => vi.mocked(ipcMain.handle).mockClear());
 
 async function fixture(
   options: { resolverWrites?: boolean; admitResolver?: boolean } = {},
 ) {
+  const source = await builtSource("workbench");
+  const workspaceModeKinds = source.manifest.declarations!.provides!.kinds!;
+  const workspaceModeSlots = source.manifest.declarations!.provides!.slots!;
   const owner = "example.research";
   const lifetime = new AbortController();
   const available = (id: string) =>
@@ -84,21 +85,16 @@ async function fixture(
   // Exercise the production service adapter and substrate, without starting OS services.
   const plugins = Object.assign(Object.create(PluginService.prototype), {
     toolRegistry: new ToolRegistry(),
-    runtime: { slotInstances: instances },
+    runtime: { slots, slotInstances: instances },
+    operations: new AsyncLocalStorage(),
     onUiChanged: () => () => {},
   }) as PluginService;
-  registerPluginUiIpc(
-    plugins,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-  );
+  registerPluginUiIpc(plugins, {} as never);
   const handler = vi
     .mocked(ipcMain.handle)
-    .mock.calls.findLast(
-      ([name]) => name === "plugins:workspace-slot-call",
-    )![1];
+    .mock.calls.slice()
+    .reverse()
+    .find(([name]) => name === "plugins:slot-call")![1];
   const sender = Object.assign(new EventEmitter(), {
     id: 7,
     mainFrame: {},
@@ -107,7 +103,7 @@ async function fixture(
   const event = { sender, senderFrame: sender.mainFrame } as never;
   const call = (request: PluginSlotRequest) =>
     handler(event, {
-      projectId: "independent",
+      slot: WORKSPACE_MODE_SLOT,
       locale: "en",
       request,
     });
@@ -115,7 +111,7 @@ async function fixture(
     (await call({
       operation: "mount",
       slot: WORKSPACE_MODE_SLOT,
-      context: {},
+      context: { locale: "en" },
     })) as { id: string; snapshot: PluginSlotSnapshot };
   const mounted = await mount();
   const invoke = (
@@ -127,6 +123,7 @@ async function fixture(
       mount: mounted.id,
       handle,
       command,
+      readOnly: command.endsWith(".resolve"),
       input: {},
     });
   return {
@@ -199,9 +196,9 @@ it("accepts repeated disposal without releasing another source's live instance",
   const request = { operation: "dispose" as const, mount: f.mounted.id };
   const handler = vi
     .mocked(ipcMain.handle)
-    .mock.calls.findLast(
-      ([name]) => name === "plugins:workspace-slot-call",
-    )![1];
+    .mock.calls.slice()
+    .reverse()
+    .find(([name]) => name === "plugins:slot-call")![1];
   const other = Object.assign(new EventEmitter(), {
     id: 8,
     mainFrame: {},
@@ -209,12 +206,16 @@ it("accepts repeated disposal without releasing another source's live instance",
   });
   const otherEvent = { sender: other, senderFrame: other.mainFrame } as never;
   await handler(otherEvent, {
-    projectId: "independent",
+    slot: WORKSPACE_MODE_SLOT,
     locale: "en",
-    request: { operation: "mount", slot: WORKSPACE_MODE_SLOT, context: {} },
+    request: {
+      operation: "mount",
+      slot: WORKSPACE_MODE_SLOT,
+      context: { locale: "en" },
+    },
   });
   await expect(
-    handler(otherEvent, { projectId: "independent", locale: "en", request }),
+    handler(otherEvent, { slot: WORKSPACE_MODE_SLOT, locale: "en", request }),
   ).rejects.toThrow("Slot instance unavailable");
   expect(await f.invoke(`${f.owner}.resolve`)).toEqual({
     contextKey: "research",
@@ -239,7 +240,7 @@ it("accepts late disposal after the source lifetime has already removed its inst
     f.call({ operation: "dispose", mount: f.mounted.id }),
   ).resolves.toBeNull();
   await expect(f.invoke(`${f.owner}.resolve`)).rejects.toThrow(
-    "Workspace mode scope changed",
+    "Plugin UI slot scope changed",
   );
   const replacement = await f.mount();
   await expect(

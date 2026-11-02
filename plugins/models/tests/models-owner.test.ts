@@ -267,6 +267,37 @@ describe("independent model owner", () => {
       contextWindowTokens: 128000,
       maxOutputTokens: 16000,
     });
+    const configured = await f.call("profiles", "resolve", { id: saved.id });
+    expect(configured).not.toHaveProperty("apiKey");
+    expect(
+      await f.call("profiles", "supportsImages", {
+        id: saved.id,
+        model: "model-a",
+      }),
+    ).toBe(true);
+    const choices = await f.call("profiles", "conversationOptions");
+    expect(choices).toEqual([
+      {
+        id: `${saved.id}::model-a`,
+        name: "model-a",
+        provider: input.name,
+        vision: false,
+        efforts: ["low", "high"],
+        defaultEffort: "high",
+      },
+    ]);
+    expect(
+      await f.call("profiles", "inspectConversationRequest", {
+        modelId: `${saved.id}::model-a`,
+        workspaceGuard: "ask",
+      }),
+    ).toEqual({});
+    await expect(
+      f.call("profiles", "inspectConversationRequest", {
+        modelId: `${saved.id}::model-a`,
+        workspaceGuard: "allow",
+      }),
+    ).rejects.toThrow("only available for Agent models");
     await expect(
       f.call("selection", "resolve", { ...selected, reasoningEffort: "none" }),
     ).rejects.toThrow("reasoning");
@@ -332,6 +363,32 @@ describe("independent model owner", () => {
     )) as ResolvedModelSelection;
     expect(resolved.provider.kind).toBe("cli");
     expect(resolved.profile.modelBudgets).toEqual(profile.modelBudgets);
+    expect(await f.call("profiles", "conversationOptions")).toEqual([
+      {
+        id: "cli.profile::model-a",
+        name: "model-a",
+        provider: "CLI profile",
+        vision: false,
+        efforts: [],
+        defaultEffort: "none",
+        agentRuntime: "example",
+      },
+    ]);
+    for (const locale of ["en", "zh-CN"]) {
+      const policy = await f.call("profiles", "inspectConversationRequest", {
+        modelId: "cli.profile::model-a",
+        workspaceGuard: "allow",
+        locale,
+      });
+      expect(policy).toMatchObject({
+        confirmation: {
+          title:
+            locale === "en"
+              ? "Confirm canvas execution access"
+              : "确认画布执行权限",
+        },
+      });
+    }
     await expect(
       f.call("selection", "resolve", { ...selected, cliReasoning: "unknown" }),
     ).rejects.toThrow("CLI reasoning");

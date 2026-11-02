@@ -1,0 +1,82 @@
+import { expect } from "@playwright/test";
+
+/** Native acceptance uses the declared root frontend and its ordinary service transport. */
+export async function workbenchPage(application) {
+  let page;
+  await expect
+    .poll(
+      () => {
+        page = application
+          .windows()
+          .find(
+            (candidate) =>
+              candidate.url().startsWith("pal-application:") &&
+              new URL(candidate.url()).pathname.endsWith("/index.html"),
+          );
+        return Boolean(page);
+      },
+      { timeout: 60000 },
+    )
+    .toBe(true);
+  await page.waitForFunction(() => !!globalThis.palPlatform?.services);
+  return page;
+}
+
+export function nativeServiceCall(page, alias, method, input = {}, options) {
+  return page.evaluate(
+    ({ alias, method, input, options }) =>
+      globalThis.palPlatform.services.call(alias, method, input, options),
+    { alias, method, input, options },
+  );
+}
+
+export async function prepareAccount(
+  page,
+  credentials = {
+    username: "desktop-test",
+    password: "desktop-test-password",
+    displayName: "Desktop test",
+  },
+) {
+  await page.waitForFunction(() => !!globalThis.palPlatform?.services);
+  const session = await nativeServiceCall(page, "userSession", "session");
+  if (!session.user) {
+    await nativeServiceCall(
+      page,
+      "userAuthentication",
+      session.setupRequired ? "setup" : "login",
+      session.setupRequired
+        ? credentials
+        : { username: credentials.username, password: credentials.password },
+    );
+  }
+}
+
+/** Collects the real clone subscription; no domain API object is installed on the page. */
+export async function collectServiceEvents(page, alias, event, key, field) {
+  return page.evaluate(
+    async ({ alias, event, key, field }) => {
+      const services = globalThis.palPlatform.services;
+      const channel = await services.open({
+        kind: "subscription",
+        alias,
+        method: event,
+      });
+      globalThis[key] = [];
+      void (async () => {
+        try {
+          while (true) {
+            const chunk = await services.next(channel.id);
+            if (chunk.done) break;
+            const value = field ? chunk.value[field] : chunk.value;
+            if (value !== undefined) globalThis[key].push(value);
+          }
+        } finally {
+          await services.close(channel.id).catch(() => {});
+        }
+      })().catch(() => {});
+      return channel.id;
+    },
+    { alias, event, key, field },
+  );
+}

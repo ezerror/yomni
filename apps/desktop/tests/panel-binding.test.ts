@@ -1,3 +1,4 @@
+import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 import { expect, it, vi } from "vitest";
 import { runInNewContext } from "node:vm";
 vi.mock("electron", () => ({
@@ -49,7 +50,6 @@ function fixture() {
     canReadWorkspace: () => true,
     configurationDirectory: vi.fn(async () => "unused"),
   };
-  service.conversations = { get: async (id: string) => ({ projectId: id }) };
   service.requestUi = vi.fn(async () => ({ title: "Panel", children: [] }));
   let next = 0;
   service.create = vi.fn(async (_parent, request) => {
@@ -332,6 +332,9 @@ it("does not broadcast business refreshes to suspended project pages", async () 
 });
 it("refuses cross-project sessions and unavailable providers without restoring old authority", async () => {
   const { service, parent } = fixture();
+  const workspaces = await nativeWorkspaceFixture();
+  const conversation = await workspaces.create("a");
+  service.scopeResolver = workspaces.contexts;
   const id = await service.mount(parent, {
     id: "example.panel",
     projectId: "a",
@@ -342,10 +345,10 @@ it("refuses cross-project sessions and unavailable providers without restoring o
     service.switchPanel(parent, id, {
       id: "example.panel",
       projectId: "b",
-      sessionId: "a",
+      sessionId: conversation.id,
       locale: "zh",
     }),
-  ).rejects.toThrow("Conversation unavailable");
+  ).rejects.toThrow("Conversation scope changed");
   expect(service.entries.get(id).panelBinding.active).toBe(false);
   service.plugins.uiList = () => [];
   await expect(
@@ -384,10 +387,29 @@ it("bounds inactive project pages and closes the entire cache when the tab close
 
 it("separates task workspaces in the same project and restores each original page", async () => {
   const { service, parent } = fixture();
-  service.conversations.get = async (id: string) => ({ projectId: "a", id });
+  const workspaces = await nativeWorkspaceFixture();
+  const normal = await workspaces.withWorkspace("a");
+  const task = await workspaces.withWorkspace("a");
+  const otherNormal = await workspaces.create("a");
+  await workspaces.contexts.bind("a", otherNormal.id, {
+    resourceId: (
+      await workspaces.contexts.snapshot(
+        "a",
+        [normal.path],
+        normal.conversation.id,
+      )
+    ).current!.resourceId,
+    path: normal.path,
+  });
+  service.scopeResolver = workspaces.contexts;
   service.plugins.configurationDirectory.mockImplementation(
     async (_project: string, session: string) =>
-      session === "task" ? "/worktree" : "/project",
+      (
+        await workspaces.contexts.context({
+          projectId: "a",
+          sessionId: session,
+        })
+      ).path,
   );
   const request = (sessionId: string) => ({
     id: "example.panel",
@@ -395,12 +417,16 @@ it("separates task workspaces in the same project and restores each original pag
     sessionId,
     locale: "en",
   });
-  const a = await service.mount(parent, request("normal"));
-  const task = await service.switchPanel(parent, a, request("task"));
-  expect(task).not.toBe(a);
-  expect(await service.switchPanel(parent, task, request("other-normal"))).toBe(
+  const a = await service.mount(parent, request(normal.conversation.id));
+  const taskPage = await service.switchPanel(
+    parent,
     a,
+    request(task.conversation.id),
   );
+  expect(taskPage).not.toBe(a);
+  expect(
+    await service.switchPanel(parent, taskPage, request(otherNormal.id)),
+  ).toBe(a);
   expect(service.create).toHaveBeenCalledTimes(2);
   service.close(parent, a);
 });

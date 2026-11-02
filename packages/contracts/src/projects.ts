@@ -26,7 +26,7 @@ export interface ProjectCatalogEvent {
 }
 
 export interface ConversationWorkspace {
-  readonly projectId: string;
+  readonly projectId?: string | undefined;
   readonly sessionId?: string;
   readonly path?: string;
   readonly resourceId?: string;

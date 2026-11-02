@@ -16,12 +16,14 @@ export type PluginServiceConnectionState =
   | "permission-denied"
   | "consumer-inactive"
   | "consumer-unavailable"
+  | "selection-expired"
   | "restart-required";
 
-/** Read-only runtime facts for one declared alias; never a candidate-selection API. */
+/** Runtime facts for a declared alias/provider pair; concurrent explicit selections have separate entries. */
 export interface PluginServiceConnection {
   readonly alias: string;
   readonly requirement: PluginServiceRequirement;
+  readonly selection?: "operation";
   /** The actual activation/dynamic binding, or the selected assignment before activation. */
   readonly binding?: ServiceBinding;
   readonly state: PluginServiceConnectionState;

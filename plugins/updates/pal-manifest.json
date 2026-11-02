@@ -1,0 +1,297 @@
+{
+  "permissions": [
+    "pal.updates.read",
+    "pal.updates.manage",
+    "pal.fs.read",
+    "pal.fs.write",
+    "pal.network.fetch",
+    "pal.process.spawn",
+    "pal.runs.read",
+    "pal.runs.manage",
+    "pal.plugins.read"
+  ],
+  "optionalPermissions": [
+    "pal.runs.read",
+    "pal.runs.manage",
+    "pal.plugins.read"
+  ],
+  "requiresHost": {
+    "pal.context.lifetime": 2,
+    "pal.services.callerAuthority": 1,
+    "pal.tasks.start": 1
+  },
+  "contributions": ["permissions", "services"],
+  "provides": {
+    "pal.updates.query": {
+      "contract": "pal.updates.query",
+      "apiVersion": 1
+    },
+    "pal.updates.operations": {
+      "contract": "pal.updates.operations",
+      "apiVersion": 1
+    }
+  },
+  "consumes": {
+    "application": {
+      "contract": "pal.platform.application",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runs": {
+      "contract": "pal.runs.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "runManagement": {
+      "contract": "pal.runs.management",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "plugins": {
+      "contract": "pal.plugins.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.updates.read",
+          "title": "Read application updates",
+          "description": "Read available versions and download progress",
+          "scope": "global"
+        },
+        {
+          "id": "pal.updates.manage",
+          "title": "Manage application updates",
+          "description": "Check, download and install application updates",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.updates.snapshot",
+          "group": {
+            "id": "pal.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Read update status",
+          "description": "Read the current release and download progress",
+          "locales": {
+            "zh": {
+              "title": "读取更新状态",
+              "description": "读取当前版本和下载进度"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.updates.query",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "pal.updates.changed",
+          "group": {
+            "id": "pal.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Watch update status",
+          "description": "Receive release and download progress changes",
+          "locales": {
+            "zh": {
+              "title": "订阅更新状态",
+              "description": "接收版本与下载进度变化"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.updates.query",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "pal.updates.check",
+          "group": {
+            "id": "pal.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Check for updates",
+          "description": "Check the published application release",
+          "locales": {
+            "zh": {
+              "title": "检查更新",
+              "description": "检查已发布的应用版本"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.updates.operations",
+            "operation": "check"
+          }
+        },
+        {
+          "id": "pal.updates.download",
+          "group": {
+            "id": "pal.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Download the update",
+          "description": "Download and verify the selected release",
+          "locales": {
+            "zh": {
+              "title": "下载更新",
+              "description": "下载并校验所选版本"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.updates.operations",
+            "operation": "download"
+          }
+        },
+        {
+          "id": "pal.updates.cancel",
+          "group": {
+            "id": "pal.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Cancel the download",
+          "description": "Cancel an active application update download",
+          "locales": {
+            "zh": {
+              "title": "取消下载",
+              "description": "取消正在进行的应用更新下载"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.updates.operations",
+            "operation": "cancel"
+          }
+        },
+        {
+          "id": "pal.updates.install",
+          "group": {
+            "id": "pal.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Restart and install",
+          "description": "Finish running tasks before restarting to install the verified release",
+          "locales": {
+            "zh": {
+              "title": "重启并安装",
+              "description": "在任务完成后重启并安装已校验的版本"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.updates.operations",
+            "operation": "install"
+          }
+        },
+        {
+          "id": "pal.updates.read",
+          "title": "Read application updates",
+          "description": "Read available versions and download progress",
+          "scope": "global",
+          "group": {
+            "id": "pal.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "effect": "read",
+          "locales": {
+            "zh": {
+              "title": "读取应用更新",
+              "description": "读取可用版本和下载进度"
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "pal.updates.read"
+          }
+        },
+        {
+          "id": "pal.updates.manage",
+          "title": "Manage application updates",
+          "description": "Check, download and install application updates",
+          "scope": "global",
+          "group": {
+            "id": "pal.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "effect": "write",
+          "locales": {
+            "zh": {
+              "title": "管理应用更新",
+              "description": "检查、下载和安装应用更新"
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "pal.updates.manage"
+          }
+        }
+      ]
+    }
+  },
+  "title": "Application updates"
+}

@@ -3,7 +3,7 @@ type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { describe, expect, it, vi } from "vitest";
 import { PromptDocumentRegistry } from "../../../packages/agent-host/src/prompt-document-registry";
 import { AgentPluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import {
   promptBlockKey,
   serializePromptDocument,

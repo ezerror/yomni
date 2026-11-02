@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdDecompressSync } from "node:zlib";
@@ -16,20 +16,29 @@ import { streamSimple } from "@earendil-works/pi-ai/api/openai-codex-responses";
 import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import type {
   ModelProfile,
+  PluginContext,
   RunEvent,
   SessionEvent,
   SessionId,
 } from "@anypal/contracts";
+import type { ToolContribution } from "@anypal/contracts";
+import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+import { attachRunOwner } from "./fixtures/run-owner";
 import {
-  SessionEventJournal,
-  ToolExecutor,
-  ToolRegistry,
-} from "@anypal/agent-host";
-import { RunService } from "./fixtures/default-agent";
-import { ConversationService } from "../src/main/services/conversation-service";
-import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
-import { ModelRuntimeFactory } from "../src/main/model/model-runtime-factory";
-import { PiModelAdapter } from "../src/main/model/pi-model-adapter";
+  PiModelAdapter,
+  modelInferenceService,
+  streamModelInference,
+} from "@anypal/model-transport";
+import { parsePluginManifest } from "@anypal/plugin-host";
+import {
+  MODEL_INFERENCE_CONTRACT,
+  type ModelInferenceRequest,
+} from "@anypal/contracts/model-inference";
+import { modelOwnerFixture } from "./fixtures/model-owner";
+import {
+  startConversationRuntime,
+  type ConversationOwnerFixture,
+} from "./fixtures/conversation-runtime";
 
 it("continues calling tools across account/API switches after closing and reopening saved history", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-model-switch-"));
@@ -224,19 +233,18 @@ it("continues calling tools across account/API switches after closing and reopen
         maxRetries: 0,
       }),
   } as unknown as Models;
-  const profiles: Record<string, ModelProfile & { apiKey: string }> = {
+  const profiles: Record<string, ModelProfile> = {
     account: {
       id: "account",
       name: "Account",
       enabled: true,
       protocol: "openai-chat",
       baseUrl: "",
-      apiKey: "",
       hasApiKey: false,
       defaultModel: model.id,
       models: [model.id],
       connection: { kind: "account", accountId: "offline-account" },
-      updatedAt: "",
+      updatedAt: new Date().toISOString(),
     },
     api: {
       id: "api",
@@ -244,19 +252,72 @@ it("continues calling tools across account/API switches after closing and reopen
       enabled: true,
       protocol: "openai-chat",
       baseUrl: `${base}/api/v1`,
-      apiKey: "fixture",
       hasApiKey: true,
       defaultModel: "fixture-api",
       models: ["fixture-api"],
-      updatedAt: "",
+      updatedAt: new Date().toISOString(),
     },
   };
-  const factory = new ModelRuntimeFactory(() => ({
-    adapter: async () => new PiModelAdapter(sdk, model, "none"),
-  }));
-  const registry = new ToolRegistry();
+  const models = await modelOwnerFixture(join(root, "models"));
+  profiles.api = await models.client.save({
+    name: "API",
+    protocol: "openai-chat",
+    baseUrl: `${base}/api/v1`,
+    apiKey: "fixture",
+    models: ["fixture-api"],
+    defaultModel: "fixture-api",
+  });
+  const accountOwner = "example.account-provider";
+  models.runtime.add({
+    manifest: parsePluginManifest({
+      id: accountOwner,
+      name: "Offline account protocol fixture",
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "embedded",
+      permissions: ["pal.models.providers.publish", "pal.models.generate"],
+      declarations: {},
+      consumes: {
+        registry: {
+          contract: "pal.models.providers",
+          apiVersion: 1,
+          autoBind: true,
+        },
+      },
+      provides: { [accountOwner + ".inference"]: MODEL_INFERENCE_CONTRACT },
+    }),
+    load: async () => ({
+      activate: async (host) => {
+        await host.services!.registry!.call("publish", {
+          id: "accounts",
+          kind: "account",
+          profiles: [profiles.account],
+          service: {
+            id: accountOwner + ".inference",
+            ...MODEL_INFERENCE_CONTRACT,
+          },
+        });
+        return {
+          services: {
+            [accountOwner + ".inference"]: modelInferenceService(
+              (raw, context) =>
+                streamModelInference(
+                  new PiModelAdapter(sdk, model, "none"),
+                  raw as ModelInferenceRequest,
+                  context.signal,
+                ),
+            ),
+          },
+        };
+      },
+    }),
+  });
+  models.enabled.add(accountOwner);
+  await models.runtime.reconcile(models.enabled);
+  let conversationOwner: ConversationOwnerFixture | undefined;
+  const tools: ToolContribution[] = [];
   for (let index = 0; index < 197; index++)
-    registry.register("fixture.tools", {
+    tools.push({
       definition: {
         id: `a${String(index).padStart(3, "0")}`,
         title: `Other ${index}`,
@@ -268,7 +329,7 @@ it("continues calling tools across account/API switches after closing and reopen
         throw new Error("The fixture only calls lookup");
       },
     });
-  registry.register("fixture.tools", {
+  tools.push({
     definition: {
       id: "lookup",
       title: "Lookup",
@@ -289,63 +350,132 @@ it("continues calling tools across account/API switches after closing and reopen
     },
   });
   const sessionId = randomUUID() as SessionId;
-  const journalEvents: SessionEvent[] = [];
   try {
     for (const protocol of ["account", "api", "account", "api"] as const) {
       turn++;
       round = 0;
-      // Recreate the repository, conversation service, tool executor and run service
-      // every time: aliases cannot depend on a previous process's in-memory state.
-      const repository = new JsonConversationRepository(root);
-      const conversations = new ConversationService(repository);
-      const events: RunEvent[] = [];
-      const runs = new RunService(
-        conversations,
-        { resolve: async (id: string) => profiles[id] } as never,
-        new SessionEventJournal({
-          list: async (id) =>
-            journalEvents.filter((event) => event.sessionId === id),
-          append: async (event) => {
-            journalEvents.push(event);
-          },
-        }),
-        (event) => events.push(event),
-        (profile, input) => factory.create(profile, input),
-        new ToolExecutor(registry, async (call) => {
-          approvedNames.push(call.name);
-          return true;
-        }),
-      );
-      const before = calls.length;
-      await runs.start({
-        projectId: "fixture",
-        sessionId,
-        content: `Look up fixture ${turn}`,
-        selection: {
-          profileId: protocol,
-          model: profiles[protocol]!.defaultModel,
-          reasoningEffort: "none",
-        },
+      // Reopen the independent owners each turn; protocol aliases cannot depend
+      // on a previous process's in-memory state.
+      conversationOwner = await startConversationRuntime({
+        root: join(root, "conversations"),
       });
-      await expect
-        .poll(
-          () =>
-            events.some(
-              (event) =>
-                event.type === "run.completed" || event.type === "run.failed",
-            ),
-          { timeout: 10000 },
-        )
-        .toBe(true);
+      const conversations = conversationOwner.conversations;
+      if (turn === 1)
+        await conversationOwner.seed({
+          id: sessionId,
+          projectId: "fixture",
+          title: "Switch protocols",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          messages: [],
+        });
+      const chosen = profiles[protocol]!;
+      const owner = await attachRunOwner(conversationOwner, {
+        profile: chosen,
+        resolveProfile: (id: string) => models.client.resolve(id),
+        adapter: models.client.createAdapter(chosen, {
+          selection: {
+            profileId: chosen.id,
+            model: chosen.defaultModel,
+            reasoningEffort: "none",
+          },
+        } as never),
+        sources: [
+          {
+            manifest: {
+              id: "fixture.tools",
+              name: "Fixture tools",
+              version: "1",
+              apiVersion: 1,
+              main: "test",
+              permissions: [],
+              declarations: {},
+              tools: tools.map((tool) => tool.definition),
+              provides: {
+                "fixture.tools.provider": {
+                  contract: "pal.tools.provider",
+                  apiVersion: 1,
+                  transport: "reference",
+                },
+              },
+              consumes: {
+                toolAuthorizations: {
+                  contract: "pal.tools.authorizations",
+                  apiVersion: 1,
+                  transport: "reference",
+                  optional: true,
+                  autoBind: true,
+                  bindingMode: "dynamic",
+                },
+              },
+            },
+            load: async () => ({
+              activate: async (host: PluginContext) => ({
+                services: {
+                  "fixture.tools.provider": createToolProvider(host, tools),
+                },
+              }),
+            }),
+          },
+        ],
+      });
+      if (!(await owner.workflow.get(sessionId))?.workspaceBinding) {
+        const resource = await owner.resources.allocate();
+        await owner.workflow.setWorkspaceBinding(sessionId, "fixture", {
+          resourceId: resource.id,
+          path: resource.path,
+        });
+      }
+      const runs = owner.service,
+        events = owner.events;
+      let finished = false;
+      const approving = (async () => {
+        while (!finished) {
+          const snapshot = await owner.tools.approvals();
+          for (const item of snapshot.pending) {
+            approvedNames.push(item.call.name);
+            await owner.tools.resolveApproval(item.id, true);
+          }
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+      })();
+      const before = calls.length;
+      try {
+        await runs.start({
+          projectId: "fixture",
+          sessionId,
+          content: `Look up fixture ${turn}`,
+          selection: {
+            profileId: profiles[protocol]!.id,
+            model: profiles[protocol]!.defaultModel,
+            reasoningEffort: "none",
+          },
+        });
+        await expect
+          .poll(
+            () =>
+              events.some(
+                (event) =>
+                  event.type === "run.completed" || event.type === "run.failed",
+              ),
+            { timeout: 10000 },
+          )
+          .toBe(true);
+      } finally {
+        finished = true;
+        await approving;
+      }
       expect(events.filter((event) => event.type === "run.failed")).toEqual([]);
       expect(errors).toEqual([]);
       expect(calls.length - before).toBe(3);
       expect(
         calls.slice(before).every((call) => call.protocol === protocol),
       ).toBe(true);
-      const reopened = await new JsonConversationRepository(root).get(
-        sessionId,
-      );
+      await conversationOwner.close();
+      conversationOwner = await startConversationRuntime({
+        root: join(root, "conversations"),
+      });
+      const reopened = await conversationOwner.conversations.get(sessionId);
       expect(reopened?.run?.status).toBe("completed");
       expect(
         reopened?.messages.filter((message) => message.role === "tool"),
@@ -355,11 +485,11 @@ it("continues calling tools across account/API switches after closing and reopen
           .flatMap((message) => message.toolCalls ?? [])
           .find((call) => call.name === "lookup")?.id,
       ).toBe(`call_${"1".repeat(32)}|fc_${"1".repeat(50)}`);
-      const file = await readFile(
-        join(root, "conversations", `${sessionId}.json`),
-        "utf8",
+      expect(JSON.stringify(reopened)).toContain(
+        `call_${"1".repeat(32)}|fc_${"1".repeat(50)}`,
       );
-      expect(file).toContain(`call_${"1".repeat(32)}|fc_${"1".repeat(50)}`);
+      await conversationOwner.close();
+      conversationOwner = undefined;
     }
     expect(executions.map((call) => call.turn)).toEqual([1, 2, 3, 4]);
     expect(approvedNames).toEqual(["lookup", "lookup", "lookup", "lookup"]);
@@ -367,6 +497,8 @@ it("continues calling tools across account/API switches after closing and reopen
     expect(executions[2]!.id).toContain("|fc_");
     expect(executions[1]!.id).toBe("call_api_2");
   } finally {
+    await conversationOwner?.close();
+    await models.close();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(root, { recursive: true, force: true });

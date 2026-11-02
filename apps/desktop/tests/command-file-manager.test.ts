@@ -1,70 +1,76 @@
+import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
-import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
-import type { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { expect, it } from "vitest";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
-import type { PluginModule } from "@anypal/contracts";
-import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
-import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";
 
 it("preserves file-manager resource previews but never reapplies them to a cross-plugin read", async () => {
-  const packages = fileURLToPath(
-    new URL("../plugin-packages", import.meta.url),
-  );
-  const unpacked = await unpackBundledPlugins(
-    packages,
-    join(packages, "../artifacts/bundled-plugins"),
-    "0.1.2",
-    ["pal.file-manager"],
-  );
-  const plugin = createRequire(import.meta.url)(
-    join(unpacked, "file-manager/dist/index.cjs"),
-  ) as PluginModule;
   const root = await mkdtemp(join(tmpdir(), "pal-command-path-"));
   const lifetime = new AbortController();
+  const runtime = new PluginRuntime(
+    [],
+    () => true,
+    async (owner) => join(root, owner),
+  );
+  const files = new FileCommandService(join(root, "grants.json"), () => "test");
   try {
     await mkdir(join(root, "nested", "nested"), { recursive: true });
     await writeFile(join(root, "nested", "a.txt"), "intended file");
     await writeFile(join(root, "nested", "nested", "a.txt"), "different file");
-    const contributions = await plugin.activate({
-      pluginId: "pal.file-manager",
-      signal: lifetime.signal,
-    } as Parameters<PluginModule["activate"]>[0]);
-    if (!contributions?.commands) throw new Error("Missing file commands");
-    const registry = new CommandRegistry(() => true);
-    const files = new FileCommandService(
-      join(root, "grants.json"),
-      () => "test",
-    );
     await files.initialize();
-    files.register({
-      commands: registry,
-      permissions: new PermissionRegistry(),
-    } as PluginRuntime);
-    registry.register(
-      "pal.file-manager",
-      contributions.commands,
-      lifetime.signal,
-    );
-    registry.register(
-      "review",
-      [
-        {
-          id: "review.inspect",
-          title: "Inspect",
-          readOnly: true,
-          requiredPermissions: ["pal.fs.read"],
-          inputSchema: { type: "object" },
-          run: (input, execution) =>
-            execution.command.execute("pal.file-manager.read", input),
+    files.register(runtime);
+    registerFileNavigation(runtime);
+    runtime.add(builtOwnerSource("file-manager"));
+    const declaration = {
+      id: "example.review.inspect",
+      title: "Inspect",
+      readOnly: true,
+      requiredPermissions: ["pal.fs.read"],
+      inputSchema: { type: "object" as const },
+    };
+    runtime.add({
+      manifest: parsePluginManifest({
+        id: "example.review",
+        name: "Review consumer",
+        version: "1",
+        apiVersion: 1,
+        main: "test",
+        permissions: ["pal.fs.read"],
+        declarations: {
+          provides: { commands: [declaration] },
+          consumes: {
+            commands: [
+              {
+                id: "pal.file-manager.read",
+                reason: "Inspect workspace-relative files",
+              },
+            ],
+          },
         },
-      ],
-      lifetime.signal,
-    );
+      }),
+      load: async () => ({
+        activate: async () => ({
+          commands: [
+            {
+              ...declaration,
+              run: (input, execution) =>
+                execution.command.execute("pal.file-manager.read", input),
+            },
+          ],
+        }),
+      }),
+    });
+    await runtime.reconcile(new Set(["pal.file-manager", "example.review"]));
+    expect(
+      runtime.list().map((row) => ({ state: row.state, error: row.error })),
+    ).toEqual([
+      expect.objectContaining({ state: "active" }),
+      expect.objectContaining({ state: "active" }),
+    ]);
+    const registry = runtime.commands;
     const context = {
       projectId: "p",
       sessionId: "s",
@@ -95,54 +101,40 @@ it("preserves file-manager resource previews but never reapplies them to a cross
     // Menu consumers pass workspace-relative paths; never resolve nested twice.
     expect(
       await registry.executeBound(
-        "review",
-        "review.inspect",
+        "example.review",
+        "example.review.inspect",
         { path: "nested/a.txt" },
         context,
         request,
-        ["review.inspect"],
+        ["example.review.inspect"],
       ),
     ).toMatchObject({ root, result: { content: "intended file" } });
     await rm(join(root, "nested", "nested", "a.txt"));
     expect(
       await registry.executeBound(
-        "review",
-        "review.inspect",
+        "example.review",
+        "example.review.inspect",
         { path: "nested/a.txt" },
         context,
         request,
-        ["review.inspect"],
+        ["example.review.inspect"],
       ),
     ).toMatchObject({ result: { content: "intended file" } });
     // External read-only preview remains a local panel feature.
     const outside = join(root, "outside.txt");
     await writeFile(outside, "outside preview");
-    const panel = contributions.ui![0]!;
     expect(
-      await panel.render(
+      await runtime.ui.request(
         { ...request, resource: JSON.stringify({ path: outside }) },
         { ...context, workspacePath: join(root, "nested") },
-        {
-          context: { ...context, workspacePath: join(root, "nested") },
-          request: { ...request, resource: JSON.stringify({ path: outside }) },
-          command: {
-            execute: (id, input) =>
-              registry.executeBound(
-                "pal.file-manager",
-                id,
-                input,
-                { ...context, workspacePath: join(root, "nested") },
-                { ...request, resource: JSON.stringify({ path: outside }) },
-                [id],
-              ),
-          },
-        },
       ),
     ).toMatchObject({
       data: { resourceFile: { content: "outside preview", external: true } },
     });
   } finally {
     lifetime.abort();
+    await runtime.close();
+    files.dispose();
     // root is the exact directory returned by mkdtemp above.
     await rm(root, { recursive: true, force: true });
   }

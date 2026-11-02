@@ -1,3 +1,4 @@
+import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
 import type { PluginContext } from "@anypal/contracts/plugin";
 import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
 
@@ -1083,6 +1084,9 @@ const plugin = definePlugin<DomainPluginContext>((pal) => {
 });
 export const activate: PluginModule<DomainPluginContext>["activate"] = async (
   context,
-) => ({
-  ...(await plugin.activate(context)),
-});
+) => {
+  workspaceServices(context);
+  return {
+    ...(await plugin.activate(context)),
+  };
+};

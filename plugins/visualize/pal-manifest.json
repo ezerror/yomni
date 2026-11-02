@@ -1,7 +1,6 @@
 {
   "title": "Visualize",
   "workspaceTargets": ["local", "ssh"],
-
   "extensions": ["pal.ui.panel"],
   "author": "PAL",
   "category": "productivity",
@@ -121,7 +120,7 @@
   ],
   "skills": [
     {
-      "id": "pal.visualize",
+      "id": "pal.visualize.visualize",
       "invocationId": "visualize",
       "name": "visualize",
       "description": "Create and update interactive explanations, simulations, charts and exploratory tools directly in conversation."
@@ -145,7 +144,6 @@
     }
   },
   "requiresHost": {
-    "pal.context.artifactDirectories": 1,
     "pal.conversations.history.inheritedOrigins": 1,
     "pal.context.sandboxDocuments": 1,
     "pal.plugin.hostPanel.documents": 1,
@@ -154,7 +152,12 @@
     "pal.plugin.hostPanel.message": 2,
     "pal.command.execute": 1,
     "pal.plugin.promptSections": 1,
-    "pal.context.resourcePath": 1
+    "pal.context.resourcePath": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1
   },
   "declarations": {
     "provides": {
@@ -210,6 +213,384 @@
             "kind": "command",
             "id": "pal.visualize.state"
           }
+        },
+        {
+          "id": "pal.visualize.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.visualize.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.visualize.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.visualize.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.visualize.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.visualize.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.visualize.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.visualize.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.visualize.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "pal.visualize.skill-source.catalog",
+          "title": "Read visualization skills",
+          "description": "Read visualization skills",
+          "locales": {
+            "zh": {
+              "title": "读取可视化技能",
+              "description": "读取可视化技能"
+            }
+          },
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.source",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.visualize.skill-source.read",
+          "title": "Read visualization instructions",
+          "description": "Read visualization instructions",
+          "locales": {
+            "zh": {
+              "title": "读取可视化指令",
+              "description": "读取可视化指令"
+            }
+          },
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.source",
+            "operation": "read"
+          }
+        },
+        {
+          "id": "pal.visualize.skill-source.validate",
+          "title": "Validate visualization skill source",
+          "description": "Validate visualization skill source",
+          "locales": {
+            "zh": {
+              "title": "校验可视化技能源",
+              "description": "校验可视化技能源"
+            }
+          },
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.source",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.visualize.skill-source.resources",
+          "title": "List visualization skill resources",
+          "description": "List visualization skill resources",
+          "locales": {
+            "zh": {
+              "title": "列出可视化技能资源",
+              "description": "列出可视化技能资源"
+            }
+          },
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.source",
+            "operation": "resources"
+          }
+        },
+        {
+          "id": "pal.visualize.skill-source.resource",
+          "title": "Read a visualization skill resource",
+          "description": "Read a visualization skill resource",
+          "locales": {
+            "zh": {
+              "title": "读取可视化技能资源",
+              "description": "读取可视化技能资源"
+            }
+          },
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.source",
+            "operation": "resource"
+          }
         }
       ],
       "commands": [
@@ -262,6 +643,14 @@
           "sandboxDocuments": true
         }
       ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "reason": "Share this plugin’s persisted source directories with file tools in their conversation scope.",
+          "id": "pal.native-directory-grants.grant"
+        }
+      ]
     }
   },
   "permissions": [
@@ -269,13 +658,53 @@
     "pal.fs.read",
     "pal.browser.control",
     "pal.storage.read",
-    "pal.storage.write"
+    "pal.storage.write",
+    "pal.agent-support.read"
   ],
   "consumes": {
     "history": {
       "contract": "pal.conversations.history",
       "apiVersion": 1,
       "autoBind": true
+    },
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceRead": {
+      "contract": "pal.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "directoryGrants": {
+      "contract": "pal.platform.directory-grants",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true
     }
-  }
+  },
+  "provides": {
+    "pal.visualize.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.visualize.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    },
+    "pal.visualize.skill-source": {
+      "contract": "pal.skills.source",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["pal.agent-support.read"],
+  "contributions": ["services"]
 }

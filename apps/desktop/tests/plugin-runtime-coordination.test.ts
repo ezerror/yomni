@@ -78,7 +78,7 @@ it("finishes a queued activation before a queued removal and rejects nested muta
   await runtime.close();
 });
 
-it("does not publish late contributions after activation timeout, and a retry gets a new lifetime", async () => {
+it("waits for activation without a default deadline, and reactivation gets a new lifetime", async () => {
   vi.useFakeTimers();
   const late = deferred<void>();
   const contexts: PluginContext[] = [];
@@ -99,13 +99,19 @@ it("does not publish late contributions after activation timeout, and a retry ge
     }),
   });
   const first = runtime.reconcile(new Set(["example.slow"]));
-  await vi.advanceTimersByTimeAsync(5001);
+  let settled = false;
+  void first.finally(() => {
+    settled = true;
+  });
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(settled).toBe(false);
+  expect(contexts[0]!.signal.aborted).toBe(false);
+  late.resolve();
   await first;
-  expect(runtime.list()[0]?.state).toBe("error");
+  expect(runtime.available("example.slow")).toBe(true);
+  await runtime.reconcile(new Set());
   expect(contexts[0]!.signal.aborted).toBe(true);
   await runtime.reconcile(new Set(["example.slow"]));
-  late.resolve();
-  await Promise.resolve();
   expect(contexts).toHaveLength(2);
   expect(contexts[1]!.signal.aborted).toBe(false);
   expect(runtime.available("example.slow")).toBe(true);

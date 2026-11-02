@@ -1,3 +1,8 @@
+import {
+  workbenchPage,
+  prepareAccount,
+  nativeServiceCall,
+} from "../../tests/desktop/native-services.mjs";
 import { _electron as electron, expect } from "@playwright/test";
 import {
   cp,
@@ -10,8 +15,6 @@ import {
 } from "node:fs/promises";
 import { resolve, join, relative, isAbsolute, delimiter } from "node:path";
 import { existsSync } from "node:fs";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { tmpdir } from "node:os";
 import { c } from "tar";
 import { verifyBundledProduct } from "./bundled-product.mjs";
@@ -28,10 +31,6 @@ const result = { passed: false, source, evidence, steps: [] };
 const errors = [];
 let app;
 let page;
-const unwrap = (value) => {
-  if (value?.ok === false) throw new Error(JSON.stringify(value.error));
-  return value?.ok === true ? value.value : value;
-};
 function runtimeEnvironment() {
   const env = {
     ...process.env,
@@ -77,47 +76,16 @@ async function launch() {
     )
       errors.push(String(data));
   });
-  page = await app.firstWindow({ timeout: 180000 });
+  page = await workbenchPage(app);
   page.on("pageerror", (error) => errors.push(error.message));
-  result.steps.push(`First window after ${Date.now() - started} ms`);
-  await page.waitForFunction(() => !!window.pal?.userAccounts);
-  await page.evaluate(async () => {
-    const session = await window.pal.userAccounts.session();
-    if (session.setupRequired)
-      await window.pal.userAccounts.setup({
-        username: "verification",
-        displayName: "Verification",
-        password: "VerificationPass123!",
-      });
-    else if (!session.user)
-      await window.pal.userAccounts.login(
-        "verification",
-        "VerificationPass123!",
-      );
+  result.steps.push(`Declared root frontend after ${Date.now() - started} ms`);
+  await prepareAccount(page, {
+    username: "verification",
+    displayName: "Verification",
+    password: "VerificationPass123!",
   });
-  await expect
-    .poll(
-      () =>
-        app
-          .windows()
-          .some(
-            (window) =>
-              window.url().includes("index.html") &&
-              !window.url().endsWith("#account"),
-          ),
-      { timeout: 30000 },
-    )
-    .toBe(true);
-  page = app
-    .windows()
-    .find(
-      (window) =>
-        window.url().includes("index.html") &&
-        !window.url().endsWith("#account"),
-    );
-  page.on("pageerror", (error) => errors.push(error.message));
   await expect(
-    page.getByRole("textbox", { name: "消息", exact: true }),
+    page.getByRole("textbox", { name: /^(Message|消息)$/, exact: true }),
   ).toBeEditable({ timeout: 30000 });
   result.steps.push(`Workspace editable after ${Date.now() - started} ms`);
   const actual = await app.evaluate(({ app }) => ({
@@ -127,13 +95,12 @@ async function launch() {
   }));
   expect(actual.packaged).toBe(true);
   expect(actual.path.startsWith(product)).toBe(true);
-  expect(actual.data).toBe(join(testRoot, "profile"));
+  expect(actual.data).toBe(join(testRoot, "profile", "runtime", "electron"));
 }
 async function list() {
-  return page.evaluate(async () =>
-    window.pal.plugins.list((await window.pal.projects.list()).activeId),
-  );
+  return nativeServiceCall(page, "pluginCatalog", "list", {});
 }
+
 try {
   const verified = await verifyBundledProduct(product);
   await launch();
@@ -142,28 +109,29 @@ try {
     join(evidence, "plugins.json"),
     JSON.stringify(initial, null, 2),
   );
+  const lockedIds = new Set(verified.lock.plugins.map((entry) => entry.id));
+  // Native platform services are also catalogued. Match the actual delivered package
+  // identities without mistaking those platform sources or skills for npm plugins.
   expect(
     initial.plugins
-      .filter((item) => item.manifest.kind !== "skill")
+      .filter((item) => lockedIds.has(item.manifest.id))
       .map((item) => item.manifest.id)
       .sort(),
-  ).toEqual(verified.lock.plugins.map((item) => item.id).sort());
-  expect(
-    initial.plugins
-      .filter((item) => item.manifest.kind === "skill")
-      .map((item) => item.manifest.id)
-      .sort(),
-  ).toEqual(verified.skills.map((skill) => skill.id).sort());
+  ).toEqual([...lockedIds].sort());
+  expect(initial.errors).toEqual([]);
   for (const entry of verified.lock.plugins) {
     const plugin = initial.plugins.find(
       (item) => item.manifest.id === entry.id,
     );
     expect(plugin?.manifest.version).toBe(entry.version);
-    if (plugin?.state !== "active")
-      errors.push(`${entry.id}: ${plugin?.error ?? plugin?.state}`);
+    if (
+      plugin?.state === "error" ||
+      (plugin?.effectiveEnabled && plugin.issues.length)
+    )
+      errors.push(`${entry.id}: ${plugin?.error ?? plugin?.issues.join("; ")}`);
   }
   result.steps.push(
-    "Default locked plugin inventory matches outside checkout; activation failures are recorded separately",
+    "Default locked package identities and versions match outside checkout; enabled providers are healthy and on-demand packages remain lazy",
   );
   const id = "example.delivery-fixture";
   const manifest = {
@@ -213,28 +181,27 @@ try {
       filePaths: [path],
     });
   }, fixture);
-  const localPlan = unwrap(
-    await page.evaluate(() => window.pal.plugins.market.importPackage()),
+  const localPlan = await nativeServiceCall(
+    page,
+    "pluginManagement",
+    "importPackage",
+    {},
   );
-  expect(localPlan.rootId).toBe(id);
-  unwrap(
-    await page.evaluate(
-      (token) => window.pal.plugins.market.confirmInstall(token),
-      localPlan.token,
-    ),
+  expect(localPlan?.rootId).toBe(id);
+  await nativeServiceCall(page, "pluginManagement", "confirmInstall", {
+    token: localPlan.token,
+  });
+  const ticket = await nativeServiceCall(
+    page,
+    "pluginManagement",
+    "prepareEnable",
+    { id, enabled: true },
   );
-  const ticket = unwrap(
-    await page.evaluate(
-      (id) => window.pal.plugins.prepareEnable(id, null, true),
-      id,
-    ),
-  );
-  unwrap(
-    await page.evaluate(
-      ({ id, token }) => window.pal.plugins.setEnabled(id, null, true, token),
-      { id, token: ticket.token },
-    ),
-  );
+  await nativeServiceCall(page, "pluginManagement", "setEnabled", {
+    id,
+    enabled: true,
+    token: ticket.token,
+  });
   expect(
     (await list()).plugins.find((item) => item.manifest.id === id)?.state,
   ).toBe("active");
@@ -244,7 +211,7 @@ try {
   expect(
     (await list()).plugins.find((item) => item.manifest.id === id)?.state,
   ).toBe("active");
-  unwrap(await page.evaluate((id) => window.pal.plugins.remove(id), id));
+  await nativeServiceCall(page, "pluginManagement", "remove", { id });
   expect((await list()).plugins.some((item) => item.manifest.id === id)).toBe(
     false,
   );

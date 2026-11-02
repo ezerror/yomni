@@ -1,3 +1,4 @@
+import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
 import type { PluginContext } from "@anypal/contracts/plugin";
 import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
 
@@ -9,94 +10,100 @@ import { WorkspaceChangeReview } from "./run-changes";
 import { registerReviewPanel } from "./ui";
 import { withCommands as executeWithCommands } from "./adapters/host";
 import { repository } from "./git-backend";
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
+const activateContributions: PluginModule<DomainPluginContext>["activate"] =
+  async (host) => {
+    workspaceServices(host);
+    const changes = new WorkspaceChangeReview(host.storagePath);
+    const commands = new ReviewCommands(changes);
+    const plugin = definePlugin<DomainPluginContext>((pal) => {
+      for (const definition of manifest.declarations.provides.commands) {
+        pal.command.register({
+          ...definition,
+          visibility: definition.visibility as "public" | "private",
+          run: async (input, execution) => {
+            if (definition.id === "pal.git.project.load")
+              return executeWithCommands(execution.command, async () => {
+                const root = await repository(execution.context).catch(
+                  (error) => {
+                    if (/not a git repository/i.test(String(error)))
+                      return undefined;
+                    throw error;
+                  },
+                );
+                if (!root)
+                  return { repository: false, added: 0, removed: 0, files: 0 };
+                const current = await changes.current(
+                  execution.context,
+                  { kind: "uncommitted" },
+                  root,
+                );
+                return {
+                  repository: true,
+                  added: current.added,
+                  removed: current.removed,
+                  files: current.files.length,
+                };
+              });
+            if (definition.id === "pal.git.project.open") {
+              if (!host.panels)
+                throw new Error("Review navigation unavailable");
+              await host.panels.open(
+                "pal.git.panel",
+                undefined,
+                execution.context,
+              );
+              return { opened: true };
+            }
+            if (definition.id === "pal.git.review.preview")
+              return commands.preview(input as ReviewInput, execution);
+            if (definition.id === "pal.git.review.open") {
+              const { runId } = input as ReviewInput;
+              if (!runId || !host.panels)
+                throw new Error("Review navigation unavailable");
+              await host.panels.open(
+                "pal.git.panel",
+                undefined,
+                execution.context,
+              );
+              return { opened: true };
+            }
+            return definition.id === "pal.git.review.patch"
+              ? commands.patch(input as ReviewInput, execution)
+              : commands.load(input as ReviewInput, execution);
+          },
+        });
+      }
+      for (const contribution of manifest.declarations.consumes.slots)
+        pal.slots.contribute(contribution);
+      registerReviewPanel(pal, commands, changes);
+    });
+    return {
+      ...(await plugin.activate(host)),
+      async sessionDeleted(event, signal) {
+        await changes.deleteSession(event.sessionId, signal);
+        host.invalidateUi?.(event.sessionId);
+      },
+      runChanges: {
+        async begin(context) {
+          const service = host.services?.fileChanges;
+          if (!service) return undefined;
+          const capture = changes.beginEvents(context, service, () =>
+            host.invalidateUi?.(context.sessionId),
+          );
+          if (!capture) return undefined;
+          return {
+            finish: (signal, commands) =>
+              withCommands(commands, () => capture.finish(signal)),
+            dispose: () => capture.dispose(),
+          };
+        },
+      },
+    };
+  };
+
 export const activate: PluginModule<DomainPluginContext>["activate"] = async (
   host,
-) => {
-  const changes = new WorkspaceChangeReview(host.storagePath);
-  const commands = new ReviewCommands(changes);
-  const plugin = definePlugin<DomainPluginContext>((pal) => {
-    for (const definition of manifest.declarations.provides.commands) {
-      pal.command.register({
-        ...definition,
-        visibility: definition.visibility as "public" | "private",
-        run: async (input, execution) => {
-          if (definition.id === "pal.git.project.load")
-            return executeWithCommands(execution.command, async () => {
-              const root = await repository(execution.context).catch(
-                (error) => {
-                  if (/not a git repository/i.test(String(error)))
-                    return undefined;
-                  throw error;
-                },
-              );
-              if (!root)
-                return { repository: false, added: 0, removed: 0, files: 0 };
-              const current = await changes.current(
-                execution.context,
-                { kind: "uncommitted" },
-                root,
-              );
-              return {
-                repository: true,
-                added: current.added,
-                removed: current.removed,
-                files: current.files.length,
-              };
-            });
-          if (definition.id === "pal.git.project.open") {
-            if (!host.panels) throw new Error("Review navigation unavailable");
-            await host.panels.open(
-              "pal.git.panel",
-              undefined,
-              execution.context,
-            );
-            return { opened: true };
-          }
-          if (definition.id === "pal.git.review.preview")
-            return commands.preview(input as ReviewInput, execution);
-          if (definition.id === "pal.git.review.open") {
-            const { runId } = input as ReviewInput;
-            if (!runId || !host.panels)
-              throw new Error("Review navigation unavailable");
-            await host.panels.open(
-              "pal.git.panel",
-              undefined,
-              execution.context,
-            );
-            return { opened: true };
-          }
-          return definition.id === "pal.git.review.patch"
-            ? commands.patch(input as ReviewInput, execution)
-            : commands.load(input as ReviewInput, execution);
-        },
-      });
-    }
-    for (const contribution of manifest.declarations.consumes.slots)
-      pal.slots.contribute(contribution);
-    registerReviewPanel(pal, commands, changes);
-  });
-  return {
-    ...(await plugin.activate(host)),
-    async sessionDeleted(event, signal) {
-      await changes.deleteSession(event.sessionId, signal);
-      host.invalidateUi?.(event.sessionId);
-    },
-    runChanges: {
-      async begin(context) {
-        const service = host.services?.fileChanges;
-        if (!service) return undefined;
-        const capture = changes.beginEvents(context, service, () =>
-          host.invalidateUi?.(context.sessionId),
-        );
-        if (!capture) return undefined;
-        return {
-          finish: (signal, commands) =>
-            withCommands(commands, () => capture.finish(signal)),
-          dispose: () => capture.dispose(),
-        };
-      },
-    },
-  };
-};
+) => agentSupportContributions(host, (await activateContributions(host)) ?? {});

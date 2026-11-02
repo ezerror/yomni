@@ -13,8 +13,17 @@ export class TerminalService {
     Surface,
     { id: string; port: PluginTerminalPort; dispose: () => void }
   >();
-  hasSessionBinding(sessionId: string): boolean {
-    return [...this.bindings.keys()].some((surface) => surface.request.sessionId === sessionId);
+  nativeBindings(): readonly import("@anypal/contracts/ui-frames").NativeUiBinding[] {
+    return [...this.bindings.keys()].map((surface) => ({
+      owner: surface.owner,
+      capability: "terminal",
+      ...(surface.request.sessionId
+        ? { sessionId: surface.request.sessionId }
+        : {}),
+      ...(surface.projectId && surface.projectId !== "independent"
+        ? { projectId: surface.projectId }
+        : {}),
+    }));
   }
   constructor(
     private surfaces: SurfaceService,

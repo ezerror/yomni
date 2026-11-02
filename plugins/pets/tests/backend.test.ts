@@ -31,6 +31,7 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   const module = await activate({
     storagePath: path.join(root, "store"),
     signal: controller.signal,
+    lifetime: { defer: (close: () => Promise<void>) => t.after(close) },
     grantedPermissions: new Set([
       "pal.desktop.windows",
       "pal.storage.read",
@@ -57,7 +58,11 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   const commands = module!.commands!;
   const command = commands.find((c) => c.id === "pal.pets.show")!;
   assert.equal(command.accountMenu?.locales?.["zh-CN"]?.title, "显示宠物");
-  assert.equal(command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]?.title, "显示宠物");
+  assert.equal(
+    command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]
+      ?.title,
+    "显示宠物",
+  );
   assert.ok(module!.settings && "commands" in module!.settings);
   assert.equal("act" in module!.settings!, false);
   const act = (id: string, value?: string) =>
@@ -83,16 +88,27 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   assert.equal(Buffer.from(preview.chunk, "base64").length, image.length);
   assert.ok(JSON.stringify(preview).length < 100000);
   assert.equal((await act("select", id)).selectedId, id);
-  assert.equal(command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]?.title, "隐藏宠物");
+  assert.equal(
+    command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]
+      ?.title,
+    "隐藏宠物",
+  );
   assert.equal(received.version, 2);
   assert.match(received.spritesheetDataUrl, /^data:image\/png;base64,/);
   await act("hide");
-  assert.equal(command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]?.title, "显示宠物");
+  assert.equal(
+    command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]
+      ?.title,
+    "显示宠物",
+  );
   assert.equal(closed, 1);
   assert.equal((await act("snapshot")).enabled, false);
   assert.equal((await act("snapshot")).selectedId, id);
   // A saved enabled flag can outlive its window after a failed restore.
-  await writeFile(path.join(root, "store", "selection.json"), JSON.stringify({ selectedId: id, enabled: true }));
+  await writeFile(
+    path.join(root, "store", "selection.json"),
+    JSON.stringify({ selectedId: id, enabled: true }),
+  );
   await command.run!({}, {
     context: { signal: controller.signal },
     request: { id: "account-menu", locale: "zh-CN" },
@@ -115,7 +131,10 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   );
   await act("remove", id);
   assert.equal((await act("snapshot")).pets.length, 1);
-  await assert.rejects(act("remove", imported.pets.find((pet: any) => pet.builtin)!.id), /内置/);
+  await assert.rejects(
+    act("remove", imported.pets.find((pet: any) => pet.builtin)!.id),
+    /内置/,
+  );
   // Drain deferred restoration before removing this isolated store.
   await new Promise((resolve) => setTimeout(resolve, 5));
 });

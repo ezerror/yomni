@@ -1,81 +1,148 @@
+import { createHash } from "node:crypto";
+import { modelInferenceAdapter } from "@anypal/plugin-sdk/model-inference";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ModelProfileRepository } from "../src/main/infrastructure/model-profile-repository";
-import { ModelProfileService } from "../src/main/services/model-profile-service";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { isAbsolute, join, relative } from "node:path";
+import { modelOwnerFixture } from "./fixtures/model-owner";
 
-afterEach(() => {
+const cleanup: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of cleanup.splice(0)) await close();
   vi.unstubAllGlobals();
 });
-
-describe("ModelProfileService model discovery", () => {
-  it("discovers models from an unsaved form without persisting its secret", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          data: [{ id: "chat-new" }, { id: "text-embedding-3-small" }],
-        }),
-        { status: 200 },
-      ),
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    const repository = {
-      list: vi.fn(),
-      save: vi.fn(),
-      resolve: vi.fn(),
-    };
-    const service = new ModelProfileService(
-      repository as unknown as ModelProfileRepository,
-    );
-
-    const result = await service.discover({
-      protocol: "openai-chat",
-      baseUrl: "https://example.test/v1",
-      apiKey: "temporary-secret",
-      seedModels: ["chat-seed"],
-    });
-
-    expect(result).toEqual(["chat-seed", "chat-new"]);
-    expect(repository.save).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://example.test/v1/models",
-      expect.objectContaining({
-        headers: { Authorization: "Bearer temporary-secret" },
-      }),
-    );
+async function fixture() {
+  const root = await mkdtemp(join(tmpdir(), "pal-product-models-"));
+  const value = await modelOwnerFixture(root);
+  cleanup.push(async () => {
+    await value.close();
+    const checked = relative(tmpdir(), root);
+    if (!checked || checked.startsWith("..") || isAbsolute(checked))
+      throw new Error("Unsafe test cleanup");
+    await rm(root, { recursive: true, force: true });
   });
+  return { ...value, root };
+}
 
-  it("reuses a stored secret only inside the main process", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ data: [] })));
-    vi.stubGlobal("fetch", fetchMock);
-    const repository = {
-      list: vi.fn(),
-      save: vi.fn(),
-      resolve: vi.fn().mockResolvedValue({
-        apiKey: "stored-secret",
-        baseUrl: "https://api.anthropic.com",
-      }),
-    };
-    const service = new ModelProfileService(
-      repository as unknown as ModelProfileRepository,
+describe("desktop model service consumer", () => {
+  it("discovers an unsaved form through the declared provider without persisting its secret", async () => {
+    const f = await fixture();
+    const fetcher = vi.fn(
+      async (_url: unknown, _init?: RequestInit) =>
+        new Response(
+          JSON.stringify({
+            data: [{ id: "chat-new" }, { id: "text-embedding-3-small" }],
+          }),
+        ),
     );
-
-    await service.discover({
-      profileId: "123e4567-e89b-12d3-a456-426614174000",
+    vi.stubGlobal("fetch", fetcher);
+    expect(
+      await f.client.discover({
+        protocol: "openai-chat",
+        baseUrl: "https://example.test/v1",
+        apiKey: "temporary-secret",
+        seedModels: ["chat-seed"],
+      }),
+    ).toEqual(["chat-seed", "chat-new"]);
+    expect(
+      new Headers(fetcher.mock.calls[0]?.[1]?.headers).get("authorization"),
+    ).toBe("Bearer temporary-secret");
+    await expect(readFile(join(f.root, "profiles.json"))).rejects.toThrow();
+  });
+  it("keeps stored credentials with the provider while discovery can configure a disabled profile", async () => {
+    const f = await fixture();
+    const saved = await f.client.save({
+      name: "Fixture",
       protocol: "anthropic-messages",
       baseUrl: "https://api.anthropic.com",
-      apiKey: "",
+      apiKey: "stored-secret",
+      defaultModel: "fixture",
+      models: ["fixture"],
+    });
+    await f.client.setEnabled(saved.id, false);
+    const fetcher = vi.fn(
+      async (_url: unknown, _init?: RequestInit) =>
+        new Response(JSON.stringify({ data: [] })),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    await f.client.discover({
+      profileId: saved.id,
+      protocol: saved.protocol,
+      baseUrl: saved.baseUrl,
       seedModels: [],
     });
-
-    expect(fetchMock).toHaveBeenCalledWith(
-      "https://api.anthropic.com/v1/models",
-      expect.objectContaining({
-        headers: {
-          "x-api-key": "stored-secret",
-          "anthropic-version": "2023-06-01",
-        },
-      }),
+    const headers = new Headers(fetcher.mock.calls[0]?.[1]?.headers);
+    expect(headers.get("x-api-key")).toBe("stored-secret");
+    expect(headers.get("anthropic-version")).toBe("2023-06-01");
+    expect(await f.client.resolve(saved.id)).not.toHaveProperty("apiKey");
+    expect(await readFile(join(f.root, "profiles.json"), "utf8")).not.toContain(
+      "stored-secret",
     );
+  });
+  it("selects the exact inference provider through its ordinary declared alias and maps the stream", async () => {
+    const f = await fixture();
+    const profile = await f.client.save({
+      name: "Fixture",
+      protocol: "openai-chat",
+      baseUrl: "https://fixture.invalid/v1",
+      apiKey: "secret",
+      headers: { "x-affinity": "{{sessionId}}" },
+      models: ["fixture"],
+      defaultModel: "fixture",
+    });
+    const fetcher = vi.fn(
+      async (_url: unknown, _init?: RequestInit) =>
+        new Response(
+          'data: {"choices":[{"delta":{"content":"answer"},"finish_reason":null}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
+          { headers: { "content-type": "text/event-stream" } },
+        ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const selected = await f.client.resolveSelection({
+      profileId: profile.id,
+      model: "fixture",
+      reasoningEffort: "none",
+    });
+    const handle = await f.ports.selectService!("modelInference", {
+      provider: selected.provider.owner,
+      service: selected.provider.service.id,
+    });
+    const adapter = modelInferenceAdapter(handle, selected.selection, {
+      requestId: createHash("sha256").update("synthetic-session").digest("hex"),
+    });
+    const output = [];
+    for await (const event of adapter.stream({
+      messages: [{ id: "u", role: "user", content: "Hello", createdAt: "" }],
+      tools: [],
+      signal: new AbortController().signal,
+    } as never))
+      output.push(event);
+    expect(output).toEqual(
+      expect.arrayContaining([
+        { type: "text-delta", text: "answer" },
+        expect.objectContaining({ type: "completed" }),
+      ]),
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(
+      new Headers(fetcher.mock.calls[0]?.[1]?.headers).get("x-affinity"),
+    ).toMatch(/^[a-f0-9]{64}$/);
+  });
+  it("publishes CLI metadata from its real owner and withdraws removed connections", async () => {
+    const f = await fixture();
+    const cli = await f.enableCli();
+    const saved = await cli.save({
+      name: "CLI",
+      adapterId: "codex",
+      executable: "codex",
+      authentication: "cli",
+      enabled: true,
+      models: ["fixture"],
+    });
+    expect((await f.client.list()).map((profile) => profile.id)).toEqual([
+      saved.id,
+    ]);
+    await cli.remove(saved.id);
+    expect(await f.client.list()).toEqual([]);
   });
 });

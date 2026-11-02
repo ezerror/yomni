@@ -1,10 +1,8 @@
+import { withNativeWindow } from "../platform/native-window-context";
+import { hostIpcResult } from "./host-ipc-result";
 import type { SandboxDocuments } from "../plugin-surfaces/sandbox-documents";
 import type { HostPanelReply } from "../../shared/host-panel-transport";
-import { registerProviderIpc } from "../plugins/providers/register-provider-ipc";
-import { PLUGIN_UI_MAX_EXPLICIT_CHARS } from "@anypal/contracts";
 import { isPublicCommand, publicCommandOperation } from "@anypal/contracts";
-import { assertUiRequestTransport } from "../plugin-surfaces/policy";
-import { registerNavigationIpc } from "../plugins/navigation/register-navigation-ipc";
 import {
   HostPanelTerminal,
   HostPanelTerminals,
@@ -21,23 +19,10 @@ import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain, dialog } from "electron";
 import { writeFile } from "node:fs/promises";
 import { z } from "zod";
-import { startRunSchema } from "./schemas";
-import type {
-  PluginSlotRequest,
-  PluginSlotSnapshot,
-  SessionId,
-} from "@anypal/contracts";
+import type { PluginSlotRequest, PluginSlotSnapshot } from "@anypal/contracts";
 import type { PluginService } from "../plugins/plugin-service";
-import { WORKSPACE_SHELL_OWNER } from "../plugins/embedded/workspace-modes";
 import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
-import type { ProjectAccess as ProjectService } from "../projects/project-client";
-import type { ConversationService } from "../services/conversation-service";
-import {
-  conversationScope,
-  conversationWorkspace,
-} from "../services/conversation-workspace";
-import type { ApprovalService } from "../tools/approval-service";
-import type { ToolExecutor } from "@anypal/agent-host";
+import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
 import type { WebPreviewService } from "../web-preview/web-preview-service";
 import {
   commandSchema as webCommandSchema,
@@ -59,21 +44,19 @@ const requestSchema = z
       .object({
         name: z.string().max(64),
         input: z.unknown(),
-        result: z.string().max(100_000).optional(),
+        result: z.string().optional(),
       })
       .strict()
       .optional(),
     action: z
       .object({
         id: z.string().max(120),
-        value: z.string().max(PLUGIN_UI_MAX_EXPLICIT_CHARS).optional(),
+        value: z.string().optional(),
       })
       .strict()
       .optional(),
   })
   .strict();
-
-class UiScopeUnavailableError extends Error {}
 
 class HostPanelCancelledError extends Error {
   constructor() {
@@ -84,388 +67,15 @@ class HostPanelCancelledError extends Error {
 
 export function registerPluginUiIpc(
   plugins: PluginService,
-  projects: ProjectService,
-  conversations: ConversationService,
-  approvals: ApprovalService,
-  executor: ToolExecutor,
-  composerStartGuard?: import("../plugin-surfaces/composer-start-journal").ComposerDraftStartGuard,
+  executor: Pick<AgentToolsClient, "view">,
   webPages?: () => WebPreviewService,
   documents?: SandboxDocuments,
+  workspaceContexts?: Pick<
+    import("@anypal/plugin-sdk/workspace-bindings").ConversationWorkspaceClient,
+    "context"
+  >,
+  requestSignal?: (contents: Electron.WebContents) => AbortSignal,
 ): (input: unknown) => Promise<import("@anypal/contracts").PluginUiView> {
-  const composerCalls = new Map<string, AbortController>();
-  const roleStarts = new Map<number, AbortController>();
-  const roleRequest = (input: unknown) => {
-    const request = requestSchema.parse(input);
-    if (
-      !request.projectId ||
-      request.sessionId ||
-      request.action ||
-      request.tool ||
-      request.toolCallId ||
-      request.approvalId ||
-      request.resource
-    )
-      throw new Error("Role tasks require a fresh project workbench request");
-    const scopeId = conversationScope(projects, request.projectId);
-    const descriptor = plugins
-      .uiList(scopeId)
-      .find((item) => item.id === request.id);
-    if (
-      descriptor?.slot !== "pal.ui.workbench" ||
-      !descriptor.hostRenderer ||
-      descriptor.conversationView?.placement !== "workbench" ||
-      !descriptor.conversationView.roleTasks
-    )
-      throw new Error("Role task workbench unavailable");
-    return {
-      request: {
-        id: request.id,
-        projectId: scopeId,
-        sessionId: "",
-        locale: request.locale,
-      },
-      context: {
-        projectId: scopeId,
-        sessionId: "",
-        runId: "user-interface",
-      },
-    };
-  };
-  ipcMain.handle("plugins:role-task-catalog", (event, input: unknown) => {
-    if (
-      !BrowserWindow.fromWebContents(event.sender) ||
-      event.senderFrame !== event.sender.mainFrame
-    )
-      throw new Error("Host renderer required");
-    const { request, context } = roleRequest(input);
-    return plugins.roleTaskCatalog(request, {
-      ...context,
-      signal: AbortSignal.timeout(5000),
-    });
-  });
-  ipcMain.handle("plugins:role-task-start", async (event, raw: unknown) => {
-    if (
-      !BrowserWindow.fromWebContents(event.sender) ||
-      event.senderFrame !== event.sender.mainFrame
-    )
-      throw new Error("Host renderer required");
-    const value = z
-      .object({
-        request: requestSchema,
-        input: z.unknown(),
-        draftBinding: z.unknown().optional(),
-      })
-      .strict()
-      .parse(raw);
-    const { request, context } = roleRequest(value.request);
-    if (roleStarts.has(event.sender.id))
-      throw new Error("Role task startup already pending");
-    const controller = new AbortController();
-    roleStarts.set(event.sender.id, controller);
-    const destroyed = () => controller.abort(new Error("Host renderer closed"));
-    event.sender.once("destroyed", destroyed);
-    try {
-      const execute = () =>
-        plugins.startRoleTask(
-          request,
-          value.input as Parameters<PluginService["startRoleTask"]>[1],
-          {
-            ...context,
-            signal: AbortSignal.any([
-              controller.signal,
-              AbortSignal.timeout(30000),
-            ]),
-          },
-        );
-      if (value.draftBinding !== undefined) {
-        if (!composerStartGuard)
-          throw new Error("Composer startup guard unavailable");
-        if (
-          (value.input as { contextMode?: unknown })?.contextMode !== "compiled"
-        )
-          throw new Error("Composer drafts require compiled native context");
-        return await composerStartGuard(
-          event,
-          value.draftBinding,
-          request.projectId,
-          request.id,
-          execute,
-        );
-      }
-      return await execute();
-    } finally {
-      event.sender.removeListener("destroyed", destroyed);
-      if (roleStarts.get(event.sender.id) === controller)
-        roleStarts.delete(event.sender.id);
-    }
-  });
-  const composerCallKey = (sender: number, requestId: string) =>
-    `${sender}:${requestId}`;
-  ipcMain.handle("composer:cancel", (event, input: unknown) => {
-    if (
-      !BrowserWindow.fromWebContents(event.sender) ||
-      event.senderFrame !== event.sender.mainFrame
-    )
-      throw new Error("Host renderer required");
-    composerCalls
-      .get(composerCallKey(event.sender.id, z.string().uuid().parse(input)))
-      ?.abort(new Error("Composer operation cancelled"));
-  });
-  ipcMain.handle("composer:list", (event, input: unknown) => {
-    if (
-      !BrowserWindow.fromWebContents(event.sender) ||
-      event.senderFrame !== event.sender.mainFrame
-    )
-      throw new Error("Host renderer required");
-    return plugins.composerList(
-      conversationScope(projects, z.string().min(1).max(200).parse(input)),
-    );
-  });
-  ipcMain.handle("composer:call", async (event, input: unknown) => {
-    if (
-      !BrowserWindow.fromWebContents(event.sender) ||
-      event.senderFrame !== event.sender.mainFrame
-    )
-      throw new Error("Host renderer required");
-    const value = z
-      .object({
-        projectId: z.string().min(1).max(200),
-        sessionId: z.string().uuid().optional(),
-        requestId: z.string().uuid().optional(),
-        id: z.string().min(1).max(200),
-        operation: z.enum(["search", "execute", "resolve", "submit"]),
-        request: z
-          .object({
-            locale: z.string().max(30),
-            query: z.string().max(1000000),
-            selection: startRunSchema.shape.selection.optional(),
-            attachmentIds: z.array(z.string().uuid()).max(8).optional(),
-            contextMode: z.literal("compiled").optional(),
-            contextInput: z.string().max(100000).optional(),
-            cursor: z.string().max(200).optional(),
-            resourceId: z.string().max(200).optional(),
-            attachmentId: z.string().uuid().optional(),
-            audio: z
-              .object({
-                mimeType: z.literal("audio/wav"),
-                base64: z
-                  .string()
-                  .min(60)
-                  .max(5_120_060)
-                  .regex(/^[A-Za-z0-9+/]+={0,2}$/),
-              })
-              .strict()
-              .optional(),
-            audioSession: z
-              .object({
-                id: z.string().uuid(),
-                operation: z.enum(["chunk", "close"]),
-                sequence: z.number().int().min(0).max(1000).optional(),
-              })
-              .strict()
-              .optional(),
-            audioTask: z.enum(["transcribe", "polish"]).optional(),
-          })
-          .strict(),
-      })
-      .strict()
-      .parse(input);
-    const controller = new AbortController();
-    const key = value.requestId
-      ? composerCallKey(event.sender.id, value.requestId)
-      : undefined;
-    if (key && composerCalls.has(key))
-      throw new Error("Duplicate composer request");
-    if (key) composerCalls.set(key, controller);
-    const destroyed = () => controller.abort(new Error("Host renderer closed"));
-    event.sender.once("destroyed", destroyed);
-    try {
-      const scopeId = conversationScope(projects, value.projectId);
-      if (value.sessionId) {
-        const conversation = await conversations.get(
-          value.sessionId as SessionId,
-        );
-        if (
-          !conversation ||
-          conversation.deletedAt ||
-          conversation.projectId !== scopeId
-        )
-          throw new Error("Conversation unavailable in this project");
-        if (conversation.scheduledSource?.workspace?.released)
-          throw new Error(
-            "Task workspace was released; this conversation cannot use its composer",
-          );
-      }
-      const workspacePath = (
-        await conversationWorkspace(
-          projects,
-          conversations,
-          scopeId,
-          value.sessionId,
-        )
-      ).path;
-      const result = await plugins.composerCall(
-        value.id,
-        value.operation,
-        value.request as import("@anypal/contracts").ComposerRequest,
-        {
-          projectId: scopeId,
-          ...(workspacePath ? { workspacePath } : {}),
-          sessionId: value.sessionId ?? "",
-          runId: "composer",
-          signal: AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(
-              value.request.audio || value.operation === "submit"
-                ? 120000
-                : 10000,
-            ),
-          ]),
-        },
-      );
-      if (value.operation === "execute" && Array.isArray(result)) {
-        const messages = result.filter(
-          (edit): edit is { type: "appendMessage"; text: string } =>
-            edit.type === "appendMessage",
-        );
-        if (messages.length > 1)
-          throw new Error("A command may append one message at a time");
-        if (messages.length) {
-          if (!value.sessionId)
-            throw new Error("Open a conversation before running this command");
-          await conversations.appendUiMessage(
-            value.sessionId as SessionId,
-            scopeId,
-            {
-              id: randomUUID(),
-              role: "assistant",
-              content: messages[0]!.text,
-              createdAt: new Date().toISOString(),
-            },
-          );
-        }
-      }
-      if (value.operation === "submit" && result && "sessionId" in result) {
-        const conversation = await conversations.get(
-          result.sessionId as SessionId,
-        );
-        const owner = plugins
-          .composerList(scopeId)
-          .find((item) => item.id === value.id)?.owner;
-        if (
-          !conversation ||
-          conversation.projectId !== scopeId ||
-          conversation.scheduledSource?.owner !== owner ||
-          conversation.run?.runId !== result.runId
-        )
-          throw new Error("Submission receipt ownership mismatch");
-      }
-      return result;
-    } finally {
-      if (key) composerCalls.delete(key);
-      event.sender.removeListener("destroyed", destroyed);
-    }
-  });
-  const uiScope = async (input: unknown) => {
-    const value =
-      typeof input === "string"
-        ? { projectId: input }
-        : z
-            .object({
-              projectId: z.string(),
-              sessionId: z.string().uuid().optional(),
-            })
-            .strict()
-            .parse(input);
-    const projectId = conversationScope(projects, value.projectId);
-    if (value.sessionId) {
-      const conversation = await conversations.get(
-        value.sessionId as SessionId,
-      );
-      if (
-        !conversation ||
-        conversation.deletedAt ||
-        conversation.projectId !== projectId
-      )
-        throw new UiScopeUnavailableError(
-          "Conversation unavailable in this project",
-        );
-    }
-    return { projectId, sessionId: value.sessionId };
-  };
-  ipcMain.handle("plugins:ui-list", async (_event, input: unknown) => {
-    try {
-      const value = await uiScope(input);
-      return plugins.uiList(value.projectId, value.sessionId);
-    } catch (error) {
-      // A project/conversation switch can invalidate an in-flight catalog read.
-      // Return no descriptors rather than rejecting an expected stale read.
-      if (error instanceof UiScopeUnavailableError) return [];
-      throw error;
-    }
-  });
-  ipcMain.handle("plugins:command-list", async (event, input: unknown) => {
-    if (
-      !BrowserWindow.fromWebContents(event.sender) ||
-      event.senderFrame !== event.sender.mainFrame
-    )
-      throw new Error("Host renderer required");
-    const value = await uiScope(input);
-    return plugins.commandList(value.projectId, value.sessionId);
-  });
-  ipcMain.handle("plugins:command-execute", async (event, input: unknown) => {
-    if (
-      !BrowserWindow.fromWebContents(event.sender) ||
-      event.senderFrame !== event.sender.mainFrame
-    )
-      throw new Error("Host renderer required");
-    const value = z
-      .object({
-        id: z.string().min(1).max(100),
-        projectId: z.string(),
-        sessionId: z.string(),
-      })
-      .strict()
-      .parse(input);
-    const scopeId = conversationScope(projects, value.projectId);
-    if (value.sessionId) {
-      const conversation = await conversations.get(
-        value.sessionId as SessionId,
-      );
-      if (
-        !conversation ||
-        conversation.deletedAt ||
-        conversation.projectId !== scopeId
-      )
-        throw new Error("Conversation unavailable in this project");
-    }
-    await plugins.commandExecute(value.id, scopeId, value.sessionId);
-  });
-  registerNavigationIpc(plugins, uiScope, (event) => hostOnly(event));
-  registerProviderIpc(plugins, uiScope, (event) => hostOnly(event));
-  ipcMain.handle("plugins:workbenches", async (_event, input: unknown) => {
-    const value = await uiScope(input);
-    const scope = value.projectId;
-    const scopes =
-      scope === "independent"
-        ? [scope, ...projects.snapshot().items.map((item) => item.id)]
-        : [scope];
-    const result = new Map<
-      string,
-      import("@anypal/contracts").PluginUiDescriptor & {
-        scopeProjectId: string;
-      }
-    >();
-    for (const scopeProjectId of scopes)
-      for (const item of plugins.uiList(
-        scopeProjectId,
-        scopeProjectId === scope ? value.sessionId : undefined,
-      )) {
-        if (item.slot === "pal.ui.workbench" && !result.has(item.id))
-          result.set(item.id, { ...item, scopeProjectId });
-      }
-    return [...result.values()];
-  });
   ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
@@ -475,11 +85,11 @@ export function registerPluginUiIpc(
     const { id, projectId } = z
       .object({
         id: z.string().min(1).max(200),
-        projectId: z.string().min(1).max(200),
+        projectId: z.string().min(1).max(200).optional(),
       })
       .strict()
       .parse(input);
-    const scopeId = conversationScope(projects, projectId);
+    const scopeId = projectId ?? "";
     const descriptor = plugins.uiList(scopeId).find((item) => item.id === id);
     if (
       !descriptor ||
@@ -505,148 +115,44 @@ export function registerPluginUiIpc(
     signal?: AbortSignal,
     timeoutMs = 5000,
   ) => {
-    assertUiRequestTransport(input);
     const request = requestSchema.parse(input);
-    if (request.projectId !== undefined) {
-      const scopeId = conversationScope(projects, request.projectId);
-      const contribution = plugins
-        .uiList(scopeId)
-        .find((item) => item.id === request.id);
-      const configuration = contribution?.slot === "pal.composer.environment";
-      const projectPanel =
-        contribution?.slot === "pal.ui.panel" &&
-        contribution.scope === "project";
-      const projectExtension =
-        contribution &&
-        ((contribution.slot === "pal.conversation.before-composer" &&
-          contribution.scope === "project") ||
-          [
-            "pal.sidebar.footer.action",
-            "pal.settings.general.item",
-            "pal.settings.theme.item",
-            "pal.conversation.welcome.hero",
-            "pal.conversation.welcome.context",
-            "pal.conversation.welcome.body",
-            "pal.conversation.composer.dock",
-            "pal.window.overlay",
-          ].includes(contribution.slot));
-      const projectComposer =
-        contribution?.slot === "pal.conversation.composer" &&
-        !!contribution.audioInput;
-      const conversationView =
-        contribution?.slot === "pal.ui.workbench" &&
-        !!contribution.conversationView &&
-        !!contribution.hostRenderer;
-      if (
-        (!configuration &&
-          !projectPanel &&
-          !projectExtension &&
-          !projectComposer &&
-          contribution?.slot !== "pal.ui.workbench") ||
-        (request.sessionId &&
-          !conversationView &&
-          !projectPanel &&
-          !projectExtension) ||
-        request.tool ||
-        request.toolCallId ||
-        request.approvalId
-      )
-        throw new Error("Invalid project workbench request");
-      if (request.sessionId) {
-        const conversation = await conversations.get(
-          request.sessionId as SessionId,
-        );
-        if (
-          !conversation ||
-          conversation.deletedAt ||
-          conversation.projectId !== scopeId
-        )
-          throw new Error("Conversation unavailable in this project");
-      }
-      const workspacePath = projectPanel
-        ? await plugins.configurationDirectory(scopeId, request.sessionId)
-        : (
-            await conversationWorkspace(
-              projects,
-              conversations,
-              scopeId,
-              request.sessionId || undefined,
-            )
-          ).path;
-      return {
-        request: request as import("@anypal/contracts").PluginUiRequest,
-        context: {
-          sessionId: request.sessionId,
-          projectId: scopeId,
-          ...(workspacePath ? { workspacePath } : {}),
-          runId: "user-interface",
-          signal: AbortSignal.any([
-            AbortSignal.timeout(timeoutMs),
-            ...(signal ? [signal] : []),
-          ]),
-        },
-      };
-    }
-    const conversation = await conversations.get(
-      request.sessionId as SessionId,
-    );
-    if (!conversation || conversation.deletedAt)
-      throw new Error("Conversation unavailable");
-    const scopeId = conversationScope(projects, conversation.projectId);
-    const contribution = plugins
-      .uiList(scopeId)
+    if (request.toolCallId || request.approvalId || request.tool)
+      throw new Error("Tool presentation requires unified slots");
+    const scopeInput = {
+      ...(request.projectId ? { projectId: request.projectId } : {}),
+      ...(request.sessionId ? { sessionId: request.sessionId } : {}),
+    };
+    const scope =
+      workspaceContexts && (request.projectId || request.sessionId)
+        ? await workspaceContexts.context(
+            scopeInput,
+            signal ? { signal } : undefined,
+          )
+        : scopeInput;
+    const descriptor = plugins
+      .uiList(scope.projectId ?? "", request.sessionId)
       .find((item) => item.id === request.id);
     if (
-      contribution?.slot === "pal.ui.workbench" &&
-      contribution.conversationView
-    ) {
-      if (
-        !contribution.hostRenderer ||
-        request.tool ||
-        request.toolCallId ||
-        request.approvalId
-      )
-        throw new Error("Invalid conversation view request");
-    } else if (contribution?.slot === "pal.ui.workbench") {
-      const source = conversation.scheduledSource;
-      if (
-        !conversation.delegateExecution ||
-        conversation.delegationSource ||
-        source?.owner !== contribution.owner ||
-        source.workbenchId !== contribution.id ||
-        source.projectId !== scopeId ||
-        request.tool ||
-        request.toolCallId ||
-        request.approvalId
-      )
-        throw new Error("Invalid task conversation workbench request");
-      request.resource = source.taskId;
-    }
-    if (
-      request.toolCallId ||
-      request.approvalId ||
-      contribution?.slot === "pal.tool.result" ||
-      contribution?.slot === "pal.tool.approval"
+      !descriptor ||
+      descriptor.slot === "pal.tool.result" ||
+      descriptor.slot === "pal.tool.approval"
     )
-      throw new Error("Tool presentation requires unified slots");
+      throw new Error(
+        "Plugin view unavailable. Enable its provider and open it again.",
+      );
+    const { projectId: _requestedProject, ...data } = request;
     return {
-      request: request as import("@anypal/contracts").PluginUiRequest,
+      request: {
+        ...data,
+        ...(scope.projectId ? { projectId: scope.projectId } : {}),
+      } as import("@anypal/contracts").PluginUiRequest,
       context: {
-        sessionId: conversation.id,
-        projectId: scopeId,
-        ...(!conversation.scheduledSource?.workspace?.released
-          ? {
-              workspacePath: (
-                await conversationWorkspace(
-                  projects,
-                  conversations,
-                  scopeId,
-                  conversation.id,
-                )
-              ).path,
-            }
+        ...(scope.projectId ? { projectId: scope.projectId } : {}),
+        sessionId: request.sessionId,
+        ...("path" in scope && scope.path
+          ? { workspacePath: scope.path as string }
           : {}),
-        runId: "user-interface",
+        runId: "",
         signal: AbortSignal.any([
           AbortSignal.timeout(timeoutMs),
           ...(signal ? [signal] : []),
@@ -700,46 +206,47 @@ export function registerPluginUiIpc(
     )
       throw new Error("Host renderer required");
   };
-  const toolSlots = new ToolSlotService(
-    plugins,
-    projects,
-    conversations,
-    approvals,
-    executor,
-  );
-  const workspaceSlots = new Map<
-    number,
+  const toolSlots = new ToolSlotService(plugins, executor);
+  const windowSlots = new Map<
+    string,
     { scope: string; controller: AbortController }
   >();
-  const workspaceSlotWindows = new WeakSet<Electron.WebContents>();
-  ipcMain.handle("plugins:workspace-slot-call", async (event, raw: unknown) => {
+  const slotWindows = new WeakSet<Electron.WebContents>();
+  const slotCall = async (event: Electron.IpcMainInvokeEvent, raw: unknown) => {
     hostOnly(event);
     const value = z
       .object({
-        projectId: z.string().min(1).max(80),
-        sessionId: z.string().uuid().optional(),
+        slot: z.string().min(1),
+        projectId: z.string().min(1).optional(),
+        sessionId: z.string().min(1).optional(),
         locale: z.string().max(30),
         request: slotRequestSchema,
       })
       .strict()
       .parse(raw);
-    const scope = "application";
-    let binding = workspaceSlots.get(event.sender.id);
+    const owner = plugins.slotOwner(value.slot);
+    if (!owner) throw new Error("Plugin UI slot unavailable");
+    const key = `window:${event.sender.id}:${value.slot}`;
+    const scope = JSON.stringify([value.projectId, value.sessionId]);
+    let binding = windowSlots.get(key);
     if (value.request.operation === "mount" && binding?.scope !== scope) {
       binding?.controller.abort();
       binding = { scope, controller: new AbortController() };
-      workspaceSlots.set(event.sender.id, binding);
+      windowSlots.set(key, binding);
     }
     if (!binding || binding.scope !== scope) {
       if (value.request.operation === "dispose") return null;
-      throw new Error("Workspace mode scope changed");
+      throw new Error("Plugin UI slot scope changed");
     }
-    if (!workspaceSlotWindows.has(event.sender)) {
-      workspaceSlotWindows.add(event.sender);
-      const senderId = event.sender.id;
+    if (!slotWindows.has(event.sender)) {
+      slotWindows.add(event.sender);
+      const prefix = `window:${event.sender.id}:`;
       const close = () => {
-        workspaceSlots.get(senderId)?.controller.abort();
-        workspaceSlots.delete(senderId);
+        for (const [name, entry] of windowSlots)
+          if (name.startsWith(prefix)) {
+            entry.controller.abort();
+            windowSlots.delete(name);
+          }
       };
       event.sender.once("destroyed", close);
       event.sender.on(
@@ -749,38 +256,50 @@ export function registerPluginUiIpc(
         },
       );
     }
-    const context = { locale: value.locale };
-    let input = value.request;
-    if (input.operation === "mount") {
-      if (input.slot !== WORKSPACE_MODE_SLOT)
-        throw new Error("Workspace mode slot mismatch");
-      input = { ...input, context };
-    } else if (input.operation === "update") input = { ...input, context };
-    const lifetime = binding.controller.signal;
-    const call = (request: PluginSlotRequest, readOnly = false) =>
-      plugins.slotCall(
-        `workspace:${event.sender.id}`,
-        WORKSPACE_SHELL_OWNER,
-        request,
-        { sessionId: "", runId: "", signal: lifetime },
-        { id: WORKSPACE_MODE_SLOT, sessionId: "", locale: value.locale },
-        { readOnly },
-      );
-    if (input.operation === "invoke") {
-      const invocation = input;
-      const snapshot = (await call({
-        operation: "snapshot",
-        mount: invocation.mount,
-      })) as PluginSlotSnapshot;
-      const contribution = snapshot.contributions.find(
-        (item) => item.handle === invocation.handle,
-      );
-      return call(
-        invocation,
-        contribution?.content.resolveConversation === invocation.command,
-      );
-    }
-    return call(input);
+    if (
+      value.request.operation === "mount" &&
+      value.request.slot !== value.slot
+    )
+      throw new Error("Plugin UI slot mismatch");
+    return plugins.slotCall(
+      key,
+      owner,
+      value.request,
+      {
+        ...(value.projectId ? { projectId: value.projectId } : {}),
+        sessionId: value.sessionId ?? "",
+        runId: "",
+        signal: binding.controller.signal,
+      },
+      {
+        id: value.slot,
+        sessionId: value.sessionId ?? "",
+        locale: value.locale,
+      },
+    );
+  };
+  ipcMain.handle("plugins:slot-call", slotCall);
+  // The existing host page shares the generic adapter until its UI migration is complete.
+  ipcMain.handle("plugins:workspace-slot-call", (event, raw: unknown) => {
+    const value = z
+      .object({
+        projectId: z.string().optional(),
+        sessionId: z.string().optional(),
+        locale: z.string().max(30),
+        request: slotRequestSchema,
+      })
+      .strict()
+      .parse(raw);
+    const request =
+      value.request.operation === "mount" ||
+      value.request.operation === "update"
+        ? { ...value.request, context: { locale: value.locale } }
+        : value.request;
+    return slotCall(event, {
+      slot: WORKSPACE_MODE_SLOT,
+      locale: value.locale,
+      request,
+    });
   });
   const toolSlotWindows = new WeakSet<Electron.WebContents>();
   ipcMain.handle("plugins:tool-slot-open", async (event, raw: unknown) => {
@@ -849,19 +368,8 @@ export function registerPluginUiIpc(
       request.approvalId
     )
       throw new Error("Invalid host panel request");
-    const conversation = request.sessionId
-      ? await conversations.get(request.sessionId as SessionId)
-      : null;
-    const projectId = request.projectId ?? conversation?.projectId;
-    if (
-      !projectId ||
-      (request.sessionId &&
-        (!conversation ||
-          conversation.deletedAt ||
-          conversation.projectId !== projectId))
-    )
-      throw new Error("Conversation unavailable");
-    conversationScope(projects, projectId);
+    const admitted = await bindUiRequest(request);
+    const projectId = admitted.context.projectId ?? "";
     const descriptor = plugins
       .uiList(projectId, request.sessionId)
       .find((item) => item.id === request.id);
@@ -881,20 +389,21 @@ export function registerPluginUiIpc(
       descriptor.hostRenderer,
     );
     const controller = new AbortController();
-    const workspacePath = await plugins.configurationDirectory(
-      projectId,
-      request.sessionId,
-    );
+    const workspacePath = admitted.context.workspacePath;
     const bound: import("@anypal/contracts").PluginUiRequest = {
       id: request.id,
       sessionId: request.sessionId,
       locale: request.locale,
-      projectId,
+      ...(admitted.context.projectId
+        ? { projectId: admitted.context.projectId }
+        : {}),
       ...(request.resource ? { resource: request.resource } : {}),
       ...(request.presentation ? { presentation: request.presentation } : {}),
     };
     const context = {
-      projectId,
+      ...(admitted.context.projectId
+        ? { projectId: admitted.context.projectId }
+        : {}),
       sessionId: request.sessionId,
       ...(workspacePath ? { workspacePath } : {}),
       runId: "user-interface",
@@ -981,7 +490,7 @@ export function registerPluginUiIpc(
     return {
       token,
       slot: descriptor.slot === "pal.ui.workbench" ? "workbench" : "panel",
-      projectId,
+      ...(projectId && projectId !== "independent" ? { projectId } : {}),
       workspacePath,
       view,
     };
@@ -1099,28 +608,38 @@ export function registerPluginUiIpc(
             ? { sessionId: panel.request.sessionId }
             : {}),
         },
-        handle: (alias: string) =>
-          plugins.cloneServiceHandle(
+        handle: (
+          alias: string,
+          binding?: import("@anypal/contracts").ServiceBinding,
+          scope?: import("@anypal/contracts").ServiceCallScope,
+        ) =>
+          plugins.frontendServiceHandle(
             panel.owner,
             alias,
-            panel.projectId || undefined,
+            scope ?? {
+              ...(panel.projectId ? { projectId: panel.projectId } : {}),
+            },
+            binding,
           ),
       };
-      if (operation === "services.call")
-        return frontendServices.call(
-          source,
-          frontendServiceCallSchema.parse(input),
-        );
-      if (operation === "services.open")
-        return frontendServices.open(
-          source,
-          frontendServiceOpenSchema.parse(input),
-        );
-      const { id } = frontendServiceChannelSchema.parse(input);
-      if (operation === "services.next")
-        return frontendServices.next(source, id);
-      frontendServices.close(source, id);
-      return;
+      return hostIpcResult(() =>
+        withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () => {
+          if (operation === "services.call")
+            return frontendServices.call(
+              source,
+              frontendServiceCallSchema.parse(input),
+            );
+          if (operation === "services.open")
+            return frontendServices.open(
+              source,
+              frontendServiceOpenSchema.parse(input),
+            );
+          const { id } = frontendServiceChannelSchema.parse(input);
+          if (operation === "services.next")
+            return frontendServices.next(source, id);
+          return frontendServices.close(source, id);
+        }),
+      );
     }
     const signal = AbortSignal.any([
       panel.controller.signal,
@@ -1214,21 +733,17 @@ export function registerPluginUiIpc(
         .object({ sessionId: z.string().uuid() })
         .strict()
         .parse(input);
-      const conversation = await conversations.get(sessionId as SessionId);
-      if (!conversation || conversation.deletedAt)
-        throw new Error("Conversation unavailable");
+      if (!workspaceContexts)
+        throw new Error("Conversation context provider unavailable");
+      const target = await workspaceContexts.context({ sessionId }, { signal });
+      const targetProject = target.projectId ?? "";
       if (
-        conversation.projectId !== panel.projectId &&
+        targetProject !== panel.projectId &&
         (descriptor.slot !== "pal.ui.workbench" ||
-          !plugins.canSchedule(
-            panel.owner,
-            conversation.projectId === "independent"
-              ? panel.projectId
-              : conversation.projectId,
-          ) ||
-          (conversation.projectId !== "independent" &&
+          !plugins.canSchedule(panel.owner, targetProject || panel.projectId) ||
+          (targetProject &&
             !plugins
-              .uiList(conversation.projectId, conversation.id)
+              .uiList(targetProject, sessionId)
               .some(
                 (item) =>
                   item.id === panel.request.id && item.owner === panel.owner,
@@ -1236,7 +751,7 @@ export function registerPluginUiIpc(
       )
         throw new Error("Conversation outside panel scope");
       event.sender.send("surfaces:open-conversation", {
-        projectId: conversation.projectId,
+        ...(target.projectId ? { projectId: target.projectId } : {}),
         sessionId,
       });
       return;
@@ -1371,55 +886,6 @@ export function registerPluginUiIpc(
       }
     },
   );
-  ipcMain.handle("public:list", (event) => {
-    hostOnly(event);
-    return plugins.publicCapabilities.list(
-      BrowserWindow.fromWebContents(event.sender)!,
-    );
-  });
-  ipcMain.handle("public:respond", (event, raw: unknown) => {
-    hostOnly(event);
-    const v = z
-      .object({
-        id: z.string().max(200),
-        value: z.union([z.boolean(), z.string().max(4000), z.null()]),
-      })
-      .strict()
-      .parse(raw);
-    plugins.publicCapabilities.respond(
-      BrowserWindow.fromWebContents(event.sender)!,
-      v.id,
-      v.value,
-    );
-  });
-  ipcMain.handle("public:action", (event, raw: unknown) => {
-    hostOnly(event);
-    const v = z
-      .object({ id: z.string().max(200), action: z.string().max(100) })
-      .strict()
-      .parse(raw);
-    return plugins.publicCapabilities.action(
-      BrowserWindow.fromWebContents(event.sender)!,
-      v.id,
-      v.action,
-    );
-  });
-  ipcMain.handle("public:tasks", (event) => {
-    hostOnly(event);
-    return plugins.taskSnapshots();
-  });
-  ipcMain.handle("public:task-result", (event, id: unknown) => {
-    hostOnly(event);
-    return plugins.taskResult(z.string().min(1).max(200).parse(id));
-  });
-  ipcMain.handle("public:task-cancel", (event, id: unknown) => {
-    hostOnly(event);
-    plugins.cancelTask(z.string().max(200).parse(id));
-  });
-  ipcMain.handle("public:task-dismiss", (event, id: unknown) => {
-    hostOnly(event);
-    plugins.dismissTask(z.string().max(200).parse(id));
-  });
   ipcMain.handle("pal.ui.command.execute", async (event, raw: unknown) => {
     hostOnly(event);
     const value = z
@@ -1431,10 +897,8 @@ export function registerPluginUiIpc(
       .strict()
       .parse(raw);
     const window = BrowserWindow.fromWebContents(event.sender)!;
-    const signal = AbortSignal.any([
-      plugins.publicCapabilities.accountSignal,
-      plugins.publicCapabilities.windowSignal(window),
-    ]);
+    if (!requestSignal) throw new Error("Native window source unavailable");
+    const signal = requestSignal(event.sender);
     const bound = await bindUiRequest(value.request, signal, 150000);
     return plugins.uiCommand(
       bound.request,
@@ -1443,15 +907,35 @@ export function registerPluginUiIpc(
       value.input,
     );
   });
-  ipcMain.handle("plugins:ui-request", (_event, input: unknown) =>
-    requestUi(input),
-  );
+  ipcMain.handle("plugins:ui-request", async (event, input: unknown) => {
+    hostOnly(event);
+    const window = BrowserWindow.fromWebContents(event.sender)!;
+    if (!requestSignal) throw new Error("Native window source unavailable");
+    const signal = requestSignal(event.sender);
+    try {
+      return await requestUi(input, signal);
+    } catch (error) {
+      // A page that has closed has no view to receive an in-flight response.
+      // Keep real failures observable while its window and account are live.
+      if (signal.aborted || window.isDestroyed() || event.sender.isDestroyed())
+        return { children: [] };
+      throw error;
+    }
+  });
   ipcMain.handle("plugins:ui-unmount", async (event, input: unknown) => {
     hostOnly(event);
-    const bound = await bindUiRequest(input);
-    if (!bound.request.mountId || bound.request.action)
+    const request = requestSchema.parse(input);
+    if (!request.mountId || request.action)
       throw new Error("Mounted UI request required");
-    await plugins.uiUnmount(bound.request, bound.context);
+    // Cleanup belongs to the admitted mount, even after its business scope is removed.
+    await plugins.uiUnmount(
+      request as import("@anypal/contracts").PluginUiRequest,
+      {
+        sessionId: request.sessionId,
+        runId: "ui-unmount",
+        signal: AbortSignal.timeout(5000),
+      },
+    );
   });
   plugins.onUiChanged((event) => {
     for (const [token, panel] of hostPanels) {

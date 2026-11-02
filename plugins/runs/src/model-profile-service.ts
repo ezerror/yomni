@@ -1,0 +1,103 @@
+import { createHash } from "node:crypto";
+import type {
+  AgentRuntime,
+  ModelAdapter,
+  ModelProfile,
+  StartRunInput,
+} from "./domain";
+import type { ResolvedModelSelection } from "@anypal/contracts/model-profiles";
+import type {
+  ServiceBinding,
+  ServiceCallScope,
+  ServiceHandle,
+} from "@anypal/contracts/plugin";
+import { MODEL_INFERENCE_CONTRACT } from "@anypal/contracts/model-inference";
+import { modelInferenceAdapter } from "@anypal/plugin-sdk/model-inference";
+
+/** Run-owned consumer of public profile/selection services; never owns configuration or credentials. */
+export class ModelProfileService {
+  constructor(
+    private readonly handles: {
+      profiles: ServiceHandle;
+      selection: ServiceHandle;
+      select(
+        alias: string,
+        binding: ServiceBinding,
+        scope?: ServiceCallScope,
+      ): Promise<ServiceHandle>;
+      cliRuntime?: (
+        profileId: string,
+        input: StartRunInput,
+      ) => Promise<AgentRuntime>;
+      authorizeExecution?: (profile: ModelProfile) => void;
+    },
+  ) {}
+  authorizeExecution(profile: ModelProfile): void {
+    this.handles.authorizeExecution?.(profile);
+  }
+  get connections() {
+    return {
+      runtime: async (profileId: string, input: StartRunInput) => {
+        if (!this.handles.cliRuntime)
+          throw new Error(
+            "Enable a CLI model runtime provider before using this connection",
+          );
+        return this.handles.cliRuntime(profileId, input);
+      },
+    };
+  }
+  resolve(id: string): Promise<ModelProfile> {
+    return this.handles.profiles.call("resolve", {
+      id,
+    }) as Promise<ModelProfile>;
+  }
+  list(): Promise<readonly ModelProfile[]> {
+    return this.handles.profiles.call("list", {}) as Promise<
+      readonly ModelProfile[]
+    >;
+  }
+  supportsImages(profile: ModelProfile, model: string): Promise<boolean> {
+    return this.handles.profiles.call("supportsImages", {
+      id: profile.id,
+      model,
+    }) as Promise<boolean>;
+  }
+  createAdapter(_profile: ModelProfile, input: StartRunInput): ModelAdapter {
+    const handles = this.handles;
+    return {
+      async *stream(request) {
+        request.signal.throwIfAborted();
+        const scope = {
+          signal: request.signal,
+          ...(request.projectId ? { projectId: request.projectId } : {}),
+          sessionId: request.sessionId,
+        };
+        const selected = (await handles.selection.call(
+          "resolve",
+          input.selection,
+          scope,
+        )) as ResolvedModelSelection;
+        const provider = selected.provider;
+        if (
+          (provider.kind !== "api" && provider.kind !== "account") ||
+          !provider.service.id.startsWith(`${provider.owner}.`) ||
+          provider.service.contract !== MODEL_INFERENCE_CONTRACT.contract ||
+          provider.service.apiVersion !== MODEL_INFERENCE_CONTRACT.apiVersion ||
+          (provider.service.transport ?? "clone") !== "clone"
+        )
+          throw new Error(
+            "The selected provider does not offer model inference",
+          );
+        const handle = await handles.select(
+          "modelInference",
+          { provider: provider.owner, service: provider.service.id },
+          scope,
+        );
+        request.signal.throwIfAborted();
+        yield* modelInferenceAdapter(handle, selected.selection, {
+          requestId: createHash("sha256").update(input.sessionId).digest("hex"),
+        }).stream(request);
+      },
+    };
+  }
+}

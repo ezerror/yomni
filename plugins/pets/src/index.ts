@@ -9,6 +9,7 @@ import { PetStore } from "./store.ts";
 import { desktopHtml } from "./desktop-renderer.ts";
 import type { AnimationState } from "./import.ts";
 import path from "node:path";
+import { PetRunObserver } from "./run-activity.ts";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 
@@ -17,6 +18,9 @@ const plugin = definePlugin<DomainPluginContext>(
     const store = new PetStore(pal.storagePath);
     let petWindow: PluginDesktopWindow | undefined;
     let failure = "";
+    const activity = new PetRunObserver(desktop, (next) => {
+      void petWindow?.update({ activity: next }).catch(() => {});
+    });
     const builtinReady = store
       .ensureBuiltin(
         path.resolve(__dirname, "../builtin/xiaoju.palpet"),
@@ -109,6 +113,7 @@ const plugin = definePlugin<DomainPluginContext>(
               )
             : undefined;
         await opened.update({
+          activity: activity.state,
           name: pet.name,
           version: pet.version,
           ...(pet.version === 3

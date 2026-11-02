@@ -30,7 +30,7 @@ export interface ModelConfiguration {
   readonly supportsImages?: boolean;
   readonly cliImages?: boolean;
   readonly cliFiles?: boolean;
-  readonly cliReasoningOptions?: readonly import("./connections").CliReasoningOption[];
+  readonly cliReasoningOptions?: readonly import("./model-profiles").CliReasoningOption[];
   readonly alias?: string;
   readonly reasoningEfforts?: readonly ReasoningEffort[];
   readonly defaultReasoningEffort?: ReasoningEffort;

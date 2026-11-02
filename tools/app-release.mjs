@@ -45,7 +45,7 @@ export async function releaseApi() {
   await mkdir(join(host, "artifacts/app-release-api"), { recursive: true });
   await require("esbuild").build({
     entryPoints: {
-      "app-release": join(host, "src/main/updates/app-release.ts"),
+      "app-release": join(root, "plugins/updates/src/release.ts"),
       "host-capabilities": join(
         host,
         "../../packages/contracts/src/host-capabilities.ts",

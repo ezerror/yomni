@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts";
+import type {
+  ServiceBinding,
+  ServiceCallScope,
+  ServiceHandle,
+} from "@anypal/contracts";
 import type {
   FrontendServiceCallRequest,
   FrontendServiceOpenRequest,
@@ -14,7 +18,21 @@ export const frontendServiceCallSchema = z
     alias: z.string().min(1).max(120),
     method: z.string().min(1).max(120),
     input: z.unknown().optional(),
-    timeoutMs: z.number().int().positive().max(1_800_000).optional(),
+    timeoutMs: z.number().int().nonnegative().optional(),
+    scope: z
+      .object({
+        projectId: z.string().min(1).max(200).optional(),
+        sessionId: z.string().min(1).max(200).optional(),
+      })
+      .strict()
+      .optional(),
+    binding: z
+      .object({
+        provider: z.string().min(1).max(160),
+        service: z.string().min(1).max(200),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export const frontendServiceOpenSchema = frontendServiceCallSchema
@@ -32,7 +50,11 @@ export interface FrontendServiceSource {
   readonly signal: AbortSignal;
   readonly scope: Pick<ServiceCallScope, "projectId" | "sessionId">;
   /** Must admit clone transport only, then use the runtime's ordinary serviceHandle. */
-  handle(alias: string): ServiceHandle;
+  handle(
+    alias: string,
+    binding?: ServiceBinding,
+    scope?: ServiceCallScope,
+  ): ServiceHandle | Promise<ServiceHandle>;
 }
 interface Channel {
   readonly source: FrontendServiceSource;
@@ -43,6 +65,21 @@ interface Channel {
   iterator?: AsyncIterator<unknown>;
   pulling: boolean;
 }
+const callScope = (
+  source: FrontendServiceSource,
+  request: FrontendServiceCallRequest,
+  signal: AbortSignal,
+): ServiceCallScope => {
+  const data = { ...source.scope, ...request.scope };
+  return {
+    ...(data.projectId === undefined ? {} : { projectId: data.projectId }),
+    ...(data.sessionId === undefined ? {} : { sessionId: data.sessionId }),
+    signal,
+    ...(request.timeoutMs === undefined
+      ? {}
+      : { timeoutMs: request.timeoutMs }),
+  };
+};
 const clone = (value: unknown) => {
   try {
     return structuredClone(value);
@@ -54,7 +91,7 @@ const clone = (value: unknown) => {
   }
 };
 
-/** Clone IPC adapter only. Admission, permissions, provider generations and budgets stay in the runtime. */
+/** Clone IPC adapter only. Admission, permissions, provider generations and cancellation stay in the runtime. */
 export class FrontendServiceBroker {
   private readonly channels = new Map<string, Channel>();
   private readonly calls = new Map<
@@ -67,21 +104,16 @@ export class FrontendServiceBroker {
     request: FrontendServiceCallRequest,
   ): Promise<unknown> {
     source.signal.throwIfAborted();
-    const handle = source.handle(request.alias);
     const controller = new AbortController();
     const signal = AbortSignal.any([source.signal, controller.signal]);
+    const scope = callScope(source, request, signal);
     const token = Symbol("frontend-service-call");
     this.calls.set(token, { key: source.key, controller });
     try {
+      const handle = await source.handle(request.alias, request.binding, scope);
+      signal.throwIfAborted();
       const result = await raceAbort(
-        () =>
-          handle.call(request.method, clone(request.input), {
-            ...source.scope,
-            signal,
-            ...(request.timeoutMs === undefined
-              ? {}
-              : { timeoutMs: request.timeoutMs }),
-          }),
+        () => handle.call(request.method, clone(request.input), scope),
         signal,
       );
       signal.throwIfAborted();
@@ -91,23 +123,18 @@ export class FrontendServiceBroker {
     }
   }
 
-  open(
+  async open(
     source: FrontendServiceSource,
     request: FrontendServiceOpenRequest,
-  ): FrontendServiceChannel {
+  ): Promise<FrontendServiceChannel> {
     source.signal.throwIfAborted();
-    const handle = source.handle(request.alias);
     const input = clone(request.input);
     const id = randomUUID();
     const controller = new AbortController();
     const signal = AbortSignal.any([source.signal, controller.signal]);
-    const scope: ServiceCallScope = {
-      ...source.scope,
-      signal,
-      ...(request.timeoutMs === undefined
-        ? {}
-        : { timeoutMs: request.timeoutMs }),
-    };
+    const scope = callScope(source, request, signal);
+    const handle = await source.handle(request.alias, request.binding, scope);
+    signal.throwIfAborted();
     const abort = () => this.stop(id);
     const channel: Channel = {
       source,
@@ -122,8 +149,7 @@ export class FrontendServiceBroker {
               yield await handle.call(request.method, input, scope);
             })(),
     };
-    // Registry subscriptions register synchronously and retain their existing
-    // bounded event buffer. No next() is issued here, for either kind.
+    // Registry subscriptions register synchronously. No next() is issued here.
     if (request.kind === "subscription")
       channel.iterator = handle.subscribe(request.method, scope);
     source.signal.addEventListener("abort", abort, { once: true });

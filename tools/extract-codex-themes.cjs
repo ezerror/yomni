@@ -191,7 +191,7 @@ for (const registration of registrations) {
 }
 const output = path.resolve(
   __dirname,
-  "../apps/desktop/src/renderer/src/app/codex-theme-presets.json",
+  "../plugins/workbench/src/frontend/app/codex-theme-presets.json",
 );
 fs.writeFileSync(output, JSON.stringify(seeds, null, 2) + "\n");
 fs.mkdirSync("docs/architecture/codex-themes", { recursive: true });

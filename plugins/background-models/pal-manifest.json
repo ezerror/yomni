@@ -1,0 +1,242 @@
+{
+  "title": "Background models",
+  "category": "system",
+  "permissions": ["pal.models.read", "pal.models.use", "pal.models.generate"],
+  "provides": {
+    "pal.background-models.catalog": {
+      "contract": "pal.background-models.catalog",
+      "apiVersion": 1
+    },
+    "pal.background-models.inference": {
+      "contract": "pal.background-models.inference",
+      "apiVersion": 1
+    },
+    "pal.background-models.workers": {
+      "contract": "pal.background-models.workers",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "consumes": {
+    "profiles": {
+      "contract": "pal.models.profiles",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "selection": {
+      "contract": "pal.models.selection",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "inference": {
+      "contract": "pal.models.inference",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "embeddings": {
+      "contract": "pal.models.embeddings",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workerTransport": {
+      "contract": "pal.models.worker-transport",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic",
+      "transport": "reference"
+    },
+    "localCatalog": {
+      "contract": "pal.models.local-embeddings.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "localInference": {
+      "contract": "pal.models.local-embeddings.inference",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "pal.background-models.catalog.list",
+          "title": "List background worker models",
+          "description": "List background worker models",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出后台工作进程模型",
+              "description": "列出后台工作进程模型"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.background-models.catalog",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.background-models.catalog.list-text-models",
+          "title": "List background text models",
+          "description": "List background text models",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出后台文本模型",
+              "description": "列出后台文本模型"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.background-models.catalog",
+            "operation": "listTextModels"
+          }
+        },
+        {
+          "id": "pal.background-models.catalog.list-embeddings",
+          "title": "List embedding models",
+          "description": "List embedding models",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出向量模型",
+              "description": "列出向量模型"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.background-models.catalog",
+            "operation": "listEmbeddings"
+          }
+        },
+        {
+          "id": "pal.background-models.inference.complete",
+          "title": "Complete background text",
+          "description": "Complete background text",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "生成后台文本",
+              "description": "生成后台文本"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.background-models.inference",
+            "operation": "complete"
+          }
+        },
+        {
+          "id": "pal.background-models.inference.embed",
+          "title": "Embed background texts",
+          "description": "Embed background texts",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "生成后台文本向量",
+              "description": "生成后台文本向量"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.background-models.inference",
+            "operation": "embed"
+          }
+        },
+        {
+          "id": "pal.background-models.workers.lease",
+          "title": "Lease a background model endpoint",
+          "description": "Lease a background model endpoint",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "租用后台模型端点",
+              "description": "租用后台模型端点"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.background-models.workers",
+            "operation": "lease"
+          }
+        }
+      ]
+    }
+  },
+  "locales": {
+    "zh": {
+      "name": "后台模型",
+      "description": "通过公开模型服务执行无工具的后台推理"
+    }
+  }
+}

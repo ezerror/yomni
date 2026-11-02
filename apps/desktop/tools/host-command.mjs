@@ -4,6 +4,9 @@ import { dirname, join, resolve } from "node:path";
 import { statSync } from "node:fs";
 const require = createRequire(import.meta.url);
 const [command, ...args] = process.argv.slice(2);
+const prepareOnly = args.includes("--prepare-only");
+if (prepareOnly && command !== "dev")
+  throw new Error("--prepare-only is supported by dev");
 const forwarded = [];
 for (let i = 0; i < args.length; i++) {
   const variable = {
@@ -11,7 +14,7 @@ for (let i = 0; i < args.length; i++) {
     "--config": "PAL_CONFIG",
   }[args[i]];
   if (!variable) {
-    forwarded.push(args[i]);
+    if (args[i] !== "--prepare-only") forwarded.push(args[i]);
     continue;
   }
   const value = args[++i];
@@ -40,12 +43,14 @@ if (command !== "dev")
     "-p",
     "tsconfig.core.json",
   ]);
-run(
-  join(
-    dirname(require.resolve("electron-vite/package.json")),
-    "bin/electron-vite.js",
-  ),
-  [command === "dev" ? "dev" : "build", ...forwarded],
+const electronVite = join(
+  dirname(require.resolve("electron-vite/package.json")),
+  "bin/electron-vite.js",
 );
+if (prepareOnly)
+  console.log(
+    `[dev:entry] ${JSON.stringify({ command: electronVite, args: ["dev", ...forwarded], plugins: process.env.PAL_PLUGINS_DIR })}`,
+  );
+else run(electronVite, [command === "dev" ? "dev" : "build", ...forwarded]);
 if (command === "build") run("tools/distribution/prepare-product-plugins.mjs");
 if (command === "package") run("tools/distribution/package-desktop.mjs");

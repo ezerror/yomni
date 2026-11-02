@@ -12,7 +12,7 @@ import type { ToolContext } from "@anypal/plugin-sdk/agent";
 
 const limit = 4 * 1024 * 1024;
 const logName = /^[a-f0-9]{24}-[a-f0-9-]{36}\.log$/;
-const prefix = (context: ToolContext) =>
+const prefix = (context: Pick<ToolContext, "projectId" | "sessionId">) =>
   createHash("sha256")
     .update(JSON.stringify([context.projectId, context.sessionId]))
     .digest("hex")
@@ -129,6 +129,30 @@ export class TerminalLogs {
     });
     this.queue = operation.catch(() => {});
     return operation;
+  }
+  async deleteSession(
+    context: { readonly projectId?: string; readonly sessionId: string },
+    signal: AbortSignal,
+  ) {
+    const operation = this.queue.then(async () => {
+      signal.throwIfAborted();
+      await this.ready();
+      const names = (await readdir(this.directory)).filter(
+        (name) => logName.test(name) && name.startsWith(prefix(context) + "-"),
+      );
+      for (const name of names) {
+        signal.throwIfAborted();
+        const path = join(this.directory, name);
+        if (this.active.has(path))
+          throw new Error(
+            "Wait for this conversation's terminal commands to stop before cleanup",
+          );
+        const info = await lstat(path);
+        if (info.isFile() && !info.isSymbolicLink()) await unlink(path);
+      }
+    });
+    this.queue = operation.catch(() => {});
+    await operation;
   }
   async list(context: ToolContext) {
     await this.ready();

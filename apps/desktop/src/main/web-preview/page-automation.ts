@@ -1,3 +1,4 @@
+import type { PageAnnotations } from "./page-annotations";
 import { browserCookies } from "./page-cookies";
 import { setTimeout as delay } from "node:timers/promises";
 import type {
@@ -60,6 +61,7 @@ export class PageAutomation<
       ): Page | undefined;
       tab(page: Page, close: boolean): void;
     },
+    private annotations?: PageAnnotations,
   ) {}
   observe(contents: WebContents) {
     const clearUploads = () => {
@@ -74,8 +76,7 @@ export class PageAutomation<
     contents.on("console-message", (event) => {
       const { message } = event;
       const level = { debug: 0, info: 1, warning: 2, error: 3 }[event.level];
-      log.push({ level, message: message.slice(0, 1500) });
-      if (log.length > 100) log.shift();
+      log.push({ level, message });
     });
   }
   async execute(
@@ -96,10 +97,7 @@ export class PageAutomation<
       }
       context = current;
     }
-    const signal = AbortSignal.any([
-      context.signal,
-      AbortSignal.timeout(30000),
-    ]);
+    const signal = context.signal;
     const owners = () => this.surfaces.pageScope(owner, { ...context, signal });
     const scope = async () => {
       const entries = await owners();
@@ -183,6 +181,43 @@ export class PageAutomation<
           };
         case "console":
           return this.logs.get(wc) ?? [];
+        case "annotation-capture": {
+          if (!this.annotations)
+            throw new Error("Browser annotation capture unavailable");
+          await this.annotations.refreshCapture(wc, command.token);
+          const capture = this.annotations.take(wc, command.token);
+          if (!capture) throw new Error("Browser annotation expired");
+          const saved = this.annotations.save(
+            wc,
+            command.token,
+            command.comment,
+          );
+          if (!saved || wc.getURL() !== saved.url)
+            throw new Error("Browser annotation expired");
+          const { screenshot: _screenshot, ...annotation } = saved;
+          return {
+            pageId: entry.id,
+            annotation,
+            image: new Uint8Array(capture.image),
+          };
+        }
+        case "annotation-validate": {
+          const saved = this.annotations
+            ?.state(wc)
+            ?.comments.find((item) => item.id === command.id);
+          if (
+            !saved ||
+            saved.token !== command.token ||
+            saved.url !== command.url ||
+            wc.getURL() !== command.url
+          )
+            throw new Error("Browser annotation expired");
+          return { current: true };
+        }
+        case "annotation-edit":
+          return { changed: !!this.annotations?.edit(wc, command.id) };
+        case "annotation-remove":
+          return { changed: !!this.annotations?.remove(wc, command.id) };
         case "capture": {
           const image = await wc.capturePage();
           const size = image.getSize();
@@ -195,14 +230,10 @@ export class PageAutomation<
           };
         }
         case "evaluate": {
-          if (command.expression.length > 100000)
-            throw new Error("Script too large");
           const value: unknown = await wc.executeJavaScript(
             command.expression,
             true,
           );
-          if (JSON.stringify(value ?? null).length > 100000)
-            throw new Error("Page result too large; narrow the query");
           return value;
         }
         case "insertText":
@@ -228,11 +259,7 @@ export class PageAutomation<
             throw new Error("CDP method unavailable");
           let params = command.params;
           if (command.method === "DOM.setFileInputFiles") {
-            if (
-              !context.workspacePath ||
-              !Array.isArray(command.params?.files) ||
-              command.params.files.length > 10
-            )
+            if (!context.workspacePath || !Array.isArray(command.params?.files))
               throw new Error("Workspace files required");
             const root = await realpath(context.workspacePath);
             const files: string[] = [];
@@ -247,29 +274,20 @@ export class PageAutomation<
                 rel === ".." ||
                 rel.startsWith("../") ||
                 rel.startsWith("..\\") ||
-                !info.isFile() ||
-                info.size > 10 * 1024 * 1024
+                !info.isFile()
               )
-                throw new Error("Upload must be a workspace file up to 10 MiB");
+                throw new Error("Upload must be a workspace file");
               if (!isRemotePath(path)) files.push(path);
               else {
                 let directory = this.uploads.get(wc);
                 if (!directory) {
                   directory = {
-                    path: await mkdtemp(
-                      join(tmpdir(), "pal-browser-upload-"),
-                    ),
+                    path: await mkdtemp(join(tmpdir(), "pal-browser-upload-")),
                     count: 0,
                   };
                   this.uploads.set(wc, directory);
                 }
-                if (directory.count >= 20)
-                  throw new Error(
-                    "Remote browser upload limit reached; reload the page to clear staged files",
-                  );
                 const bytes = await readFile(path);
-                if (bytes.length > 10 * 1024 * 1024)
-                  throw new Error("Upload exceeds 10 MiB");
                 const staged = join(
                   directory.path,
                   `${randomUUID()}-${basename(path).replace(/[^a-zA-Z0-9._-]/g, "_")}`,

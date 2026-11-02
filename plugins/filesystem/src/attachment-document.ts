@@ -1,3 +1,4 @@
+import type { ResourceContentClient } from "@anypal/plugin-sdk/resource-content";
 import { extname } from "@anypal/plugin-sdk/workspace-path";
 import { createHash } from "node:crypto";
 import { extractMedia } from "./media-extractor";
@@ -6,10 +7,6 @@ export interface DocumentAttachmentInput {
   attachmentId: string;
   name: string;
   mimeType: string;
-}
-
-interface ResourceCommands {
-  execute(id: string, input: unknown): Promise<unknown>;
 }
 
 const formats: Readonly<Record<string, string>> = {
@@ -47,7 +44,7 @@ export class DocumentAttachmentExtractor {
   /** Consume the public attachment resource, never a host cache filename or workspace path. */
   async read(
     input: DocumentAttachmentInput,
-    commands: ResourceCommands,
+    resources: Pick<ResourceContentClient, "read">,
     signal: AbortSignal,
     resourcePath: string,
   ) {
@@ -74,13 +71,11 @@ export class DocumentAttachmentExtractor {
       throw new Error(
         "This document format is not supported. Export it as PDF, DOCX, XLSX or PPTX and attach the exported file",
       );
-    const resource = (await commands.execute("pal.host.resources.read", {
-      path: `attachment:${input.attachmentId}`,
-    })) as { data?: unknown };
+    const resource = await resources.read(`attachment:${input.attachmentId}`);
     signal.throwIfAborted();
-    if (!resource || typeof resource.data !== "string")
+    if (!resource || !(resource.bytes instanceof Uint8Array))
       throw new Error("The document is unavailable. Attach the file again");
-    const bytes = Buffer.from(resource.data, "base64");
+    const bytes = Buffer.from(resource.bytes);
     if (!bytes.length || bytes.length > 25 * 1024 * 1024)
       throw new Error("Attach a non-empty document of at most 25 MiB");
     const key = createHash("sha256")

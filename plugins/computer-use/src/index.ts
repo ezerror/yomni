@@ -1,10 +1,12 @@
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
 import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import { declaredTools } from "@anypal/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { ComputerService } from "./service";
 
 let service: ComputerService | undefined;
-export const activate: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule["activate"] = async (host) => {
   const runtime = new ComputerService(host);
   service = runtime;
   const registered = await definePlugin((pal) => {
@@ -63,3 +65,9 @@ export const deactivate: PluginModule["deactivate"] = async () => {
   service = undefined;
   await current?.dispose();
 };
+
+export const activate: typeof activateContributions = async (host) =>
+  toolProviderContributions(
+    host,
+    agentSupportContributions(host, (await activateContributions(host)) ?? {}),
+  );

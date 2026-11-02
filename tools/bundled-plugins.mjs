@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   access,
@@ -22,7 +22,7 @@ export async function packageApi() {
     await require("esbuild").build({
       stdin: {
         contents:
-          'export * from "./src/main/plugins/bundled-plugin-packages"; export { inspectPluginPackage } from "./src/main/plugins/packages/inspect-package"; export { readBundledSkillCatalog } from "./src/main/plugins/bundled-skill-catalog";',
+          'export * from "./src/main/plugins/bundled-plugin-packages"; export { inspectPluginPackage } from "./src/main/plugins/packages/inspect-package";',
         resolveDir: app,
         loader: "ts",
       },
@@ -39,7 +39,30 @@ export async function packageApi() {
   return api;
 }
 export async function bundledSkillCatalog(directory = join(app, "skills")) {
-  return (await packageApi()).readBundledSkillCatalog(directory);
+  const value = JSON.parse(
+    await readFile(join(directory, "catalog.json"), "utf8"),
+  );
+  if (
+    !Array.isArray(value.skills) ||
+    value.skills.some(
+      (skill) =>
+        !skill ||
+        typeof skill.id !== "string" ||
+        !skill.id ||
+        typeof skill.path !== "string" ||
+        !skill.path ||
+        isAbsolute(skill.path) ||
+        skill.path.split(/[\\/]/).includes(".."),
+    )
+  )
+    throw new Error(
+      "Bundled skill metadata must use identities and relative resource paths",
+    );
+  if (
+    new Set(value.skills.map((skill) => skill.id)).size !== value.skills.length
+  )
+    throw new Error("Duplicate bundled skill identity");
+  return value.skills;
 }
 export function inventoryRuntime(lock, ids) {
   const selected = ids
@@ -153,7 +176,6 @@ export async function syncBundledPlugin(
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
       stdio: "inherit",
       windowsHide: true,
-      timeout: 360000,
     },
   );
   const prepared = JSON.parse(await readFile(resultFile, "utf8"));

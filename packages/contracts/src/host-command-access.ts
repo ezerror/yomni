@@ -10,7 +10,6 @@ import {
 import { PUBLIC_COMMAND_DEFINITIONS } from "./public-commands";
 import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 import { PROCESS_COMMAND_DEFINITIONS } from "./process-commands";
-import { RESOURCE_COMMAND_DEFINITIONS } from "./resource-commands";
 import { CONNECTION_TASK_COMMAND_DEFINITIONS } from "./connection-task-commands";
 
 export const BUILTIN_ACCESS_COMMANDS: readonly PluginCommandDeclaration[] = [
@@ -19,7 +18,6 @@ export const BUILTIN_ACCESS_COMMANDS: readonly PluginCommandDeclaration[] = [
   ...PUBLIC_COMMAND_DEFINITIONS,
   ...FRONTEND_COMMAND_DEFINITIONS,
   ...PROCESS_COMMAND_DEFINITIONS,
-  ...RESOURCE_COMMAND_DEFINITIONS,
   ...CONNECTION_TASK_COMMAND_DEFINITIONS,
 ] as const;
 
@@ -295,24 +293,6 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.notification.publish",
-    "notifications",
-    "write",
-    "Publish a notification",
-    "发布通知",
-    "Add an application notification with optional actions",
-    "添加可带操作按钮的应用通知",
-  ],
-  [
-    "pal.notification.update",
-    "notifications",
-    "write",
-    "Update a notification",
-    "更新通知",
-    "Update a notification owned by the plugin",
-    "更新此插件发布的通知",
-  ],
-  [
     "pal.process.start",
     "processes",
     "execute",
@@ -401,36 +381,6 @@ const entries: readonly CommandEntry[] = [
     "Request termination of an accessible process",
     "请求停止可访问的进程",
     "project",
-  ],
-  [
-    "pal.host.resources.prepare",
-    "files",
-    "write",
-    "Prepare resource storage",
-    "准备资源存储",
-    "Create storage for conversation resources",
-    "创建会话资源的存储目录",
-    "conversation",
-  ],
-  [
-    "pal.host.resources.read",
-    "files",
-    "read",
-    "Read a binary resource",
-    "读取二进制资源",
-    "Read an approved resource file",
-    "读取已批准的资源文件",
-    "conversation",
-  ],
-  [
-    "pal.host.resources.save",
-    "files",
-    "write",
-    "Save a resource",
-    "保存资源",
-    "Write supplied binary content and metadata to resource storage",
-    "将提供的二进制内容和元数据保存到资源存储",
-    "conversation",
   ],
   [
     "pal.host.connections.list",

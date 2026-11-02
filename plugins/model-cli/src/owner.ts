@@ -1,0 +1,505 @@
+import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import type {
+  PluginContext,
+  ServiceCallContext,
+  ServiceCallScope,
+} from "@anypal/contracts/plugin";
+import type {
+  ApprovalMode,
+  ToolContext,
+  StartRunInput,
+  ModelRequest,
+} from "@anypal/contracts";
+import {
+  MODEL_CLI_RUNTIME_CONTRACT,
+  type ModelCliRunInput,
+  type ModelCliEvent,
+  type AgentConnectionInput,
+} from "@anypal/contracts/model-cli";
+import type { ImageCodecInspection } from "@anypal/contracts/image-codec";
+import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+import { ConnectorsClient } from "@anypal/plugin-sdk/connectors";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { ConnectionService } from "./connection-service";
+import { ConnectionStore } from "./connection-store";
+import { CliProcessScope } from "./transport/process-scope";
+import { connectionInput, identifier, runInput } from "./schemas";
+
+interface Operation {
+  readonly context: ServiceCallContext;
+  readonly scope: ServiceCallScope;
+  readonly mode: ApprovalMode;
+  readonly revoke?: (reason: unknown) => void;
+}
+/** Constructs and owns the complete native connection/protocol/process graph in its activation. */
+export class ModelCliOwner {
+  private readonly active = new Map<string, Set<AbortController>>();
+  private readonly calls = new Set<CliProcessScope>();
+  private readonly logins = new Map<string, CliProcessScope>();
+  private readonly operation = new AsyncLocalStorage<Operation>();
+  private readonly store: ConnectionStore;
+  private readonly connections: ConnectionService;
+  private publication: Promise<unknown> = Promise.resolve();
+  constructor(private readonly host: PluginContext) {
+    this.store = new ConnectionStore(
+      host.storagePath,
+      () => this.operation.getStore()?.context.caller ?? host.pluginId,
+    );
+    this.connections = new ConnectionService(this.store, async (url) => {
+      const shell = host.services?.shell;
+      if (!shell)
+        throw new Error(
+          "Enable a platform shell provider to complete CLI sign-in",
+        );
+      await shell.call("openExternal", { url }, this.current().scope);
+    });
+    this.connections.approvalMode = () => this.current().mode;
+    this.connections.approve = async (input, context) => {
+      const approvals = host.services?.approvals;
+      if (!approvals)
+        throw new Error(
+          "Enable an action approval provider before allowing CLI tools",
+        );
+      const actionContext: ToolContext = {
+        signal: context.signal,
+        sessionId: context.sessionId,
+        runId: context.runId,
+        ...(context.projectId ? { projectId: context.projectId } : {}),
+        ...(context.workspacePath
+          ? { workspacePath: context.workspacePath }
+          : {}),
+      };
+      return new AgentToolsClient(
+        { approvals },
+        this.current().scope,
+      ).requestApproval(
+        { id: randomUUID(), name: "cli.action", input },
+        actionContext,
+        { title: "CLI action" },
+      );
+    };
+    this.connections.image = async (id) => {
+      const file = await this.attachments().get(id);
+      if (!["image/png", "image/jpeg"].includes(file.mimeType))
+        throw new Error("CLI supports PNG/JPEG images only");
+      return {
+        path: file.path,
+        mimeType: file.mimeType,
+        data: (await readFile(file.path)).toString("base64"),
+      };
+    };
+    this.connections.file = async (id) => {
+      const file = await this.attachments().get(id);
+      if (
+        ![
+          "application/pdf",
+          "text/plain",
+          "text/markdown",
+          "application/json",
+        ].includes(file.mimeType)
+      )
+        throw new Error("Unsupported CLI file attachment");
+      return {
+        path: file.path,
+        mimeType: file.mimeType,
+        name: file.name,
+        size: file.size,
+      };
+    };
+    this.connections.mcpServers = async (context) => {
+      const operation = this.current();
+      const handle = host.services?.mcpConfigurations;
+      if (!handle) return [];
+      const snapshot = await new ConnectorsClient(
+        { configurations: handle },
+        operation.scope,
+      ).snapshot(
+        { projectId: context.projectId ?? null, sessionId: context.sessionId },
+        context.signal,
+      );
+      const revoke = () =>
+        operation.revoke?.(
+          new Error("Connector configuration changed; start a new CLI run"),
+        );
+      snapshot.signal.addEventListener("abort", revoke, { once: true });
+      context.signal.throwIfAborted();
+      if (snapshot.signal.aborted) {
+        revoke();
+        throw new Error("Connector configuration lease ended");
+      }
+      return snapshot.configurations;
+    };
+    this.connections.inspectImage = async (bytes) => {
+      const codec = host.services?.imageCodec;
+      if (!codec)
+        throw Object.assign(
+          new Error("Enable a platform image decoder to import CLI images"),
+          { code: "IMAGE_CODEC_UNAVAILABLE" },
+        );
+      const result = (await codec.call(
+        "inspect",
+        { bytes: new Uint8Array(bytes) },
+        this.current().scope,
+      )) as ImageCodecInspection;
+      return !result.empty;
+    };
+  }
+  private requireProcess(context: ServiceCallContext): void {
+    const caller = context.callerAuthority;
+    if (
+      !caller ||
+      !caller.available() ||
+      caller.signal.aborted ||
+      caller.readOnly ||
+      !caller.grantedPermissions.includes("pal.process.spawn") ||
+      (caller.permissionBudget &&
+        !caller.permissionBudget.includes("pal.process.spawn"))
+    )
+      throw Object.assign(
+        new Error(
+          "Native CLI process execution requires the process permission",
+        ),
+        { code: "PERMISSION" },
+      );
+  }
+  private current(): Operation {
+    const value = this.operation.getStore();
+    if (!value)
+      throw new Error("CLI operation is outside its activation scope");
+    value.context.signal.throwIfAborted();
+    return value;
+  }
+  private attachments(): AttachmentClient {
+    const scope = this.current().scope;
+    const thisHost = this.host;
+    return new AttachmentClient(
+      {
+        get catalog() {
+          return thisHost.services?.content;
+        },
+      },
+      scope,
+    );
+  }
+  async publish(): Promise<void> {
+    this.publication = this.publication.then(async () => {
+      await this.host.services!.registry!.call("publish", {
+        id: "connections",
+        kind: "cli",
+        profiles: await this.connections.profiles(),
+        service: {
+          id: `${this.host.pluginId}.runtime`,
+          ...MODEL_CLI_RUNTIME_CONTRACT,
+        },
+      });
+    });
+    await this.publication;
+  }
+  private async invoke<T>(
+    context: ServiceCallContext,
+    operation: () => Promise<T>,
+    connectionId?: string,
+  ): Promise<T> {
+    const controller = new AbortController();
+    let jobs = connectionId ? this.active.get(connectionId) : undefined;
+    if (connectionId && !jobs)
+      this.active.set(connectionId, (jobs = new Set()));
+    jobs?.add(controller);
+    const signal = AbortSignal.any([
+      this.host.signal,
+      context.signal,
+      controller.signal,
+      ...(context.ownerSignal ? [context.ownerSignal] : []),
+      ...(context.authorizationSignal ? [context.authorizationSignal] : []),
+    ]);
+    const processScope = new CliProcessScope(signal);
+    this.calls.add(processScope);
+    const bound = { ...context, signal };
+    const scope = {
+      signal,
+      ...(context.projectId ? { projectId: context.projectId } : {}),
+      ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+    };
+    try {
+      return await processScope.run(() =>
+        this.operation.run({ context: bound, scope, mode: "ask" }, operation),
+      );
+    } finally {
+      controller.abort();
+      jobs?.delete(controller);
+      if (connectionId && !jobs?.size) this.active.delete(connectionId);
+      try {
+        await processScope.close();
+      } finally {
+        this.calls.delete(processScope);
+      }
+    }
+  }
+  private async endLogin(id: string): Promise<void> {
+    await this.connections.cancelLogin(id);
+    const scope = this.logins.get(id);
+    if (scope) {
+      await scope.close();
+      if (this.logins.get(id) === scope) this.logins.delete(id);
+    }
+  }
+  private async beginLogin(
+    id: string,
+    context: ServiceCallContext,
+  ): Promise<void> {
+    if (!context.ownerSignal)
+      throw new Error("CLI sign-in requires a calling plugin activation");
+    await this.endLogin(id);
+    const cancelled = new AbortController();
+    const signal = AbortSignal.any([
+      this.host.signal,
+      context.ownerSignal,
+      ...(context.authorizationSignal ? [context.authorizationSignal] : []),
+      cancelled.signal,
+    ]);
+    const processScope = new CliProcessScope(signal);
+    const abort = () => cancelled.abort(context.signal.reason);
+    context.signal.addEventListener("abort", abort, { once: true });
+    this.calls.add(processScope);
+    this.logins.set(id, processScope);
+    const scope = {
+      signal,
+      ...(context.projectId ? { projectId: context.projectId } : {}),
+      ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+    };
+    try {
+      context.signal.throwIfAborted();
+      await processScope.run(() =>
+        this.operation.run(
+          { context: { ...context, signal }, scope, mode: "ask" },
+          () => this.connections.login(id),
+        ),
+      );
+      context.signal.throwIfAborted();
+      // The start RPC ends after opening the browser. The login process belongs
+      // to the caller activation until completion, cancellation or its timeout.
+      void processScope
+        .idle()
+        .then(async () => {
+          await processScope.close();
+          this.calls.delete(processScope);
+          if (this.logins.get(id) === processScope) this.logins.delete(id);
+        })
+        .catch(() => {});
+    } catch (error) {
+      await this.endLogin(id);
+      this.calls.delete(processScope);
+      throw error;
+    } finally {
+      context.signal.removeEventListener("abort", abort);
+    }
+  }
+  private revoke(id: string): void {
+    for (const value of this.active.get(id) ?? [])
+      value.abort(new Error("The CLI connection is disabled or removed"));
+  }
+  catalog(
+    method: string,
+    raw: unknown,
+    context: ServiceCallContext,
+  ): Promise<unknown> {
+    if (method === "discover" || method === "modelOptions")
+      this.requireProcess(context);
+    return this.invoke(context, async () => {
+      if (method === "adapters") return this.connections.adapters();
+      if (method === "discover") return this.connections.discover();
+      if (method === "list") return this.store.list();
+      if (method === "profiles") return this.connections.profiles();
+      const { id, model } = raw as { id: string; model: string };
+      identifier.parse(id);
+      const result = await this.connections.modelOptions(id, model);
+      await this.publish();
+      return result;
+    });
+  }
+  taskList(context: ServiceCallContext) {
+    return this.invoke(context, () => this.connections.taskConnections());
+  }
+  task(raw: unknown, context: ServiceCallContext) {
+    assertServiceCallPermissions(context, [
+      "pal.models.generate",
+      "pal.process.spawn",
+    ]);
+    const value =
+      raw as import("@anypal/contracts/model-cli").ModelConnectionTaskRequest;
+    if (
+      !value ||
+      typeof value !== "object" ||
+      !value.input ||
+      !value.context ||
+      value.context.sessionId !== context.sessionId ||
+      value.context.projectId !== context.projectId ||
+      typeof value.context.runId !== "string"
+    )
+      throw new Error("Image task does not match its calling scope");
+    identifier.parse(value.input.connectionId);
+    if (
+      value.input.references?.some(
+        (reference) =>
+          !(reference.bytes instanceof Uint8Array) ||
+          reference.bytes.byteLength > 25 * 1024 * 1024,
+      )
+    )
+      throw new Error("IMAGE_REFERENCE_INVALID");
+    const input = {
+      ...value.input,
+      ...(value.input.references
+        ? {
+            references: value.input.references.map((reference) => ({
+              bytes: new Uint8Array(reference.bytes),
+            })),
+          }
+        : {}),
+    };
+    return this.invoke(
+      context,
+      () =>
+        this.connections.runTask(input, {
+          ...value.context,
+          signal: this.current().context.signal,
+        }),
+      input.connectionId,
+    );
+  }
+  mutate(
+    method: string,
+    raw: unknown,
+    context: ServiceCallContext,
+  ): Promise<unknown> {
+    if (["login", "inspect", "logout"].includes(method))
+      this.requireProcess(context);
+    if (method === "login")
+      return this.beginLogin(
+        identifier.parse((raw as { id: string }).id),
+        context,
+      );
+    return this.invoke(context, async () => {
+      if (method === "save") {
+        const input = connectionInput.parse(raw) as AgentConnectionInput;
+        const result = await this.connections.save(input);
+        if (!result.enabled) {
+          this.revoke(result.id);
+          await this.endLogin(result.id);
+        }
+        await this.publish();
+        return result;
+      }
+      const id = identifier.parse((raw as { id: string }).id);
+      if (method === "cancelLogin") return this.endLogin(id);
+      if (method === "remove") {
+        this.revoke(id);
+        await this.endLogin(id);
+        await this.store.remove(id);
+        await this.publish();
+        return;
+      }
+      if (method === "inspect") {
+        const result = await this.connections.inspect(id);
+        await this.publish();
+        return result;
+      }
+      if (method === "logout") {
+        this.revoke(id);
+        await this.endLogin(id);
+        await this.connections.logout(id);
+      } else throw new Error("Unknown CLI operation");
+      await this.publish();
+    });
+  }
+  async *run(
+    raw: unknown,
+    context: ServiceCallContext,
+  ): AsyncIterable<ModelCliEvent> {
+    assertServiceCallPermissions(context, [
+      "pal.models.generate",
+      "pal.process.spawn",
+    ]);
+    const input = runInput.parse(raw) as unknown as ModelCliRunInput;
+    if (
+      input.profileId !== input.selection.profileId ||
+      input.request.sessionId !== context.sessionId ||
+      input.request.projectId !== context.projectId
+    )
+      throw new Error("CLI request does not match its calling scope");
+    const controller = new AbortController();
+    const signal = AbortSignal.any([
+      this.host.signal,
+      context.signal,
+      controller.signal,
+      ...(context.ownerSignal ? [context.ownerSignal] : []),
+      ...(context.authorizationSignal ? [context.authorizationSignal] : []),
+    ]);
+    const processScope = new CliProcessScope(signal);
+    this.calls.add(processScope);
+    let active = this.active.get(input.profileId);
+    if (!active) this.active.set(input.profileId, (active = new Set()));
+    active.add(controller);
+    const scope = {
+      signal,
+      ...(context.projectId ? { projectId: context.projectId } : {}),
+      sessionId: input.request.sessionId,
+    };
+    let iterator: AsyncIterator<ModelCliEvent> | undefined;
+    try {
+      const mode = this.host.services?.approvals
+        ? await new AgentToolsClient(
+            { approvals: this.host.services.approvals },
+            scope,
+          ).approvalMode()
+        : "ask";
+      const operation: Operation = {
+        context: { ...context, signal },
+        scope,
+        mode,
+        revoke: (reason) => controller.abort(reason),
+      };
+      const within = <T>(callback: () => T) =>
+        processScope.run(() => this.operation.run(operation, callback));
+      const runtime = await within(() =>
+        this.connections.runtime(input.profileId, {
+          ...input.request,
+          content: "",
+          projectId: input.request.projectId ?? "",
+          selection: input.selection,
+          ...(input.executionMode
+            ? { executionMode: input.executionMode }
+            : {}),
+        } as StartRunInput),
+      );
+      // Decoder access is private per run and comes from an ordinary optional service.
+      const request = { ...input.request, signal } as ModelRequest;
+      iterator = runtime.run(request)[Symbol.asyncIterator]();
+      while (true) {
+        const next = await within(() => iterator!.next());
+        signal.throwIfAborted();
+        if (next.done) break;
+        yield next.value;
+      }
+    } finally {
+      controller.abort();
+      try {
+        await iterator?.return?.();
+      } finally {
+        await processScope.close();
+        this.calls.delete(processScope);
+        active.delete(controller);
+        if (!active.size) this.active.delete(input.profileId);
+      }
+    }
+  }
+  async close(): Promise<void> {
+    for (const items of this.active.values())
+      for (const value of items) value.abort();
+    this.connections.close();
+    await Promise.all([...this.calls].map((scope) => scope.close()));
+    await this.store.flush();
+  }
+}

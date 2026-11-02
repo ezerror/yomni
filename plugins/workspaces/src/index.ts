@@ -1,3 +1,4 @@
+import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
 import { join } from "node:path";
 import { z } from "zod";
 import type {
@@ -22,6 +23,7 @@ const target = z.object({ resource: z.string().uuid() }).strict();
 const label = z.string().trim().min(1).max(160).optional();
 
 export const activate: PluginModule["activate"] = async (host) => {
+  workspaceServices(host);
   const configured = (await host.config?.read())?.values.root;
   const root =
     typeof configured === "string" && configured.trim()

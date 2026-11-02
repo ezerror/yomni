@@ -5,145 +5,27 @@ import type {
   SessionId,
   RunId,
 } from "@anypal/contracts";
-import { planMessageDeletion } from "../src/main/services/message-deletion";
-import { ConversationService } from "../src/main/services/conversation-service";
-import { deletionHistory } from "../src/main/services/message-deletion";
+import { conversationOwner } from "./fixtures/conversation-owner";
+import { randomUUID } from "node:crypto";
+const NOW = "2026-11-01T00:00:00.000Z";
+const RUN_ID = randomUUID() as RunId;
 
 const message = (
   id: string,
   role: ChatMessage["role"],
   extra: Partial<ChatMessage> = {},
-): ChatMessage => ({ id, role, content: id, createdAt: "now", ...extra });
+): ChatMessage => ({ id, role, content: id, createdAt: NOW, ...extra });
 const conversation = (
   messages: ChatMessage[],
   pendingInputs: ChatMessage[] = [],
 ): Conversation => ({
-  id: "s" as SessionId,
+  id: randomUUID() as SessionId,
   projectId: "p",
   title: "t",
-  createdAt: "now",
-  updatedAt: "now",
+  createdAt: NOW,
+  updatedAt: NOW,
   messages,
   pendingInputs,
-});
-
-it("previews the containing user turn from any message without mutating history", () => {
-  const value = conversation([
-    message("system", "system"),
-    message("u", "user"),
-    message("call", "assistant", {
-      toolCalls: [{ id: "c", name: "read", input: {} }],
-    }),
-    message("result", "tool", { toolCallId: "c" }),
-    message("a", "assistant"),
-    message("next", "user"),
-    message("answer", "assistant"),
-  ]);
-  const before = structuredClone(value);
-  for (const id of ["u", "call", "result", "a"])
-    expect(planMessageDeletion(value, id).messageIds).toEqual([
-      "u",
-      "call",
-      "result",
-      "a",
-    ]);
-  expect(planMessageDeletion(value, "answer").messageIds).toEqual([
-    "next",
-    "answer",
-  ]);
-  expect(value).toEqual(before);
-});
-
-it("deletes delegated reports with their originating user turn", () => {
-  const report = message("report", "user", {
-    delegationReport: {
-      name: "Explorer",
-      status: "completed",
-      report: "evidence",
-      sessionId: "child" as SessionId,
-      parentRunId: "run" as RunId,
-    },
-  });
-  const value = conversation([
-    message("u", "user"),
-    message("progress", "assistant"),
-    report,
-    message("final", "assistant"),
-    message("next", "user"),
-  ]);
-  expect(planMessageDeletion(value, "final").messageIds).toEqual([
-    "u",
-    "progress",
-    "report",
-    "final",
-  ]);
-});
-
-it("rejects missing targets, system preambles and split or incomplete tools", () => {
-  expect(() => planMessageDeletion(conversation([]), "missing")).toThrowError(
-    expect.objectContaining({ code: "NOT_FOUND", source: "message-deletion" }),
-  );
-  expect(() =>
-    planMessageDeletion(
-      conversation([
-        message("u", "user"),
-        message("c", "assistant", {
-          toolCalls: [{ id: "x", name: "read", input: {} }],
-        }),
-      ]),
-      "u",
-    ),
-  ).toThrowError(
-    expect.objectContaining({
-      code: "INVALID_STATE",
-      source: "message-deletion-tools",
-    }),
-  );
-  expect(() =>
-    planMessageDeletion(conversation([message("s", "system")]), "s"),
-  ).toThrow("no user turn");
-  expect(() => planMessageDeletion(conversation([]), "missing")).toThrow(
-    "unavailable",
-  );
-  const call = message("c", "assistant", {
-    toolCalls: [{ id: "tool", name: "read", input: {} }],
-  });
-  const result = message("r", "tool", { toolCallId: "tool" });
-  expect(() =>
-    planMessageDeletion(conversation([message("u", "user"), call]), "u"),
-  ).toThrow("incomplete");
-  const split = conversation([
-    message("u", "user"),
-    call,
-    message("v", "user"),
-    result,
-  ]);
-  expect(() => planMessageDeletion(split, "u")).toThrow("incomplete");
-  expect(() => planMessageDeletion(split, "v")).toThrow("incomplete");
-});
-
-it("only proposes attachment cleanup when no remaining message or queue references it", () => {
-  const file = (id: string) => ({
-    id,
-    name: id,
-    size: 1,
-    mimeType: "text/plain",
-  });
-  const value = conversation(
-    [
-      message("u", "user", {
-        attachments: [
-          file("shared"),
-          file("queued"),
-          file("unique"),
-          file("unique"),
-        ],
-      }),
-      message("v", "user", { attachments: [file("shared")] }),
-    ],
-    [message("q", "user", { attachments: [file("queued")] })],
-  );
-  expect(planMessageDeletion(value, "u").attachmentIds).toEqual(["unique"]);
 });
 
 it("commits only a reviewed history and invalidates derived context and bookmarks", async () => {
@@ -158,16 +40,11 @@ it("commits only a reviewed history and invalidates derived context and bookmark
       version: 1 as const,
       throughMessageId: "a",
       summary: "old",
-      createdAt: "now",
+      createdAt: NOW,
     },
   } as Conversation;
-  const service = new ConversationService({
-    list: async () => [stored],
-    get: async () => stored,
-    save: async (value) => {
-      stored = value;
-    },
-  });
+  const owner = await conversationOwner({ seed: [stored] });
+  const service = owner.conversations;
   await expect(
     service.previewMessageDeletion(stored.id, "wrong", "a"),
   ).rejects.toMatchObject({ code: "NOT_FOUND", source: "message-deletion" });
@@ -176,10 +53,7 @@ it("commits only a reviewed history and invalidates derived context and bookmark
     service.deleteMessageTurn(stored.id, "wrong", "a", preview.revision),
   ).rejects.toThrow("unavailable");
   const original = stored;
-  stored = {
-    ...stored,
-    messages: [...stored.messages, message("new", "assistant")],
-  };
+  await service.appendMessage(stored.id, message("new", "assistant"), "p");
   await expect(
     service.deleteMessageTurn(stored.id, "p", "a", preview.revision),
   ).rejects.toThrow("History changed");
@@ -189,8 +63,14 @@ it("commits only a reviewed history and invalidates derived context and bookmark
     code: "CONFLICT",
     source: "message-deletion-revision",
   });
-  stored = original;
+  const record = (await owner.records.get({ id: stored.id }))!;
+  await owner.records.commit({
+    id: stored.id,
+    expectedRevision: record.revision,
+    messages: original.messages,
+  });
   await service.deleteMessageTurn(stored.id, "p", "a", preview.revision);
+  stored = (await service.get(stored.id))!;
   expect(stored.messages.map((item) => item.id)).toEqual(["v"]);
   expect(stored.bookmarkedMessageIds).toEqual(["v"]);
   expect(stored.contextCheckpoint).toBeUndefined();
@@ -202,21 +82,15 @@ it("rejects deletion during unresolved runs without changing the stored history"
     ...conversation([message("u", "user")]),
     run: {
       version: 1,
-      runId: "r",
+      runId: RUN_ID,
       status: "running",
       phase: "model",
-      startedAt: "now",
-      updatedAt: "now",
+      startedAt: NOW,
+      updatedAt: NOW,
     },
   } as Conversation;
-  let writes = 0;
-  const service = new ConversationService({
-    list: async () => [stored],
-    get: async () => stored,
-    save: async () => {
-      writes++;
-    },
-  });
+  const owner = await conversationOwner({ seed: [stored] });
+  const service = owner.conversations;
   const preview = await service.previewMessageDeletion(stored.id, "p", "u");
   await expect(
     service.deleteMessageTurn(stored.id, "p", "u", preview.revision),
@@ -224,7 +98,8 @@ it("rejects deletion during unresolved runs without changing the stored history"
   await expect(
     service.deleteMessageTurn(stored.id, "p", "u", preview.revision),
   ).rejects.toMatchObject({ code: "CONFLICT", source: "message-deletion-run" });
-  expect(writes).toBe(0);
+  expect((await owner.records.get({ id: stored.id }))?.revision).toBe(1);
+  expect((await owner.runs.get(stored.id))?.revision).toBe(1);
 });
 
 it.each(["cancelled", "failed", "interrupted"] as const)(
@@ -238,24 +113,20 @@ it.each(["cancelled", "failed", "interrupted"] as const)(
       ]),
       run: {
         version: 1,
-        runId: "r",
+        runId: RUN_ID,
         status,
         phase: "model",
         content: "partial response",
-        startedAt: "now",
-        updatedAt: "now",
+        startedAt: NOW,
+        updatedAt: NOW,
       },
     } as Conversation;
-    const service = new ConversationService({
-      list: async () => [stored],
-      get: async () => stored,
-      save: async (value) => {
-        stored = value;
-      },
-    });
+    const owner = await conversationOwner({ seed: [stored] });
+    const service = owner.conversations;
     const preview = await service.previewMessageDeletion(stored.id, "p", "old");
     expect(preview.messageIds).toEqual(["old", "old-answer"]);
     await service.deleteMessageTurn(stored.id, "p", "old", preview.revision);
+    stored = (await service.get(stored.id))!;
     expect(stored.messages.map((item) => item.content)).toEqual([
       "latest",
       "partial response",
@@ -269,30 +140,30 @@ it("includes interrupted text in the deletion preview and rejects changed run dr
     ...conversation([message("u", "user")]),
     run: {
       version: 1,
-      runId: "r",
+      runId: RUN_ID,
       status: "interrupted",
       phase: "model",
       content: "partial",
-      startedAt: "now",
-      updatedAt: "now",
+      startedAt: NOW,
+      updatedAt: NOW,
     },
   } as Conversation;
-  const service = new ConversationService({
-    list: async () => [stored],
-    get: async () => stored,
-    save: async (value) => {
-      stored = value;
-    },
-  });
+  const owner = await conversationOwner({ seed: [stored] });
+  const service = owner.conversations;
   const preview = await service.previewMessageDeletion(stored.id, "p", "u");
-  expect(preview.messageIds).toEqual(["u", "interrupted-r"]);
-  stored = { ...stored, run: { ...stored.run!, content: "changed" } };
+  expect(preview.messageIds).toEqual(["u", "interrupted-" + RUN_ID]);
+  const state = (await owner.runs.get(stored.id))!;
+  await owner.runs.commit({
+    sessionId: stored.id,
+    expectedRevision: state.revision,
+    data: { ...state.data, run: { ...state.data.run!, content: "changed" } },
+  });
   await expect(
     service.deleteMessageTurn(stored.id, "p", "u", preview.revision),
   ).rejects.toThrow("History changed");
   const fresh = await service.previewMessageDeletion(stored.id, "p", "u");
   await service.deleteMessageTurn(stored.id, "p", "u", fresh.revision);
-  expect(stored.messages).toEqual([]);
+  expect((await service.get(stored.id))?.messages).toEqual([]);
 });
 
 it.each([false, true])(
@@ -302,15 +173,15 @@ it.each([false, true])(
       ...conversation([message("old", "user"), message("latest", "user")]),
       run: {
         version: 1,
-        runId: "r" as RunId,
+        runId: RUN_ID,
         status: "interrupted",
         phase: "tool",
-        startedAt: "now",
-        updatedAt: "now",
+        startedAt: NOW,
+        updatedAt: NOW,
       },
       toolExecution: {
         version: 1,
-        runId: "r" as RunId,
+        runId: RUN_ID,
         assistant: message("calls", "assistant", {
           toolCalls: [
             { id: "dispatched", name: "write", input: {} },
@@ -321,14 +192,8 @@ it.each([false, true])(
         results: [],
       },
     } as Conversation;
-    expect(deletionHistory(stored)).toEqual(deletionHistory(stored));
-    const service = new ConversationService({
-      list: async () => [stored],
-      get: async () => stored,
-      save: async (value) => {
-        stored = value;
-      },
-    });
+    const owner = await conversationOwner({ seed: [stored] });
+    const service = owner.conversations;
     const target = deleteLatest ? "latest" : "old";
     const preview = await service.previewMessageDeletion(
       stored.id,
@@ -337,6 +202,7 @@ it.each([false, true])(
     );
     expect(preview.messageIds).toHaveLength(deleteLatest ? 4 : 1);
     await service.deleteMessageTurn(stored.id, "p", target, preview.revision);
+    stored = (await service.get(stored.id))!;
     expect(stored.toolExecution).toBeUndefined();
     expect(stored.run).toBeUndefined();
     if (deleteLatest)

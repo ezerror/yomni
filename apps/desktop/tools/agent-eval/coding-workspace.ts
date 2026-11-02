@@ -1,6 +1,6 @@
 import { FileCommandService } from "../../src/main/plugins/files/file-command-service";
 import { ProcessCommandService } from "../../src/main/processes/process-command-service";
-import { backendCommandClient } from "../../src/main/plugins/commands/backend-command-client";
+import { backendCommandClient } from "@anypal/plugin-host";
 import { pluginPath } from "../workspace-paths.mjs";
 import {
   mkdtemp,
@@ -15,25 +15,20 @@ import { join, dirname, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { ToolRegistry } from "@anypal/agent-host";
-import { frontendAssets } from "../../src/main/plugins/frontend-assets";
+import { agentToolsRuntime } from "../../../../tools/test-fixtures/agent-tools-runtime";
+import { builtSource } from "../../../../tools/test-fixtures/run-owner";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
+import {
+  TOOL_PROVIDER_CONTRACT,
+  TOOL_AUTHORIZATIONS_CONTRACT,
+} from "@anypal/contracts/tool-provider";
+import {
+  AgentSupportClient,
+  AGENT_SUPPORT_PROMPTS_CONTRACT,
+} from "@anypal/plugin-sdk/agent-support";
 
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { readPluginManifest } from "../../../../packages/plugin-host/src/testing";
-import { createRequire } from "node:module";
-import type { PluginModule } from "@anypal/contracts";
-const loadPlugin = (id: string): PluginModule =>
-  createRequire(join(process.cwd(), "package.json"))(
-    pluginPath(id, "dist/index.cjs"),
-  );
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
 import type { CodingFixture } from "./coding-fixtures";
-
-/** Manifests are read from the plugin directories, the way the host reads them. */
-function manifestOf(id: string) {
-  return readPluginManifest(pluginPath(id));
-}
-const workspaceManifest = manifestOf("filesystem");
-const searchManifest = manifestOf("search");
 
 export type CodingToolCombination = "workspace" | "workspace+search";
 
@@ -66,75 +61,122 @@ export async function codingWorkspace(
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), content);
   }
-  const registry = new ToolRegistry();
   const lifetime = new AbortController();
-  let processes: ProcessCommandService;
-  const runtime: PluginRuntime = new PluginRuntime(
-    registry,
-    () => true,
-    async () => join(temporary, "plugin-data"),
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    [
+  let runtime!: PluginRuntime;
+  let files!: FileCommandService;
+  let processes!: ProcessCommandService;
+  const definition = {
+    id: "fixture_test",
+    title: "Run fixture tests",
+    description:
+      "Run the immutable acceptance tests for the current task. Takes no arguments; returns pass/fail, diagnostic output and unrelated-file violations.",
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    requiredPermissions: [],
+  };
+  const sources = [
+    await builtSource("filesystem"),
+    await builtSource("agent-support"),
+  ];
+  if (toolCombination === "workspace+search")
+    sources.push(await builtSource("search"));
+  sources.push({
+    manifest: parsePluginManifest({
+      id: "eval.fixture",
+      name: "Fixture tests",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: [],
+      declarations: {},
+      tools: [definition],
+      provides: { "eval.fixture.tools": TOOL_PROVIDER_CONTRACT },
+      consumes: {
+        toolAuthorizations: {
+          ...TOOL_AUTHORIZATIONS_CONTRACT,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+      },
+    }),
+    load: async () => ({
+      activate: async (host) =>
+        toolProviderContributions(host, {
+          tools: [
+            {
+              definition,
+              execute: async (_input, context) => checks(context.signal),
+            },
+          ],
+        }),
+    }),
+  });
+  const owner = await agentToolsRuntime({
+    root: temporary,
+    sources,
+    consumerPermissions: [
+      ...codingToolPermissions(toolCombination),
+      "pal.agent-support.read",
+    ],
+    consumes: {
+      prompts: { ...AGENT_SUPPORT_PROMPTS_CONTRACT, autoBind: true },
+    },
+    configure: async (selected) => {
+      runtime = selected;
+      files = new FileCommandService(
+        join(temporary, "grants.json"),
+        () => "eval",
+      );
+      await files.initialize();
+      files.register(runtime);
+      processes = new ProcessCommandService(runtime, () => lifetime.signal);
+      processes.register();
+    },
+    extensions: [
       {
         context: (entry) => ({
           command: backendCommandClient({
             owner: entry.source.manifest.id,
             activation: entry.controller!.signal,
             registry: runtime.commands,
-            current: () => registry.currentContext(),
-            scope: (project) =>
-              runtime.lifetime(entry.source.manifest.id).signal,
-            account: () => lifetime.signal,
-            bindOperation: (id, signal) => processes.bindOperation(id, signal),
+            serviceContext: () =>
+              runtime.currentServiceCall(entry.source.manifest.id),
+            callPolicy: () => runtime.currentCallPolicy(),
+            resourceSignal: () =>
+              AbortSignal.any([
+                runtime.lifetime(entry.source.manifest.id).signal,
+                lifetime.signal,
+              ]),
+            onResult: (id, input, result, context, signal) => {
+              if (
+                id === "pal.process.start" &&
+                context.toolCallId &&
+                (input as { mode?: string })?.mode === "pipe"
+              )
+                processes.bindOperation(
+                  (result as import("@anypal/contracts").ProcessSnapshot)
+                    .processId,
+                  signal,
+                );
+            },
           }),
         }),
       },
     ],
-  );
-  const files = new FileCommandService(
-    join(temporary, "grants.json"),
-    () => "eval",
-  );
-  await files.initialize();
-  files.register(runtime);
-  processes = new ProcessCommandService(runtime, () => lifetime.signal);
-  processes.register();
-  runtime.add({
-    manifest: workspaceManifest,
-    load: async () => loadPlugin("filesystem"),
-    readFrontend: frontendAssets(pluginPath("filesystem"), workspaceManifest),
   });
-  if (toolCombination === "workspace+search")
-    runtime.add({
-      manifest: searchManifest,
-      load: async () => loadPlugin("search"),
-      readFrontend: frontendAssets(pluginPath("search"), searchManifest),
-    });
-  await runtime.reconcile(
-    new Set([
-      workspaceManifest.id,
-      ...(toolCombination === "workspace+search" ? [searchManifest.id] : []),
-    ]),
+  await owner.client.setLoadingMode(
+    sources.flatMap(
+      (source) => source.manifest.tools?.map((tool) => tool.id) ?? [],
+    ),
+    "resident",
   );
-  const inactive = runtime
-    .list()
-    .filter(
-      ({ manifest, state }) =>
-        (manifest.id === workspaceManifest.id ||
-          (toolCombination === "workspace+search" &&
-            manifest.id === searchManifest.id)) &&
-        state !== "active",
-    );
-  if (inactive.length)
-    throw new Error(
-      `Coding tool combination unavailable: ${inactive
-        .map(({ manifest, error }) => `${manifest.id}: ${error ?? "inactive"}`)
-        .join("; ")}`,
-    );
+  const support = new AgentSupportClient({
+    prompts: owner.host.services!.prompts!,
+  });
   let stage = 0;
   const checks = async (signal?: AbortSignal) => {
     // The oracle is outside the editable workspace and recreated from trusted fixture data.
@@ -160,6 +202,7 @@ export async function codingWorkspace(
             maxBuffer: 64000,
             ...(signal ? { signal } : {}),
             env: {
+              ELECTRON_RUN_AS_NODE: "1",
               ...(process.env.SystemRoot
                 ? { SystemRoot: process.env.SystemRoot }
                 : {}),
@@ -211,27 +254,27 @@ export async function codingWorkspace(
       violations,
     };
   };
-  registry.register("fixture", {
-    definition: {
-      id: "fixture_test",
-      title: "Run fixture tests",
-      description:
-        "Run the immutable acceptance tests for the current task. Takes no arguments; returns pass/fail, diagnostic output and unrelated-file violations.",
-      inputSchema: {
-        type: "object",
-        properties: {},
-        additionalProperties: false,
-      },
-      requiredPermissions: [],
-    },
-    execute: async (_input, context) => checks(context.signal),
-  });
   return {
     root,
-    registry,
+    openExecutor: (
+      context: import("@anypal/contracts").ToolContext,
+      permissions = codingToolPermissions(toolCombination),
+    ) =>
+      owner.client.openExecutor(context, {
+        restrictions: { permissionBudget: [...permissions] },
+      }),
     collectPromptSections: (
       request: import("@anypal/contracts").PromptSectionRequest,
-    ) => runtime.promptSections.collect(request),
+    ) => {
+      const { signal, ...data } = request;
+      return support
+        .withScope({
+          signal,
+          ...(request.projectId ? { projectId: request.projectId } : {}),
+          sessionId: request.sessionId,
+        })
+        .collectPromptSections(data);
+    },
     checks,
     setStage(value: number) {
       stage = value;
@@ -242,7 +285,7 @@ export async function codingWorkspace(
     async close() {
       lifetime.abort();
       files.dispose();
-      await runtime.reconcile(new Set());
+      await owner.close();
       await rm(temporary, {
         recursive: true,
         force: true,

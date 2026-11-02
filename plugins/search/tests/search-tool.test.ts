@@ -1,3 +1,6 @@
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
+import { readPluginManifest } from "../../../packages/plugin-host/src/testing";
+const manifest = readPluginManifest(new URL("..", import.meta.url));
 import { fixtureCommands } from "./command-fixture";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,14 +14,21 @@ it("Search skips generated directories, matches literal text and rejects out-of-
     await mkdir(join(root, "node_modules"));
     await writeFile(join(root, "code.ts"), "one\nfind [this]\nthree");
     await writeFile(join(root, "node_modules", "skip.txt"), "find [this]");
-    const contributions = await search({
-      command: fixtureCommands,
-      pluginId: "search",
-      storagePath: root,
-      grantedPermissions: new Set(["pal.fs.read"]),
-      signal: new AbortController().signal,
-    });
-    const execute = contributions!.tools![0]!.execute;
+    const provider = await toolProviderFixture(
+      search,
+      {
+        command: fixtureCommands,
+        pluginId: "search",
+        storagePath: root,
+        grantedPermissions: new Set(["pal.fs.read"]),
+        signal: new AbortController().signal,
+      },
+      manifest,
+    );
+    const execute = (
+      input: unknown,
+      context: import("@anypal/contracts").ToolContext,
+    ) => provider.invoke("grep_search", input, context);
     const context = {
       workspacePath: root,
       sessionId: "s",

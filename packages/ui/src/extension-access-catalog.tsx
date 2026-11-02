@@ -31,6 +31,7 @@ export type ExtensionAccessState =
 /** Presentation data only. The caller resolves declarations and runtime state. */
 export interface ExtensionAccessRow {
   readonly connection?: PluginServiceConnection | undefined;
+  readonly optional?: boolean | undefined;
   readonly id: string;
   readonly title: string;
   readonly description: string;
@@ -123,6 +124,7 @@ const english = {
     "consumer-inactive": "Plugin not active",
     "consumer-unavailable": "Plugin unavailable",
     "restart-required": "Reconnect plugin",
+    "selection-expired": "Repeat operation",
   } satisfies Record<PluginServiceConnectionState, string>,
 };
 const chinese: typeof english = {
@@ -185,6 +187,7 @@ const chinese: typeof english = {
     "consumer-inactive": "本插件未运行",
     "consumer-unavailable": "本插件暂不可用",
     "restart-required": "需要重新连接插件",
+    "selection-expired": "请重新执行操作",
   },
 };
 
@@ -199,6 +202,10 @@ function connectionHelp(
   const help: Partial<
     Record<PluginServiceConnectionState, readonly [string, string]>
   > = {
+    "selection-expired": [
+      "The provider restarted. Repeat the operation to use its current connection.",
+      "提供方已重启，请重新执行操作以使用当前连接。",
+    ],
     "binding-missing": [
       "Configure a provider for this service.",
       "请为此服务选择提供方。",
@@ -449,7 +456,9 @@ export function ExtensionAccessCatalog({
                         ...row.tags.map((tag) => tag.title),
                         row.scope && copy.scope[row.scope],
                         row.commandVisibility === "private" && copy.internal,
-                        row.connection?.requirement.optional && copy.optional,
+                        (row.optional ||
+                          row.connection?.requirement.optional) &&
+                          copy.optional,
                         row.scope === "filesystem" &&
                           row.state === "active" &&
                           copy.approvedPaths,

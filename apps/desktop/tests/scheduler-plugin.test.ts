@@ -1,15 +1,15 @@
 import { expect, it, vi } from "vitest";
-import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { execFileSync } from "node:child_process";
 import { parse } from "yaml";
 import type { RunId } from "@anypal/contracts";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
-import { localPluginSource } from "../src/main/plugins/local-plugin-source";
-import { schedulingExtension } from "../src/main/plugins/scheduling-extension";
-import type { ScheduledRunHostApi } from "../src/main/services/scheduled-run-host";
+import type { RunSchedulingOperations } from "@anypal/contracts/run-execution";
+import type { PluginSource } from "@anypal/plugin-host";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+import { startConversationRuntime } from "../../../tools/test-fixtures/conversation-runtime";
+import { runSchedulingProtocol } from "../../../tools/test-fixtures/run-scheduling";
 
 it("ships the scheduler as a default built-in host workbench and dispatches task-owned runs", async () => {
   const defaults = parse(
@@ -36,28 +36,7 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
       sourceDirectory: "plugins/scheduler",
     },
   ]);
-  const directory = fileURLToPath(
-    new URL("../../../plugins/scheduler", import.meta.url),
-  );
-  // Build outside Vite's module transform worker, as the installed plugin CLI does.
-  execFileSync(
-    process.execPath,
-    [
-      fileURLToPath(
-        new URL(
-          "../../../packages/plugin-build/dist/build.mjs",
-          import.meta.url,
-        ),
-      ),
-      ".",
-    ],
-    {
-      cwd: directory,
-      windowsHide: true,
-      stdio: "pipe",
-    },
-  );
-  const source = await localPluginSource(directory);
+  const source = await builtSource("scheduler");
   expect(source.manifest.frontends).toBeUndefined();
   expect(source.manifest.hostRenderers?.scheduler?.entry).toBe("main.js");
   const storage = await mkdtemp(join(tmpdir(), "pal-builtin-scheduler-"));
@@ -72,49 +51,67 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
     selection,
   };
   const prepare = vi.fn(async () => target);
-  const start = vi.fn<ScheduledRunHostApi["start"]>(async () => ({
+  const start = vi.fn<RunSchedulingOperations["start"]>(async () => ({
     runId: "run" as RunId,
   }));
-  const host: ScheduledRunHostApi = {
+  const host: Partial<RunSchedulingOperations> = {
     target: async (projectId, sessionId, selection) => ({
       projectId,
       sessionId,
       selection,
     }),
-    options: async () => ({ conversations: [], models: [] }),
+    options: async () => ({
+      conversations: [],
+      models: [],
+      isolatedWorkspaces: false,
+    }),
     capture: async () => target,
     prepare,
     start,
     inspect: async () => ({ busy: true, outcome: "running" }),
   };
-  const tools = new ToolRegistry();
-  let runtime: AgentPluginRuntime;
-  runtime = new AgentPluginRuntime(
-    tools,
-    () => true,
-    async (id) => {
-      const path = join(storage, id);
-      await mkdir(path);
-      return path;
-    },
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    [
-      schedulingExtension(
-        (owner, project) => runtime.available(owner),
-        (owner, project) => runtime.lifetime(owner).signal,
-        () => host,
-      ),
-    ],
+  let tools!: AgentToolsClient;
+  const callers: string[] = [];
+  const protocol = runSchedulingProtocol(host, (_operation, context) =>
+    callers.push(context.caller),
   );
+  const consumer: PluginSource = {
+    manifest: {
+      id: "example.scheduler-view",
+      name: "Schedule tools",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.agent-tools.read"],
+      declarations: {},
+      consumes: {
+        catalog: {
+          contract: "pal.agent-tools.catalog",
+          apiVersion: 1,
+          autoBind: true,
+        },
+      },
+    },
+    load: async () => ({
+      activate: async (context) => {
+        tools = new AgentToolsClient({ catalog: context.services!.catalog! });
+      },
+    }),
+  };
+  const h = await startConversationRuntime({
+    root: storage,
+    sources: [protocol, source, await builtSource("agent-tools"), consumer],
+  });
+  const runtime = h.runtime;
   try {
-    runtime.add(source);
-    await runtime.reconcile(new Set(["pal.scheduler"]));
-    expect(runtime.list()[0]).toMatchObject({ state: "active" });
-    expect(tools.get("schedule_manage")).toBeDefined();
+    expect(
+      runtime.list().find((row) => row.manifest.id === "pal.scheduler"),
+    ).toMatchObject({ state: "active" });
+    expect(
+      (await tools.settings()).tools.some(
+        (item) => item.definition.id === "schedule_manage",
+      ),
+    ).toBe(true);
     const view = await runtime.ui.request(
       {
         id: "pal.scheduler.workbench",
@@ -149,22 +146,34 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
       "Review",
       false,
       expect.objectContaining({
-        owner: "pal.scheduler",
         conversationMode: "native",
       }),
     );
     expect(start).toHaveBeenCalledWith(
-      "pal.scheduler",
       target,
       "Summarize progress",
       expect.any(AbortSignal),
       undefined,
     );
-    await runtime.reconcile(new Set());
-    expect(start.mock.calls[0]![3].aborted).toBe(true);
-    expect(tools.get("schedule_manage")).toBeUndefined();
+    expect(callers.every((owner) => owner === "pal.scheduler")).toBe(true);
+    const enabled = new Set(
+      runtime
+        .list()
+        .filter(
+          (row) =>
+            row.state === "active" && row.manifest.id !== "pal.scheduler",
+        )
+        .map((row) => row.manifest.id),
+    );
+    await runtime.reconcile(enabled);
+    expect(start.mock.calls[0]![2].aborted).toBe(true);
+    expect(
+      (await tools.settings()).tools.some(
+        (item) => item.definition.id === "schedule_manage",
+      ),
+    ).toBe(false);
   } finally {
-    await runtime.close();
+    await h.close();
     await rm(storage, { recursive: true, force: true });
   }
 }, 60000);

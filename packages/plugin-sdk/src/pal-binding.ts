@@ -6,8 +6,11 @@ import type {
   PluginLifetime,
   PluginFinalizationLease,
   ServiceCallContext,
+  PluginTasksApi,
+  TaskHandle,
 } from "@anypal/contracts/plugin";
 import type { PluginRegistration } from "./registration";
+import type { ToolContext } from "@anypal/contracts";
 
 interface Binding {
   context: PluginContext;
@@ -16,6 +19,36 @@ interface Binding {
   readonly invocationSignal?: AbortSignal;
 }
 const bindings = new AsyncLocalStorage<Binding>();
+const operationContexts = new AsyncLocalStorage<{
+  readonly owner: PluginContext;
+  readonly context: ToolContext;
+}>();
+const callbackOrigins = new WeakMap<
+  Function,
+  { readonly original: Function; readonly binding: Binding }
+>();
+
+/** SDK-local invocation data only; all command authority remains in the host's current call policy. */
+export function withPalOperationContext<T>(
+  owner: PluginContext,
+  context: ToolContext,
+  operation: () => T,
+): T {
+  const binding = bindings.getStore();
+  if (binding && binding.context !== owner)
+    throw new Error("Tool operation belongs to another SDK binding");
+  return operationContexts.run({ owner, context }, operation);
+}
+export function currentPalOperationContext(
+  binding: Binding,
+): ToolContext | undefined {
+  const operation = operationContexts.getStore();
+  if (!operation) return undefined;
+  if (operation.owner !== binding.context)
+    throw new Error("Tool operation belongs to another SDK binding");
+  operation.context.signal.throwIfAborted();
+  return operation.context;
+}
 // Production builds embed one SDK instance per freshly loaded plugin entry.
 // This immutable owner also covers native/third-party callbacks with no ALS scope.
 let moduleBinding: Binding | undefined;
@@ -35,7 +68,11 @@ export function assertPalBinding(binding: Binding): void {
 export function assertPalAccess(binding: Binding, key: PropertyKey): void {
   if (binding.finalizationLease) {
     binding.finalizationLease.assertActive();
-    if (!["services", "serviceEvents", "lifetime"].includes(String(key)))
+    if (
+      !["services", "serviceEvents", "lifetime", "withCallPolicy"].includes(
+        String(key),
+      )
+    )
       throw new Error(
         "Only completion services are available during finalization",
       );
@@ -140,7 +177,7 @@ export function bindPalCallbacks<T>(
     };
     // Keep async rejection semantics: callers may pass the returned promise to
     // cancellation/error handlers without surrounding the call in try/catch.
-    return (
+    const wrapped = (
       value.constructor.name === "AsyncFunction"
         ? async function (this: unknown, ...args: unknown[]) {
             return invoke(this, args);
@@ -149,6 +186,8 @@ export function bindPalCallbacks<T>(
             return invoke(this, args);
           }
     ) as T;
+    callbackOrigins.set(wrapped as Function, { original: value, binding });
+    return wrapped;
   }
   if (!value || typeof value !== "object") return value;
   const prototype = Object.getPrototypeOf(value);
@@ -169,6 +208,59 @@ export function bindPalCallbacks<T>(
       configurable: true,
     });
   return output;
+}
+
+/** A task is a new admitted operation; its callback cannot retain a closed launching RPC. */
+function backendTasks(
+  context: PluginContext,
+  api: PluginTasksApi,
+): PluginTasksApi {
+  const owner: Binding = { context };
+  return {
+    start: (input) => {
+      const invoking = currentPalBinding(false);
+      if (invoking.context !== context)
+        throw new Error("Background task belongs to another plugin");
+      assertPalAccess(invoking, "tasks");
+      let callback = input.run;
+      for (
+        let original = callbackOrigins.get(callback);
+        original;
+        original = callbackOrigins.get(callback)
+      ) {
+        if (original.binding.context !== context)
+          throw new Error("Background callback belongs to another plugin");
+        callback = original.original as typeof callback;
+      }
+      const task = api.start({
+        ...input,
+        run: (execution) =>
+          bindings.run({ context, invocationSignal: execution.signal }, () =>
+            withPalOperationContext(context, execution.invocation, () =>
+              callback.call(input, execution),
+            ),
+          ),
+      });
+      return {
+        ...task,
+        subscribe(
+          listener: Parameters<TaskHandle["subscribe"]>[0],
+          onError?: Parameters<TaskHandle["subscribe"]>[1],
+        ) {
+          return task.subscribe(
+            (snapshot) => {
+              if (!context.signal.aborted)
+                bindings.run(owner, () => listener(snapshot));
+            },
+            (error) => {
+              if (!context.signal.aborted)
+                bindings.run(owner, () => onError?.(error));
+            },
+          );
+        },
+      };
+    },
+  };
 }
 
 export function withPalRegistration<T>(
@@ -326,6 +418,16 @@ export function bindPluginModule(module: PluginModule): PluginModule {
         throw new Error(
           "Plugin module is already activated; load a fresh entry",
         );
+      const taskApi = context.tasks;
+      if (taskApi) {
+        const platform = context;
+        let tasks!: PluginTasksApi;
+        context = new Proxy(platform, {
+          get: (target, key) =>
+            key === "tasks" ? tasks : Reflect.get(target, key, target),
+        });
+        tasks = backendTasks(context, taskApi);
+      }
       const binding = { context };
       if (moduleBinding && moduleBinding.context !== context)
         sharedModule = true;

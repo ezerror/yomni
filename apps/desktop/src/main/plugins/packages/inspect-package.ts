@@ -7,8 +7,6 @@ import {
 } from "@anypal/plugin-host";
 import type { ValidatedPluginPackage } from "@anypal/contracts";
 
-const MAX_METADATA_BYTES = 2 * 1024 * 1024;
-
 function inside(root: string, target: string): void {
   const path = relative(root, target);
   if (
@@ -35,24 +33,9 @@ async function json(root: string, path: string): Promise<unknown> {
   const handle = await open(target, "r");
   try {
     const metadata = await handle.stat();
-    if (!metadata.isFile() || metadata.size > MAX_METADATA_BYTES)
-      throw new Error("PAL package metadata exceeds its size limit");
-    // A fixed buffer also bounds a file which grows after stat().
-    const buffer = Buffer.alloc(MAX_METADATA_BYTES + 1);
-    let offset = 0;
-    while (offset < buffer.length) {
-      const read = await handle.read(
-        buffer,
-        offset,
-        buffer.length - offset,
-        offset,
-      );
-      if (!read.bytesRead) break;
-      offset += read.bytesRead;
-    }
-    if (offset > MAX_METADATA_BYTES)
-      throw new Error("PAL package metadata exceeds its size limit");
-    return JSON.parse(buffer.subarray(0, offset).toString("utf8"));
+    if (!metadata.isFile())
+      throw new Error("PAL package metadata must be a regular file");
+    return JSON.parse(await handle.readFile("utf8"));
   } finally {
     await handle.close();
   }

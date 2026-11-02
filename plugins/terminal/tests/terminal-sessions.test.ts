@@ -1,3 +1,4 @@
+import { localTasks } from "../../../tools/test-fixtures/local-tasks";
 import { processHost } from "./helpers/process-host.mjs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { TerminalSessions } from "../src/sessions";
@@ -6,20 +7,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { activate } from "../src";
-import { terminalFixture, executePrepared } from "./helpers/terminal-fixture";
+import { terminalFixture } from "./helpers/terminal-fixture";
 
 it("explicit background preserves output, scope cancellation and persistent logs", async () => {
   const f = await terminalFixture();
-  const contributions = await activate(f.host);
-  const execute = contributions!.tools!.find(
-    (t) => t.definition.id === "terminal_execute",
-  )!;
-  const sessions = contributions!.tools!.find(
-    (t) => t.definition.id === "terminal_session",
-  )!;
+  const provider = await f.activate();
+  const contributions = provider.contributions;
+  const executeId = "terminal_execute";
+  const sessionsId = "terminal_session";
   try {
-    const started = (await executePrepared(
-      execute,
+    const started = (await provider.invoke(
+      executeId,
       {
         command:
           process.platform === "win32"
@@ -33,7 +31,8 @@ it("explicit background preserves output, scope cancellation and persistent logs
     expect(started.sessionId).toBeTruthy();
     expect(started.expiresAt).toBeNull();
     await expect(
-      sessions.execute(
+      provider.invoke(
+        sessionsId,
         { action: "read", sessionId: started.sessionId },
         { ...f.context, sessionId: "other" },
       ),
@@ -43,7 +42,8 @@ it("explicit background preserves output, scope cancellation and persistent logs
     await expect
       .poll(
         async () => {
-          const read = (await sessions.execute(
+          const read = (await provider.invoke(
+            sessionsId,
             { action: "read", sessionId: started.sessionId, cursor },
             f.context,
           )) as any;
@@ -58,7 +58,8 @@ it("explicit background preserves output, scope cancellation and persistent logs
     expect(output).toContain("first");
     expect(
       (
-        (await sessions.execute(
+        (await provider.invoke(
+          sessionsId,
           { action: "read", sessionId: started.sessionId, cursor },
           f.context,
         )) as any
@@ -66,12 +67,14 @@ it("explicit background preserves output, scope cancellation and persistent logs
     ).toBe("");
     f.revokeScope();
     await f.drain();
-    const ended = (await sessions.execute(
+    const ended = (await provider.invoke(
+      sessionsId,
       { action: "read", sessionId: started.sessionId, cursor },
       f.context,
     )) as any;
     expect(ended).toMatchObject({ done: true, status: "cancelled" });
-    const saved = (await sessions.execute(
+    const saved = (await provider.invoke(
+      sessionsId,
       { action: "read_log", sessionId: started.sessionId },
       f.context,
     )) as any;
@@ -100,9 +103,9 @@ it("background execution survives unavailable log storage and output above the l
         "pal.storage.read",
         "pal.storage.write",
       ]),
-      runBackground: (_context, run) => {
-        task = run(controller.signal);
-      },
+      tasks: localTasks(controller.signal, (promise) => {
+        task = promise as Promise<void>;
+      }),
     });
     const context = {
       sessionId: "s",
@@ -140,12 +143,11 @@ it("foreground commands return output without creating log storage", async () =>
   try {
     // Even an unusable log directory must not affect foreground execution.
     await writeFile(join(f.root, "logs"), "not a directory");
-    const contributions = await activate(f.host);
-    const execute = contributions!.tools!.find(
-      (t) => t.definition.id === "terminal_execute",
-    )!;
-    const result = (await executePrepared(
-      execute,
+    const provider = await f.activate();
+    const contributions = provider.contributions;
+    const executeId = "terminal_execute";
+    const result = (await provider.invoke(
+      executeId,
       { command: "echo FOREGROUND", description: "foreground" },
       f.context,
     )) as any;

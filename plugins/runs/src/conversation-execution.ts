@@ -1,0 +1,126 @@
+import type {
+  ConversationExecutionBinding,
+  ConversationExecutorDefinition,
+  ConversationExecutorRef,
+  StartRunInput,
+  ToolContext,
+} from "./domain";
+import type { DelegationService } from "./delegation-service";
+export type ResolveConversationExecutor = (
+  reference: ConversationExecutorRef,
+  context: ToolContext,
+) => Promise<{ owner: string; definition: ConversationExecutorDefinition }>;
+
+export async function prepareConversationExecution(
+  input: StartRunInput,
+  stored: ConversationExecutionBinding | undefined,
+  resolve: ResolveConversationExecutor | undefined,
+  delegation: Pick<DelegationService, "resolveExecution">,
+  context: ToolContext,
+): Promise<ConversationExecutionBinding | undefined> {
+  if (stored) {
+    if (
+      input.executor &&
+      (input.executor.source !== stored.reference.source ||
+        input.executor.id !== stored.reference.id)
+    )
+      throw new Error("当前会话已绑定智能体，请新建会话后切换");
+    // Explicitly selecting the same reference can adopt a provider's latest policy
+    // for older snapshots which predate policyMode. New snapshots always store it.
+    const current =
+      stored.policyMode === undefined && input.executor && resolve
+        ? await resolve(stored.reference, context)
+        : undefined;
+    if (
+      stored.policyMode === "latest" ||
+      current?.definition.policyMode === "latest"
+    ) {
+      if (!resolve) throw new Error("Executor provider unavailable");
+      return prepareConversationExecution(
+        { ...input, executor: stored.reference },
+        undefined,
+        async (reference, scoped) => {
+          const resolved = current ?? (await resolve(reference, scoped));
+          if (resolved.owner !== stored.owner)
+            throw new Error("Executor provider ownership changed");
+          if (resolved.definition.kind === "default")
+            throw new Error("The bound executor no longer defines a role");
+          return resolved;
+        },
+        delegation,
+        context,
+      );
+    }
+    if (stored.modelPolicy !== "conversation") return stored;
+    const execution = await delegation.resolveExecution(
+      {
+        id: "primary",
+        name: stored.name,
+        prompt: stored.execution.prompt,
+        tools: stored.execution.toolIds,
+        limits: stored.execution.limits,
+        selection: input.selection,
+      },
+      input.selection,
+      context,
+      undefined,
+      true,
+    );
+    return {
+      ...stored,
+      execution: { ...stored.execution, selection: execution.selection },
+    };
+  }
+  if (!input.executor) return undefined;
+  if (!resolve) throw new Error("智能体目录暂不可用，请稍后重试");
+  const { owner, definition } = await resolve(input.executor, context);
+  if (definition.kind === "default") return undefined;
+  if (!definition.role) throw new Error("智能体配置缺少工作指令，请检查配置");
+  try {
+    const execution = await delegation.resolveExecution(
+      definition.modelPolicy === "conversation"
+        ? { ...definition.role, selection: input.selection }
+        : definition.role,
+      input.selection,
+      context,
+      undefined,
+      true,
+    );
+    const members = await Promise.all(
+      (definition.members ?? []).map(async (member) => {
+        const effective = await delegation.resolveExecution(
+          member,
+          execution.selection,
+          context,
+        );
+        return {
+          ...member,
+          tools: effective.toolIds,
+          selection: effective.selection,
+          limits: effective.limits,
+        };
+      }),
+    );
+    context.signal.throwIfAborted();
+    return {
+      reference: { ...input.executor },
+      owner,
+      name: definition.name,
+      kind: definition.kind,
+      ...(definition.icon ? { icon: definition.icon } : {}),
+      revision: definition.revision,
+      ...(definition.modelPolicy
+        ? { modelPolicy: definition.modelPolicy }
+        : {}),
+      policyMode: definition.policyMode ?? "snapshot",
+      execution,
+      members,
+    };
+  } catch (error) {
+    context.signal.throwIfAborted();
+    console.warn("Executor policy preparation failed", error);
+    throw new Error(
+      "无法启动此智能体，请检查配置的模型和工具；当前仅支持由宿主运行的 API 模型",
+    );
+  }
+}

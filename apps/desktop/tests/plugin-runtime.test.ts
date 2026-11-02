@@ -4,7 +4,7 @@ import {
   type PluginSource,
 } from "@anypal/plugin-host";
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
 import type {
   PluginManifest,
   PluginModule,

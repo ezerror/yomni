@@ -1,0 +1,866 @@
+{
+  "title": "Skills",
+  "category": "system",
+  "permissions": [
+    "pal.skills.read",
+    "pal.skills.manage",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.fs.read",
+    "pal.fs.write",
+    "pal.network.fetch",
+    "pal.agent-support.read",
+    "pal.conversation-workflow.read",
+    "pal.workspace-resources.manage",
+    "pal.workspace-resources.use"
+  ],
+  "optionalPermissions": [
+    "pal.agent-support.read",
+    "pal.conversation-workflow.read",
+    "pal.workspace-resources.manage",
+    "pal.workspace-resources.use"
+  ],
+  "contributions": ["services", "permissions"],
+  "requiresHost": {
+    "pal.context.catalog": 1,
+    "pal.context.selectService": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.services.callerAuthority": 1
+  },
+  "provides": {
+    "pal.skills.catalog": {
+      "contract": "pal.skills.catalog",
+      "apiVersion": 1
+    },
+    "pal.skills.instructions": {
+      "contract": "pal.skills.instructions",
+      "apiVersion": 1
+    },
+    "pal.skills.management": {
+      "contract": "pal.skills.management",
+      "apiVersion": 1
+    },
+    "pal.skills.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.skills.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    }
+  },
+  "consumes": {
+    "skillSources": {
+      "contract": "pal.skills.source",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowQuery": {
+      "contract": "pal.conversations.workflow.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workspaceResources": {
+      "contract": "pal.workspaces.resources",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workspaceLeases": {
+      "contract": "pal.workspaces.leases",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "attachments": {
+      "contract": "pal.attachments.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "skillValidation": {
+      "contract": "pal.skills.validation",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceRead": {
+      "contract": "pal.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceWrite": {
+      "contract": "pal.workspaces.remote-write",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "tools": [
+    {
+      "contextCategory": "skills",
+      "requiredPermissions": ["pal.storage.read"],
+      "workspaceEffects": "none",
+      "id": "skill_execute",
+      "title": "Load skill",
+      "description": "Load a listed skill into the current conversation and follow its instructions to complete the task. Loading is not completion and does not grant permissions.",
+      "locales": {
+        "zh": {
+          "title": "加载技能",
+          "description": "在当前会话加载所列技能并按指令完成任务。加载并非完成，也不会授予权限。"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["skill"],
+        "properties": {
+          "skill": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "contextCategory": "skills",
+      "requiredPermissions": ["pal.storage.read"],
+      "workspaceEffects": "none",
+      "id": "skill_resource_read",
+      "title": "Read skill resource",
+      "description": "Read one relative resource from an enabled skill.",
+      "locales": {
+        "zh": {
+          "title": "读取技能资源",
+          "description": "读取已启用技能内的相对资源。"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["skill", "path"],
+        "properties": {
+          "skill": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  ],
+  "promptSections": [
+    {
+      "id": "pal.skills.available",
+      "mode": "dynamic",
+      "contextCategory": "skills",
+      "when": {
+        "anyToolAvailable": ["skill_execute"]
+      },
+      "description": "Available skill metadata and invocation guidance"
+    }
+  ],
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.skills.read",
+          "title": "Read available skills and scoped switches",
+          "description": "Read available skills and scoped switches",
+          "scope": "global"
+        },
+        {
+          "id": "pal.skills.manage",
+          "title": "Manage skill roots, switches and reviewed installations",
+          "description": "Manage skill roots, switches and reviewed installations",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.skills.read",
+          "title": "Read available skills and scoped switches",
+          "description": "Read available skills and scoped switches",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用技能和作用域开关",
+              "description": "读取可用技能和作用域开关"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.skills.read"
+          }
+        },
+        {
+          "id": "pal.skills.manage",
+          "title": "Manage skill roots, switches and reviewed installations",
+          "description": "Manage skill roots, switches and reviewed installations",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "管理技能目录、开关和已审阅的安装",
+              "description": "管理技能目录、开关和已审阅的安装"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.skills.manage"
+          }
+        },
+        {
+          "id": "pal.skills.catalog.list",
+          "title": "Read available skills",
+          "description": "Read available skills",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用技能",
+              "description": "读取可用技能"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.catalog",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.skills.catalog.refresh",
+          "title": "Refresh skill metadata",
+          "description": "Refresh skill metadata",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "刷新技能元数据",
+              "description": "刷新技能元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.catalog",
+            "operation": "refresh"
+          }
+        },
+        {
+          "id": "pal.skills.instructions.read",
+          "title": "Read selected skill instructions",
+          "description": "Read selected skill instructions",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所选技能的指令",
+              "description": "读取所选技能的指令"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.instructions",
+            "operation": "read"
+          }
+        },
+        {
+          "id": "pal.skills.instructions.resources",
+          "title": "List selected skill resources",
+          "description": "List selected skill resources",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出所选技能的资源",
+              "description": "列出所选技能的资源"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.instructions",
+            "operation": "resources"
+          }
+        },
+        {
+          "id": "pal.skills.instructions.resource",
+          "title": "Read a selected skill resource",
+          "description": "Read a selected skill resource",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所选技能的资源",
+              "description": "读取所选技能的资源"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.instructions",
+            "operation": "resource"
+          }
+        },
+        {
+          "id": "pal.skills.management.set-enabled",
+          "title": "Enable or disable skills in a scope",
+          "description": "Enable or disable skills in a scope",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "启用或禁用作用域内的技能",
+              "description": "启用或禁用作用域内的技能"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.management",
+            "operation": "setEnabled"
+          }
+        },
+        {
+          "id": "pal.skills.management.roots",
+          "title": "List explicit global skill roots",
+          "description": "List explicit global skill roots",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出显式全局技能目录",
+              "description": "列出显式全局技能目录"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.management",
+            "operation": "roots"
+          }
+        },
+        {
+          "id": "pal.skills.management.add-root",
+          "title": "Add an explicit local skill root",
+          "description": "Add an explicit local skill root",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "添加显式本地技能目录",
+              "description": "添加显式本地技能目录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.management",
+            "operation": "addRoot"
+          }
+        },
+        {
+          "id": "pal.skills.management.remove-root",
+          "title": "Remove a skill discovery root",
+          "description": "Remove a skill discovery root",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "移除技能发现目录",
+              "description": "移除技能发现目录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.management",
+            "operation": "removeRoot"
+          }
+        },
+        {
+          "id": "pal.skills.management.resolve",
+          "title": "Stage a skill package for review",
+          "description": "Stage a skill package for review",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "暂存技能包以供审阅",
+              "description": "暂存技能包以供审阅"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.management",
+            "operation": "resolve"
+          }
+        },
+        {
+          "id": "pal.skills.management.preview",
+          "title": "Review a staged skill package",
+          "description": "Review a staged skill package",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "审阅暂存技能包",
+              "description": "审阅暂存技能包"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.management",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.skills.management.install",
+          "title": "Install the reviewed skill bytes",
+          "description": "Install the reviewed skill bytes",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "安装已审阅的技能内容",
+              "description": "安装已审阅的技能内容"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.management",
+            "operation": "install"
+          }
+        },
+        {
+          "id": "pal.skills.management.forget",
+          "title": "Forget a registered skill installation",
+          "description": "Forget a registered skill installation",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "取消登记技能安装",
+              "description": "取消登记技能安装"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.skills.management",
+            "operation": "forget"
+          }
+        },
+        {
+          "id": "pal.skills.tools.catalog",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.skills.tools.validate",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.skills.tools.prepare",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.skills.tools.execute",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.skills.tools.preview",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.skills.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.skills.prompts.catalog",
+          "title": "Read available skill guidance",
+          "description": "Read available skill guidance",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用技能指导",
+              "description": "读取可用技能指导"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.skills.prompts.provide",
+          "title": "Read available skill guidance",
+          "description": "Read available skill guidance",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用技能指导",
+              "description": "读取可用技能指导"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "pal.skills.tools.result-available",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "pal.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        }
+      ]
+    }
+  },
+  "locales": {
+    "zh": {
+      "name": "技能",
+      "description": "发现技能、按需读取指令、管理作用域开关并审阅安装包。"
+    }
+  }
+}

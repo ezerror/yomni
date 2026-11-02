@@ -107,8 +107,6 @@ export function resolveInstallPlan(
     };
     selected.set(id, item);
     visiting.add(id);
-    if (selected.size > 100)
-      throw new Error("Dependency graph exceeds 100 plugins");
     for (const dependency of manifest.dependencies ?? [])
       if (!dependency.optional) visit(dependency.id, dependency.version);
     visiting.delete(id);

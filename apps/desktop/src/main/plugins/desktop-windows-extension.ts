@@ -31,7 +31,6 @@ export function desktopWindowsExtension(
               owner,
               options,
               entry.controller!.signal,
-              entry.source.manifest.permissions.includes("pal.runs.observe"),
             );
             try {
               authorize();

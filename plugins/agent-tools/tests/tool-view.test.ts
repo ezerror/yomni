@@ -1,0 +1,252 @@
+import { expect, it, vi } from "vitest";
+import { randomUUID } from "node:crypto";
+import type { PluginSource } from "@anypal/plugin-host";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+
+it("composes real approvals, previews, live execution and persisted results without a project owner", async () => {
+  let client!: AgentToolsClient;
+  let entered!: () => void, finish!: () => void;
+  const running = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const definition = {
+    id: "render",
+    title: "Render",
+    description: "Render a result",
+    inputSchema: {
+      type: "object",
+      properties: { path: { type: "string" } },
+      required: ["path"],
+    },
+    requiredPermissions: [],
+  };
+  const provider: PluginSource = {
+    manifest: {
+      id: "example.render",
+      name: "Render",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      declarations: {},
+      permissions: [],
+      tools: [definition],
+      provides: {
+        "example.render.tools": {
+          contract: "pal.tools.provider",
+          apiVersion: 1,
+          transport: "reference",
+        },
+      },
+      consumes: {
+        toolAuthorizations: {
+          contract: "pal.tools.authorizations",
+          apiVersion: 1,
+          transport: "reference",
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+      },
+    },
+    load: async () => ({
+      activate: async (host) => ({
+        services: {
+          "example.render.tools": createToolProvider(host, [
+            {
+              definition,
+              observeInputDelta: () => ({ data: { node: "a" } }),
+              execute: async () => {
+                entered();
+                await gate;
+                return { output: "REAL RESULT" };
+              },
+            },
+          ]),
+        },
+      }),
+    }),
+  };
+  const consumer: PluginSource = {
+    manifest: {
+      id: "test.view",
+      name: "Tool view",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      declarations: {},
+      permissions: [
+        "pal.agent-tools.read",
+        "pal.agent-tools.execute",
+        "pal.agent-tools.manage",
+      ],
+      consumes: {
+        catalog: {
+          contract: "pal.agent-tools.catalog",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        execution: {
+          contract: "pal.agent-tools.execution",
+          apiVersion: 1,
+          transport: "reference",
+          autoBind: true,
+        },
+        management: {
+          contract: "pal.agent-tools.management",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        approvals: {
+          contract: "pal.agent-tools.approvals",
+          apiVersion: 1,
+          autoBind: true,
+        },
+      },
+    },
+    load: async () => ({
+      activate: async (host) => {
+        client = new AgentToolsClient(host.services!);
+      },
+    }),
+  };
+  const h = await conversationOwner({
+    sources: [await builtSource("agent-tools"), provider, consumer],
+  });
+  const conversation = await h.conversations.create(undefined);
+  await h.conversations.appendMessage(
+    conversation.id,
+    {
+      id: "input",
+      role: "user",
+      content: "Render",
+      createdAt: new Date().toISOString(),
+    },
+    undefined,
+  );
+  await h.conversations.setWorkspaceBinding(conversation.id, undefined, {
+    resourceId: randomUUID(),
+    path: "/real-bound-workspace",
+  });
+  const signal = new AbortController(),
+    scope = { sessionId: conversation.id, signal: signal.signal };
+  const context = {
+    ...scope,
+    runId: randomUUID(),
+    workspacePath: "/real-bound-workspace",
+  };
+  client = client.withScope(scope);
+  const view = (callId: string, phase: "approval" | "result" = "result") =>
+    client.view({ sessionId: conversation.id, callId, phase, locale: "en" });
+  expect(h.runtime.slots.owner("pal.agent-tools.ui.tool.result")).toBe(
+    "pal.agent-tools",
+  );
+  const approvalCall = {
+    id: "external",
+    name: "external_action",
+    input: { command: "echo real" },
+    approvalPreview: { command: "echo real", cwd: "/real-bound-workspace" },
+  };
+  const approval = client.requestApproval(approvalCall, context);
+  try {
+    await expect
+      .poll(async () => (await client.approvals()).pending.length)
+      .toBe(1);
+    const pending = (await client.approvals()).pending[0]!;
+    const approvedView = await view(pending.id, "approval");
+    expect(approvedView.request.tool).toEqual({
+      name: approvalCall.name,
+      input: approvalCall.input,
+      result: JSON.stringify(approvalCall.approvalPreview),
+    });
+    expect(approvedView.context.projectId).toBeUndefined();
+    expect(approvedView.context.workspacePath).toBe("/real-bound-workspace");
+    expect(approvedView.readOnly).toBe(true);
+    await client.resolveApproval(pending.id, true);
+    expect(await approval).toBe(true);
+    await expect(view(pending.id, "approval")).rejects.toThrow(/pending/);
+    await client.setApprovalMode("full");
+    const executor = await client.openExecutor(context);
+    try {
+      await executor.observeToolInput(
+        { id: "preview", name: "render", delta: '{"path":"input"}' },
+        context,
+      );
+      expect(await view("preview")).toMatchObject({
+        readOnly: true,
+        invokeError: "Tool preview is read only",
+        request: {
+          tool: { input: { __streamingPreview: { data: { node: "a" } } } },
+        },
+      });
+      const call = {
+        id: "call-live",
+        name: "render",
+        input: { path: "input" },
+      };
+      const execution = executor.execute(call, context);
+      await running;
+      expect(await view(call.id)).toMatchObject({
+        readOnly: false,
+        request: { tool: { name: "render", input: { path: "input" } } },
+      });
+      finish();
+      await execution;
+      expect((await view(call.id)).request.tool?.result).toContain(
+        "REAL RESULT",
+      );
+      await h.conversations.appendMessage(
+        conversation.id,
+        {
+          id: "assistant",
+          role: "assistant",
+          content: "",
+          toolCalls: [call],
+          createdAt: new Date().toISOString(),
+        },
+        undefined,
+      );
+      await h.conversations.appendMessage(
+        conversation.id,
+        {
+          id: "result",
+          role: "tool",
+          toolCallId: call.id,
+          content: "PERSISTED RESULT",
+          createdAt: new Date().toISOString(),
+        },
+        undefined,
+      );
+    } finally {
+      finish();
+      await executor.close();
+    }
+    expect((await view("call-live")).request.tool?.result).toBe(
+      "PERSISTED RESULT",
+    );
+    await h.conversations.delete(conversation.id);
+    await expect(view("call-live")).rejects.toThrow(/Conversation unavailable/);
+  } finally {
+    finish();
+    signal.abort();
+    await approval;
+  }
+  const selected = new Set(
+    h.runtime
+      .list()
+      .filter(
+        (entry) =>
+          entry.state === "active" && entry.manifest.id !== "pal.agent-tools",
+      )
+      .map((entry) => entry.manifest.id),
+  );
+  await h.runtime.reconcile(selected);
+  expect(
+    h.runtime.slots.owner("pal.agent-tools.ui.tool.result"),
+  ).toBeUndefined();
+});

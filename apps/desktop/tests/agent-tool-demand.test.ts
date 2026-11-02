@@ -1,15 +1,13 @@
 import { expect, it, vi } from "vitest";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime } from "@anypal/agent-host";
 import { parsePluginManifest } from "@anypal/plugin-host";
 import type {
   PluginContributions,
   ToolContext,
   ToolDefinition,
 } from "@anypal/contracts";
-import {
-  ToolExecutor,
-  type ToolApproval,
-} from "../../../packages/agent-host/src/tool-executor";
+import { ToolExecutor, type ToolApproval } from "@anypal/tool-runtime";
 
 function gate() {
   let resolve!: () => void;

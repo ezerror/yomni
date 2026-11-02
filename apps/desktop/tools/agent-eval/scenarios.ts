@@ -8,7 +8,7 @@ import {
   type ModelRequest,
 } from "@anypal/contracts";
 
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
 import type {
   ChatMessage,
   ContextCheckpoint,

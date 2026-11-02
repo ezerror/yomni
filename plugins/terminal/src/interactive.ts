@@ -22,6 +22,7 @@ interface Command {
 export class InteractiveCommands {
   private commands = new Map<string, Command>();
   private finished = new Map<string, Command>();
+  private readonly deleted = new Set<string>();
   constructor(private host: Omit<PluginContext, "lifetime">) {
     host.signal.addEventListener("abort", () => this.finished.clear(), {
       once: true,
@@ -121,6 +122,12 @@ export class InteractiveCommands {
   ) {
     if (!context.toolCallId)
       throw new Error("Interactive execution requires kernel call identity");
+    if (
+      this.deleted.has(JSON.stringify([context.projectId, context.sessionId]))
+    )
+      throw new Error(
+        "This conversation was removed. Open another conversation.",
+      );
     const key = this.key(context, context.toolCallId);
     if (this.commands.has(key))
       throw new Error("Interactive command already running");
@@ -179,12 +186,38 @@ export class InteractiveCommands {
       clearTimeout(entry.timer);
       this.commands.delete(key);
       delete entry.write;
-      if (entry.result && !this.host.signal.aborted) {
+      if (
+        entry.result &&
+        !this.host.signal.aborted &&
+        !this.deleted.has(
+          JSON.stringify([context.projectId, context.sessionId]),
+        )
+      ) {
         if (this.finished.size >= 8)
           this.finished.delete(this.finished.keys().next().value!);
         this.finished.set(key, entry);
       }
       this.host.invalidateUi?.(context.sessionId);
     }
+  }
+  deleteSession(event: {
+    readonly projectId?: string;
+    readonly sessionId: string;
+  }) {
+    this.deleted.add(JSON.stringify([event.projectId, event.sessionId]));
+    for (const command of this.commands.values())
+      if (
+        command.owner === event.sessionId &&
+        command.project === event.projectId
+      ) {
+        command.controller.abort();
+        clearTimeout(command.timer);
+      }
+    for (const [id, command] of this.finished)
+      if (
+        command.owner === event.sessionId &&
+        command.project === event.projectId
+      )
+        this.finished.delete(id);
   }
 }

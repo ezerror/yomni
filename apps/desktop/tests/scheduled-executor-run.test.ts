@@ -1,145 +1,146 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { expect, it, vi } from "vitest";
+import { getEventListeners } from "node:events";
 import type {
   ConversationExecutorDefinition,
   ModelRequest,
-  PromptSection,
-  RunEvent,
-  ScheduledRunTarget,
-  SessionEvent,
-  SessionId,
 } from "@anypal/contracts";
+import type { RunExecutionTarget } from "@anypal/contracts/run-execution";
+import type { PluginSource } from "@anypal/plugin-host";
+import { createExecutorSource } from "@anypal/plugin-sdk/executors";
+import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
 import {
-  SessionEventJournal,
-  ToolExecutor,
-  ToolRegistry,
-} from "@anypal/agent-host";
-import { ConversationService } from "../src/main/services/conversation-service";
-import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
-import { ExecutorCatalogService } from "../src/main/services/executor-catalog-service";
-import { RunService } from "../src/main/services/run-service";
+  builtSource,
+  runOwnerFixture,
+} from "../../../tools/test-fixtures/run-owner-vitest";
 
 const selection = {
   profileId: "profile",
   model: "model",
   reasoningEffort: "none" as const,
 };
-const owner = "example.scheduler";
-const cleanup: (() => Promise<void>)[] = [];
-afterEach(async () => {
-  for (const close of cleanup.splice(0)) await close();
-});
-
-async function harness(stall = false) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-executor-run-"));
-  const conversations = new ConversationService(
-    new JsonConversationRepository(directory),
-  );
-  const events: RunEvent[] = [];
-  const journal: SessionEvent[] = [];
-  const calls: {
-    request: ModelRequest;
-    sections: readonly PromptSection[];
-    tools: readonly string[];
-    catalog: readonly string[];
-  }[] = [];
-  const registry = new ToolRegistry();
-  for (const id of ["read_fixture", "write_fixture"])
-    registry.register("tools.provider", {
-      definition: {
-        id,
-        title: id,
-        description: id,
-        inputSchema: { type: "object" },
-        requiredPermissions: [],
-      },
-      execute: async () => "done",
-    });
-  const executor = new ToolExecutor(registry, async () => true, new Set());
-  const definitions = new Map<string, ConversationExecutorDefinition>();
-  for (const source of ["example.alpha", "other.beta"])
-    definitions.set(source, {
+async function harness(stall = false, delegate = true) {
+  const calls: ModelRequest[] = [],
+    definitions = new Map<string, ConversationExecutorDefinition>();
+  const resolve = vi.fn();
+  const roles: PluginSource[] = ["example.alpha", "other.beta"].map((owner) => {
+    definitions.set(owner, {
       id: "worker",
-      name: source,
+      name: owner,
       kind: "agent",
       revision: "1",
       role: {
         id: "worker",
-        name: source,
-        prompt: `${source} original instructions`,
+        name: owner,
+        prompt: `${owner} original instructions`,
         tools: ["read_fixture"],
         selection: { ...selection, model: "worker-model" },
       },
     });
-  const enabled = new Set(definitions.keys());
-  const catalog = new ExecutorCatalogService({
-    sources: () =>
-      [...enabled].map((id) => ({
-        id: `${id}.source`,
-        owner: id,
-        content: {},
-      })),
-    invoke: async (source, operation) => {
-      const value = definitions.get(source.replace(/\.source$/, ""))!;
-      return operation === "resolve" ? value : [value];
-    },
-  });
-  const resolve = vi.fn(catalog.resolve.bind(catalog));
-  const available = vi.fn(() => true);
-  const service = new RunService(
-    conversations,
-    {
-      resolve: async (id: string) => ({
-        id,
-        enabled: true,
-        name: "Test model",
-        protocol: "openai-chat",
-        baseUrl: "https://example.invalid",
-        defaultModel: "model",
-        models: ["model", "worker-model"],
-        hasApiKey: true,
-        updatedAt: "",
+    return {
+      manifest: {
+        id: owner,
+        name: owner,
+        version: "1",
+        apiVersion: 1,
+        main: "test",
+        permissions: ["pal.executors.read"],
+        optionalPermissions: ["pal.executors.read"],
+        declarations: {},
+        provides: {
+          [`${owner}.source`]: {
+            contract: "pal.executors.source",
+            apiVersion: 1,
+          },
+        },
+      },
+      load: async () => ({
+        activate: async (host) => ({
+          services: {
+            [`${owner}.source`]: createExecutorSource(host, {
+              list: async () => ({
+                title: owner,
+                items: [{ id: "worker", name: owner, kind: "agent" }],
+              }),
+              resolve: async (id) => {
+                resolve({ source: `${owner}.source`, id });
+                return definitions.get(owner)!;
+              },
+            }),
+          },
+        }),
       }),
-    } as never,
-    new SessionEventJournal({
-      list: async (id) => journal.filter((event) => event.sessionId === id),
-      append: async (event) => {
-        journal.push(event);
+    };
+  });
+  const tools = ["read_fixture", "write_fixture"].map((id) => ({
+    id,
+    title: id,
+    description: id,
+    requiredPermissions: [],
+    workspaceEffects: "none" as const,
+    inputSchema: { type: "object" as const },
+    loadingMode: "resident" as const,
+  }));
+  const toolSource: PluginSource = {
+    manifest: {
+      id: "example.tools",
+      name: "Tools",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: [],
+      declarations: {},
+      tools,
+      provides: {
+        "example.tools.provider": {
+          contract: "pal.tools.provider",
+          apiVersion: 1,
+          transport: "reference",
+        },
       },
-    }),
-    (event) => {
-      events.push(event);
+      consumes: {
+        toolAuthorizations: {
+          contract: "pal.tools.authorizations",
+          apiVersion: 1,
+          transport: "reference",
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+      },
     },
-    () => ({
-      async *stream() {
-        yield { type: "completed" };
-      },
+    load: async () => ({
+      activate: async (host) => ({
+        services: {
+          "example.tools.provider": createToolProvider(
+            host,
+            tools.map((definition) => ({
+              definition,
+              execute: async () => "done",
+            })),
+          ),
+        },
+      }),
     }),
-    executor,
-    () => directory,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    (dependencies) => ({
-      async *run(request) {
-        calls.push({
-          request,
-          sections: (await dependencies.collectPromptSections?.(request)) ?? [],
-          tools:
-            dependencies.executor
-              ?.definitions({ ...request })
-              .map((tool) => tool.id) ?? [],
-          catalog:
-            dependencies.executor
-              ?.catalog?.({ ...request })
-              .map((tool) => tool.id) ?? [],
-        });
+  };
+  const h = await runOwnerFixture({
+    broadPermissions: delegate,
+    profile: {
+      id: "profile",
+      name: "Test model",
+      enabled: true,
+      protocol: "openai-chat",
+      baseUrl: "https://example.invalid",
+      defaultModel: "model",
+      models: ["model", "worker-model"],
+      hasApiKey: false,
+      updatedAt: "",
+    },
+    sources: [await builtSource("executors"), ...roles, toolSource],
+    adapter: {
+      async *stream(request) {
+        calls.push(request);
         if (stall)
-          await new Promise<void>((_resolve, reject) => {
+          await new Promise<void>((done, reject) => {
             const abort = () => reject(request.signal.reason);
             request.signal.addEventListener("abort", abort, { once: true });
             if (request.signal.aborted) abort();
@@ -147,72 +148,65 @@ async function harness(stall = false) {
         yield { type: "text-delta", text: "Task result" };
         yield { type: "completed" };
       },
-    }),
-    undefined,
-    available,
-    available,
-  );
-  service.resolveExecutor = resolve;
-  service.executorAvailable = catalog.available.bind(catalog);
-  const targets: ScheduledRunTarget[] = [];
-  const target = async (projectId = "project") => {
-    const conversation = await conversations.create(projectId);
-    await service.bindScheduledSource(conversation.id, {
-      owner,
+    },
+  });
+  const target = async (projectId?: string): Promise<RunExecutionTarget> => {
+    const conversation = await h.workflow.create(projectId),
+      resource = await h.resources.allocate();
+    await h.workflow.setWorkspaceBinding(conversation.id, projectId, {
+      resourceId: resource.id,
+      path: resource.path,
+    });
+    await h.client.bindScheduledSource(conversation.id, {
+      owner: "test.consumer",
       taskId: conversation.id,
       workbenchId: "example.tasks",
-      projectId: "project",
+      ...(projectId ? { projectId } : {}),
     });
-    const value = {
-      projectId,
+    return {
+      ...(projectId ? { projectId } : {}),
       sessionId: conversation.id,
       selection,
-      ...(projectId === "independent"
-        ? { authorizationProjectId: "project" }
-        : {}),
+      workspaceResource: resource.id,
     };
-    targets.push(value);
-    return value;
   };
-  const settle = async (value: ScheduledRunTarget) => {
-    await vi.waitFor(() =>
-      expect(service.isSessionBusy(value.sessionId)).toBe(false),
+  const settle = async (value: RunExecutionTarget) => {
+    await expect
+      .poll(() => h.client.isSessionBusy(value.sessionId))
+      .toBe(false);
+    return h.workflow.get(
+      value.sessionId as import("@anypal/contracts").SessionId,
     );
-    return conversations.get(value.sessionId as SessionId);
   };
-  cleanup.push(async () => {
-    for (const value of targets)
-      service.cancelSession(value.sessionId as SessionId);
-    for (const value of targets) await settle(value);
-    await rm(directory, { recursive: true, force: true });
-  });
+  const enable = async (id: string, on: boolean) => {
+    if (on) h.selected.add(id);
+    else h.selected.delete(id);
+    await h.runtime.reconcile(h.selected);
+  };
   return {
-    service,
-    conversations,
-    events,
-    calls,
-    definitions,
-    enabled,
-    resolve,
-    available,
+    ...h,
     target,
     settle,
+    enable,
+    requests: calls,
+    definitions,
+    resolve,
   };
 }
 
-it("runs two unrelated executor sources with the same local ID through the ordinary frozen policy", async () => {
+it("runs unrelated executor sources with the same local ID through a frozen ordinary policy", async () => {
   const h = await harness();
   for (const source of ["example.alpha", "other.beta"]) {
-    const target = await h.target();
-    const executor = { source: `${source}.source`, id: "worker" };
-    await h.service.startScheduledRun(
-      owner,
-      target,
-      "First task",
-      new AbortController().signal,
-      { executor },
-    );
+    const target = await h.target(),
+      executor = { source: `${source}.source`, id: "worker" };
+    const lifetime = new AbortController();
+    await h.scheduling.start(target, "First task", lifetime.signal, {
+      executor,
+    });
     const first = await h.settle(target);
+    await expect
+      .poll(() => getEventListeners(lifetime.signal, "abort").length)
+      .toBe(0);
     expect(first?.executionBinding).toMatchObject({
       reference: executor,
       owner: source,
@@ -223,15 +217,14 @@ it("runs two unrelated executor sources with the same local ID through the ordin
         selection: { model: "worker-model" },
       },
     });
-    expect(h.calls.at(-1)?.tools).toEqual(["pal_tool_search", "pal_tool_call"]);
-    expect(h.calls.at(-1)?.catalog).toEqual(["read_fixture"]);
-    expect(
-      h.calls
-        .at(-1)
-        ?.sections.some((section) =>
-          section.text.includes(`${source} original instructions`),
-        ),
-    ).toBe(true);
+    expect(h.requests.at(-1)?.tools.map((tool) => tool.id)).toEqual([
+      "read_fixture",
+      "pal_tool_search",
+      "pal_tool_call",
+    ]);
+    expect(JSON.stringify(h.requests.at(-1)?.messages)).toContain(
+      `${source} original instructions`,
+    );
     h.definitions.set(source, {
       ...h.definitions.get(source)!,
       revision: "2",
@@ -242,8 +235,7 @@ it("runs two unrelated executor sources with the same local ID through the ordin
         tools: "inherit",
       },
     });
-    await h.service.startScheduledRun(
-      owner,
+    await h.scheduling.start(
       target,
       "Follow up",
       new AbortController().signal,
@@ -251,8 +243,11 @@ it("runs two unrelated executor sources with the same local ID through the ordin
     );
     const next = await h.settle(target);
     expect(next?.executionBinding).toEqual(first?.executionBinding);
-    expect(h.calls.at(-1)?.tools).toEqual(["pal_tool_search", "pal_tool_call"]);
-    expect(h.calls.at(-1)?.catalog).toEqual(["read_fixture"]);
+    expect(h.requests.at(-1)?.tools.map((tool) => tool.id)).toEqual([
+      "read_fixture",
+      "pal_tool_search",
+      "pal_tool_call",
+    ]);
     expect(
       h.resolve.mock.calls.filter(
         ([reference]) => reference.source === executor.source,
@@ -261,115 +256,87 @@ it("runs two unrelated executor sources with the same local ID through the ordin
   }
 });
 
-it("retains ordinary default runs and requires delegation authority for selected or retained executors", async () => {
-  const h = await harness();
-  const ordinary = await h.target();
-  h.available.mockReturnValue(false);
-  await h.service.startScheduledRun(
-    owner,
-    ordinary,
+it("uses scheduling authority for default and selected tasks and requires it again for retained executors", async () => {
+  const h = await harness(false, false),
+    target = await h.target();
+  await h.scheduling.start(
+    target,
     "Default task",
     new AbortController().signal,
   );
-  expect((await h.settle(ordinary))?.executionBinding).toBeUndefined();
-  const target = await h.target("independent");
-  const options = { executor: { source: "other.beta.source", id: "worker" } };
-  await expect(
-    h.service.startScheduledRun(
-      owner,
-      target,
-      "Denied",
-      new AbortController().signal,
-      options,
-    ),
-  ).rejects.toThrow("unavailable");
-  h.available.mockReturnValue(true);
-  await h.service.startScheduledRun(
-    owner,
-    target,
-    "Allowed",
-    new AbortController().signal,
-    options,
+  expect((await h.settle(target))?.executionBinding).toBeUndefined();
+  const selected = await h.target();
+  await h.scheduling.start(selected, "Selected", new AbortController().signal, {
+    executor: { source: "other.beta.source", id: "worker" },
+  });
+  expect((await h.settle(selected))?.executionBinding?.owner).toBe(
+    "other.beta",
   );
-  await h.settle(target);
-  expect(h.available).toHaveBeenCalledWith(owner, "project");
-  h.available.mockReturnValue(false);
   await expect(
-    h.service.startScheduledRun(
-      owner,
-      target,
-      "No bypass",
-      new AbortController().signal,
+    h.consumer.withCallPolicy!({ permissionBudget: [] }, () =>
+      h.scheduling.start(selected, "Denied", new AbortController().signal),
     ),
-  ).rejects.toThrow("unavailable");
+  ).rejects.toThrow(/authorized|permission/);
+  const foreign = await h.workflow.create(undefined);
+  await h.workflow.setScheduledSource(foreign.id, {
+    owner: "another.scheduler",
+    taskId: "other",
+    workbenchId: "example.tasks",
+  });
   await expect(
-    h.service.startScheduledRun(
-      "another.scheduler",
-      ordinary,
+    h.scheduling.start(
+      { sessionId: foreign.id, selection },
       "Not owned",
       new AbortController().signal,
     ),
   ).rejects.toThrow("not owned");
 });
 
-it("rejects unavailable references and changing an established executor without falling back", async () => {
-  const h = await harness();
-  const target = await h.target();
-  const options = {
-    executor: { source: "example.alpha.source", id: "worker" },
-  };
-  h.enabled.delete("example.alpha");
+it("rejects unavailable references and replacing an established executor without fallback", async () => {
+  const h = await harness(),
+    target = await h.target(),
+    executor = { source: "example.alpha.source", id: "worker" };
+  await h.enable("example.alpha", false);
   await expect(
-    h.service.startScheduledRun(
-      owner,
-      target,
-      "Unavailable",
-      new AbortController().signal,
-      options,
-    ),
-  ).rejects.toThrow("不可用");
+    h.scheduling.start(target, "Unavailable", new AbortController().signal, {
+      executor,
+    }),
+  ).rejects.toThrow(/Enable|available|可用/);
   expect(
-    (await h.conversations.get(target.sessionId as SessionId))?.messages,
+    (
+      await h.workflow.get(
+        target.sessionId as import("@anypal/contracts").SessionId,
+      )
+    )?.messages,
   ).toEqual([]);
-  h.enabled.add("example.alpha");
-  await h.service.startScheduledRun(
-    owner,
-    target,
-    "Available",
-    new AbortController().signal,
-    options,
-  );
+  await h.enable("example.alpha", true);
+  await h.scheduling.start(target, "Available", new AbortController().signal, {
+    executor,
+  });
   await h.settle(target);
   await expect(
-    h.service.startScheduledRun(
-      owner,
-      target,
-      "Different executor",
-      new AbortController().signal,
-      { executor: { source: "other.beta.source", id: "worker" } },
-    ),
-  ).rejects.toThrow("新建会话");
-  expect(h.calls).toHaveLength(1);
+    h.scheduling.start(target, "Different", new AbortController().signal, {
+      executor: { source: "other.beta.source", id: "worker" },
+    }),
+  ).rejects.toThrow(/新建会话|new conversation/);
+  expect(h.requests).toHaveLength(1);
 });
 
-it("cancels the actual run with the caller lifetime and when its executor source becomes unavailable", async () => {
+it("cancels the actual run when its caller lifetime ends or its source is disabled", async () => {
   const h = await harness(true);
   for (const cause of ["caller", "provider"] as const) {
-    const target = await h.target();
-    const lifetime = new AbortController();
-    await h.service.startScheduledRun(owner, target, "Task", lifetime.signal, {
+    const target = await h.target(),
+      lifetime = new AbortController();
+    await h.scheduling.start(target, "Task", lifetime.signal, {
       executor: { source: "example.alpha.source", id: "worker" },
     });
     await vi.waitFor(() =>
       expect(
-        h.calls.some((call) => call.request.sessionId === target.sessionId),
+        h.requests.some((request) => request.sessionId === target.sessionId),
       ).toBe(true),
     );
     if (cause === "caller") lifetime.abort();
-    else {
-      h.enabled.delete("example.alpha");
-      h.service.delegation.stopUnavailable();
-    }
+    else await h.enable("example.alpha", false);
     expect((await h.settle(target))?.run?.status).toBe("cancelled");
   }
 });

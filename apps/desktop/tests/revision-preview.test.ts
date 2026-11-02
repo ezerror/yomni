@@ -1,7 +1,7 @@
 import { pluginPackageFiles } from "./fixtures/plugin-package";
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import { build } from "esbuild";
-import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, relative, isAbsolute, join } from "node:path";
 import { PluginRevisionStore } from "../src/main/plugins/plugin-revisions";
@@ -26,9 +26,7 @@ beforeAll(async () => {
   store = new PluginRevisionStore(join(root, "revisions"));
   const worker = join(root, "worker.cjs");
   await build({
-    entryPoints: [
-      resolve("src/main/plugins/revision-preview.worker.ts"),
-    ],
+    entryPoints: [resolve("src/main/plugins/revision-preview.worker.ts")],
     outfile: worker,
     bundle: true,
     platform: "node",
@@ -147,22 +145,73 @@ describe("trusted child-process preview", () => {
     expect(result.status).toBe("failed");
     expect(result.detail).toContain("changed after confirmation");
   });
-  it("cancels a running preview and rejects concurrent execution", async () => {
+  it("cancels one running preview without blocking an independent preview", async () => {
     const record = await candidate(
       "export function activate() { while (true) {} }",
     );
+    const other = await candidate("export function activate() { return {}; }");
     const controller = new AbortController();
     const pending = runner.run(
       record.id,
       record.artifactDigest!,
       controller.signal,
     );
-    await expect(runner.run(record.id, record.artifactDigest!)).rejects.toThrow(
-      "busy",
-    );
+    const concurrent = runner.run(other.id, other.artifactDigest!);
     setTimeout(() => controller.abort(), 100);
     const result = await pending;
     expect(result.status).toBe("failed");
     expect(result.detail).toContain("cancelled");
+    expect((await concurrent).status).toBe("passed");
+  });
+  it("preserves complete child output and failure detail", async () => {
+    const record = await candidate(
+      'export function activate() { console.log("x".repeat(20000)); throw new Error("DETAIL-" + "d".repeat(5000)); }',
+    );
+    const result = await runner.run(record.id, record.artifactDigest!);
+    expect(result.status).toBe("failed");
+    expect(result.output).toContain("x".repeat(20000));
+    expect(result.detail).toContain("DETAIL-" + "d".repeat(5000));
+  });
+  it("shutdown cancels and waits for every concurrent child when no deadline was requested", async () => {
+    const record = await candidate(
+      'import { writeFileSync } from "node:fs"; export function activate(host) { writeFileSync(host.storagePath + "/started", "yes"); while (true) {} }',
+    );
+    const concurrent = new RevisionPreviewRunner(
+      store,
+      join(root, "worker.cjs"),
+      prepare,
+    );
+    const pending = [
+      concurrent.run(record.id, record.artifactDigest!),
+      concurrent.run(record.id, record.artifactDigest!),
+    ];
+    try {
+      await vi.waitFor(
+        async () => {
+          const files = await readdir(
+            join(root, "revisions", record.id, "previews"),
+            { recursive: true },
+          );
+          expect(files.filter((file) => file.endsWith("started"))).toHaveLength(
+            2,
+          );
+        },
+        { timeout: 5000 },
+      );
+      await concurrent.close();
+      const results = await Promise.all(pending);
+      expect(
+        results.every(
+          (result) =>
+            result.status === "failed" && result.detail?.includes("cancelled"),
+        ),
+      ).toBe(true);
+      expect(await store.previews(record.id)).toEqual(
+        expect.arrayContaining(results),
+      );
+    } finally {
+      await concurrent.close();
+      await Promise.allSettled(pending);
+    }
   });
 });

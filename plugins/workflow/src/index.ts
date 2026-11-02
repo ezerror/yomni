@@ -1,3 +1,5 @@
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
 import type { PluginContext } from "@anypal/contracts/plugin";
 import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
 
@@ -16,210 +18,213 @@ const streamingPreview = new StreamingWorkflowPreview();
 const tool = (id: string) => declaredTool(manifest, id);
 const permissions = ["pal.storage.read", "pal.storage.write"] as const;
 
-export const activate: PluginModule<DomainPluginContext>["activate"] = async (
-  host,
-) => {
-  service = new WorkflowService(host);
-  await service.initialize();
-  const current = service;
-  const action = (
-    input: unknown,
-    context: ToolContext,
-    toolCallId?: string,
-    projectWide = false,
-  ) => {
-    const value = input as { action?: unknown; value?: unknown };
-    if (
-      typeof value.action !== "string" ||
-      (value.value !== undefined && typeof value.value !== "string")
-    )
-      throw new Error("工作流操作无效。");
-    return current.act(
-      {
-        action: value.action,
-        ...(typeof value.value === "string" ? { value: value.value } : {}),
-      },
-      context,
-      toolCallId,
-      projectWide,
-    );
-  };
-  const ui: PluginUiContribution[] = [
-    {
-      id: "pal.workflow.toggle",
-      slot: "pal.conversation.before-composer",
-      scope: "project",
-      composerMode: {
-        title: "Workflow",
-        description: "Design an editable workflow",
-        locales: {
-          "zh-CN": { title: "工作流", description: "设计可编辑的工作流" },
+const activateContributions: PluginModule<DomainPluginContext>["activate"] =
+  async (host) => {
+    service = new WorkflowService(host);
+    await service.initialize();
+    const current = service;
+    const action = (
+      input: unknown,
+      context: ToolContext,
+      toolCallId?: string,
+      projectWide = false,
+    ) => {
+      const value = input as { action?: unknown; value?: unknown };
+      if (
+        typeof value.action !== "string" ||
+        (value.value !== undefined && typeof value.value !== "string")
+      )
+        throw new Error("工作流操作无效。");
+      return current.act(
+        {
+          action: value.action,
+          ...(typeof value.value === "string" ? { value: value.value } : {}),
         },
-        alias: "workflow",
-        action: "toggleMode",
-      },
-      requiredPermissions: permissions,
-      actions: ["toggleMode"],
-      async render(request, context) {
-        return {
-          title: request.locale.startsWith("zh")
-            ? "工作流模式"
-            : "Workflow mode",
-          data: { enabled: current.snapshot(context).mode },
-          children: [],
-          live: true,
-        };
-      },
-      async act(input, context) {
-        await action({ action: input.id, value: input.value }, context);
-      },
-    },
-    {
-      id: "pal.workflow.canvas",
-      slot: "pal.ui.panel",
-      scope: "conversation",
-      hostRenderer: "workflow-canvas-host",
-      requiredPermissions: permissions,
-      commands: ["pal.workflow.presentation.act"],
-      viewLimits: { maxChars: 5_000_000, maxValues: 50_000 },
-      async render(request, context) {
-        const flow = request.resource
-          ? current.store.flow(request.resource)
-          : undefined;
-        if (!canViewWorkflowCanvas(flow, context))
-          throw new Error("工作流画布不可用，请从原会话重新打开。");
-        return {
-          title:
-            flow.graph.title ||
-            (request.locale.startsWith("zh")
-              ? "工作流画布"
-              : "Workflow canvas"),
-          data: {
-            flow,
-            canEdit:
-              flow.status === "draft" &&
-              flow.parentSessionId === context.sessionId,
-            ...(await current.options(context)),
-            locale: request.locale,
+        context,
+        toolCallId,
+        projectWide,
+      );
+    };
+    const ui: PluginUiContribution[] = [
+      {
+        id: "pal.workflow.toggle",
+        slot: "pal.conversation.before-composer",
+        scope: "project",
+        composerMode: {
+          title: "Workflow",
+          description: "Design an editable workflow",
+          locales: {
+            "zh-CN": { title: "工作流", description: "设计可编辑的工作流" },
           },
-          children: [],
-          live: true,
-          width: "wide",
-        };
+          alias: "workflow",
+          action: "toggleMode",
+        },
+        requiredPermissions: permissions,
+        actions: ["toggleMode"],
+        async render(request, context) {
+          return {
+            title: request.locale.startsWith("zh")
+              ? "工作流模式"
+              : "Workflow mode",
+            data: { enabled: current.snapshot(context).mode },
+            children: [],
+            live: true,
+          };
+        },
+        async act(input, context) {
+          await action({ action: input.id, value: input.value }, context);
+        },
       },
-    },
-    {
-      id: "pal.workflow.workbench",
-      slot: "pal.ui.workbench",
-      hostRenderer: "workbench",
-      requiredPermissions: [...permissions, "pal.runs.schedule"],
-      workbench: {
-        title: "Workflows",
-        icon: "waypoints",
-        order: -90,
-        locales: { "zh-CN": { title: "工作流" } },
+      {
+        id: "pal.workflow.canvas",
+        slot: "pal.ui.panel",
+        scope: "conversation",
+        hostRenderer: "workflow-canvas-host",
+        requiredPermissions: permissions,
+        commands: ["pal.workflow.presentation.act"],
+        viewLimits: { maxChars: 5_000_000, maxValues: 50_000 },
+        async render(request, context) {
+          const flow = request.resource
+            ? current.store.flow(request.resource)
+            : undefined;
+          if (!canViewWorkflowCanvas(flow, context))
+            throw new Error("工作流画布不可用，请从原会话重新打开。");
+          return {
+            title:
+              flow.graph.title ||
+              (request.locale.startsWith("zh")
+                ? "工作流画布"
+                : "Workflow canvas"),
+            data: {
+              flow,
+              canEdit:
+                flow.status === "draft" &&
+                flow.parentSessionId === context.sessionId,
+              ...(await current.options(context)),
+              locale: request.locale,
+            },
+            children: [],
+            live: true,
+            width: "wide",
+          };
+        },
       },
-      actions: [
-        "createWorkflow",
-        "updateWorkflow",
-        "removeWorkflow",
-        "runWorkflow",
-        "stop",
-        "resume",
-        "refresh",
+      {
+        id: "pal.workflow.workbench",
+        slot: "pal.ui.workbench",
+        hostRenderer: "workbench",
+        requiredPermissions: [...permissions, "pal.runs.schedule"],
+        workbench: {
+          title: "Workflows",
+          icon: "waypoints",
+          order: -90,
+          locales: { "zh-CN": { title: "工作流" } },
+        },
+        actions: [
+          "createWorkflow",
+          "updateWorkflow",
+          "removeWorkflow",
+          "runWorkflow",
+          "stop",
+          "resume",
+          "refresh",
+        ],
+        actionLimits: { maxValueChars: 150000, timeoutMs: 10000 },
+        viewLimits: { maxChars: 5_000_000, maxValues: 50_000 },
+        async act(input, context) {
+          await action(
+            { action: input.id, value: input.value },
+            context,
+            undefined,
+            true,
+          );
+        },
+        async render(request, context) {
+          return {
+            title: request.locale.startsWith("zh") ? "工作流" : "Workflows",
+            data: {
+              ...current.snapshot(context, undefined, true),
+              ...(await current.options(context)),
+              selectedWorkflowId: request.resource,
+              currentProjectId: context.projectId,
+              canCreate: !!host.services?.runScheduling,
+              locale: request.locale,
+            },
+            children: [],
+            live: true,
+            width: "wide",
+          };
+        },
+      },
+    ];
+    const registered = await definePlugin<DomainPluginContext>((pal) => {
+      for (const slot of manifest.declarations.consumes.slots)
+        pal.slots.contribute(slot);
+      for (const declaration of manifest.declarations.provides.commands) {
+        pal.command.register({
+          ...declaration,
+          visibility: "private",
+          readOnly: declaration.readOnly,
+          requiredPermissions: declaration.requiredPermissions,
+          inputSchema: declaration.inputSchema,
+          async run(input, execution) {
+            if (declaration.id.endsWith(".read"))
+              return {
+                ...current.snapshot(
+                  execution.context,
+                  execution.request.toolCallId,
+                ),
+                ...(await current.options(execution.context)),
+              };
+            return action(
+              input,
+              execution.context,
+              execution.request.toolCallId,
+            );
+          },
+        });
+      }
+      for (const contribution of ui) pal.ui.register(contribution);
+    }).activate(host);
+    return {
+      ...registered,
+      tools: [
+        {
+          definition: tool("workflow_generate"),
+          observeInputDelta: (delta, context) =>
+            streamingPreview.accept(delta, context),
+          clearInputPreview: (context) => streamingPreview.clear(context),
+          async prepare(input) {
+            return { input, preview: null, executionTimeoutMs: 1_800_000 };
+          },
+          execute: (input, context) => current.generate(input, context),
+        },
+        {
+          definition: tool("workflow_resume"),
+          async prepare(input) {
+            return { input, preview: null, executionTimeoutMs: 1_800_000 };
+          },
+          execute: (input, context) => current.resume(input, context),
+        },
       ],
-      actionLimits: { maxValueChars: 150000, timeoutMs: 10000 },
-      viewLimits: { maxChars: 5_000_000, maxValues: 50_000 },
-      async act(input, context) {
-        await action(
-          { action: input.id, value: input.value },
-          context,
-          undefined,
-          true,
-        );
-      },
-      async render(request, context) {
-        return {
-          title: request.locale.startsWith("zh") ? "工作流" : "Workflows",
-          data: {
-            ...current.snapshot(context, undefined, true),
-            ...(await current.options(context)),
-            selectedWorkflowId: request.resource,
-            currentProjectId: context.projectId,
-            canCreate: !!host.scheduling?.target,
-            locale: request.locale,
+      promptSections: [
+        {
+          id: "pal.workflow.mode",
+          async provide(request) {
+            if (
+              !request.projectId ||
+              !(await current.store.modeForRun(
+                request.projectId,
+                request.sessionId,
+              ))
+            )
+              return undefined;
+            return WORKFLOW_MODE_GUIDANCE;
           },
-          children: [],
-          live: true,
-          width: "wide",
-        };
-      },
-    },
-  ];
-  const registered = await definePlugin<DomainPluginContext>((pal) => {
-    for (const slot of manifest.declarations.consumes.slots)
-      pal.slots.contribute(slot);
-    for (const declaration of manifest.declarations.provides.commands) {
-      pal.command.register({
-        ...declaration,
-        visibility: "private",
-        readOnly: declaration.readOnly,
-        requiredPermissions: declaration.requiredPermissions,
-        inputSchema: declaration.inputSchema,
-        async run(input, execution) {
-          if (declaration.id.endsWith(".read"))
-            return {
-              ...current.snapshot(
-                execution.context,
-                execution.request.toolCallId,
-              ),
-              ...(await current.options(execution.context)),
-            };
-          return action(input, execution.context, execution.request.toolCallId);
         },
-      });
-    }
-    for (const contribution of ui) pal.ui.register(contribution);
-  }).activate(host);
-  return {
-    ...registered,
-    tools: [
-      {
-        definition: tool("workflow_generate"),
-        observeInputDelta: (delta, context) =>
-          streamingPreview.accept(delta, context),
-        clearInputPreview: (context) => streamingPreview.clear(context),
-        async prepare(input) {
-          return { input, preview: null, executionTimeoutMs: 1_800_000 };
-        },
-        execute: (input, context) => current.generate(input, context),
-      },
-      {
-        definition: tool("workflow_resume"),
-        async prepare(input) {
-          return { input, preview: null, executionTimeoutMs: 1_800_000 };
-        },
-        execute: (input, context) => current.resume(input, context),
-      },
-    ],
-    promptSections: [
-      {
-        id: "pal.workflow.mode",
-        async provide(request) {
-          if (
-            !request.projectId ||
-            !(await current.store.modeForRun(
-              request.projectId,
-              request.sessionId,
-            ))
-          )
-            return undefined;
-          return WORKFLOW_MODE_GUIDANCE;
-        },
-      },
-    ],
+      ],
+    };
   };
-};
 
 export const deactivate: NonNullable<
   PluginModule<DomainPluginContext>["deactivate"]
@@ -227,3 +232,9 @@ export const deactivate: NonNullable<
   service?.dispose();
   service = undefined;
 };
+
+export const activate: typeof activateContributions = async (host) =>
+  toolProviderContributions(
+    host,
+    agentSupportContributions(host, (await activateContributions(host)) ?? {}),
+  );

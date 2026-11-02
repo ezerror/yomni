@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { AgentLoop } from "./runtime";
-import { ToolExecutor } from "@anypal/agent-host";
 import { type ModelAdapter } from "@anypal/contracts";
 import type {
   ChatMessage,
@@ -104,25 +103,25 @@ export async function runCodingFixture(
       let error: string | undefined,
         output = "";
       const pending = new Map<string, number>();
+      const invocation = {
+        sessionId,
+        runId: randomUUID() as RunId,
+        projectId: "coding-eval",
+        workspacePath: workspace.root,
+        signal: AbortSignal.timeout(120000),
+      };
+      const executor = await workspace.openExecutor(invocation);
       try {
         for await (const event of new AgentLoop({
           model: observed,
-          executor: new ToolExecutor(
-            workspace.registry,
-            async () => true,
-            codingToolPermissions(toolCombination),
-          ),
+          executor,
           context: { inputBudget: mode === "compacted" ? 16000 : 2000000 },
           limits: { maxSteps: 16 },
         }).run({
-          sessionId,
-          runId: randomUUID() as RunId,
-          projectId: "coding-eval",
-          workspacePath: workspace.root,
+          ...invocation,
           messages: history,
           ...(checkpoint ? { contextCheckpoint: checkpoint } : {}),
           tools: [],
-          signal: AbortSignal.timeout(120000),
         })) {
           if (event.type === "text-delta") output += event.text;
           if (event.type === "messages") {
@@ -156,6 +155,8 @@ export async function runCodingFixture(
         }
       } catch (cause) {
         error = cause instanceof Error ? cause.message : String(cause);
+      } finally {
+        await executor.close();
       }
       if (output)
         history.push({

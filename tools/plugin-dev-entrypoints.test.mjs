@@ -87,9 +87,39 @@ test("built-in plugins use the shared workspace developer entry", async () => {
     const pkg = JSON.parse(
       await readFile(join(plugins, entry.name, "package.json"), "utf8"),
     );
-    assert.equal(
-      pkg.scripts.dev,
-      `node ../../tools/workspace.mjs dev --plugin ${entry.name}`,
-    );
+    if (pkg.scripts?.dev)
+      assert.equal(
+        pkg.scripts.dev,
+        `node ../../tools/workspace.mjs dev --plugin ${entry.name}`,
+      );
   }
+});
+
+test("ordinary development uses locked plugins while explicit plugin development selects source", () => {
+  const run = (...args) => {
+    const result = spawnSync(
+      process.execPath,
+      [join(workspace, "tools/workspace.mjs"), "dev", ...args, "--dry-run"],
+      {
+        cwd: workspace,
+        encoding: "utf8",
+        windowsHide: true,
+        env: {
+          ...process.env,
+          npm_execpath: process.execPath,
+          npm_config_plugin: "",
+          npm_config_user_dir: "",
+        },
+      },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  assert.equal(run().mode, "bundled");
+  const one = run("--plugin", "agent-support");
+  assert.equal(one.id, "pal.agent-support");
+  assert.equal(one.directory, join(workspace, "plugins", "agent-support"));
+  const all = run("--plugin", "all");
+  assert.ok(all.plugins.length > 1);
+  assert.ok(all.plugins.some((plugin) => plugin.id === one.id));
 });

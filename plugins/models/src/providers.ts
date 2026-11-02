@@ -5,6 +5,14 @@ import type {
 } from "@anypal/contracts/model-profiles";
 import type { ServiceCallContext } from "@anypal/contracts/plugin";
 import { validateModelHeaders } from "@anypal/model-catalog";
+import {
+  MODEL_ENDPOINT_CONTRACT,
+  type ModelEndpointProviderReference,
+} from "@anypal/contracts/model-endpoint";
+import type {
+  ModelProtocol,
+  ModelProviderKey,
+} from "@anypal/contracts/model-profiles";
 
 interface Entry {
   readonly reference: ModelProviderReference;
@@ -28,6 +36,13 @@ export class ModelProviders {
     signal.throwIfAborted();
     if (!input.service.id.startsWith(`${context.caller}.`))
       throw new Error("A model provider must publish its own service");
+    if (input.endpoints && !input.endpoints.id.startsWith(`${context.caller}.`))
+      throw new Error("A model provider must publish its own endpoint service");
+    for (const ref of [input.embeddings, input.workerTransport])
+      if (ref && !ref.id.startsWith(`${context.caller}.`))
+        throw new Error(
+          "A model provider must publish its own transport service",
+        );
     if (input.kind === "api" && !input.protocols?.length)
       throw new Error("An API provider must declare supported protocols");
     const key = JSON.stringify([context.caller, input.id]);
@@ -57,6 +72,10 @@ export class ModelProviders {
         id: input.id,
         kind: input.kind,
         service: input.service,
+        ...(input.embeddings ? { embeddings: input.embeddings } : {}),
+        ...(input.workerTransport
+          ? { workerTransport: input.workerTransport }
+          : {}),
       },
       publication: structuredClone(input),
       signal,
@@ -110,5 +129,33 @@ export class ModelProviders {
   close(): void {
     for (const entry of this.entries.values()) entry.release();
     this.entries.clear();
+  }
+  endpoint(
+    protocol: ModelProtocol,
+    binding?: ModelProviderKey,
+  ): ModelEndpointProviderReference {
+    const matches = [...this.entries.values()].filter(
+      (entry) =>
+        !entry.signal.aborted &&
+        entry.publication.kind === "api" &&
+        entry.publication.protocols?.includes(protocol) &&
+        entry.publication.endpoints?.contract ===
+          MODEL_ENDPOINT_CONTRACT.contract &&
+        entry.publication.endpoints.apiVersion ===
+          MODEL_ENDPOINT_CONTRACT.apiVersion &&
+        (entry.publication.endpoints.transport ?? "clone") === "clone" &&
+        (!binding ||
+          (entry.reference.owner === binding.owner &&
+            entry.reference.id === binding.id)),
+    );
+    if (!matches.length) throw new Error("Model endpoint provider unavailable");
+    if (matches.length !== 1)
+      throw new Error("Model endpoint provider binding is ambiguous");
+    const entry = matches[0]!;
+    return {
+      ...entry.reference,
+      kind: "api",
+      service: entry.publication.endpoints!,
+    };
   }
 }

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { AgentLoop } from "../src/agent-loop";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
 import type { RunId, SessionId } from "@anypal/contracts";
 
 it.each(["tool-round-prepared", "tool-started"])(

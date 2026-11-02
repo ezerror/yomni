@@ -38,6 +38,7 @@ interface Job {
 export class TerminalSessions {
   readonly logs: TerminalLogs;
   private jobs = new Map<string, Job>();
+  private deleted = new Set<string>();
   constructor(private host: Omit<DomainPluginContext, "lifetime">) {
     this.logs = new TerminalLogs(host.storagePath);
     host.signal.addEventListener(
@@ -59,8 +60,14 @@ export class TerminalSessions {
     context: ToolContext,
     background = true,
   ) {
-    if (!this.host.runBackground)
+    if (!this.host.tasks)
       throw new Error("Managed background runtime unavailable");
+    if (
+      this.deleted.has(JSON.stringify([context.projectId, context.sessionId]))
+    )
+      throw new Error(
+        "This conversation was removed. Open another conversation.",
+      );
     if (this.active >= 2) throw new Error("Terminal concurrency limit reached");
     for (const [id, job] of this.jobs)
       if (
@@ -98,9 +105,11 @@ export class TerminalSessions {
         job.logError = String(error);
       }
       context.signal.throwIfAborted();
-      this.host.runBackground(
-        { ...context, label: command },
-        async (signal) => {
+      const task = this.host.tasks.start({
+        context,
+        title: command,
+        signal: job.controller.signal,
+        run: async ({ signal }) => {
           try {
             const processCommands = this.host.command?.({
               ...context,
@@ -149,10 +158,28 @@ export class TerminalSessions {
             this.changed(job);
           }
         },
-      );
+      });
+      void task
+        .result()
+        .catch((error) => {
+          if (!job.done) job.error = String(error);
+        })
+        .finally(async () => {
+          if (job.done) return;
+          await job.log?.close().catch((error) => {
+            job.logError = String(error);
+          });
+          job.done = true;
+          job.finish();
+          this.changed(job);
+        });
     } catch (error) {
       this.jobs.delete(job.id);
-      await job.log?.close();
+      try {
+        await job.log?.close();
+      } finally {
+        job.finish();
+      }
       throw error;
     }
     return {
@@ -170,6 +197,23 @@ export class TerminalSessions {
       durationMs: 0,
       exitCode: null,
     };
+  }
+  async deleteSession(
+    event: { readonly projectId?: string; readonly sessionId: string },
+    signal: AbortSignal,
+  ) {
+    this.deleted.add(JSON.stringify([event.projectId, event.sessionId]));
+    const jobs = [...this.jobs.values()].filter(
+      (job) => job.owner === event.sessionId && job.project === event.projectId,
+    );
+    for (const job of jobs) job.controller.abort();
+    await Promise.all(jobs.map((job) => job.completion));
+    signal.throwIfAborted();
+    for (const job of jobs) {
+      if (job.notifyTimer) clearTimeout(job.notifyTimer);
+      this.jobs.delete(job.id);
+    }
+    await this.logs.deleteSession(event, signal);
   }
   /** Foreground calls await once and return the final bounded result, never a polling handle. */
   async complete(id: string, context: ToolContext) {

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { codingFixtures } from "./coding-fixtures";
 import { runCodingFixture, scriptedCodingModel } from "./coding-run";
-import { createApiModelAdapter } from "../../src/main/model/pi-api-adapter";
+import { evaluationModelAdapter } from "./model-adapter";
 import type { ModelAdapter } from "@anypal/contracts";
 import { parseToolCombination } from "./coding-workspace";
 
@@ -62,13 +62,7 @@ async function main() {
     });
     if (!apiKey) throw new Error("Missing key");
   }
-  const adapter = createApiModelAdapter({
-    apiKey,
-    baseUrl: "https://api.deepseek.com",
-    model: "deepseek-chat",
-    reasoningEffort: "none",
-    maxOutputTokens: 1536,
-  });
+  const adapter = evaluationModelAdapter(apiKey, 1536);
   let globalCalls = 0;
   const reports = [];
   evaluation: for (

@@ -394,13 +394,18 @@ describe("registration SDK and bound command host routing", () => {
         const old = run();
         const rejected = expect(old).rejects.toThrow("PLUGIN_DEACTIVATED");
         enabled.delete(owner);
-        await runtime.reconcile(new Set(["a", "b"]));
+        let stopped = false;
+        const stopping = runtime.reconcile(new Set(["a", "b"])).then(() => {
+          stopped = true;
+        });
         await rejected;
         expect(signals[0]?.aborted).toBe(true);
+        expect(stopped).toBe(false);
+        finishes[0]!("old result");
+        await stopping;
         expect(runtime.available(owner)).toBe(false);
         enabled.add(owner);
         await runtime.reconcile(new Set(["a", "b"]));
-        finishes[0]!("old result");
         await expect(old).rejects.toThrow("PLUGIN_DEACTIVATED");
         const fresh = run();
         expect(signals[1]?.aborted).toBe(false);

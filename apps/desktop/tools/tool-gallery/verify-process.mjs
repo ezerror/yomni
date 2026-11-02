@@ -17,46 +17,50 @@ try {
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto("http://127.0.0.1:4318");
     await page.getByRole("button", { name: "对话排版", exact: true }).click();
-    const toggle = page.locator(".process-toggle");
+    const toggle = page.locator(".mu-agent-activity-toggle");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator(".process-group-body")).toHaveCount(0);
+    await expect(page.locator(".mu-agent-activity-body")).toHaveCount(0);
     await page.screenshot({
       path: resolve(output, `collapsed-${scale}.png`),
       fullPage: true,
     });
     await toggle.click();
-    await expect(page.locator(".process-steps")).toContainText(
+    await expect(page.locator(".mu-agent-activity-body")).toContainText(
       "我会先检查页面",
     );
-    await page.locator(".process-group-toggle").click();
-    await expect(page.locator(".tool-node")).toHaveCount(1);
+    await page.locator(".mu-tool-execution-summary").click();
+    await expect(page.locator(".mu-tool-execution")).toHaveCount(1);
     await page.screenshot({
       path: resolve(output, `expanded-${scale}.png`),
       fullPage: true,
     });
     const style = await page
-      .locator(".process-steps .message-content")
+      .locator(".mu-agent-activity-body .message-content")
       .first()
       .evaluate((el) => {
         const s = getComputedStyle(el);
         return { size: s.fontSize, color: s.color, family: s.fontFamily };
       });
-    expect(parseFloat(style.size)).toBeGreaterThanOrEqual(14);
+    expect(style.size).toBe(
+      await page
+        .locator('[data-message-id="final"] .message-content')
+        .evaluate((el) => getComputedStyle(el).fontSize),
+    );
     await page.getByLabel("过程场景").selectOption("compacting");
     await expect(page.getByRole("status")).toContainText("正在压缩上下文");
     await page.getByLabel("过程场景").selectOption("failed");
-    await expect(page.locator(".message-content")).toContainText([
+    await expect(page.locator(".gallery-message").first()).toContainText(
       "检查页面并总结结果",
+    );
+    await expect(page.locator(".gallery-message").first()).toContainText(
       "页面未能加载",
-    ]);
+    );
     await page.getByLabel("过程场景").selectOption("normal");
     await page.getByRole("button", { name: "重放完整执行过程" }).click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
-    await expect(page.locator(".process-group-toggle")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-      { timeout: 4000 },
-    );
+    await expect(
+      page.locator('.mu-tool-execution[data-state="running"]'),
+    ).toBeVisible({ timeout: 4000 });
     await expect(toggle).toHaveAttribute("aria-expanded", "false", {
       timeout: 7000,
     });

@@ -1,0 +1,234 @@
+{
+  "title": "Network proxy",
+  "category": "system",
+  "permissions": [
+    "pal.network-proxy.read",
+    "pal.network-proxy.manage",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.network.fetch",
+    "pal.native-network.read",
+    "pal.native-network.manage"
+  ],
+  "requiresHost": {
+    "pal.services.callerAuthority": 1,
+    "pal.context.lifetime": 2
+  },
+  "provides": {
+    "pal.network-proxy.query": {
+      "contract": "pal.network-proxy.query",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "pal.network-proxy.management": {
+      "contract": "pal.network-proxy.management",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "pal.network-proxy.transport": {
+      "contract": "pal.network.transport",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "consumes": {
+    "nativeStatus": {
+      "contract": "pal.platform.network.status",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "nativeProxy": {
+      "contract": "pal.platform.network.proxy",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "nativeTransport": {
+      "contract": "pal.platform.network.transport",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.network-proxy.read",
+          "title": "Read network preferences",
+          "description": "Read the selected outbound proxy mode and endpoint",
+          "scope": "global"
+        },
+        {
+          "id": "pal.network-proxy.manage",
+          "title": "Change and test network preferences",
+          "description": "Persist and apply the outbound proxy and test its connection",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.network-proxy.read",
+          "title": "Read network preferences",
+          "description": "Read the selected outbound proxy mode and endpoint",
+          "group": {
+            "id": "pal.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取网络偏好",
+              "description": "读取已选择的出站代理模式和地址"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.network-proxy.read"
+          }
+        },
+        {
+          "id": "pal.network-proxy.manage",
+          "title": "Change and test network preferences",
+          "description": "Persist and apply the outbound proxy and test its connection",
+          "group": {
+            "id": "pal.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "修改和测试网络偏好",
+              "description": "保存并应用出站代理并测试连接"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.network-proxy.manage"
+          }
+        },
+        {
+          "id": "pal.network-proxy.snapshot",
+          "title": "Read network preferences",
+          "description": "Read network preferences",
+          "group": {
+            "id": "pal.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取网络偏好",
+              "description": "读取网络偏好"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.network-proxy.query",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "pal.network-proxy.save",
+          "title": "Save the outbound proxy",
+          "description": "Save the outbound proxy",
+          "group": {
+            "id": "pal.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "保存出站代理",
+              "description": "保存出站代理"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.network-proxy.management",
+            "operation": "save"
+          }
+        },
+        {
+          "id": "pal.network-proxy.test",
+          "title": "Test a proxy connection",
+          "description": "Test a proxy connection",
+          "group": {
+            "id": "pal.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "测试代理连接",
+              "description": "测试代理连接"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.network-proxy.management",
+            "operation": "test"
+          }
+        },
+        {
+          "id": "pal.network-proxy.fetch",
+          "title": "Request a network byte stream",
+          "description": "Request a network byte stream",
+          "group": {
+            "id": "pal.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "请求网络字节流",
+              "description": "请求网络字节流"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.network.transport",
+            "operation": "fetch"
+          }
+        }
+      ]
+    }
+  }
+}

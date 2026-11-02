@@ -32,6 +32,62 @@ const json: z.ZodType<unknown> = z.lazy(() =>
   ]),
 );
 const object = z.record(json);
+const usage = z
+  .object({
+    inputTokens: z.number().finite(),
+    outputTokens: z.number().finite(),
+    cacheReadTokens: z.number().finite().optional(),
+    cacheWriteTokens: z.number().finite().optional(),
+    reasoningTokens: z.number().finite().optional(),
+  })
+  .strict();
+const metrics = z
+  .object({
+    model: z.string(),
+    durationMs: z.number().finite(),
+    thinkingDurationMs: z.number().finite(),
+    thinkingTokens: z.number().finite(),
+    thinkingTokensEstimated: z.boolean(),
+    usage,
+    usageSource: z.enum(["provider", "estimate"]),
+    firstTextAt: z.string().datetime().optional(),
+    context: z
+      .object({
+        inputTokens: z.number().finite(),
+        inputBudget: z.number().finite(),
+        outputTokens: z.number().finite().optional(),
+        usage: usage.optional(),
+        breakdown: z
+          .object({
+            estimatedTokens: z.number().finite(),
+            parts: z.array(
+              z
+                .object({
+                  category: z.enum([
+                    "system",
+                    "project",
+                    "tools",
+                    "agents",
+                    "user",
+                    "assistant",
+                    "tool-results",
+                    "injected",
+                    "mcp",
+                    "skills",
+                    "other",
+                  ]),
+                  tokens: z.number().finite(),
+                })
+                .strict(),
+            ),
+          })
+          .strict()
+          .optional(),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 const historyBase = z
   .object({
     messageCount: z.number().int().nonnegative(),
@@ -368,17 +424,14 @@ export class RunStateStore {
   updateDraft(
     sessionId: string,
     runId: string,
-    draft: Pick<
-      NonNullable<RunSessionData["run"]>,
-      "content" | "thinking" | "metrics"
-    >,
+    draft: unknown,
     signal?: AbortSignal,
   ): Promise<RunSessionSnapshot> {
     const value = z
       .object({
         content: z.string().optional(),
         thinking: z.string().optional(),
-        metrics: object.optional(),
+        metrics: metrics.optional(),
       })
       .strict()
       .parse(jsonCopy(draft));

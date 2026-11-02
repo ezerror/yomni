@@ -6,7 +6,10 @@
     "pal.app-projects.write",
     "pal.storage.read",
     "pal.storage.write",
-    "pal.workspace-resources.manage"
+    "pal.workspace-resources.manage",
+    "pal.configuration.cleanup",
+    "pal.fs.read",
+    "pal.process.spawn"
   ],
   "contributions": ["permissions"],
   "declarations": {
@@ -569,6 +572,15 @@
       "contract": "pal.workspaces.resources",
       "apiVersion": 1,
       "autoBind": true
+    },
+    "configurationLifecycle": {
+      "contract": "pal.platform.configuration-lifecycle",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
     }
-  }
+  },
+  "optionalPermissions": ["pal.configuration.cleanup"]
 }

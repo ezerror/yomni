@@ -1,13 +1,142 @@
-import { ResourceLifetime } from "@anypal/plugin-host";
-import { processCommandFixture } from "./process-command-fixture";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
+import { ProcessCommandService } from "../src/main/processes/process-command-service";
+import { nativeWorkspaceSource } from "../src/main/platform/native-workspace-source";
+import {
+  REMOTE_WORKSPACE_READ,
+  REMOTE_WORKSPACE_PROCESS,
+} from "@anypal/contracts/ssh";
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { it, expect, vi } from "vitest";
 vi.mock("node-pty", () => ({ spawn: vi.fn() }));
-import { builtPlugin } from "./built-plugin";
-import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
-import { installRemoteWorkspaceTransport } from "../../../packages/plugin-sdk/src/workspace-transport";
+async function terminalRuntime(transport: {
+  file: (name: string, args: any[]) => Promise<unknown>;
+  spawn: () => never;
+  pty: () => Promise<any>;
+}) {
+  const root = await mkdtemp(join(tmpdir(), "terminal-command-"));
+  let processes!: ProcessCommandService;
+  const runtime = new PluginRuntime(
+    [
+      {
+        context: (entry) => ({
+          panels: { open: async () => {}, close: async () => {} },
+          processPort: (context: any, id: string) =>
+            processes.port(entry.source.manifest.id, id, context),
+        }),
+      },
+    ],
+    () => true,
+    async (id) => join(root, id),
+  );
+  processes = new ProcessCommandService(
+    runtime,
+    () => new AbortController().signal,
+  );
+  processes.register();
+  runtime.add(nativeWorkspaceSource());
+  runtime.add(builtOwnerSource("terminal"));
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "example.remote",
+      name: "Remote workspace protocol fixture",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.fs.read", "pal.process.spawn"],
+      declarations: {},
+      provides: {
+        "example.remote.read": REMOTE_WORKSPACE_READ,
+        "example.remote.process": REMOTE_WORKSPACE_PROCESS,
+      },
+    }),
+    load: async () => ({
+      activate: async () => ({
+        services: {
+          "example.remote.read": {
+            ...REMOTE_WORKSPACE_READ,
+            methods: {
+              status: {
+                requiredPermissions: ["pal.fs.read"],
+                call: async () => ({ connected: () => true }),
+              },
+              file: {
+                requiredPermissions: ["pal.fs.read"],
+                call: async (input) => {
+                  const value = input as { operation: string; args: any[] };
+                  return transport.file(value.operation, value.args);
+                },
+              },
+            },
+          },
+          "example.remote.process": {
+            ...REMOTE_WORKSPACE_PROCESS,
+            methods: {
+              directory: {
+                requiredPermissions: ["pal.process.spawn"],
+                call: async (input) => {
+                  const value = input as { root: string; input: string };
+                  return value.input.startsWith("ssh://")
+                    ? value.input
+                    : value.root;
+                },
+              },
+              pty: {
+                requiredPermissions: ["pal.process.spawn"],
+                call: async () => transport.pty(),
+              },
+              spawn: {
+                requiredPermissions: ["pal.process.spawn"],
+                call: async () => transport.spawn(),
+              },
+            },
+          },
+        },
+      }),
+    }),
+  });
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "example.client",
+      name: "Terminal consumer",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.process.spawn"],
+      declarations: {
+        consumes: {
+          commands: ["open", "read"].map((name) => ({
+            id: `pal.terminal.${name}`,
+            reason: "Use this public terminal operation",
+          })),
+        },
+      },
+    }),
+    load: async () => ({ activate: async () => ({}) }),
+  });
+  await runtime.reconcile(
+    new Set(runtime.list().map((row) => row.manifest.id)),
+  );
+  expect(
+    runtime
+      .list()
+      .filter((row) => row.state !== "active")
+      .map((row) => ({ id: row.manifest.id, error: row.error })),
+  ).toEqual([]);
+  return {
+    runtime,
+    async close() {
+      await runtime.close();
+      await rm(root, { recursive: true, force: true });
+    },
+  };
+}
+
 it("dispatches registered public terminal commands across plugins with scoped ownership", async () => {
   const lifetime = new AbortController();
-  const uninstall = installRemoteWorkspaceTransport({
+  const f = await terminalRuntime({
     file: async (name, args) =>
       name === "realpath" ? args[0] : { isDirectory: () => true },
     spawn: () => {
@@ -29,23 +158,7 @@ it("dispatches registered public terminal commands across plugins with scoped ow
     }),
   });
   try {
-    const processHost = processCommandFixture(lifetime.signal);
-    const plugin = await builtPlugin("terminal");
-    const contributions = await plugin.module.activate({
-      lifetime: new ResourceLifetime(),
-      ...processHost.api,
-      pluginId: "pal.terminal",
-      storagePath: "storage",
-      signal: lifetime.signal,
-      panels: { open: async () => {}, close: async () => {} },
-      scopeSignal: () => lifetime.signal,
-    } as never);
-    const registry = processHost.registry;
-    registry.register(
-      "pal.terminal",
-      contributions!.commands!,
-      lifetime.signal,
-    );
+    const registry = f.runtime.commands;
     const context = {
       projectId: "a",
       sessionId: "session-a",
@@ -80,17 +193,14 @@ it("dispatches registered public terminal commands across plugins with scoped ow
     ).rejects.toThrow();
   } finally {
     lifetime.abort();
-    uninstall();
+    await f.close();
   }
 });
 
 it("panel commands transport schema-sized escaped input directly and reject oversized data", async () => {
-  const { UiRegistry } = await import(
-    "../../../packages/plugin-host/src/ui-registry"
-  );
   const lifetime = new AbortController();
   const write = vi.fn();
-  const uninstall = installRemoteWorkspaceTransport({
+  const f = await terminalRuntime({
     file: async (name, args) =>
       name === "realpath" ? args[0] : { isDirectory: () => true },
     spawn() {
@@ -112,27 +222,10 @@ it("panel commands transport schema-sized escaped input directly and reject over
     }),
   });
   try {
-    const processHost = processCommandFixture(lifetime.signal);
-    const plugin = await builtPlugin("terminal");
-    const contributions = await plugin.module.activate({
-      lifetime: new ResourceLifetime(),
-      ...processHost.api,
-      pluginId: "pal.terminal",
-      resourcePath: plugin.resourcePath,
-      storagePath: "storage",
-      signal: lifetime.signal,
-      scopeSignal: () => lifetime.signal,
-      panels: { open: async () => {}, close: async () => {} },
-    } as never);
-    const panel = contributions!.ui!.find(
-      (item) => item.id === "pal.terminal.panel",
-    )!;
-    const commands = processHost.registry;
-    commands.register(
-      "pal.terminal",
-      contributions!.commands!,
-      lifetime.signal,
-    );
+    const commands = f.runtime.commands;
+    const panel = f.runtime.ui
+      .list("a")
+      .find((item) => item.id === "pal.terminal.panel")!;
     const context = {
       projectId: "a",
       sessionId: "session-a",
@@ -162,26 +255,7 @@ it("panel commands transport schema-sized escaped input directly and reject over
       request,
       ["pal.terminal.open"],
     )) as { tabId: string };
-    const ui = new UiRegistry(
-      () => true,
-      (owner, id, input, current, source, authority) =>
-        commands.executeBound(
-          owner,
-          id,
-          input,
-          current,
-          source,
-          panel.commands!,
-          0,
-          authority?.permissionBudget,
-          authority,
-        ),
-    );
-    ui.register(
-      "pal.terminal",
-      { ...panel, render: async () => ({ title: "Terminal", children: [] }) },
-      lifetime.signal,
-    );
+    const ui = f.runtime.ui;
     for (const data of ["x".repeat(5000), "\u0000".repeat(65536)]) {
       await ui.command(request, context, "pal.terminal.input", {
         tabId: tab.tabId,
@@ -198,6 +272,6 @@ it("panel commands transport schema-sized escaped input directly and reject over
     expect(write).toHaveBeenCalledTimes(2);
   } finally {
     lifetime.abort();
-    uninstall();
+    await f.close();
   }
 });

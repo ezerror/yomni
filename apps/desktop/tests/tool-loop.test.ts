@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { AgentLoop } from "./fixtures/default-agent";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
 import { type ModelAdapter } from "@anypal/contracts";
 import type { RunId, SessionId } from "@anypal/contracts";
-import { anthropicMessages, openAiMessages } from "./fixtures/model-wire";
+import {
+  anthropicMessages,
+  openAiMessages,
+} from "../../../tools/test-fixtures/model-wire";
 
 const context = {
   sessionId: "s" as SessionId,

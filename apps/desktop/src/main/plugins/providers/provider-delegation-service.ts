@@ -41,7 +41,6 @@ export class ProviderDelegationService {
   async initialize(): Promise<void> {
     const value = z
       .array(storedGrant)
-      .max(2000)
       .safeParse(await readJson<unknown>(this.file, []));
     this.grants = value.success ? value.data : [];
   }
@@ -102,7 +101,6 @@ export class ProviderDelegationService {
       this.publicCapabilities.accountSignal,
       this.publicCapabilities.windowSignal(window),
       controller.signal,
-      AbortSignal.timeout(120000),
     ]);
     const makeKey = () =>
       createHash("sha256")
@@ -173,8 +171,6 @@ export class ProviderDelegationService {
       if (decision === "always") {
         await this.update(async () => {
           if (!active() || this.grants.some((g) => g.key === key)) return;
-          if (this.grants.length >= 2000)
-            throw new Error("Provider approval limit reached");
           const next: StoredGrant[] = [
             ...this.grants,
             {

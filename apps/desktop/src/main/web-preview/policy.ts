@@ -70,13 +70,6 @@ export const commandSchema = z.discriminatedUnion("type", [
       value: z.string().max(256),
     })
     .strict(),
-  z
-    .object({
-      type: z.literal("annotation-submit"),
-      token: z.string().uuid(),
-      comment: z.string().trim().min(1).max(12000),
-    })
-    .strict(),
   z.object({ type: z.literal("extension-list") }).strict(),
   z
     .object({

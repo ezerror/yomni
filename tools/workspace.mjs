@@ -50,7 +50,11 @@ if (userDirectory.userDir !== undefined && command !== "dev")
     "--user-dir is supported by dev; use dev -- --user-dir new for a fresh profile",
   );
 forwarded = userDirectory.args;
-if (command === "dev") {
+if (
+  command === "dev" &&
+  !forwarded.includes("--dry-run") &&
+  !forwarded.includes("--prepare-only")
+) {
   process.env.PAL_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
     fallback: process.env.PAL_DATA_DIR
       ? resolve(process.env.PAL_DATA_DIR)
@@ -186,20 +190,65 @@ switch (command) {
     ensureUi();
     run(host, "run", "build:devkit");
     break;
-  case "dev": {
-    if (forwarded.includes("--plugins-dir")) {
-      await runDevWithEnv(
-        host,
-        { ...process.env, PAL_DEFAULT_CONFIG: config },
-        "run",
-        "dev",
-        "--",
-        ...forwarded,
+  case "dev":
+  case "dev:fresh": {
+    const fresh = command === "dev:fresh";
+    const provided = forwarded.includes("--plugins-dir");
+    const dryRun = forwarded.includes("--dry-run");
+    const prepareOnly = forwarded.includes("--prepare-only");
+    forwarded = forwarded.filter((arg) => arg !== "--dry-run");
+    if (fresh && provided)
+      throw new Error("dev:fresh always uses the shipped plugin selection");
+    if (dryRun) {
+      console.log(
+        JSON.stringify(
+          {
+            mode: provided ? "directory" : "bundled",
+            host,
+            config,
+            ...(fresh
+              ? { userDir: "new" }
+              : userDirectory.userDir === undefined
+                ? {}
+                : { userDir: userDirectory.userDir }),
+            args: forwarded,
+          },
+          null,
+          2,
+        ),
       );
       break;
     }
-    const { startPluginDev } = await import("./plugin-dev.mjs");
-    await startPluginDev("all", root, { args: forwarded, defaultsOnly: true });
+    if (fresh && !prepareOnly) {
+      process.env.PAL_DATA_DIR = prepareDevUserDirectory("new", {
+        freshRoot: join(host, "artifacts", "test-profiles"),
+      });
+      console.log(`PAL data: ${process.env.PAL_DATA_DIR}`);
+    }
+    const started = performance.now();
+    const { ensureDevAssets } = await import("./ensure-dev-assets.mjs");
+    await ensureDevAssets();
+    console.log(`[dev:assets] ${Math.round(performance.now() - started)}ms`);
+    if (!provided) {
+      const preparing = performance.now();
+      pluginDir = await (
+        await import("./bundled-plugins.mjs")
+      ).prepareBundledPlugins();
+      console.log(
+        `[dev:packages] locked artifacts ${Math.round(performance.now() - preparing)}ms`,
+      );
+    }
+    console.log(
+      `[dev:ready] ${Math.round(performance.now() - started)}ms before desktop launch`,
+    );
+    await runDevWithEnv(
+      host,
+      provided
+        ? { ...process.env, PAL_DEFAULT_CONFIG: config }
+        : firstPartyEnv(),
+      "--ignore-scripts",
+      ...(provided ? ["run", "dev", "--", ...forwarded] : hostArgs("dev")),
+    );
     break;
   }
   case "build":
@@ -209,16 +258,6 @@ switch (command) {
     ).prepareBundledPlugins();
     runWithEnv(host, firstPartyEnv(), ...hostArgs(command));
     break;
-  case "dev:fresh": {
-    if (forwarded.includes("--plugins-dir"))
-      throw new Error("dev:fresh always uses the shipped plugin selection");
-    const { startPluginDev } = await import("./plugin-dev.mjs");
-    await startPluginDev("all", root, {
-      args: [...forwarded, "--user-dir", "new"],
-      defaultsOnly: true,
-    });
-    break;
-  }
   case "build:plugins":
     if (forwarded.length) throw new Error("build:plugins takes no arguments");
     console.log(

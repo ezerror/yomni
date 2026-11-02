@@ -8,13 +8,10 @@ import {
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type {
-  PluginDesktopActivity,
   PluginDesktopWindow,
   PluginDesktopWindowOptions,
-  RunEvent,
 } from "@anypal/contracts";
 import {
-  DesktopActivityState,
   desktopDocument,
   validateDesktopMessage,
   validateDesktopWindow,
@@ -24,7 +21,6 @@ interface Entry {
   owner: string;
   id: string;
   window: BrowserWindow;
-  observe: boolean;
   interactive: boolean;
   drag?: { x: number; y: number };
   listeners: Set<(message: unknown) => void>;
@@ -33,8 +29,6 @@ interface Entry {
 
 export class DesktopWindowService {
   private readonly entries = new Set<Entry>();
-  private readonly activity = new DesktopActivityState();
-  private state: PluginDesktopActivity = "idle";
   private readonly receive = (
     event: IpcMainEvent,
     operation: unknown,
@@ -79,20 +73,10 @@ export class DesktopWindowService {
     return [...this.entries].some((entry) => entry.window === window);
   }
 
-  onRunEvent(event: RunEvent): void {
-    const next = this.activity.accept(event);
-    if (next === this.state) return;
-    this.state = next;
-    for (const entry of this.entries)
-      if (entry.observe)
-        entry.window.webContents.send("desktop-window:activity", next);
-  }
-
   async open(
     owner: string,
     options: PluginDesktopWindowOptions,
     signal: AbortSignal,
-    observe: boolean,
   ): Promise<PluginDesktopWindow> {
     signal.throwIfAborted();
     validateDesktopWindow(options);
@@ -158,7 +142,6 @@ export class DesktopWindowService {
       owner,
       id: options.id,
       window,
-      observe,
       interactive: false,
       listeners: new Set(),
       dispose: () => {
@@ -181,10 +164,6 @@ export class DesktopWindowService {
       if (window.isDestroyed())
         throw new Error("Desktop window closed during loading");
       window.showInactive();
-      window.webContents.send(
-        "desktop-window:activity",
-        observe ? this.state : "idle",
-      );
       timer = setInterval(() => {
         if (window.isDestroyed()) return entry.dispose();
         const point = screen.getCursorScreenPoint();

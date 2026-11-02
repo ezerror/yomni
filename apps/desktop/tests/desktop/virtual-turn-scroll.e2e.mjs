@@ -20,11 +20,11 @@ await build({
     loader: "tsx",
     contents: `
 import React,{memo,useEffect,useState}from'react';import{createRoot}from'react-dom/client';
-import{VirtualTurn}from'./src/renderer/src/features/chat/VirtualTurn';
-import{MessageMarkdown}from'./src/renderer/src/features/chat/MessageMarkdown';
+import{VirtualTurn}from'./../../plugins/workbench/src/frontend/features/chat/VirtualTurn';
+import{MessageMarkdown}from'./../../plugins/workbench/src/frontend/features/chat/MessageMarkdown';
 import{MessageScroller}from'../../packages/ui/src/message-scroller';
 import i18next from'i18next';import{initReactI18next}from'react-i18next';
-import '../../packages/ui/src/message-scroller.css';import './src/renderer/src/features/chat/messages.css';
+import '../../packages/ui/src/message-scroller.css';import './../../plugins/workbench/src/frontend/features/chat/messages.css';
 i18next.use(initReactI18next).init({lng:'en',resources:{},initImmediate:false});
 window.errors=[];window.tasks=[];window.frames=[];window.mounts=0;window.unmounts=0;window.perFrameMounts=[];let frameMounts=0;
 new PerformanceObserver(list=>window.tasks.push(...list.getEntries().map(e=>e.duration))).observe({type:'longtask'});
@@ -53,7 +53,7 @@ window.metrics=()=>({mounts:window.mounts,unmounts:window.unmounts,mounted:docum
               "git",
               [
                 "show",
-                "HEAD:apps/desktop/src/renderer/src/features/chat/VirtualTurn.tsx",
+                "HEAD:plugins/workbench/src/frontend/features/chat/VirtualTurn.tsx",
               ],
               { cwd: root, encoding: "utf8", windowsHide: true },
             ),

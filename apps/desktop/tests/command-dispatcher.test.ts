@@ -133,17 +133,23 @@ describe("unified command dispatch", () => {
     await expect(run()).rejects.toThrow("Read-only command");
   });
 
-  it("validates the target schema and limits recursive calls", async () => {
+  it("validates target schemas and preserves authority through deeply nested commands", async () => {
     const { add, run } = fixture();
     add("a", [
       command("a.inspect", (_, e) =>
         e.command.execute("b.read", { unexpected: true }),
       ),
-      command("a.loop", (_, e) => e.command.execute("a.loop", {})),
+      ...Array.from({ length: 40 }, (_, index) =>
+        command(`a.step${index}`, (_, e) =>
+          index === 39
+            ? "complete"
+            : e.command.execute(`a.step${index + 1}`, {}),
+        ),
+      ),
     ]);
     add("b", [command("b.read", () => "read", { visibility: "public" })]);
     await expect(run()).rejects.toThrow("Invalid command input");
-    await expect(run("a.loop")).rejects.toThrow("nesting limit");
+    await expect(run("a.step0")).resolves.toBe("complete");
   });
 
   it.each(["caller", "target", "workspace"])(

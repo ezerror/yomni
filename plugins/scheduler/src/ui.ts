@@ -1,6 +1,9 @@
 import type { PluginUiContribution } from "@anypal/plugin-sdk";
-import type { ScheduledRunTarget } from "@anypal/plugin-sdk/agent";
-import type { PluginSchedulingApi } from "@anypal/contracts";
+import type {
+  RunExecutionTarget as ScheduledRunTarget,
+  RunSchedulingOperations as PluginSchedulingApi,
+} from "@anypal/contracts/run-execution";
+
 import { type ScheduleStore, updateJob } from "./store";
 import { createSchedule, editSchedule, type ScheduleInput } from "./editor";
 
@@ -42,7 +45,6 @@ export function schedulerUi(
       ],
       async act(action, context) {
         if (action.id === "refresh") return;
-        if (!context.projectId) throw new Error("Project required");
         const existing = (await store.list()).find(
           (job) =>
             job.id ===
@@ -73,7 +75,7 @@ export function schedulerUi(
           if (!scheduling?.target)
             throw new Error("Schedule editor unavailable");
           const target = await scheduling.target(
-            input.projectId || "independent",
+            input.projectId || undefined,
             "",
             input.selection,
             existing?.target.authorizationProjectId ?? context.projectId,
@@ -89,10 +91,9 @@ export function schedulerUi(
       },
       async render(request, context) {
         const jobs = await store.list();
-        const options =
-          scheduling?.options && context.projectId
-            ? await scheduling.options(context.projectId)
-            : { conversations: [], models: [] };
+        const options = scheduling?.options
+          ? await scheduling.options(context.projectId)
+          : { conversations: [], models: [] };
         return {
           title: request.locale.startsWith("zh")
             ? "定时任务"

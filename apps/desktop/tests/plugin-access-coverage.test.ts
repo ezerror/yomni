@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readPluginManifest } from "./fixtures/plugin-package";
-import { collectPluginAccess } from "../src/renderer/src/features/settings/plugins/plugin-access-catalog";
+import { collectPluginAccess } from "@anypal/ui/plugin-access-catalog";
 
 const directory = fileURLToPath(new URL("../../../plugins", import.meta.url));
 const manifests = readdirSync(directory, { withFileTypes: true })
@@ -84,15 +84,19 @@ describe("built-in plugin access coverage", () => {
   it("keeps agent configuration operations in one readable business group", () => {
     const agents = manifests.find((manifest) => manifest.id === "pal.agents")!;
     const { provided } = collectPluginAccess(agents, [], undefined, "zh-CN");
-    expect(new Set(provided.map((row) => row.group.id))).toEqual(
-      new Set(["pal.agents"]),
-    );
-    expect(provided.find((row) => row.id === "pal.agents.list")?.title).toBe(
-      "列出智能体与团队",
-    );
-    expect(provided.find((row) => row.id === "pal.agents.resolve")?.title).toBe(
-      "读取智能体配置",
-    );
+    expect(
+      new Set(
+        provided
+          .filter((row) => !row.id.startsWith("pal.agents.tools."))
+          .map((row) => row.group.id),
+      ),
+    ).toEqual(new Set(["pal.agents"]));
+    expect(
+      provided.find((row) => row.id === "pal.agents.source.list")?.title,
+    ).toBe("列出可用智能体与团队");
+    expect(
+      provided.find((row) => row.id === "pal.agents.source.resolve")?.title,
+    ).toBe("读取所选执行策略");
     expect(
       provided.find((row) => row.id === "pal.agents.settings.save")?.effects,
     ).toContain("write");
@@ -114,9 +118,18 @@ describe("built-in plugin access coverage", () => {
         locale,
         manifests,
       );
-      expect(new Set(result.provided.map((row) => row.group.title))).toEqual(
-        new Set([group]),
+      expect(new Set(result.provided.map((row) => row.group.id))).toEqual(
+        new Set([
+          "pal.app-assistants",
+          "pal.tools",
+          "pal.agent-support",
+          "pal.agents",
+        ]),
       );
+      expect(
+        result.provided.find((row) => row.id === "pal.app-assistants.ui")?.group
+          .title,
+      ).toBe(group);
       for (const [suffix, title, effect] of [
         ["read", read, "read"],
         ["write", write, "write"],

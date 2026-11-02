@@ -1,0 +1,66 @@
+{
+  "name": "@anypal/plugin-workbench",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Application workbench composed from public plugin services",
+  "license": "GPL-3.0-only",
+  "files": [
+    "pal-manifest.json",
+    "dist"
+  ],
+  "exports": "./dist/index.cjs",
+  "scripts": {
+    "build": "vite build && pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "typecheck": "tsc --noEmit -p tsconfig.backend.json && tsc --noEmit",
+    "test": "vitest run",
+    "build:backend": "pal-plugin-build ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
+    "@anypal/model-catalog": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@anypal/plugin-host": "0.1.0",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "@types/hast": "^3.0.5",
+    "@vitejs/plugin-react": "^5.0.2",
+    "vite": "^7.1.4",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4",
+    "dompurify": "^3.4.16",
+    "hast-util-to-jsx-runtime": "^2.3.6",
+    "html-url-attributes": "^3.0.1",
+    "i18next": "^26.4.2",
+    "mermaid": "^12.1.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-i18next": "^17.0.13",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5",
+    "zod": "^3.24.1",
+    "decode-named-character-reference": "^1.3.0",
+    "hast-util-from-html-isomorphic": "^2.0.0"
+  },
+  "pal": {
+    "id": "pal.app-shell",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "plugins/workbench"
+  }
+}

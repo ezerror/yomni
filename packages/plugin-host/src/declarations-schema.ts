@@ -1,23 +1,21 @@
 import { z } from "zod";
-const id = z.string().regex(/^[a-z][a-z0-9.-]{0,119}$/);
+const id = z.string().regex(/^[a-z][a-z0-9.-]*$/);
 const ref = z.object({ id, version: z.number().int().positive() }).strict();
 export const capabilitySchema = ref
   .extend({
-    title: z.string().min(1).max(120),
+    title: z.string().min(1),
     inputSchema: z.record(z.unknown()),
     approval: z
       .object({
-        fields: z
-          .array(
-            z
-              .object({
-                key: z.string().min(1).max(120),
-                label: z.string().min(1).max(120),
-                format: z.enum(["text", "workspace-path"]).optional(),
-              })
-              .strict(),
-          )
-          .max(8),
+        fields: z.array(
+          z
+            .object({
+              key: z.string().min(1),
+              label: z.string().min(1),
+              format: z.enum(["text", "workspace-path"]).optional(),
+            })
+            .strict(),
+        ),
       })
       .strict()
       .optional(),
@@ -25,8 +23,8 @@ export const capabilitySchema = ref
       .record(
         z
           .object({
-            title: z.string().min(1).max(120).optional(),
-            labels: z.record(z.string().max(120)).optional(),
+            title: z.string().min(1).optional(),
+            labels: z.record(z.string()).optional(),
           })
           .strict(),
       )
@@ -38,18 +36,16 @@ export const providerSchema = z
     id,
     capability: id,
     version: z.number().int().positive(),
-    title: z.string().min(1).max(120),
+    title: z.string().min(1),
     command: id,
   })
   .strict();
 const accessLabelSchema = z
   .object({
     id,
-    title: z.string().min(1).max(120),
+    title: z.string().min(1),
     locales: z
-      .record(
-        z.object({ title: z.string().min(1).max(120).optional() }).strict(),
-      )
+      .record(z.object({ title: z.string().min(1).optional() }).strict())
       .optional(),
   })
   .strict();
@@ -63,14 +59,14 @@ const accessEffectSchema = z.enum([
 const accessDefinitionSchema = z
   .object({
     id,
-    title: z.string().min(1).max(120),
-    description: z.string().min(1).max(1000),
+    title: z.string().min(1),
+    description: z.string().min(1),
     locales: z
       .record(
         z
           .object({
-            title: z.string().min(1).max(120).optional(),
-            description: z.string().min(1).max(1000).optional(),
+            title: z.string().min(1).optional(),
+            description: z.string().min(1).optional(),
           })
           .strict(),
       )
@@ -87,7 +83,7 @@ const accessDefinitionSchema = z
         .object({
           kind: z.enum(["service-method", "service-event"]),
           contract: id,
-          operation: z.string().regex(/^[a-z][a-zA-Z0-9_]{0,63}$/),
+          operation: z.string().regex(/^[a-z][a-zA-Z0-9_]*$/),
         })
         .strict(),
     ]),
@@ -101,39 +97,38 @@ export const declarationsSchema = z
   .object({
     provides: z
       .object({
-        access: z.array(accessDefinitionSchema).max(100).optional(),
-        capabilities: z.array(capabilitySchema).max(30).optional(),
-        providers: z.array(providerSchema).max(30).optional(),
+        access: z.array(accessDefinitionSchema).optional(),
+        capabilities: z.array(capabilitySchema).optional(),
+        providers: z.array(providerSchema).optional(),
         permissions: z
           .array(
             z
               .object({
                 id,
-                title: z.string().min(1).max(120),
-                description: z.string().max(1000),
+                title: z.string().min(1),
+                description: z.string(),
                 scope: z.enum(["project", "global"]),
               })
               .strict(),
           )
-          .max(30)
           .optional(),
         commands: z
           .array(
             z
               .object({
                 id,
-                title: z.string().min(1).max(120),
+                title: z.string().min(1),
                 visibility: z.enum(["public", "private"]).optional(),
                 requiredPermissions: z.array(id),
                 readOnly: z.boolean().optional(),
                 accountMenu: z
                   .object({
-                    title: z.string().min(1).max(120),
+                    title: z.string().min(1),
                     locales: z
                       .record(
                         z
                           .object({
-                            title: z.string().min(1).max(120).optional(),
+                            title: z.string().min(1).optional(),
                           })
                           .strict(),
                       )
@@ -145,7 +140,6 @@ export const declarationsSchema = z
               })
               .strict(),
           )
-          .max(30)
           .optional(),
         slots: z
           .array(
@@ -153,7 +147,6 @@ export const declarationsSchema = z
               .object({ id, version: z.number().int().positive(), kind: ref })
               .strict(),
           )
-          .max(32)
           .optional(),
         kinds: z
           .array(
@@ -168,21 +161,20 @@ export const declarationsSchema = z
               })
               .strict(),
           )
-          .max(32)
           .optional(),
         ui: z
           .array(
             z
               .object({
                 id,
-                slot: z.string().min(1).max(120),
+                slot: z.string().min(1),
                 messagePresentation: z.boolean().optional(),
                 contentDirective: z
                   .string()
-                  .regex(/^[a-z][a-z0-9-]{0,50}$/)
+                  .regex(/^[a-z][a-z0-9-]*$/)
                   .optional(),
                 sandboxDocuments: z.boolean().optional(),
-                description: z.string().max(1000).optional(),
+                description: z.string().optional(),
               })
               .strict()
               .refine(
@@ -191,7 +183,6 @@ export const declarationsSchema = z
                 "Message presentation requires a panel UI declaration",
               ),
           )
-          .max(20)
           .optional(),
       })
       .strict()
@@ -203,28 +194,25 @@ export const declarationsSchema = z
             z
               .object({
                 id,
-                reason: z.string().min(1).max(1000),
+                reason: z.string().min(1),
                 optional: z.boolean().optional(),
               })
               .strict(),
           )
-          .max(100)
           .optional(),
         capabilities: z
-          .array(ref.extend({ reason: z.string().min(1).max(1000) }).strict())
-          .max(100)
+          .array(ref.extend({ reason: z.string().min(1) }).strict())
           .optional(),
         commands: z
           .array(
             z
               .object({
                 id,
-                reason: z.string().min(1).max(1000),
+                reason: z.string().min(1),
                 optional: z.boolean().optional(),
               })
               .strict(),
           )
-          .max(100)
           .optional(),
         slots: z
           .array(
@@ -244,7 +232,6 @@ export const declarationsSchema = z
               })
               .strict(),
           )
-          .max(100)
           .optional(),
       })
       .strict()

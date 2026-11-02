@@ -1,3 +1,5 @@
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
 import { join } from "node:path";
 import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import {
@@ -21,7 +23,7 @@ function matches(pattern: string | undefined, name: string): boolean {
   return new RegExp(`^${escaped.join(".*")}$`).test(name);
 }
 
-export const activate: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule["activate"] = async (host) => {
   const store = new HookStore(join(host.storagePath, "hooks.json"));
   const history = new HookHistory(join(host.storagePath, "hook-history.json"));
   const invoke = async (
@@ -193,3 +195,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
   };
 };
+
+export const activate: typeof activateContributions = async (host) =>
+  toolProviderContributions(
+    host,
+    agentSupportContributions(host, (await activateContributions(host)) ?? {}),
+  );

@@ -1,0 +1,100 @@
+/** Native presentation operations for declared plugin UI contributions. */
+export interface PluginUiHostApi {
+  browserAnnotationAction(input: {
+    projectId?: string;
+    sessionId?: string;
+    pageId: string;
+    commentId: string;
+    action: "edit";
+  }): Promise<boolean>;
+  onFileAttachment(
+    listener: (value: {
+      projectId?: string;
+      sessionId?: string;
+      sourcePath: string;
+      attachment: import("./session").Attachment;
+    }) => void,
+  ): () => void;
+  slotCall(input: {
+    slot: string;
+    projectId?: string | undefined;
+    sessionId?: string | undefined;
+    locale: string;
+    request: import("./plugin-slots").PluginSlotRequest;
+  }): Promise<unknown>;
+  toolSlotOpen(input: {
+    sessionId: string;
+    locale: string;
+    phase: "approval" | "result";
+    callId: string;
+  }): Promise<{ token: string }>;
+  workspaceSlotCall(input: {
+    projectId?: string;
+    sessionId?: string;
+    locale: string;
+    request: import("./plugin-slots").PluginSlotRequest;
+  }): Promise<unknown>;
+  toolSlotCall(
+    token: string,
+    input: import("./plugin-slots").PluginSlotRequest | { operation: "close" },
+  ): Promise<unknown>;
+  hostPanelOpen(request: import("./plugin-ui").PluginUiRequest): Promise<{
+    token: string;
+    slot: string;
+    projectId?: string;
+    workspacePath?: string;
+    view: import("./plugin-ui").PluginUiView;
+  }>;
+  hostPanelCall(
+    token: string,
+    operation:
+      | "pal.command.execute"
+      | "services.call"
+      | "services.open"
+      | "services.next"
+      | "services.close"
+      | "slots"
+      | "suspend"
+      | "resume"
+      | "close"
+      | "document-open"
+      | "document-release"
+      | "document-gesture"
+      | "terminal-attach"
+      | "web-command"
+      | "web-layout"
+      | "web-capture"
+      | "settings-open"
+      | "conversation-open"
+      | "snapshot"
+      | "action"
+      | "read-asset"
+      | "save-file"
+      | "pal.command.isAvailable"
+      | "providers",
+    input?: unknown,
+  ): Promise<unknown>;
+  onHostPanelTerminal(
+    listener: (event: {
+      token: string;
+      output?: import("./terminal").TerminalOutputEvent;
+      exit?: import("./terminal").TerminalExitEvent;
+    }) => void,
+  ): () => void;
+  onHostPanelWeb(
+    listener: (event: {
+      token: string;
+      state: import("./web-preview").WebPreviewState;
+    }) => void,
+  ): () => void;
+  hostRenderer(input: { id: string; projectId?: string }): Promise<string>;
+  uiCommand(
+    request: import("./plugin-ui").PluginUiRequest,
+    id: string,
+    input: unknown,
+  ): Promise<unknown>;
+  uiRequest(
+    request: import("./plugin-ui").PluginUiRequest,
+  ): Promise<import("./plugin-ui").PluginUiView>;
+  uiUnmount(request: import("./plugin-ui").PluginUiRequest): Promise<void>;
+}

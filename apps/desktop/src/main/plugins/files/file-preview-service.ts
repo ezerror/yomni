@@ -67,8 +67,7 @@ export async function readFileChunk(
     !Number.isSafeInteger(offset) ||
     offset < 0 ||
     !Number.isSafeInteger(length) ||
-    length < 1 ||
-    length > MAX_FILE_CHUNK_BYTES
+    length < 1
   )
     throw new Error("Invalid file range");
   signal.throwIfAborted();
@@ -126,8 +125,6 @@ interface Resource {
   version: string;
   signal: AbortSignal;
   authorize(): Promise<string>;
-  expires: number;
-  pending: number;
   release(): void;
 }
 
@@ -136,9 +133,7 @@ export class FilePreviewService {
   private server: Server | undefined;
   private starting: Promise<number> | undefined;
   private readonly resources = new Map<string, Resource>();
-  private pending = 0;
   private closed = false;
-  private sweep: ReturnType<typeof setInterval> | undefined;
 
   async create(
     path: string,
@@ -154,12 +149,6 @@ export class FilePreviewService {
     const port = await this.listen();
     if (this.closed) throw new Error("File preview service closed");
     signal.throwIfAborted();
-    this.sweep ??= setInterval(() => {
-      for (const resource of this.resources.values())
-        if (resource.expires < Date.now()) resource.release();
-    }, 60_000).unref();
-    while (this.resources.size >= 128)
-      this.resources.values().next().value!.release();
     const token = randomUUID();
     const resource: Resource = {
       path,
@@ -167,8 +156,6 @@ export class FilePreviewService {
       signal,
       authorize,
       version: fileVersion(info),
-      expires: Date.now() + 30 * 60_000,
-      pending: 0,
       release: () => {
         this.resources.delete(token);
         signal.removeEventListener("abort", resource.release);
@@ -186,7 +173,6 @@ export class FilePreviewService {
 
   close() {
     this.closed = true;
-    clearInterval(this.sweep);
     for (const resource of this.resources.values()) resource.release();
     this.server?.close();
     this.server?.closeAllConnections();
@@ -216,7 +202,7 @@ export class FilePreviewService {
     response: import("node:http").ServerResponse,
   ) {
     // File/opaque host origins use anonymous fetches. Keep CORS headers on error
-    // responses too so callers can distinguish an expired URL and reopen it.
+    // responses too so callers can distinguish an unavailable URL and reopen it.
     response.setHeader("Access-Control-Allow-Origin", "*");
     response.setHeader(
       "Access-Control-Expose-Headers",
@@ -224,7 +210,7 @@ export class FilePreviewService {
     );
     response.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     const resource = this.resources.get((request.url ?? "").slice(1));
-    if (!resource || resource.signal.aborted || resource.expires < Date.now()) {
+    if (!resource || resource.signal.aborted) {
       response.writeHead(404).end();
       return;
     }
@@ -232,12 +218,6 @@ export class FilePreviewService {
       response.writeHead(405, { Allow: "GET, HEAD, OPTIONS" }).end();
       return;
     }
-    if (resource.pending >= 4 || this.pending >= 32) {
-      response.writeHead(429).end();
-      return;
-    }
-    resource.pending++;
-    this.pending++;
     const disconnected = new AbortController();
     const onClose = () => disconnected.abort();
     response.on("close", onClose);
@@ -295,7 +275,6 @@ export class FilePreviewService {
           return;
         }
       }
-      resource.expires = Date.now() + 30 * 60_000;
       response.writeHead(request.headers.range ? 206 : 200, {
         "Content-Type": resource.mimeType,
         "Content-Length": Math.max(0, end - start + 1),
@@ -334,8 +313,6 @@ export class FilePreviewService {
       await handle?.close().catch(() => {});
       resource.signal.removeEventListener("abort", cancel);
       response.removeListener("close", onClose);
-      resource.pending--;
-      this.pending--;
     }
   }
 }

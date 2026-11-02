@@ -35,11 +35,8 @@ export function revisionPackage(files: RevisionFiles) {
   );
 }
 
-const maxFiles = 512;
-const maxBytes = 8 * 1024 * 1024;
 function safePath(path: string): void {
   if (
-    path.length > 240 ||
     path
       .split("/")
       .some(
@@ -58,9 +55,7 @@ function checkedFiles(files: RevisionFiles): Record<string, string> {
   const entries = Object.entries(files).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0,
   );
-  if (!entries.length || entries.length > maxFiles)
-    throw new Error("Revision file count exceeded");
-  let bytes = 0;
+  if (!entries.length) throw new Error("Revision must contain files");
   const paths = new Set<string>();
   for (const [path, content] of entries) {
     safePath(path);
@@ -71,8 +66,6 @@ function checkedFiles(files: RevisionFiles): Record<string, string> {
     const folded = path.toLowerCase();
     if (paths.has(folded)) throw new Error("Case-colliding revision paths");
     paths.add(folded);
-    bytes += Buffer.byteLength(content);
-    if (bytes > maxBytes) throw new Error("Revision byte limit exceeded");
   }
   for (const path of paths) {
     const parts = path.split("/");
@@ -96,14 +89,10 @@ async function saveFiles(root: string, files: RevisionFiles): Promise<void> {
 }
 export async function readRevisionFiles(root: string): Promise<RevisionFiles> {
   const files: Record<string, string> = Object.create(null);
-  let entries = 0;
-  let bytes = 0;
   async function walk(path: string): Promise<void> {
     const target = path ? join(root, path) : root;
     const stat = await lstat(target);
     if (stat.isSymbolicLink()) throw new Error("Revision links are forbidden");
-    if (++entries > maxFiles * 16)
-      throw new Error("Revision tree limit exceeded");
     if (stat.isDirectory()) {
       for (const entry of await readdir(target)) {
         const child = path ? `${path}/${entry}` : entry;
@@ -111,9 +100,6 @@ export async function readRevisionFiles(root: string): Promise<RevisionFiles> {
         await walk(child);
       }
     } else if (stat.isFile()) {
-      bytes += stat.size;
-      if (bytes > maxBytes || Object.keys(files).length >= maxFiles)
-        throw new Error("Revision size limit exceeded");
       files[path] = new TextDecoder("utf-8", {
         fatal: true,
         ignoreBOM: true,
@@ -191,9 +177,7 @@ export class PluginRevisionStore {
         ) as import("@anypal/contracts").RevisionPreview,
       );
     }
-    return results
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 100);
+    return results.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   private directory(id: string): string {

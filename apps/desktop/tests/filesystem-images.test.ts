@@ -1,12 +1,17 @@
-import { ResourceLifetime } from "@anypal/plugin-host";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { deflateSync } from "node:zlib";
 import { expect, it } from "vitest";
-import { builtPlugin } from "./built-plugin";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
-import { openAiMessages, anthropicMessages } from "./fixtures/model-wire";
+import {
+  agentToolsRuntime,
+  builtOwnerSource,
+} from "../../../tools/test-fixtures/agent-tools-runtime";
+import { FileCommandService } from "../src/main/plugins/files/file-command-service";
+import {
+  openAiMessages,
+  anthropicMessages,
+} from "../../../tools/test-fixtures/model-wire";
 function pixelPng() {
   const chunk = (type: string, data: Buffer) => {
     const body = Buffer.concat([Buffer.from(type), data]);
@@ -38,47 +43,53 @@ it("passes a real filesystem image through the installed plugin, executor and pr
   const root = await mkdtemp(join(tmpdir(), "filesystem-images-"));
   try {
     await writeFile(join(root, "pixel.png"), pixelPng());
-    const plugin = await builtPlugin("filesystem");
-    const grants = new Set<"pal.fs.read">(["pal.fs.read"]);
-    const contributions = await plugin.module.activate({
-      lifetime: new ResourceLifetime(),
-      pluginId: "pal.filesystem",
-      storagePath: root,
-      resourcePath: plugin.resourcePath,
-      grantedPermissions: grants,
-      signal: new AbortController().signal,
+    let files!: FileCommandService;
+    const fixture = await agentToolsRuntime({
+      sources: [builtOwnerSource("filesystem")],
+      root,
+      configure: async (runtime) => {
+        files = new FileCommandService(join(root, "grants.json"), () => "test");
+        await files.initialize();
+        files.register(runtime);
+      },
     });
-    const registry = new ToolRegistry();
-    registry.register("pal.filesystem", contributions!.tools![0]!);
-    const executor = new ToolExecutor(registry, async () => true, grants);
-    const output = await executor.execute(
-      { id: "image", name: "filesystem_read", input: { path: "pixel.png" } },
-      {
-        workspacePath: root,
-        sessionId: "s",
-        runId: "r",
-        signal: new AbortController().signal,
-      },
-    );
-    const images = executor.completedCall("s", "image")?.images;
-    expect(JSON.parse(output)).toMatchObject({ type: "image" });
-    expect(images).toHaveLength(1);
-    const messages = [
-      {
-        id: "result",
-        role: "tool" as const,
-        content: output,
-        ...(images ? { images } : {}),
-        toolCallId: "image",
-        createdAt: "",
-      },
-    ];
-    expect(JSON.stringify(await openAiMessages(messages))).toContain(
-      "image_url",
-    );
-    expect(JSON.stringify(await anthropicMessages(messages))).toContain(
-      '"media_type":"image/png"',
-    );
+    const context = {
+      workspacePath: root,
+      sessionId: "s",
+      runId: "r",
+      signal: new AbortController().signal,
+    };
+    const executor = await fixture.client.openExecutor(context);
+    let output: string;
+    try {
+      output = await executor.execute(
+        { id: "image", name: "filesystem_read", input: { path: "pixel.png" } },
+        context,
+      );
+      const images = executor.completedCall("s", "image")?.images;
+      expect(JSON.parse(output)).toMatchObject({ type: "image" });
+      expect(images).toHaveLength(1);
+      const messages = [
+        {
+          id: "result",
+          role: "tool" as const,
+          content: output,
+          ...(images ? { images } : {}),
+          toolCallId: "image",
+          createdAt: "",
+        },
+      ];
+      expect(JSON.stringify(await openAiMessages(messages))).toContain(
+        "image_url",
+      );
+      expect(JSON.stringify(await anthropicMessages(messages))).toContain(
+        '"media_type":"image/png"',
+      );
+    } finally {
+      await executor.close();
+      await fixture.close();
+      files.dispose();
+    }
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -4,15 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
-import { McpService } from "../src/main/mcp/mcp-service";
-import { parseMcpSource } from "../src/main/extensions/mcp-source";
-import { ExtensionTools } from "../src/main/extensions/extension-tools";
-import { SkillInstaller } from "../src/main/extensions/skill-installer";
-import { AttachmentService } from "../src/main/extensions/attachment-service";
-import { PluginService } from "../src/main/plugins/plugin-service";
-import { ConversationService } from "../src/main/services/conversation-service";
-import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
+import { extensionOwnerFixture } from "./fixtures/extension-owner";
 it("installs MCP JSON through model tools, invokes it, deduplicates it and reconnects on restart", async () => {
   let calls = 0;
   const server = createServer(async (req, res) => {
@@ -44,39 +36,17 @@ it("installs MCP JSON through model tools, invokes it, deduplicates it and recon
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const root = await mkdtemp(join(tmpdir(), "df-mcp-install-"));
-  const registry = new ToolRegistry(),
-    path = join(root, "mcp.json");
-  const plugins = new PluginService(
-    join(root, "plugins.json"),
-    join(root, "storage"),
-    registry,
-    [],
-  );
-  await plugins.initialize();
-  const mcp = new McpService(registry, plugins.config);
-  const attachments = new AttachmentService(join(root, "attachments"));
-  const extension = new ExtensionTools(
-    new SkillInstaller(join(root, "skills"), plugins, attachments),
-    attachments,
-    plugins,
-    mcp,
-    new ConversationService(
-      new JsonConversationRepository(join(root, "sessions")),
-    ),
-  );
-  extension.register(registry);
-  const executor = new ToolExecutor(
-    registry,
-    async () => true,
-    new Set(["pal.network.fetch", "pal.storage.write"]),
-  );
+  const h = await extensionOwnerFixture(root);
+  const mcp = h.mcp;
+  const conversation = await h.conversations.create("p");
+  const executor = { execute: h.invoke };
   const context = {
     projectId: "p",
-    sessionId: "s",
+    sessionId: conversation.id,
     runId: "r",
     signal: new AbortController().signal,
   };
-  let restart: McpService | undefined;
+
   try {
     const source = JSON.stringify({
       mcpServers: {
@@ -109,86 +79,65 @@ it("installs MCP JSON through model tools, invokes it, deduplicates it and recon
         ),
       );
     const result = await install(resolved.plans[0].id, "install");
-    expect(result.server).toMatchObject({
+    expect(result.server, JSON.stringify(result)).toMatchObject({
       state: "connected",
       tools: ["echo"],
     });
-    const tool = executor
-      .definitions(context)
-      .find((tool) => tool.id.startsWith("mcp_"))!;
-    expect(
-      await executor.execute({ id: "echo", name: tool.id, input: {} }, context),
-    ).toContain("verified-1");
+    await h.manager.setApprovalMode("full");
+    const remoteExecutor = await h.manager.openExecutor(context);
+    try {
+      const tool = remoteExecutor
+        .catalog()
+        .find((tool) => tool.id.startsWith("mcp_"))!;
+      expect(
+        await remoteExecutor.execute(
+          { id: "echo", name: tool.id, input: {} },
+          context,
+        ),
+      ).toContain("verified-1");
+    } finally {
+      await remoteExecutor.close();
+    }
+    await h.restart(["pal.connectors"]);
+    expect((await mcp.list())[0]?.state).toBe("connected");
+    await mcp.disconnect(result.server.id);
+    await h.restart(["pal.connectors"]);
+    expect((await mcp.list())[0]?.state).toBe("disconnected");
     expect(
       (await install((await resolve("again")).plans[0].id, "duplicate")).status,
     ).toBe("already_installed");
     expect(await mcp.list()).toHaveLength(1);
-    await mcp.close();
-    restart = new McpService(registry, plugins.config);
-    await restart.initialize();
-    expect((await restart.list())[0]?.state).toBe("connected");
-    await restart.disconnect(result.server.id);
-    await restart.close();
-    restart = new McpService(registry, plugins.config);
-    await restart.initialize();
-    expect((await restart.list())[0]?.state).toBe("disconnected");
-    // A failed new connection rolls its persisted config back.
-    const badPlan = (await extension.execute(
-      { action: "resolve", kind: "mcp", source: "http://127.0.0.1:1/mcp" },
-      context,
-    )) as { plans: { id: string }[] };
-    await expect(
-      extension.execute(
-        { action: "install", planId: badPlan.plans[0]!.id },
+    const badPlan = JSON.parse(
+      await h.invoke(
+        {
+          id: "bad-resolve",
+          name: "extensions_manage",
+          input: {
+            action: "resolve",
+            kind: "mcp",
+            source: "http://127.0.0.1:1/mcp",
+          },
+        },
         context,
       ),
-    ).rejects.toThrow();
+    ) as { plans: { id: string }[] };
+    expect(
+      JSON.parse(
+        await h.invoke(
+          {
+            id: "bad-install",
+            name: "extensions_manage",
+            input: { action: "install", planId: badPlan.plans[0]!.id },
+          },
+          context,
+        ),
+      ),
+    ).toHaveProperty("error");
     expect(await mcp.list()).toHaveLength(1);
   } finally {
-    await restart?.close();
-    await mcp.close();
-    await plugins.close();
+    await h.close();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await rm(root, { recursive: true, force: true });
   }
-});
-it("imports stdio and authenticated HTTP without discarding fields", () => {
-  const [local, remote] = parseMcpSource(
-    JSON.stringify({
-      mcpServers: {
-        local: {
-          command: "npx",
-          args: ["-y", "server"],
-          env: { TOKEN: "test" },
-        },
-        remote: {
-          url: "https://example.com/mcp?region=test",
-          headers: { Authorization: "Bearer test" },
-        },
-      },
-    }),
-  );
-  expect(local).toMatchObject({
-    transport: "stdio",
-    command: "npx",
-    args: ["-y", "server"],
-    env: { TOKEN: "test" },
-  });
-  expect(remote).toMatchObject({
-    transport: "http",
-    headers: { Authorization: "Bearer test" },
-  });
-});
-it("rejects incompatible transports and malformed fields instead of dropping them", () => {
-  for (const config of [
-    { command: "npx", url: "https://example.com/mcp" },
-    { command: "npx", args: "server" },
-    { url: "https://example.com/mcp", oauth: { callbackPort: 0 } },
-    { url: "https://example.com/mcp", startupTimeoutMs: 0 },
-    { type: "unknown", url: "https://example.com/sse" },
-  ])
-    expect(() =>
-      parseMcpSource(JSON.stringify({ mcpServers: { test: config } })),
-    ).toThrow();
 });

@@ -1,12 +1,30 @@
 {
   "title": "Filesystem",
   "workspaceTargets": ["local", "ssh"],
-
   "provides": {
     "pal.filesystem.changes": {
       "contract": "pal.filesystem.changes",
       "apiVersion": 1,
       "transport": "reference"
+    },
+    "pal.filesystem.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.filesystem.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    },
+    "pal.filesystem.composer-source": {
+      "contract": "pal.composer.source",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "pal.filesystem.bytes": {
+      "contract": "pal.filesystem.bytes",
+      "apiVersion": 1,
+      "transport": "clone"
     }
   },
   "author": "PAL",
@@ -107,7 +125,8 @@
         "tone": "blue"
       },
       "requiredPermissions": ["pal.fs.read"],
-      "title": "读取文件或目录"
+      "title": "读取文件或目录",
+      "loadingMode": "resident"
     },
     {
       "id": "filesystem_create",
@@ -168,7 +187,8 @@
         "tone": "teal"
       },
       "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
-      "title": "创建文件"
+      "title": "创建文件",
+      "loadingMode": "resident"
     },
     {
       "id": "filesystem_replace_edit",
@@ -236,7 +256,8 @@
         "tone": "amber"
       },
       "requiredPermissions": ["pal.fs.read", "pal.fs.write"],
-      "title": "替换文件文本"
+      "title": "替换文件文本",
+      "loadingMode": "resident"
     },
     {
       "id": "filesystem_copy",
@@ -325,7 +346,6 @@
       "name": "文件系统"
     }
   },
-
   "config": {
     "fuzzyMatching": {
       "default": false,
@@ -348,7 +368,7 @@
       }
     }
   },
-  "contributions": ["composer", "services"],
+  "contributions": ["services"],
   "promptSections": [
     {
       "id": "pal.filesystem.tool-guidance",
@@ -377,8 +397,12 @@
     "pal.command.execute": 1,
     "pal.plugin.hostPanel": 1,
     "pal.plugin.providers": 1,
-    "pal.resources.binary": 1,
-    "pal.host.attachments.extract-document": 1
+    "pal.host.attachments.extract-document": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1
   },
   "declarations": {
     "provides": {
@@ -594,6 +618,408 @@
             "contract": "pal.filesystem.changes",
             "operation": "applied"
           }
+        },
+        {
+          "id": "pal.filesystem.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.filesystem.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.filesystem.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.filesystem.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.filesystem.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.filesystem.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.filesystem.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.filesystem.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.filesystem.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "pal.filesystem.composer-source.catalog",
+          "title": "Read composer contributions",
+          "description": "Read composer contributions",
+          "locales": {
+            "zh": {
+              "title": "读取输入贡献",
+              "description": "读取输入贡献"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.source",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.filesystem.composer-source.call",
+          "title": "Invoke composer contributions",
+          "description": "Invoke composer contributions",
+          "locales": {
+            "zh": {
+              "title": "调用输入贡献",
+              "description": "调用输入贡献"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.source",
+            "operation": "call"
+          }
+        },
+        {
+          "id": "pal.filesystem.bytes.read",
+          "title": "Read file bytes",
+          "description": "Read a file from the selected workspace for previews and other file operations.",
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "pal.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取文件内容",
+              "description": "读取所选工作区的文件内容，用于预览和其他文件操作。"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.filesystem.bytes",
+            "operation": "read"
+          }
+        },
+        {
+          "id": "pal.filesystem.preview-create",
+          "group": {
+            "id": "pal.filesystem",
+            "title": "Filesystem",
+            "locales": {
+              "zh": {
+                "title": "文件系统"
+              }
+            }
+          },
+          "title": "Preview file create",
+          "description": "Prepare a file create preview without changing workspace files.",
+          "locales": {
+            "zh": {
+              "title": "预览文件创建",
+              "description": "准备文件创建预览，不修改工作区文件。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.preview-create"
+          }
+        },
+        {
+          "id": "pal.filesystem.preview-edit",
+          "group": {
+            "id": "pal.filesystem",
+            "title": "Filesystem",
+            "locales": {
+              "zh": {
+                "title": "文件系统"
+              }
+            }
+          },
+          "title": "Preview file edit",
+          "description": "Prepare a file edit preview without changing workspace files.",
+          "locales": {
+            "zh": {
+              "title": "预览文件编辑",
+              "description": "准备文件编辑预览，不修改工作区文件。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.preview-edit"
+          }
+        },
+        {
+          "id": "pal.filesystem.preview-copy",
+          "group": {
+            "id": "pal.filesystem",
+            "title": "Filesystem",
+            "locales": {
+              "zh": {
+                "title": "文件系统"
+              }
+            }
+          },
+          "title": "Preview file copy",
+          "description": "Prepare a file copy preview without changing workspace files.",
+          "locales": {
+            "zh": {
+              "title": "预览文件复制",
+              "description": "准备文件复制预览，不修改工作区文件。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "target": {
+            "kind": "command",
+            "id": "pal.filesystem.preview-copy"
+          }
         }
       ],
       "commands": [
@@ -612,8 +1038,15 @@
                 "type": "string",
                 "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
               },
-              "name": { "type": "string", "minLength": 1, "maxLength": 255 },
-              "mimeType": { "type": "string", "maxLength": 200 }
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "mimeType": {
+                "type": "string",
+                "maxLength": 200
+              }
             }
           }
         },
@@ -854,6 +1287,187 @@
           }
         },
         {
+          "id": "pal.filesystem.preview-create",
+          "title": "Preview file create",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": ["pal.fs.read"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "content": {
+                "maxLength": 2097152,
+                "type": "string"
+              },
+              "encoding": {
+                "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+                "enum": [
+                  "utf8",
+                  "utf16le",
+                  "utf16be",
+                  "gb18030",
+                  "big5",
+                  "shift_jis",
+                  "euc-kr",
+                  "windows-1252"
+                ]
+              },
+              "overwrite": {
+                "type": "boolean"
+              },
+              "path": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": ["preview", "apply", "insert", "replace"]
+              },
+              "phase": {
+                "type": "string",
+                "enum": ["preview", "apply"]
+              },
+              "previewId": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": ["path", "content"],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.filesystem.preview-edit",
+          "title": "Preview file edit",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": ["pal.fs.read"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "encoding": {
+                "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+                "enum": [
+                  "utf8",
+                  "utf16le",
+                  "utf16be",
+                  "gb18030",
+                  "big5",
+                  "shift_jis",
+                  "euc-kr",
+                  "windows-1252"
+                ]
+              },
+              "occurrence": {
+                "maximum": 2097152,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "path": {
+                "maxLength": 2000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "replaceContent": {
+                "maxLength": 2097152,
+                "type": "string"
+              },
+              "searchContent": {
+                "maxLength": 2097152,
+                "minLength": 1,
+                "type": "string"
+              },
+              "mode": {
+                "type": "string",
+                "enum": ["preview", "apply", "insert", "replace"]
+              },
+              "phase": {
+                "type": "string",
+                "enum": ["preview", "apply"]
+              },
+              "previewId": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": ["path", "searchContent", "replaceContent"],
+            "type": "object"
+          }
+        },
+        {
+          "id": "pal.filesystem.preview-copy",
+          "title": "Preview file copy",
+          "visibility": "public",
+          "readOnly": true,
+          "requiredPermissions": ["pal.fs.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "sourceFilePath": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              },
+              "sourceStartLine": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "sourceEndLine": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "mode": {
+                "type": "string",
+                "enum": ["preview", "apply", "insert", "replace"]
+              },
+              "targetLine": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "targetEndLine": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "position": {
+                "type": "string",
+                "enum": ["before", "after"]
+              },
+              "deleteSource": {
+                "type": "boolean"
+              },
+              "encoding": {
+                "description": "BOM and legacy text encoding detected; specify encoding when detection is ambiguous. Edits preserve the original encoding/BOM.",
+                "enum": [
+                  "utf8",
+                  "utf16le",
+                  "utf16be",
+                  "gb18030",
+                  "big5",
+                  "shift_jis",
+                  "euc-kr",
+                  "windows-1252"
+                ]
+              },
+              "phase": {
+                "type": "string",
+                "enum": ["preview", "apply"]
+              },
+              "previewId": {
+                "type": "string",
+                "maxLength": 100
+              }
+            },
+            "required": ["path", "sourceFilePath", "sourceStartLine"]
+          }
+        },
+        {
           "id": "pal.filesystem.presentation.read",
           "title": "读取文件变更展示",
           "visibility": "private",
@@ -879,10 +1493,6 @@
     "consumes": {
       "commands": [
         {
-          "id": "pal.host.resources.read",
-          "reason": "Read the current conversation's authorized document attachment for text extraction"
-        },
-        {
           "id": "pal.fs.read",
           "reason": "读取文件、目录、版本快照及分页内容"
         },
@@ -899,7 +1509,7 @@
         {
           "id": "pal.filesystem.approval",
           "target": {
-            "slot": "pal.app-tools.ui.tool.approval",
+            "slot": "pal.agent-tools.ui.tool.approval",
             "version": 1
           },
           "content": {
@@ -919,7 +1529,7 @@
         {
           "id": "pal.filesystem.result",
           "target": {
-            "slot": "pal.app-tools.ui.tool.result",
+            "slot": "pal.agent-tools.ui.tool.result",
             "version": 1
           },
           "content": {
@@ -936,7 +1546,56 @@
           },
           "commands": ["pal.filesystem.presentation.read"]
         }
+      ],
+      "access": [
+        {
+          "id": "pal.content.resources-read.read",
+          "reason": "Read authorized attachments from the current conversation before local document parsing."
+        }
       ]
     }
-  }
+  },
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "resourceRead": {
+      "contract": "pal.content.resources.read",
+      "apiVersion": 1,
+      "optional": true,
+      "bindingMode": "dynamic",
+      "autoBind": true
+    },
+    "remoteWorkspaceRead": {
+      "contract": "pal.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceWrite": {
+      "contract": "pal.workspaces.remote-write",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "permissions": [
+    "pal.agent-support.read",
+    "pal.composer.read",
+    "pal.composer.coordinate"
+  ],
+  "optionalPermissions": [
+    "pal.agent-support.read",
+    "pal.composer.read",
+    "pal.composer.coordinate"
+  ]
 }

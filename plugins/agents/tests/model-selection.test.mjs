@@ -110,7 +110,16 @@ test("default and max survive public settings save, restart and resolved agent/t
     const store = new AgentStore(directory);
     await store.load();
     const commands = settingsCommands(
-      { delegation: { options: async () => options } },
+      {
+        services: {
+          delegation: {
+            call: async (method) => {
+              assert.equal(method, "options");
+              return options;
+            },
+          },
+        },
+      },
       store,
       ["read", "save"].map((action) => ({
         id: `pal.agents.settings.${action}`,
@@ -165,7 +174,16 @@ test("settings reject unsupported model efforts before committing any profile ch
   const store = new AgentStore(directory);
   await store.load();
   const commands = settingsCommands(
-    { delegation: { options: async () => options } },
+    {
+      services: {
+        delegation: {
+          call: async (method) => {
+            assert.equal(method, "options");
+            return options;
+          },
+        },
+      },
+    },
     store,
     [{ id: "pal.agents.settings.save", title: "Save" }],
   );
@@ -210,7 +228,7 @@ test("agent command schema admits the complete public reasoning set and requires
       .enum,
     [...reasoningEfforts],
   );
-  assert.equal(manifest.requiresHost["pal.context.delegation.options"], 2);
+  assert.equal(manifest.consumes.delegation.contract, "pal.runs.delegation");
   const validate = new Ajv({ allErrors: true }).compile(schema);
   const input = {
     revision: 0,

@@ -89,7 +89,8 @@ export function effectiveProxyBypass(settings: NetworkProxySettings): string {
 }
 
 export type ParseProxyUrlResult =
-  { ok: true; value: ParsedProxyUrl } | { ok: false; error: string };
+  | { ok: true; value: ParsedProxyUrl }
+  | { ok: false; error: string };
 
 export function parseProxyUrl(raw: string): ParseProxyUrlResult {
   const trimmed = raw.trim();
@@ -329,4 +330,35 @@ export interface NetworkProxySnapshot {
 export interface NetworkProxyTestResult {
   readonly ok: boolean;
   readonly error?: string;
+}
+
+/** Preferences are owned by the network plugin; native ports do not persist settings. */
+export const NETWORK_PROXY_QUERY_CONTRACT = {
+  contract: "pal.network-proxy.query",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const NETWORK_PROXY_MANAGEMENT_CONTRACT = {
+  contract: "pal.network-proxy.management",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const NATIVE_NETWORK_STATUS_CONTRACT = {
+  contract: "pal.platform.network.status",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const NATIVE_NETWORK_PROXY_CONTRACT = {
+  contract: "pal.platform.network.proxy",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export interface NativeNetworkStatus {
+  platform: string;
+  systemProxy: string;
+}
+export interface NativeNetworkConfiguration {
+  proxy: ChromiumProxyConfig;
+  /** null restores the process environment captured by the native adapter. */
+  environment: Record<string, string | null> | null;
 }

@@ -16,12 +16,17 @@ import {
   type ModelProviderPublication,
   type ModelSelection,
   type SaveModelProfileInput,
+  type ModelConversationRequest,
 } from "@anypal/contracts/model-profiles";
 import manifest from "../pal-manifest.json";
 import { ModelProfileRepository, type SecretCodec } from "./profile-repository";
 import { ModelCatalog } from "./catalog";
 import { ModelsOwner } from "./owner";
 import * as schema from "./schemas";
+import {
+  MODEL_ENDPOINT_SELECTION_CONTRACT,
+  type ModelEndpointSelection,
+} from "@anypal/contracts/model-endpoint";
 
 const READ = "pal.models.read";
 const WRITE = "pal.models.write";
@@ -114,6 +119,22 @@ export const activate: PluginModule["activate"] = async (host) => {
       "pal.models.profiles": {
         ...MODEL_PROFILES_CONTRACT,
         methods: {
+          conversationOptions: method(READ, async (input) => {
+            schema.empty.parse(input);
+            return owner.conversationOptions();
+          }),
+          inspectConversationRequest: method(READ, async (input) =>
+            owner.inspectConversationRequest(
+              z
+                .object({
+                  modelId: z.string().optional(),
+                  workspaceGuard: z.enum(["ask", "allow"]).optional(),
+                  locale: z.string().optional(),
+                })
+                .strict()
+                .parse(input) as ModelConversationRequest,
+            ),
+          ),
           list: method(READ, async (input) => {
             schema.empty.parse(input);
             return owner.list();
@@ -121,6 +142,16 @@ export const activate: PluginModule["activate"] = async (host) => {
           getDefault: method(READ, async (input) => {
             schema.empty.parse(input);
             return owner.getDefault();
+          }),
+          resolve: method(READ, async (input) =>
+            owner.resolveProfile(schema.target.parse(input).id),
+          ),
+          supportsImages: method(READ, async (input) => {
+            const value = z
+              .object({ id: schema.id, model: schema.id })
+              .strict()
+              .parse(input);
+            return owner.supportsImages(value.id, value.model);
           }),
         },
         events: { changed },
@@ -192,8 +223,35 @@ export const activate: PluginModule["activate"] = async (host) => {
       "pal.models.selection": {
         ...MODEL_SELECTION_CONTRACT,
         methods: {
+          resolveTransport: method(USE, async (input) => {
+            const value = z
+              .object({ profileId: schema.id, model: schema.id })
+              .strict()
+              .parse(input);
+            return owner.resolveTransport(value.profileId, value.model);
+          }),
           resolve: method(USE, async (input) =>
             owner.resolve(schema.selection.parse(input) as ModelSelection),
+          ),
+        },
+      },
+      "pal.models.endpoints": {
+        ...MODEL_ENDPOINT_SELECTION_CONTRACT,
+        methods: {
+          resolve: method(WRITE, async (input) =>
+            owner.endpoint(
+              z
+                .object({
+                  profileId: schema.id.optional(),
+                  protocol: z.enum(["openai-chat", "anthropic-messages"]),
+                  runtimeProvider: z
+                    .object({ owner: schema.id, id: schema.id })
+                    .strict()
+                    .optional(),
+                })
+                .strict()
+                .parse(input) as ModelEndpointSelection,
+            ),
           ),
         },
       },
@@ -221,10 +279,18 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_CREDENTIALS_CONTRACT,
         methods: {
           resolve: method(CREDENTIALS, async (input) => {
+            const value = z
+              .object({
+                id: schema.id,
+                purpose: z.enum(["inference", "configuration"]).optional(),
+              })
+              .strict()
+              .parse(input);
             const { apiKey, ...profile } = await owner.profiles.resolve(
-              schema.target.parse(input).id,
+              value.id,
             );
-            if (!profile.enabled) throw new Error("Model profile is disabled");
+            if (!profile.enabled && value.purpose !== "configuration")
+              throw new Error("Model profile is disabled");
             return { profile, apiKey };
           }),
         },

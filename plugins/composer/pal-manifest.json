@@ -1,0 +1,446 @@
+{
+  "title": "Composer",
+  "category": "system",
+  "permissions": [
+    "pal.composer.read",
+    "pal.composer.write",
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.ui-frames.read",
+    "pal.ui-frames.write",
+    "pal.runs.execute",
+    "pal.conversation-workflow.read",
+    "pal.conversation-workflow.write",
+    "pal.app-workspaces.read",
+    "pal.composer.coordinate",
+    "pal.fs.read"
+  ],
+  "requiresHost": {
+    "pal.services.callerAuthority": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.catalog": 1,
+    "pal.context.selectService": 1
+  },
+  "provides": {
+    "pal.composer.drafts": {
+      "contract": "pal.composer.drafts",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "pal.composer.query": {
+      "contract": "pal.composer.query",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "pal.composer.operations": {
+      "contract": "pal.composer.operations",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "pal.composer.attachments": {
+      "contract": "pal.composer.attachments",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "consumes": {
+    "uiFrames": {
+      "contract": "pal.platform.ui-frames",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runCommands": {
+      "contract": "pal.runs.commands",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowQuery": {
+      "contract": "pal.conversations.workflow.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "sources": {
+      "contract": "pal.composer.source",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "bindingMode": "dynamic",
+      "autoBind": true
+    },
+    "workflowWrite": {
+      "contract": "pal.conversations.workflow.write",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workspaceContext": {
+      "contract": "pal.conversations.workspaces",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentCatalog": {
+      "contract": "pal.attachments.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "windowDelivery": {
+      "contract": "pal.platform.window-delivery",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.composer.read",
+          "title": "Read composer inputs and startup receipts",
+          "description": "Read input actions, completion providers and recorded draft startup status",
+          "scope": "global"
+        },
+        {
+          "id": "pal.composer.write",
+          "title": "Use composer inputs and start drafts",
+          "description": "Invoke installed input actions, apply their explicit conversation edits and start model or tool execution; model costs may apply",
+          "scope": "global"
+        },
+        {
+          "id": "pal.composer.coordinate",
+          "title": "Coordinate composer providers",
+          "description": "Invoke declared input providers using their own permissions, resolve working-directory context, and apply their explicit conversation effects",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.composer.read",
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer drafts",
+            "locales": {
+              "zh": {
+                "title": "输入草稿"
+              }
+            }
+          },
+          "title": "Read composer inputs and startup receipts",
+          "description": "Read input actions, completion providers and recorded draft startup status",
+          "locales": {
+            "zh": {
+              "title": "读取输入贡献和启动收据",
+              "description": "读取输入动作、补全提供方和已记录的草稿启动状态"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.composer.read"
+          }
+        },
+        {
+          "id": "pal.composer.write",
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer drafts",
+            "locales": {
+              "zh": {
+                "title": "输入草稿"
+              }
+            }
+          },
+          "title": "Use composer inputs and start drafts",
+          "description": "Invoke installed input actions, apply their explicit conversation edits and start model or tool execution; model costs may apply",
+          "locales": {
+            "zh": {
+              "title": "使用输入贡献并启动草稿",
+              "description": "调用已安装的输入动作、应用其明确的会话编辑并启动模型或工具执行，可能产生模型费用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.composer.write"
+          }
+        },
+        {
+          "id": "pal.composer.drafts.lookup",
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer drafts",
+            "locales": {
+              "zh": {
+                "title": "输入草稿"
+              }
+            }
+          },
+          "title": "Read a draft startup receipt",
+          "description": "Read durable draft startup status without dispatching execution",
+          "locales": {
+            "zh": {
+              "title": "读取草稿启动收据",
+              "description": "读取持久草稿启动状态，不发起执行"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.drafts",
+            "operation": "lookup"
+          }
+        },
+        {
+          "id": "pal.composer.drafts.start",
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer drafts",
+            "locales": {
+              "zh": {
+                "title": "输入草稿"
+              }
+            }
+          },
+          "title": "Start a compiled draft",
+          "description": "Validate the current draft and durably record its single execution startup",
+          "locales": {
+            "zh": {
+              "title": "启动已编译草稿",
+              "description": "校验当前草稿并持久记录其唯一执行启动"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.drafts",
+            "operation": "start"
+          }
+        },
+        {
+          "id": "pal.composer.drafts.commit",
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer drafts",
+            "locales": {
+              "zh": {
+                "title": "输入草稿"
+              }
+            }
+          },
+          "title": "Attach a started conversation",
+          "description": "Validate the recorded receipt and attach the exact conversation to the draft",
+          "locales": {
+            "zh": {
+              "title": "关联已启动会话",
+              "description": "校验已记录收据并将准确的会话关联到草稿"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.drafts",
+            "operation": "commit"
+          }
+        },
+        {
+          "id": "pal.composer.inputs.list",
+          "title": "Read available input contributions",
+          "description": "Read available input contributions",
+          "locales": {
+            "zh": {
+              "title": "读取可用输入贡献",
+              "description": "读取可用输入贡献"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.query",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.composer.inputs.call",
+          "title": "Use an input contribution",
+          "description": "Use an input contribution",
+          "locales": {
+            "zh": {
+              "title": "使用输入贡献",
+              "description": "使用输入贡献"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "execute",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.operations",
+            "operation": "call"
+          }
+        },
+        {
+          "id": "pal.composer.inputs.cancel",
+          "title": "Cancel an input operation",
+          "description": "Cancel an input operation",
+          "locales": {
+            "zh": {
+              "title": "取消输入操作",
+              "description": "取消输入操作"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.operations",
+            "operation": "cancel"
+          }
+        },
+        {
+          "id": "pal.composer.coordinate",
+          "title": "Coordinate composer providers",
+          "description": "Invoke declared input providers using their own permissions, resolve working-directory context, and apply their explicit conversation effects",
+          "scope": "global",
+          "locales": {
+            "zh": {
+              "title": "协调输入贡献提供方",
+              "description": "以已声明输入提供方自身的权限调用其能力，解析工作目录，并应用其明确的会话结果"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "execute",
+          "target": {
+            "kind": "permission",
+            "id": "pal.composer.coordinate"
+          }
+        },
+        {
+          "id": "pal.composer.drafts.request-receipt",
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer drafts",
+            "locales": {
+              "zh": {
+                "title": "输入草稿"
+              }
+            }
+          },
+          "title": "Verify a conversation startup receipt",
+          "description": "Read the authoritative conversation and run to identify the initiating user message in the current scope",
+          "locales": {
+            "zh": {
+              "title": "验证会话启动收据",
+              "description": "读取当前作用域中的真实会话和运行，确认发起该运行的用户消息"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.drafts",
+            "operation": "requestReceipt"
+          }
+        },
+        {
+          "id": "pal.composer.attachments.stage",
+          "title": "Update draft attachments",
+          "description": "Read the saved attachment and ask the application composer to add or remove it in the source draft.",
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新草稿附件",
+              "description": "读取已保存的附件，并请应用输入框在来源草稿中添加或移除。"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.attachments",
+            "operation": "stage"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "id": "pal.ui-frames.snapshot",
+          "reason": "Validate the real mounted draft before recording or executing it"
+        },
+        {
+          "id": "pal.ui-frames.action",
+          "reason": "Attach a confirmed conversation using the view's declared commit action"
+        },
+        {
+          "id": "pal.runs.commands.start",
+          "reason": "Start the compiled draft through the actual execution owner"
+        },
+        {
+          "id": "pal.conversation-workflow.get",
+          "reason": "Verify the exact initiating user message and native execution receipt"
+        }
+      ]
+    }
+  },
+  "contributions": ["services", "permissions"],
+  "optionalPermissions": [
+    "pal.conversation-workflow.write",
+    "pal.app-workspaces.read"
+  ]
+}

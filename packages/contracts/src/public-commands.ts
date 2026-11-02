@@ -19,8 +19,6 @@ const operations = [
   "tasks.snapshot",
   "tasks.cancel",
   "tasks.result",
-  "notification.publish",
-  "notification.update",
 ];
 export function publicCommandId(operation: string): string {
   if (!operations.includes(operation))
@@ -42,9 +40,7 @@ export const PUBLIC_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
     // These operations do not themselves modify workspace files. Task targets are
     // admitted independently with the inherited read-only policy and permission budget.
     readOnly: true,
-    requiredPermissions: operation.startsWith("notification.")
-      ? ["pal.notifications.show"]
-      : [],
+    requiredPermissions: [],
     inputSchema: { type: "object" },
   }));
 

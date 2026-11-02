@@ -17,13 +17,14 @@ import React from "react";
 import {createRoot} from "react-dom/client";
 import {UiProvider,ModelSelector,PromptInputSurface,PromptInputToolbar,PromptInputActions,ChatToolbarButton,PromptInputSubmit} from "@anypal/ui";
 import "@anypal/ui/styles.css";
-import "./src/renderer/src/features/chat/composer.css";
-import "./src/renderer/src/features/chat/messages.css";
-import {ApprovalModeMenu} from "./src/renderer/src/features/chat/ApprovalModeMenu";
-import {RunStatistics} from "./src/renderer/src/features/chat/RunStatistics";
+import "./../../plugins/workbench/src/frontend/features/chat/composer.css";
+import "./../../plugins/workbench/src/frontend/features/chat/messages.css";
+import {ApprovalModeMenu} from "./../../plugins/workbench/src/frontend/features/chat/ApprovalModeMenu";
+import {RunStatistics} from "./../../plugins/workbench/src/frontend/features/chat/RunStatistics";
 import {TurnChangesCard} from "../../plugins/git/ui/TurnChangesCard";
+import {reviewController} from "../../plugins/git/ui/review-controller";
 import "../../plugins/git/ui/turn-changes.css";
-function TurnChanges({summary}) {return React.createElement(TurnChangesCard,{snapshot:{locale:"en",view:{data:summary}},api:{command:{execute:async(id,args)=>{if(id.endsWith(".open"))window.opens.push(["pal.git.panel","Turn changes",args.path?summary.files.find(f=>f.path===args.path)?.resource:summary.resource]);}},toast:{show:async()=>{}}}})}
+function TurnChanges({summary}) {return React.createElement(TurnChangesCard,{snapshot:{locale:"en",view:{data:{...summary,reviewScope:"preview"}}},api:{command:{execute:async(id,args)=>{if(id.endsWith(".open")){const path=reviewController("preview").getSnapshot().navigation?.path;window.opens.push(["pal.git.panel","Turn changes",path?summary.files.find(f=>f.path===path)?.resource:summary.resource]);}}},toast:{show:async()=>{}}}})}
 window.opens=[];
 const root=createRoot(document.getElementById("app"));let key=0;
 window.showSummary=files=>root.render(React.createElement(TurnChanges,{key:++key,summary:{owner:"pal.git",panelId:"pal.git.panel",resource:"turn-resource",runId:"run",files,added:3,removed:1}}));

@@ -1,36 +1,18 @@
 import { expect, it } from "vitest";
-import type {
-  Conversation,
-  ConversationSummary,
-  RunId,
-  SessionId,
-} from "@anypal/contracts";
-import { ConversationService } from "../src/main/services/conversation-service";
-import type { ConversationRepository } from "../src/main/services/conversation-service";
-
-class MemoryRepository implements ConversationRepository {
-  readonly values = new Map<SessionId, Conversation>();
-  summaries?: readonly ConversationSummary[];
-  writes = 0;
-
-  async list(): Promise<readonly ConversationSummary[]> {
-    return this.summaries ?? [...this.values.values()];
-  }
-
-  async get(id: SessionId): Promise<Conversation | null> {
-    return this.values.get(id) ?? null;
-  }
-
-  async save(conversation: Conversation): Promise<void> {
-    this.writes += 1;
-    this.values.set(conversation.id, structuredClone(conversation));
-  }
-}
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Conversation, RunId, SessionId } from "@anypal/contracts";
+import { conversationOwner } from "./fixtures/conversation-owner";
 
 const id = "00000000-0000-0000-0000-000000000101" as SessionId;
 const runId = "00000000-0000-0000-0000-000000000201" as RunId;
 const now = "2026-09-12T00:00:00.000Z";
-
+const user = {
+  id: "user",
+  role: "user" as const,
+  content: "task",
+  createdAt: now,
+};
 function lifecycle(status: "starting" | "running" | "paused" = "starting") {
   return {
     version: 1 as const,
@@ -41,16 +23,32 @@ function lifecycle(status: "starting" | "running" | "paused" = "starting") {
     updatedAt: now,
   };
 }
+function conversation(fields: Partial<Conversation> = {}): Conversation {
+  return {
+    id,
+    projectId: "project",
+    title: "Task",
+    createdAt: now,
+    updatedAt: now,
+    messages: [user],
+    ...fields,
+  };
+}
 
 it("commits observation intent with the final message and retains it until durable acknowledgement", async () => {
-  const repository = new MemoryRepository();
-  const service = new ConversationService(repository);
-  await service.beginRun(
-    id,
-    "project",
-    { id: "user", role: "user", content: "task", createdAt: now },
-    lifecycle(),
-  );
+  let fail = false;
+  const unavailable = async (
+    _input: unknown,
+    perform: () => Promise<unknown>,
+  ) => {
+    if (fail) throw new Error("disk unavailable");
+    return perform();
+  };
+  const owner = await conversationOwner({
+    faults: { runPrepare: unavailable, runCommit: unavailable },
+  });
+  const service = owner.conversations;
+  await service.beginRun(id, "project", user, lifecycle());
   const intent = {
     runId,
     startMessageId: "user",
@@ -67,12 +65,7 @@ it("commits observation intent with the final message and retains it until durab
     content: "done",
     createdAt: now,
   };
-  const save = repository.save.bind(repository);
-  let fail = true;
-  repository.save = async (value) => {
-    if (fail) throw new Error("disk unavailable");
-    await save(value);
-  };
+  fail = true;
   await expect(
     service.finishRun(
       id,
@@ -96,7 +89,7 @@ it("commits observation intent with the final message and retains it until durab
     undefined,
     intent,
   );
-  const restarted = new ConversationService(repository);
+  const restarted = (await owner.reopen()).conversations;
   expect(await restarted.pendingObservationIntents()).toEqual([
     { ...intent, sessionId: id, projectId: "project" },
   ]);
@@ -111,115 +104,110 @@ it("commits observation intent with the final message and retains it until durab
   expect((await restarted.get(id))?.messages).toHaveLength(2);
 });
 
-it("atomically stores the first user message with the starting lifecycle", async () => {
-  const repository = new MemoryRepository();
-  const service = new ConversationService(repository);
-  await service.beginRun(
-    id,
-    "project",
-    { id: "user", role: "user", content: "执行任务", createdAt: now },
-    lifecycle(),
-  );
-
-  expect(repository.writes).toBe(1);
+it("establishes the durable first input and starting lifecycle before returning to its caller", async () => {
+  const owner = await conversationOwner();
+  const service = owner.conversations;
+  await service.beginRun(id, "project", user, lifecycle());
+  expect(await owner.records.get({ id })).toMatchObject({
+    cursor: 1,
+    messages: [{ id: "user" }],
+  });
+  expect(await owner.runs.get(id)).toMatchObject({
+    data: {
+      run: { runId, status: "starting", startMessageId: "user" },
+      inputHistory: { messageCount: 1 },
+    },
+  });
   expect(await service.listRuns()).toMatchObject([
     { sessionId: id, projectId: "project", runId, status: "starting" },
   ]);
-  expect(
-    (await service.get(id))?.messages.map((message) => message.id),
-  ).toEqual(["user"]);
   await expect(
     service.beginRun(
       id,
       "project",
-      { id: "second", role: "user", content: "重复", createdAt: now },
+      { ...user, id: "second" },
       {
         ...lifecycle(),
         runId: "00000000-0000-0000-0000-000000000202" as RunId,
       },
     ),
   ).rejects.toThrow("已有任务");
+  expect(
+    (await service.get(id))?.messages.map((message) => message.id),
+  ).toEqual(["user"]);
 });
 
 it("reconciles leftover active states without consuming uncertain tool checkpoints", async () => {
-  const repository = new MemoryRepository();
-  repository.values.set(id, {
-    id,
-    projectId: "project",
-    title: "恢复",
-    createdAt: now,
-    updatedAt: now,
-    messages: [{ id: "user", role: "user", content: "写文件", createdAt: now }],
-    run: { ...lifecycle("paused"), phase: "tool" },
-    toolExecution: {
-      version: 1,
-      runId,
-      assistant: {
-        id: "assistant",
-        role: "assistant",
-        content: "",
-        createdAt: now,
-        toolCalls: [{ id: "call", name: "write", input: {} }],
-      },
-      dispatched: ["call"],
-      results: [],
-    },
+  const owner = await conversationOwner({
+    seed: [
+      conversation({
+        run: { ...lifecycle("paused"), phase: "tool" },
+        toolExecution: {
+          version: 1,
+          runId,
+          assistant: {
+            id: "assistant",
+            role: "assistant",
+            content: "",
+            createdAt: now,
+            toolCalls: [{ id: "call", name: "write", input: {} }],
+          },
+          dispatched: ["call"],
+          results: [],
+        },
+      }),
+    ],
   });
-
-  const service = new ConversationService(repository);
-  await service.interruptActiveRuns();
-  const recovered = await service.get(id);
+  await owner.conversations.interruptActiveRuns();
+  const recovered = await owner.conversations.get(id);
   expect(recovered?.run?.status).toBe("interrupted");
   expect(recovered?.toolExecution?.dispatched).toEqual(["call"]);
   expect(recovered?.messages).toHaveLength(1);
 });
 
-it("repairs a stale active index projection from terminal conversation data", async () => {
-  const repository = new MemoryRepository();
-  const completed: Conversation = {
+it("derives terminal catalog projections from run-state rather than mutable record preferences", async () => {
+  const owner = await conversationOwner({
+    seed: [
+      conversation({ run: { ...lifecycle("running"), status: "completed" } }),
+    ],
+  });
+  const record = (await owner.records.get({ id }))!;
+  await owner.records.commit({
     id,
-    projectId: "project",
-    title: "已完成",
-    createdAt: now,
-    updatedAt: now,
-    messages: [],
-    run: { ...lifecycle("running"), status: "completed" },
-  };
-  repository.values.set(id, completed);
-  repository.summaries = [{ ...completed, run: lifecycle("running") }];
-
-  await new ConversationService(repository).interruptActiveRuns();
-
-  expect(repository.writes).toBe(1);
-  expect((await repository.get(id))?.run?.status).toBe("completed");
-});
-
-it("commits terminal state, uncertain tool results and partial output in one write", async () => {
-  const repository = new MemoryRepository();
-  repository.values.set(id, {
-    id,
-    projectId: "project",
-    title: "失败",
-    createdAt: now,
-    updatedAt: now,
-    messages: [{ id: "user", role: "user", content: "写文件", createdAt: now }],
-    run: { ...lifecycle("running"), phase: "tool" },
-    toolExecution: {
-      version: 1,
-      runId,
-      assistant: {
-        id: "assistant",
-        role: "assistant",
-        content: "",
-        createdAt: now,
-        toolCalls: [{ id: "call", name: "write", input: {} }],
-      },
-      dispatched: ["call"],
-      results: [],
+    expectedRevision: record.revision,
+    patch: {
+      preferences: { references: { workflow: { run: { status: "running" } } } },
     },
   });
-  const service = new ConversationService(repository);
-  await service.finishRun(
+  await owner.conversations.interruptActiveRuns();
+  expect((await owner.conversations.catalog())[0]?.run?.status).toBe(
+    "completed",
+  );
+  expect((await owner.runs.get(id))?.revision).toBe(1);
+});
+
+it("settles terminal state, uncertain tool results and partial output through one prepared operation", async () => {
+  const owner = await conversationOwner({
+    seed: [
+      conversation({
+        run: { ...lifecycle("running"), phase: "tool" },
+        toolExecution: {
+          version: 1,
+          runId,
+          assistant: {
+            id: "assistant",
+            role: "assistant",
+            content: "",
+            createdAt: now,
+            toolCalls: [{ id: "call", name: "write", input: {} }],
+          },
+          dispatched: ["call"],
+          results: [],
+        },
+      }),
+    ],
+  });
+  await owner.conversations.finishRun(
     id,
     "project",
     runId,
@@ -227,15 +215,13 @@ it("commits terminal state, uncertain tool results and partial output in one wri
     {
       id: "partial",
       role: "assistant",
-      content: "部分输出",
+      content: "Partial output",
       createdAt: now,
       outcome: "failed",
     },
     "provider stopped",
   );
-
-  expect(repository.writes).toBe(1);
-  const result = await service.get(id);
+  const result = await owner.conversations.get(id);
   expect(result?.run).toMatchObject({
     status: "failed",
     error: "provider stopped",
@@ -248,116 +234,87 @@ it("commits terminal state, uncertain tool results and partial output in one wri
     id: "partial",
     outcome: "failed",
   });
+  const state = (await owner.runs.get(id))!;
+  expect(state.pendingCommit).toBeUndefined();
+  expect(
+    await owner.records.operation(id, state.lastCommit!.operationId),
+  ).toEqual(state.lastCommit);
+  expect(
+    (await owner.records.events({ id })).events.filter(
+      (change) => change.operationId === state.lastCommit!.operationId,
+    ),
+  ).toHaveLength(1);
 });
 
-it("discovers an unindexed first conversation and archives its interrupted draft exactly once", async () => {
-  const { mkdtemp, mkdir, writeFile, rm } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { JsonConversationRepository } =
-    await import("../src/main/infrastructure/json-conversation-repository");
-  const root = await mkdtemp(join(tmpdir(), "pal-recovery-"));
-  try {
-    await mkdir(join(root, "conversations"));
-    await writeFile(
-      join(root, "conversations", `${id}.json`),
-      JSON.stringify({
-        id,
-        projectId: "project",
-        title: "first",
-        createdAt: now,
-        updatedAt: now,
-        messages: [{ id: "u", role: "user", content: "task", createdAt: now }],
+it("discovers durable content and archives its interrupted draft exactly once after real owner restart", async () => {
+  const owner = await conversationOwner({
+    seed: [
+      conversation({
         run: {
           ...lifecycle("running"),
           content: "partial response",
           thinking: "partial thought",
         },
       }),
-    );
-    const service = new ConversationService(
-      new JsonConversationRepository(root),
-    );
-    await service.interruptActiveRuns();
-    await service.interruptActiveRuns();
-    expect(await service.list("project")).toHaveLength(1);
-    expect((await service.get(id))?.run?.status).toBe("interrupted");
-    expect((await service.get(id))?.messages.at(-1)).toMatchObject({
-      content: "partial response",
-      outcome: "failed",
-    });
-    await service.beginRun(
-      id,
-      "project",
-      { id: "next", role: "user", content: "continue", createdAt: now },
-      { ...lifecycle(), runId: "new" as RunId },
-    );
-    expect(
-      (await service.get(id))?.messages.map((message) => message.content),
-    ).toEqual(["task", "partial response", "continue"]);
-  } finally {
-    // mkdtemp creates this task-owned directory directly under the system temp root.
-    if (!root.startsWith(join(tmpdir(), "pal-recovery-")))
-      throw new Error("Unexpected temporary directory");
-    await rm(root, { recursive: true, force: true });
-  }
+    ],
+  });
+  const restarted = await owner.reopen();
+  await restarted.conversations.interruptActiveRuns();
+  await restarted.conversations.interruptActiveRuns();
+  expect(await restarted.conversations.list("project")).toHaveLength(1);
+  expect((await restarted.conversations.get(id))?.run?.status).toBe(
+    "interrupted",
+  );
+  expect(
+    (await restarted.conversations.get(id))?.messages.at(-1),
+  ).toMatchObject({ content: "partial response", outcome: "failed" });
+  await restarted.conversations.beginRun(
+    id,
+    "project",
+    { ...user, id: "next", content: "continue" },
+    { ...lifecycle(), runId: "00000000-0000-0000-0000-000000000202" as RunId },
+  );
+  expect(
+    (await restarted.conversations.get(id))?.messages.map(
+      (message) => message.content,
+    ),
+  ).toEqual(["task", "partial response", "continue"]);
 });
 
-it("writes streaming drafts without rewriting history or index, and invalidates old drafts at committed boundaries", async () => {
-  const { mkdtemp, readFile, rm } = await import("node:fs/promises");
-  const { tmpdir } = await import("node:os");
-  const { join } = await import("node:path");
-  const { JsonConversationRepository } =
-    await import("../src/main/infrastructure/json-conversation-repository");
-  const root = await mkdtemp(join(tmpdir(), "pal-draft-"));
-  try {
-    const service = new ConversationService(
-      new JsonConversationRepository(root),
-    );
-    await service.beginRun(
-      id,
-      "project",
-      {
-        id: "u",
-        role: "user",
-        content: "history".repeat(100000),
-        createdAt: now,
-      },
-      lifecycle("running"),
-    );
-    const history = await readFile(
-      join(root, "conversations", `${id}.json`),
-      "utf8",
-    );
-    const index = await readFile(join(root, "index.json"), "utf8");
-    for (let i = 0; i < 10; i++)
-      await service.updateRunDraft(id, runId, {
-        content: `stream ${i}`,
-        thinking: "draft thinking",
-      });
-    expect(
-      await readFile(join(root, "conversations", `${id}.json`), "utf8"),
-    ).toBe(history);
-    expect(await readFile(join(root, "index.json"), "utf8")).toBe(index);
-    expect((await service.get(id))?.run?.content).toBe("stream 9");
-    await service.appendToolTurn(id, [
-      { id: "a", role: "assistant", content: "stream 9", createdAt: now },
-    ]);
-    expect((await service.get(id))?.run?.content).toBe("");
-    await service.updateRunDraft(id, runId, { content: "next draft" });
-    const restarted = new ConversationService(
-      new JsonConversationRepository(root),
-    );
-    await restarted.interruptActiveRuns();
-    expect((await restarted.get(id))?.messages.at(-1)?.content).toBe(
-      "next draft",
-    );
-    const rebuiltIndex = await readFile(join(root, "index.json"), "utf8");
-    expect(rebuiltIndex).not.toContain("next draft");
-    expect(rebuiltIndex.length).toBeLessThan(1500);
-  } finally {
-    if (!root.startsWith(join(tmpdir(), "pal-draft-")))
-      throw new Error("Unexpected temporary directory");
-    await rm(root, { recursive: true, force: true });
-  }
+it("writes streaming drafts without rewriting record history, then archives only the current output boundary", async () => {
+  const owner = await conversationOwner();
+  await owner.conversations.beginRun(
+    id,
+    "project",
+    { ...user, content: "history".repeat(100000) },
+    lifecycle("running"),
+  );
+  const historyPath = join(
+    owner.root,
+    "pal.conversations",
+    "records",
+    `${id}.jsonl`,
+  );
+  const history = await readFile(historyPath, "utf8");
+  for (let index = 0; index < 10; index++)
+    await owner.conversations.updateRunDraft(id, runId, {
+      content: `stream ${index}`,
+      thinking: "draft thinking",
+    });
+  expect(await readFile(historyPath, "utf8")).toBe(history);
+  expect((await owner.conversations.get(id))?.run?.content).toBe("stream 9");
+  await owner.conversations.appendToolTurn(id, [
+    { id: "assistant", role: "assistant", content: "stream 9", createdAt: now },
+  ]);
+  expect((await owner.conversations.get(id))?.run?.content).toBe("");
+  await owner.conversations.updateRunDraft(id, runId, {
+    content: "next draft",
+  });
+  const restarted = await owner.reopen();
+  expect(
+    (await restarted.conversations.get(id))?.messages.at(-1)?.content,
+  ).toBe("next draft");
+  const catalog = JSON.stringify(await restarted.conversations.catalog());
+  expect(catalog).not.toContain("next draft");
+  expect(catalog.length).toBeLessThan(1500);
 });

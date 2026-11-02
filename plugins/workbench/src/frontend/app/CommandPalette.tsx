@@ -1,0 +1,272 @@
+import { scopedCommands } from "../services";
+import type { ConversationSearchResult } from "./conversation-search";
+import type { ConversationWorkflowSummary as ConversationSummary } from "@anypal/contracts/conversation-workflow";
+import { scopedPlugins } from "../services";
+import { observePluginChanges } from "../services";
+import {
+  CommandMenuDialog,
+  type CommandMenuItem,
+} from "@anypal/ui/command-menu";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MessageSquare } from "@anypal/ui/icons";
+import type {
+  PluginCommandDescriptor,
+  PluginUiDescriptor,
+} from "@anypal/contracts";
+import { useTranslation } from "react-i18next";
+import { usePluginUi } from "../features/plugin-ui/PluginUiProvider";
+import { usePanels } from "../features/panels/PanelProvider";
+import { collectCommands, type HostCommand } from "./command-catalog";
+import { conversationApi } from "./conversation-api";
+
+const RECENT_KEY = "pal.recent-commands";
+
+function readRecent(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(value)
+      ? value
+          .filter((item): item is string => typeof item === "string")
+          .slice(0, 5)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function CommandPalette({
+  projectId,
+  projectIds,
+  projectLabels,
+  sessionId,
+  commands,
+  workbenches,
+  onWorkbench,
+  onConversation,
+}: {
+  projectId: string;
+  projectIds: readonly string[];
+  projectLabels: Readonly<Record<string, string>>;
+  sessionId: string;
+  commands: readonly HostCommand[];
+  workbenches: readonly PluginUiDescriptor[];
+  onWorkbench: (id: string) => void;
+  onConversation: (item: ConversationSummary) => void;
+}): React.JSX.Element {
+  const { i18n } = useTranslation("core");
+  const { descriptors } = usePluginUi();
+  const panels = usePanels();
+  const [open, setOpen] = useState(false);
+  const [recent, setRecent] = useState(readRecent);
+  const [pluginCommands, setPluginCommands] = useState<
+    readonly PluginCommandDescriptor[]
+  >([]);
+  const [query, setQuery] = useState("");
+  const [conversations, setConversations] = useState<
+    readonly ConversationSearchResult[]
+  >([]);
+  const searchVersion = useRef(0);
+  const projectIdsKey = projectIds.join("\u0000");
+  useEffect(() => {
+    if (!open) setQuery("");
+  }, [open]);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (
+        !event.defaultPrevented &&
+        (event.ctrlKey || event.metaKey) &&
+        !event.altKey &&
+        !event.isComposing &&
+        !event.repeat &&
+        ((!event.shiftKey && event.key.toLowerCase() === "k") ||
+          (event.shiftKey && event.key.toLowerCase() === "p"))
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen((value) => !value);
+      }
+    };
+    const show = () => setOpen(true);
+    window.addEventListener("keydown", key);
+    window.addEventListener("pal.open-command-palette", show);
+    return () => {
+      window.removeEventListener("keydown", key);
+      window.removeEventListener("pal.open-command-palette", show);
+    };
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    const refresh = () => {
+      void scopedPlugins(projectId, sessionId || undefined)
+        .commands()
+        .then((items) => {
+          if (alive) setPluginCommands(items);
+        })
+        .catch(() => {
+          if (alive) setPluginCommands([]);
+        });
+    };
+    refresh();
+    const unsubscribe = observePluginChanges(refresh);
+    return () => {
+      alive = false;
+      unsubscribe();
+    };
+  }, [open, projectId, sessionId]);
+  useEffect(() => {
+    if (!open) return;
+    const version = ++searchVersion.current;
+    setConversations([]);
+    const timer = window.setTimeout(
+      () => {
+        void conversationApi
+          .search(projectIdsKey.split("\u0000"), query)
+          .then((items) => {
+            if (searchVersion.current === version) setConversations(items);
+          })
+          .catch(() => {
+            if (searchVersion.current === version) setConversations([]);
+          });
+      },
+      query.trim() ? 220 : 0,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      searchVersion.current++;
+    };
+  }, [open, query, projectIdsKey]);
+  const all = useMemo(
+    () =>
+      collectCommands({
+        builtins: commands,
+        pluginCommands,
+        workbenches,
+        panels: descriptors,
+        language: i18n.language,
+        runPlugin: (id) =>
+          scopedCommands(projectId, sessionId).executeMenu({
+            id,
+            locale: i18n.language,
+          }),
+        openWorkbench: onWorkbench,
+        openPanel: (id, title) => {
+          onWorkbench("home");
+          panels.open(id, title);
+        },
+      }),
+    [
+      commands,
+      pluginCommands,
+      workbenches,
+      descriptors,
+      i18n.language,
+      projectId,
+      sessionId,
+      onWorkbench,
+      panels.open,
+    ],
+  );
+  const zh = i18n.language.startsWith("zh");
+  const items = useMemo<CommandMenuItem[]>(
+    () => [
+      ...conversations.map((item) => ({
+        id: `conversation:${item.id}`,
+        label: item.title || (zh ? "未命名对话" : "Untitled conversation"),
+        group: query.trim()
+          ? zh
+            ? "对话"
+            : "Conversations"
+          : zh
+            ? "最近对话"
+            : "Recent conversations",
+        description: [
+          (item.projectId ? projectLabels[item.projectId] : undefined) ??
+            (zh ? "独立对话" : "Independent"),
+          item.matchedContent,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        keywords: item.matchedContent ? [item.matchedContent] : [],
+        kind: "conversation" as const,
+        icon: <MessageSquare size={16} />,
+      })),
+      ...all.map((command) => ({
+        id: command.id,
+        label: command.title,
+        group: command.category,
+        keywords: command.keywords,
+        kind: command.kind,
+      })),
+    ],
+    [all, conversations, projectLabels, query, zh],
+  );
+  const tabs = useMemo(
+    () => [
+      { id: "all", label: zh ? "全部" : "All" },
+      {
+        id: "conversations",
+        label: zh ? "对话" : "Chats",
+        kind: "conversation" as const,
+      },
+      {
+        id: "actions",
+        label: zh ? "操作" : "Actions",
+        kind: "action" as const,
+      },
+      {
+        id: "navigation",
+        label: zh ? "前往" : "Go to",
+        kind: "navigation" as const,
+      },
+      ...(items.some((item) => item.kind === "help")
+        ? [{ id: "help", label: zh ? "帮助" : "Help", kind: "help" as const }]
+        : []),
+    ],
+    [zh, items],
+  );
+  return (
+    <CommandMenuDialog
+      open={open}
+      onOpenChange={setOpen}
+      title="命令面板"
+      items={items}
+      tabs={tabs}
+      tabsLabel={zh ? "命令类别" : "Command categories"}
+      tabsHintLabel={zh ? "分类" : "Tabs"}
+      suggestions={recent}
+      suggestionsLabel={zh ? "最近使用" : "Recent"}
+      placeholder={
+        zh ? "搜索对话或运行命令…" : "Search chats or run a command…"
+      }
+      emptyLabel={zh ? "没有匹配的结果" : "No matching results"}
+      onQueryChange={setQuery}
+      selectLabel={zh ? "选择" : "Select"}
+      closeLabel={zh ? "关闭" : "Close"}
+      onSelect={async (item) => {
+        if (item.id.startsWith("conversation:")) {
+          const found = conversations.find(
+            (entry) => `conversation:${entry.id}` === item.id,
+          );
+          if (!found)
+            throw new Error(zh ? "对话不可用" : "Conversation unavailable");
+          onConversation(found);
+          return;
+        }
+        const command = all.find((entry) => entry.id === item.id);
+        if (!command) throw new Error("命令不可用");
+        await command.run();
+        const next = [item.id, ...recent.filter((id) => id !== item.id)].slice(
+          0,
+          5,
+        );
+        setRecent(next);
+        try {
+          localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+        } catch {
+          /* Storage can be unavailable. */
+        }
+      }}
+    />
+  );
+}

@@ -1,25 +1,25 @@
 import { z } from "zod";
 
-const name = z.string().trim().min(1).max(200);
+const name = z.string().trim().min(1);
 const locales = z.record(
   z.string(),
   z
     .object({
-      name: z.string().max(200).optional(),
-      title: z.string().max(200).optional(),
-      description: z.string().max(6000).optional(),
+      name: z.string().optional(),
+      title: z.string().optional(),
+      description: z.string().optional(),
     })
     .strict(),
 );
 const mcp = z
   .object({
     transport: z.enum(["http", "sse", "stdio"]).optional(),
-    url: z.string().url().max(4000).optional(),
+    url: z.string().url().optional(),
     command: name.optional(),
-    args: z.array(z.string()).max(100).optional(),
+    args: z.array(z.string()).optional(),
     env: z.record(z.string()).optional(),
     headers: z.record(z.string()).optional(),
-    cwd: z.string().max(4000).optional(),
+    cwd: z.string().optional(),
     oauth: z
       .object({
         clientId: name.optional(),
@@ -28,37 +28,36 @@ const mcp = z
       })
       .strict()
       .optional(),
-    startupTimeoutMs: z.number().int().positive().max(2147483647).optional(),
-    toolTimeoutMs: z.number().int().positive().max(2147483647).optional(),
+    startupTimeoutMs: z.number().int().positive().optional(),
+    toolTimeoutMs: z.number().int().positive().optional(),
   })
   .strict();
 
 export const connectorDefinitionSchema = z
   .object({
-    id: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/),
+    id: z.string().regex(/^[a-z][a-z0-9-]*$/),
     name,
-    description: z.string().max(6000),
+    description: z.string(),
     locales: locales.optional(),
     category: name.optional(),
-    icon: z.string().max(300000).optional(),
+    icon: z.string().optional(),
     docsUrl: z.string().url().optional(),
     fields: z
       .array(
         z
           .object({
-            id: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]{0,63}$/),
+            id: z.string().regex(/^[a-zA-Z][a-zA-Z0-9_]*$/),
             title: name,
-            description: z.string().max(6000).optional(),
+            description: z.string().optional(),
             locales: locales.optional(),
             secret: z.boolean().optional(),
             required: z.boolean().optional(),
             target: z
               .object({
                 type: z.enum(["header", "env", "query", "url"]),
-                name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]{0,199}$/),
+                name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]*$/),
                 prefix: z
                   .string()
-                  .max(200)
                   .regex(/^[^\r\n\x00]*$/)
                   .optional(),
               })
@@ -66,17 +65,13 @@ export const connectorDefinitionSchema = z
           })
           .strict(),
       )
-      .max(30)
       .optional(),
     connection: z.discriminatedUnion("type", [
       z.object({ type: z.literal("mcp"), config: mcp }).strict(),
       z
         .object({
           type: z.literal("native"),
-          toolIds: z
-            .array(z.string().regex(/^[a-zA-Z0-9_]{1,64}$/))
-            .min(1)
-            .max(100),
+          toolIds: z.array(z.string().regex(/^[a-zA-Z0-9_]+$/)).min(1),
         })
         .strict(),
     ]),

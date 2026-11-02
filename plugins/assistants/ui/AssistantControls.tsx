@@ -68,7 +68,7 @@ export interface AssistantControlsProps {
   assistants: AssistantsController;
   active?: AssistantSummary | undefined;
   profiles: readonly ModelProfile[];
-  projectId: string;
+  projectId?: string | undefined;
   sessionId?: SessionId | undefined;
   onOpenWorkspace?: (() => void) | undefined;
   onProfileOpenChange?: ((open: boolean) => void) | undefined;
@@ -201,8 +201,8 @@ export function useAssistantControls({
     setCatalogLoading(true);
     setCatalogFailed(false);
     const results = await Promise.allSettled([
-      client.tools.settings({ projectId: null }),
-      client.executors.list("independent").then(unwrapHostResult),
+      client.tools.settings(),
+      client.executors.list().then(unwrapHostResult),
     ]);
     if (version !== catalogVersion.current) return;
     const [tools, executors] = results;

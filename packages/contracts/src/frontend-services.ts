@@ -1,9 +1,19 @@
-/** Clone-only wire data. The host supplies plugin identity, scope and revocation. */
-export interface FrontendServiceCallRequest {
+/** Scope selects data; caller identity and lifetime are always supplied by the platform. */
+export interface FrontendServiceOptions {
+  readonly scope?:
+    | {
+        readonly projectId?: string | undefined;
+        readonly sessionId?: string | undefined;
+      }
+    | undefined;
+  readonly binding?: import("./plugins").ServiceBinding | undefined;
+  readonly timeoutMs?: number | undefined;
+}
+/** Clone-only wire data. */
+export interface FrontendServiceCallRequest extends FrontendServiceOptions {
   readonly alias: string;
   readonly method: string;
   readonly input?: unknown;
-  readonly timeoutMs?: number | undefined;
 }
 export interface FrontendServiceOpenRequest extends FrontendServiceCallRequest {
   readonly kind: "call" | "stream" | "subscription";
@@ -21,7 +31,7 @@ export interface FrontendServiceTransport {
     alias: string,
     method: string,
     input: unknown,
-    options?: { readonly timeoutMs?: number },
+    options?: FrontendServiceOptions,
   ): Promise<T>;
   /** Subscription registration completes before open resolves; streams are not pulled. */
   open(request: FrontendServiceOpenRequest): Promise<FrontendServiceChannel>;

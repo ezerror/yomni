@@ -53,20 +53,6 @@ export interface PublicInteractionsApi {
 }
 export interface PublicCapabilitiesApi extends PublicInteractionsApi {
   tasks: PublicTasksApi;
-  notification: {
-    publish(
-      input: import("./notifications").NotificationInput,
-    ): Promise<import("./notifications").NotificationRecord>;
-    update(
-      id: string,
-      patch: Partial<
-        Pick<
-          import("./notifications").NotificationInput,
-          "title" | "body" | "pending"
-        >
-      >,
-    ): Promise<void>;
-  };
 }
 export interface ApprovalChoice {
   id: string;

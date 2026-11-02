@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  ServiceRegistry,
-  SERVICE_CALL_TIMEOUT_MS,
-} from "../../../packages/plugin-host/src/service-registry";
+import { ServiceRegistry } from "../../../packages/plugin-host/src/service-registry";
 import type { PluginService, ServiceCallContext } from "@anypal/contracts";
 
 function setup(service: PluginService, consumerSignal?: AbortSignal) {
@@ -178,7 +175,7 @@ describe("service channels", () => {
         },
       });
       const result = f.handle.call("run", null);
-      await vi.advanceTimersByTimeAsync(SERVICE_CALL_TIMEOUT_MS + 1);
+      await vi.advanceTimersByTimeAsync(5001);
       expect(f.operations.size).toBe(1);
       await vi.advanceTimersByTimeAsync(3000);
       expect(await result).toBe(42);
@@ -294,7 +291,7 @@ describe("service channels", () => {
     expect(f.operations.size).toBe(0);
     await expect(stream.next()).rejects.toThrow(/unavailable/);
   });
-  it("buffers events in order, clones them and disposes on overflow without another pull", async () => {
+  it("buffers event bursts in order without dropping subscriptions at the former queue quota", async () => {
     let emit: (value: unknown) => void = () => {};
     const cleanup = vi.fn();
     const f = setup({
@@ -313,35 +310,34 @@ describe("service channels", () => {
     emit(value);
     value.n = 99;
     expect((await stream.next()).value).toEqual({ n: 1 });
-    for (let i = 0; i < 65; i++) emit(i);
+    for (let i = 0; i < 256; i++) emit(i);
+    expect(cleanup).not.toHaveBeenCalled();
+    expect(f.operations.size).toBeGreaterThan(0);
+    for (let i = 0; i < 256; i++) expect((await stream.next()).value).toBe(i);
+    await stream.return?.();
     expect(cleanup).toHaveBeenCalledOnce();
     expect(f.operations.size).toBe(0);
-    await expect(stream.next()).rejects.toHaveProperty(
-      "code",
-      "BUFFER_OVERFLOW",
-    );
     f.dispose();
   });
-  it("cleans up synchronous overflow during subscription registration", async () => {
+  it("retains synchronous event bursts during subscription registration", async () => {
     const cleanup = vi.fn();
     const f = setup({
       ...base(),
       events: {
         changed: {
           subscribe: (emit) => {
-            for (let i = 0; i < 65; i++) emit(i);
+            for (let i = 0; i < 256; i++) emit(i);
             return cleanup;
           },
         },
       },
     });
     const stream = f.handle.subscribe("changed");
+    expect(cleanup).not.toHaveBeenCalled();
+    for (let i = 0; i < 256; i++) expect((await stream.next()).value).toBe(i);
+    await stream.return?.();
     expect(cleanup).toHaveBeenCalledOnce();
     expect(f.operations.size).toBe(0);
-    await expect(stream.next()).rejects.toHaveProperty(
-      "code",
-      "BUFFER_OVERFLOW",
-    );
     f.dispose();
   });
   it("times out unconsumed subscriptions and rejects pre-aborted requests without subscribing", async () => {
@@ -366,15 +362,27 @@ describe("service channels", () => {
       vi.useRealTimers();
     }
   });
-  it("limits in-flight resources and recovers capacity after cleanup", async () => {
+  it("keeps application reads available alongside long-lived UI subscriptions and releases them on close", async () => {
+    let saved: unknown;
     const f = setup({
       ...base(),
+      methods: {
+        read: { call: async () => saved },
+        write: {
+          call: async (value) => {
+            saved = value;
+          },
+        },
+      },
       events: { changed: { subscribe: () => () => {} } },
     });
-    const streams = Array.from({ length: 32 }, () =>
+    const streams = Array.from({ length: 48 }, () =>
       f.handle.subscribe("changed"),
     );
-    expect(() => f.handle.subscribe("changed")).toThrow(/limit/);
+    await f.handle.call("write", { title: "Application preferences" });
+    await expect(f.handle.call("read", {})).resolves.toEqual({
+      title: "Application preferences",
+    });
     await Promise.all(streams.map((stream) => stream.return!()));
     expect(f.operations.size).toBe(0);
     await f.handle.subscribe("changed").return!();

@@ -1,21 +1,30 @@
-// Backend: no dependencies. The UI lives separately in ui/, not in the host application.
+// No build step: Node loads the public SDK and this CJS entry directly.
+// The UI lives separately in ui/, not in the host application.
+const {
+  toolProviderContributions,
+} = require("@anypal/plugin-sdk/tool-provider");
 const definition = require("./pal-manifest.json").tools[0];
 
 exports.activate = async (host) => {
   const greeting = async (context) =>
-    (await host.config?.read(context.projectId))?.values.greeting ?? "Hello!";
+    (
+      await host.config?.read({
+        ...(context.projectId ? { projectId: context.projectId } : {}),
+        ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+      })
+    )?.values.greeting ?? "Hello!";
   // Memory only: sessions are separate; unloading/restarting clears the messages.
   const messages = new Map();
   const panelId = "example.hello.panel";
   function save(message, context) {
     context.signal.throwIfAborted();
-    if (typeof message !== "string" || !message.trim() || message.length > 200)
-      throw new Error("请输入 1–200 个字符 / Enter 1–200 characters");
+    if (typeof message !== "string" || !message.trim())
+      throw new Error("Enter a greeting");
     messages.set(context.sessionId, message.trim());
     return { message: message.trim() };
   }
 
-  return {
+  return toolProviderContributions(host, {
     tools: [
       {
         definition,
@@ -28,7 +37,7 @@ exports.activate = async (host) => {
       {
         id: "example.hello.approval",
         frontend: "greeting",
-        slot: "tool.approval",
+        slot: "pal.tool.approval",
         toolNames: [definition.id],
         requiredPermissions: [],
         async render(request) {
@@ -48,7 +57,7 @@ exports.activate = async (host) => {
       {
         id: panelId,
         frontend: "greeting",
-        slot: "conversation.header",
+        slot: "pal.conversation.before-composer",
         icon: "box",
         requiredPermissions: [],
         actions: ["save"],
@@ -71,20 +80,13 @@ exports.activate = async (host) => {
                 text:
                   messages.get(context.sessionId) ?? (await greeting(context)),
               },
-              {
-                type: "form",
-                label: zh ? "保存" : "Save",
-                placeholder: zh ? "输入一句问候" : "Enter a greeting",
-                action: "save",
-                maxLength: 200,
-              },
             ],
           };
         },
       },
       {
         id: "example.hello.sidebar",
-        slot: "panel",
+        slot: "pal.ui.panel",
         launcher: {
           title: "Greeting workspace",
           icon: "box",
@@ -113,7 +115,7 @@ exports.activate = async (host) => {
       {
         id: "example.hello.result",
         frontend: "greeting",
-        slot: "tool.result",
+        slot: "pal.tool.result",
         toolNames: [definition.id],
         requiredPermissions: [],
         async render(request) {
@@ -143,5 +145,5 @@ exports.activate = async (host) => {
         },
       },
     ],
-  };
+  });
 };

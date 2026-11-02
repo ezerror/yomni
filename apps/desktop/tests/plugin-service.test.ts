@@ -1,4 +1,3 @@
-import { ExecutionResources } from "../src/main/services/execution-resources";
 import { writePluginPackage } from "./fixtures/plugin-package";
 import {
   mkdtemp,
@@ -12,7 +11,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { parse } from "yaml";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ToolRegistry } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
@@ -34,33 +32,32 @@ async function setup(development = false, separateProfile = false) {
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
-    tools: [
-      {
-        id: "local_echo",
-        title: "Echo",
-        description: "Echo",
-        inputSchema: { type: "object" },
-        requiredPermissions: [],
-      },
-    ],
+    provides: {
+      "example.local.echo": { contract: "example.echo", apiVersion: 1 },
+    },
   };
   await writePluginPackage(directory, manifest);
   await writeFile(
     join(directory, "index.cjs"),
-    "exports.activate = async () => ({tools: [{definition: {id:'local_echo',title:'Echo',description:'Echo',inputSchema:{type:'object'},requiredPermissions:[]}, execute:async x=>x}]});",
+    "exports.activate = async () => ({services:{'example.local.echo':{contract:'example.echo',apiVersion:1,methods:{echo:{call:async x=>x}}}}});",
   );
   // Two projects, so a project layer has somewhere to live.
   const projects = ["one", "two"].map((id) => ({ id, path: join(root, id) }));
   for (const project of projects)
     await mkdir(project.path, { recursive: true });
-  const registry = new ToolRegistry();
+  const registry = {
+    entries: () =>
+      service["runtime"].services.resolve("example.local.echo")
+        ? ["example.local.echo"]
+        : [],
+  };
   const service = new PluginService(
     join(root, "prefs.json"),
     join(root, "storage"),
-    registry,
     [],
     {
-      workspaces: new ExecutionResources(() => projects),
+      configurationWorkspace: async (id) =>
+        projects.find((project) => project.id === id)?.path,
       development,
       ...(separateProfile ? { profileRoot: join(root, "profile") } : {}),
     },
@@ -69,12 +66,12 @@ async function setup(development = false, separateProfile = false) {
   return { root, directory, manifest, service, registry, projects };
 }
 describe("local plugin service", () => {
-  it("provides the selected profile root independently of plugin-owned storage", async () => {
+  it("provides plugin-owned storage independently of the selected profile root", async () => {
     const { root, directory, service } = await setup(false, true);
     await writeFile(
       join(directory, "index.cjs"),
       `exports.activate = async host => {
-        require("node:fs").writeFileSync(require("node:path").join(host.storagePath, "profile.json"), JSON.stringify(host.userDataPath));
+        require("node:fs").writeFileSync(require("node:path").join(host.storagePath, "profile.json"), JSON.stringify(host.storagePath));
         return {};
       };`,
     );
@@ -88,7 +85,7 @@ describe("local plugin service", () => {
             "utf8",
           ),
         ),
-      ).toBe(join(root, "profile"));
+      ).toBe(join(root, "storage", "example.local"));
     } finally {
       await service.close();
     }
@@ -152,7 +149,7 @@ describe("local plugin service", () => {
     }
   });
 
-  it("coalesces catalog read bursts without delaying prompt preparation behind every reader", async () => {
+  it("coalesces catalog read bursts without delaying operation preparation behind every reader", async () => {
     const { service, directory, manifest } = await setup();
     try {
       await service.importDirectory(directory);
@@ -178,7 +175,7 @@ describe("local plugin service", () => {
         service.listFresh(index % 2 ? "two" : "one"),
       );
       await started;
-      const preparation = service.collectPromptSections({
+      const preparation = service.prepareConfiguration({
         projectId: "one",
         sessionId: "session",
         runId: "run",
@@ -187,7 +184,7 @@ describe("local plugin service", () => {
       release();
       const results = await Promise.all(readers);
       await preparation;
-      // One catalog refresh and one prompt preparation, each resolving the
+      // One catalog refresh and one operation preparation, each resolving the
       // global scope. Previously all twelve readers queued their own refresh.
       expect(spy.mock.calls.filter(([scope]) => scope === null)).toHaveLength(
         2,
@@ -233,13 +230,28 @@ describe("local plugin service", () => {
     const { root, directory, manifest, service, projects } = await setup();
     await service.importDirectory(directory);
     await service.close();
-    await writePluginPackage(directory, { ...manifest, id: "example.renamed" });
+    await writePluginPackage(directory, {
+      ...manifest,
+      id: "example.renamed",
+      provides: {
+        "example.renamed.echo": { contract: "example.echo", apiVersion: 1 },
+      },
+    });
+    await writeFile(
+      join(directory, "index.cjs"),
+      (await readFile(join(directory, "index.cjs"), "utf8")).replaceAll(
+        "example.local",
+        "example.renamed",
+      ),
+    );
     const reopened = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
-      new ToolRegistry(),
       [],
-      { workspaces: new ExecutionResources(() => projects) },
+      {
+        configurationWorkspace: async (id) =>
+          projects.find((project) => project.id === id)?.path,
+      },
     );
     try {
       await reopened.initialize();
@@ -262,13 +274,28 @@ describe("local plugin service", () => {
     await service.importDirectory(directory);
     await service.setEnabled("example.local", true);
     await service.close();
-    await writePluginPackage(directory, { ...manifest, id: "example.renamed" });
+    await writePluginPackage(directory, {
+      ...manifest,
+      id: "example.renamed",
+      provides: {
+        "example.renamed.echo": { contract: "example.echo", apiVersion: 1 },
+      },
+    });
+    await writeFile(
+      join(directory, "index.cjs"),
+      (await readFile(join(directory, "index.cjs"), "utf8")).replaceAll(
+        "example.local",
+        "example.renamed",
+      ),
+    );
     const reopened = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
-      new ToolRegistry(),
       [],
-      { workspaces: new ExecutionResources(() => projects) },
+      {
+        configurationWorkspace: async (id) =>
+          projects.find((project) => project.id === id)?.path,
+      },
     );
     try {
       await reopened.initialize();
@@ -305,7 +332,6 @@ describe("local plugin service", () => {
     const service = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
-      new ToolRegistry(),
       [],
       { pluginDirectories: [plugins] },
     );
@@ -510,9 +536,11 @@ describe("local plugin service", () => {
     const reopened = new PluginService(
       join(root, "prefs.json"),
       join(root, "storage"),
-      new ToolRegistry(),
       [],
-      { workspaces: new ExecutionResources(() => projects) },
+      {
+        configurationWorkspace: async (id) =>
+          projects.find((project) => project.id === id)?.path,
+      },
     );
     try {
       await reopened.initialize();
@@ -558,14 +586,16 @@ describe("local plugin service", () => {
         pendingGrantRevocation: ["example.local"],
       }),
     );
-    const registry = new ToolRegistry();
-    const reopened = new PluginService(
-      prefsPath,
-      join(root, "storage"),
-      registry,
-      [],
-      { workspaces: new ExecutionResources(() => projects) },
-    );
+    const registry = {
+      entries: () =>
+        reopened["runtime"].services.resolve("example.local.echo")
+          ? ["example.local.echo"]
+          : [],
+    };
+    const reopened = new PluginService(prefsPath, join(root, "storage"), [], {
+      configurationWorkspace: async (id) =>
+        projects.find((project) => project.id === id)?.path,
+    });
     const revoke = vi
       .spyOn(reopened["grants"], "revoke")
       .mockRejectedValue(new Error("grant store unavailable"));
@@ -622,9 +652,11 @@ describe("local plugin service", () => {
       const reopened = new PluginService(
         join(root, "prefs.json"),
         join(root, "storage"),
-        new ToolRegistry(),
         [],
-        { workspaces: new ExecutionResources(() => projects) },
+        {
+          configurationWorkspace: async (id) =>
+            projects.find((project) => project.id === id)?.path,
+        },
       );
       try {
         await reopened.initialize();
@@ -670,9 +702,11 @@ describe("local plugin service", () => {
       const reopened = new PluginService(
         join(root, "prefs.json"),
         join(root, "storage"),
-        new ToolRegistry(),
         [],
-        { workspaces: new ExecutionResources(() => projects) },
+        {
+          configurationWorkspace: async (id) =>
+            projects.find((project) => project.id === id)?.path,
+        },
       );
       try {
         await reopened.initialize();
@@ -729,9 +763,11 @@ describe("local plugin service", () => {
       const reopened = new PluginService(
         join(root, "prefs.json"),
         join(root, "storage"),
-        new ToolRegistry(),
         [],
-        { workspaces: new ExecutionResources(() => projects) },
+        {
+          configurationWorkspace: async (id) =>
+            projects.find((project) => project.id === id)?.path,
+        },
       );
       try {
         await reopened.initialize();
@@ -795,7 +831,6 @@ describe("local plugin service", () => {
       new PluginService(
         join(root, `${name}.json`),
         join(root, `${name}-storage`),
-        new ToolRegistry(),
         [],
         {
           pluginDirectories: [plugins],
@@ -911,7 +946,6 @@ it("uninstalls optional development plugins persistently without deleting source
     new PluginService(
       join(root, "dev-prefs.json"),
       join(root, "dev-storage"),
-      new ToolRegistry(),
       [],
       { pluginDirectories: [root], removableDirectories: ["plugin"] },
     );
@@ -943,7 +977,6 @@ it("uninstalls optional development plugins persistently without deleting source
   const core = new PluginService(
     join(root, "core-prefs.json"),
     join(root, "core-storage"),
-    new ToolRegistry(),
     [],
     { pluginDirectories: [root] },
   );
@@ -988,7 +1021,7 @@ describe("development plugin overrides", () => {
     async function candidate(name: string, broken = false) {
       const folder = join(root, name);
       await mkdir(folder);
-      await writePluginPackage(folder, { ...manifest, name, tools: [] });
+      await writePluginPackage(folder, { ...manifest, name, provides: {} });
       await writeFile(
         join(folder, "index.cjs"),
         broken

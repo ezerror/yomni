@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ChatMessage } from "@anypal/contracts";
-import { anthropicMessages, openAiMessages } from "./fixtures/model-wire";
+import { piReplay } from "@anypal/model-transport";
+import type { AssistantMessage } from "@earendil-works/pi-ai";
+import {
+  anthropicMessages,
+  openAiMessages,
+} from "../../../tools/test-fixtures/model-wire";
 
 const callId = "call_cdfedfaec5134584aff2895e63d39dfd";
 const first = `${callId}|fc_02672feaabd6ec4d016ae36be924b881909a5f979e7e5a47ae`;
@@ -88,26 +93,62 @@ describe.each(["chat", "anthropic"] as const)(
   },
 );
 
-it("maps Anthropic native tool blocks with their results while preserving signed thinking blocks", async () => {
-  const messages = history([first]);
-  const thinking = {
-    type: "thinking",
-    thinking: "Provider reasoning",
-    signature: "signed-original",
-  };
-  messages[0] = {
-    ...messages[0]!,
-    modelBlocks: [
-      thinking,
-      { type: "tool_use", id: first, name: "lookup", input: {} },
-    ],
-  };
-  const original = JSON.stringify(messages);
-  const wire = await anthropicMessages(messages);
-  const blocks = wire[0]!.content as Record<string, unknown>[];
-  const results = wire[1]!.content as Record<string, unknown>[];
-  expect(blocks[0]).toEqual(thinking);
-  expect(blocks[1]!.id).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
-  expect(results[0]!.tool_use_id).toBe(blocks[1]!.id);
-  expect(JSON.stringify(messages)).toBe(original);
-});
+it.each(["anthropic", "another-provider"])(
+  "replays signed thinking only for its original provider (%s), retaining tool/result pairing",
+  async (provider) => {
+    const messages = history([first]);
+    const thinking = {
+      type: "thinking",
+      thinking: "Provider reasoning",
+      signature: "signed-original",
+    };
+    messages[0] = {
+      ...messages[0]!,
+      thinking: thinking.thinking,
+      // pi-ai parses Anthropic signature_delta into thinkingSignature. The bridge
+      // persists piReplay's tagged source identity, not unowned native wire blocks.
+      modelBlocks: piReplay({
+        role: "assistant",
+        api: "anthropic-messages",
+        provider,
+        model: "fixture",
+        timestamp: 0,
+        content: [
+          {
+            type: "thinking",
+            thinking: thinking.thinking,
+            thinkingSignature: thinking.signature,
+          },
+          {
+            type: "toolCall",
+            id: first,
+            name: "lookup",
+            arguments: { index: 0 },
+          },
+        ],
+        usage: {
+          input: 0,
+          output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+        stopReason: "toolUse",
+      } satisfies AssistantMessage),
+    };
+    const original = JSON.stringify(messages);
+    const wire = await anthropicMessages(messages);
+    const blocks = wire[0]!.content as Record<string, unknown>[];
+    const results = wire[1]!.content as Record<string, unknown>[];
+    if (provider === "anthropic") expect(blocks[0]).toEqual(thinking);
+    else {
+      expect(blocks.some((block) => block.type === "thinking")).toBe(false);
+      expect(JSON.stringify(blocks)).not.toContain(thinking.signature);
+    }
+    const call = blocks.find((block) => block.type === "tool_use")!;
+    expect(call.id).toMatch(/^[a-zA-Z0-9_-]{1,64}$/);
+    expect(results[0]!.tool_use_id).toBe(call.id);
+    expect(JSON.stringify(messages)).toBe(original);
+  },
+);

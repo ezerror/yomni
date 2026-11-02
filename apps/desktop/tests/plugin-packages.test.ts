@@ -1,9 +1,9 @@
+import ts from "typescript";
 import { readPluginManifest } from "./fixtures/plugin-package";
-import { pluginSourcesRoot } from "../tools/workspace-paths.mjs";
+import { pluginPath, pluginSourcesRoot } from "../tools/workspace-paths.mjs";
 import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";
-import { readFile, readdir, stat, mkdtemp, rm } from "node:fs/promises";
+import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
 import { parsePluginManifest } from "@anypal/plugin-host";
 
@@ -34,30 +34,31 @@ it("ships exactly the immutable plugin artifacts selected by the lockfile", asyn
   const lock = JSON.parse(
     await readFile(join(packageRoot, "lock.json"), "utf8"),
   );
-  const cache = await mkdtemp(join(tmpdir(), "pal-plugin-package-inventory-"));
-  try {
-    const bundled = await unpackBundledPlugins(packageRoot, cache, "0.1.0");
-    const directories = (await readdir(bundled, { withFileTypes: true }))
-      .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-      .map((entry) => entry.name)
-      .sort();
-    expect(directories).toEqual(
-      lock.plugins
-        .map((plugin: { directory: string }) => plugin.directory)
-        .sort(),
-    );
-    for (const plugin of lock.plugins) {
-      const root = join(bundled, plugin.directory);
-      const manifest = parsePluginManifest(readPluginManifest(root));
-      expect(manifest.id).toBe(plugin.id);
-      expect(manifest.version).toBe(plugin.version);
-      await expect(stat(join(root, manifest.main))).resolves.toBeTruthy();
-      await expect(stat(join(root, "src"))).rejects.toThrow();
-    }
-  } finally {
-    await rm(cache, { recursive: true, force: true });
+  // Revalidate the exact prepared lock tree instead of extracting a second full installation.
+  const bundled = await unpackBundledPlugins(
+    packageRoot,
+    dirname(pluginPath()),
+    "0.1.0",
+  );
+  expect(bundled).toBe(resolve(pluginPath()));
+  const directories = (await readdir(bundled, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
+    .map((entry) => entry.name)
+    .sort();
+  expect(directories).toEqual(
+    lock.plugins
+      .map((plugin: { directory: string }) => plugin.directory)
+      .sort(),
+  );
+  for (const plugin of lock.plugins) {
+    const root = join(bundled, plugin.directory);
+    const manifest = parsePluginManifest(readPluginManifest(root));
+    expect(manifest.id).toBe(plugin.id);
+    expect(manifest.version).toBe(plugin.version);
+    await expect(stat(join(root, manifest.main))).resolves.toBeTruthy();
+    await expect(stat(join(root, "src"))).rejects.toThrow();
   }
-});
+}, 120000);
 
 it("keeps plugin sources outside the host and uses the published workspace build package", async () => {
   const directories = await pluginDirectories();
@@ -80,9 +81,10 @@ it("keeps plugin sources outside the host and uses the published workspace build
         name,
       ).toContain('from "@anypal/plugin-build"');
     } else {
-      expect(pkg.scripts.build, name).toMatch(
-        /(?:^|&&\s*)pal-plugin-build \.$/,
-      );
+      expect(
+        pkg.scripts.build.split(/\s*&&\s*/).map((step: string) => step.trim()),
+        name,
+      ).toContain("pal-plugin-build .");
     }
     expect(pkg.devDependencies["@anypal/plugin-build"]).toBe(compiler.version);
   }
@@ -111,22 +113,72 @@ it("declares every tool once, and only under the plugin that implements it", asy
   expect(owners.size).toBeGreaterThan(0);
 });
 
-it("keeps the manifest as the only source of tool metadata", async () => {
+it("keeps published static tool metadata in the manifest while allowing runtime source catalogs", async () => {
+  const duplicates: string[] = [];
   for (const name of await pluginDirectories()) {
     const root = join(pluginsRoot, name);
+    const manifest = parsePluginManifest(readPluginManifest(root));
+    const staticIds = new Set((manifest.tools ?? []).map((tool) => tool.id));
     for (const relative of await filesUnder(join(root, "src"))) {
       if (!/\.tsx?$/.test(relative)) continue;
       const text = await readFile(join(root, "src", relative), "utf8");
-      // The independent declaration owns tool metadata; code supplies behaviour.
-      // declaration in code would silently drift from what the host lists.
-      expect(text, `${name}/src/${relative}`).not.toMatch(
-        /export const manifest\b/,
+      const source = ts.createSourceFile(
+        relative,
+        text,
+        ts.ScriptTarget.Latest,
+        true,
+        relative.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
       );
-      expect(text, `${name}/src/${relative}`).not.toMatch(
-        /\binputSchema\s*:\s*\{/,
-      );
+      const visit = (node: ts.Node): void => {
+        if (
+          ts.isVariableStatement(node) &&
+          node.modifiers?.some(
+            (modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword,
+          )
+        ) {
+          for (const declaration of node.declarationList.declarations)
+            if (
+              ts.isIdentifier(declaration.name) &&
+              declaration.name.text === "manifest" &&
+              declaration.initializer &&
+              ts.isObjectLiteralExpression(declaration.initializer)
+            )
+              duplicates.push(
+                `${name}/src/${relative}: duplicate exported manifest`,
+              );
+        }
+        if (ts.isObjectLiteralExpression(node)) {
+          const properties = node.properties.filter(ts.isPropertyAssignment);
+          const id = properties.find(
+            (property) =>
+              property.name &&
+              (ts.isIdentifier(property.name) ||
+                ts.isStringLiteral(property.name)) &&
+              property.name.text === "id",
+          );
+          const schema = properties.find(
+            (property) =>
+              property.name &&
+              (ts.isIdentifier(property.name) ||
+                ts.isStringLiteral(property.name)) &&
+              property.name.text === "inputSchema",
+          );
+          if (
+            id &&
+            ts.isStringLiteralLike(id.initializer) &&
+            staticIds.has(id.initializer.text)
+          )
+            if (schema && ts.isObjectLiteralExpression(schema.initializer))
+              duplicates.push(
+                `${name}/src/${relative}: static tool ${id.initializer.text} duplicates its declared schema`,
+              );
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
     }
   }
+  expect(duplicates).toEqual([]);
 });
 
 it("points every declared frontend at an entry produced by the independent build", async () => {

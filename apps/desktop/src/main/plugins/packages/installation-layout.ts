@@ -44,6 +44,26 @@ export async function removeInstallationLinks(
   for (const file of files)
     if (file.target) await unlink(join(root, file.path));
 }
+
+/** pnpm can leave links behind when an optional native build is unavailable. */
+export async function removeFailedOptionalLinks(
+  root: string,
+  links: readonly InstallationLink[],
+  optionalTargets: ReadonlySet<string>,
+): Promise<void> {
+  for (const link of links) {
+    if (!optionalTargets.has(link.target)) continue;
+    const path = join(root, link.path);
+    try {
+      await realpath(path);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      await unlink(path).catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+      });
+    }
+  }
+}
 export async function restoreInstallationLinks(
   root: string,
   files: readonly InstallationLink[],
@@ -71,13 +91,9 @@ export async function scanInstallationLayout(
   const root = await realpath(directory);
   const files: string[] = [];
   const links: InstallationLink[] = [];
-  let bytes = 0,
-    count = 0;
   const pending = [""];
   async function visit(path: string) {
     signal?.throwIfAborted();
-    if (++count > 100_000)
-      throw new Error("Plugin installation file limit exceeded");
     const target = join(root, path);
     const info = await lstat(target);
     if (info.isSymbolicLink()) {
@@ -95,13 +111,8 @@ export async function scanInstallationLayout(
       for (const name of (await readdir(target)).sort()) {
         if (!path && ["receipt.json", ".npmrc"].includes(name)) continue;
         pending.push(path ? path + "/" + name : name);
-        if (pending.length + count > 100_000)
-          throw new Error("Plugin installation file limit exceeded");
       }
     } else if (info.isFile()) {
-      bytes += info.size;
-      if (info.size > 128 * 1024 * 1024 || bytes > 1024 * 1024 * 1024)
-        throw new Error("Plugin installation size limit exceeded");
       files.push(path);
     } else throw new Error("Unsupported plugin installation file");
   }

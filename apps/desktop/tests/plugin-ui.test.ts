@@ -1,12 +1,12 @@
 import { it, expect } from "vitest";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "../../../packages/agent-host/src/tool-registry";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
-import { builtPlugin } from "./built-plugin";
+import { ResourceLifetime } from "@anypal/plugin-host";
+import { pluginPath } from "../tools/workspace-paths.mjs";
+import {
+  agentToolsRuntime,
+  packagedOwnerSource,
+} from "../../../tools/test-fixtures/agent-tools-runtime";
 
 const context = {
   sessionId: "one",
@@ -41,6 +41,101 @@ it("notifies the owning contribution when a mounted UI is removed", async () => 
   await registry.request(request, context);
   await registry.unmount(request, context);
   expect(unmounted).toEqual([request.mountId]);
+});
+it("unmounts with the original admitted context after its request ends and ignores stale generation cleanup", async () => {
+  const controller = new AbortController();
+  const seen: string[] = [];
+  const registry = new UiRegistry(() => true);
+  const contribution = {
+    id: "example.panel.view",
+    slot: "pal.ui.panel" as const,
+    scope: "project" as const,
+    requiredPermissions: [],
+    render: async () => ({ title: "Panel", children: [] }),
+    unmount: async (
+      _request: unknown,
+      context: import("@anypal/contracts").ToolContext,
+    ) => {
+      context.signal.throwIfAborted();
+      seen.push(context.workspacePath!);
+    },
+  };
+  const detach = registry.register(
+    "example.panel",
+    contribution,
+    new AbortController().signal,
+  );
+  const request = {
+    id: contribution.id,
+    sessionId: "",
+    projectId: "removed-scope",
+    locale: "en",
+    mountId: "e5bd5423-17ea-4218-93ec-ae97e2437dfd",
+  };
+  await registry.request(request, {
+    ...context,
+    projectId: "removed-scope",
+    workspacePath: "/original",
+    signal: controller.signal,
+  });
+  controller.abort();
+  await registry.unmount({ ...request, resource: "foreign" }, context);
+  expect(seen).toEqual([]);
+  await registry.unmount(request, { ...context, workspacePath: "/different" });
+  await registry.unmount(request, context);
+  expect(seen).toEqual(["/original"]);
+  await registry.request(request, context);
+  detach();
+  registry.register(
+    "example.panel",
+    contribution,
+    new AbortController().signal,
+  );
+  await registry.unmount(request, context);
+  expect(seen).toEqual(["/original"]);
+});
+it("waits for a cancelled renderer's actual work before releasing its owner resources", async () => {
+  const lifetime = new ResourceLifetime();
+  const registry = new UiRegistry(
+    () => true,
+    undefined,
+    undefined,
+    (_owner, work) => lifetime.retain(work),
+  );
+  let finish!: () => void;
+  const working = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  let released = false;
+  lifetime.defer(() => {
+    released = true;
+  });
+  registry.register(
+    "example.panel",
+    {
+      id: "example.panel.view",
+      slot: "pal.ui.panel",
+      requiredPermissions: [],
+      render: async () => {
+        await working;
+        return { title: "Panel", children: [] };
+      },
+    },
+    lifetime.signal,
+  );
+  const request = registry.request(
+    { id: "example.panel.view", sessionId: "one", locale: "en" },
+    context,
+  );
+  const rejected = expect(request).rejects.toThrow("RESOURCE_QUIESCING");
+  lifetime.quiesce();
+  await rejected;
+  const disposal = lifetime.dispose();
+  await Promise.resolve();
+  expect(released).toBe(false);
+  finish();
+  await disposal;
+  expect(released).toBe(true);
 });
 it("native session mount requires a declared workbench action and revocable grants", () => {
   let granted = true;
@@ -393,63 +488,75 @@ it("result actions require a call binding and declared action; approvals remain 
   ).rejects.toThrow("action unavailable");
   expect(invoked).toBe(1);
 });
-it("TODO UI and tool share storage; contributions revoke with project enable state", async () => {
-  const root = await mkdtemp(join(tmpdir(), "packages/ui-"));
-  // The todo plugin is the vehicle: it is loaded the way an installed plugin
-  // would be, so nothing here depends on the plugin's source tree.
-  const todo = await builtPlugin("todo");
-  let enabled = true;
-  const tools = new ToolRegistry();
-  const runtime = new PluginRuntime(
-    tools,
-    () => enabled,
-    async () => root,
-  );
+it("TODO UI and tool share storage; contributions revoke with owner enable state", async () => {
+  // TODO uses its latest already-built ordinary package; the manager comes from
+  // the prepared locked integration catalog. This fixture never builds either.
+  const todo = packagedOwnerSource(pluginPath("todo"));
+  const f = await agentToolsRuntime({
+    sources: [todo],
+    toolsSource: packagedOwnerSource(pluginPath("agent-tools")),
+  });
+  const runtime = f.runtime;
+  // Native UI requests have a real operation scope; use the generic dispatcher
+  // carrier without injecting a command client or any plugin business object.
+  const requestUi = (
+    request: import("@anypal/contracts").PluginUiRequest,
+    scope = context,
+  ) =>
+    runtime.commands.withBackgroundContext(scope, () =>
+      runtime.ui.request(request, scope),
+    );
+  const executor = await f.client.openExecutor(context);
+  let call = 0;
+  const execute = async (input: unknown) =>
+    JSON.parse(
+      await executor.execute(
+        { id: `todo-${++call}`, name: "todo_manage", input },
+        context,
+      ),
+    );
   try {
-    runtime.add(todo.source);
-    await runtime.reconcile(new Set([todo.source.manifest.id]));
-    expect(runtime.ui.list("p")).toHaveLength(2);
+    expect(runtime.ui.list("p")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "pal.todo.panel", owner: "pal.todo" }),
+      ]),
+    );
     const request = {
       id: "pal.todo.panel",
       sessionId: "one",
       locale: "zh-CN",
     };
     await expect(
-      runtime.ui.request(
+      requestUi(
         { ...request, action: { id: "add", value: "人工任务" } },
         context,
       ),
     ).rejects.toThrow("action unavailable");
-    const tool = tools.get("todo_manage")!.contribution;
-    await tool.execute({ action: "add", content: "人工任务" }, context);
-    expect(await tool.execute({ action: "get" }, context)).toMatchObject({
+    expect(await execute({ action: "add", content: "人工任务" })).toMatchObject(
+      { todos: [{ content: "人工任务" }] },
+    );
+    expect(await execute({ action: "get" })).toMatchObject({
       todos: [{ content: "人工任务" }],
     });
-    await tool.execute({ action: "add", content: "模型任务" }, context);
-    expect(await runtime.ui.request(request, context)).toMatchObject({
+    await execute({ action: "add", content: "模型任务" });
+    expect(await requestUi(request, context)).toMatchObject({
       badge: "0/2 已完成",
     });
     expect(
-      await runtime.ui.request(
+      await requestUi(
         { ...request, sessionId: "two" },
         { ...context, sessionId: "two" },
       ),
     ).toMatchObject({ badge: "0/0 已完成" });
     await expect(
-      runtime.ui.request(
-        { ...request, action: { id: "execute-shell" } },
-        context,
-      ),
+      requestUi({ ...request, action: { id: "execute-shell" } }, context),
     ).rejects.toThrow("action unavailable");
-    enabled = false;
-    await runtime.reconcile(new Set());
+    await f.disable(todo.manifest.id);
     expect(runtime.ui.list("p")).toEqual([]);
-    await expect(runtime.ui.request(request, context)).rejects.toThrow(
-      "unavailable",
-    );
+    await expect(requestUi(request, context)).rejects.toThrow("unavailable");
   } finally {
-    await runtime.close();
-    await rm(root, { recursive: true, force: true });
+    await executor.close();
+    await f.close();
   }
 });
 
@@ -458,7 +565,7 @@ it("UI registry accepts arbitrary plugin IDs, rejects invalid views and revokes 
   const registry = new UiRegistry(() => enabled);
   const descriptor = {
     id: "example.notes.panel",
-    slot: "pal.conversation.header" as const,
+    slot: "pal.conversation.before-composer" as const,
     requiredPermissions: [],
   };
   const signal = new AbortController().signal;

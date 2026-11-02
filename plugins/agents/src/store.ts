@@ -297,8 +297,11 @@ export class AgentStore {
       },
     );
   }
-  resolve(projectId: string, id: string): ConversationExecutorDefinition {
-    const { revision, rows } = this.snapshot(projectId);
+  resolve(
+    projectId: string | undefined,
+    id: string,
+  ): ConversationExecutorDefinition {
+    const { revision, rows } = this.snapshot(projectId ?? null);
     const profile = rows.find((row) => row.id === id && !row.archived);
     if (!profile) throw new Error("智能体已归档或删除，请重新选择");
     const role = (row: Profile): DelegateDefinition => ({

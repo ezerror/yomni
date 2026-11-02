@@ -116,6 +116,33 @@ export const publication = z
         transport: z.enum(["clone", "reference"]).optional(),
       })
       .strict(),
+    endpoints: z
+      .object({
+        id,
+        contract: id,
+        apiVersion: z.number().int().positive(),
+        transport: z.enum(["clone", "reference"]).optional(),
+      })
+      .strict()
+      .optional(),
+    embeddings: z
+      .object({
+        id,
+        contract: z.literal("pal.models.embeddings"),
+        apiVersion: z.literal(1),
+        transport: z.literal("clone").optional(),
+      })
+      .strict()
+      .optional(),
+    workerTransport: z
+      .object({
+        id,
+        contract: z.literal("pal.models.worker-transport"),
+        apiVersion: z.literal(1),
+        transport: z.literal("reference"),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 export const selection = z

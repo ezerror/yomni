@@ -111,8 +111,8 @@ await build({
     contents: `
 import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{flushSync}from'react-dom';
 import{AgentReasoning,AgentActivity,MessageScroller}from'@anypal/ui';
-import{MessageMarkdown}from'./src/renderer/src/features/chat/MessageMarkdown';
-import '@anypal/ui/styles.css';import './src/renderer/src/features/chat/messages.css';
+import{MessageMarkdown}from'./../../plugins/workbench/src/frontend/features/chat/MessageMarkdown';
+import '@anypal/ui/styles.css';import './../../plugins/workbench/src/frontend/features/chat/messages.css';
 import i18next from'i18next';import{initReactI18next}from'react-i18next';
 i18next.use(initReactI18next).init({lng:'en',resources:{},initImmediate:false});
 let set;let full;window.done=false;window.samples=[];window.longTasks=[];window.layoutReads=0;window.selectorReads=0;
@@ -133,7 +133,7 @@ window.metrics=()=>({chars:full.length,streamMs:window.streamMs,longTasks:window
   outfile: join(temporary, "renderer.js"),
 });
 if (process.env.PAL_PERF_PRODUCTION_WORKER === "1") {
-  const assets = join(root, "out/renderer/assets");
+  const assets = join(root, "../../plugins/workbench/dist/ui/assets");
   const name = (await readdir(assets)).find((name) =>
     /^markdown\.worker-.*\.js$/.test(name),
   );
@@ -142,13 +142,19 @@ if (process.env.PAL_PERF_PRODUCTION_WORKER === "1") {
 } else
   try {
     await readFile(
-      join(root, "src/renderer/src/features/chat/markdown.worker.ts"),
+      join(
+        root,
+        "../../plugins/workbench/src/frontend/features/chat/markdown.worker.ts",
+      ),
     );
     await build({
       ...options,
       conditions: ["worker"],
       entryPoints: [
-        join(root, "src/renderer/src/features/chat/markdown.worker.ts"),
+        join(
+          root,
+          "../../plugins/workbench/src/frontend/features/chat/markdown.worker.ts",
+        ),
       ],
       outfile: join(temporary, "markdown.worker.js"),
     });

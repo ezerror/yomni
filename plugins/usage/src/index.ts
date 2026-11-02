@@ -2,17 +2,22 @@ import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import { aggregate, type UsageRecord } from "./statistics";
 import { UsageStore } from "./store";
 import manifest from "../pal-manifest.json";
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
 
-export const activate: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule["activate"] = async (host) => {
   const store = new UsageStore(host.storagePath);
-  const registered = await definePlugin(pal => {
+  const registered = await definePlugin((pal) => {
     const declaration = manifest.declarations.provides.commands[0]!;
-    pal.command.register({ ...declaration, visibility: "private", run: async (_input, execution) => {
-      execution.context.signal.throwIfAborted();
-      const result = aggregate(await store.list());
-      execution.context.signal.throwIfAborted();
-      return result;
-    } });
+    pal.command.register({
+      ...declaration,
+      visibility: "private",
+      run: async (_input, execution) => {
+        execution.context.signal.throwIfAborted();
+        const result = aggregate(await store.list());
+        execution.context.signal.throwIfAborted();
+        return result;
+      },
+    });
   }).activate(host);
   return {
     ...registered,
@@ -23,7 +28,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         return;
       const usage = metrics.usage;
       const record: UsageRecord = {
-        projectId: event.projectId,
+        ...(event.projectId ? { projectId: event.projectId } : {}),
         sessionId: event.sessionId,
         runId: event.runId,
         createdAt: event.completedAt,
@@ -51,3 +56,6 @@ export const activate: PluginModule["activate"] = async (host) => {
     settings: { commands: ["pal.usage.snapshot"] },
   };
 };
+
+export const activate: PluginModule["activate"] = async (host) =>
+  agentSupportContributions(host, (await activateContributions(host)) ?? {});

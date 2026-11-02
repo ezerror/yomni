@@ -11,9 +11,6 @@ export function registerDocumentProtocol(plugins: PluginService) {
     {
       owner: number;
       html: string;
-      requests: number;
-      bytes: number;
-      pending: number;
       assets?: ReturnType<PluginService["frontend"]>;
     }
   >();
@@ -31,11 +28,6 @@ export function registerDocumentProtocol(plugins: PluginService) {
     html: string,
     assets?: ReturnType<PluginService["frontend"]>,
   ) => {
-    if (
-      [...documents.values()].filter((item) => item.owner === sender.id)
-        .length >= 16
-    )
-      throw new Error("Document limit reached");
     if (!owners.has(sender.id)) {
       owners.add(sender.id);
       const owner = sender.id;
@@ -63,15 +55,12 @@ export function registerDocumentProtocol(plugins: PluginService) {
     documents.set(origin, {
       owner: sender.id,
       html,
-      requests: 0,
-      bytes: 0,
-      pending: 0,
       ...(assets ? { assets } : {}),
     });
     return url;
   };
   ipcMain.handle("surfaces:document", (event, value: unknown) => {
-    return create(parent(event), z.string().max(262144).parse(value));
+    return create(parent(event), z.string().parse(value));
   });
   ipcMain.handle("surfaces:stage-document", (event, value: unknown) => {
     const sender = parent(event);
@@ -112,30 +101,18 @@ export function registerDocumentProtocol(plugins: PluginService) {
     const origin = `pal-plugin-document://${address.host}`;
     const document = documents.get(origin);
     if (!document) return new Response("Document unavailable", { status: 404 });
-    if (
-      ++document.requests > 256 ||
-      document.bytes > 32 * 1024 * 1024 ||
-      document.pending >= 4
-    )
-      return new Response("Asset budget exceeded", { status: 429 });
-    document.pending++;
     let body: string | Uint8Array = document.html,
       mime = "text/html; charset=utf-8";
     try {
       if (document.assets) {
         const path = assetPath(request.url, origin);
         const asset = await document.assets.read(path);
-        document.bytes += asset.body.byteLength;
-        if (asset.body.byteLength > 8 * 1024 * 1024)
-          throw new Error("Asset budget exceeded");
         body = new Uint8Array(asset.body);
         mime = asset.mime;
       } else if (address.pathname !== "/index.html")
         return new Response("Not found", { status: 404 });
     } catch {
       return new Response("Stage unavailable", { status: 404 });
-    } finally {
-      document.pending--;
     }
     return new Response(
       typeof body === "string" ? body : new Uint8Array(body),

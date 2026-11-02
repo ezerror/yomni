@@ -166,7 +166,6 @@ export function AnnotationEditor({
               setArmed(false);
             }}
             rows={1}
-            maxLength={12000}
             autoFocus
             disabled={busy}
             onKeyDown={(event) => {

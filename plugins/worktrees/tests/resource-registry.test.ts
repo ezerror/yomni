@@ -13,9 +13,15 @@ import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources"
 import { activate } from "../src/index";
 import pkg from "../package.json";
 import declaration from "../pal-manifest.json";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
 
 const require = createRequire(import.meta.url);
 let built: ReturnType<typeof buildPlugin> | undefined;
+const domainPackages = new Map<
+  string,
+  Awaited<ReturnType<typeof buildPlugin>>
+>();
 async function fixture(t: test.TestContext) {
   const root = await mkdtemp(join(tmpdir(), "pal-worktree-resources-"));
   const repo = join(root, "repo");
@@ -36,7 +42,11 @@ async function fixture(t: test.TestContext) {
     () => true,
     async (id) => join(root, "storage", id),
   );
+  let executor:
+    | Awaited<ReturnType<AgentToolsClient["openExecutor"]>>
+    | undefined;
   t.after(async () => {
+    await executor?.close();
     await runtime.close();
     await rm(root, { recursive: true, force: true });
   });
@@ -47,6 +57,21 @@ async function fixture(t: test.TestContext) {
       return require(workspace.output!);
     },
   });
+  for (const name of ["agent-tools", "agent-support"]) {
+    const packaged =
+      domainPackages.get(name) ??
+      (await buildPlugin(
+        fileURLToPath(new URL(`../../${name}/`, import.meta.url)),
+      ));
+    domainPackages.set(name, packaged);
+    runtime.add({
+      manifest: packaged.manifest,
+      load: async () => {
+        delete require.cache[require.resolve(packaged.output!)];
+        return require(packaged.output!);
+      },
+    });
+  }
   const permissionIds = ["pal.app-workspaces.read", "pal.app-workspaces.write"];
   const permissions = permissionIds.map((id) => ({
     id,
@@ -122,7 +147,7 @@ async function fixture(t: test.TestContext) {
     load: async () => ({
       activate: async (context) => {
         worktreeHandles = context.services!;
-        contribution = (await activate({ ...context, userDataPath: root }))!;
+        contribution = (await activate(context))!;
         return contribution;
       },
     }),
@@ -140,8 +165,32 @@ async function fixture(t: test.TestContext) {
       permissions: [
         "pal.workspace-resources.manage",
         "pal.workspace-resources.use",
+        "pal.agent-tools.execute",
+        "pal.agent-tools.manage",
+        "pal.agent-support.manage",
+        "pal.fs.read",
+        "pal.fs.write",
+        "pal.process.spawn",
+        "pal.storage.read",
+        "pal.storage.write",
       ],
       consumes: {
+        tools: {
+          contract: "pal.agent-tools.execution",
+          apiVersion: 1,
+          transport: "reference",
+          autoBind: true,
+        },
+        toolsManagement: {
+          contract: "pal.agent-tools.management",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        preparation: {
+          contract: "pal.agent-support.workspace-preparation",
+          apiVersion: 1,
+          autoBind: true,
+        },
         resources: {
           contract: "pal.workspaces.resources",
           apiVersion: 1,
@@ -165,6 +214,8 @@ async function fixture(t: test.TestContext) {
     new Set([
       workspace.manifest.id,
       "pal.app-workspaces",
+      "pal.agent-tools",
+      "pal.agent-support",
       worktrees.id,
       worker,
     ]),
@@ -173,19 +224,17 @@ async function fixture(t: test.TestContext) {
     runtime.available(worktrees.id),
     true,
     JSON.stringify(
-      runtime
-        .list()
-        .map((entry) => ({
-          id: entry.manifest.id,
-          state: entry.state,
-          error: entry.error,
-        })),
+      runtime.list().map((entry) => ({
+        id: entry.manifest.id,
+        state: entry.state,
+        error: entry.error,
+      })),
     ),
   );
   assert.equal(worktreeHandles.workspaceLeases, undefined);
   assert.equal(
     worktrees.permissions.includes("pal.workspace-resources.use"),
-    false,
+    true,
   );
   const resources = new WorkspaceResourceClient(
     workerHandles.resources!,
@@ -194,19 +243,53 @@ async function fixture(t: test.TestContext) {
   const context: ToolContext = {
     projectId: "project",
     sessionId: "session",
+    runId: "run",
     workspacePath: repo,
     signal: new AbortController().signal,
   };
-  const tool = (action: string, input: unknown) =>
-    contribution!
-      .tools!.find((tool) => tool.definition.id === `worktrees_${action}`)!
-      .execute(input, context);
-  const command = (name: string, input: unknown) =>
-    contribution!
-      .commands!.find(
-        (command) => command.id === `pal.worktrees.project.${name}`,
-      )!
-      .run(input, { context });
+  const tools = new AgentToolsClient({
+    execution: workerHandles.tools!,
+    management: workerHandles.toolsManagement!,
+  });
+  await tools.setApprovalMode("full");
+  executor = await tools.openExecutor(context);
+  const activeExecutor = executor;
+  let callId = 0;
+  const tool = async (action: string, input: unknown) => {
+    const value = JSON.parse(
+      await activeExecutor.execute(
+        {
+          id: `call-${++callId}`,
+          name: `worktrees_${action}`,
+          input: input as Record<string, unknown>,
+        },
+        context,
+      ),
+    );
+    if (value && typeof value === "object" && "error" in value)
+      throw new Error(value.message ?? value.error);
+    return value;
+  };
+  const command = (name: string, input: unknown) => {
+    const id = `pal.worktrees.project.${name}`;
+    return runtime.commands.executeBound(
+      worktrees.id,
+      id,
+      input,
+      context,
+      {
+        id: "pal.worktrees.project",
+        sessionId: context.sessionId,
+        projectId: context.projectId!,
+        locale: "en",
+      },
+      [id],
+    );
+  };
+  const preparation = new AgentSupportClient(
+    { workspace: workerHandles.preparation! },
+    { projectId: context.projectId!, sessionId: context.sessionId },
+  );
   return {
     root,
     repo,
@@ -215,6 +298,17 @@ async function fixture(t: test.TestContext) {
     tool,
     command,
     context,
+    tools: () => activeExecutor.catalog(),
+    prepare: async () => {
+      const { signal: _signal, ...request } = context;
+      const plan = await preparation.workspacePlan(request);
+      assert.ok(plan);
+      let result: { resourceId: string; path: string } | undefined;
+      for await (const item of preparation.prepareWorkspace(plan.id, request))
+        if (item.type === "result") result = item;
+      assert.ok(result);
+      return result;
+    },
     contribution: () => contribution!,
     bound: () => bound,
     setPrepare: (value: () => Promise<void>) => {
@@ -225,7 +319,10 @@ async function fixture(t: test.TestContext) {
 
 test("worktree creation, scanning, selection and preparation use the same registry identity", async (t) => {
   const host = await fixture(t);
-  assert.equal(host.contribution().tools!.length, 5);
+  assert.equal(
+    host.tools().filter((tool) => tool.id.startsWith("worktrees_")).length,
+    5,
+  );
   assert.deepEqual(host.contribution().slotContributions![0]!.commands, [
     "pal.worktrees.project.load",
     "pal.worktrees.project.select",
@@ -263,12 +360,7 @@ test("worktree creation, scanning, selection and preparation use the same regist
   };
   assert.equal(projection.current, created.resourceId);
   await host.command("select", { id: "new" });
-  const prepared = (await host
-    .contribution()
-    .composer![0]!.workspacePreparation!.prepare(
-      host.context,
-      async () => {},
-    )) as { resourceId: string; path: string };
+  const prepared = await host.prepare();
   assert.equal(
     (await host.resources.resolve(prepared.resourceId)).path,
     prepared.path,

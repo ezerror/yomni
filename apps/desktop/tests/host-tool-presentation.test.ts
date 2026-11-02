@@ -2,57 +2,111 @@ import { expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ToolRegistry } from "@anypal/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
-import { toolPresentationSource } from "../src/main/plugins/embedded/tool-presentation";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+import type { PluginSource } from "@anypal/plugin-host";
 
-it("mounts an empty presentation for registered native tools without inventing a plugin provider", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-native-presentation-"));
-  const registry = new ToolRegistry();
-  const service = new PluginService(
-    join(root, "prefs.json"),
-    join(root, "storage"),
-    registry,
-    [],
-    { embeddedSources: [toolPresentationSource] },
-  );
+it("mounts an empty tool view through the real catalog when its provider has no renderer", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-tool-presentation-"));
   const definition = {
-    id: "native_preview",
-    title: "Native preview",
+    id: "plain_preview",
+    title: "Plain preview",
     description: "Test",
     requiredPermissions: [],
     inputSchema: { type: "object" },
   };
-  registry.register("host.visualizations", {
-    definition,
-    execute: async () => ({}),
-  });
-  registry.register("missing.plugin", {
-    definition: { ...definition, id: "unavailable_tool" },
-    execute: async () => ({}),
-  });
+  const provider: PluginSource = {
+    manifest: {
+      id: "example.preview",
+      name: "Plain tool",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: [],
+      tools: [definition],
+      declarations: {},
+      provides: {
+        "example.preview.source": {
+          contract: "pal.tools.provider",
+          apiVersion: 1,
+          transport: "reference",
+        },
+      },
+      consumes: {
+        toolAuthorizations: {
+          contract: "pal.tools.authorizations",
+          apiVersion: 1,
+          transport: "reference",
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+      },
+    },
+    load: async () => ({
+      activate: async (host) => ({
+        services: {
+          "example.preview.source": createToolProvider(host, [
+            { definition, execute: async () => ({}) },
+          ]),
+        },
+      }),
+    }),
+  };
+  const consumer: PluginSource = {
+    manifest: {
+      id: "example.tool-client",
+      name: "Tool client",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.agent-tools.read"],
+      declarations: {},
+      consumes: {
+        catalog: {
+          contract: "pal.agent-tools.catalog",
+          apiVersion: 1,
+          autoBind: true,
+        },
+      },
+    },
+    load: async () => ({
+      activate: async (host) => {
+        service.toolsClient = new AgentToolsClient({
+          catalog: host.services!.catalog!,
+        });
+      },
+    }),
+  };
+  const service = new PluginService(
+    join(root, "prefs.json"),
+    join(root, "storage"),
+    [],
+    { embeddedSources: [await builtSource("agent-tools"), provider, consumer] },
+  );
   try {
     await service.initialize();
     const request = {
-      id: "pal.app-tools.ui.tool.result",
+      id: "pal.agent-tools.ui.tool.result",
       sessionId: "session",
       locale: "en",
-      tool: { name: "native_preview", input: {} },
+      tool: { name: "plain_preview", input: {} },
     };
     const context = {
-      projectId: "project",
       sessionId: "session",
-      runId: "ui",
+      runId: "",
       signal: new AbortController().signal,
     };
     const mounted = (await service.toolSlotCall(
-      "native-call",
+      "plain-call",
       {
         operation: "mount",
         slot: request.id,
         context: {
           tool: {
-            name: "native_preview",
+            name: "plain_preview",
             input: {},
             callId: "call",
             phase: "result",
@@ -67,14 +121,14 @@ it("mounts an empty presentation for registered native tools without inventing a
     expect(mounted.snapshot.contributions).toEqual([]);
     await expect(
       service.toolSlotCall(
-        "native-call",
+        "plain-call",
         { operation: "snapshot", mount: mounted.id },
         context,
         request,
         false,
       ),
     ).resolves.toMatchObject({ contributions: [] });
-    expect(() =>
+    await expect(
       service.toolSlotCall(
         "missing-call",
         { operation: "mount", slot: request.id, context: {} },
@@ -82,7 +136,7 @@ it("mounts an empty presentation for registered native tools without inventing a
         { ...request, tool: { name: "unavailable_tool", input: {} } },
         false,
       ),
-    ).toThrow("Tool provider unavailable");
+    ).rejects.toThrow("Tool provider unavailable");
   } finally {
     await service.close();
     await rm(root, { recursive: true, force: true });

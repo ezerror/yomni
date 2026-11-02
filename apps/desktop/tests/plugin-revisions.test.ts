@@ -13,6 +13,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 import {
   PluginRevisionStore,
+  revisionDigest,
   type RevisionFiles,
 } from "../src/main/plugins/plugin-revisions";
 
@@ -151,19 +152,24 @@ describe("plugin revision candidates", () => {
     ).rejects.toThrow("path");
   });
 
-  it("rejects path collisions and excessive input before building", async () => {
+  it("rejects path collisions before building", async () => {
     await expect(
       store.prepare({ sources: source({ A: "x", a: "y" }) }, build),
     ).rejects.toThrow("colliding");
     await expect(
       store.prepare({ sources: source({ a: "x", "a/b": "y" }) }, build),
     ).rejects.toThrow("collision");
-    await expect(
-      store.prepare(
-        { sources: source({ huge: "x".repeat(8 * 1024 * 1024) }) },
-        build,
-      ),
-    ).rejects.toThrow("limit");
+  });
+
+  it("preserves revision text and file collections beyond the former caps", async () => {
+    const extra = Object.fromEntries(
+      Array.from({ length: 513 }, (_, index) => [`notes/${index}.txt`, "note"]),
+    );
+    expect(revisionDigest(source(extra))).toMatch(/^[a-f0-9]{64}$/);
+    const huge = "x".repeat(8 * 1024 * 1024 + 1);
+    const record = await store.prepare({ sources: source({ huge }) }, build);
+    expect(record.status).toBe("validated");
+    expect((await store.sources(record.id)).huge).toBe(huge);
   });
 
   it.each(["source/src/index.ts", "artifact/dist/index.cjs"])(

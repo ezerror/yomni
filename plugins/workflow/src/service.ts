@@ -10,6 +10,7 @@ import type {
 } from "@anypal/contracts";
 import { normalizeGraph, type WorkflowGraph } from "./graph";
 import { WorkflowRunner, type WorkflowOutcome } from "./runner";
+import { workflowScheduling, type WorkflowScheduling } from "./scheduling";
 import {
   normalizeWorkflowNodeSelections,
   resolveWorkflowNodeSelection,
@@ -55,9 +56,12 @@ export class WorkflowService {
   readonly runner: WorkflowRunner;
   private pending = new Map<string, Pending>();
   private workflowWrites: Promise<unknown> = Promise.resolve();
-  constructor(private readonly host: DomainPluginContext) {
+  constructor(
+    private readonly host: DomainPluginContext,
+    private readonly scheduling: WorkflowScheduling = workflowScheduling(host),
+  ) {
     this.store = new WorkflowStore(host.storagePath);
-    this.runner = new WorkflowRunner(host, this.store);
+    this.runner = new WorkflowRunner(host, this.store, scheduling);
   }
   async initialize(): Promise<void> {
     await this.store.load();
@@ -81,7 +85,7 @@ export class WorkflowService {
     this.pending.clear();
   }
   private newFlow(
-    projectId: string,
+    projectId: string | undefined,
     parentSessionId: string,
     graph: WorkflowGraph,
     selection: ModelSelection,
@@ -89,14 +93,18 @@ export class WorkflowService {
       toolCallId?: string;
       taskId?: string;
       workspacePath?: string;
+      workspaceResource?: string;
     },
   ): FlowRecord {
     const now = new Date().toISOString();
     return {
       id: randomUUID(),
-      projectId,
+      ...(projectId ? { projectId } : {}),
       ...(options?.workspacePath
         ? { workspacePath: options.workspacePath }
+        : {}),
+      ...(options?.workspaceResource
+        ? { workspaceResource: options.workspaceResource }
         : {}),
       parentSessionId,
       ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
@@ -112,15 +120,12 @@ export class WorkflowService {
     };
   }
   async generate(input: unknown, context: ToolContext): Promise<unknown> {
-    if (
-      !context.projectId ||
-      !context.sessionId ||
-      !context.toolCallId ||
-      !this.host.scheduling
-    )
-      throw new Error("工作流需要当前项目和会话。");
+    if (!context.sessionId || !context.toolCallId || !this.scheduling.capture)
+      throw new Error(
+        "Open a current conversation before creating a workflow.",
+      );
     let graph = normalizeGraph(input);
-    const target = await this.host.scheduling.capture(context);
+    const target = await this.scheduling.capture(context);
     const models = await this.modelOptions(context.projectId);
     const selection = resolveWorkflowNodeSelection(
       target.selection,
@@ -138,7 +143,11 @@ export class WorkflowService {
       context.sessionId,
       graph,
       selection,
-      { toolCallId: context.toolCallId, workspacePath: context.workspacePath },
+      {
+        toolCallId: context.toolCallId,
+        workspacePath: context.workspacePath,
+        workspaceResource: target.workspaceResource,
+      },
     );
     await this.store.saveFlow(flow);
     this.host.invalidateUi?.(context.sessionId);
@@ -172,7 +181,7 @@ export class WorkflowService {
     );
   }
   snapshot(context: ToolContext, toolCallId?: string, projectWide = false) {
-    const projectId = context.projectId ?? "";
+    const projectId = context.projectId;
     const flow = toolCallId
       ? this.store
           .flows(projectId, context.sessionId)
@@ -196,15 +205,14 @@ export class WorkflowService {
       managers: [],
       unavailable: [],
     };
-    if (!context.projectId) return { models: [], executors: emptyCatalog };
     const [scheduling, executors] = await Promise.all([
-      this.host.scheduling?.options?.(context.projectId).catch(() => undefined),
+      this.scheduling?.options?.(context.projectId).catch(() => undefined),
       this.host.services?.executors
         ?.call(
           "list",
           { projectId: context.projectId },
           {
-            projectId: context.projectId,
+            ...(context.projectId ? { projectId: context.projectId } : {}),
             signal: context.signal,
           },
         )
@@ -241,7 +249,6 @@ export class WorkflowService {
   ): Promise<unknown> {
     const value = jsonValue(input.value);
     const action = input.action;
-    if (!context.projectId) throw new Error("需要选择项目。");
     if (action === "refresh") return { ok: true };
     if (action === "toggleMode") {
       await this.store.setMode(
@@ -312,13 +319,14 @@ export class WorkflowService {
     }
     if (action === "resume") {
       if (this.runner.isActive(flow.id)) return { ok: true };
-      if (!this.host.runBackground) throw new Error("后台任务服务暂不可用。");
+      if (!this.host.tasks) throw new Error("后台任务服务暂不可用。");
       const failed = flow.graph.nodes.find(
         (node) => flow.nodes[node.id]?.status === "failed",
       );
-      this.host.runBackground(
-        { ...context, label: `续跑 ${flow.graph.title || "工作流"}` },
-        async (signal) => {
+      this.host.tasks.start({
+        context,
+        title: `Resume ${flow.graph.title || "workflow"}`,
+        run: async ({ signal }) => {
           await this.runner.run(
             flow.id,
             signal,
@@ -328,7 +336,7 @@ export class WorkflowService {
               : "",
           );
         },
-      );
+      });
       return { ok: true };
     }
     throw new Error("未知的工作流操作。");
@@ -338,26 +346,45 @@ export class WorkflowService {
     context: ToolContext,
     existing?: WorkflowDefinition,
   ) {
-    if (!this.host.scheduling?.target)
+    if (!this.scheduling?.target)
       throw new Error(
         "Workflow execution is unavailable. Re-enable the plugin and try again.",
       );
     const graph = normalizeGraph(value.graph);
-    const models = await this.modelOptions(context.projectId!);
-    const target = await this.host.scheduling.target(
-      context.projectId!,
+    const models = await this.modelOptions(context.projectId);
+    const binding =
+      context.sessionId && this.host.services?.conversations
+        ? ((await this.host.services.conversations.call(
+            "get",
+            { args: [context.sessionId] },
+            {
+              ...(context.projectId ? { projectId: context.projectId } : {}),
+              sessionId: context.sessionId,
+              signal: context.signal,
+            },
+          )) as { workspaceBinding?: { resourceId?: string } } | null)
+        : undefined;
+    const workspaceResource =
+      typeof value.workspaceResource === "string"
+        ? value.workspaceResource
+        : (binding?.workspaceBinding?.resourceId ??
+          existing?.workspaceResource);
+    const target = await this.scheduling.target(
+      context.projectId,
       "",
       resolveWorkflowNodeSelection(
         asObject(value.selection) as unknown as ModelSelection,
         {},
         models,
       ),
+      undefined,
+      workspaceResource,
     );
     const timestamp = new Date().toISOString();
     const workflow: WorkflowDefinition = {
       ...existing,
       id: existing?.id ?? randomUUID(),
-      projectId: context.projectId!,
+      ...(context.projectId ? { projectId: context.projectId } : {}),
       ...(context.workspacePath
         ? { workspacePath: context.workspacePath }
         : {}),
@@ -368,9 +395,12 @@ export class WorkflowService {
       graph: await this.normalizeNodeModels(
         graph,
         target.selection,
-        context.projectId!,
+        context.projectId,
         models,
       ),
+      ...(target.workspaceResource
+        ? { workspaceResource: target.workspaceResource }
+        : {}),
       selection: target.selection,
       createdAt: existing?.createdAt ?? timestamp,
       updatedAt: timestamp,
@@ -382,7 +412,7 @@ export class WorkflowService {
   private async normalizeNodeModels(
     graph: WorkflowGraph,
     selection: ModelSelection,
-    projectId: string,
+    projectId: string | undefined,
     models?: readonly WorkflowModelOption[],
   ): Promise<WorkflowGraph> {
     if (!graph.nodes.some((node) => !node.kind || node.kind === "agent"))
@@ -394,13 +424,13 @@ export class WorkflowService {
     );
   }
   private async modelOptions(
-    projectId: string,
+    projectId: string | undefined,
   ): Promise<readonly WorkflowModelOption[]> {
-    if (!this.host.scheduling?.options)
+    if (!this.scheduling?.options)
       throw new Error(
         "Workflow model options are unavailable. Re-enable the plugin and try again.",
       );
-    return (await this.host.scheduling.options(projectId)).models;
+    return (await this.scheduling.options(projectId)).models;
   }
   private changeWorkflow<T>(change: () => Promise<T>): Promise<T> {
     const operation = this.workflowWrites.catch(() => {}).then(change);
@@ -422,7 +452,7 @@ export class WorkflowService {
     } else if (action === "updateWorkflow") {
       return this.saveWorkflow(value, context, workflow);
     } else {
-      if (!this.host.runBackground)
+      if (!this.host.tasks)
         throw new Error(
           "Background execution is unavailable. Re-enable the plugin and try again.",
         );
@@ -435,6 +465,7 @@ export class WorkflowService {
         {
           taskId: workflow.id,
           workspacePath: workflow.workspacePath,
+          workspaceResource: workflow.workspaceResource,
         },
       );
       await this.store.saveFlow(flow);
@@ -444,9 +475,10 @@ export class WorkflowService {
       delete workflow.lastError;
       workflow.updatedAt = flow.createdAt;
       await this.store.saveWorkflow(workflow);
-      this.host.runBackground(
-        { ...context, label: workflow.title },
-        async (signal) => {
+      this.host.tasks.start({
+        context,
+        title: workflow.title,
+        run: async ({ signal }) => {
           let error: string | undefined;
           try {
             const outcome = await this.runner.run(flow.id, signal);
@@ -470,7 +502,7 @@ export class WorkflowService {
             this.host.invalidateUi?.();
           }
         },
-      );
+      });
       this.host.invalidateUi?.();
       return { ok: true, flowId: flow.id };
     }

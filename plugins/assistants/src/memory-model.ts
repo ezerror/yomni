@@ -1,13 +1,13 @@
-import type {
-  ModelSelection,
-  PluginBackgroundModelsApi,
-} from "@anypal/contracts";
+import type { ModelSelection } from "@anypal/contracts";
+import type { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models";
 import type { AssistantMemorySettings } from "../shared/types";
 import type { MemoryModelRequest } from "./octop-memory-worker";
 
 /** Uses the same permission-gated background API available to any Node plugin. */
 export async function completeMemoryModel(
-  models: PluginBackgroundModelsApi | undefined,
+  models:
+    | Pick<BackgroundModelsClient, "listTextModels" | "complete">
+    | undefined,
   fallback: ModelSelection | undefined,
   request: MemoryModelRequest,
   settings: AssistantMemorySettings,

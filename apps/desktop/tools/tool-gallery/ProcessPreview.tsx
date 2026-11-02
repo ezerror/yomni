@@ -1,8 +1,8 @@
-import data from ".generated/fixtures.json";
+import data from "./.generated/fixtures.json";
 import type { ToolDefinition } from "@anypal/contracts";
 import { useEffect, useState } from "react";
 import type { ChatMessage, RunMetrics } from "@anypal/contracts";
-import { ConversationMessages } from "../../src/renderer/src/features/chat/ConversationMessages";
+import { ConversationMessages } from "../../../../plugins/workbench/src/frontend/features/chat/ConversationMessages";
 const message = (
   id: string,
   role: ChatMessage["role"],
@@ -26,6 +26,7 @@ const call = {
 };
 export function ProcessPreview() {
   const [phase, setPhase] = useState(3);
+  const [replay, setReplay] = useState(0);
   const [scenario, setScenario] = useState("normal");
   useEffect(() => {
     if (phase >= 3) return;
@@ -66,7 +67,13 @@ export function ProcessPreview() {
           : undefined;
   return (
     <div className="gallery-message">
-      <button className="gallery-play" onClick={() => setPhase(0)}>
+      <button
+        className="gallery-play"
+        onClick={() => {
+          setReplay((value) => value + 1);
+          setPhase(0);
+        }}
+      >
         重放完整执行过程
       </button>
       <label style={{ marginLeft: 16 }}>
@@ -87,6 +94,7 @@ export function ProcessPreview() {
         思考 → 工具等待 → 正文输出 → 自动收起。完成后仍可展开，耗时和用量保留。
       </p>
       <ConversationMessages
+        key={replay}
         definitions={data.definitions as ToolDefinition[]}
         messages={
           scenario === "failed"

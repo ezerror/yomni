@@ -6,6 +6,7 @@ const ipc = vi.hoisted(() => ({
   allowed: true,
 }));
 vi.mock("electron", () => ({
+  app: { on: vi.fn() },
   BrowserWindow: { fromWebContents: () => (ipc.allowed ? ipc.parent : null) },
   ipcMain: {
     handle: (name: string, handler: (...args: any[]) => unknown) =>

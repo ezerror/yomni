@@ -1,3 +1,4 @@
+import { schedulingFixture } from "../tests/scheduling-fixture";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -284,7 +285,7 @@ it("normalizes global selections before target validation and preserves global/n
     sessionId: "",
     signal,
   } as ToolContext;
-  const service = new WorkflowService(host);
+  const service = new WorkflowService(host, schedulingFixture(host));
   try {
     await service.initialize();
     const saved = (await service.act(
@@ -392,7 +393,12 @@ it.each(["default", "max", "custom native id", ""])(
       },
     } as unknown as WorkflowStore;
     expect(
-      (await new WorkflowRunner(host, store).run("flow", host.signal)).success,
+      (
+        await new WorkflowRunner(host, store, schedulingFixture(host)).run(
+          "flow",
+          host.signal,
+        )
+      ).success,
     ).toBe(true);
     expect(start.mock.calls[0]![0].selection.cliReasoning).toBe(
       id || undefined,

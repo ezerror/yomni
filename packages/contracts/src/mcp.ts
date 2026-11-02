@@ -24,6 +24,11 @@ export interface McpServerConfig {
   readonly toolTimeoutMs?: number | undefined;
 }
 export interface McpServerStatus extends McpServerConfig {
+  readonly toolProvider?: {
+    readonly owner: string;
+    readonly service: string;
+    readonly toolIds: readonly string[];
+  };
   readonly authState?: "signed-in" | "signed-out" | "authorizing";
   readonly enabledSource?: "default" | "global" | "project" | "overlay";
   readonly projectOverride?: boolean | null;

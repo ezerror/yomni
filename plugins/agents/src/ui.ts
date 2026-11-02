@@ -1,21 +1,18 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
-
 import type {
   PluginContext,
   PluginCommandContribution,
-  PluginDelegationApi,
 } from "@anypal/contracts";
+import type { RunDelegationOptions } from "@anypal/contracts/run-execution";
 import { AgentStore, type Profile } from "./store.ts";
 import {
   isSelectionAvailable,
   MODEL_SELECTION_UNAVAILABLE_MESSAGE,
 } from "./model-selection.ts";
+import { delegation } from "./delegation.ts";
 
-type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+type DomainPluginContext = PluginContext;
 
-export type SettingsOptions = Awaited<
-  ReturnType<NonNullable<PluginDelegationApi["options"]>>
->;
+export type SettingsOptions = RunDelegationOptions;
 export interface SettingsSnapshot {
   revision: number;
   rows: (Profile & { scope: "personal" | "project" })[];
@@ -45,10 +42,10 @@ export function settingsCommands(
     async run(input, execution): Promise<SettingsSnapshot> {
       const projectId = execution.context.projectId ?? null;
       try {
-        if (!host.delegation?.options)
-          throw new Error("请更新宿主以读取智能体的模型与工具选项");
         // Resolve metadata before committing, so a metadata failure never makes a saved edit look failed.
-        const options = await host.delegation.options(projectId ?? undefined);
+        const options = await delegation(host, execution.context).options(
+          projectId ?? undefined,
+        );
         execution.context.signal.throwIfAborted();
         if (definition.id === "pal.agents.settings.save") {
           const value = input as SaveInput;

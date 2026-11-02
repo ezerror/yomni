@@ -18,7 +18,11 @@ export interface AgentPluginContributions {
   readonly promptEditor?: import("./prompt-document").PromptDocumentEditor;
   /** Read-only queue timing metadata, scoped by the host; requires runs.observe. */
   readonly observationSchedule?: (
-    items: readonly { projectId: string; queuedAt: number; checkAt?: number }[],
+    items: readonly {
+      projectId?: string;
+      queuedAt: number;
+      checkAt?: number;
+    }[],
   ) => void;
   readonly validateSkillSource?: (
     reference: string,
@@ -41,7 +45,6 @@ export interface AgentPluginContributions {
 export interface AgentPluginCapabilities {
   readonly scheduling?: import("./plugin-scheduling").PluginSchedulingApi;
   readonly delegation?: import("./plugin-delegation").PluginDelegationApi;
-  readonly models?: import("./plugin-models").PluginBackgroundModelsApi;
   /** Business resource ownership, independent of the plugin activation and RPC lease. */
   readonly resources?: {
     signal(context: Partial<ToolContext>): AbortSignal;

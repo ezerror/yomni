@@ -8,7 +8,9 @@
     "pal.network.fetch",
     "pal.storage.read",
     "pal.storage.write",
-    "pal.fs.read"
+    "pal.fs.read",
+    "pal.composer.read",
+    "pal.composer.coordinate"
   ],
   "extensions": ["pal.conversation.composer", "pal.conversation.composer.dock"],
   "locales": {
@@ -127,7 +129,7 @@
       }
     }
   },
-  "contributions": ["composer"],
+  "contributions": [],
   "declarations": {
     "provides": {
       "access": [
@@ -262,6 +264,60 @@
           "target": {
             "kind": "command",
             "id": "pal.voice-input.transcribe-attachment"
+          }
+        },
+        {
+          "id": "pal.voice-input.composer-source.catalog",
+          "title": "Read composer contributions",
+          "description": "Read composer contributions",
+          "locales": {
+            "zh": {
+              "title": "读取输入贡献",
+              "description": "读取输入贡献"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.source",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.voice-input.composer-source.call",
+          "title": "Invoke composer contributions",
+          "description": "Invoke composer contributions",
+          "locales": {
+            "zh": {
+              "title": "调用输入贡献",
+              "description": "调用输入贡献"
+            }
+          },
+          "group": {
+            "id": "pal.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.composer.source",
+            "operation": "call"
           }
         }
       ],
@@ -456,10 +512,12 @@
         {
           "id": "pal.tasks.result",
           "reason": "在宿主任务生命周期中执行插件模型安装"
-        },
+        }
+      ],
+      "access": [
         {
-          "reason": "Read the authorized audio attachment for local transcription",
-          "id": "pal.host.resources.read"
+          "reason": "Read authorized generated resources or attachments from the current conversation.",
+          "id": "pal.content.resources-read.read"
         }
       ]
     }
@@ -473,7 +531,23 @@
     "pal.tasks.submit": 1,
     "pal.ui.audio.prepareCommand": 1,
     "pal.plugin.providers": 1,
-    "pal.resources.binary": 1,
-    "pal.host.attachments.transcribe-audio": 1
+    "pal.host.attachments.transcribe-audio": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1
+  },
+  "provides": {
+    "pal.voice-input.composer-source": {
+      "contract": "pal.composer.source",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "optionalPermissions": ["pal.composer.read", "pal.composer.coordinate"],
+  "consumes": {
+    "resourceRead": {
+      "contract": "pal.content.resources.read",
+      "apiVersion": 1,
+      "autoBind": true
+    }
   }
 }

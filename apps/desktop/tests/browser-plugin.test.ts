@@ -1,21 +1,23 @@
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
 import { ResourceLifetime } from "@anypal/plugin-host";
 import { writePluginPackage } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { it, expect } from "vitest";
 import { build } from "esbuild";
-import { mkdir, mkdtemp, writeFile, cp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, cp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, relative, isAbsolute } from "node:path";
 import { pluginManifest } from "./plugin-manifest";
 const manifest = pluginManifest("browser");
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 it("browser packages independently with its own frontend assets and no host imports", async () => {
   const root = await mkdtemp(join(tmpdir(), "df-browser-plugin-"));
+  const lifetime = new ResourceLifetime();
   try {
     // Mirror the real layout: the entry lives in dist/, the frontend in ui/.
     await mkdir(join(root, "dist"), { recursive: true });
     const result = await build({
-      entryPoints: [pluginPath("browser/src/index.ts")],
+      entryPoints: [pluginPath("browser/dist/index.cjs")],
       bundle: true,
       platform: "node",
       format: "cjs",
@@ -23,42 +25,45 @@ it("browser packages independently with its own frontend assets and no host impo
       metafile: true,
     });
     expect(
-      Object.keys(result.metafile.inputs).some((path) =>
-        path.includes("apps/desktop"),
-      ),
+      Object.keys(result.metafile.inputs).some((path) => {
+        const inside = relative(resolve("src"), resolve(path));
+        return (
+          !isAbsolute(inside) &&
+          inside !== ".." &&
+          !inside.startsWith(".." + (process.platform === "win32" ? "\\" : "/"))
+        );
+      }),
     ).toBe(false);
     await writePluginPackage(root, manifest);
-    // Frontend sources live in ui/; the host serves them from the declared
-    // root under dist/, exactly as the build tool arranges it.
-    await cp(pluginPath("browser/ui"), join(root, "dist", "ui"), {
+    await cp(pluginPath("browser/dist/ui"), join(root, "dist/ui"), {
       recursive: true,
-      filter: (source) => !source.endsWith(".tsx"),
-    });
-    await build({
-      entryPoints: [pluginPath("browser/ui/settings.tsx")],
-      bundle: true,
-      platform: "browser",
-      format: "iife",
-      minify: true,
-      loader: {
-        ".ttf": "file",
-        ".woff2": "file",
-        ".woff": "file",
-        ".otf": "file",
-      },
-      outfile: join(root, "dist/ui/settings.js"),
     });
     const source = await localPluginSource(root);
     const module = await source.load();
-    const contribution = await module.activate({
-      lifetime: new ResourceLifetime(),
-      pluginId: manifest.id,
-      storagePath: root,
-      grantedPermissions: new Set(manifest.permissions),
-      signal: new AbortController().signal,
-    });
+    const provider = await toolProviderFixture(
+      module.activate,
+      {
+        lifetime,
+        pluginId: manifest.id,
+        storagePath: root,
+        grantedPermissions: new Set(manifest.permissions),
+        signal: new AbortController().signal,
+      },
+      manifest,
+    );
+    const contribution = provider.contributions;
     const ui = contribution!.ui![0]!;
-    expect(contribution!.tools).toHaveLength(18);
+    const definitions = (
+      await provider.catalog({
+        sessionId: "s",
+        runId: "r",
+        signal: lifetime.signal,
+      })
+    ).definitions;
+    expect(definitions).toHaveLength(18);
+    expect(definitions.map((tool) => tool.id)).toEqual(
+      manifest.tools!.map((tool) => tool.id),
+    );
     expect(
       (await source.readFrontend!("settings", "settings.js")).body.length,
     ).toBeGreaterThan(1000);
@@ -93,6 +98,7 @@ it("browser packages independently with its own frontend assets and no host impo
       "text/html",
     );
   } finally {
+    await lifetime.dispose();
     await rm(root, { recursive: true, force: true });
   }
 });

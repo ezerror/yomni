@@ -1,3 +1,5 @@
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
 import {
   definePlugin,
   type PluginManifest,
@@ -13,7 +15,7 @@ import { searchDefinition } from "./search";
 import { searchWeb } from "./engines";
 import manifest from "../pal-manifest.json";
 let drivers: BrowserDriver[] = [];
-export const activate: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule["activate"] = async (host) => {
   const diagnostics = new SearchDiagnostics(host.storagePath);
   // Each driver serializes its own isolated contexts; separate lanes allow independent reads.
   const browsers = Array.from({ length: 4 }, () => new BrowserDriver());
@@ -188,3 +190,9 @@ export const deactivate: PluginModule["deactivate"] = async () => {
   drivers = [];
   await Promise.all(current.map((browser) => browser.close()));
 };
+
+export const activate: typeof activateContributions = async (host) =>
+  toolProviderContributions(
+    host,
+    agentSupportContributions(host, (await activateContributions(host)) ?? {}),
+  );

@@ -1,3 +1,7 @@
+import {
+  toolProviderFixture,
+  readPluginManifest,
+} from "../../../tools/test-fixtures/tool-provider-client.mjs";
 import { build } from "esbuild";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,12 +25,23 @@ export async function pluginFixture(options = {}) {
   }
   const root =
     options.root ?? (await mkdtemp(join(tmpdir(), "knowledge-filesystem-")));
-  const host = { storagePath: root, invalidateUi() {}, ...options.host };
-  const plugin = await activation(host),
+  const host = {
+    storagePath: root,
+    signal: new AbortController().signal,
+    invalidateUi() {},
+    ...options.host,
+  };
+  const provider = await toolProviderFixture(
+    activation,
+    host,
+    await readPluginManifest(new URL("..", import.meta.url)),
+  );
+  const plugin = provider.contributions,
     ui = plugin.ui[0];
   const context = (projectId = "project-a", sessionId = "") => ({
     projectId,
     sessionId,
+    runId: "test-run",
     signal: new AbortController().signal,
   });
   const act = async (id, value, projectId = "project-a") => {
@@ -49,11 +64,15 @@ export async function pluginFixture(options = {}) {
     root,
     host,
     plugin,
+    provider,
     ui,
     context,
     act,
     state,
     restart: () => pluginFixture({ root, host: options.host }),
-    close: () => rm(root, { recursive: true, force: true }),
+    close: async () => {
+      await provider.close();
+      await rm(root, { recursive: true, force: true });
+    },
   };
 }

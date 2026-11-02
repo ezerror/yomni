@@ -58,13 +58,16 @@ describe("staged npm package inspection", () => {
     );
     await expect(inspectPluginPackage(root)).rejects.toThrow();
   });
-  it("bounds JSON metadata before parsing", async () => {
+  it("parses complete valid JSON metadata beyond the former size cap", async () => {
     const { root } = await fixture();
     await writeFile(
       join(root, "dist/pal-manifest.json"),
-      " ".repeat(2 * 1024 * 1024 + 1),
+      " ".repeat(2 * 1024 * 1024 + 1) +
+        JSON.stringify({ title: "Example", permissions: [] }),
     );
-    await expect(inspectPluginPackage(root)).rejects.toThrow("size limit");
+    await expect(inspectPluginPackage(root)).resolves.toMatchObject({
+      manifest: { id: "example.plugin" },
+    });
   });
   it("rejects a declaration whose parent link escapes the package", async () => {
     const { root, pkg } = await fixture();

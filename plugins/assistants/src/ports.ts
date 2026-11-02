@@ -1,93 +1,59 @@
-import type {
-  Conversation,
-  ConversationSummary,
-  PluginContext,
-  ProjectSnapshot,
-  SessionId,
-} from "@anypal/contracts";
-import type {
-  AssistantService,
-  AssistantServicePorts,
-} from "./assistant-service";
+import type { PluginContext, ServiceCallScope } from "@anypal/contracts/plugin";
+import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import type { AssistantServicePorts } from "./assistant-service";
 
-/** All domain access uses the same declared public services available to external plugins. */
+/** Domain owners are consumed through declared services, including projectless chats. */
 export function createAssistantPorts(
   host: PluginContext,
-  _service: () => AssistantService,
 ): AssistantServicePorts {
-  const call = async <T>(
-    alias: string,
-    method: string,
-    input: unknown,
-    projectId?: string,
-  ): Promise<T> => {
-    const handle = host.services?.[alias];
-    if (!handle)
+  const handle = (alias: string) => {
+    const value = host.services?.[alias];
+    if (!value)
       throw new Error(
-        "Assistant services are unavailable. Re-enable the required plugins and try again.",
+        "Assistant services are unavailable. Enable the required plugins and try again.",
       );
-    return (await handle.call(method, input, {
-      signal: host.signal,
-      ...(projectId ? { projectId } : {}),
-    })) as T;
+    return value;
   };
-  const get = (id: SessionId) =>
-    call<Conversation | null>("conversations", "get", { id });
+  const workflow = (scope: ServiceCallScope = { signal: host.signal }) =>
+    conversationWorkflowClient(
+      { query: handle("workflowQuery"), write: handle("workflowWrite") },
+      scope,
+    );
   return {
-    projects: { get: (id) => call("projects", "get", { id }, id) },
+    projects: {
+      get: (id) =>
+        handle("projects").call(
+          "get",
+          { id },
+          { projectId: id, signal: host.signal },
+        ),
+    },
+    resources: {
+      async register(path, label) {
+        const resource = await new WorkspaceResourceClient(
+          handle("workspaceResources"),
+        ).register({ path, label }, { signal: host.signal });
+        return { resourceId: resource.id, path: resource.path };
+      },
+    },
     conversations: {
-      get,
+      get: (id) => workflow().get(id),
+      list: () => workflow().catalog(),
+      update: (id, patch) => workflow().update(id, patch),
       async create(projectId, binding) {
-        const created = await call<{ sessionId: SessionId }>(
-          "workspaceBindings",
-          "createConversation",
-          { projectId, resource: binding },
-          projectId,
-        );
-        const found = await get(created.sessionId);
-        if (!found)
-          throw new Error(
-            "The new chat is unavailable. Try creating another chat.",
-          );
-        return found;
+        const client = workflow({
+          signal: host.signal,
+          ...(projectId ? { projectId } : {}),
+        });
+        const created = await client.create(projectId, { hidden: true });
+        return client.setWorkspaceBinding(created.id, projectId, binding);
       },
-      async list() {
-        const snapshot = await call<ProjectSnapshot>("projects", "list", {});
-        const projects = [
-          ...new Set([
-            "independent",
-            ...snapshot.items.map((project) => project.id),
-          ]),
-        ];
-        return (
-          await Promise.all(
-            projects.map((projectId) =>
-              call<ConversationSummary[]>(
-                "conversations",
-                "list",
-                { projectId },
-                projectId,
-              ),
-            ),
-          )
-        ).flat();
-      },
-      update: (id, patch) =>
-        call<Conversation>("conversationOperations", "update", { id, patch }),
-      async bind(id, projectId, binding) {
-        await call(
-          "workspaceBindings",
-          "bind",
-          { projectId, sessionId: id, resource: binding },
-          projectId,
-        );
-        const found = await get(id);
-        if (!found)
-          throw new Error(
-            "This chat is unavailable. Start a new chat and try again.",
-          );
-        return found;
-      },
+      bind: (id, projectId, binding) =>
+        workflow({
+          signal: host.signal,
+          ...(projectId ? { projectId } : {}),
+        }).setWorkspaceBinding(id, projectId, binding),
     },
   };
 }

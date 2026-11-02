@@ -85,6 +85,9 @@ export interface ScheduledRoleOptions {
 /** Allocated by the host; plugins may request isolation but cannot supply a path. */
 export interface ScheduledTaskWorkspace {
   readonly kind: "git-worktree";
+  /** Canonical workspace directory and allocating worktree owner identities. */
+  readonly resourceId?: string;
+  readonly worktreeId?: string;
   readonly path: string;
   readonly baseCommit?: string;
   readonly baseBranch?: string;

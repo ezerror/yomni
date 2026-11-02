@@ -241,6 +241,10 @@
     "./color-picker": {
       "types": "./dist/color-picker.d.ts",
       "import": "./dist/color-picker.js"
+    },
+    "./plugin-access-catalog": {
+      "types": "./dist/plugin-access-catalog.d.ts",
+      "import": "./dist/plugin-access-catalog.js"
     }
   },
   "scripts": {

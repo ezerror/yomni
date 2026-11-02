@@ -1,0 +1,70 @@
+import { unwrapHostResult, type HostResult } from "@anypal/contracts";
+import { ipcRenderer } from "electron";
+import type { PluginUiHostApi } from "@anypal/contracts";
+import { unwrapToolSlotReply } from "../shared/tool-slot-transport";
+import { unwrapHostPanelReply } from "../shared/host-panel-transport";
+
+/** The same native presentation adapter serves application and existing host frontends. */
+export function createPluginUiHostApi(): PluginUiHostApi {
+  return {
+    browserAnnotationAction: (input) =>
+      ipcRenderer.invoke("web-preview:annotation-action", input),
+    onFileAttachment(listener) {
+      const receive = (
+        _event: Electron.IpcRendererEvent,
+        value: Parameters<typeof listener>[0],
+      ) => listener(value);
+      ipcRenderer.on("composer:add-file-attachment", receive);
+      return () =>
+        ipcRenderer.removeListener("composer:add-file-attachment", receive);
+    },
+    slotCall: (input) => ipcRenderer.invoke("plugins:slot-call", input),
+    toolSlotOpen: (input) =>
+      ipcRenderer.invoke("plugins:tool-slot-open", input),
+    workspaceSlotCall: (input) =>
+      ipcRenderer.invoke("plugins:workspace-slot-call", input),
+    toolSlotCall: (token, input) =>
+      ipcRenderer
+        .invoke("plugins:tool-slot-call", token, input)
+        .then(unwrapToolSlotReply),
+    hostPanelOpen: (request) =>
+      ipcRenderer.invoke("plugins:host-panel-open", request),
+    hostPanelCall: (token, operation, input) =>
+      ipcRenderer
+        .invoke("plugins:host-panel-call", {
+          token,
+          operation,
+          input,
+        })
+        .then(unwrapHostPanelReply)
+        .then((value) =>
+          operation.startsWith("services.")
+            ? unwrapHostResult(value as HostResult<unknown>)
+            : value,
+        ),
+    onHostPanelWeb: (listener) => {
+      const receive = (
+        _event: Electron.IpcRendererEvent,
+        value: Parameters<typeof listener>[0],
+      ) => listener(value);
+      ipcRenderer.on("plugins:host-panel-web", receive);
+      return () => {
+        ipcRenderer.removeListener("plugins:host-panel-web", receive);
+      };
+    },
+    onHostPanelTerminal: (listener) => {
+      const receive = (
+        _event: Electron.IpcRendererEvent,
+        value: Parameters<typeof listener>[0],
+      ) => listener(value);
+      ipcRenderer.on("plugins:host-panel-terminal", receive);
+      return () =>
+        ipcRenderer.removeListener("plugins:host-panel-terminal", receive);
+    },
+    hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
+    uiCommand: (request, id, input) =>
+      ipcRenderer.invoke("pal.ui.command.execute", { request, id, input }),
+    uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
+    uiUnmount: (request) => ipcRenderer.invoke("plugins:ui-unmount", request),
+  };
+}

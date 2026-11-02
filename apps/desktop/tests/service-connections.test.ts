@@ -1,8 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  AgentPluginRuntime as PluginRuntime,
-  ToolRegistry,
-} from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
 import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
 import type {
   PluginManifest,
@@ -10,7 +8,7 @@ import type {
   PluginStatus,
   ServiceHandle,
 } from "@anypal/contracts";
-import { collectPluginAccess } from "../src/renderer/src/features/settings/plugins/plugin-access-catalog";
+import { collectPluginAccess } from "@anypal/ui/plugin-access-catalog";
 
 const contract = "example.records";
 const manifest = (id: string, extra: Partial<PluginManifest> = {}) =>

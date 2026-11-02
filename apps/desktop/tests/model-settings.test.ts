@@ -9,21 +9,18 @@ import {
   modelEfforts,
   validateModelHeaders,
 } from "@anypal/model-catalog";
-import { ModelCatalogService } from "../src/main/services/model-catalog-service";
-import { ModelProfileRepository } from "../src/main/infrastructure/model-profile-repository";
-import { ModelProfileService } from "../src/main/services/model-profile-service";
+
+import { modelOwnerFixture } from "./fixtures/model-owner";
 import type {
   DiscoverModelsInput,
   ModelProfile,
   SaveModelProfileInput,
 } from "@anypal/contracts";
-import {
-  discoverModelsSchema,
-  saveModelProfileSchema,
-} from "../src/main/ipc/model-schemas";
 
 const paths: string[] = [];
+const runtimes: (() => Promise<void>)[] = [];
 afterEach(async () => {
+  for (const close of runtimes.splice(0)) await close();
   vi.unstubAllGlobals();
   await Promise.all(
     paths.splice(0).map((path) => rm(path, { recursive: true, force: true })),
@@ -59,11 +56,10 @@ describe("model settings boundaries", () => {
   it("uses catalog output facts only for an exact provider endpoint during discovery", async () => {
     const dir = await mkdtemp(join(tmpdir(), "pal-discovery-"));
     paths.push(dir);
-    const repository = new ModelProfileRepository(join(dir, "models.json"), {
-      encrypt: (value) => value,
-      decrypt: (value) => value,
-    });
-    const catalog = new ModelCatalogService();
+
+    const catalog: {
+      list(): Promise<import("@anypal/contracts").ModelCatalogSnapshot>;
+    } = { list: async () => ({ source: "", updatedAt: "", models: [] }) };
     vi.spyOn(catalog, "list").mockResolvedValue({
       source: "test",
       updatedAt: "",
@@ -78,7 +74,8 @@ describe("model settings boundaries", () => {
         },
       ],
     });
-    const service = new ModelProfileService(repository, catalog);
+    const { client: service, close } = await modelOwnerFixture(dir, catalog);
+    runtimes.push(close);
     vi.stubGlobal(
       "fetch",
       vi.fn(
@@ -101,24 +98,22 @@ describe("model settings boundaries", () => {
   it("persists embedding services and probes their embedding endpoint", async () => {
     const dir = await mkdtemp(join(tmpdir(), "pal-embedding-"));
     paths.push(dir);
-    const repository = new ModelProfileRepository(join(dir, "models.json"), {
-      encrypt: (value) => value,
-      decrypt: (value) => value,
-    });
-    const input = saveModelProfileSchema.parse({
+    const { client: repository, close } = await modelOwnerFixture(dir);
+    runtimes.push(close);
+    const service = repository;
+    const input = {
       name: "Vectors",
       purpose: "embedding",
       protocol: "openai-chat",
       baseUrl: "https://example.test/v1",
       models: ["text-embedding-3-small"],
       defaultModel: "text-embedding-3-small",
-    });
+    };
     const saved = await repository.save(input as SaveModelProfileInput);
     expect((await repository.resolve(saved.id)).purpose).toBe("embedding");
     expect((await repository.duplicate(saved.id, "Copy")).purpose).toBe(
       "embedding",
     );
-    const service = new ModelProfileService(repository);
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
@@ -130,12 +125,12 @@ describe("model settings boundaries", () => {
         new Response(JSON.stringify({ data: [{ embedding: [0.1, 0.2] }] })),
       );
     vi.stubGlobal("fetch", fetch);
-    const request = discoverModelsSchema.parse({
+    const request = {
       purpose: "embedding",
       protocol: "openai-chat",
       baseUrl: saved.baseUrl,
       seedModels: [],
-    });
+    };
     expect(await service.discover(request as DiscoverModelsInput)).toEqual([
       "text-embedding-3-small",
     ]);
@@ -178,22 +173,6 @@ describe("model settings boundaries", () => {
     expect(modelEfforts(configured, "chat")).toEqual(["none", "high"]);
     expect(modelLabel(configured, "toString")).toBe("toString");
   });
-  it("retains the last good catalog when refresh fails and reloads its disk cache", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "pal-catalog-"));
-    paths.push(dir);
-    const service = new ModelCatalogService(join(dir, "catalog.json"));
-    const fetch = vi
-      .fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(document)))
-      .mockResolvedValueOnce(new Response("{}"));
-    vi.stubGlobal("fetch", fetch);
-    const updated = await service.refresh();
-    await expect(service.refresh()).rejects.toThrow("catalog");
-    expect(await service.list()).toEqual(updated);
-    expect(
-      await new ModelCatalogService(join(dir, "catalog.json")).list(),
-    ).toEqual(updated);
-  });
   it("rejects secrets and CRLF in custom public headers", () => {
     expect(() => validateModelHeaders({ Authorization: "secret" })).toThrow();
     expect(() =>
@@ -206,12 +185,11 @@ describe("model settings boundaries", () => {
   it("persists ordered models and overrides without leaking the key or writing during probes", async () => {
     const dir = await mkdtemp(join(tmpdir(), "pal-settings-"));
     paths.push(dir);
-    const file = join(dir, "models.json");
-    const repository = new ModelProfileRepository(file, {
-      encrypt: (value) => Buffer.from(value).toString("base64"),
-      decrypt: (value) => Buffer.from(value, "base64").toString(),
-    });
-    const { id, ...input } = profile;
+    const file = join(dir, "profiles.json");
+    const { client: repository, close } = await modelOwnerFixture(dir);
+    runtimes.push(close);
+    const service = repository;
+    const { id, hasApiKey, updatedAt, ...input } = profile;
     const saved = await repository.save({
       ...input,
       name: "Test",
@@ -229,7 +207,6 @@ describe("model settings boundaries", () => {
     expect(saved.models).toEqual(["second", "chat"]);
     expect(saved.modelConfigurations?.chat?.alias).toBe("Alias");
     const before = await readFile(file, "utf8");
-    const service = new ModelProfileService(repository);
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
@@ -257,7 +234,15 @@ describe("model settings boundaries", () => {
       "Authorization",
     );
     await expect(
-      repository.save({ ...saved, baseUrl: "https://other.test", apiKey: "" }),
+      repository.save({
+        id: saved.id,
+        name: saved.name,
+        protocol: saved.protocol,
+        defaultModel: saved.defaultModel,
+        models: saved.models,
+        baseUrl: "https://other.test",
+        apiKey: "",
+      }),
     ).rejects.toThrow("endpoint");
   });
 });

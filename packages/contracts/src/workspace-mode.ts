@@ -6,7 +6,7 @@ export const WORKSPACE_MODE_SLOT = "pal.app-shell.workspace-modes";
 
 /** Host-selected target; the resolver reads ownership through its ordinary public services. */
 export interface WorkspaceConversationResolutionInput {
-  readonly projectId: string;
+  readonly projectId?: string | undefined;
   readonly sessionId: string;
 }
 
@@ -28,8 +28,7 @@ export interface WorkspaceModeConversationRouting {
 
 /** Ephemeral host resolution for this mode, never persisted onto conversation data. */
 export interface WorkspaceModeNavigation
-  extends
-    WorkspaceConversationResolutionInput,
+  extends WorkspaceConversationResolutionInput,
     WorkspaceConversationResolutionMatch {
   readonly id: number;
 }
@@ -63,14 +62,16 @@ export interface NativeConversationPresentation<TNode = unknown> {
 
 export interface WorkspaceModeSnapshot {
   readonly accountKey: string;
-  readonly projectId: string;
+  readonly projectId?: string | undefined;
   readonly sessionId?: string | undefined;
   readonly locale: string;
   readonly view: "conversation" | "settings" | "workbench";
   readonly selection: ModelSelection;
   /** Public selection metadata only; addresses, request headers and credentials are removed. */
   readonly models: readonly ModelProfile[];
-  readonly conversation?: import("./session").ConversationSummary | undefined;
+  readonly conversation?:
+    | import("./conversation-workflow").ConversationWorkflowSummary
+    | undefined;
   readonly context?: WorkspaceModeContext | undefined;
   readonly navigation?: WorkspaceModeNavigation | undefined;
 }

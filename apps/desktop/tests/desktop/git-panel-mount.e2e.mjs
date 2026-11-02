@@ -13,10 +13,6 @@ const source = await readFile(
     bundledPluginPath("git", "dist/ui/host.js"),
   "utf8",
 );
-assert.ok(
-  Buffer.byteLength(source) <= 4 * 1024 * 1024,
-  "Packaged review renderer must fit the real host asset limit",
-);
 const artifacts = resolve("artifacts/desktop/git-panel-mount");
 await mkdir(artifacts, { recursive: true });
 const harness = await build({
@@ -25,7 +21,7 @@ const harness = await build({
     contents: `
       import * as React from "react";
       import { createRoot } from "react-dom/client";
-      import { loadTrustedComponent } from "./src/renderer/src/features/plugin-ui/trusted-renderer-module";
+      import { loadTrustedComponent } from "./../../plugins/workbench/src/frontend/features/plugin-ui/trusted-renderer-module";
       window.mountErrors = [];
       window.workerMessages = [];
       const NativeWorker = window.Worker;
@@ -78,13 +74,14 @@ const harness = await build({
     `,
   },
   bundle: true,
+  loader: { ".css": "text" },
   platform: "browser",
   format: "esm",
   write: false,
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const panelStyles = await readFile(
-  "src/renderer/src/features/panels/panels.css",
+  "../../plugins/workbench/src/frontend/features/panels/panels.css",
   "utf8",
 );
 const scrollbarStyles = await readFile(

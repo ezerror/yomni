@@ -6,6 +6,29 @@ if (!process.env.PAL_TEST_DATA)
 app.setPath("userData", process.env.PAL_TEST_DATA);
 // Opt-in fault injection belongs only to this isolated desktop test launcher.
 const register = ipcMain.handle.bind(ipcMain);
+let closePending = false;
+if (process.env.PAL_TEST_CLOSE_DIALOG === "1") {
+  ipcMain.on("pal-test:request-close", (event) => {
+    closePending = true;
+    event.sender.send("desktop-shell:close-request");
+  });
+}
+const closeHandler =
+  (channel, handler) =>
+  (event, ...args) => {
+    if (process.env.PAL_TEST_CLOSE_DIALOG === "1") {
+      if (channel === "desktop-shell:close-state")
+        return { open: closePending, tray: true };
+      if (channel === "desktop-shell:close-choice") {
+        closePending = false;
+        if (args[0] === "exit") app.quit();
+        return;
+      }
+    }
+    return handler(event, ...args);
+  };
+ipcMain.handle = (channel, handler) =>
+  register(channel, closeHandler(channel, handler));
 if (process.env.PAL_TEST_CONVERSATION_FAULTS === "1") {
   let failNext = false;
   ipcMain.on("pal-test:fail-conversation-list", () => {
@@ -21,22 +44,7 @@ if (process.env.PAL_TEST_CONVERSATION_FAULTS === "1") {
           "Service call timed out: pal.app-conversations.catalog",
         );
       }
-      return handler(event, ...args);
+      return closeHandler(channel, handler)(event, ...args);
     });
-}
-if (process.env.PAL_TEST_CLOSE_DIALOG === "1") {
-  let pending = false;
-  ipcMain.handle("desktop-shell:close-state", () => ({
-    open: pending,
-    tray: true,
-  }));
-  ipcMain.handle("desktop-shell:close-choice", (_event, choice) => {
-    pending = false;
-    if (choice === "exit") app.quit();
-  });
-  ipcMain.on("pal-test:request-close", (event) => {
-    pending = true;
-    event.sender.send("desktop-shell:close-request");
-  });
 }
 await import("../../out/main/index.js");

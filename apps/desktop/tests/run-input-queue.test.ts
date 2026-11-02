@@ -1,87 +1,64 @@
 import { expect, it } from "vitest";
-import { AgentLoop } from "./fixtures/default-agent";
-import type {
-  ChatMessage,
-  Conversation,
-  SessionId,
-  RunId,
-} from "@anypal/contracts";
-import { ConversationService } from "../src/main/services/conversation-service";
+import { randomUUID } from "node:crypto";
+import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
+import type { ChatMessage, SessionId, RunId } from "@anypal/contracts";
+import { conversationOwner } from "./fixtures/conversation-owner";
 
 const user = (id: string, content: string): ChatMessage => ({
   id,
   content,
   role: "user",
-  createdAt: "now",
+  createdAt: new Date().toISOString(),
 });
-function fixture() {
-  const records = new Map<SessionId, Conversation>();
-  const service = new ConversationService({
-    list: async () => [...records.values()],
-    get: async (id) => records.get(id) ?? null,
-    save: async (value) => {
-      records.set(value.id, value);
-    },
+async function fixture() {
+  const owner = await conversationOwner();
+  const service = owner.conversations;
+  const conversation = await service.create("p");
+  const now = new Date().toISOString();
+  await service.beginRun(conversation.id, "p", user("u", "task"), {
+    version: 1,
+    runId: randomUUID() as RunId,
+    status: "running",
+    phase: "model",
+    startedAt: now,
+    updatedAt: now,
   });
-  return { service, records };
+  return { service, conversation, records: owner.records, runs: owner.runs };
 }
 
 it("persists queued input, acknowledges atomically, and checks the closing gate", async () => {
-  const { service, records } = fixture();
-  const conversation = await service.create("p");
-  await service.appendMessage(conversation.id, user("u", "task"), "p");
-  await service.queueInput(
-    conversation.id,
-    "p",
-    user("q", "correction"),
-    () => true,
+  const { service, records, runs, conversation } = await fixture();
+  await service.queueInput(conversation.id, "p", user("q", "correction"));
+  expect((await runs.get(conversation.id))?.data.pendingInputs).toHaveLength(1);
+  const pending = await service.readPendingInputs(conversation.id);
+  expect(pending.closed).toBe(false);
+  expect((await records.get({ id: conversation.id }))?.messages).toHaveLength(
+    1,
   );
-  expect(records.get(conversation.id)?.pendingInputs).toHaveLength(1);
-  const pending = await service.readPendingInputs(conversation.id, () => {
-    throw new Error("must not close");
-  });
-  expect(records.get(conversation.id)?.messages).toHaveLength(1);
-  await service.appendToolTurn(conversation.id, pending);
-  expect(records.get(conversation.id)?.messages.map((m) => m.id)).toEqual([
-    "u",
-    "q",
-  ]);
-  expect(records.get(conversation.id)?.pendingInputs).toEqual([]);
-  let open = true;
-  await service.readPendingInputs(conversation.id, () => {
-    open = false;
-  });
+  await service.appendToolTurn(conversation.id, pending.messages);
+  expect(
+    (await records.get({ id: conversation.id }))?.messages.map((m) => m.id),
+  ).toEqual(["u", "q"]);
+  expect((await runs.get(conversation.id))?.data.pendingInputs).toEqual([]);
+  expect((await service.readPendingInputs(conversation.id)).closed).toBe(true);
   await expect(
-    service.queueInput(conversation.id, "p", user("late", "late"), () => open),
-  ).rejects.toThrow("任务已结束");
+    service.queueInput(conversation.id, "p", user("late", "late")),
+  ).rejects.toThrow("no longer accepts");
   await expect(
-    service.queueInput(
-      conversation.id,
-      "other",
-      user("cross", "cross"),
-      () => true,
-    ),
+    service.queueInput(conversation.id, "other", user("cross", "cross")),
   ).rejects.toThrow();
 });
 
 it("does not consume pending instructions through an ordinary message append", async () => {
-  const { service, records } = fixture();
-  const conversation = await service.create("p");
-  await service.appendMessage(conversation.id, user("u", "task"), "p");
-  await service.queueInput(
-    conversation.id,
-    "p",
-    user("q", "correction"),
-    () => true,
-  );
+  const { service, records, runs, conversation } = await fixture();
+  await service.queueInput(conversation.id, "p", user("q", "correction"));
   await service.appendMessage(conversation.id, user("next", "continue"), "p");
-  expect(records.get(conversation.id)?.messages.map((m) => m.id)).toEqual([
-    "u",
-    "next",
-  ]);
-  expect(records.get(conversation.id)?.pendingInputs?.map((m) => m.id)).toEqual(
-    ["q"],
-  );
+  expect(
+    (await records.get({ id: conversation.id }))?.messages.map((m) => m.id),
+  ).toEqual(["u", "next"]);
+  expect(
+    (await runs.get(conversation.id))?.data.pendingInputs.map((m) => m.id),
+  ).toEqual(["q"]);
 });
 
 it("consumes a correction arriving during final text in the same run", async () => {

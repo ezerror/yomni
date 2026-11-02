@@ -6,6 +6,7 @@ vi.mock("electron", () => ({
   session: {},
 }));
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
+import { materialServiceHandles } from "./fixtures/material-service-handles";
 
 function fixture() {
   const service = Object.create(SurfaceService.prototype);
@@ -32,6 +33,7 @@ function fixture() {
     remove: vi.fn(async () => {}),
   };
   const plugins = {
+    ...materialServiceHandles(attachments),
     canReadHistory: vi.fn(() => true),
     uiList: vi.fn(() => [descriptor]),
   };
@@ -55,6 +57,17 @@ test("independent material operations derive project and owner from the register
   expect(f.attachments.resolveMaterials).toHaveBeenCalledWith(scope, ["file"]);
   await f.service.extractMaterial(f.sender as never, "file");
   expect(f.attachments.extractMaterial).toHaveBeenCalledWith(scope, "file");
+});
+
+test("material delivery requires the actual caller's declared service aliases", async () => {
+  const f = fixture();
+  f.plugins.cloneServiceHandle = () => {
+    throw new Error("Service binding unavailable");
+  };
+  await expect(
+    f.service.uploadMaterials(f.sender as never, []),
+  ).rejects.toThrow("update this plugin");
+  expect(f.attachments.uploadMaterials).not.toHaveBeenCalled();
 });
 
 test("unregistered guests, missing grants and non-conversation workbenches cannot upload materials", async () => {

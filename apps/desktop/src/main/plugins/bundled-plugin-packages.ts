@@ -24,40 +24,36 @@ const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const lockSchema = z
   .object({
     format: z.literal(2),
-    plugins: z
-      .array(
-        z
-          .object({
-            id: z.string().min(1).max(120),
-            version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].+)?$/),
-            directory: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
-            package: z.string().regex(/^[a-zA-Z0-9_.-]+\.pal\.tgz$/),
-            packageName: z
-              .string()
-              .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/),
-            sha256: hash,
-            generation: hash,
-            platform: z.string().min(1),
-            arch: z.string().min(1),
-            modules: z.string().min(1),
-            source: z
-              .object({
-                repository: z.string(),
-                directory: z.string().optional(),
-                commit: z.string(),
-                dirty: z.boolean(),
-              })
-              .strict(),
-          })
-          .strict(),
-      )
-      .max(1000),
+    plugins: z.array(
+      z
+        .object({
+          id: z.string().min(1),
+          version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].+)?$/),
+          directory: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+          package: z.string().regex(/^[a-zA-Z0-9_.-]+\.pal\.tgz$/),
+          packageName: z
+            .string()
+            .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/),
+          sha256: hash,
+          generation: hash,
+          platform: z.string().min(1),
+          arch: z.string().min(1),
+          modules: z.string().min(1),
+          source: z
+            .object({
+              repository: z.string(),
+              directory: z.string().optional(),
+              commit: z.string(),
+              dirty: z.boolean(),
+            })
+            .strict(),
+        })
+        .strict(),
+    ),
   })
   .strict();
 export async function readBundledPluginLock(root: string) {
   const file = join(root, "lock.json");
-  if ((await lstat(file)).size > 2 * 1024 * 1024)
-    throw new Error("Bundled lock too large");
   const lock = lockSchema.parse(JSON.parse(await readFile(file, "utf8")));
   for (const key of ["id", "directory", "package"] as const)
     if (
@@ -122,7 +118,6 @@ async function unpack(
     if (
       !metadata.isFile() ||
       metadata.isSymbolicLink() ||
-      metadata.size > 512 * 1024 * 1024 ||
       packageDigest(await readFile(archive)) !== item.sha256
     )
       throw new Error(`Bundled package digest mismatch: ${item.id}`);

@@ -27,7 +27,7 @@ export interface PluginSettingsRequest {
   locale: string;
 }
 export interface PluginSettingsContribution {
-  /** Bounded deadline for user actions; default 15 seconds, maximum 120 seconds. */
+  /** Optional deadline for user actions; omitted or 0 has no deadline. */
   timeoutMs?: number;
   /** Commands exposed by this settings page; implementations use the shared registry. */
   commands: readonly string[];

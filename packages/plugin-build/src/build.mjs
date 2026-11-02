@@ -566,6 +566,11 @@ async function pruneInto(directory, prefix, wanted) {
 export async function buildPlugin(directory) {
   const root = resolve(directory);
   const description = await readPluginDescription(root);
+  if (description.metadataChanged)
+    await writeFile(
+      description.declarationPath,
+      `${JSON.stringify(description.rawDeclaration, null, 2)}\n`,
+    );
   const { manifest } = description;
   const outfile = manifest.main ? resolveEntry(root, manifest.main) : undefined;
   let pkg;

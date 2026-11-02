@@ -461,7 +461,7 @@ export function AssistantSettingsDialog({
           label={copy.name}
           value={draft.name}
           onChange={(name) => setDraft((current) => ({ ...current, name }))}
-          maxLength={120}
+
           disabled={locked}
           autoComplete="off"
           required
@@ -474,7 +474,7 @@ export function AssistantSettingsDialog({
             const prompt = event.currentTarget.value;
             setDraft((current) => ({ ...current, prompt }));
           }}
-          maxLength={32_000}
+
           rows={6}
           disabled={locked}
         />
@@ -943,7 +943,7 @@ export function AssistantProfileForm({
         label={copy.name}
         value={draft.name}
         onChange={(name) => setDraft((current) => ({ ...current, name }))}
-        maxLength={120}
+
         required
         disabled={busy || saving}
         autoComplete="off"
@@ -956,7 +956,7 @@ export function AssistantProfileForm({
           const prompt = event.currentTarget.value;
           setDraft((current) => ({ ...current, prompt }));
         }}
-        maxLength={32000}
+
         rows={9}
         disabled={busy || saving}
       />

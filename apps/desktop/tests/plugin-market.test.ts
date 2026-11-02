@@ -11,7 +11,7 @@ import {
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { x } from "tar";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import { parsePluginManifest } from "@anypal/plugin-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { GrantLedger } from "../src/main/plugins/grant-ledger";
@@ -42,7 +42,6 @@ async function setup(initial = [npmFixture()]) {
   const plugins = new PluginService(
     join(root, "prefs.json"),
     join(root, "storage"),
-    new ToolRegistry(),
   );
   await plugins.initialize();
   cleanup.push(() => plugins.close());

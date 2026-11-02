@@ -70,10 +70,6 @@ export function createPublicCapabilities(
     },
   });
   return {
-    notification: {
-      publish: (input) => call("notification.publish", input),
-      update: (id, patch) => call("notification.update", { id, patch }),
-    },
     toast: {
       async show(input) {
         const id = await call<string>("toast.show", input);

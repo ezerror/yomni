@@ -5,18 +5,17 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, expect, test } from "vitest";
 import type { PluginSource } from "@anypal/plugin-host";
-import {
-  AgentPluginRuntime as PluginRuntime,
-  ToolRegistry,
-} from "@anypal/agent-host";
+import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
 import type { Attachment, ToolContext } from "@anypal/contracts";
-import { buildSourcePlugin } from "../tools/plugin-build/source-build.mjs";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { registerAttachmentCapabilities } from "../src/main/plugins/commands/attachment-capabilities";
-import { registerResourceCommands } from "../src/main/plugins/commands/resource-commands";
-import { AttachmentService } from "../src/main/extensions/attachment-service";
-import { AttachmentReader } from "../src/main/extensions/attachment-reader";
-import { ExtensionTools } from "../src/main/extensions/extension-tools";
+import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+import {
+  attachmentOwnerSource,
+  connectAttachmentClient,
+} from "./fixtures/attachment-owner";
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
 import type { PluginService } from "../src/main/plugins/plugin-service";
 import { makeDocx, makePdf } from "./attachment-files";
 
@@ -29,15 +28,17 @@ const voiceRoot = fileURLToPath(
 const xlsx = createRequire(join(pluginRoot, "package.json"))("xlsx");
 let source: PluginSource;
 let voiceSource: PluginSource;
+let extensionsSource: PluginSource;
 const cleanup: (() => Promise<unknown>)[] = [];
 
 beforeAll(async () => {
   // Always build this checkout's sources, rather than loading a locked artifact
   // which may not yet contain the new public provider contribution.
-  await buildSourcePlugin(pluginRoot);
   source = await localPluginSource(pluginRoot);
-  await buildSourcePlugin(voiceRoot);
   voiceSource = await localPluginSource(voiceRoot);
+  extensionsSource = await localPluginSource(
+    fileURLToPath(new URL("../../../plugins/extensions", import.meta.url)),
+  );
 }, 60_000);
 
 afterEach(async () => {
@@ -82,12 +83,13 @@ function resourceGate() {
 async function harness(plugin = source) {
   const root = await mkdtemp(join(tmpdir(), "pal-attachment-reader-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
-  const attachments = new AttachmentService(join(root, "attachments"));
-  const enabled = new Set([plugin.manifest.id]);
+  let attachments: AttachmentClient;
+  const contentSource = await attachmentOwnerSource();
+  const enabled = new Set([plugin.manifest.id, contentSource.manifest.id]);
   const runtime = new PluginRuntime(
-    new ToolRegistry(),
+    [],
     (id) => enabled.has(id),
-    async () => root,
+    async (owner) => join(root, owner),
   );
   cleanup.push(() => runtime.close());
   registerAttachmentCapabilities(runtime);
@@ -114,28 +116,120 @@ async function harness(plugin = source) {
   const owned = new Set<string>();
   let resourceReads = 0;
   let intercept: ((id: string) => Promise<void>) | undefined;
-  registerResourceCommands(runtime, async (id, caller) => {
-    if (
-      caller.sessionId !== context.sessionId ||
-      caller.projectId !== context.projectId ||
-      !owned.has(id)
-    )
-      throw new Error("Attachment is not part of this conversation");
-    resourceReads++;
-    const file = await attachments.get(id);
-    const bytes = await readFile(file.path);
-    await intercept?.(id);
-    return bytes;
+  const loadContent = contentSource.load.bind(contentSource);
+  contentSource.load = async () => {
+    const module = await loadContent();
+    return {
+      activate: async (host) => {
+        const contributions = (await module.activate(host))!;
+        const service = contributions.services!["pal.content.resources-read"]!;
+        const read = service.methods.read!;
+        return {
+          ...contributions,
+          services: {
+            ...contributions.services,
+            "pal.content.resources-read": {
+              ...service,
+              methods: {
+                ...service.methods,
+                read: {
+                  ...read,
+                  call: async (input, caller) => {
+                    const result = await read.call(input, caller);
+                    resourceReads++;
+                    await intercept?.(
+                      (input as { path: string }).path.slice(11),
+                    );
+                    return result;
+                  },
+                },
+              },
+            },
+          },
+        };
+      },
+    };
+  };
+  const permissions = [
+    {
+      id: "pal.conversation-workflow.read",
+      title: "Read workflow",
+      description: "Read attachment membership in the test conversation",
+      scope: "global" as const,
+    },
+  ];
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "pal.conversation-workflow",
+      name: "Workflow protocol fixture",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: permissions.map((item) => item.id),
+      declarations: { provides: { permissions } },
+      provides: {
+        "pal.conversation-workflow.query": {
+          contract: "pal.conversations.workflow.query",
+          apiVersion: 1,
+        },
+      },
+    }),
+    load: async () => ({
+      activate: async () => ({
+        permissions,
+        services: {
+          "pal.conversation-workflow.query": {
+            contract: "pal.conversations.workflow.query",
+            apiVersion: 1,
+            methods: {
+              get: {
+                requiredPermissions: ["pal.conversation-workflow.read"],
+                call: async (input) => {
+                  if (
+                    (input as { args: string[] }).args[0] !== context.sessionId
+                  )
+                    return null;
+                  return {
+                    id: context.sessionId,
+                    projectId: context.projectId,
+                    messages: [
+                      {
+                        role: "user",
+                        attachments: [...owned].map((id) => ({ id })),
+                      },
+                    ],
+                  };
+                },
+              },
+            },
+          },
+        },
+      }),
+    }),
   });
+  enabled.add("pal.conversation-workflow");
+  runtime.add(contentSource);
   runtime.add(plugin);
   await runtime.reconcile(enabled);
+  attachments = connectAttachmentClient(runtime);
   expect(runtime.list()[0]?.state, runtime.list()[0]?.error).toBe("active");
   const plugins: Pick<PluginService, "providerAvailable" | "providerExecute"> =
     {
       providerAvailable: (...args) => runtime.providers.isAvailable(...args),
       providerExecute: (...args) => runtime.providers.execute(...args),
     };
-  const reader = new AttachmentReader(attachments, plugins);
+  const reader = {
+    read: (id: string, scope: ToolContext, offset = 0) =>
+      attachments
+        .withScope({
+          ...(scope.projectId === undefined
+            ? {}
+            : { projectId: scope.projectId }),
+          sessionId: scope.sessionId,
+          signal: scope.signal,
+        })
+        .read(id, offset, scope.signal),
+  };
   const upload = async (name: string, bytes: Buffer) => {
     const file = await attachments.upload(name, bytes);
     owned.add(file.id);
@@ -182,11 +276,6 @@ test("a misnamed XLSX is read through the real public document provider and can 
   const file = await h.upload("workbook.bin", workbook(rows));
   expect(file.mimeType).toBe(
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  );
-  // Reproduce a pre-fix upload whose metadata lost its type.
-  await writeFile(
-    join(h.root, "attachments", file.id, "metadata.json"),
-    JSON.stringify({ ...file, mimeType: "application/octet-stream" }),
   );
   const first = (await h.reader.read(file.id, h.context)) as {
     content: string;
@@ -254,10 +343,10 @@ test("disabling the document provider prevents reuse of its previously extracted
   expect(await h.reader.read(file.id, h.context)).toMatchObject({
     format: "xlsx",
   });
-  h.enabled.clear();
+  h.enabled.delete(source.manifest.id);
   await h.runtime.reconcile(h.enabled);
   await expect(h.reader.read(file.id, h.context)).rejects.toThrow(
-    /Enable a document reader plugin/,
+    /Enable a document extraction provider/,
   );
   expect(h.resourceReads()).toBe(1);
 });
@@ -266,7 +355,7 @@ test("unknown binary formats give an actionable format conversion message", asyn
   const h = await harness();
   const file = await h.upload("unknown.bin", Buffer.from([0, 0, 4, 255, 10]));
   await expect(h.reader.read(file.id, h.context)).rejects.toThrow(
-    /Export it as PDF, DOCX, XLSX, PPTX or WAV\/MP3\/M4A/,
+    /Export this file as PDF, DOCX, XLSX, PPTX/,
   );
   expect(h.resourceReads()).toBe(0);
 });
@@ -318,29 +407,51 @@ test("changing the attachment during provider execution rejects a stale parsed r
 test("attachment_read checks current and pending conversation ownership before provider access", async () => {
   const h = await harness();
   const file = await h.upload("data.bin", workbook([["Authorized data", 5]]));
-  const registry = new ToolRegistry();
   const conversation = {
     projectId: h.context.projectId,
     messages: [] as { role: string; attachments: Attachment[] }[],
     pendingInputs: [{ role: "user", attachments: [file] }],
   };
-  new ExtensionTools(
-    undefined as never,
-    h.attachments,
-    { ...h.plugins, registerHostPromptSections() {} } as never,
-    undefined as never,
+  const extensionsModule = await extensionsSource.load();
+  const f = await toolProviderFixture(
+    extensionsModule.activate,
     {
-      get: async (id: string) =>
-        id === h.context.sessionId ? conversation : undefined,
-    } as never,
-  ).register(registry);
-  const tool = registry.get("attachment_read")!.contribution;
+      services: {
+        conversations: {
+          apiVersion: 1,
+          call: async (_method: string, input: any) =>
+            input.args[0] === h.context.sessionId ? conversation : undefined,
+        } as never,
+        attachments: {
+          apiVersion: 1,
+          call: async (
+            method: string,
+            input: any,
+            scope: import("@anypal/contracts").ServiceCallScope,
+          ) => {
+            const client = h.attachments.withScope(scope!);
+            return method === "read"
+              ? client.read(input.id, input.offset)
+              : client.get(input.id);
+          },
+        } as never,
+      },
+    },
+    extensionsSource.manifest,
+  );
+  cleanup.push(() => f.close());
+  const tool = {
+    prepare: (input: unknown, context: ToolContext) =>
+      f.prepare("attachment_read", input, context),
+    execute: (input: unknown, context: ToolContext) =>
+      f.invoke("attachment_read", input, context),
+  };
   await expect(
     tool.prepare!(
       { attachmentId: file.id },
       { ...h.context, sessionId: "other" },
     ),
-  ).rejects.toThrow("Attachment is not part of this conversation");
+  ).rejects.toThrow(/conversation/);
   expect(
     await tool.prepare!({ attachmentId: file.id }, h.context),
   ).toMatchObject({
@@ -351,13 +462,13 @@ test("attachment_read checks current and pending conversation ownership before p
       { attachmentId: file.id },
       { ...h.context, sessionId: "other" },
     ),
-  ).rejects.toThrow("Attachment is not part of this conversation");
+  ).rejects.toThrow(/conversation/);
   await expect(
     tool.execute(
       { attachmentId: file.id },
       { ...h.context, projectId: "other" },
     ),
-  ).rejects.toThrow("Attachment is not part of this conversation");
+  ).rejects.toThrow(/conversation/);
   expect(h.resourceReads()).toBe(0);
   expect(
     await tool.execute({ attachmentId: file.id }, h.context),
@@ -368,6 +479,6 @@ test("attachment_read checks current and pending conversation ownership before p
   conversation.pendingInputs = [];
   await expect(
     tool.execute({ attachmentId: file.id }, h.context),
-  ).rejects.toThrow("Attachment is not part of this conversation");
+  ).rejects.toThrow(/conversation/);
   expect(h.resourceReads()).toBe(2);
 });

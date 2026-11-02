@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 
-export const scopeDigest = (projectId: string, sessionId: string) =>
+export const scopeDigest = (projectId: string | undefined, sessionId: string) =>
   createHash("sha256")
     .update(JSON.stringify([projectId, sessionId]))
     .digest("hex");

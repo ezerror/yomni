@@ -1,3 +1,4 @@
+import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 import { EventEmitter } from "node:events";
 import { expect, it, vi } from "vitest";
 vi.mock("electron", () => ({
@@ -10,11 +11,9 @@ import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
 
 it("opens conversations through a live host workbench lease and preserves project scope", async () => {
   let allowed = false;
-  const conversation = {
-    id: "12345678-1234-4234-8234-123456789abc",
-    projectId: "p",
-    deletedAt: undefined as string | undefined,
-  };
+  const workspaces = await nativeWorkspaceFixture();
+  const conversation = await workspaces.create("p");
+  const other = await workspaces.create("other");
   registerPluginUiIpc(
     {
       uiList: () => [
@@ -31,13 +30,17 @@ it("opens conversations through a live host workbench lease and preserves projec
       uiRequest: async () => ({ title: "Tasks", children: [] }),
       onUiChanged() {},
     } as never,
-    { get: () => ({ id: "p" }) } as never,
-    { get: async () => conversation } as never,
     {} as never,
-    {} as never,
+    undefined,
+    undefined,
+    workspaces.contexts,
   );
   const handler = (name: string) =>
-    vi.mocked(ipcMain.handle).mock.calls.findLast(([id]) => id === name)![1];
+    vi
+      .mocked(ipcMain.handle)
+      .mock.calls.slice()
+      .reverse()
+      .find(([id]) => id === name)![1];
   const sender = Object.assign(new EventEmitter(), {
     id: 3,
     mainFrame: {},
@@ -64,12 +67,11 @@ it("opens conversations through a live host workbench lease and preserves projec
     projectId: "p",
     sessionId: conversation.id,
   });
-  conversation.projectId = "other";
   await expect(
-    call("conversation-open", { sessionId: conversation.id }),
+    call("conversation-open", { sessionId: other.id }),
   ).rejects.toThrow("outside");
   allowed = true;
-  await call("conversation-open", { sessionId: conversation.id });
+  await call("conversation-open", { sessionId: other.id });
   await call("close");
   await expect(
     call("conversation-open", { sessionId: conversation.id }),
@@ -94,16 +96,16 @@ it("settles late unmount cleanup after close while keeping closed commands and f
       uiRequest: async () => ({ title: "Panel", children: [] }),
       onUiChanged() {},
     } as never,
-    { get: () => ({ id: "p" }) } as never,
     {} as never,
-    {} as never,
-    {} as never,
-    undefined,
     undefined,
     { release } as never,
   );
   const handler = (name: string) =>
-    vi.mocked(ipcMain.handle).mock.calls.findLast(([id]) => id === name)![1];
+    vi
+      .mocked(ipcMain.handle)
+      .mock.calls.slice()
+      .reverse()
+      .find(([id]) => id === name)![1];
   const sender = Object.assign(new EventEmitter(), {
     id: 1,
     mainFrame: {},
@@ -193,15 +195,13 @@ it.each(["navigation", "destroyed", "suspend"])(
         wait(source.context.signal),
       onUiChanged() {},
     };
-    registerPluginUiIpc(
-      plugins as never,
-      { get: () => ({ id: "p" }) } as never,
-      {} as never,
-      {} as never,
-      {} as never,
-    );
+    registerPluginUiIpc(plugins as never, {} as never);
     const handler = (name: string) =>
-      vi.mocked(ipcMain.handle).mock.calls.findLast(([id]) => id === name)![1];
+      vi
+        .mocked(ipcMain.handle)
+        .mock.calls.slice()
+        .reverse()
+        .find(([id]) => id === name)![1];
     let sender = Object.assign(new EventEmitter(), {
       id: 1,
       mainFrame: {},

@@ -1,3 +1,7 @@
+import {
+  toolProviderFixture,
+  readPluginManifest,
+} from "../../../tools/test-fixtures/tool-provider-client.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -35,12 +39,16 @@ test("built plugin integrates with a simulated PAL host and keeps model credenti
   let plugin;
   t.after(async () => {
     signal.abort();
-    await plugin?.deactivate();
-    server.closeAllConnections();
-    server.close();
-    await rm(dir, { recursive: true, force: true });
+    try {
+      await plugin?.deactivate?.();
+    } finally {
+      server.closeAllConnections();
+      server.close();
+      await rm(dir, { recursive: true, force: true });
+    }
   });
-  plugin = await import("../dist/index.js");
+  const loaded = await import("../dist/index.cjs");
+  plugin = loaded.default ?? loaded;
   await writeFile(
     join(dir, "memory.json"),
     JSON.stringify({
@@ -55,19 +63,24 @@ test("built plugin integrates with a simulated PAL host and keeps model credenti
     }),
   );
   let changes = 0;
-  const contributions = await plugin.activate({
-    pluginId: "pal.memory",
-    storagePath: dir,
-    signal: signal.signal,
-    grantedPermissions: ["pal.runs.observe"],
-    invalidateUi: () => {
-      changes++;
+  const provider = await toolProviderFixture(
+    plugin.activate,
+    {
+      pluginId: "pal.memory",
+      storagePath: dir,
+      signal: signal.signal,
+      grantedPermissions: ["pal.runs.observe"],
+      invalidateUi: () => {
+        changes++;
+      },
+      localData: {
+        getSecret: async () => "private-test-key",
+        hasSecret: async () => true,
+      },
     },
-    localData: {
-      getSecret: async () => "private-test-key",
-      hasSecret: async () => true,
-    },
-  });
+    await readPluginManifest(new URL("..", import.meta.url)),
+  );
+  const contributions = provider.contributions;
   for (let i = 0; i < 30 && changes < 2; i++) await delay(20);
   const request = {
     projectId: "one",
@@ -78,9 +91,24 @@ test("built plugin integrates with a simulated PAL host and keeps model credenti
     signal: signal.signal,
     locale: "zh-CN",
   };
-  const context = await contributions.contextProviders[0].provide(request);
+  const context = await provider.serviceCall(
+    "pal.agent-support.context-provider",
+    "collect",
+    { ...request, signal: undefined },
+    request,
+  );
   assert.match(context[0].text, /跨会话记忆/);
-  const tool = await contributions.tools[0].execute({ query: "历史" }, request);
+  const toolContext = {
+    projectId: request.projectId,
+    sessionId: request.sessionId,
+    runId: request.runId,
+    signal: request.signal,
+  };
+  const tool = await provider.invoke(
+    "memory_search",
+    { query: "历史" },
+    toolContext,
+  );
   assert.equal(tool.status, "ok");
   const service = await contributions.services[
     "pal.memory.query"
@@ -92,12 +120,18 @@ test("built plugin integrates with a simulated PAL host and keeps model credenti
   const beforeMissingProject = requests;
   const missingProject = { ...request, projectId: undefined };
   assert.deepEqual(
-    await contributions.contextProviders[0].provide(missingProject),
+    await provider.serviceCall(
+      "pal.agent-support.context-provider",
+      "collect",
+      { ...missingProject, signal: undefined },
+      missingProject,
+    ),
     [],
   );
-  const unavailableSearch = contributions.tools[0].execute(
+  const unavailableSearch = provider.invoke(
+    "memory_search",
     { query: "历史" },
-    missingProject,
+    { ...toolContext, projectId: undefined },
   );
   assert.equal(typeof unavailableSearch.then, "function");
   assert.equal((await unavailableSearch).status, "unavailable");
@@ -108,9 +142,16 @@ test("built plugin integrates with a simulated PAL host and keeps model credenti
   );
   assert.equal(view.data.status, "已连接");
   assert.equal(JSON.stringify(view).includes("private-test-key"), false);
-  await contributions.sessionDeleted(
+  await provider.serviceCall(
+    "pal.agent-support.cleanup-provider",
+    "deliver",
     { projectId: "one", sessionId: "first-session", forgetDerivedData: true },
-    signal.signal,
+    {
+      projectId: "one",
+      sessionId: "first-session",
+      runId: "run",
+      signal: signal.signal,
+    },
   );
   assert.ok(changes >= 2);
 });

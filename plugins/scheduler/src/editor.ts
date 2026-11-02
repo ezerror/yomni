@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { ScheduledRunTarget } from "@anypal/plugin-sdk/agent";
+import type {
+  RunExecutionTarget as ScheduledRunTarget,
+  RunSchedulingOperations as PluginSchedulingApi,
+} from "@anypal/contracts/run-execution";
 import { ScheduleStore } from "./store";
 import {
   nextOccurrence,
@@ -89,7 +92,7 @@ export async function createSchedule(
 export function editSchedule(
   store: ScheduleStore,
   id: string,
-  projectId: string,
+  projectId: string | undefined,
   input: ScheduleInput,
   target?: ScheduledRunTarget,
 ) {

@@ -1,3 +1,4 @@
+import "./native-pointer";
 import { ipcRenderer } from "electron";
 import { installBrowserAnnotations } from "./browser-annotations";
 import { installBrowserChromeStore } from "./browser-chrome-store";

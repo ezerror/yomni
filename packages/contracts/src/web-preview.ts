@@ -98,6 +98,12 @@ export interface WebPreviewAnnotationComment extends WebPreviewAnnotation {
   number: number;
   comment: string;
 }
+/** Native DOM selection and PNG bytes, without attachment or composer ownership. */
+export interface PageAnnotationCapture {
+  readonly pageId: string;
+  readonly annotation: Omit<WebPreviewAnnotationComment, "screenshot">;
+  readonly image: Uint8Array;
+}
 export interface BrowserAnnotationMetadata {
   id: string;
   number: number;
@@ -132,15 +138,6 @@ export interface WebPreviewExtension {
   hasPopup?: boolean;
   hasOptions?: boolean;
 }
-/** Host-captured browser context staged into the source conversation's draft. */
-export interface BrowserAnnotationDraft {
-  requestId: string;
-  projectId: string;
-  sessionId?: string;
-  text?: string;
-  attachment?: import("./session").Attachment;
-  removeId?: string;
-}
 export type WebPreviewCommand =
   | { type: "annotation-start"; mode: "element" | "region" }
   | { type: "annotation-cancel" }
@@ -151,7 +148,6 @@ export type WebPreviewCommand =
       previewOriginal?: boolean | undefined;
     }
   | { type: "annotation-style"; token: string; property: string; value: string }
-  | { type: "annotation-submit"; token: string; comment: string }
   | { type: "annotation-dismiss" }
   | { type: "annotation-edit" | "annotation-remove"; id: string }
   | { type: "extension-list" }

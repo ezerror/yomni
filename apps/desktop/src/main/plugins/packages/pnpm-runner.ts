@@ -4,6 +4,9 @@ import { delimiter, dirname, join } from "node:path";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 
 export const PLUGIN_PNPM_VERSION = "11.28.5";
+export type PluginPnpmNetwork = Readonly<
+  Partial<Record<"HTTP_PROXY" | "HTTPS_PROXY" | "NO_PROXY", string>>
+>;
 const require = createRequire(
   typeof __filename === "string" ? __filename : import.meta.url,
 );
@@ -17,6 +20,7 @@ export async function runPluginPnpm(options: {
   builds?: readonly string[];
   signal: AbortSignal;
   offline?: boolean;
+  network?: PluginPnpmNetwork;
   onOutput?: (text: string) => void;
 }): Promise<void> {
   options.signal.throwIfAborted();
@@ -26,6 +30,8 @@ export async function runPluginPnpm(options: {
   const metadata = JSON.parse(await readFile(metadataPath, "utf8"));
   if (metadata.version !== PLUGIN_PNPM_VERSION)
     throw new Error("Unexpected plugin pnpm version");
+  const metadataCache = join(options.store, "metadata");
+  await mkdir(metadataCache, { recursive: true });
   const args = [
     join(dirname(metadataPath), "bin/pnpm.mjs"),
     "install",
@@ -46,6 +52,7 @@ export async function runPluginPnpm(options: {
     "--config.engine-strict=true",
     "--reporter=append-only",
     `--config.store-dir=${options.store}`,
+    `--config.cache-dir=${metadataCache}`,
     ...(options.mode === "resolve"
       ? ["--lockfile-only", "--no-frozen-lockfile"]
       : ["--frozen-lockfile"]),
@@ -64,6 +71,9 @@ export async function runPluginPnpm(options: {
     "COMSPEC",
   ])
     if (process.env[key]) env[key] = process.env[key]!;
+  // Network routing is an explicit caller option; ambient proxy configuration stays excluded.
+  for (const key of ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"] as const)
+    if (options.network?.[key] !== undefined) env[key] = options.network[key];
   // Lifecycle scripts use "node" even when the installer runs inside Electron.
   // Keep that runtime installer-owned instead of borrowing an external Node ABI.
   const runtimeBin = join(options.configDirectory, "bin");
@@ -108,7 +118,6 @@ export async function runPluginPnpm(options: {
       detached: process.platform !== "win32",
     });
     let failure: Error | undefined;
-    let bytes = 0;
     let tail = "";
     const stop = (reason: Error) => {
       if (failure) return;
@@ -144,15 +153,8 @@ export async function runPluginPnpm(options: {
           cause: options.signal.reason,
         }),
       );
-    const timeout = setTimeout(
-      () => stop(new Error("Plugin dependency preparation timed out")),
-      180_000,
-    );
     for (const stream of [child.stdout, child.stderr])
       stream.on("data", (data: Buffer) => {
-        bytes += data.length;
-        if (bytes > 4 * 1024 * 1024)
-          return stop(new Error("Plugin installer output limit exceeded"));
         const text = data.toString("utf8");
         tail = (tail + text).slice(-4000);
         try {
@@ -162,7 +164,6 @@ export async function runPluginPnpm(options: {
         }
       });
     const cleanup = () => {
-      clearTimeout(timeout);
       options.signal.removeEventListener("abort", abort);
     };
     child.once("error", (error) => {

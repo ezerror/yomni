@@ -18,7 +18,7 @@ const normalize = (value: unknown): unknown =>
 const stable = (value: unknown): string =>
   JSON.stringify(normalize(value)) ?? "undefined";
 export function assertId(owner: string, id: string): void {
-  if (typeof id !== "string" || !id.startsWith(owner + ".") || id.length > 120)
+  if (typeof id !== "string" || !id.startsWith(owner + "."))
     throw new Error("Invalid extension namespace: " + id);
 }
 export function assertVersion(version: number): void {
@@ -53,7 +53,6 @@ export class KindRegistry {
   ): () => void {
     if (!builtin && (owner === "pal.host" || owner.startsWith("pal.host.")))
       throw new Error("Host namespace is reserved");
-    if (definitions.length > 32) throw new Error("Too many kinds");
     const added: string[] = [];
     this.invalidate();
     try {
@@ -191,8 +190,8 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         contextSchema: schema({}),
         contentSchema: schema(
           {
-            title: { type: "string", minLength: 1, maxLength: 120 },
-            command: { type: "string", minLength: 1, maxLength: 120 },
+            title: { type: "string", minLength: 1 },
+            command: { type: "string", minLength: 1 },
             input: { type: "object", additionalProperties: binding },
           },
           ["title", "command", "input"],
@@ -205,7 +204,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
           {
             file: schema(
               {
-                relativePath: { type: "string", minLength: 1, maxLength: 4096 },
+                relativePath: { type: "string", minLength: 1 },
               },
               ["relativePath"],
             ),

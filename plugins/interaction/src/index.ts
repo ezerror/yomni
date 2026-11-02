@@ -1,9 +1,11 @@
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
 import manifest from "../pal-manifest.json";
 import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import { declaredTool } from "@anypal/plugin-sdk/agent";
 import { normalizeQuestion, Questions } from "./questions";
 const definition = declaredTool(manifest, "ask_user_question");
-export const activate: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule["activate"] = async (host) => {
   const questions = new Questions(host);
   const tools: import("@anypal/plugin-sdk/agent").ToolContribution[] = [
     {
@@ -27,8 +29,6 @@ export const activate: PluginModule["activate"] = async (host) => {
         visibility: declaration.visibility as "private",
         inputSchema: declaration.inputSchema,
         async run(input, execution) {
-          if (declaration.id === "pal.interaction.question.ask")
-            return tools[0]!.execute(input, execution.context);
           const { request, context } = execution;
           if (
             !request.toolCallId ||
@@ -123,15 +123,12 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
       },
     },
-    tools: tools.map((tool) => ({
-      ...tool,
-      execute: (input, context) => {
-        if (!host.command)
-          throw new Error("Host command dispatcher unavailable");
-        return host
-          .command(context)
-          .execute("pal.interaction.question.ask", input);
-      },
-    })),
+    tools,
   };
 };
+
+export const activate: typeof activateContributions = async (host) =>
+  toolProviderContributions(
+    host,
+    agentSupportContributions(host, (await activateContributions(host)) ?? {}),
+  );

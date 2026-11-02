@@ -1,6 +1,15 @@
+import { inferComposerSourceMetadata } from "./composer-source-metadata.mjs";
 import { readFile } from "node:fs/promises";
 import { join, resolve, relative, isAbsolute } from "node:path";
 import { createRequire } from "node:module";
+import {
+  inferToolProviderMetadata,
+  hasToolProvider,
+} from "./tool-provider-metadata.mjs";
+import {
+  hasAgentSupportProvider,
+  inferAgentSupportMetadata,
+} from "./agent-support-metadata.mjs";
 
 const { parsePluginNpmPackage, parsePluginPackage } = createRequire(
   import.meta.url,
@@ -21,10 +30,19 @@ export async function readPluginDescription(directory) {
   const inside = relative(root, declarationPath);
   if (!inside || inside.startsWith("..") || isAbsolute(inside))
     throw new Error("Invalid declaration path");
-  const rawDeclaration = await read(declarationPath);
+  const originalDeclaration = await read(declarationPath);
+  let rawDeclaration = hasToolProvider(originalDeclaration)
+    ? inferToolProviderMetadata(pkg.pal.id, originalDeclaration)
+    : originalDeclaration;
+  if (hasAgentSupportProvider(rawDeclaration))
+    rawDeclaration = inferAgentSupportMetadata(pkg.pal.id, rawDeclaration);
+  rawDeclaration = inferComposerSourceMetadata(pkg.pal.id, rawDeclaration);
   return {
     ...parsePluginPackage(rawPackage, rawDeclaration),
     rawPackage,
     rawDeclaration,
+    declarationPath,
+    metadataChanged:
+      JSON.stringify(originalDeclaration) !== JSON.stringify(rawDeclaration),
   };
 }

@@ -4,10 +4,17 @@ import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,
 } from "@anypal/contracts";
-export interface BrowserApi extends Pick<
-  PluginFrontendApi,
-  "command" | "webPreview" | "toast" | "dialog" | "snapshot" | "onChanged"
-> {
+export interface BrowserApi
+  extends Pick<
+    PluginFrontendApi,
+    | "services"
+    | "command"
+    | "webPreview"
+    | "toast"
+    | "dialog"
+    | "snapshot"
+    | "onChanged"
+  > {
   workspace?: PanelWorkspaceApi;
   openSettings(page?: string): Promise<void>;
   menu: {

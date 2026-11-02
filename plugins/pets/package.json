@@ -28,7 +28,9 @@
     "@types/react-dom": "^19.0.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
-    "typescript": "^5.9.2"
+    "typescript": "^5.9.2",
+    "@anypal/plugin-host": "0.1.0",
+    "esbuild": "0.25.12"
   },
   "dependencies": {
     "yauzl": "^3.4.0"

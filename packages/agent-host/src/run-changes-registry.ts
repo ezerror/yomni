@@ -20,7 +20,7 @@ export class RunChangesRegistry {
     ) => NonNullable<RunChangesContext["command"]>,
     private readonly resourceSignal?: (
       owner: string,
-      projectId: string,
+      projectId?: string,
     ) => AbortSignal,
   ) {}
   register(

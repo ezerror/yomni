@@ -1,0 +1,165 @@
+import { scopedPlugins } from "../../services";
+import { observePluginChanges } from "../../services";
+import { ProviderApprovalSettings } from "./ProviderApprovalSettings";
+import { useEffect, useState, useRef } from "react";
+import { Select } from "@anypal/ui/primitives";
+import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
+import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+
+type Snapshot = Awaited<
+  ReturnType<
+    import("@anypal/plugin-sdk/plugin-catalog").PluginCatalogClient["defaultProviders"]
+  >
+>;
+export function DefaultProviderSettings({
+  zh,
+}: {
+  zh: boolean;
+}): React.JSX.Element {
+  const { projectId, sessionId } = usePluginUi();
+  const [items, setItems] = useState<Snapshot>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const generation = useRef(0);
+  useEffect(() => {
+    ++generation.current;
+    setBusy(false);
+    let alive = true;
+    let sequence = 0;
+    const refresh = async () => {
+      const current = ++sequence;
+      try {
+        const value = await scopedPlugins(
+          projectId,
+          sessionId || undefined,
+        ).defaultProviders();
+        if (alive && current === sequence) {
+          setItems(value);
+          setError("");
+        }
+      } catch {
+        if (alive && current === sequence)
+          setError(
+            zh ? "无法加载默认提供者" : "Could not load default providers",
+          );
+      }
+    };
+    void refresh();
+    const stop = observePluginChanges(() => void refresh());
+    return () => {
+      alive = false;
+      ++generation.current;
+      stop();
+    };
+  }, [projectId, sessionId, zh]);
+  return (
+    <>
+      <SettingsPanel title={zh ? "默认提供者" : "Default providers"}>
+        <Form>
+          {items.map((item) => {
+            const missing =
+              item.selected &&
+              !item.providers.some((provider) => provider.id === item.selected);
+            return (
+              <FormItem
+                key={`${item.id}@${item.version}`}
+                variant="inline"
+                label={
+                  zh
+                    ? ({
+                        "pal.files.open": "打开文件",
+                        "pal.host.browser.open": "打开网页",
+                      }[item.id] ?? item.title)
+                    : item.title
+                }
+                description={
+                  zh
+                    ? "账户默认，修改后用于后续调用。"
+                    : "Account default for future calls."
+                }
+              >
+                <Select
+                  label={item.title}
+                  width="compact"
+                  value={item.selected ?? "__ask__"}
+                  disabled={busy}
+                  options={[
+                    {
+                      value: "__ask__",
+                      label: zh
+                        ? "未设置（多个时询问）"
+                        : "Not set (ask when multiple)",
+                    },
+                    ...(missing
+                      ? [
+                          {
+                            value: item.selected!,
+                            label: zh
+                              ? "默认提供者不可用"
+                              : "Default provider unavailable",
+                            disabled: true,
+                          },
+                        ]
+                      : []),
+                    ...item.providers.map((provider) => ({
+                      value: provider.id,
+                      label: provider.title,
+                    })),
+                  ]}
+                  onValueChange={(value) => {
+                    const selectedGeneration = generation.current;
+                    setBusy(true);
+                    void scopedPlugins(projectId, sessionId || undefined)
+                      .setDefaultProvider({
+                        capability: item.id,
+                        version: item.version,
+                      })
+                      .then(() =>
+                        scopedPlugins(
+                          projectId,
+                          sessionId || undefined,
+                        ).defaultProviders(),
+                      )
+                      .then((value) => {
+                        if (generation.current === selectedGeneration)
+                          setItems(value);
+                      })
+                      .catch(() => {
+                        if (generation.current === selectedGeneration)
+                          setError(
+                            zh
+                              ? "无法更新默认提供者"
+                              : "Could not update default provider",
+                          );
+                      })
+                      .finally(() => {
+                        if (generation.current === selectedGeneration)
+                          setBusy(false);
+                      });
+                  }}
+                />
+              </FormItem>
+            );
+          })}
+        </Form>
+        {!items.length && (
+          <p className="settings-description">
+            {zh ? "没有已注册的能力" : "No capabilities registered"}
+          </p>
+        )}
+        {items
+          .filter((item) => !item.providers.length)
+          .map((item) => (
+            <p
+              key={`${item.id}@${item.version}`}
+              className="settings-description"
+            >
+              {item.title}: {zh ? "没有可用提供者" : "No provider available"}
+            </p>
+          ))}
+        {error && <p role="alert">{error}</p>}
+      </SettingsPanel>
+      <ProviderApprovalSettings zh={zh} />
+    </>
+  );
+}

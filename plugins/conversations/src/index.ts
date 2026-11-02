@@ -82,9 +82,17 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${OWNER}.query`]: {
         ...CONVERSATION_RECORDS_QUERY,
         methods: {
-          list: method(`${OWNER}.read`, async (input) =>
-            records.list(query.parse(input)),
-          ),
+          list: method(`${OWNER}.read`, async (input) => {
+            const value = query.parse(input);
+            return records.list({
+              ...(value.projectId !== undefined
+                ? { projectId: value.projectId }
+                : {}),
+              ...(value.includeDeleted !== undefined
+                ? { includeDeleted: value.includeDeleted }
+                : {}),
+            });
+          }),
           get: method(`${OWNER}.read`, async (input) => {
             const value = target.parse(input);
             return records.get(value.id, value.includeDeleted);

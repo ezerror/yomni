@@ -88,12 +88,8 @@ export async function saveFileAs(
     expectedHash = expected.sha256;
   } else if (input.expectedVersion !== `${before.mtimeMs}:${before.size}`)
     throw conflict();
-  if (
-    input.content !== undefined &&
-    (typeof input.content !== "string" ||
-      Buffer.byteLength(input.content) > 10 * 1024 * 1024)
-  )
-    throw new Error("Invalid content or exceeds 10 MiB");
+  if (input.content !== undefined && typeof input.content !== "string")
+    throw new Error("Invalid content");
   const temporary = join(directory, `.${basename(target)}.${randomUUID()}.tmp`);
   let reader: Awaited<ReturnType<typeof workspace.open>> | undefined;
   let writer: Awaited<ReturnType<typeof local.open>> | undefined;

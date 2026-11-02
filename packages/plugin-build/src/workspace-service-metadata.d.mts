@@ -1,0 +1,1 @@
+export declare function publishWorkspaceServiceMetadata<T extends { readonly permissions?: readonly string[] }>(owner: string, declaration: T): T & { readonly consumes: Readonly<Record<string, unknown>> };

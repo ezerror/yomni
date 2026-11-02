@@ -1,9 +1,13 @@
+import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
 import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
 import { declaredTools } from "@anypal/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { searchProject, type SearchInput } from "./ripgrep";
 import { researchProject, type ResearchInput } from "./research";
-export const activate: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule["activate"] = async (host) => {
+  workspaceServices(host);
   await import("@vscode/ripgrep");
   const plugin = definePlugin((pal) => {
     for (const definition of manifest.declarations.provides.commands)
@@ -43,3 +47,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     })),
   };
 };
+
+export const activate: typeof activateContributions = async (host) =>
+  toolProviderContributions(
+    host,
+    agentSupportContributions(host, (await activateContributions(host)) ?? {}),
+  );

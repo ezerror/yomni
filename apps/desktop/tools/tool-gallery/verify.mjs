@@ -1,6 +1,6 @@
 import { chromium, expect } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-const browser = await chromium.launch({ channel: "msedge" });
+const browser = await chromium.launch({ channel: "msedge", headless: true });
 const output = "artifacts/tool-gallery";
 await mkdir(output, { recursive: true });
 try {
@@ -10,7 +10,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("http://127.0.0.1:4318");
-  await expect(page.locator(".gallery-fixture")).toHaveCount(36);
+  await expect(page.locator(".gallery-fixture")).toHaveCount(44);
   await expect(
     page.locator("[data-tool=browser_screenshot] .tool-image"),
   ).toBeVisible();
@@ -18,7 +18,7 @@ try {
   await page.screenshot({ path: `${output}/overview.png` });
   await page.getByRole("button", { name: "折叠摘要", exact: true }).click();
   await expect(
-    page.locator("[data-tool=web_fetch] .tool-metric"),
+    page.locator("[data-tool=web_fetch] .mu-tool-execution-metric"),
   ).toContainText("字符");
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${output}/summaries.png` });
@@ -26,17 +26,23 @@ try {
   const search = page.getByPlaceholder("搜索工具名称…");
   await search.fill("browser_wait");
   await page.getByRole("button", { name: "重放过程", exact: true }).click();
-  await expect(page.locator(".tool-node")).toHaveClass(/running/);
-  await expect(page.locator(".tool-elapsed")).not.toHaveText("0.0 s");
+  await expect(
+    page.locator('.mu-tool-execution[data-state="running"]'),
+  ).toBeVisible();
+  await expect(page.locator(".mu-tool-execution-metric")).not.toHaveText(
+    "0.0 s",
+  );
   await page.waitForTimeout(350);
   await page.screenshot({ path: `${output}/waiting.png` });
-  await expect(page.locator(".tool-node")).toHaveClass(/done/, {
+  await expect(
+    page.locator('.mu-tool-execution[data-state="done"]'),
+  ).toBeVisible({
     timeout: 8000,
   });
   await page.getByLabel("工具状态").selectOption("failed");
-  await expect(page.locator(".tool-failure")).toBeVisible();
+  await expect(page.locator(".mu-tool-execution-error")).toBeVisible();
   await page.getByLabel("工具状态").selectOption("interrupted");
-  await expect(page.locator(".tool-live-stage.interrupted")).toBeVisible();
+  await expect(page.locator("[data-state=interrupted]")).toBeVisible();
   await search.fill("terminal_execute");
   await page.getByLabel("工具状态").selectOption("running");
   await page.waitForTimeout(350);
@@ -52,19 +58,23 @@ try {
   await page
     .getByRole("button", { name: "重放完整执行过程", exact: true })
     .click();
-  await expect(page.locator(".thinking-content")).toBeVisible();
-  await expect(page.locator(".tool-node.running")).toBeVisible({
+  await expect(page.locator(".mu-agent-reasoning")).toBeVisible();
+  await expect(
+    page.locator(".mu-tool-execution[data-state=running]"),
+  ).toBeVisible({
     timeout: 5000,
   });
-  await expect(page.locator(".process-timeline.done")).toBeVisible({
+  await expect(
+    page.locator(".mu-agent-activity[data-status=complete]"),
+  ).toBeVisible({
     timeout: 8000,
   });
-  await expect(page.locator(".process-toggle")).toHaveAttribute(
+  await expect(page.locator(".mu-agent-activity-toggle")).toHaveAttribute(
     "aria-expanded",
     "false",
   );
-  await expect(page.locator(".process-timeline .run-statistics")).toContainText(
-    "5.2s",
+  await expect(page.locator(".mu-agent-activity-toggle")).toContainText(
+    /5(?:\.2)?(?:s|秒)/,
   );
   await page.screenshot({ path: `${output}/process-completed.png` });
   await page.setViewportSize({ width: 900, height: 800 });
@@ -75,7 +85,7 @@ try {
   ).toBe(true);
   expect(errors).toEqual([]);
   console.log(
-    "PASS: 31 tools / 36 scenarios, summaries, screenshots, wait→done, error, interruption, Markdown and narrow layout",
+    "PASS: 39 tools / 44 scenarios, summaries, screenshots, wait→done, error, interruption, Markdown and narrow layout",
   );
 } finally {
   await browser.close();

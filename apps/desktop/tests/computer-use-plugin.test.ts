@@ -1,3 +1,4 @@
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
 import { ResourceLifetime } from "@anypal/plugin-host";
 import { expect, it } from "vitest";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
@@ -5,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { activateCommandPlugin } from "./command-plugin-fixture";
-import { HOST_TOOL_PERMISSIONS } from "../src/main/tools/host-tool-permissions";
 import { validateDeclarations } from "../../../packages/plugin-host/src/declarations";
 import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-packages";
 import { inventoryRuntime } from "../../../tools/bundled-plugins.mjs";
@@ -16,52 +16,53 @@ it("loads the built computer plugin and dispatches tools through the actual host
   const source = await localPluginSource(resolve("../../plugins/computer-use"));
   const module = await source.load();
   try {
-    const contributions = await activateCommandPlugin(module, {
-      lifetime: new ResourceLifetime(),
-      pluginId: source.manifest.id,
-      storagePath,
-      signal: lifetime.signal,
-      grantedPermissions: new Set(source.manifest.permissions),
-      config: {
-        read: async () => ({
-          revision: 1,
-          values: { driverPath: "" },
-          overrides: {},
-          inherited: {},
-          sources: {},
-        }),
+    const provider = await toolProviderFixture(
+      (context) => activateCommandPlugin(module, context),
+      {
+        lifetime: new ResourceLifetime(),
+        pluginId: source.manifest.id,
+        storagePath,
+        signal: lifetime.signal,
+        grantedPermissions: new Set(source.manifest.permissions),
+        config: {
+          read: async () => ({
+            revision: 1,
+            values: { driverPath: "" },
+            overrides: {},
+            inherited: {},
+            sources: {},
+          }),
+        },
       },
-    });
+      source.manifest,
+    );
+    const contributions = provider.contributions;
     expect(() =>
       validateDeclarations(source.manifest, contributions),
     ).not.toThrow();
     expect(source.manifest.workspaceTargets).toEqual(["local"]);
-    for (const tool of contributions!.tools!)
-      for (const permission of tool.definition.requiredPermissions)
-        expect(HOST_TOOL_PERMISSIONS.has(permission)).toBe(true);
     const context = {
       sessionId: "test",
       runId: "test",
       signal: lifetime.signal,
     };
-    const tools = new Map(
-      contributions!.tools!.map((tool) => [tool.definition.id, tool]),
-    );
-    expect([...tools.keys()]).toEqual([
+    expect(
+      (await provider.catalog(context)).definitions.map((tool) => tool.id),
+    ).toEqual([
       "computer_status",
       "computer_tools",
       "computer_observe",
       "computer_action",
       "computer_release",
     ]);
-    expect(
-      await tools.get("computer_status")!.execute({}, context),
-    ).toMatchObject({
-      paused: false,
-      requiredVersion: "0.38.0",
-      connections: 0,
-    });
-    expect(await tools.get("computer_release")!.execute({}, context)).toEqual({
+    expect(await provider.invoke("computer_status", {}, context)).toMatchObject(
+      {
+        paused: false,
+        requiredVersion: "0.38.0",
+        connections: 0,
+      },
+    );
+    expect(await provider.invoke("computer_release", {}, context)).toEqual({
       released: true,
     });
     expect(contributions!.settings!.commands).toContain(
@@ -96,28 +97,39 @@ it("loads the immutable offline computer-use package with its own dependency gra
     const module = await source.load();
     const lifetime = new AbortController();
     try {
-      const contributions = await activateCommandPlugin(module, {
-        lifetime: new ResourceLifetime(),
-        pluginId: source.manifest.id,
-        storagePath: join(root, "storage"),
-        signal: lifetime.signal,
-        grantedPermissions: new Set(source.manifest.permissions),
-        config: {
-          read: async () => ({
-            revision: 1,
-            values: {},
-            overrides: {},
-            inherited: {},
-            sources: {},
-          }),
+      const provider = await toolProviderFixture(
+        (context) => activateCommandPlugin(module, context),
+        {
+          lifetime: new ResourceLifetime(),
+          pluginId: source.manifest.id,
+          storagePath: join(root, "storage"),
+          signal: lifetime.signal,
+          grantedPermissions: new Set(source.manifest.permissions),
+          config: {
+            read: async () => ({
+              revision: 1,
+              values: {},
+              overrides: {},
+              inherited: {},
+              sources: {},
+            }),
+          },
         },
-      });
+        source.manifest,
+      );
+      const contributions = provider.contributions;
       expect(() =>
         validateDeclarations(source.manifest, contributions),
       ).not.toThrow();
-      expect(contributions!.tools!.map((tool) => tool.definition.id)).toContain(
-        "computer_action",
-      );
+      expect(
+        (
+          await provider.catalog({
+            sessionId: "s",
+            runId: "r",
+            signal: lifetime.signal,
+          })
+        ).definitions.map((tool) => tool.id),
+      ).toContain("computer_action");
     } finally {
       lifetime.abort();
       await module.deactivate?.();

@@ -1,9 +1,7 @@
-import { ExecutionResources } from "../src/main/services/execution-resources";
 import { afterEach, expect, it } from "vitest";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ToolRegistry } from "@anypal/agent-host";
 import type {
   PromptDocumentBlock,
   ModelRequest,
@@ -11,7 +9,12 @@ import type {
   RunId,
 } from "@anypal/contracts";
 import { PluginService } from "../src/main/plugins/plugin-service";
-import { pluginPath } from "../tools/workspace-paths.mjs";
+import { parsePluginManifest } from "@anypal/plugin-host";
+import { AGENT_RUNTIME_CONTRACT } from "@anypal/contracts";
+import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@anypal/contracts/agent-support";
+import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -32,59 +35,96 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
   const defaults = join(root, "default.yml");
   await writeFile(
     defaults,
-    "version: 1\nprofile: default\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n    plugins:\n      pal.default-agent: { enabled: true }\n      pal.prompt-manager: { enabled: true }\n      example.project-policy: { enabled: true }\n",
+    "version: 1\nprofile: default\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n    plugins:\n      pal.default-agent: { enabled: true }\n      pal.prompt-manager: { enabled: true }\n      pal.agent-support: { enabled: true }\n      example.prompt-run: { enabled: true }\n      example.project-policy: { enabled: true }\n",
+  );
+  const owners = ["agent-support", "default-agent", "prompt-manager"].map(
+    builtOwnerSource,
   );
   const service = new PluginService(
     join(root, "prefs.json"),
     join(root, "storage"),
-    new ToolRegistry(),
     [
+      ...owners,
       {
-        manifest: {
+        manifest: parsePluginManifest({
           apiVersion: 1,
           id: "example.project-policy",
           name: "Project policy fixture",
           version: "0.0.0",
           main: "fixture.cjs",
-          permissions: [],
+          permissions: ["pal.agent-support.read", "pal.fs.read"],
           declarations: {},
           promptSections: [
-            { id: "project-policy", description: "AGENTS.md", mode: "dynamic" },
+            {
+              id: "example.project-policy.agents",
+              description: "AGENTS.md",
+              mode: "dynamic",
+            },
           ],
-        },
-        load: async () => ({
-          activate: async () => ({
-            promptSections: [
-              {
-                id: "project-policy",
-                provide: async (request) => {
-                  request.signal.throwIfAborted();
-                  return request.workspacePath
-                    ? readFile(join(request.workspacePath, "AGENTS.md"), "utf8")
-                    : undefined;
-                },
-              },
-            ],
-          }),
+          provides: {
+            "example.project-policy.agent-support.prompts":
+              AGENT_SUPPORT_PROVIDER_CONTRACTS.prompts,
+          },
         }),
+        load: async () => ({
+          activate: async (host) =>
+            agentSupportContributions(host, {
+              promptSections: [
+                {
+                  id: "example.project-policy.agents",
+                  // This ordinary provider owns its project policy lookup. Settings
+                  // inspection has project scope but needs no synthetic Run/workspace.
+                  provide: async (request) => {
+                    request.signal.throwIfAborted();
+                    return request.projectId === "one"
+                      ? readFile(join(workspace, "AGENTS.md"), "utf8")
+                      : undefined;
+                  },
+                },
+              ],
+            }),
+        }),
+      },
+      {
+        manifest: parsePluginManifest({
+          apiVersion: 1,
+          id: "example.prompt-run",
+          name: "Prompt integration consumer",
+          version: "1.0.0",
+          main: "fixture.cjs",
+          permissions: [
+            "pal.agent-support.read",
+            "pal.agent-support.intercept",
+          ],
+          declarations: {},
+          consumes: {
+            agent: { ...AGENT_RUNTIME_CONTRACT, autoBind: true },
+            prompts: {
+              contract: "pal.agent-support.prompts",
+              apiVersion: 1,
+              autoBind: true,
+            },
+          },
+        }),
+        load: async () => ({ activate: async () => ({}) }),
       },
     ],
     {
-      pluginDirectories: [pluginPath()],
-      trustedBundled: {
-        "pal.default-agent": pluginPath("default-agent"),
-        "pal.prompt-manager": pluginPath("prompt-manager"),
-      },
+      pluginDirectories: [],
+      trustedBundled: Object.fromEntries(
+        owners.map((source) => [source.manifest.id, source.resourcePath!]),
+      ),
       defaultComposition: defaults,
-      workspaces: new ExecutionResources(() => [
-        { id: "one", path: workspace },
-      ]),
     },
   );
   try {
     await service.initialize();
     // Explicit fixture consent; composition alone must never grant activation.
+    for (const source of owners)
+      await service.setEnabled(source.manifest.id, true);
     await service.setEnabled("example.project-policy", true);
+    await service.setEnabled("example.prompt-run", true);
+    expect(service.list().errors).toEqual([]);
     expect(
       service
         .settingsList("one")
@@ -143,27 +183,54 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     );
     const requests: ModelRequest[] = [];
     async function run(projectId: string) {
-      const agent = service.createAgent({
-        model: {
-          async *stream(request) {
-            requests.push(request);
-            yield { type: "completed" as const };
+      const signal = new AbortController().signal;
+      const support = new AgentSupportClient({
+        prompts: service.serviceHandle(
+          "example.prompt-run",
+          "prompts",
+          projectId,
+        ),
+      });
+      const agent = service.serviceHandle(
+        "example.prompt-run",
+        "agent",
+        projectId,
+      );
+      const dependencies: import("@anypal/contracts").AgentRuntimeDependencies =
+        {
+          model: {
+            async *stream(request) {
+              requests.push(request);
+              yield { type: "completed" as const };
+            },
+          },
+          collectPromptSections: ({ signal, ...request }) =>
+            support
+              .withScope({ projectId, sessionId: request.sessionId, signal })
+              .collectPromptSections(request),
+          transformPromptDocument: (blocks, { signal, ...request }) =>
+            support
+              .withScope({ projectId, sessionId: request.sessionId, signal })
+              .transformPromptDocument(blocks, request),
+        };
+      for await (const _ of agent.stream(
+        "run",
+        {
+          dependencies,
+          request: {
+            sessionId: "s" as SessionId,
+            runId: "r" as RunId,
+            projectId,
+            workspacePath: workspace,
+            tools: [],
+            messages: [
+              { id: "m", role: "user", createdAt: "now", content: "hello" },
+            ],
+            signal,
           },
         },
-        collectPromptSections: (request) =>
-          service.collectPromptSections(request),
-      });
-      for await (const _ of agent.run({
-        sessionId: "s" as SessionId,
-        runId: "r" as RunId,
-        projectId,
-        workspacePath: workspace,
-        tools: [],
-        messages: [
-          { id: "m", role: "user", createdAt: "now", content: "hello" },
-        ],
-        signal: new AbortController().signal,
-      })) {
+        { projectId, sessionId: "s", signal },
+      )) {
         /* consume */
       }
       return requests.at(-1)!.messages[0]!.content;

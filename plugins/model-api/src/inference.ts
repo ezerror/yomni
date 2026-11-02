@@ -1,3 +1,9 @@
+import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import {
+  modelInferenceRequestSchema as requestSchema,
+  modelInferenceFailure as failure,
+  streamModelInference,
+} from "@anypal/model-transport";
 import type {
   PluginContext,
   ServiceCallContext,
@@ -12,10 +18,7 @@ import {
   type ModelInferenceEvent,
 } from "@anypal/contracts/model-inference";
 import { createApiModelAdapter } from "./pi-api-adapter";
-import { RetryGate } from "./retry-gate";
 import { headers } from "./endpoint";
-import { request as requestSchema } from "./schemas";
-import { failure } from "./failure";
 import { resolveModelBudget } from "./runtime-budget";
 
 /** A provider owns transport construction. Public bindings, never host adapter objects, select it. */
@@ -30,9 +33,8 @@ export async function* inference(
     context.signal,
     lifetime.signal,
   ]);
-  let retry: RetryGate | undefined;
-  let iterator: AsyncIterator<unknown> | undefined;
   try {
+    assertServiceCallPermissions(context, ["pal.models.generate"]);
     const input = requestSchema.parse(raw) as ModelInferenceRequest;
     const selected = (await host.services!.selection!.call(
       "resolve",
@@ -85,7 +87,7 @@ export async function* inference(
             maxOutputTokens ?? input.maxOutputTokens,
           );
     const facts = profile.modelCatalog?.[input.model];
-    const adapter = createApiModelAdapter({
+    const adapter = await createApiModelAdapter({
       protocol: profile.protocol,
       baseUrl: profile.baseUrl,
       apiKey: credentials.apiKey,
@@ -106,47 +108,15 @@ export async function* inference(
         : { supportsReasoningToggle: facts.supportsReasoningToggle }),
       ...(input.extraBody ? { extraBody: input.extraBody } : {}),
     });
-    retry = new RetryGate(signal, input.retryLimit ?? 5);
-    iterator = adapter
-      .stream({
-        ...input,
-        ...(cap === undefined ? {} : { maxOutputTokens: cap }),
-        signal,
-        recovery: retry,
-      })
-      [Symbol.asyncIterator]();
-    const next = () =>
-      iterator!.next().then(
-        (result) => ({ kind: "model" as const, result }),
-        (error: unknown) => ({ kind: "failure" as const, error }),
-      );
-    let pending = next();
-    let checkpoint = retry.next();
-    while (true) {
-      const item = await Promise.race([
-        pending,
-        checkpoint.then((value) => ({ kind: "retry" as const, value })),
-      ]);
-      signal.throwIfAborted();
-      if (item.kind === "failure") throw item.error;
-      if (item.kind === "retry") {
-        yield item.value.event;
-        // Only the next consumer pull reaches this grant. return/abort executes finally instead.
-        signal.throwIfAborted();
-        item.value.grant();
-        checkpoint = retry.next();
-      } else {
-        if (item.result.done) break;
-        yield item.result.value as ModelInferenceEvent;
-        pending = next();
-      }
-    }
+    yield* streamModelInference(
+      adapter,
+      { ...input, ...(cap === undefined ? {} : { maxOutputTokens: cap }) },
+      signal,
+    );
   } catch (error) {
     signal.throwIfAborted();
     yield { type: "error", error: failure(error) };
   } finally {
     lifetime.abort();
-    retry?.close();
-    await iterator?.return?.();
   }
 }

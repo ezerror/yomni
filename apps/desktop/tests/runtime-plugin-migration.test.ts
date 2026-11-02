@@ -39,15 +39,22 @@ it("activates migrated pets and voice with real declarations and command dispatc
     async (id) => join(root, id),
   );
   try {
-    for (const name of ["pets", "voice-input"])
+    for (const name of ["content", "pets", "voice-input"])
       runtime.add(await localPluginSource(resolve(`../../plugins/${name}`)));
-    await runtime.reconcile(new Set(["pal.pets", "pal.voice-input"]));
+    await runtime.reconcile(
+      new Set(["pal.content", "pal.pets", "pal.voice-input"]),
+    );
     expect(
-      runtime.list().map((entry) => ({
-        id: entry.manifest.id,
-        state: entry.state,
-        error: entry.error,
-      })),
+      runtime
+        .list()
+        .filter((entry) =>
+          ["pal.pets", "pal.voice-input"].includes(entry.manifest.id),
+        )
+        .map((entry) => ({
+          id: entry.manifest.id,
+          state: entry.state,
+          error: entry.error,
+        })),
     ).toEqual([
       { id: "pal.pets", state: "active", error: undefined },
       { id: "pal.voice-input", state: "active", error: undefined },

@@ -43,6 +43,7 @@ export type {
 } from "@anypal/contracts/plugin";
 export { webUrl } from "./net";
 export { abortable } from "./abort";
+export { assertServiceCallPermissions } from "./service-authority";
 export { createPublicCapabilities } from "./public-capabilities";
 export type {
   PublicCapabilitiesApi,
@@ -51,6 +52,9 @@ export type {
   TaskContext,
   TaskSnapshot,
   TaskHandle,
+  PluginTasksApi,
+  PluginTaskStart,
+  PluginTaskContext,
 } from "@anypal/contracts/plugin";
 export type {
   PluginLifetime,
@@ -62,3 +66,7 @@ export type {
   ResourceDrainOptions,
   PluginFinalizationLease,
 } from "@anypal/contracts/plugin";
+
+export * from "./browser-annotations";
+
+export * from "./composer-attachments";

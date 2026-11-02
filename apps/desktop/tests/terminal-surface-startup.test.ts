@@ -6,13 +6,10 @@ vi.mock("electron", () => ({
   dialog: {},
   session: {},
 }));
-vi.mock(
-  "../src/main/plugin-surfaces/create-frontend-view",
-  () => ({
-    createFrontendView: vi.fn(),
-    replaceDevelopmentFrontendAssets: vi.fn(),
-  }),
-);
+vi.mock("../src/main/plugin-surfaces/create-frontend-view", () => ({
+  createFrontendView: vi.fn(),
+  replaceDevelopmentFrontendAssets: vi.fn(),
+}));
 import { createFrontendView } from "../src/main/plugin-surfaces/create-frontend-view";
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
 
@@ -60,7 +57,14 @@ function fixture() {
     entries: new Map(),
     attachments: new Set(),
     plugins,
-    conversations: { get: async () => ({ projectId: "a" }) },
+    scopeResolver: {
+      context: async () => ({
+        projectId: "a",
+        sessionId: "session-a",
+        workspacePath: "root-a",
+        source: "project",
+      }),
+    },
     requestUi: vi.fn(async () => ({ title: "Terminal", children: [] })),
   });
   const request = {

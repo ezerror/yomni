@@ -4,13 +4,13 @@ import type {
   RunHookContribution,
   SessionCreatedHookEvent,
 } from "@anypal/contracts";
-import { hookAbortable } from "./tool-hook-registry";
+import { hookAbortable } from "@anypal/tool-runtime";
 
 interface RegisteredRunHook {
   readonly owner: string;
   readonly hook: RunHookContribution;
   readonly signal: AbortSignal;
-  readonly available: (projectId: string) => boolean;
+  readonly available: (projectId?: string) => boolean;
 }
 
 export class RunHookDeniedError extends Error {
@@ -28,9 +28,8 @@ export class RunHookRegistry {
     owner: string,
     hooks: readonly RunHookContribution[],
     signal: AbortSignal,
-    available: (projectId: string) => boolean,
+    available: (projectId?: string) => boolean,
   ): () => void {
-    if (hooks.length > 64) throw new Error("Too many run hooks");
     const local = new Set<string>();
     for (const hook of hooks) {
       if (
@@ -47,9 +46,7 @@ export class RunHookRegistry {
         !/^[a-zA-Z0-9._-]{1,100}$/.test(hook.id) ||
         local.has(hook.id) ||
         this.entries.has(`${owner}:${hook.id}`) ||
-        (hook.order !== undefined &&
-          (!Number.isSafeInteger(hook.order) ||
-            Math.abs(hook.order) > 10000)) ||
+        (hook.order !== undefined && !Number.isSafeInteger(hook.order)) ||
         ![hook.beforePrompt, hook.sessionCreated, hook.runFinished].some(
           Boolean,
         ) ||
@@ -80,7 +77,7 @@ export class RunHookRegistry {
     };
   }
 
-  private list(projectId: string): RegisteredRunHook[] {
+  private list(projectId?: string): RegisteredRunHook[] {
     return [...this.entries.values()]
       .filter((entry) => !entry.signal.aborted && entry.available(projectId))
       .sort(
@@ -94,11 +91,7 @@ export class RunHookRegistry {
   async beforePrompt(request: PromptHookRequest): Promise<void> {
     for (const entry of this.list(request.projectId)) {
       if (!entry.hook.beforePrompt) continue;
-      const signal = AbortSignal.any([
-        request.signal,
-        entry.signal,
-        AbortSignal.timeout(60_000),
-      ]);
+      const signal = AbortSignal.any([request.signal, entry.signal]);
       const decision = await hookAbortable(
         entry.hook.beforePrompt({ ...request, signal }),
         signal,
@@ -115,7 +108,7 @@ export class RunHookRegistry {
       if (decision === false || typeof decision === "string")
         throw new RunHookDeniedError(
           typeof decision === "string" && decision.trim()
-            ? decision.slice(0, 1000)
+            ? decision
             : "消息已被钩子阻止，请检查钩子设置后重试。",
         );
     }
@@ -139,11 +132,7 @@ export class RunHookRegistry {
           | ((value: typeof event) => Promise<void>)
           | undefined;
         if (!callback) return;
-        const signal = AbortSignal.any([
-          event.signal,
-          entry.signal,
-          AbortSignal.timeout(30_000),
-        ]);
+        const signal = AbortSignal.any([event.signal, entry.signal]);
         await hookAbortable(callback({ ...event, signal }), signal);
       }),
     );

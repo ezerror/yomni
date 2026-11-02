@@ -1,7 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import type { RunEvent } from "@anypal/contracts";
 import {
-  DesktopActivityState,
   desktopDocument,
   validateDesktopWindow,
 } from "../src/main/desktop-windows/policy";
@@ -84,35 +82,12 @@ test("rejects invalid dimensions and constrains document networking before plugi
   expect(html).toContain("img-src data:");
 });
 
-test("aggregates concurrent runs and multiple pending inputs without leaking event contents", () => {
-  const state = new DesktopActivityState();
-  const send = (type: string, runId: string, extra = {}) =>
-    state.accept({ type, runId, sessionId: "s", ...extra } as RunEvent);
-  expect(send("run.started", "a")).toBe("running");
-  send("run.started", "b");
-  send("run.input.wait", "a", { waiting: true, toolCallId: "first" });
-  send("run.input.wait", "a", { waiting: true, toolCallId: "second" });
-  expect(
-    send("run.input.wait", "a", { waiting: false, toolCallId: "first" }),
-  ).toBe("waiting");
-  expect(send("run.completed", "b")).toBe("waiting");
-  expect(
-    send("run.input.wait", "a", { waiting: false, toolCallId: "second" }),
-  ).toBe("running");
-  expect(send("run.failed", "a", { message: "secret" })).toBe("failed");
-});
-
 test("owner-bound windows isolate messages and close on revocation; image updates support large sprites", async () => {
   const service = new DesktopWindowService();
   services.push(service);
   const controller = new AbortController();
-  const a = await service.open("a", options, controller.signal, false);
-  const b = await service.open(
-    "b",
-    options,
-    new AbortController().signal,
-    true,
-  );
+  const a = await service.open("a", options, controller.signal);
+  const b = await service.open("b", options, new AbortController().signal);
   const entries = [
     ...(service as unknown as { entries: Set<{ window: any }> }).entries,
   ];
@@ -138,18 +113,12 @@ test("owner-bound windows isolate messages and close on revocation; image update
   expect(receiveA).toHaveBeenCalledWith("accepted");
   expect(receiveB).not.toHaveBeenCalled();
   await a.update({ sprite: "x".repeat(2 * 1024 * 1024) });
-  service.onRunEvent({
-    type: "run.started",
-    runId: "r",
-    sessionId: "s",
-  } as RunEvent);
-  expect(second.webContents.send).toHaveBeenCalledWith(
-    "desktop-window:activity",
-    "running",
-  );
-  expect(first.webContents.send).not.toHaveBeenCalledWith(
-    "desktop-window:activity",
-    "running",
+  expect(first.webContents.send).toHaveBeenCalledWith("desktop-window:data", {
+    sprite: "x".repeat(2 * 1024 * 1024),
+  });
+  expect(second.webContents.send).not.toHaveBeenCalledWith(
+    "desktop-window:data",
+    expect.anything(),
   );
   controller.abort();
   expect(first.isDestroyed()).toBe(true);
@@ -178,12 +147,7 @@ test("capability checks permission and revokes retained handles when disabled", 
   const entry = instance(["pal.desktop.windows"]);
   const api = extension.context!(entry).desktopWindows!;
   const window = await api.open(options);
-  expect(open).toHaveBeenCalledWith(
-    "pet",
-    options,
-    entry.controller!.signal,
-    false,
-  );
+  expect(open).toHaveBeenCalledWith("pet", options, entry.controller!.signal);
   enabled = false;
   await expect(window.update({})).rejects.toThrow("unavailable");
   await expect(api.open(options)).rejects.toThrow("unavailable");
@@ -195,9 +159,9 @@ test("replacing an owner's window retires old handles without affecting another 
   const service = new DesktopWindowService();
   services.push(service);
   const signal = new AbortController().signal;
-  const old = await service.open("a", options, signal, false);
-  const other = await service.open("b", options, signal, false);
-  const replacement = await service.open("a", options, signal, false);
+  const old = await service.open("a", options, signal);
+  const other = await service.open("b", options, signal);
+  const replacement = await service.open("a", options, signal);
   await expect(old.update({})).rejects.toThrow("closed");
   await expect(other.update({})).resolves.toBeUndefined();
   await old.close();

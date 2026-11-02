@@ -1,4 +1,9 @@
-import type { ModelProfile, ReasoningEffort } from "./models";
+import type {
+  ModelProfile,
+  ReasoningEffort,
+  CliReasoningOption,
+} from "./model-profiles";
+export type { CliReasoningOption } from "./model-profiles";
 export interface AgentConnectionInput {
   id?: string | undefined;
   name: string;
@@ -20,10 +25,6 @@ export interface AgentModel {
   name: string;
   reasoningEfforts: readonly ReasoningEffort[];
   reasoningOptions?: readonly CliReasoningOption[];
-}
-export interface CliReasoningOption {
-  id: string;
-  label: string;
 }
 export interface ConnectionInspection {
   connected: boolean;

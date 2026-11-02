@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
 test("host message viewport height stays bounded when a side panel narrows the column", async ({ page }) => {
-  const root = "../../desktop/src/renderer/src/";
+  const root = "../../../plugins/workbench/src/frontend/";
   const css = ["styles.css", "features/settings/settings.css", "features/chat/conversation-stage.css"]
     .map(file => readFileSync(new URL(root + file, import.meta.url), "utf8").replace(/@import[^;]+;/g, "")).join("\n");
   await page.setContent(`<style>${css}

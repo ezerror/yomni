@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import type {
   Conversation,
   ConversationExecutionBinding,
   SessionId,
 } from "@anypal/contracts";
-import { ConversationService } from "../src/main/services/conversation-service";
+import { conversationOwner } from "./fixtures/conversation-owner";
 it("commits a latest policy refresh while retaining the previous transcript and execution snapshot", async () => {
   const id = "b92b0581-5539-4209-a1a0-5640ff5befbc" as SessionId;
   const selection = {
@@ -27,7 +28,7 @@ it("commits a latest policy refresh while retaining the previous transcript and 
     content: "Earlier work",
     createdAt: "2026-10-29T00:00:00Z",
   };
-  let stored: Conversation = {
+  const initialConversation: Conversation = {
     id,
     projectId: "project",
     title: "History",
@@ -36,12 +37,8 @@ it("commits a latest policy refresh while retaining the previous transcript and 
     messages: [oldMessage],
     executionBinding: initial,
   };
-  const conversations = new ConversationService({
-    list: async () => [stored],
-    get: async () => stored,
-    save: async (value) => {
-      stored = value;
-    },
+  const { conversations } = await conversationOwner({
+    seed: [initialConversation],
   });
   const next = {
     ...initial,
@@ -56,7 +53,7 @@ it("commits a latest policy refresh while retaining the previous transcript and 
     { id: "next", role: "user", content: "Continue", createdAt: now },
     {
       version: 1,
-      runId: "run" as never,
+      runId: randomUUID() as never,
       status: "starting",
       phase: "model",
       startedAt: now,
@@ -66,6 +63,7 @@ it("commits a latest policy refresh while retaining the previous transcript and 
     undefined,
     next,
   );
+  const stored = (await conversations.get(id))!;
   expect(stored.executionBinding).toMatchObject({
     policyMode: "latest",
     revision: "new",

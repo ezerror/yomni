@@ -28,7 +28,7 @@ test("retrieval searches project/shared libraries and honours a conversation's s
     const choose = async (value) =>
       selector.act({ id: "choose", value }, session);
     const search = () =>
-      h.plugin.tools[0].execute({ query: "共同暗号" }, session);
+      h.provider.invoke("knowledge_search", { query: "共同暗号" }, session);
     assert.equal((await search()).matches.length, 3);
     await choose("project");
     assert.deepEqual(
@@ -53,7 +53,8 @@ test("retrieval searches project/shared libraries and honours a conversation's s
         ),
       /不存在/,
     );
-    const other = await h.plugin.tools[0].execute(
+    const other = await h.provider.invoke(
+      "knowledge_search",
       { query: "共同暗号" },
       h.context("project-b", "session-b"),
     );

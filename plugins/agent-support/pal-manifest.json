@@ -1,0 +1,785 @@
+{
+  "title": "Agent support",
+  "category": "system",
+  "locales": {
+    "zh": {
+      "name": "运行扩展",
+      "description": "按统一服务连接上下文、提示词、运行通知、清理和工作区准备。"
+    }
+  },
+  "permissions": [
+    "pal.storage.read",
+    "pal.storage.write",
+    "pal.agent-support.read",
+    "pal.agent-support.observe",
+    "pal.agent-support.intercept",
+    "pal.agent-support.manage",
+    "pal.conversation-workflow.cleanup"
+  ],
+  "contributions": ["services", "permissions"],
+  "requiresHost": {
+    "pal.context.catalog": 1,
+    "pal.context.selectService": 1,
+    "pal.context.lifetime": 2
+  },
+  "consumes": {
+    "context": {
+      "contract": "pal.agent-support.context-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "promptEditor": {
+      "contract": "pal.agent-support.prompt-editor-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "hooks": {
+      "contract": "pal.agent-support.prompt-hook-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "lifecycle": {
+      "contract": "pal.agent-support.lifecycle-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "changes": {
+      "contract": "pal.agent-support.change-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "cleanups": {
+      "contract": "pal.agent-support.cleanup-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "observations": {
+      "contract": "pal.agent-support.observation-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workspace": {
+      "contract": "pal.agent-support.workspace-preparation-provider",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowCleanups": {
+      "contract": "pal.conversations.workflow.cleanups",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "pal.agent-support.context": {
+      "contract": "pal.agent-support.context",
+      "apiVersion": 1
+    },
+    "pal.agent-support.prompts": {
+      "contract": "pal.agent-support.prompts",
+      "apiVersion": 1
+    },
+    "pal.agent-support.hooks": {
+      "contract": "pal.agent-support.hooks",
+      "apiVersion": 1
+    },
+    "pal.agent-support.lifecycle": {
+      "contract": "pal.agent-support.lifecycle",
+      "apiVersion": 1
+    },
+    "pal.agent-support.changes": {
+      "contract": "pal.agent-support.changes",
+      "apiVersion": 1
+    },
+    "pal.agent-support.cleanup-catalog": {
+      "contract": "pal.agent-support.cleanup-catalog",
+      "apiVersion": 1
+    },
+    "pal.agent-support.cleanups": {
+      "contract": "pal.agent-support.cleanups",
+      "apiVersion": 1
+    },
+    "pal.agent-support.observations": {
+      "contract": "pal.agent-support.observations",
+      "apiVersion": 1
+    },
+    "pal.agent-support.workspace-preparation": {
+      "contract": "pal.agent-support.workspace-preparation",
+      "apiVersion": 1
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.agent-support.read",
+          "title": "Read Agent support",
+          "description": "Read declared context, prompts and cleanup status",
+          "scope": "global"
+        },
+        {
+          "id": "pal.agent-support.observe",
+          "title": "Observe execution events",
+          "description": "Deliver execution lifecycle events and completed runs",
+          "scope": "global"
+        },
+        {
+          "id": "pal.agent-support.intercept",
+          "title": "Intercept prompt submission",
+          "description": "Evaluate declared hooks before messages are saved or sent",
+          "scope": "global"
+        },
+        {
+          "id": "pal.agent-support.manage",
+          "title": "Manage run support resources",
+          "description": "Own change captures, delete derived conversation data and prepare workspaces",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.agent-support.context.collect",
+          "title": "Collect relevant context",
+          "description": "Collect relevant context",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "收集相关上下文",
+              "description": "收集相关上下文"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.context",
+            "operation": "collect"
+          }
+        },
+        {
+          "id": "pal.agent-support.prompts.collect",
+          "title": "Collect prompt sections",
+          "description": "Collect prompt sections",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "收集提示词片段",
+              "description": "收集提示词片段"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompts",
+            "operation": "collect"
+          }
+        },
+        {
+          "id": "pal.agent-support.prompts.transform-prompt-document",
+          "title": "Apply configured prompt overrides",
+          "description": "Apply configured prompt overrides",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "应用提示词覆盖",
+              "description": "应用提示词覆盖"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompts",
+            "operation": "transformPromptDocument"
+          }
+        },
+        {
+          "id": "pal.agent-support.hooks.before-prompt",
+          "title": "Evaluate prompt hooks",
+          "description": "Evaluate prompt hooks",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查消息拦截条件",
+              "description": "检查消息拦截条件"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.hooks",
+            "operation": "beforePrompt"
+          }
+        },
+        {
+          "id": "pal.agent-support.lifecycle.session-created",
+          "title": "Deliver a new conversation notification",
+          "description": "Deliver a new conversation notification",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "发送新会话通知",
+              "description": "发送新会话通知"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.lifecycle",
+            "operation": "sessionCreated"
+          }
+        },
+        {
+          "id": "pal.agent-support.lifecycle.run-finished",
+          "title": "Deliver a finished run notification",
+          "description": "Deliver a finished run notification",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "发送运行结束通知",
+              "description": "发送运行结束通知"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.lifecycle",
+            "operation": "runFinished"
+          }
+        },
+        {
+          "id": "pal.agent-support.changes.begin",
+          "title": "Begin a workspace change capture",
+          "description": "Begin a workspace change capture",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "开始工作区变更记录",
+              "description": "开始工作区变更记录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.changes",
+            "operation": "begin"
+          }
+        },
+        {
+          "id": "pal.agent-support.changes.finish",
+          "title": "Finish a workspace change capture",
+          "description": "Finish a workspace change capture",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "完成工作区变更比较",
+              "description": "完成工作区变更比较"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.changes",
+            "operation": "finish"
+          }
+        },
+        {
+          "id": "pal.agent-support.changes.dispose",
+          "title": "Release a workspace change capture",
+          "description": "Release a workspace change capture",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工作区变更资源",
+              "description": "释放工作区变更资源"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.changes",
+            "operation": "dispose"
+          }
+        },
+        {
+          "id": "pal.agent-support.cleanup-catalog.owners",
+          "title": "List conversation cleanup providers",
+          "description": "List conversation cleanup providers",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出会话清理提供方",
+              "description": "列出会话清理提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.cleanup-catalog",
+            "operation": "owners"
+          }
+        },
+        {
+          "id": "pal.agent-support.cleanup-catalog.pending-owners",
+          "title": "Read pending conversation cleanup",
+          "description": "Read pending conversation cleanup",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取待完成的会话清理",
+              "description": "读取待完成的会话清理"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.cleanup-catalog",
+            "operation": "pendingOwners"
+          }
+        },
+        {
+          "id": "pal.agent-support.cleanups.pending",
+          "title": "Update pending conversation cleanup",
+          "description": "Update pending conversation cleanup",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新待完成的会话清理",
+              "description": "更新待完成的会话清理"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.cleanups",
+            "operation": "pending"
+          }
+        },
+        {
+          "id": "pal.agent-support.cleanups.deliver",
+          "title": "Deliver a conversation cleanup",
+          "description": "Deliver a conversation cleanup",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "发送会话清理请求",
+              "description": "发送会话清理请求"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.cleanups",
+            "operation": "deliver"
+          }
+        },
+        {
+          "id": "pal.agent-support.observations.owners",
+          "title": "List completed run observers",
+          "description": "List completed run observers",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出运行完成订阅方",
+              "description": "列出运行完成订阅方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observations",
+            "operation": "owners"
+          }
+        },
+        {
+          "id": "pal.agent-support.observations.deliver",
+          "title": "Deliver a completed run",
+          "description": "Deliver a completed run",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "发送运行完成通知",
+              "description": "发送运行完成通知"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observations",
+            "operation": "deliver"
+          }
+        },
+        {
+          "id": "pal.agent-support.observations.schedule",
+          "title": "Update completed run processing times",
+          "description": "Update completed run processing times",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新运行后续处理时间",
+              "description": "更新运行后续处理时间"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.observations",
+            "operation": "schedule"
+          }
+        },
+        {
+          "id": "pal.agent-support.workspace-preparation.plan",
+          "title": "Plan workspace preparation",
+          "description": "Plan workspace preparation",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "规划工作区准备操作",
+              "description": "规划工作区准备操作"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.workspace-preparation",
+            "operation": "plan"
+          }
+        },
+        {
+          "id": "pal.agent-support.workspace-preparation.prepare",
+          "title": "Prepare a workspace",
+          "description": "Prepare a workspace",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工作区",
+              "description": "准备工作区"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.workspace-preparation",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.agent-support.read",
+          "title": "Read Agent support",
+          "description": "Read declared context, prompts and cleanup status",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取运行扩展",
+              "description": "读取已声明的上下文、提示词和清理状态"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.agent-support.read"
+          }
+        },
+        {
+          "id": "pal.agent-support.observe",
+          "title": "Observe execution events",
+          "description": "Deliver execution lifecycle events and completed runs",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅执行事件",
+              "description": "传递执行生命周期事件和已完成的运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.agent-support.observe"
+          }
+        },
+        {
+          "id": "pal.agent-support.intercept",
+          "title": "Intercept prompt submission",
+          "description": "Evaluate declared hooks before messages are saved or sent",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "拦截消息提交",
+              "description": "在保存或发送消息之前检查已声明的钩子"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.agent-support.intercept"
+          }
+        },
+        {
+          "id": "pal.agent-support.manage",
+          "title": "Manage run support resources",
+          "description": "Own change captures, delete derived conversation data and prepare workspaces",
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "管理运行扩展资源",
+              "description": "管理变更记录、清理会话派生数据和准备工作区"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.agent-support.manage"
+          }
+        },
+        {
+          "id": "pal.agent-support.prompts.inspect",
+          "title": "Read original prompt documents",
+          "description": "Read published plugin policies and guidance before overrides are applied.",
+          "locales": {
+            "zh": {
+              "title": "读取提示词原文",
+              "description": "读取提示词原文。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompts",
+            "operation": "inspect"
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "智能体支持"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "optionalPermissions": ["pal.conversation-workflow.cleanup"]
+}

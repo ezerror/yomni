@@ -1,0 +1,820 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  copyFile,
+  mkdtemp,
+  readFile,
+  rm,
+  readdir,
+  writeFile,
+} from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { randomUUID } from "node:crypto";
+import {
+  PluginRuntime,
+  parsePluginManifest,
+  type PluginSource,
+} from "@anypal/plugin-host";
+import { __bindPluginModule } from "@anypal/plugin-sdk";
+import {
+  ModelCliClient,
+  modelCliRuntime,
+  ModelConnectionTasksClient,
+} from "@anypal/plugin-sdk/model-cli";
+import { ModelProfilesClient } from "@anypal/plugin-sdk/model-profiles";
+import {
+  MODEL_CLI_CATALOG_CONTRACT,
+  MODEL_CLI_OPERATIONS_CONTRACT,
+  MODEL_CLI_RUNTIME_CONTRACT,
+  MODEL_CONNECTION_TASKS_CONTRACT,
+} from "@anypal/contracts/model-cli";
+import type { PluginContext, PluginModule } from "@anypal/contracts/plugin";
+import type {
+  ChatMessage,
+  ModelRequest,
+  SessionId,
+  RunId,
+  StartRunInput,
+} from "@anypal/contracts";
+import { activate } from "../src/index";
+import pkg from "../package.json";
+import manifest from "../pal-manifest.json";
+
+const cleanup: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  for (const close of cleanup.splice(0).reverse()) await close();
+});
+async function builtSource(name: string): Promise<PluginSource> {
+  const root = fileURLToPath(new URL(`../../${name}/`, import.meta.url));
+  const description = JSON.parse(
+    await readFile(join(root, "package.json"), "utf8"),
+  );
+  const declaration = JSON.parse(
+    await readFile(join(root, "pal-manifest.json"), "utf8"),
+  );
+  return {
+    manifest: parsePluginManifest({
+      id: description.pal.id,
+      name: description.name,
+      version: description.version,
+      apiVersion: description.pal.apiVersion,
+      main: description.exports,
+      ...declaration,
+    }),
+    load: async () => {
+      const require = createRequire(join(root, "package.json"));
+      const entry = require.resolve(join(root, description.exports));
+      delete require.cache[entry];
+      return require(entry) as PluginModule;
+    },
+  };
+}
+async function fixture(root?: string, options: { spawn?: boolean } = {}) {
+  root ??= await mkdtemp(join(tmpdir(), "pal-cli-owner-"));
+  const directory = root;
+  const enabled = new Set([
+    "pal.models",
+    "pal.model-cli",
+    "pal.agent-tools",
+    "example.cli-consumer",
+    "example.image-codec",
+    "example.shell",
+  ]);
+  const runtime = new PluginRuntime(
+    [],
+    (id) => enabled.has(id),
+    async (id) => join(directory, id),
+  );
+  cleanup.push(async () => {
+    await runtime.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  runtime.add(await builtSource("models"));
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: pkg.pal.id,
+      name: pkg.name,
+      version: pkg.version,
+      apiVersion: pkg.pal.apiVersion,
+      main: "embedded",
+      ...manifest,
+    }),
+    load: async () => __bindPluginModule({ activate }),
+  });
+  let pending:
+    | { input: unknown; signal: AbortSignal; allow(value: boolean): void }
+    | undefined;
+  const decoder = vi.fn(async () => ({ empty: false, width: 1, height: 1 }));
+  const openExternal = vi.fn(async () => {});
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "example.shell",
+      name: "Shell fixture",
+      version: "1",
+      apiVersion: 1,
+      main: "embedded",
+      permissions: ["pal.process.spawn"],
+      declarations: {},
+      provides: {
+        "example.shell.browser": {
+          contract: "pal.platform.shell",
+          apiVersion: 1,
+        },
+      },
+    }),
+    load: async () =>
+      __bindPluginModule({
+        activate: async () => ({
+          services: {
+            "example.shell.browser": {
+              contract: "pal.platform.shell",
+              apiVersion: 1,
+              methods: {
+                openExternal: {
+                  requiredPermissions: ["pal.process.spawn"],
+                  call: openExternal,
+                },
+              },
+            },
+          },
+        }),
+      }),
+  });
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "example.image-codec",
+      name: "Image codec fixture",
+      version: "1",
+      apiVersion: 1,
+      main: "embedded",
+      permissions: ["pal.fs.read"],
+      declarations: {},
+      provides: {
+        "example.image-codec.inspect": {
+          contract: "pal.platform.image-codec",
+          apiVersion: 1,
+        },
+      },
+    }),
+    load: async () =>
+      __bindPluginModule({
+        activate: async () => ({
+          services: {
+            "example.image-codec.inspect": {
+              contract: "pal.platform.image-codec",
+              apiVersion: 1,
+              methods: {
+                inspect: {
+                  requiredPermissions: ["pal.fs.read"],
+                  call: decoder,
+                },
+              },
+            },
+          },
+        }),
+      }),
+  });
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "pal.agent-tools",
+      name: "Approval UI fixture",
+      version: "1",
+      apiVersion: 1,
+      main: "embedded",
+      permissions: ["pal.agent-tools.execute"],
+      declarations: {
+        provides: {
+          permissions: [
+            {
+              id: "pal.agent-tools.execute",
+              title: "Use approval UI",
+              description: "Request action approval",
+              scope: "global",
+            },
+          ],
+        },
+      },
+      provides: {
+        "pal.agent-tools.approvals": {
+          contract: "pal.agent-tools.approvals",
+          apiVersion: 1,
+        },
+      },
+    }),
+    load: async () =>
+      __bindPluginModule({
+        activate: async () => ({
+          permissions: [
+            {
+              id: "pal.agent-tools.execute",
+              title: "Use approval UI",
+              description: "Request action approval",
+              scope: "global",
+            },
+          ],
+          services: {
+            "pal.agent-tools.approvals": {
+              contract: "pal.agent-tools.approvals",
+              apiVersion: 1,
+              methods: {
+                mode: {
+                  requiredPermissions: ["pal.agent-tools.execute"],
+                  call: async () => "ask",
+                },
+                request: {
+                  requiredPermissions: ["pal.agent-tools.execute"],
+                  call: (input, context) =>
+                    new Promise<boolean>((resolve, reject) => {
+                      const abort = () => reject(context.signal.reason);
+                      pending = {
+                        input,
+                        signal: context.signal,
+                        allow: (value) => {
+                          context.signal.removeEventListener("abort", abort);
+                          resolve(value);
+                        },
+                      };
+                      context.signal.addEventListener("abort", abort, {
+                        once: true,
+                      });
+                    }),
+                },
+              },
+            },
+          },
+        }),
+      }),
+  });
+  let consumer!: PluginContext,
+    client!: ModelCliClient,
+    models!: ModelProfilesClient;
+  runtime.add({
+    manifest: parsePluginManifest({
+      id: "example.cli-consumer",
+      name: "CLI consumer",
+      version: "1",
+      apiVersion: 1,
+      main: "embedded",
+      permissions: [
+        "pal.model-cli.read",
+        "pal.model-cli.write",
+        "pal.models.read",
+        "pal.models.write",
+        "pal.models.use",
+        "pal.models.generate",
+        ...(options.spawn === false ? [] : ["pal.process.spawn"]),
+      ],
+      declarations: {},
+      consumes: {
+        catalog: { ...MODEL_CLI_CATALOG_CONTRACT, autoBind: true },
+        operations: { ...MODEL_CLI_OPERATIONS_CONTRACT, autoBind: true },
+        imageTasks: {
+          ...MODEL_CONNECTION_TASKS_CONTRACT,
+          autoBind: true,
+          optional: true,
+        },
+        runtime: {
+          ...MODEL_CLI_RUNTIME_CONTRACT,
+          optional: true,
+          autoBind: true,
+          bindingMode: "dynamic",
+        },
+        profiles: {
+          contract: "pal.models.profiles",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        selection: {
+          contract: "pal.models.selection",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        modelOperations: {
+          contract: "pal.models.operations",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        modelCatalog: {
+          contract: "pal.models.catalog",
+          apiVersion: 1,
+          autoBind: true,
+        },
+        endpoints: {
+          contract: "pal.models.endpoints",
+          apiVersion: 1,
+          autoBind: true,
+        },
+      },
+    }),
+    load: async () =>
+      __bindPluginModule({
+        activate: async (host) => {
+          consumer = host;
+          client = new ModelCliClient({
+            catalog: host.services!.catalog!,
+            operations: host.services!.operations!,
+          });
+          models = new ModelProfilesClient({
+            profiles: host.services!.profiles!,
+            selection: host.services!.selection!,
+            operations: host.services!.modelOperations!,
+            catalog: host.services!.modelCatalog!,
+            endpoints: host.services!.endpoints!,
+          });
+        },
+      }),
+  });
+  await runtime.reconcile(enabled);
+  expect(
+    runtime
+      .list()
+      .filter((entry) => entry.state !== "active")
+      .map((entry) => [entry.manifest.id, entry.error]),
+  ).toEqual([]);
+  const script = async (mode = "complete") => {
+    const path = join(directory, mode + ".cjs");
+    await copyFile(
+      fileURLToPath(new URL("./fixtures/mock-codex.cjs", import.meta.url)),
+      path,
+    );
+    return path;
+  };
+  const save = async (mode = "complete") =>
+    client.save({
+      name: "Fixture CLI",
+      adapterId: "codex",
+      executable: await script(mode),
+      authentication: "isolated-cli",
+      enabled: true,
+      models: ["fixture"],
+    });
+  const open = async (
+    id: string,
+    signal = new AbortController().signal,
+    session: string = randomUUID(),
+    content = "Hello",
+    previous: readonly ChatMessage[] = [],
+  ) => {
+    await client.modelOptions(id, "fixture");
+    const selection = {
+      profileId: id,
+      model: "fixture",
+      reasoningEffort: "high" as const,
+      cliReasoning: "high",
+    };
+    const selected = await models.resolveSelection(selection);
+    expect(selected.provider.kind).toBe("cli");
+    const handle = await consumer.selectService!(
+      "runtime",
+      {
+        provider: selected.provider.owner,
+        service: selected.provider.service.id,
+      },
+      { signal },
+    );
+    const messages = [
+      ...previous,
+      {
+        id: randomUUID(),
+        role: "user" as const,
+        content,
+        createdAt: new Date().toISOString(),
+      },
+    ];
+    const request: ModelRequest = {
+      signal,
+      projectId: "project",
+      sessionId: session as SessionId,
+      runId: randomUUID() as RunId,
+      workspacePath: directory,
+      messages,
+      tools: [],
+    };
+    return {
+      stream: modelCliRuntime(handle, id, { selection } as StartRunInput).run(
+        request,
+      ),
+      request,
+      selection,
+    };
+  };
+  const logs = async (mode = "complete") =>
+    (await readFile(join(directory, mode + ".jsonl"), "utf8"))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+  return {
+    root: directory,
+    consumer,
+    runtime,
+    enabled,
+    client,
+    models,
+    open,
+    save,
+    logs,
+    decoder,
+    openExternal,
+    pending: () => pending,
+  };
+}
+async function drain(stream: AsyncIterable<unknown>) {
+  const events = [];
+  for await (const event of stream) events.push(event);
+  return events;
+}
+describe("native CLI owner", () => {
+  it("does not select native execution for a model-only caller without process permission", async () => {
+    const f = await fixture(undefined, { spawn: false });
+    const connection = await f.save();
+    expect(() =>
+      f.runtime.serviceHandle("example.cli-consumer", "runtime"),
+    ).toThrow("Service binding unavailable");
+    await expect(f.open(connection.id)).rejects.toMatchObject({
+      code: "PERMISSION",
+    });
+    await expect(
+      f.consumer.selectService!("runtime", {
+        provider: "pal.model-cli",
+        service: "pal.model-cli.runtime",
+      }),
+    ).rejects.toMatchObject({ code: "PERMISSION" });
+    await expect(f.client.inspect(connection.id)).rejects.toMatchObject({
+      code: "PERMISSION",
+    });
+    await expect(f.client.login(connection.id)).rejects.toMatchObject({
+      code: "PERMISSION",
+    });
+    await expect(f.client.discover()).rejects.toMatchObject({
+      code: "PERMISSION",
+    });
+    await expect(
+      readFile(join(f.root, "complete.jsonl")),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+  });
+  it("does not start management subprocesses through a read-only or reduced-budget call", async () => {
+    const f = await fixture();
+    const connection = await f.save();
+    for (const policy of [
+      { readOnly: true },
+      { permissionBudget: ["pal.model-cli.read", "pal.model-cli.write"] },
+    ]) {
+      await expect(
+        f.consumer.withCallPolicy!(policy, () =>
+          f.client.inspect(connection.id),
+        ),
+      ).rejects.toThrow();
+      await expect(
+        f.consumer.withCallPolicy!(policy, () => f.client.login(connection.id)),
+      ).rejects.toThrow();
+    }
+    expect(
+      await f.consumer.withCallPolicy!({ readOnly: true }, () =>
+        f.client.list(),
+      ),
+    ).toHaveLength(1);
+    await expect(
+      readFile(join(f.root, "complete.jsonl")),
+    ).rejects.toMatchObject({ code: "ENOENT" });
+  });
+  it("rejects readonly and reduced-budget native model requests before spawning", async () => {
+    const f = await fixture(),
+      connection = await f.save();
+    await f.client.modelOptions(connection.id, "fixture");
+    await writeFile(join(f.root, "complete.jsonl"), "");
+    for (const policy of [
+      { readOnly: true },
+      { permissionBudget: ["pal.models.generate"] },
+      { permissionBudget: ["pal.process.spawn"] },
+    ])
+      await expect(
+        f.consumer.withCallPolicy!(policy, async () => {
+          const call = await f.open(connection.id);
+          return drain(call.stream);
+        }),
+      ).rejects.toMatchObject({ code: "PERMISSION" });
+    expect(await readFile(join(f.root, "complete.jsonl"), "utf8")).toBe("");
+  });
+  it("runs isolated native image jobs through a standard service with snapshotted bytes", async () => {
+    const f = await fixture();
+    const connection = await f.save("image");
+    const client = new ModelConnectionTasksClient(
+      f.consumer.services!.imageTasks!,
+    );
+    expect(await client.list()).toContainEqual(
+      expect.objectContaining({
+        id: connection.id,
+        capabilities: ["pal.connection.image-generation"],
+      }),
+    );
+    const bytes = Uint8Array.from(
+      Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    );
+    const context = {
+      projectId: "project",
+      sessionId: randomUUID(),
+      runId: randomUUID(),
+      workspacePath: "ssh://fixture/workspace",
+      signal: new AbortController().signal,
+    };
+    const result = await client.run(
+      {
+        connectionId: connection.id,
+        model: "fixture",
+        capability: "pal.connection.image-generation",
+        content: "Create one image",
+        references: [{ bytes }],
+      },
+      context,
+    );
+    expect(result.images).toHaveLength(1);
+    expect(f.decoder.mock.calls.length).toBeGreaterThanOrEqual(2);
+    const messages = await f.logs("image");
+    const thread = messages.find((row) => row.method === "thread/start");
+    expect(thread.params).toMatchObject({
+      sandbox: "read-only",
+      approvalPolicy: "never",
+    });
+    expect(messages.filter((row) => row.method === "turn/start")).toHaveLength(
+      1,
+    );
+    const jobs = await readdir(
+      join(f.root, "pal.model-cli", "connection-jobs"),
+    );
+    expect(
+      JSON.parse(
+        await readFile(
+          join(f.root, "pal.model-cli", "connection-jobs", jobs[0]!),
+          "utf8",
+        ),
+      ),
+    ).toMatchObject({ phase: "completed" });
+  });
+  it("requires both generation and process authority for isolated image tasks", async () => {
+    const f = await fixture(),
+      connection = await f.save("image"),
+      client = new ModelConnectionTasksClient(f.consumer.services!.imageTasks!);
+    const context = {
+      projectId: "project",
+      sessionId: randomUUID(),
+      runId: randomUUID(),
+      workspacePath: f.root,
+      signal: new AbortController().signal,
+    };
+    for (const policy of [
+      { readOnly: true },
+      { permissionBudget: ["pal.models.generate"] },
+      { permissionBudget: ["pal.process.spawn"] },
+    ])
+      await expect(
+        f.consumer.withCallPolicy!(policy, () =>
+          client.run(
+            {
+              connectionId: connection.id,
+              capability: "pal.connection.image-generation",
+              content: "Create",
+            },
+            context,
+          ),
+        ),
+      ).rejects.toMatchObject({ code: "PERMISSION" });
+    await expect(readFile(join(f.root, "image.jsonl"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  });
+  it("rejects undecodable image task references before creating a subprocess", async () => {
+    const f = await fixture();
+    const connection = await f.save("image");
+    f.decoder.mockResolvedValueOnce({ empty: true, width: 0, height: 0 });
+    const client = new ModelConnectionTasksClient(
+      f.consumer.services!.imageTasks!,
+    );
+    await expect(
+      client.run(
+        {
+          connectionId: connection.id,
+          capability: "pal.connection.image-generation",
+          content: "Create",
+          references: [
+            {
+              bytes: Uint8Array.from(
+                Buffer.from(
+                  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
+                  "base64",
+                ),
+              ),
+            },
+          ],
+        },
+        {
+          projectId: "project",
+          sessionId: randomUUID(),
+          runId: randomUUID(),
+          workspacePath: f.root,
+          signal: new AbortController().signal,
+        },
+      ),
+    ).rejects.toThrow("IMAGE_REFERENCE_INVALID");
+    await expect(readFile(join(f.root, "image.jsonl"))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  });
+  it("holds browser sign-in beyond the start RPC and cancels it with its caller activation", async () => {
+    const f = await fixture();
+    const connection = await f.save("login");
+    await f.client.login(connection.id);
+    expect(f.openExternal).toHaveBeenCalledWith(
+      { url: "https://auth.openai.com/fixture" },
+      expect.anything(),
+    );
+    const firstPid = (await f.logs("login"))
+      .filter((row) => row.kind === "spawn")
+      .at(-1).pid;
+    expect(() => process.kill(firstPid, 0)).not.toThrow();
+    await f.client.cancelLogin(connection.id);
+    expect(() => process.kill(firstPid, 0)).toThrow();
+    await f.client.login(connection.id);
+    const secondPid = (await f.logs("login"))
+      .filter((row) => row.kind === "spawn")
+      .at(-1).pid;
+    f.enabled.delete("example.cli-consumer");
+    await f.runtime.reconcile(f.enabled);
+    await vi.waitFor(() => expect(() => process.kill(secondPid, 0)).toThrow());
+  });
+  it("resumes only its own confirmed thread after closing and reopening the actual owners", async () => {
+    const first = await fixture();
+    const connection = await first.save();
+    const call = await first.open(connection.id);
+    await drain(call.stream);
+    await first.runtime.close();
+    const reopened = await fixture(first.root);
+    expect((await reopened.client.list())[0]?.id).toBe(connection.id);
+    const next = await reopened.open(
+      connection.id,
+      new AbortController().signal,
+      call.request.sessionId,
+      "Next",
+      call.request.messages,
+    );
+    expect(await drain(next.stream)).toContainEqual({
+      type: "text-delta",
+      text: "native answer",
+    });
+    const messages = await reopened.logs();
+    expect(
+      messages.filter((row) => row.method === "thread/start"),
+    ).toHaveLength(1);
+    expect(
+      messages.filter((row) => row.method === "thread/resume"),
+    ).toHaveLength(1);
+    expect(
+      messages.find((row) => row.method === "thread/resume").params.threadId,
+    ).toBe("fixture-thread");
+  });
+  it("owns adapters, isolated account homes and published model metadata and executes a real stdio process", async () => {
+    const f = await fixture();
+    const connection = await f.save();
+    const info = await f.client.inspect(connection.id);
+    expect(info.account).toMatchObject({
+      managed: true,
+      label: "fixture@example.test",
+    });
+    expect((await f.models.list())[0]?.connection).toMatchObject({
+      kind: "agent",
+      instanceId: connection.id,
+    });
+    const call = await f.open(connection.id);
+    const events = await drain(call.stream);
+    expect(events).toEqual(
+      expect.arrayContaining([
+        { type: "text-delta", text: "native answer" },
+        { type: "thinking-delta", text: "native thought" },
+        expect.objectContaining({ type: "external-tool", status: "completed" }),
+        expect.objectContaining({
+          type: "completed",
+          usage: {
+            inputTokens: 5,
+            outputTokens: 3,
+            cacheReadTokens: 2,
+            reasoningTokens: 1,
+          },
+        }),
+      ]),
+    );
+    expect(
+      (await f.logs())
+        .filter((row) => row.kind === "spawn")
+        .every((row) => row.isolated),
+    ).toBe(true);
+    expect(JSON.stringify(await f.client.list())).not.toContain("accessToken");
+  });
+  it("cancels a live subprocess when its connection is disabled and rejects the old stream after re-enable", async () => {
+    const f = await fixture();
+    const connection = await f.save("stall");
+    const call = await f.open(connection.id);
+    const reading = drain(call.stream);
+    await vi.waitFor(async () =>
+      expect(
+        (await f.logs("stall")).some((row) => row.method === "turn/start"),
+      ).toBe(true),
+    );
+    await f.client.save({ ...connection, enabled: false });
+    await expect(reading).rejects.toThrow();
+    expect((await f.models.list())[0]?.enabled).toBe(false);
+    await f.client.save({ ...connection, enabled: true });
+    await expect(
+      call.stream[Symbol.asyncIterator]().next(),
+    ).resolves.toMatchObject({ done: true });
+  });
+  it.each(["caller", "provider"])(
+    "revokes an active native process with its %s activation",
+    async (target) => {
+      const f = await fixture();
+      const connection = await f.save("stall");
+      const reading = drain((await f.open(connection.id)).stream);
+      const rejected = expect(reading).rejects.toThrow();
+      await vi.waitFor(async () =>
+        expect(
+          (await f.logs("stall")).some((row) => row.method === "turn/start"),
+        ).toBe(true),
+      );
+      f.enabled.delete(
+        target === "caller" ? "example.cli-consumer" : "pal.model-cli",
+      );
+      await f.runtime.reconcile(f.enabled);
+      await rejected;
+      const pid = (await f.logs("stall"))
+        .filter((row) => row.kind === "spawn")
+        .at(-1).pid;
+      expect(() => process.kill(pid, 0)).toThrow();
+    },
+  );
+  it("uses the ordinary approval service for external actions and cancellation revokes a pending decision", async () => {
+    const f = await fixture();
+    const connection = await f.save("approve");
+    const controller = new AbortController();
+    const reading = drain(
+      (await f.open(connection.id, controller.signal)).stream,
+    );
+    const rejected = expect(reading).rejects.toThrow();
+    await vi.waitFor(() => expect(f.pending()).toBeDefined());
+    expect(f.pending()!.input).toMatchObject({
+      call: { name: "cli.action", input: { command: "fixture command" } },
+      context: { projectId: "project" },
+    });
+    controller.abort();
+    await rejected;
+    expect(f.pending()!.signal.aborted).toBe(true);
+    f.pending()!.allow(true);
+    expect(
+      (await f.logs("approve")).filter((row) => row.id === 700 && row.result),
+    ).toHaveLength(0);
+  });
+  it("uses a discovered generic byte decoder for completed native images", async () => {
+    const f = await fixture();
+    const connection = await f.save("image");
+    const events = await drain((await f.open(connection.id)).stream);
+    expect(f.decoder).toHaveBeenCalledOnce();
+    expect(events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "external-tool",
+          name: "imageGeneration",
+          status: "completed",
+          images: [expect.objectContaining({ mimeType: "image/png" })],
+        }),
+      ]),
+    );
+  });
+  it("keeps text inference available without a platform decoder and reports image import as unavailable without retrying", async () => {
+    const f = await fixture();
+    f.enabled.delete("example.image-codec");
+    await f.runtime.reconcile(f.enabled);
+    const text = await f.save();
+    expect(await drain((await f.open(text.id)).stream)).toContainEqual({
+      type: "text-delta",
+      text: "native answer",
+    });
+    const image = await f.save("image");
+    const events = await drain((await f.open(image.id)).stream);
+    expect(events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "external-tool",
+          name: "imageGeneration",
+          status: "failed",
+          output: expect.stringContaining("Enable an image decoder provider"),
+        }),
+      ]),
+    );
+    expect(
+      (await f.logs("image")).filter((row) => row.method === "turn/start"),
+    ).toHaveLength(1);
+    expect(f.decoder).not.toHaveBeenCalled();
+  });
+});

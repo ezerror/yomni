@@ -1,59 +1,57 @@
 import { expect, it, vi } from "vitest";
 import type { PluginContext, SessionId } from "@anypal/contracts";
 import { createAssistantPorts } from "../src/ports";
-it("uses only declared public services for project discovery and atomic ordinary directory chat creation", async () => {
+
+it("uses the workflow catalog and a registered directory without inventing a project or resource ID", async () => {
   const signal = new AbortController().signal;
   const id = "00000000-0000-4000-8000-000000000001" as SessionId;
-  const binding = { resourceId: "owned-resource", path: "/ordinary-directory" };
-  const row = { id, projectId: "independent", workspaceBinding: binding };
-  const projects = vi.fn(async (method: string) =>
-    method === "list"
-      ? { items: [{ id: "project" }], activeId: "project" }
-      : { id: "independent" },
+  const binding = {
+    resourceId: "opaque-resource",
+    path: "/ordinary-directory",
+  };
+  const row = { id, workspaceBinding: binding };
+  const projects = vi.fn();
+  const query = vi.fn(async (method: string) =>
+    method === "catalog" ? [row] : row,
   );
-  const conversations = vi.fn(async (method: string) =>
-    method === "get" ? row : [row],
-  );
-  const operations = vi.fn(async () => row);
-  const workspaces = vi.fn(async () => ({ sessionId: id }));
-  const host = {
+  const write = vi.fn(async () => row);
+  const resources = vi.fn(async () => ({
+    id: binding.resourceId,
+    path: binding.path,
+  }));
+  const ports = createAssistantPorts({
     signal,
     services: {
       projects: { call: projects },
-      conversations: { call: conversations },
-      conversationOperations: { call: operations },
-      workspaceBindings: { call: workspaces },
+      workflowQuery: { call: query },
+      workflowWrite: { call: write },
+      workspaceResources: { call: resources },
     },
-  } as unknown as PluginContext;
-  const ports = createAssistantPorts(host, () => undefined as never);
-  await ports.projects.get("independent");
-  expect(await ports.conversations.create("independent", binding)).toBe(row);
-  expect(workspaces).toHaveBeenCalledWith(
-    "createConversation",
-    { projectId: "independent", resource: binding },
-    { projectId: "independent", signal },
+  } as unknown as PluginContext);
+  expect(await ports.resources.register(binding.path, "Assistant")).toEqual(
+    binding,
   );
-  await ports.conversations.list();
-  expect(conversations).toHaveBeenCalledWith(
-    "list",
-    { projectId: "project" },
-    { projectId: "project", signal },
-  );
-  expect(conversations).toHaveBeenCalledWith(
-    "list",
-    { projectId: "independent" },
-    { projectId: "independent", signal },
-  );
-  await ports.conversations.update(id, { hidden: true });
-  expect(operations).toHaveBeenCalledWith(
-    "update",
-    { id, patch: { hidden: true } },
+  expect(resources).toHaveBeenCalledWith(
+    "register",
+    { path: binding.path, label: "Assistant" },
     { signal },
   );
-  await ports.conversations.bind(id, "independent", binding);
-  expect(workspaces).toHaveBeenCalledWith(
-    "bind",
-    { projectId: "independent", sessionId: id, resource: binding },
-    { signal, projectId: "independent" },
+  expect(await ports.conversations.create(undefined, binding)).toBe(row);
+  expect(write.mock.calls).toEqual([
+    ["create", { args: [undefined, { hidden: true }] }, { signal }],
+    ["setWorkspaceBinding", { args: [id, undefined, binding] }, { signal }],
+  ]);
+  expect(await ports.conversations.list()).toEqual([row]);
+  expect(query).toHaveBeenCalledExactlyOnceWith(
+    "catalog",
+    { args: [] },
+    { signal },
+  );
+  expect(projects).not.toHaveBeenCalled();
+  await ports.conversations.bind(id, "real-project", binding);
+  expect(write).toHaveBeenLastCalledWith(
+    "setWorkspaceBinding",
+    { args: [id, "real-project", binding] },
+    { signal, projectId: "real-project" },
   );
 });

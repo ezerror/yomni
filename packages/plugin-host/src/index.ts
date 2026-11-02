@@ -15,6 +15,7 @@ export { cancellable } from "./lifecycle";
 export { slotRequestSchema } from "./slots/request-schema";
 
 export { TaskService } from "./tasks/task-service";
+export { TaskGateway, type TaskGatewaySource } from "./tasks/task-gateway";
 
 export {
   InteractionService,
@@ -22,8 +23,10 @@ export {
 } from "./interactions/interaction-service";
 
 export type { CommandAuthority } from "./command-dispatcher";
+export { backendCommandClient } from "./backend-command-client";
 
 export type {
+  ProviderCatalogScope,
   ProviderApprovalLease,
   ProviderDelegationRequest,
 } from "./provider-registry";

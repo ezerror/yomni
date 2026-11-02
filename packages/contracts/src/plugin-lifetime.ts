@@ -6,10 +6,11 @@ export type ResourcePhase =
   | "disposed";
 
 export interface ResourceDrainOptions {
+  /** Optional explicit deadline; omitted or 0 waits for cooperative cleanup. */
   readonly timeoutMs?: number;
 }
 
-/** A bounded, generation-specific authority granted only to registered finalizers. */
+/** A generation-specific authority granted only to registered finalizers. */
 export interface PluginFinalizationLease {
   readonly generation: symbol;
   readonly signal: AbortSignal;

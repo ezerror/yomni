@@ -58,13 +58,9 @@ export async function browserEgress(
     });
     if (!proxy)
       return new Promise((resolve, reject) => {
-        const socket = track(connect({ host: address, port }));
+        const socket = track(connect({ host: address, port, signal }));
         socket.once("error", reject);
-        socket.setTimeout(10000, () =>
-          socket.destroy(new Error("CONNECT_TIMEOUT")),
-        );
         socket.once("connect", () => {
-          socket.setTimeout(0);
           trace?.("socket.connected", { address, port });
           resolve(socket);
         });
@@ -78,7 +74,6 @@ export async function browserEgress(
         signal,
         agent: false,
       });
-      req.setTimeout(15000, () => req.destroy(new Error("PROXY_TIMEOUT")));
       req.once("connect", (res, socket, head) => {
         track(socket);
         if (res.statusCode !== 200) {
@@ -123,10 +118,11 @@ export async function browserEgress(
       outgoing.end("Network destination unavailable");
     }
   });
+  server.requestTimeout = 0;
+  server.headersTimeout = 0;
   server.on("connection", (socket) => {
     track(socket);
-    socket.setTimeout(30000, () => socket.destroy());
-    if (sockets.size > 128 || signal.aborted) socket.destroy();
+    if (signal.aborted) socket.destroy();
   });
   server.on("connect", async (req, client, head) => {
     try {

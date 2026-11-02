@@ -1,3 +1,4 @@
+import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 import { it, expect, vi } from "vitest";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
 vi.mock("electron", () => ({
@@ -7,10 +8,11 @@ vi.mock("electron", () => ({
 import { ipcMain } from "electron";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import type { PluginService } from "../src/main/plugins/plugin-service";
-import type { ProjectAccess as ProjectService } from "../src/main/projects/project-client";
+import type { ProjectAccess as ProjectService } from "../../../tools/test-fixtures/project-client";
 import type { ConversationService } from "../src/main/services/conversation-service";
-import type { ApprovalService } from "../src/main/tools/approval-service";
-import type { ToolExecutor } from "../../../packages/agent-host/src/tool-executor";
+import type { ToolApprovalClient } from "../../../tools/test-fixtures/desktop-tools-client";
+import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+type ToolPresentationClient = Pick<AgentToolsClient, "view">;
 import type { ChatMessage, ToolCall, SessionId } from "@anypal/contracts";
 it("binds host workbench actions and assets to its lease and revokes both when closed", async () => {
   const render = vi.fn(async () => ({ title: "Workbench", children: [] }));
@@ -34,10 +36,7 @@ it("binds host workbench actions and assets to its lease and revokes both when c
       uiRequest: render,
       onUiChanged() {},
     } as unknown as PluginService,
-    { get: (id: string) => ({ id }) } as ProjectService,
-    {} as ConversationService,
-    {} as ApprovalService,
-    {} as ToolExecutor,
+    {} as ToolPresentationClient,
   );
   const handler = (name: string) =>
     vi
@@ -125,11 +124,7 @@ it("binds sandbox documents to a declared panel lease and releases them when its
         changed = listener;
       },
     } as unknown as PluginService,
-    { get: (id: string) => ({ id }) } as unknown as ProjectService,
-    {} as ConversationService,
-    {} as ApprovalService,
-    {} as ToolExecutor,
-    undefined,
+    {} as ToolPresentationClient,
     undefined,
     documents as never,
   );
@@ -190,6 +185,7 @@ it("binds sandbox documents to a declared panel lease and releases them when its
   await expect(call("document-open", "x")).rejects.toThrow("closed");
 });
 it("allows project panels without a conversation and rejects cross-project session binding", async () => {
+  const workspaces = await nativeWorkspaceFixture();
   const render = vi.fn(async () => ({ title: "Panel", children: [] }));
   const request = registerPluginUiIpc(
     {
@@ -205,15 +201,10 @@ it("allows project panels without a conversation and rejects cross-project sessi
       configurationDirectory: async () => "D:/project",
       onUiChanged() {},
     } as unknown as PluginService,
-    {
-      get: (id: string) => ({ id }),
-      workspacePath: () => "D:/project",
-    } as unknown as ProjectService,
-    {
-      get: async () => ({ projectId: "other" }),
-    } as unknown as ConversationService,
-    { list: () => [] } as unknown as ApprovalService,
-    {} as ToolExecutor,
+    {} as ToolPresentationClient,
+    undefined,
+    undefined,
+    workspaces.contexts,
   );
   await request({
     id: "small.panel",
@@ -229,11 +220,11 @@ it("allows project panels without a conversation and rejects cross-project sessi
       sessionId: "11111111-1111-4111-8111-111111111111",
       locale: "zh-CN",
     }),
-  ).rejects.toThrow("Conversation unavailable");
+  ).rejects.toThrow("conversation is unavailable");
 });
 it("allows project environment slots without allocating a conversation or requiring a slash command", async () => {
+  const workspaces = await nativeWorkspaceFixture();
   const render = vi.fn(async () => ({ title: "Environment", children: [] }));
-  const getConversation = vi.fn();
   const request = registerPluginUiIpc(
     {
       uiList: () => [
@@ -246,13 +237,10 @@ it("allows project environment slots without allocating a conversation or requir
       uiRequest: render,
       onUiChanged() {},
     } as unknown as PluginService,
-    {
-      get: (id: string) => ({ id }),
-      workspacePath: () => "D:/project",
-    } as unknown as ProjectService,
-    { get: getConversation } as unknown as ConversationService,
-    { list: () => [] } as unknown as ApprovalService,
-    {} as ToolExecutor,
+    {} as ToolPresentationClient,
+    undefined,
+    undefined,
+    workspaces.contexts,
   );
   const input = {
     id: "environment.config",
@@ -262,80 +250,54 @@ it("allows project environment slots without allocating a conversation or requir
   };
   await request(input);
   expect(render).toHaveBeenCalledOnce();
-  expect(getConversation).not.toHaveBeenCalled();
+  expect(await workspaces.owner.domainClient.catalog()).toEqual([]);
   await expect(
     request({ ...input, sessionId: "11111111-1111-4111-8111-111111111111" }),
-  ).rejects.toThrow("Invalid project workbench");
+  ).rejects.toThrow("conversation is unavailable");
 });
-it("task conversation workbenches use the persisted owner, project and task identity", async () => {
-  const sessionId = "11111111-1111-4111-8111-111111111111";
-  const source = {
-    owner: "plugin",
-    workbenchId: "plugin.board",
-    taskId: "actual-task",
-    projectId: "actual-project",
-  };
-  let conversation: Record<string, unknown> = {
-    id: sessionId,
-    projectId: source.projectId,
-    scheduledSource: source,
-    delegateExecution: {},
-  };
-  const render = vi.fn(async () => ({ title: "Task", children: [] }));
+it("transports explicit workbench resources with canonical context and leaves task routing to the consumer", async () => {
+  const workspaces = await nativeWorkspaceFixture();
+  const conversation = await workspaces.create("actual-project");
+  const render = vi.fn(async (_request: unknown, _context: unknown) => ({
+    title: "Task",
+    children: [],
+  }));
   const request = registerPluginUiIpc(
     {
-      composerList: () => [],
       uiList: () => [
         { id: "plugin.board", slot: "pal.ui.workbench", owner: "plugin" },
       ],
       uiRequest: render,
-      onUiChanged: () => {},
-    } as unknown as PluginService,
-    {
-      get: (id: string) => ({ id }),
-      ensureWorkspace: async () => "D:/actual-project",
-      workspacePath: () => "D:/actual-project",
-    } as unknown as ProjectService,
-    {
-      get: async () => conversation,
-      workspaceSession: async () => sessionId,
-    } as unknown as ConversationService,
-    { list: () => [] } as unknown as ApprovalService,
-    {} as ToolExecutor,
+      onUiChanged() {},
+    } as never,
+    {} as never,
+    undefined,
+    undefined,
+    workspaces.contexts,
   );
   const input = {
     id: "plugin.board",
-    sessionId,
+    sessionId: conversation.id,
     locale: "en",
-    resource: "forged-task",
+    resource: "actual-task",
   };
   await request(input);
   expect(render).toHaveBeenLastCalledWith(
-    expect.objectContaining({ resource: source.taskId }),
-    expect.objectContaining({ projectId: source.projectId, sessionId }),
+    expect.objectContaining({ resource: "actual-task" }),
+    expect.objectContaining({
+      projectId: "actual-project",
+      sessionId: conversation.id,
+    }),
   );
   await expect(
     request({ ...input, projectId: "foreign-project" }),
-  ).rejects.toThrow("Invalid project workbench");
-  for (const patch of [
-    { delegateExecution: undefined },
-    { delegationSource: { parentSessionId: "parent" } },
-    { scheduledSource: { ...source, owner: "foreign" } },
-    { scheduledSource: { ...source, workbenchId: "foreign.board" } },
-    { scheduledSource: { ...source, projectId: "foreign-project" } },
-    { scheduledSource: undefined },
-  ]) {
-    conversation = {
-      id: sessionId,
-      projectId: source.projectId,
-      scheduledSource: source,
-      delegateExecution: {},
-      ...patch,
-    };
-    await expect(request(input)).rejects.toThrow("Invalid task conversation");
-  }
-  expect(render).toHaveBeenCalledTimes(1);
+  ).rejects.toThrow("Conversation scope changed");
+  const { resource: _resource, ...withoutResource } = input;
+  await request(withoutResource);
+  expect(render.mock.lastCall![0]).not.toHaveProperty("resource");
+  expect(render).toHaveBeenCalledTimes(2);
 });
+
 it("rejects direct tool-result requests in favor of source-bound unified slots", async () => {
   const render = vi.fn();
   const request = registerPluginUiIpc(
@@ -350,14 +312,6 @@ it("rejects direct tool-result requests in favor of source-bound unified slots",
       uiRequest: render,
       onUiChanged() {},
     } as never,
-    { get: () => ({ id: "p" }), workspacePath: () => "workspace" } as never,
-    {
-      get: async () => ({
-        id: "11111111-1111-4111-8111-111111111111",
-        projectId: "p",
-      }),
-    } as never,
-    {} as never,
     {} as never,
   );
   await expect(
@@ -405,10 +359,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
       slotCall,
       onUiChanged() {},
     } as unknown as PluginService,
-    { get: (id: string) => ({ id }) } as unknown as ProjectService,
-    { get: async () => ({ projectId: "a" }) } as unknown as ConversationService,
-    { list: () => [] } as unknown as ApprovalService,
-    {} as ToolExecutor,
+    {} as ToolPresentationClient,
   );
   const handler = (name: string) =>
     vi

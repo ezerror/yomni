@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { AgentLoop } from "../src/agent-loop";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
 import { type ModelAdapter } from "@anypal/contracts";
 import type { SessionId, RunId, ChatMessage } from "@anypal/contracts";
 

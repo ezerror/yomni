@@ -1,0 +1,91 @@
+{
+  "title": "Link previews",
+  "category": "system",
+  "permissions": ["pal.link-preview.read", "pal.network.fetch"],
+  "requiresHost": {
+    "pal.services.callerAuthority": 1,
+    "pal.context.lifetime": 2
+  },
+  "provides": {
+    "pal.link-preview.metadata": {
+      "contract": "pal.link-preview.metadata",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "consumes": {
+    "network": {
+      "contract": "pal.network.transport",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "pal.link-preview.read",
+          "title": "Read web link previews",
+          "description": "Request and cache passive title, description and cover metadata from public web pages",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "pal.link-preview.read",
+          "title": "Read web link previews",
+          "description": "Request and cache passive title, description and cover metadata from public web pages",
+          "group": {
+            "id": "pal.link-preview",
+            "title": "Link previews",
+            "locales": {
+              "zh": {
+                "title": "链接预览"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取网页链接预览",
+              "description": "从公共网页请求并缓存标题、简介和封面元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "pal.link-preview.read"
+          }
+        },
+        {
+          "id": "pal.link-preview.get",
+          "title": "Read web link previews",
+          "description": "Request and cache passive title, description and cover metadata from public web pages",
+          "group": {
+            "id": "pal.link-preview",
+            "title": "Link previews",
+            "locales": {
+              "zh": {
+                "title": "链接预览"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取网页链接预览",
+              "description": "从公共网页请求并缓存标题、简介和封面元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.link-preview.metadata",
+            "operation": "get"
+          }
+        }
+      ]
+    }
+  }
+}

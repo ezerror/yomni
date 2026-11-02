@@ -31,8 +31,8 @@ export function channelsUi(runtime: ChannelRuntime): PluginUiContribution[] {
         "pal.storage.write",
         "pal.app-conversations.read",
         "pal.app-conversations.write",
-        "pal.app-runs.execute",
-        "pal.app-runs.observe",
+        "pal.runs.execute",
+        "pal.runs.read",
       ],
       actions: [
         "refresh",

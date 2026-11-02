@@ -1,4 +1,3 @@
-import { ExecutionResources } from "../src/main/services/execution-resources";
 import {
   mkdtemp,
   writeFile,
@@ -13,76 +12,54 @@ import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { afterEach, expect, it, vi } from "vitest";
-import { AgentLoop } from "./fixtures/default-agent";
-import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
-import { type ModelAdapter } from "@anypal/contracts";
-import { PluginService } from "../src/main/plugins/plugin-service";
-import { AttachmentService } from "../src/main/extensions/attachment-service";
-import { SkillInstaller } from "../src/main/extensions/skill-installer";
-import { ExtensionTools } from "../src/main/extensions/extension-tools";
-import { McpService } from "../src/main/mcp/mcp-service";
-import { ConversationService } from "../src/main/services/conversation-service";
-import { JsonConversationRepository } from "../src/main/infrastructure/json-conversation-repository";
+import {
+  AgentLoop,
+  modelMessages,
+} from "../../../tools/test-fixtures/default-agent";
+import type { ModelAdapter, RunId } from "@anypal/contracts";
+import { extensionOwnerFixture } from "./fixtures/extension-owner";
 import { skillZip, traversalZip } from "./fixtures/skill-packages";
-import { modelMessages } from "./fixtures/default-agent";
 
-const roots: string[] = [];
-const services: PluginService[] = [];
-/** Project layers need a directory to live in, so scopes point at real paths. */
-const projectScopes = (root: string) =>
-  ["project", "other"].map((id) => ({ id, path: join(root, id) }));
+const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
-  for (const service of services.splice(0)) await service.close();
-  for (const root of roots.splice(0))
-    await rm(root, { recursive: true, force: true });
+  for (const close of cleanups.splice(0).reverse()) await close();
 });
 async function setup() {
-  const root = await mkdtemp(join(tmpdir(), "df-install-"));
-  roots.push(root);
-  const registry = new ToolRegistry();
-  const plugins = new PluginService(
-    join(root, "plugins.json"),
-    join(root, "storage"),
-    registry,
-    [],
-    { workspaces: new ExecutionResources(() => projectScopes(root)) },
-  );
-  services.push(plugins);
-  await plugins.initialize();
-  const attachments = new AttachmentService(join(root, "attachments"));
-  const installer = new SkillInstaller(
-    join(root, "skills"),
-    plugins,
-    attachments,
-  );
-  const conversations = new ConversationService(
-    new JsonConversationRepository(join(root, "sessions")),
-  );
-  const conversation = await conversations.create("project");
+  const root = await mkdtemp(join(tmpdir(), "pal-extension-owner-"));
+  const h = await extensionOwnerFixture(root);
+  cleanups.push(async () => {
+    await h.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const conversation = await h.conversations.create("project");
+  const resource = await h.resources.allocate();
+  await h.domainClient.setWorkspaceBinding(conversation.id, "project", {
+    resourceId: resource.id,
+    path: resource.path,
+  });
   const context = {
-    sessionId: conversation.id,
     projectId: "project",
-    runId: "run" as import("@anypal/contracts").RunId,
+    sessionId: conversation.id,
+    runId: "run" as RunId,
     signal: new AbortController().signal,
   };
-  const extensions = new ExtensionTools(
-    installer,
-    attachments,
-    plugins,
-    new McpService(registry, plugins.config),
-    conversations,
-  );
-  extensions.register(registry);
+  const skills = h.skills(context),
+    globalSkills = h.skills();
+  const discovery = { workspaceResource: resource.id };
   return {
+    ...h,
     root,
-    registry,
-    plugins,
-    attachments,
-    installer,
-    context,
-    conversations,
     conversation,
-    extensions,
+    resource,
+    context,
+    skills,
+    globalSkills,
+    discovery,
+    list: () => skills.list(discovery),
+    install: (id: string, activation: "enable" | "disabled" = "enable") =>
+      skills.install(id, { ...discovery, activation }),
+    directory: (invocation: string) =>
+      join(resource.path, ".pal", "skills", invocation),
   };
 }
 it("installs the complete ZIP, loads resources immediately, survives source removal/restart, and reports duplicates", async () => {
@@ -91,77 +68,52 @@ it("installs the complete ZIP, loads resources immediately, survives source remo
     "demo.zip",
     Buffer.from(skillZip, "base64"),
   );
-  const resolved = await h.installer.resolve(
-    { attachmentId: attachment.id },
-    h.context.signal,
-  );
+  const resolved = await h.skills.resolve({ attachmentId: attachment.id });
   expect(resolved.plans).toHaveLength(1);
-  const installed = await h.installer.install(
-    resolved.plans![0]!.id,
-    "project",
-    h.context.signal,
-  );
+  const plan = resolved.plans![0]!,
+    installed = await h.install(plan.id),
+    directory = h.directory(plan.invocationId);
   expect(installed.status).toBe("installed");
-  expect(
-    await readFile(join(installed.rootPath, "references/guide.txt"), "utf8"),
-  ).toBe("bundle reference evidence");
+  expect(await readFile(join(directory, "references/guide.txt"), "utf8")).toBe(
+    "bundle reference evidence",
+  );
   const output = await promisify(execFile)(process.execPath, [
-    join(installed.rootPath, "scripts/check.cjs"),
+    join(directory, "scripts/check.cjs"),
   ]);
   expect(output.stdout.trim()).toBe("skill script verified");
-  const executor = new ToolExecutor(h.registry, async () => true);
   expect(
-    await executor.execute(
+    await h.invoke(
       {
         id: "load",
         name: "skill_execute",
-        input: { skill: resolved.plans![0]!.invocationId },
+        input: { skill: plan.invocationId },
       },
       h.context,
     ),
-  ).toContain(await realpath(installed.rootPath));
-  const resource = await h.registry
-    .get("skill_resource_read")!
-    .contribution.execute(
-      {
-        skillId: resolved.plans![0]!.invocationId,
-        path: "references/guide.txt",
-      },
-      h.context,
-    );
-  expect(resource).toMatchObject({ content: "bundle reference evidence" });
-  const again = await h.installer.resolve(
-    { attachmentId: attachment.id },
-    h.context.signal,
-  );
+  ).toContain("references/guide.txt");
   expect(
-    (
-      await h.installer.install(
-        again.plans![0]!.id,
-        "project",
-        h.context.signal,
-      )
-    ).status,
-  ).toBe("already_installed");
-  await rm(join(h.root, "attachments"), { recursive: true });
-  await h.plugins.close();
-  const restarted = new PluginService(
-    join(h.root, "plugins.json"),
-    join(h.root, "storage"),
-    new ToolRegistry(),
-    [],
-    { workspaces: new ExecutionResources(() => projectScopes(h.root)) },
+    await h.skills.resource(
+      installed.skillId,
+      "references/guide.txt",
+      0,
+      undefined,
+      h.discovery,
+    ),
+  ).toMatchObject({ content: "bundle reference evidence" });
+  const again = await h.skills.resolve({ attachmentId: attachment.id });
+  expect((await h.install(again.plans![0]!.id)).status).toBe(
+    "already_installed",
   );
-  services.push(restarted);
-  await restarted.initialize();
-  expect(restarted.list("project").plugins[0]).toMatchObject({
-    state: "active",
-    effectiveEnabled: true,
-  });
-  expect(restarted.list("project").plugins[0]!.skills[0]!.invocationId).toBe(
-    resolved.plans![0]!.invocationId,
-  );
-  expect(restarted.list("other").plugins).toEqual([]);
+  await h.attachments.remove([attachment.id]);
+  await h.restart(["pal.skills"]);
+  expect(
+    (await h.list()).find((item) => item.id === installed.skillId),
+  ).toMatchObject({ enabled: true, invocationId: plan.invocationId });
+  expect(
+    (await h.skills.withScope({ projectId: "other" }).list()).some(
+      (item) => item.id === installed.skillId,
+    ),
+  ).toBe(false);
 });
 it("rejects traversal, invalid packages and aborted installs without registering partial skills", async () => {
   const h = await setup();
@@ -169,30 +121,28 @@ it("rejects traversal, invalid packages and aborted installs without registering
     "bad.zip",
     Buffer.from(traversalZip, "base64"),
   );
-  await expect(
-    h.installer.resolve({ attachmentId: bad.id }, h.context.signal),
-  ).rejects.toThrow();
-  expect(h.plugins.list("project").plugins).toHaveLength(0);
-  expect(await readdir(join(h.root, "skills/staging"))).toEqual([]);
+  await expect(h.skills.resolve({ attachmentId: bad.id })).rejects.toThrow();
+  expect(await readdir(join(h.root, "pal.skills", "staging"))).toEqual([]);
   const md = await h.attachments.upload(
     "bad.md",
     Buffer.from("---\nname: bad\nmissing closing front matter"),
   );
-  await expect(
-    h.installer.resolve({ attachmentId: md.id }, h.context.signal),
-  ).rejects.toThrow("front matter");
-  const valid = await h.attachments.upload(
+  await expect(h.skills.resolve({ attachmentId: md.id })).rejects.toThrow(
+    "front matter",
+  );
+  const good = await h.attachments.upload(
     "demo.zip",
     Buffer.from(skillZip, "base64"),
   );
-  const plan = await h.installer.resolve(
-    { attachmentId: valid.id },
-    h.context.signal,
-  );
+  const plan = (await h.skills.resolve({ attachmentId: good.id })).plans![0]!;
   await expect(
-    h.installer.install(plan.plans![0]!.id, "project", AbortSignal.abort()),
+    h.skills
+      .withScope({ ...h.context, signal: AbortSignal.abort() })
+      .install(plan.id, h.discovery),
   ).rejects.toThrow();
-  expect(h.plugins.list("project").plugins).toHaveLength(0);
+  expect(
+    (await h.list()).some((item) => item.invocationId === plan.invocationId),
+  ).toBe(false);
 });
 it("supports local SKILL.md with sibling resources and a standalone uploaded Markdown", async () => {
   const h = await setup();
@@ -201,23 +151,17 @@ it("supports local SKILL.md with sibling resources and a standalone uploaded Mar
   const body = "---\nname: Local\ndescription: local demo\n---\nRead guide.txt";
   await writeFile(join(source, "SKILL.md"), body);
   await writeFile(join(source, "guide.txt"), "guide");
-  const resolved = await h.installer.resolve(
-    { source: join(source, "SKILL.md") },
-    h.context.signal,
-  );
-  const result = await h.installer.install(
-    resolved.plans![0]!.id,
-    null,
-    h.context.signal,
-  );
+  const plan = (
+    await h.globalSkills.resolve({ source: join(source, "SKILL.md") })
+  ).plans![0]!;
+  const installed = await h.globalSkills.install(plan.id);
   await rm(source, { recursive: true });
-  expect(await readFile(join(result.rootPath, "guide.txt"), "utf8")).toBe(
-    "guide",
-  );
+  expect(
+    await h.globalSkills.resource(installed.skillId, "guide.txt"),
+  ).toMatchObject({ content: "guide" });
   const md = await h.attachments.upload("local.md", Buffer.from(body));
   expect(
-    (await h.installer.resolve({ attachmentId: md.id }, h.context.signal))
-      .plans?.[0]?.name,
+    (await h.skills.resolve({ attachmentId: md.id })).plans?.[0]?.name,
   ).toBe("Local");
 });
 it("persists attachment metadata without injecting binary contents and restricts reads to the conversation", async () => {
@@ -229,21 +173,13 @@ it("persists attachment metadata without injecting binary contents and restricts
   const message = {
     id: "user",
     role: "user" as const,
-    content: "分析这个文件，不安装",
+    content: "Analyze this file",
     createdAt: new Date().toISOString(),
     attachments: [attachment],
   };
-  await new JsonConversationRepository(join(h.root, "sessions")).save({
-    ...h.conversation,
-    messages: [message],
-  });
-  const executor = new ToolExecutor(
-    h.registry,
-    async () => true,
-    new Set(["pal.storage.read", "pal.storage.write", "pal.network.fetch"]),
-  );
+  await h.conversations.appendMessage(h.conversation.id, message);
   expect(
-    await executor.execute(
+    await h.invoke(
       {
         id: "read",
         name: "attachment_read",
@@ -253,7 +189,7 @@ it("persists attachment metadata without injecting binary contents and restricts
     ),
   ).toContain("hello");
   expect(
-    await executor.execute(
+    await h.invoke(
       {
         id: "wrong",
         name: "attachment_read",
@@ -261,13 +197,13 @@ it("persists attachment metadata without injecting binary contents and restricts
       },
       { ...h.context, projectId: "other" },
     ),
-  ).toContain("not part");
+  ).toMatch(/current conversation|attachment from this conversation/);
   const prompt = await modelMessages([message]);
   expect(prompt[1]!.content).toContain(attachment.id);
   expect(prompt[1]!.content).not.toContain('"hello":true');
-  expect(h.plugins.list("project").plugins).toEqual([]);
-  const saved = await h.conversations.get(h.conversation.id);
-  expect(saved?.messages[0]?.attachments).toEqual([attachment]);
+  expect(
+    (await h.conversations.get(h.conversation.id))?.messages[0]?.attachments,
+  ).toEqual([attachment]);
 });
 it("the same agent loop resolves, installs and sees the new skill in its next model request", async () => {
   const h = await setup();
@@ -275,28 +211,19 @@ it("the same agent loop resolves, installs and sees the new skill in its next mo
     "demo.zip",
     Buffer.from(skillZip, "base64"),
   );
-  await new JsonConversationRepository(join(h.root, "sessions")).save({
-    ...h.conversation,
-    messages: [
-      {
-        id: "u",
-        role: "user",
-        content: "Install and use",
-        createdAt: "",
-        attachments: [attachment],
-      },
-    ],
+  await h.conversations.appendMessage(h.conversation.id, {
+    id: "u",
+    role: "user",
+    content: "Install and use",
+    createdAt: new Date().toISOString(),
+    attachments: [attachment],
   });
-  const executor = new ToolExecutor(
-    h.registry,
-    async () => true,
-    new Set(["pal.storage.read", "pal.storage.write", "pal.network.fetch"]),
-  );
+  const executor = await h.manager.openExecutor(h.context);
   let step = 0;
   const model: ModelAdapter = {
     async *stream(request) {
       const results = request.messages.filter((m) => m.role === "tool");
-      if (step++ === 0) {
+      if (step++ === 0)
         yield {
           type: "tool-call",
           id: "resolve",
@@ -307,7 +234,7 @@ it("the same agent loop resolves, installs and sees the new skill in its next mo
             kind: "skill",
           },
         };
-      } else if (step === 2) {
+      else if (step === 2) {
         const result = JSON.parse(results.at(-1)!.content);
         yield {
           type: "tool-call",
@@ -316,9 +243,7 @@ it("the same agent loop resolves, installs and sees the new skill in its next mo
           input: { action: "install", planId: result.plans[0].id },
         };
       } else if (step === 3) {
-        expect(request.tools.some((tool) => tool.id === "skill_execute")).toBe(
-          true,
-        );
+        expect(request.tools.some((t) => t.id === "skill_execute")).toBe(true);
         const result = JSON.parse(results.at(-1)!.content);
         yield {
           type: "tool-call",
@@ -334,60 +259,53 @@ it("the same agent loop resolves, installs and sees the new skill in its next mo
     },
   };
   const events = [];
-  for await (const event of new AgentLoop({ model, executor }).run({
-    ...h.context,
-    messages: (await h.conversations.get(h.conversation.id))!.messages,
-    tools: [],
-  }))
-    events.push(event);
+  try {
+    for await (const event of new AgentLoop({ model, executor }).run({
+      ...h.context,
+      messages: (await h.conversations.get(h.conversation.id))!.messages,
+      tools: [],
+    }))
+      events.push(event);
+  } finally {
+    await executor.close();
+  }
   expect(step).toBe(4);
   expect(events.some((event) => event.type === "text-delta")).toBe(true);
 });
-
-it("rolls back package files and registration if activation fails", async () => {
+it("rolls back copied package files when the owner's durable preference commit fails", async () => {
   const h = await setup();
   const attachment = await h.attachments.upload(
     "demo.zip",
     Buffer.from(skillZip, "base64"),
   );
-  const resolved = await h.installer.resolve(
-    { attachmentId: attachment.id },
-    h.context.signal,
-  );
-  vi.spyOn(h.plugins, "setEnabled").mockRejectedValueOnce(
-    new Error("activation failed"),
-  );
-  await expect(
-    h.installer.install(resolved.plans![0]!.id, "project", h.context.signal),
-  ).rejects.toThrow("activation failed");
-  expect(h.plugins.list("project").plugins).toEqual([]);
-  expect(await readdir(join(h.root, "project/.pal/skills"))).toEqual([]);
-  expect(await readdir(join(h.root, "skills/staging"))).toEqual([]);
+  const plan = (await h.skills.resolve({ attachmentId: attachment.id }))
+    .plans![0]!;
+  await mkdir(join(h.root, "pal.skills", "catalog.json"));
+  await expect(h.install(plan.id)).rejects.toThrow();
+  expect(await readdir(join(h.resource.path, ".pal", "skills"))).toEqual([]);
+  expect(await readdir(join(h.root, "pal.skills", "staging"))).toEqual([]);
 });
-it("detects a modified staged package before activation", async () => {
+it("detects a modified staged package before committing installation", async () => {
   const h = await setup();
   const attachment = await h.attachments.upload(
     "demo.zip",
     Buffer.from(skillZip, "base64"),
   );
-  const resolved = await h.installer.resolve(
-    { attachmentId: attachment.id },
-    h.context.signal,
-  );
-  const plan = resolved.plans![0]!;
+  const plan = (await h.skills.resolve({ attachmentId: attachment.id }))
+    .plans![0]!;
   await writeFile(
-    join(h.root, "skills/staging", plan.id, "references/guide.txt"),
+    join(h.root, "pal.skills", "staging", plan.id, "references/guide.txt"),
     "changed",
   );
-  await expect(
-    h.installer.install(plan.id, "project", h.context.signal),
-  ).rejects.toThrow("Staged package changed");
-  expect(h.plugins.list("project").plugins).toEqual([]);
+  await expect(h.install(plan.id)).rejects.toThrow(/Staged.*changed/);
+  expect(
+    (await h.list()).some((item) => item.invocationId === plan.invocationId),
+  ).toBe(false);
 });
-it("resolves a GitHub repository and a webpage candidate without automatically installing", async () => {
+it("resolves repository and webpage candidates without automatically installing", async () => {
   const h = await setup();
-  const original = globalThis.fetch;
-  const urls: string[] = [];
+  const original = globalThis.fetch,
+    urls: string[] = [];
   globalThis.fetch = vi.fn(async (input: string | URL | Request) => {
     urls.push(String(input));
     return String(input).includes("codeload.github.com")
@@ -397,68 +315,58 @@ it("resolves a GitHub repository and a webpage candidate without automatically i
         );
   }) as typeof fetch;
   try {
-    const webpage = await h.installer.resolve(
-      { source: "https://example.com/skill" },
-      h.context.signal,
-    );
-    expect(webpage.kind).toBe("webpage");
+    const webpage = await h.skills.resolve({
+      source: "https://example.com/skill",
+    });
+    expect(webpage.kind).toBe("candidates");
     expect(webpage.candidates).toEqual(["https://github.com/test/repo"]);
-    expect(h.plugins.list("project").plugins).toEqual([]);
-    const resolved = await h.installer.resolve(
-      { source: "https://github.com/test/repo/tree/main" },
-      h.context.signal,
-    );
+    const resolved = await h.skills.resolve({
+      source: "https://github.com/test/repo/tree/main",
+    });
     expect(urls.at(-1)).toBe("https://codeload.github.com/test/repo/zip/main");
-    const shorthand = await h.installer.resolve(
-      { source: `test/repo@${resolved.plans![0]!.name}` },
-      h.context.signal,
-    );
+    const shorthand = await h.skills.resolve({
+      source: `test/repo@${resolved.plans![0]!.name}`,
+    });
     expect(shorthand.plans).toHaveLength(1);
-    expect(shorthand.plans![0]!.name).toBe(resolved.plans![0]!.name);
     expect(urls.at(-1)).toBe("https://codeload.github.com/test/repo/zip/HEAD");
     await expect(
-      h.installer.resolve({ source: "test/repo@missing" }, h.context.signal),
-    ).rejects.toThrow("not found in repository");
-    expect(
-      (
-        await h.installer.install(
-          resolved.plans![0]!.id,
-          "project",
-          h.context.signal,
-        )
-      ).status,
-    ).toBe("installed");
+      h.skills.resolve({ source: "test/repo@missing" }),
+    ).rejects.toThrow(/not found in repository|unambiguous skill name/);
+    expect((await h.install(resolved.plans![0]!.id)).status).toBe("installed");
   } finally {
     globalThis.fetch = original;
   }
 });
-
 it("manual imports stay disabled until enabled, and overlapping source directories are rejected", async () => {
   const h = await setup();
   const attachment = await h.attachments.upload(
     "demo.zip",
     Buffer.from(skillZip, "base64"),
   );
-  const plan = (
-    await h.installer.resolve({ attachmentId: attachment.id }, h.context.signal)
-  ).plans![0]!;
-  const result = await h.installer.install(
-    plan.id,
-    "project",
-    h.context.signal,
-    "disabled",
-  );
-  expect(h.plugins.list("project").plugins[0]?.effectiveEnabled).toBe(false);
-  await h.extensions.execute(
-    { action: "enable", skillId: result.skillId },
-    h.context,
-  );
-  expect(h.plugins.list("project").plugins[0]?.state).toBe("active");
+  const plan = (await h.skills.resolve({ attachmentId: attachment.id }))
+    .plans![0]!;
+  const result = await h.install(plan.id, "disabled");
+  expect(
+    (await h.list()).find((item) => item.id === result.skillId)?.enabled,
+  ).toBe(false);
+  expect(
+    await h.invoke(
+      {
+        id: "enable",
+        name: "extensions_manage",
+        input: { action: "enable", skillId: result.skillId },
+      },
+      h.context,
+    ),
+  ).toContain('"enabled":true');
+  expect(
+    (await h.list()).find((item) => item.id === result.skillId)?.enabled,
+  ).toBe(true);
   await writeFile(
     join(h.root, "SKILL.md"),
     "---\nname: Parent\ndescription: Parent\n---\nInstructions",
   );
-  await expect(
-    h.installer.resolve({ source: h.root }, h.context.signal),
-  ).rejects.toThrow("contains the installation directory");
+  await expect(h.skills.resolve({ source: h.root })).rejects.toThrow(
+    /installation directory|overlap|owner storage/i,
+  );
 });

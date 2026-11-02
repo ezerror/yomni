@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import type { CompletedRunObservation, ContextRequest } from "@anypal/contracts";
+import type {
+  CompletedRunObservation,
+  ContextRequest,
+} from "@anypal/contracts";
 import { sourceId, type MemoryEngine } from "./engine.ts";
 import { Store } from "./store.ts";
 import { assertedObservation } from "./observation-text.ts";
@@ -22,7 +25,8 @@ export class Memory {
       if (
         !this.store.config.configured ||
         !this.store.config.automatic ||
-        event.outcome !== "completed"
+        event.outcome !== "completed" ||
+        !event.projectId
       )
         return;
       const id = sourceId(event.projectId, event.runId);

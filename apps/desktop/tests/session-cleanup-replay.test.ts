@@ -1,193 +1,149 @@
-import { it, expect, vi } from "vitest";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import type { SessionId } from "@anypal/contracts";
+import { expect, it, vi } from "vitest";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
-import type { Conversation, SessionId } from "@anypal/contracts";
-import { ConversationService } from "../src/main/services/conversation-service";
-import { RunService } from "./fixtures/default-agent";
+import { parsePluginManifest } from "@anypal/plugin-host";
+import {
+  AGENT_SUPPORT_PROVIDER_CONTRACTS,
+  type AgentSupportSessionDeleted,
+} from "@anypal/contracts/agent-support";
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { conversationOwner } from "./fixtures/conversation-owner";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+import type { ConversationOwnerOptions } from "./fixtures/conversation-runtime";
 
-const unusedModels = { connections: undefined } as never;
-
-it("drains a second deletion arriving during an active cleanup pass without waiting for the timer", async () => {
-  const records = new Map(
-    ["a", "b"].map((id) => [
-      id,
-      {
-        id: id as SessionId,
-        projectId: "p",
-        title: id,
-        createdAt: "now",
-        updatedAt: "now",
-        messages: [],
-      } as Conversation,
-    ]),
-  );
-  const conversations = new ConversationService({
-    list: async () => [...records.values()],
-    get: async (id) => records.get(id) ?? null,
-    save: async (value) => {
-      records.set(value.id, value);
-    },
-  });
-  let release!: () => void, entered!: () => void;
-  const pending = new Promise<void>((resolve) => {
-      release = resolve;
-    }),
-    started = new Promise<void>((resolve) => {
-      entered = resolve;
-    });
-  const runs = new RunService(
-    conversations,
-    unusedModels,
-    null!,
-    () => {},
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    {
-      owners: () => ["memory"],
-      deliver: async (_owner, event) => {
-        if (event.sessionId === "a") {
-          entered();
-          await pending;
-        }
-        return true;
+async function fixture(
+  deliver: (event: AgentSupportSessionDeleted) => Promise<void>,
+  faults?: ConversationOwnerOptions["faults"],
+) {
+  const source = {
+    manifest: parsePluginManifest({
+      id: "example.cleanup",
+      name: "Cleanup",
+      version: "1",
+      apiVersion: 1,
+      main: "test",
+      permissions: ["pal.agent-support.manage"],
+      optionalPermissions: ["pal.agent-support.manage"],
+      declarations: {},
+      provides: {
+        "example.cleanup.agent-support.cleanups":
+          AGENT_SUPPORT_PROVIDER_CONTRACTS.cleanups,
       },
-    },
+    }),
+    load: async () => ({
+      activate: async (host: import("@anypal/contracts").PluginContext) =>
+        agentSupportContributions(host, { sessionDeleted: deliver }),
+    }),
+  };
+  return conversationOwner({
+    ...(faults ? { faults } : {}),
+    sources: [await builtSource("agent-support"), source],
+  });
+}
+
+it("drains a second deletion arriving during a cleanup pass without depending on a Run owner", async () => {
+  let release!: () => void, entered!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const started = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  let first = "";
+  const deliver = vi.fn(async (event: AgentSupportSessionDeleted) => {
+    if (event.sessionId === first) {
+      entered();
+      await gate;
+    }
+  });
+  const f = await fixture(deliver);
+  const a = await f.records.create({ title: "First" }),
+    b = await f.records.create({ title: "Second" });
+  first = a.id;
+  await f.domainClient.delete(a.id as SessionId);
+  await started;
+  await f.domainClient.delete(b.id as SessionId);
+  release();
+  await vi.waitFor(async () =>
+    expect(await f.domainClient.pendingPluginCleanups()).toEqual([]),
   );
-  try {
-    await runs.deleteSession("a" as SessionId);
-    await started;
-    await runs.deleteSession("b" as SessionId);
-    release();
-    await vi.waitFor(() =>
-      expect(records.get("b")!.pendingPluginCleanup?.owners).toEqual([]),
-    );
-  } finally {
-    release();
-    await runs.closeObservationReplay();
-  }
+  expect(deliver.mock.calls.map(([event]) => event.sessionId)).toEqual([
+    a.id,
+    b.id,
+  ]);
+  expect(
+    f.runtime.list().some((entry) => entry.manifest.id === "pal.runs"),
+  ).toBe(false);
 });
 
 it.each([false, true])(
-  "revokes execution after a committed deletion with cleanup failure (committed=%s)",
+  "preserves deletion truth and cleanup receipts when a remove acknowledgement fails (committed=%s)",
   async (committed) => {
-    let stored: Conversation = {
-      id: "s" as SessionId,
-      projectId: "p",
-      title: "source",
-      createdAt: "now",
-      updatedAt: "now",
-      messages: [],
-    };
-    const conversations = new ConversationService({
-      list: async () => [stored],
-      get: async () => stored,
-      save: async (value) => {
-        if (committed) stored = value;
+    const delivered = vi.fn(async (_event: AgentSupportSessionDeleted) => {
+      throw new Error("Provider storage is temporarily unavailable");
+    });
+    const f = await fixture(delivered, {
+      recordRemove: async (_input, perform) => {
+        if (committed) await perform();
         throw new Error("file locked");
       },
     });
-    const setPending = vi.fn();
-    const runs = new RunService(
-      conversations,
-      unusedModels,
-      null!,
-      () => {},
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      { owners: () => ["memory"], deliver: async () => false, setPending },
-    );
-    const cancel = vi.spyOn(runs, "cancelSession");
-    try {
-      await expect(runs.deleteSession(stored.id, true)).rejects.toThrow(
-        "file locked",
-      );
-      if (committed) {
-        expect(cancel).toHaveBeenCalledWith(stored.id);
-        expect(setPending).toHaveBeenCalledWith(["memory"]);
-        expect(stored.pendingPluginCleanup).toEqual({
-          owners: ["memory"],
+    const record = await f.records.create({ title: "Source", projectId: "p" });
+    await expect(
+      f.domainClient.delete(record.id as SessionId, {
+        owners: [],
+        forgetDerivedData: true,
+      }),
+    ).rejects.toThrow("file locked");
+    const stored = await f.records.get({ id: record.id, includeDeleted: true });
+    if (committed) {
+      expect(stored?.deletedAt).toBeDefined();
+      expect(await f.domainClient.pendingPluginCleanups()).toEqual([
+        expect.objectContaining({
+          sessionId: record.id,
+          owners: ["example.cleanup"],
           forgetDerivedData: true,
-        });
-      } else {
-        expect(cancel).not.toHaveBeenCalled();
-        expect(setPending).not.toHaveBeenCalled();
-        expect(stored.deletedAt).toBeUndefined();
-      }
-    } finally {
-      await runs.closeObservationReplay();
+        }),
+      ]);
+    } else {
+      expect(stored?.deletedAt).toBeUndefined();
+      expect(await f.domainClient.pendingPluginCleanups()).toEqual([]);
+      expect(delivered).not.toHaveBeenCalled();
     }
   },
 );
 
-it("retries session cleanup independently of a corrupt observation queue and stops its timer on close", async () => {
-  const root = await mkdtemp(join(tmpdir(), "cleanup-replay-"));
-  const queue = join(root, "observations.json");
-  await writeFile(queue, "not valid JSON");
-  let stored: Conversation = {
-    id: "s" as SessionId,
-    projectId: "p",
-    title: "deleted",
-    createdAt: "now",
-    updatedAt: "now",
-    deletedAt: "now",
-    messages: [],
-    pendingPluginCleanup: { owners: ["memory"], forgetDerivedData: true },
-  };
-  const conversations = new ConversationService({
-    list: async () => [stored],
-    get: async () => stored,
-    save: async (value) => {
-      stored = value;
-    },
+it("retries cleanup after provider recovery independently of a corrupt Run observation queue", async () => {
+  let available = false;
+  const deliver = vi.fn(async (_event: AgentSupportSessionDeleted) => {
+    if (!available)
+      throw new Error("Provider storage is temporarily unavailable");
   });
-  const deliver = vi
-    .fn(async () => true)
-    .mockRejectedValueOnce(new Error("temporary storage failure"));
-  const setPending = vi.fn();
-  const runs = new RunService(
-    conversations,
-    unusedModels,
-    null!,
-    () => {},
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    async () => "done",
-    { owners: () => ["memory"], deliver, setPending },
+  const f = await fixture(deliver);
+  await mkdir(join(f.root, "pal.runs"), { recursive: true });
+  await writeFile(
+    join(f.root, "pal.runs", "observations.json"),
+    "not valid JSON",
   );
-  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
-  try {
-    await expect(runs.initializeObservationReplay(queue)).rejects.toThrow();
-    vi.useFakeTimers();
-    await runs.startSessionCleanupReplay();
-    expect(stored.pendingPluginCleanup?.owners).toEqual(["memory"]);
-    expect(setPending).toHaveBeenLastCalledWith(["memory"]);
-    await vi.advanceTimersByTimeAsync(60_000);
-    expect(deliver).toHaveBeenCalledTimes(2);
-    expect(stored.pendingPluginCleanup?.owners).toEqual([]);
-    expect(setPending).toHaveBeenLastCalledWith([]);
-    await runs.closeObservationReplay();
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(deliver).toHaveBeenCalledTimes(2);
-    expect(vi.getTimerCount()).toBe(0);
-  } finally {
-    await runs.closeObservationReplay();
-    vi.useRealTimers();
-    warning.mockRestore();
-    await rm(root, { recursive: true, force: true });
-  }
+  const record = await f.records.create({ title: "Delete" });
+  await f.domainClient.delete(record.id as SessionId, {
+    owners: [],
+    forgetDerivedData: true,
+  });
+  await vi.waitFor(() => expect(deliver).toHaveBeenCalledOnce());
+  expect(await f.domainClient.pendingPluginCleanups()).toHaveLength(1);
+  const selected = new Set(f.runtime.list().map((entry) => entry.manifest.id));
+  selected.delete("example.cleanup");
+  await f.runtime.reconcile(selected);
+  available = true;
+  selected.add("example.cleanup");
+  await f.runtime.reconcile(selected);
+  await vi.waitFor(async () =>
+    expect(await f.domainClient.pendingPluginCleanups()).toEqual([]),
+  );
+  expect(deliver).toHaveBeenCalledTimes(2);
+  await f.runtime.close();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(deliver).toHaveBeenCalledTimes(2);
 });

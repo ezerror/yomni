@@ -1,11 +1,8 @@
-import { workspaceShellSource } from "../src/main/plugins/embedded/workspace-modes";
-import {
-  executorSource,
-  EXECUTOR_OWNER,
-} from "../src/main/plugins/embedded/executors";
+import { configurationLifecycleSource } from "../src/main/platform/configuration-lifecycle-source";
+import { builtSource } from "../../../tools/test-fixtures/run-owner";
+
 import { expect, it, vi } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
 import { mkdtemp, mkdir, stat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -17,28 +14,31 @@ import {
   type PluginContext,
   type SessionId,
 } from "@anypal/contracts";
-import {
-  CONVERSATION_READ,
-  CONVERSATION_OWNER,
-} from "../src/main/plugins/embedded/conversation-operations";
-import { conversationProviderSource } from "../src/main/plugins/embedded/conversations";
+import { localPluginSource } from "../src/main/plugins/local-plugin-source";
+const CONVERSATION_OWNER = "pal.app-conversations",
+  CONVERSATION_READ = "pal.app-conversations.read";
 import {
   appShellSource,
   APP_SHELL_OWNER,
-} from "../src/main/plugins/embedded/app-shell";
+} from "../../../tools/test-fixtures/project-workspace-consumer";
 import { isolatedProjectOwner } from "./fixtures/project-owner";
 import {
   PROJECT_CATALOG_CONTRACT,
   PROJECT_OPERATIONS_CONTRACT,
 } from "@anypal/contracts";
-import { ConversationService } from "../src/main/services/conversation-service";
+import type { ConversationService } from "../src/main/services/conversation-service";
+import {
+  conversationOwnerSources,
+  connectConversationClient,
+} from "./fixtures/conversation-bridge";
+import { CONVERSATION_RECORDS_WRITE } from "@anypal/contracts/conversation-records";
 
 it("routes the shell and external conversation observers through declared project and conversation providers", async () => {
   const directory = await mkdtemp(
     join(tmpdir(), "pal-embedded-conversations-"),
   );
   const sessionId = "aee48aaf-974c-4bd4-9b93-56e77809a18b" as SessionId;
-  const initial: Conversation = {
+  let initial: Conversation = {
     id: sessionId,
     projectId: "default",
     title: "Before",
@@ -46,25 +46,54 @@ it("routes the shell and external conversation observers through declared projec
     updatedAt: "2026-01-01T00:00:00.000Z",
     messages: [],
   };
-  const stored = new Map<SessionId, Conversation>([[sessionId, initial]]);
-  const save = vi.fn(async (value: Conversation) => {
-    stored.set(value.id, structuredClone(value));
-  });
-  const conversations = new ConversationService({
-    list: async () => [...stored.values()],
-    get: async (id) => stored.get(id) ?? null,
-    save,
-  });
+  let conversations!: ConversationService;
   let observers = 0;
-  const onChanged = conversations.onChanged.bind(conversations);
-  vi.spyOn(conversations, "onChanged").mockImplementation((listener) => {
-    observers++;
-    const dispose = onChanged(listener);
-    return () => {
-      observers--;
-      dispose();
+  const owners = [
+    configurationLifecycleSource({ forget: async () => {} }),
+    ...(await conversationOwnerSources({ history: true })),
+    await localPluginSource(
+      join(import.meta.dirname, "../../../plugins/conversation-workspaces"),
+    ),
+  ];
+  const workflow = owners.find(
+    (source) => source.manifest.id === "pal.conversation-workflow",
+  )!;
+  const loadWorkflow = workflow.load.bind(workflow);
+  workflow.load = async () => {
+    const module = await loadWorkflow();
+    return {
+      ...module,
+      async activate(host) {
+        const result = (await module.activate(host))!;
+        const event =
+          result.services!["pal.conversation-workflow.query"]!.events!.changed!;
+        const subscribe = event.subscribe.bind(event);
+        return {
+          ...result,
+          services: {
+            ...result.services,
+            "pal.conversation-workflow.query": {
+              ...result.services!["pal.conversation-workflow.query"]!,
+              events: {
+                ...result.services!["pal.conversation-workflow.query"]!.events,
+                changed: {
+                  ...event,
+                  subscribe(emit, context) {
+                    ++observers;
+                    const off = subscribe(emit, context);
+                    return () => {
+                      --observers;
+                      off();
+                    };
+                  },
+                },
+              },
+            },
+          },
+        };
+      },
     };
-  });
+  };
   const initialProjects = await isolatedProjectOwner(directory);
   const projects = initialProjects.projects;
   const projectProvider = initialProjects.source;
@@ -73,36 +102,22 @@ it("routes the shell and external conversation observers through declared projec
   await mkdir(removableDirectory);
   await projects.importDirectory(removableDirectory);
   const removableId = projects.snapshot().activeId;
-  await initialProjects.runtime.close();
   await projects.close();
-  const conversationProvider = conversationProviderSource({
-    conversations,
-    attachments: {
-      clone: async () => {
-        throw new Error("unused");
-      },
-      remove: async () => {},
-    },
-    historyIndex: { search: async () => null },
-    runs: () => ({
-      deleteSession: async () => {},
-      deleteMessageTurn: async () => {
-        throw new Error("unused");
-      },
-    }),
-  });
+  await initialProjects.runtime.close();
+  const conversationProvider = await localPluginSource(
+    join(import.meta.dirname, "../../../plugins/conversation-views"),
+  );
   const notifications: { alias: string; value: unknown }[] = [];
-  const runtime = new AgentPluginRuntime(
-    new ToolRegistry(),
+  const runtime = new PluginRuntime(
+    [],
     () => true,
     async (id) => join(directory, id),
   );
-  runtime.add(
-    executorSource(() => ({ list: async () => ({ items: [] }) }) as never),
-  );
+  const workspaceShellSource = await builtSource("workbench");
   runtime.add(workspaceShellSource);
   for (const source of initialProjects.sources) runtime.add(source);
-  runtime.add(conversationProvider.source);
+  for (const source of owners) runtime.add(source);
+  runtime.add(conversationProvider);
   runtime.add(
     appShellSource((alias, value) => notifications.push({ alias, value })),
   );
@@ -134,8 +149,8 @@ it("routes the shell and external conversation observers through declared projec
     },
   });
   const wanted = new Set([
-    EXECUTOR_OWNER,
     ...initialProjects.sources.map((source) => source.manifest.id),
+    ...owners.map((source) => source.manifest.id),
     CONVERSATION_OWNER,
     APP_SHELL_OWNER,
     workspaceShellSource.manifest.id,
@@ -147,8 +162,26 @@ it("routes the shell and external conversation observers through declared projec
       runtime.list().every((entry) => entry.state === "active"),
       JSON.stringify(runtime.list()),
     ).toBe(true);
+    conversations = connectConversationClient(runtime);
+    await runtime.services
+      .hostHandle(
+        { provider: "pal.conversations", service: "pal.conversations.write" },
+        CONVERSATION_RECORDS_WRITE,
+      )
+      .call("create", {
+        id: sessionId,
+        projectId: "default",
+        title: "Before",
+        initial: {
+          messages: [],
+          preferences: {},
+          pinned: false,
+          archived: false,
+        },
+      });
+    initial = (await conversations.get(sessionId))!;
     expect(
-      Object.values(conversationProvider.source.manifest.provides!)
+      Object.values(conversationProvider.manifest.provides!)
         .map((service) => service.contract)
         .sort(),
     ).toEqual([
@@ -158,11 +191,14 @@ it("routes the shell and external conversation observers through declared projec
       "pal.conversations.operations",
     ]);
     const read = handles!.conversations!;
-    const list = conversations.list.bind(conversations);
-    vi.spyOn(conversations, "list").mockImplementationOnce(
-      async (projectId) => {
+    const queryList = runtime.services.resolve(
+      "pal.conversation-workflow.query",
+    )!.methods.list!;
+    const list = queryList.call.bind(queryList);
+    vi.spyOn(queryList, "call").mockImplementationOnce(
+      async (input, context) => {
         await new Promise((resolve) => setTimeout(resolve, 6000));
-        return list(projectId);
+        return list(input, context);
       },
     );
     vi.useFakeTimers();
@@ -172,9 +208,19 @@ it("routes the shell and external conversation observers through declared projec
         { projectId: "default" },
         { projectId: "default" },
       );
-      const checked = expect(slow).resolves.toEqual([initial]);
-      await vi.advanceTimersByTimeAsync(6001);
-      await checked;
+      await Promise.all([
+        expect(slow).resolves.toEqual([
+          {
+            id: initial.id,
+            projectId: initial.projectId,
+            title: initial.title,
+            updatedAt: initial.updatedAt,
+            pinned: false,
+            archived: false,
+          },
+        ]),
+        vi.advanceTimersByTimeAsync(6001),
+      ]);
     } finally {
       vi.useRealTimers();
     }
@@ -216,13 +262,16 @@ it("routes the shell and external conversation observers through declared projec
     );
     const event = (await next).value as ConversationCatalogEvent;
     expect(event).toEqual({ sessionId, projectId: "default", deleted: false });
-    expect(stored.get(sessionId)?.title).toBe("After");
+    expect((await conversations.get(sessionId))?.title).toBe("After");
     expect(notifications).toContainEqual({
       alias: "conversations",
       value: event,
     });
     const notificationCount = notifications.length;
-    save.mockRejectedValueOnce(new Error("disk full"));
+    vi.spyOn(
+      runtime.services.resolve("pal.conversations.write")!.methods.commit!,
+      "call",
+    ).mockRejectedValueOnce(new Error("disk full"));
     await expect(
       write.call(
         "update",
@@ -230,18 +279,13 @@ it("routes the shell and external conversation observers through declared projec
         { projectId: "default" },
       ),
     ).rejects.toThrow("disk full");
-    expect(stored.get(sessionId)?.title).toBe("After");
+    expect((await conversations.get(sessionId))?.title).toBe("After");
     expect(notifications).toHaveLength(notificationCount);
     const create = runtime.serviceHandle(
       APP_SHELL_OWNER,
       "conversationOperations",
-      "independent",
     );
-    const created = (await create.call(
-      "create",
-      { projectId: "independent" },
-      { projectId: "independent" },
-    )) as Conversation;
+    const created = (await create.call("create", {})) as Conversation;
     const projectCatalog = runtime.services.hostHandle(
       { provider: "pal.app-projects", service: "pal.app-projects.catalog" },
       PROJECT_CATALOG_CONTRACT,
@@ -287,9 +331,9 @@ it("routes the shell and external conversation observers through declared projec
     await vi.waitFor(async () =>
       expect(await conversations.get(draft.id)).toBeNull(),
     );
-    expect(stored.get(sessionId)?.title).toBe("After");
+    expect((await conversations.get(sessionId))?.title).toBe("After");
     await runtime.reconcile(
-      new Set([...wanted].filter((id) => id !== projectProvider.manifest.id)),
+      new Set([...wanted].filter((id) => id !== CONVERSATION_OWNER)),
     );
     expect(await pending).toBe("revoked");
     expect(observers).toBe(0);
@@ -308,14 +352,15 @@ it("retains a project removal delivered while the initial catalog snapshot is in
   await initialProjects.projects.importDirectory(raceDirectory);
   const removedId = initialProjects.projects.snapshot().activeId;
   const source = initialProjects.source;
-  await initialProjects.runtime.close();
   await initialProjects.projects.close();
-  const conversations = new ConversationService({
-    list: async () => [],
-    get: async () => null,
-    save: async () => {},
-  });
-  const draft = await conversations.create(removedId);
+  await initialProjects.runtime.close();
+  const owners = [
+    configurationLifecycleSource({ forget: async () => {} }),
+    ...(await conversationOwnerSources({ history: true })),
+    await localPluginSource(
+      join(import.meta.dirname, "../../../plugins/conversation-workspaces"),
+    ),
+  ];
   let release!: () => void;
   const blocked = new Promise<void>((resolve) => {
     release = resolve;
@@ -362,22 +407,9 @@ it("retains a project removal delivered while the initial catalog snapshot is in
       };
     },
   };
-  const combined = conversationProviderSource({
-    conversations,
-    attachments: {
-      clone: async () => {
-        throw new Error("unused");
-      },
-      remove: async () => {},
-    },
-    historyIndex: { search: async () => null },
-    runs: () => ({
-      deleteSession: async () => {},
-      deleteMessageTurn: async () => {
-        throw new Error("unused");
-      },
-    }),
-  });
+  const combined = await localPluginSource(
+    join(import.meta.dirname, "../../../plugins/conversation-views"),
+  );
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -386,12 +418,20 @@ it("retains a project removal delivered while the initial catalog snapshot is in
   runtime.add(provider);
   for (const source of initialProjects.sources)
     if (source.manifest.id !== provider.manifest.id) runtime.add(source);
-  runtime.add(combined.source);
+  for (const source of owners) runtime.add(source);
+  const base = [...initialProjects.sources, ...owners].map(
+    (source) => source.manifest.id,
+  );
+  await runtime.reconcile(new Set(base));
+  const conversations = connectConversationClient(runtime);
+  const draft = await conversations.create(removedId);
+  runtime.add(combined);
   try {
     const activating = runtime.reconcile(
       new Set([
         ...initialProjects.sources.map((entry) => entry.manifest.id),
-        combined.source.manifest.id,
+        ...owners.map((entry) => entry.manifest.id),
+        combined.manifest.id,
       ]),
     );
     await snapshotStarted;
@@ -407,7 +447,7 @@ it("retains a project removal delivered while the initial catalog snapshot is in
     release();
     await activating;
     expect(
-      runtime.available(combined.source.manifest.id),
+      runtime.available(combined.manifest.id),
       JSON.stringify(runtime.list()),
     ).toBe(true);
     await vi.waitFor(async () =>

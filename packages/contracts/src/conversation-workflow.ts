@@ -1,0 +1,369 @@
+import type {
+  Conversation,
+  ConversationSummary,
+  ConversationPatch,
+  ChatMessage,
+  ContextCheckpoint,
+  RunLifecycle,
+  RunId,
+  SessionId,
+} from "./session";
+import type { RunSnapshot } from "./models";
+import type { ConversationRecordHistoryBase } from "./conversation-records";
+
+export const CONVERSATION_WORKFLOW_OWNER = "pal.conversation-workflow";
+export const CONVERSATION_WORKFLOW_QUERY = {
+  contract: "pal.conversations.workflow.query",
+  apiVersion: 1,
+} as const;
+export const CONVERSATION_WORKFLOW_WRITE = {
+  contract: "pal.conversations.workflow.write",
+  apiVersion: 1,
+} as const;
+export const CONVERSATION_WORKFLOW_RUNS = {
+  contract: "pal.conversations.workflow.runs",
+  apiVersion: 1,
+} as const;
+export const CONVERSATION_WORKFLOW_QUEUE = {
+  contract: "pal.conversations.workflow.queue",
+  apiVersion: 1,
+} as const;
+/** Deletion receipts only; this service grants no conversation bodies or editing rights. */
+export const CONVERSATION_WORKFLOW_CLEANUPS = {
+  contract: "pal.conversations.workflow.cleanups",
+  apiVersion: 1,
+} as const;
+export interface ConversationCleanupOperations {
+  pending(): Promise<readonly ConversationWorkflowDeleted[]>;
+  acknowledge(sessionId: SessionId, owner: string): Promise<void>;
+}
+export interface ConversationCleanupChange {
+  readonly sessionId: SessionId;
+}
+/** Optional content owner; refs and conversation metadata remain with the record owner. */
+export const CONVERSATION_ATTACHMENT_CONTENT = {
+  contract: "pal.attachments.content",
+  apiVersion: 1,
+} as const;
+
+export type ConversationWorkflowScheduledSource = Omit<
+  NonNullable<Conversation["scheduledSource"]>,
+  "projectId"
+> & { readonly projectId?: string };
+export type ConversationWorkflowSnapshot = Omit<
+  Conversation,
+  "projectId" | "scheduledSource"
+> & {
+  readonly projectId?: string;
+  readonly scheduledSource?: ConversationWorkflowScheduledSource;
+  readonly recordRevision?: number;
+  readonly runRevision?: number;
+  readonly inputHistory?: ConversationRecordHistoryBase;
+  readonly inputClosed?: boolean;
+  readonly recordBase?: ConversationRecordHistoryBase;
+};
+export type ConversationWorkflowSummary = Omit<
+  ConversationSummary,
+  "projectId"
+> & { readonly projectId?: string };
+export type ConversationWorkflowRun = Omit<RunSnapshot, "projectId"> & {
+  readonly projectId?: string;
+};
+export interface ConversationWorkflowChange {
+  readonly sessionId: SessionId;
+  readonly projectId?: string;
+  readonly deleted?: boolean;
+}
+export interface ConversationWorkflowDeleted {
+  readonly sessionId: SessionId;
+  readonly projectId?: string;
+  readonly owners: readonly string[];
+  readonly forgetDerivedData: boolean;
+}
+export type UnstartedRunReconciliation =
+  | "absent"
+  | "reconciled"
+  | "terminal"
+  | "deleted"
+  | "conflict";
+
+export type ToolExecutionUpdate =
+  | { readonly type: "prepared"; readonly assistant: ChatMessage }
+  | { readonly type: "dispatched"; readonly callId: string }
+  | { readonly type: "result"; readonly message: ChatMessage };
+
+export interface ConversationWorkflowOperations {
+  /** Seal this run's admission while retaining already queued input for a later turn. */
+  closeInput(id: SessionId, runId: RunId): Promise<void>;
+  catalog(): Promise<readonly ConversationWorkflowSummary[]>;
+  claimQueuedInput(
+    id: SessionId,
+    projectId: string | undefined,
+    messageId: string,
+  ): Promise<ChatMessage>;
+  markQueuedInputFailed(
+    id: SessionId,
+    projectId: string | undefined,
+    messageId: string,
+    error: string,
+  ): Promise<void>;
+  clearQueuedInputs(
+    id: SessionId,
+    projectId: string | undefined,
+    expectedIds: readonly string[],
+    expectedContents?: readonly string[],
+  ): Promise<void>;
+  changeQueuedInput(
+    id: SessionId,
+    projectId: string | undefined,
+    messageId: string,
+    change: import("@anypal/contracts/run-state").RunQueueChange,
+  ): Promise<void>;
+  previewMessageDeletion(
+    id: SessionId,
+    projectId: string | undefined,
+    messageId: string,
+  ): Promise<{
+    messageIds: string[];
+    attachmentIds: string[];
+    revision: string;
+    includesRecovery: boolean;
+  }>;
+  deleteMessageTurn(
+    id: SessionId,
+    projectId: string | undefined,
+    messageId: string,
+    revision: string,
+  ): Promise<void>;
+  setBookmark(
+    id: SessionId,
+    projectId: string | undefined,
+    messageId: string,
+    bookmarked: boolean,
+  ): Promise<void>;
+  fork(
+    id: SessionId,
+    projectId: string | undefined,
+    throughMessageId: string,
+    editContent?: string,
+  ): Promise<ConversationWorkflowSnapshot>;
+  list(
+    projectId: string | undefined,
+  ): Promise<readonly ConversationWorkflowSummary[]>;
+  get(id: SessionId): Promise<ConversationWorkflowSnapshot | null>;
+  workspaceSession(id: string, projectId: string | undefined): Promise<string>;
+  scheduledWorkspace(
+    id: string,
+    projectId: string | undefined,
+  ): Promise<import("@anypal/contracts").ScheduledTaskWorkspace | undefined>;
+  setWorkspaceBinding(
+    id: SessionId,
+    projectId: string | undefined,
+    binding?: NonNullable<ConversationWorkflowSnapshot["workspaceBinding"]>,
+  ): Promise<ConversationWorkflowSnapshot>;
+  workspaceUsers(
+    projectId: string | undefined,
+    resourceId: string,
+  ): Promise<readonly ConversationWorkflowSummary[]>;
+  workspaceUsersByPath(
+    projectId: string | undefined,
+    path: string,
+  ): Promise<readonly ConversationWorkflowSummary[]>;
+  stageSetup(
+    id: SessionId,
+    projectId: string | undefined,
+    message: ChatMessage,
+  ): Promise<void>;
+  updateSetupActivity(
+    id: SessionId,
+    projectId: string | undefined,
+    messageId: string,
+    update: NonNullable<ChatMessage["setupActivity"]>,
+    expectedRecordRevision: number,
+  ): Promise<void>;
+  listRuns(): Promise<readonly ConversationWorkflowRun[]>;
+  interruptActiveRuns(): Promise<void>;
+  beginRun(
+    id: SessionId,
+    projectId: string | undefined,
+    message: ChatMessage,
+    run: RunLifecycle,
+    queuedMessageId?: string,
+    expectedWorkspaceResourceId?: string | null,
+    executionBinding?: import("@anypal/contracts").ConversationExecutionBinding,
+  ): Promise<ConversationWorkflowSnapshot>;
+  updateRun(
+    id: SessionId,
+    runId: RunId,
+    patch: Partial<Omit<RunLifecycle, "version" | "runId" | "startedAt">>,
+  ): Promise<void>;
+  reconcileUnstartedRun(
+    id: SessionId,
+    projectId: string | undefined,
+    runId: RunId,
+  ): Promise<UnstartedRunReconciliation>;
+  updateRunDraft(
+    id: SessionId,
+    runId: RunId,
+    draft: Pick<RunLifecycle, "content" | "thinking" | "metrics">,
+  ): Promise<void>;
+  finishRun(
+    id: SessionId,
+    projectId: string | undefined,
+    runId: RunId,
+    status: "completed" | "cancelled" | "failed",
+    message?: ChatMessage,
+    error?: string,
+    observation?: import("@anypal/contracts").PendingRunObservation,
+  ): Promise<void>;
+  pendingObservationIntents(): Promise<
+    (import("@anypal/contracts").PendingRunObservation & {
+      sessionId: SessionId;
+      projectId?: string;
+    })[]
+  >;
+  acknowledgeObservation(
+    id: SessionId,
+    projectId: string | undefined,
+    runId: RunId,
+  ): Promise<void>;
+  update(
+    id: SessionId,
+    patch: ConversationPatch,
+  ): Promise<ConversationWorkflowSnapshot>;
+  settleGoal(
+    id: SessionId,
+    projectId: string | undefined,
+    runId: RunId,
+    complete: boolean,
+    maxIterations?: number,
+  ): Promise<ConversationWorkflowSnapshot["goal"]>;
+  setScheduledSource(
+    id: SessionId,
+    source: NonNullable<ConversationWorkflowSnapshot["scheduledSource"]>,
+  ): Promise<void>;
+  setScheduledRoleExecution(
+    id: SessionId,
+    projectId: string | undefined,
+    owner: string,
+    authorizationProjectId: string | undefined,
+    execution: NonNullable<ConversationWorkflowSnapshot["delegateExecution"]>,
+  ): Promise<void>;
+  delete(
+    id: SessionId,
+    cleanup?: {
+      readonly owners: readonly string[];
+      readonly forgetDerivedData: boolean;
+    },
+  ): Promise<void>;
+  pendingPluginCleanups(): Promise<
+    readonly import("@anypal/contracts/conversation-workflow").ConversationWorkflowDeleted[]
+  >;
+  acknowledgePluginCleanup(id: SessionId, owner: string): Promise<void>;
+  create(
+    projectId: string | undefined,
+    options?: { hidden?: boolean },
+  ): Promise<ConversationWorkflowSnapshot>;
+  createDelegate(
+    projectId: string | undefined,
+    source: NonNullable<ConversationWorkflowSnapshot["delegationSource"]>,
+    execution: NonNullable<ConversationWorkflowSnapshot["delegateExecution"]>,
+  ): Promise<ConversationWorkflowSnapshot>;
+  discardDrafts(projectId: string | undefined): Promise<void>;
+  appendMessage(
+    id: SessionId,
+    message: ChatMessage,
+    projectId?: string,
+  ): Promise<ConversationWorkflowSnapshot>;
+  appendUiMessage(
+    id: SessionId,
+    projectId: string | undefined,
+    message: ChatMessage,
+  ): Promise<ConversationWorkflowSnapshot>;
+  appendToolTurn(
+    id: SessionId,
+    messages: readonly ChatMessage[],
+  ): Promise<void>;
+  queueInput(
+    id: SessionId,
+    projectId: string | undefined,
+    message: ChatMessage,
+  ): Promise<void>;
+  saveToolExecution(
+    id: SessionId,
+    runId: RunId,
+    update: ToolExecutionUpdate,
+  ): Promise<void>;
+  recoverToolExecution(
+    id: SessionId,
+    projectId: string | undefined,
+  ): Promise<void>;
+  readPendingInputs(
+    id: SessionId,
+    claim?: boolean,
+    limit?: number,
+    mode?: "all" | "steer",
+  ): Promise<import("@anypal/contracts/run-state").RunQueueRead>;
+  releaseQueuedInput(id: SessionId, messageId: string): Promise<void>;
+  saveContextCheckpoint(
+    id: SessionId,
+    checkpoint: ContextCheckpoint,
+  ): Promise<void>;
+}
+
+export const CONVERSATION_WORKFLOW_QUERY_METHODS = [
+  "catalog",
+  "previewMessageDeletion",
+  "list",
+  "get",
+  "workspaceSession",
+  "scheduledWorkspace",
+  "workspaceUsers",
+  "workspaceUsersByPath",
+  "listRuns",
+  "pendingObservationIntents",
+  "pendingPluginCleanups",
+] as const;
+export const CONVERSATION_WORKFLOW_WRITE_METHODS = [
+  "deleteMessageTurn",
+  "setBookmark",
+  "fork",
+  "setWorkspaceBinding",
+  "stageSetup",
+  "updateSetupActivity",
+  "update",
+  "setScheduledSource",
+  "setScheduledRoleExecution",
+  "delete",
+  "acknowledgePluginCleanup",
+  "create",
+  "createDelegate",
+  "discardDrafts",
+  "appendMessage",
+  "appendUiMessage",
+] as const;
+
+export const CONVERSATION_WORKFLOW_EXECUTION_METHODS = [
+  "closeInput",
+  "interruptActiveRuns",
+  "beginRun",
+  "updateRun",
+  "reconcileUnstartedRun",
+  "updateRunDraft",
+  "finishRun",
+  "acknowledgeObservation",
+  "settleGoal",
+  "appendToolTurn",
+  "saveToolExecution",
+  "recoverToolExecution",
+  "saveContextCheckpoint",
+] as const;
+export const CONVERSATION_WORKFLOW_QUEUE_METHODS = [
+  "claimQueuedInput",
+  "markQueuedInputFailed",
+  "clearQueuedInputs",
+  "changeQueuedInput",
+  "queueInput",
+  "readPendingInputs",
+  "releaseQueuedInput",
+] as const;

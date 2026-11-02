@@ -11,6 +11,8 @@ const en = {
   annotationPlaceholder: "Describe what you want to change or ask…",
   annotationAdd: "Add to conversation",
   annotationAdded: "Annotation added to the conversation draft",
+  annotationFailed:
+    "Could not update the comment. Enable Composer and Content, then select the page area and try again.",
   extensions: "Extensions",
   extensionEmpty: "No extensions installed",
   extensionDirectory: "Load unpacked",
@@ -159,6 +161,8 @@ const zh: typeof en = {
   annotationPlaceholder: "描述你希望修改或询问的内容…",
   annotationAdd: "添加到对话",
   annotationAdded: "批注已添加到对话草稿",
+  annotationFailed:
+    "无法更新批注。请启用输入框和内容插件，重新选择网页区域后重试。",
   extensions: "扩展",
   extensionEmpty: "尚未安装扩展",
   extensionDirectory: "加载解压扩展",

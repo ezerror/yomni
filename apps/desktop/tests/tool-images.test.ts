@@ -1,6 +1,9 @@
 import { it, expect } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@anypal/agent-host";
-import { openAiMessages, anthropicMessages } from "./fixtures/model-wire";
+import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
+import {
+  openAiMessages,
+  anthropicMessages,
+} from "../../../tools/test-fixtures/model-wire";
 import type { ChatMessage } from "@anypal/contracts";
 it("keeps bounded images outside text truncation and emits provider image blocks after a tool batch", async () => {
   const image = { mimeType: "image/png" as const, data: "aGVsbG8=" };

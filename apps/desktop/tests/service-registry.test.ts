@@ -1,8 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import {
-  ServiceRegistry,
-  SERVICE_CALL_TIMEOUT_MS,
-} from "../../../packages/plugin-host/src/service-registry";
+import { ServiceRegistry } from "../../../packages/plugin-host/src/service-registry";
 import type {
   PluginPermission,
   PluginService,
@@ -93,6 +90,59 @@ describe("plugin services", () => {
     expect(handleFor(allowed, "provider.spawn")).toBeDefined();
   });
 
+  it("admits a shared contract for its permitted methods and events without granting its write operations", async () => {
+    const read = "pal.fs.read";
+    const write = "pal.fs.write";
+    const registry = new ServiceRegistry(
+      () => true,
+      (owner) => new Set(owner === "consumer" ? [read] : [read, write]),
+    );
+    const writes = vi.fn(async () => "written");
+    let emit!: (value: unknown) => void;
+    registry.register("provider", {
+      "provider.documents": {
+        contract: "example.test",
+        apiVersion: 1,
+        methods: {
+          read: { requiredPermissions: [read], call: async () => "document" },
+          write: {
+            requiredPermissions: [write],
+            call: writes,
+            stream: async function* () {
+              writes();
+              yield "written";
+            },
+          },
+        },
+        events: {
+          changed: {
+            requiredPermissions: [read],
+            subscribe: (listener) => {
+              emit = listener;
+              return () => {};
+            },
+          },
+          edited: { requiredPermissions: [write], subscribe: () => () => {} },
+        },
+      },
+    });
+    const handle = handleFor(registry, "provider.documents")!;
+    expect(handle).toBeDefined();
+    expect(await handle.call("read", {})).toBe("document");
+    await expect(handle.call("write", {})).rejects.toThrow(/permission/i);
+    expect(() => handle.stream("write", {})).toThrow(/permission/i);
+    expect(() => handle.subscribe("edited")).toThrow(/permission/i);
+    const channel = handle.subscribe("changed");
+    try {
+      const next = channel.next();
+      emit("saved");
+      expect(await next).toEqual({ done: false, value: "saved" });
+      expect(writes).not.toHaveBeenCalled();
+    } finally {
+      await channel.return?.();
+    }
+  });
+
   it("hides a service whose provider is unavailable, and fails a call made anyway", async () => {
     let live = true;
     const registry = new ServiceRegistry(
@@ -126,7 +176,7 @@ describe("plugin services", () => {
     ).rejects.toThrow("Service unavailable");
   });
 
-  it("bounds mutual recursion by call depth", async () => {
+  it("supports layered services beyond the former depth quota", async () => {
     const registry = new ServiceRegistry(() => true);
     const bounce = (own: string, other: string): PluginService => ({
       contract: "example.test",
@@ -134,10 +184,11 @@ describe("plugin services", () => {
       methods: {
         run: {
           call: async (input, context) => {
+            if (Number(input) === 0) return context.depth;
             const next = handleFor(registry, other, 1, own);
             return next!.call(
               "run",
-              input,
+              Number(input) - 1,
               context.projectId === undefined
                 ? {}
                 : { projectId: context.projectId },
@@ -149,8 +200,8 @@ describe("plugin services", () => {
     registry.register("a", { "a.ping": bounce("a", "b.pong") });
     registry.register("b", { "b.pong": bounce("b", "a.ping") });
     await expect(
-      handleFor(registry, "b.pong", 1, "a")!.call("run", {}),
-    ).rejects.toThrow(/depth/);
+      handleFor(registry, "b.pong", 1, "a")!.call("run", 24),
+    ).resolves.toBe(25);
   });
 
   it("rejects input and result that cannot be structured-cloned", async () => {
@@ -170,7 +221,7 @@ describe("plugin services", () => {
     ).rejects.toThrow(/result must be structured-cloneable/);
   });
 
-  it("rejects a call whose provider ignores the abort signal", async () => {
+  it("honors an explicitly requested deadline even if the provider ignores abort", async () => {
     vi.useFakeTimers();
     try {
       const registry = new ServiceRegistry(() => true);
@@ -178,13 +229,35 @@ describe("plugin services", () => {
         "provider.hang": service({ call: () => new Promise(() => {}) }),
       });
       const outcome = handleFor(registry, "provider.hang")!
-        .call("run", {})
+        .call("run", {}, { timeoutMs: 25 })
         .then(
           () => undefined,
           (cause: unknown) => cause,
         );
-      await vi.advanceTimersByTimeAsync(SERVICE_CALL_TIMEOUT_MS + 1);
+      await vi.advanceTimersByTimeAsync(26);
       expect(String(await outcome)).toMatch(/timed out/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps ordinary calls alive until completion or caller cancellation without a default deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      let finish!: (value: string) => void;
+      const registry = new ServiceRegistry(() => true);
+      registry.register("provider", {
+        "provider.long": service({
+          call: () =>
+            new Promise<string>((resolve) => {
+              finish = resolve;
+            }),
+        }),
+      });
+      const request = handleFor(registry, "provider.long")!.call("run", {});
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      finish("complete");
+      await expect(request).resolves.toBe("complete");
     } finally {
       vi.useRealTimers();
     }

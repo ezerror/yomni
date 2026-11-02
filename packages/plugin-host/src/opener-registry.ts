@@ -32,20 +32,12 @@ export class OpenerRegistry {
     contribution: ProjectOpenerContribution,
     projectId?: string,
   ): Promise<boolean> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const installed = await Promise.race([
-        contribution.available(),
-        new Promise<boolean>((resolve) => {
-          timer = setTimeout(() => resolve(false), 1500);
-        }),
-      ]);
+      const installed = await contribution.available();
       return installed === true && this.available(owner, projectId);
     } catch {
       // A failing probe means "not installed"; it must not break the project list.
       return false;
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -77,26 +69,8 @@ export class OpenerRegistry {
       if (!contribution) continue;
       if (!(await this.probe(owner, contribution, projectId))) return false;
       const controller = new AbortController();
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        await Promise.race([
-          contribution.open(directory, controller.signal),
-          new Promise<never>((_, reject) => {
-            timer = setTimeout(() => {
-              controller.abort(new Error("Opener timeout"));
-              reject(new Error("Opener timeout"));
-            }, 10_000);
-            controller.signal.addEventListener(
-              "abort",
-              () => reject(new Error("Opener timeout")),
-              { once: true },
-            );
-          }),
-        ]);
-        return true;
-      } finally {
-        clearTimeout(timer);
-      }
+      await contribution.open(directory, controller.signal);
+      return true;
     }
     return false;
   }

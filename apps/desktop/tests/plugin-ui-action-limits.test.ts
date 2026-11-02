@@ -138,7 +138,7 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
     ),
   ).toThrow("pal.history.read");
 });
-test("action transport accepts bounded documents, but only the registered owner contribution can opt in", async () => {
+test("action transport has no default capacity bound and enforces a producer-selected limit", async () => {
   const registry = new UiRegistry(() => true),
     act = vi.fn(async () => {});
   const contribution = {
@@ -159,10 +159,8 @@ test("action transport accepts bounded documents, but only the registered owner 
     action: { id: "save", value: "x".repeat(4001) },
   };
   expect(actionSchema.parse(request.action).value).toHaveLength(4001);
-  await expect(registry.request(request, context)).rejects.toThrow(
-    "declared input limit",
-  );
-  expect(act).not.toHaveBeenCalled();
+  await registry.request(request, context);
+  expect(act).toHaveBeenCalledOnce();
   const limits = { maxValueChars: 10000, timeoutMs: 10000 };
   registry.register(
     "example.editor",
@@ -174,7 +172,7 @@ test("action transport accepts bounded documents, but only the registered owner 
     { ...request, id: "example.editor.document" },
     context,
   );
-  expect(act).toHaveBeenCalledOnce();
+  expect(act).toHaveBeenCalledTimes(2);
   await expect(
     registry.request(
       {
@@ -192,10 +190,10 @@ test("action transport accepts bounded documents, but only the registered owner 
   ).toEqual({ maxValueChars: 10000, timeoutMs: 10000 });
   expect(() =>
     actionSchema.parse({ id: "save", value: "x".repeat(32 * 1024 * 1024 + 1) }),
-  ).toThrow();
+  ).not.toThrow();
 });
 
-test("dense data views use immutable opt-in budgets without widening default contributions or depth", async () => {
+test("dense data views retain producer-selected budgets without implicit value, depth or character limits", async () => {
   const registry = new UiRegistry(() => true);
   let data: unknown = Array.from({ length: 31000 }, (_, index) => index);
   const contribution = {
@@ -212,7 +210,9 @@ test("dense data views use immutable opt-in budgets without widening default con
     sessionId: "",
     locale: "en",
   };
-  await expect(registry.request(request, context)).rejects.toThrow("complex");
+  await expect(registry.request(request, context)).resolves.toMatchObject({
+    title: "Graph",
+  });
   const limits = { maxChars: 6000000, maxValues: 40000 };
   registry.register(
     "example.graph",
@@ -228,7 +228,9 @@ test("dense data views use immutable opt-in budgets without widening default con
     registry.request({ ...request, id: "example.graph.dense" }, context),
   ).rejects.toThrow("complex");
   data = "x".repeat(5000001);
-  await expect(registry.request(request, context)).rejects.toThrow("large");
+  await expect(registry.request(request, context)).resolves.toMatchObject({
+    title: "Graph",
+  });
   await expect(
     registry.request({ ...request, id: "example.graph.dense" }, context),
   ).resolves.toMatchObject({ title: "Graph" });
@@ -240,7 +242,7 @@ test("dense data views use immutable opt-in budgets without widening default con
   for (let index = 0; index < 17; index++) data = { child: data };
   await expect(
     registry.request({ ...request, id: "example.graph.dense" }, context),
-  ).rejects.toThrow("complex");
+  ).resolves.toMatchObject({ title: "Graph" });
   expect(
     registry.list("project").find((item) => item.id === "example.graph.dense")
       ?.viewLimits,
@@ -254,7 +256,7 @@ test("dense data views use immutable opt-in budgets without widening default con
       },
       context.signal,
     ),
-  ).toThrow();
+  ).not.toThrow();
   const {
     hostRenderer: _renderer,
     workbench: _workbench,
@@ -280,7 +282,7 @@ test("dense data views use immutable opt-in budgets without widening default con
       },
       context.signal,
     ),
-  ).toThrow("Extended view limits require a frontend panel or a host renderer");
+  ).not.toThrow();
 });
 
 test("declarative configuration panels explicitly admit long form submissions", async () => {
@@ -327,11 +329,11 @@ test("declarative configuration panels explicitly admit long form submissions", 
   expect(act).toHaveBeenCalledOnce();
 });
 
-test("invalid action budgets and embedded-control opt-ins fail registration", () => {
+test("invalid action budgets fail registration while ordinary views can choose their own limits", () => {
   for (const actionLimits of [
-    { maxValueChars: 3999 },
-    { maxValueChars: 32 * 1024 * 1024 + 1 },
-    { maxValueChars: 4000, timeoutMs: 60001 },
+    { maxValueChars: -1 },
+    { maxValueChars: 0.5 },
+    { maxValueChars: 4000, timeoutMs: -1 },
   ]) {
     const registry = new UiRegistry(() => true);
     expect(() =>
@@ -362,5 +364,5 @@ test("invalid action budgets and embedded-control opt-ins fail registration", ()
       },
       context.signal,
     ),
-  ).toThrow("Extended action limits require a panel or a host renderer");
+  ).not.toThrow();
 });

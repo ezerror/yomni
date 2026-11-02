@@ -115,36 +115,40 @@ it(
 
 it("prepare has no process side effects; denied plans are disposed and allowed plans run", async () => {
   const f = await terminalFixture();
-  const contribution = await activate(f.host);
-  const tool = contribution!.tools!.find(
-    (t) => t.definition.id === "terminal_execute",
-  )!;
+  const provider = await f.activate();
+  const contribution = provider.contributions;
+  const toolId = "terminal_execute";
   const input = {
     command: nodeCommand("require('fs').writeFileSync('marker','ok')"),
     description: "marker",
   };
   try {
-    const denied = await tool.prepare!(input, f.context);
+    const denied = await provider.prepare(toolId, input, f.context);
     await expect(readFile(join(f.root, "marker"))).rejects.toThrow();
-    denied.dispose?.();
-    await expect(tool.execute(denied.input, f.context)).rejects.toThrow(
-      "Invalid terminal approval",
+    await provider.release(denied.id, f.context);
+    await expect(provider.execute(toolId, denied, f.context)).rejects.toThrow(
+      "Tool preparation is unavailable",
     );
-    const allowed = await tool.prepare!(input, f.context);
+    const allowed = await provider.prepare(toolId, input, f.context);
     expect(allowed.preview).toMatchObject({
       cwd: f.root,
       command: input.command,
     });
     expect(
-      ((await tool.execute(allowed.input, f.context)) as any).exitCode,
+      ((await provider.execute(toolId, allowed, f.context)) as any).exitCode,
     ).toBe(0);
     expect(await readFile(join(f.root, "marker"), "utf8")).toBe("ok");
     await expect(
-      tool.prepare!({ ...input, workingDirectory: ".." }, f.context),
+      provider.prepare(toolId, { ...input, workingDirectory: ".." }, f.context),
     ).rejects.toThrow("within the project");
-    expect(tool.isAvailable?.({ ...f.context, workspacePath: undefined })).toBe(
-      false,
-    );
+    expect(
+      (
+        await provider.validate(toolId, undefined, {
+          ...f.context,
+          workspacePath: undefined,
+        })
+      ).available,
+    ).toBe(false);
   } finally {
     await f.close();
   }
@@ -155,13 +159,13 @@ it("scope cancellation terminates an executing command and its descendant", asyn
   let execution: Promise<unknown> | undefined;
   let pid: number | undefined;
   try {
-    const contribution = await activate(f.host);
-    const tool = contribution!.tools!.find(
-      (t) => t.definition.id === "terminal_execute",
-    )!;
+    const provider = await f.activate();
+    const contribution = provider.contributions;
+    const toolId = "terminal_execute";
     const child =
       "require('fs').writeFileSync('pid',String(process.pid));setInterval(()=>{},1000)";
-    const plan = await tool.prepare!(
+    const plan = await provider.prepare(
+      toolId,
       {
         description: "wait",
         command: nodeCommand(
@@ -171,7 +175,7 @@ it("scope cancellation terminates an executing command and its descendant", asyn
       },
       f.context,
     );
-    execution = tool.execute(plan.input, f.context);
+    execution = provider.execute(toolId, plan, f.context);
     const started = (await execution) as any;
     await expect
       .poll(
@@ -189,11 +193,10 @@ it("scope cancellation terminates an executing command and its descendant", asyn
     f.host.signal.throwIfAborted();
     f.revokeScope();
     await f.drain();
-    const sessions = contribution!.tools!.find(
-      (t) => t.definition.id === "terminal_session",
-    )!;
+    const sessionsId = "terminal_session";
     expect(
-      await sessions.execute(
+      await provider.invoke(
+        sessionsId,
         { action: "read", sessionId: started.sessionId },
         f.context,
       ),

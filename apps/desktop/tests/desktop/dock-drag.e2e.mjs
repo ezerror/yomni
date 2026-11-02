@@ -8,8 +8,9 @@ const bundle = await build({
   stdin: {
     contents: `import React from "react";
       import { createRoot } from "react-dom/client";
-      import { DockWorkspaceView } from "./src/renderer/src/features/panels/DockWorkspaceView";
-      createRoot(document.getElementById("root")).render(<DockWorkspaceView><div>Main content</div></DockWorkspaceView>);`,
+      import { DockWorkspaceView } from "./../../plugins/workbench/src/frontend/features/panels/DockWorkspaceView";
+      import {PanelFixture} from "./PanelProvider";
+      createRoot(document.getElementById("root")).render(<PanelFixture><DockWorkspaceView><div>Main content</div></DockWorkspaceView></PanelFixture>);`,
     resolveDir: process.cwd(),
     loader: "tsx",
   },
@@ -23,26 +24,31 @@ const bundle = await build({
         builder.onResolve(
           {
             filter:
-              /^(\.\/PanelProvider|\.\/DockTreeView|\.\/PersistentTabContent|@anypal\/ui|react-i18next)$/,
+              /^(\.\/PanelProvider|\.\/DockTreeView|\.\/PersistentTabContent|\.\/use-bottom-panel-toggle|@anypal\/ui|react-i18next)$/,
           },
           ({ path }) => ({ path, namespace: "fixture" }),
         );
         builder.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => {
           const contents =
             path === "./PanelProvider"
-              ? `import { useState } from "react";
-            export function usePanels() {
-              const [visible, setVisible] = useState(true);
-              window.showPanel = () => setVisible(true);
-              return { tabs: [], layout: { visible: { right: visible, bottom: false }, regions: { right: {kind: "pane", id: "r"}, bottom: null }, paneTabs: { r: ["a"] } }, toggleRegion: () => setVisible(v => !v) };
-            }`
+              ? `import {useState,createContext,useContext} from "react";
+              const Context=createContext();
+              export function PanelFixture({children}) {
+                const [layout,setLayout]=useState({rightRatio:.4,visible:{right:true,bottom:false},regions:{right:{kind:"pane",id:"r"},bottom:null},paneTabs:{r:["a"]}});
+                window.showPanel=()=>setLayout(value=>({...value,visible:{...value.visible,right:true}}));
+                const panels={tabs:[],retained:[],workspaceKey:"preview",layout,geometry:patch=>setLayout(value=>({...value,...patch})),toggleRegion:region=>setLayout(value=>({...value,visible:{...value.visible,[region]:!value.visible[region]}}))};
+                return <Context.Provider value={panels}>{children}</Context.Provider>;
+              }
+              export function usePanels(){return useContext(Context);}`
               : path === "./DockTreeView"
-                ? `export function DockTreeView({onExpand}) { return <button onClick={onExpand}>Expand or restore</button>; }`
-                : path === "./PersistentTabContent"
-                  ? `export function PersistentTabContent() { return null; }`
-                  : path === "react-i18next"
-                    ? `export function useTranslation() { return { i18n: { language: "en" } }; }`
-                    : `export function PanelResizeHandle(props) { return <div {...props} />; }`;
+                ? `import {usePanels} from "./PanelProvider"; export function DockTreeView() {const panels=usePanels();return <button onClick={()=>panels.geometry({expandedRegion:null})}>Expand or restore</button>;}`
+                : path === "./use-bottom-panel-toggle"
+                  ? `export function useBottomPanelToggle(){}`
+                  : path === "./PersistentTabContent"
+                    ? `export function PersistentTabContent() { return null; }`
+                    : path === "react-i18next"
+                      ? `export function useTranslation() { return { i18n: { language: "en" } }; }`
+                      : `export function PanelResizeHandle(props) { return <div {...props} />; }`;
           return { contents, loader: "tsx", resolveDir: process.cwd() };
         });
         builder.onLoad({ filter: /\.css$/ }, () => ({
@@ -65,7 +71,7 @@ try {
   await page.goto("http://dock.test/");
   await page.addStyleTag({
     content: `body { margin:0 } #root { width:1200px; height:800px }
-    ${await readFile(resolve("src/renderer/src/features/panels/panels.css"), "utf8")}`,
+    ${await readFile(resolve("../../plugins/workbench/src/frontend/features/panels/panels.css"), "utf8")}`,
   });
   await page.addScriptTag({ content: bundle.outputFiles[0].text });
   const panel = page.locator(".panel-region-right");
@@ -94,16 +100,16 @@ try {
   await expect.poll(width).toBeGreaterThan(550);
   await page.mouse.up();
   await start();
-  await page.mouse.move(200, 200);
-  await expect.poll(width).toBeGreaterThan(941);
-  await expect.poll(width).toBeLessThan(943);
+  await page.mouse.move(450, 200);
+  await expect.poll(width).toBeGreaterThan(711);
+  await expect.poll(width).toBeLessThan(713);
   await expect
     .poll(
       async () => (await page.locator(".panel-primary").boundingBox()).width,
     )
-    .toBeGreaterThan(249);
-  await page.mouse.move(134, 200);
-  await expect.poll(width).toBeLessThan(943);
+    .toBeGreaterThan(479);
+  await page.mouse.move(300, 200);
+  await expect.poll(width).toBeLessThan(713);
   await page.mouse.move(50, 200);
   await expect.poll(width).toBeGreaterThan(1180);
   await page.mouse.up();
@@ -134,7 +140,7 @@ try {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.addStyleTag({
     content: await readFile(
-      resolve("src/renderer/src/app/appearance.css"),
+      resolve("../../plugins/workbench/src/frontend/app/appearance.css"),
       "utf8",
     ),
   });

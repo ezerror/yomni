@@ -2,16 +2,31 @@
   "title": "Model API",
   "category": "system",
   "permissions": [
-    "pal.model-api.use",
     "pal.models.use",
     "pal.models.providers.publish",
     "pal.models.credentials.read",
-    "pal.network.fetch"
+    "pal.network.fetch",
+    "pal.models.generate",
+    "pal.models.read",
+    "pal.models.write"
   ],
   "provides": {
     "pal.model-api.inference": {
       "contract": "pal.models.inference",
       "apiVersion": 1
+    },
+    "pal.model-api.endpoints": {
+      "contract": "pal.models.endpoint",
+      "apiVersion": 1
+    },
+    "pal.model-api.embeddings": {
+      "contract": "pal.models.embeddings",
+      "apiVersion": 1
+    },
+    "pal.model-api.worker-transport": {
+      "contract": "pal.models.worker-transport",
+      "apiVersion": 1,
+      "transport": "reference"
     }
   },
   "consumes": {
@@ -29,38 +44,19 @@
       "contract": "pal.models.credentials",
       "apiVersion": 1,
       "autoBind": true
+    },
+    "catalog": {
+      "optional": true,
+      "contract": "pal.models.catalog",
+      "autoBind": true,
+      "bindingMode": "dynamic",
+      "apiVersion": 1
     }
   },
   "declarations": {
     "provides": {
-      "permissions": [
-        {
-          "id": "pal.model-api.use",
-          "title": "Use API models",
-          "description": "Generate model responses using explicitly bound API profiles",
-          "scope": "global"
-        }
-      ],
+      "permissions": [],
       "access": [
-        {
-          "id": "pal.model-api.use",
-          "title": "Use API models",
-          "description": "Generate model responses using explicitly bound API profiles",
-          "group": {
-            "id": "pal.models",
-            "title": "Models",
-            "locales": { "zh": { "title": "模型" } }
-          },
-          "locales": {
-            "zh": {
-              "title": "使用 API 模型",
-              "description": "使用明确绑定的 API 配置生成模型回复"
-            }
-          },
-          "effect": "execute",
-          "scope": "global",
-          "target": { "kind": "permission", "id": "pal.model-api.use" }
-        },
         {
           "id": "pal.model-api.generate",
           "title": "Generate model responses",
@@ -68,7 +64,11 @@
           "group": {
             "id": "pal.models",
             "title": "Models",
-            "locales": { "zh": { "title": "模型" } }
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
           },
           "locales": {
             "zh": {
@@ -82,6 +82,114 @@
             "kind": "service-method",
             "contract": "pal.models.inference",
             "operation": "generate"
+          }
+        },
+        {
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "operation": "discover",
+            "contract": "pal.models.endpoint"
+          },
+          "id": "pal.model-api.endpoints.discover",
+          "locales": {
+            "zh": {
+              "title": "发现 API 模型",
+              "description": "发现 API 模型"
+            }
+          },
+          "effect": "execute",
+          "description": "Discover API models",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "title": "Discover API models"
+        },
+        {
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "operation": "test",
+            "contract": "pal.models.endpoint"
+          },
+          "id": "pal.model-api.endpoints.test",
+          "locales": {
+            "zh": {
+              "title": "测试模型端点",
+              "description": "测试模型端点"
+            }
+          },
+          "effect": "execute",
+          "description": "Test a model endpoint",
+          "group": {
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            },
+            "id": "pal.models",
+            "title": "Models"
+          },
+          "title": "Test a model endpoint"
+        },
+        {
+          "id": "pal.model-api.embeddings.embed",
+          "title": "Generate embeddings",
+          "description": "Vectorize texts using the selected API profile without exposing credentials",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "生成向量",
+              "description": "通过所选API配置生成文本向量且不公开凭据"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.models.embeddings",
+            "operation": "embed"
+          }
+        },
+        {
+          "id": "pal.model-api.worker-transport.lease",
+          "title": "Lease a worker model endpoint",
+          "description": "Create an activation-bound loopback endpoint with an ephemeral credential",
+          "group": {
+            "id": "pal.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "租用工作进程模型端点",
+              "description": "创建绑定插件激活代的临时凭据回环端点"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.models.worker-transport",
+            "operation": "lease"
           }
         }
       ]

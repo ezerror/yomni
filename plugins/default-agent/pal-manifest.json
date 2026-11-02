@@ -1,24 +1,34 @@
 {
   "title": "Default Agent",
-
   "locales": {
     "zh-CN": {
       "name": "Agent 运行时",
       "description": "默认会话、上下文管理与工具编排运行时。"
     }
   },
-  "permissions": [],
+  "permissions": ["pal.agent-support.read", "pal.executors.read"],
   "provides": {
     "pal.default-agent.runtime": {
       "contract": "pal.agent.runtime",
       "apiVersion": 1,
       "transport": "reference"
+    },
+    "pal.default-agent.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    },
+    "pal.default-agent.executors": {
+      "contract": "pal.executors.source",
+      "apiVersion": 1
     }
   },
-  "contributions": ["promptPolicy", "services"],
+  "contributions": ["services"],
   "requiresHost": {
-    "pal.plugin.promptSections": 1,
-    "pal.plugin.declarations": 1
+    "pal.plugin.declarations": 1,
+    "pal.context.catalog": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.withCallPolicy": 1,
+    "pal.services.callerAuthority": 1
   },
   "declarations": {
     "provides": {
@@ -49,8 +59,121 @@
             "contract": "pal.agent.runtime",
             "operation": "run"
           }
+        },
+        {
+          "id": "pal.default-agent.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.default-agent.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "pal.default-agent.executors.list",
+          "title": "List available agents and teams",
+          "description": "List available agents and teams",
+          "locales": {
+            "zh": {
+              "title": "列出可用智能体与团队",
+              "description": "列出可用智能体与团队"
+            }
+          },
+          "group": {
+            "id": "pal.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.executors.source",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "pal.default-agent.executors.resolve",
+          "title": "Read a selected execution policy",
+          "description": "Read a selected execution policy",
+          "locales": {
+            "zh": {
+              "title": "读取所选执行策略",
+              "description": "读取所选执行策略"
+            }
+          },
+          "group": {
+            "id": "pal.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.executors.source",
+            "operation": "resolve"
+          }
         }
-      ]
+      ],
+      "commands": []
+    },
+    "consumes": {
+      "slots": []
     }
-  }
+  },
+  "optionalPermissions": ["pal.agent-support.read", "pal.executors.read"]
 }

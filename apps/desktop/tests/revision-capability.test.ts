@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 
 import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/agent-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
 import type {
   PluginContext,
   PluginPermission,

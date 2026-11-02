@@ -66,24 +66,38 @@ it("validates progress, coalesces updates and preserves unknown totals", async (
     vi.useRealTimers();
   }
 });
-it("keeps bounded results, rejects oversized results, and does not evict active work", async () => {
+it("keeps large results and task history until explicitly dismissed without a concurrency quota", async () => {
   const tasks = new TaskService();
-  const log = vi.spyOn(console, "error").mockImplementation(() => {});
-  try {
-    const id = tasks.start({
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const ids = Array.from({ length: 64 }, (_, i) =>
+    tasks.start({
       ...options(),
-      run: async () => "x".repeat(1048577),
-    });
-    await expect(tasks.result(id)).rejects.toThrow("TASK_FAILED");
-    for (let i = 0; i < 105; i++) {
-      const next = tasks.start({ ...options(), run: async () => i });
-      await tasks.result(next);
-    }
-    expect(tasks.list()).toHaveLength(100);
-    expect(() => tasks.snapshot(id)).toThrow("RESULT_EXPIRED");
-  } finally {
-    log.mockRestore();
+      run: async () => {
+        await pending;
+        return i;
+      },
+    }),
+  );
+  await Promise.resolve();
+  expect(tasks.list().filter((item) => item.status === "running")).toHaveLength(
+    64,
+  );
+  release();
+  await Promise.all(ids.map((id) => tasks.result(id)));
+  const large = "x".repeat(1048577);
+  const id = tasks.start({ ...options(), run: async () => large });
+  await expect(tasks.result(id)).resolves.toBe(large);
+  for (let i = 0; i < 105; i++) {
+    const next = tasks.start({ ...options(), run: async () => i });
+    await tasks.result(next);
   }
+  expect(tasks.list()).toHaveLength(170);
+  await expect(tasks.result(id)).resolves.toBe(large);
+  tasks.dismiss(id);
+  expect(() => tasks.snapshot(id)).toThrow("RESULT_EXPIRED");
 });
 it("records revoked authority and releases queued legacy calls even when aborted before execution", async () => {
   const tasks = new TaskService(),
@@ -167,17 +181,26 @@ it("registers command tasks in existing scope bookkeeping and rejects old result
     ...options(),
     run: () => new Promise<string>((resolve) => (finish = resolve)),
   });
-  await Promise.resolve();
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   enabled = false;
-  await runtime.reconcile(new Set([owner]));
-  expect(runtime.tasks.snapshot(old).status).toBe("cancelling");
+  const stopped = runtime.reconcile(new Set([owner]));
+  let stopFinished = false;
+  void stopped.then(() => {
+    stopFinished = true;
+  });
+  await vi.waitFor(() =>
+    expect(runtime.tasks.snapshot(old).status).toBe("cancelling"),
+  );
+  expect(stopFinished).toBe(false);
+  finish("late-old");
+  await stopped;
+  expect(runtime.tasks.snapshot(old).status).toBe("cancelled");
   expect(runtime.tasks.revoked(old)).toBe(true);
   expect(() => runtime.tasks.snapshot(completed)).toThrow("RESULT_EXPIRED");
   enabled = true;
   await runtime.reconcile(new Set([owner]));
   const current = runtime.startTask({ ...options(), run: async () => "new" });
   expect(await runtime.tasks.result(current)).toBe("new");
-  finish("late-old");
   await expect(runtime.tasks.result(old)).rejects.toThrow("RESULT_EXPIRED");
   await runtime.close();
 });

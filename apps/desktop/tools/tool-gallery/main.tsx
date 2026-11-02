@@ -1,4 +1,6 @@
 import { ProcessPreview } from "./ProcessPreview";
+import { previewServiceTransport } from "../../../../tools/test-fixtures/preview-service-transport";
+import { WorkbenchServices } from "../../../../plugins/workbench/src/frontend/WorkbenchServices";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -9,20 +11,20 @@ import {
   Sparkles,
   MessageSquare,
 } from "@anypal/ui/icons";
-import "../../src/renderer/src/i18n";
-import "../../src/renderer/src/styles.css";
-import "../../src/renderer/src/features/plugin-ui/plugin-ui.css";
-import { ToolTimeline } from "../../src/renderer/src/features/chat/ToolTimeline";
-import { ToolIcon } from "../../src/renderer/src/features/chat/ToolIcon";
-import { PluginView } from "../../src/renderer/src/features/plugin-ui/PluginView";
-import { MessageView } from "../../src/renderer/src/features/chat/MessageView";
+import "../../../../plugins/workbench/src/frontend/i18n";
+import "../../../../plugins/workbench/src/frontend/styles.css";
+import "../../../../plugins/workbench/src/frontend/features/plugin-ui/plugin-ui.css";
+import { ToolTimeline } from "../../../../plugins/workbench/src/frontend/features/chat/ToolTimeline";
+import { ToolIcon } from "../../../../plugins/workbench/src/frontend/features/chat/ToolIcon";
+import { PluginView } from "../../../../plugins/workbench/src/frontend/features/plugin-ui/PluginView";
+import { MessageView } from "../../../../plugins/workbench/src/frontend/features/chat/MessageView";
 import {
   localizeMetadata,
   type ToolDefinition,
   type ChatMessage,
   type PluginUiView,
 } from "@anypal/contracts";
-import data from ".generated/fixtures.json";
+import data from "./.generated/fixtures.json";
 import "./gallery.css";
 const definitions = data.definitions as ToolDefinition[];
 type Fixture = {
@@ -331,4 +333,19 @@ function FixtureCard({
     </section>
   );
 }
-createRoot(document.getElementById("root")!).render(<Gallery />);
+const transport = previewServiceTransport(({ alias, method }) => {
+  if (alias === "pluginCatalog" && method === "list") return { plugins: [] };
+  if (
+    alias === "pluginCatalog" &&
+    ["ui", "commands", "settings", "translations"].includes(method)
+  )
+    return [];
+  if (alias === "linkPreview" && method === "get") return null;
+  throw new Error(`Preview fixture does not provide ${alias}.${method}`);
+});
+Object.assign(globalThis, { palPlatform: { services: transport } });
+createRoot(document.getElementById("root")!).render(
+  <WorkbenchServices transport={transport}>
+    <Gallery />
+  </WorkbenchServices>,
+);

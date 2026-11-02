@@ -156,11 +156,14 @@ test("settings commands surface failures instead of reporting success and read o
     invalidateUi: () => {
       invalidations++;
     },
-    delegation: {
-      options: async (projectId) => {
-        assert.equal(projectId, undefined);
-        if (failOptions) throw new Error("sensitive backend failure");
-        return options;
+    services: {
+      delegation: {
+        call: async (method, input) => {
+          assert.equal(method, "options");
+          assert.equal(input.args[0], undefined);
+          if (failOptions) throw new Error("sensitive backend failure");
+          return options;
+        },
       },
     },
   };

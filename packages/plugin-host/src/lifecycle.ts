@@ -1,21 +1,22 @@
-/** Bounds cooperative asynchronous hooks; cannot preempt synchronous in-process code. */
+import { scheduleDeadline } from "./deadline";
+/** Wait for lifecycle work; a deadline applies only when explicitly requested. */
 export async function lifecycle<T>(
   operation: Promise<T>,
-  timeoutMs = 5000,
+  timeoutMs?: number,
 ): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  if (!timeoutMs) return operation;
+  let cancelDeadline: (() => void) | undefined;
   try {
     return await Promise.race([
       operation,
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error("Plugin lifecycle timeout")),
-          timeoutMs,
+        cancelDeadline = scheduleDeadline(timeoutMs, () =>
+          reject(new Error("Plugin lifecycle timeout")),
         );
       }),
     ]);
   } finally {
-    if (timer) clearTimeout(timer);
+    cancelDeadline?.();
   }
 }
 export async function cancellable<T>(

@@ -9,6 +9,7 @@ import type {
 import Ajv, { type ValidateFunction } from "ajv";
 import {
   CommandDispatcher,
+  backgroundCommandAuthority,
   type CommandCall,
   type CommandEntry,
   type CommandAuthority,
@@ -18,9 +19,9 @@ import { z } from "zod";
 
 const accountMenuSchema = z
   .object({
-    title: z.string().min(1).max(120),
+    title: z.string().min(1),
     locales: z
-      .record(z.object({ title: z.string().max(120).optional() }).strict())
+      .record(z.object({ title: z.string().optional() }).strict())
       .optional(),
   })
   .strict();
@@ -75,6 +76,7 @@ export class CommandRegistry {
     ) => AbortSignal,
     private readonly mayCall: (owner: string, id: string) => boolean = () =>
       true,
+    retainExecution: (owner: string, work: Promise<unknown>) => void = () => {},
   ) {
     this.dispatcher = new CommandDispatcher(
       (id) => this.entries.get(id),
@@ -89,6 +91,7 @@ export class CommandRegistry {
         if (active && !active()) throw new Error("Provider delegation expired");
         return !!active;
       },
+      retainExecution,
     );
   }
 
@@ -101,7 +104,6 @@ export class CommandRegistry {
   ): () => void {
     if (host !== isHostNamespace(owner))
       throw new Error("Host command namespace is reserved");
-    if (commands.length > 30) throw new Error("Too many plugin commands");
     const definitions = commands.map(snapshotCommand);
     const ids = new Set<string>();
     const schemas = new Map<PluginCommandContribution, ValidateFunction>();
@@ -119,22 +121,16 @@ export class CommandRegistry {
         (host
           ? !isHostNamespace(command.id)
           : !command.id.startsWith(owner + ".")) ||
-        command.id.length > 100 ||
         ids.has(command.id) ||
         this.entries.has(command.id) ||
         typeof command.title !== "string" ||
         !command.title.trim() ||
-        command.title.length > 120 ||
         (command.category !== undefined &&
-          (typeof command.category !== "string" ||
-            command.category.length > 80)) ||
+          typeof command.category !== "string") ||
         (command.kind !== undefined &&
           !["action", "navigation", "help"].includes(command.kind)) ||
         !Array.isArray(command.keywords ?? []) ||
-        (command.keywords ?? []).length > 12 ||
-        (command.keywords ?? []).some(
-          (word) => typeof word !== "string" || word.length > 60,
-        ) ||
+        (command.keywords ?? []).some((word) => typeof word !== "string") ||
         (command.visibility !== undefined &&
           !["private", "public"].includes(command.visibility)) ||
         typeof command.run !== "function"
@@ -199,15 +195,16 @@ export class CommandRegistry {
   /** Host menu entry point; authority still comes from the live registration. */
   async execute(
     id: string,
-    projectId: string,
+    projectId: string | undefined,
     sessionId: string,
+    options?: { signal?: AbortSignal; locale?: string },
   ): Promise<void> {
     const entry = this.entries.get(id);
     if (
       !entry ||
       !entry.command.accountMenu ||
       entry.signal.aborted ||
-      !this.available(entry.owner, projectId)
+      !this.available(entry.owner, projectId ?? "")
     )
       throw new Error("Command unavailable");
     await this.executeBound(
@@ -215,12 +212,19 @@ export class CommandRegistry {
       id,
       {},
       {
-        projectId,
+        ...(projectId ? { projectId } : {}),
         sessionId,
         runId: "user-interface",
-        signal: entry.signal,
+        signal: options?.signal
+          ? AbortSignal.any([entry.signal, options.signal])
+          : entry.signal,
       },
-      { id: "account-menu", projectId, sessionId, locale: "zh-CN" },
+      {
+        id: "account-menu",
+        ...(projectId ? { projectId } : {}),
+        sessionId,
+        locale: options?.locale ?? "en",
+      },
       [id],
     );
   }
@@ -438,6 +442,9 @@ export class CommandRegistry {
   currentContext(): ToolContext | undefined {
     return this.dispatcher.currentContext();
   }
+  withoutInvocation<T>(operation: () => T): T {
+    return this.dispatcher.withoutInvocation(operation);
+  }
   withBackgroundContext<T>(
     context: ToolContext,
     operation: () => T,
@@ -480,7 +487,7 @@ export class CommandRegistry {
     authority?: CommandAuthority,
   ): Promise<unknown> {
     return this.dispatcher.execute({
-      ...authority,
+      ...backgroundCommandAuthority(authority),
       caller: owner,
       id,
       input,

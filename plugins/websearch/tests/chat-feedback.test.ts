@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import { resolveModelBudget } from "@anypal/model-catalog";
 import { AgentLoop } from "../../default-agent/src/agent-loop";
-import { ToolRegistry, ToolExecutor } from "@anypal/agent-host";
+import { ToolRegistry, ToolExecutor } from "@anypal/tool-runtime";
 import type { RunId, SessionId } from "@anypal/contracts";
 import { searchView } from "../ui/search-view";
 const searchUi = { id: "pal.websearch.result", render: searchView };
-import { serializeToolResult } from "@anypal/agent-host";
+import { serializeToolResult } from "@anypal/tool-runtime";
 
 it("uses exact official presets, respects model overrides and does not guess relay capacity", () => {
   expect(

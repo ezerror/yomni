@@ -173,7 +173,7 @@ export interface ConversationSummary {
 
 export interface ConversationSearchResult {
   readonly id: SessionId;
-  readonly projectId: string;
+  readonly projectId?: string;
   readonly title: string;
   readonly updatedAt: string;
   readonly matchedContent?: string;

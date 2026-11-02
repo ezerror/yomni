@@ -19,7 +19,6 @@ export type {
   WebPageInfo,
 } from "@anypal/contracts/desktop-entry";
 export type {
-  PluginDesktopActivity,
   PluginDesktopWindowOptions,
   PluginDesktopWindow,
   PluginDesktopWindowsApi,

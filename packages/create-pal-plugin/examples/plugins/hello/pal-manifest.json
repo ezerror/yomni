@@ -1,16 +1,16 @@
 {
-  "title": "你好插件",
+  "title": "Hello plugin",
   "locales": {
     "en": {
       "name": "Hello plugin",
-      "description": "One tool, a result card, and a conversation header panel."
+      "description": "One tool, a result card, and an editable conversation panel."
     },
     "zh-CN": {
       "name": "你好插件",
-      "description": "一个工具、一张结果卡片、一个会话标题栏面板。"
+      "description": "一个工具、一张结果卡片、一个可编辑的会话面板。"
     }
   },
-  "author": "Pal 示例",
+  "author": "PAL",
   "frontends": {
     "greeting": {
       "root": "ui",
@@ -27,7 +27,6 @@
       "type": "string",
       "title": "Default greeting",
       "default": "Hello!",
-      "maxLength": 200,
       "locales": {
         "zh-CN": {
           "title": "默认问候",
@@ -39,7 +38,7 @@
   "tools": [
     {
       "id": "example_hello",
-      "title": "打个招呼",
+      "title": "Say hello",
       "locales": {
         "en": {
           "title": "Say hello",
@@ -50,14 +49,13 @@
           "description": "展示一句问候，并记住当前会话的最新问候。"
         }
       },
-      "description": "Show a short greeting and remember it for the current conversation. Call when the user asks to demonstrate the hello plugin.",
+      "description": "Show a greeting and remember it for the current conversation. Call when the user asks to demonstrate the hello plugin.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "message": {
             "type": "string",
-            "minLength": 1,
-            "maxLength": 200
+            "minLength": 1
           }
         },
         "required": ["message"],
@@ -74,5 +72,54 @@
         "title": "问候设置"
       }
     }
+  },
+  "contributions": ["services"],
+  "provides": {
+    "example.hello.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "ui": [
+        {
+          "id": "example.hello.approval",
+          "slot": "pal.tool.approval",
+          "description": "Show a greeting and update this conversation through the plugin frontend."
+        },
+        {
+          "id": "example.hello.panel",
+          "slot": "pal.conversation.before-composer",
+          "description": "Show a greeting and update this conversation through the plugin frontend."
+        },
+        {
+          "id": "example.hello.sidebar",
+          "slot": "pal.ui.panel",
+          "description": "Show a greeting and update this conversation through the plugin frontend."
+        },
+        {
+          "id": "example.hello.result",
+          "slot": "pal.tool.result",
+          "description": "Show a greeting and update this conversation through the plugin frontend."
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "pal.context.lifetime": 2,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1
   }
 }

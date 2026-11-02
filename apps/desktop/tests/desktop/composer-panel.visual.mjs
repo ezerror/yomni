@@ -13,7 +13,7 @@ const bundle = await build({
       import React from 'react';
       import { createRoot } from 'react-dom/client';
       import { PromptInputSurface, PromptInputTextarea, PromptInputToolbar } from '../../packages/ui/src/chat.tsx';
-      import { ComposerRunPanel } from './src/renderer/src/features/chat/ComposerRunPanel.tsx';
+      import { ComposerRunPanel } from './../../plugins/workbench/src/frontend/features/chat/ComposerRunPanel.tsx';
       import i18n from 'i18next';
       import { initReactI18next } from 'react-i18next';
       i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { core: {} } }, initImmediate: false });
@@ -50,8 +50,8 @@ const bundle = await build({
 const sheets = await Promise.all(
   [
     "../../packages/ui/src/chat.css",
-    "src/renderer/src/features/chat/messages.css",
-    "src/renderer/src/features/chat/composer.css",
+    "../../plugins/workbench/src/frontend/features/chat/messages.css",
+    "../../plugins/workbench/src/frontend/features/chat/composer.css",
   ].map((path) => readFile(path, "utf8")),
 );
 const html = `<html><meta charset="utf-8"><style>

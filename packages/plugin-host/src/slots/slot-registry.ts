@@ -50,8 +50,6 @@ export class SlotRegistry {
   ): () => void {
     if (owner === "pal.host" || owner.startsWith("pal.host."))
       throw new Error("Host namespace is reserved");
-    if (slots.length > 32 || contributions.length > 100)
-      throw new Error("Too many slot declarations");
     const undoKinds = this.kinds.register(owner, kinds);
     const addedSlots: string[] = [],
       addedItems: string[] = [];
@@ -86,12 +84,11 @@ export class SlotRegistry {
           typeof value.content !== "object" ||
           Array.isArray(value.content) ||
           !Array.isArray(value.commands ?? []) ||
-          (value.commands ?? []).length > 30 ||
           new Set(value.commands ?? []).size !== (value.commands ?? []).length
         )
           throw new Error("Invalid slot contribution capabilities");
         for (const id of value.commands ?? [])
-          if (typeof id !== "string" || !id.includes(".") || id.length > 120)
+          if (typeof id !== "string" || !id.includes("."))
             throw new Error("Invalid slot command reference");
         this.contributions.set(value.id, {
           owner,

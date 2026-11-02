@@ -2,7 +2,7 @@ import { createInterface } from "node:readline";
 import { mkdir, writeFile } from "node:fs/promises";
 import { AgentLoop } from "./runtime";
 import { type ModelAdapter } from "@anypal/contracts";
-import { createApiModelAdapter } from "../../src/main/model/pi-api-adapter";
+import { evaluationModelAdapter } from "./model-adapter";
 import type {
   ChatMessage,
   RunId,
@@ -20,13 +20,7 @@ async function main() {
   );
   if (!apiKey) throw new Error("Missing API key");
   const modelName = "deepseek-chat";
-  const adapter = createApiModelAdapter({
-    apiKey,
-    baseUrl: "https://api.deepseek.com",
-    model: modelName,
-    reasoningEffort: "none",
-    maxOutputTokens: 1024,
-  });
+  const adapter = evaluationModelAdapter(apiKey, 1024);
   const messages: ChatMessage[] = [
     {
       id: "u",

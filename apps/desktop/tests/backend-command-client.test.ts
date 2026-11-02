@@ -2,8 +2,9 @@ import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
-import { backendCommandClient } from "../src/main/plugins/commands/backend-command-client";
-import { AgentPluginRuntime, ToolRegistry } from "@anypal/agent-host";
+import { backendCommandClient } from "@anypal/plugin-host";
+import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime } from "@anypal/agent-host";
 import type { PluginContext } from "@anypal/contracts";
 it("backend calls preserve readonly policy even when a command copies its context", async () => {
   const activation = new AbortController();
@@ -23,9 +24,7 @@ it("backend calls preserve readonly policy even when a command copies its contex
     activation: activation.signal,
     registry,
     current: () => context,
-    scope: () => activation.signal,
-    account: () => activation.signal,
-    bindOperation() {},
+    resourceSignal: () => activation.signal,
   });
   registry.register(
     "pal.process",
@@ -117,9 +116,11 @@ it("managed backend commands survive closing the source tool channel, then revok
     activation: host.signal,
     registry: runtime.commands,
     current: () => tools.currentContext(),
-    scope: () => runtime.lifetime("example.task").signal,
-    account: () => account.signal,
-    bindOperation() {},
+    resourceSignal: () =>
+      AbortSignal.any([
+        runtime.lifetime("example.task").signal,
+        account.signal,
+      ]),
   });
   runtime.commands.register(
     "pal.process",
@@ -209,9 +210,11 @@ it("starts a child background command without inheriting an unrelated caller bud
     activation: host.signal,
     registry: runtime.commands,
     current: () => tools.currentContext(),
-    scope: () => runtime.lifetime("example.task").signal,
-    account: () => lifetime.signal,
-    bindOperation() {},
+    resourceSignal: () =>
+      AbortSignal.any([
+        runtime.lifetime("example.task").signal,
+        lifetime.signal,
+      ]),
   });
   runtime.commands.register(
     "pal.process",
@@ -318,9 +321,7 @@ it("cannot use a previous backend client after re-enable or replace an aborted i
     activation: activation.signal,
     registry,
     current: () => current,
-    scope: () => activation.signal,
-    account: () => activation.signal,
-    bindOperation() {},
+    resourceSignal: () => activation.signal,
   });
   registry.register(
     "example.test",

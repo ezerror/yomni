@@ -1,7 +1,6 @@
 {
   "title": "Browser",
   "workspaceTargets": ["local", "ssh"],
-
   "author": "PAL",
   "category": "web",
   "icon": "compass",
@@ -11,10 +10,12 @@
     "pal.fs.read",
     "pal.storage.read",
     "pal.storage.write",
-    "pal.process.spawn"
+    "pal.process.spawn",
+    "pal.agent-support.read",
+    "pal.fs.write",
+    "pal.composer.write"
   ],
   "extensions": ["pal.ui.panel", "pal.ui.settings"],
-
   "config": {
     "startPage": {
       "locales": {
@@ -1021,11 +1022,16 @@
     "pal.plugin.hostPanel": 1,
     "pal.plugin.hostPanel.workspace": 1,
     "pal.plugin.hostPanel.webPreview": 2,
-    "pal.frontend.webPreview.annotations": 2,
+    "pal.frontend.webPreview.annotations": 3,
     "pal.frontend.webPreview.extensions": 3,
     "pal.plugin.hostPanel.overlays": 1,
     "pal.plugin.hostPanel.menu.controls": 1,
-    "pal.plugin.hostPanel.menu.content": 1
+    "pal.plugin.hostPanel.menu.content": 1,
+    "pal.services.callerAuthority": 1,
+    "pal.context.withCallPolicy": 1,
+    "pal.context.lifetime": 2,
+    "pal.context.selectService": 1,
+    "pal.context.catalog": 1
   },
   "declarations": {
     "provides": {
@@ -1637,6 +1643,303 @@
           "target": {
             "kind": "command",
             "id": "pal.browser.bookmark"
+          }
+        },
+        {
+          "id": "pal.browser.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.browser.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "pal.browser.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "pal.browser.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "pal.browser.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "pal.browser.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "pal.browser.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "pal.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "pal.browser.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "pal.browser.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "pal.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "pal.browser.annotations.submit",
+          "title": "Add a browser comment to a draft",
+          "description": "Capture the selected page area, save its comment as an attachment and add it to the source conversation draft.",
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.browser",
+            "title": "Browser",
+            "locales": {
+              "zh": {
+                "title": "浏览器"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "将网页批注加入草稿",
+              "description": "截取选中的网页区域，将批注保存为附件并加入来源会话的草稿。"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.browser.annotations",
+            "operation": "submit"
+          }
+        },
+        {
+          "id": "pal.browser.annotations.remove",
+          "title": "Remove a browser comment from a draft",
+          "description": "Remove the comment from the source conversation draft and clear its page marker.",
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "pal.browser",
+            "title": "Browser",
+            "locales": {
+              "zh": {
+                "title": "浏览器"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "从草稿移除网页批注",
+              "description": "从来源会话草稿移除批注，并清除网页上的标记。"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.browser.annotations",
+            "operation": "remove"
           }
         }
       ],
@@ -2762,5 +3065,65 @@
         ]
       }
     }
-  ]
+  ],
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "pal.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "annotations": {
+      "contract": "pal.browser.annotations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentUploads": {
+      "contract": "pal.attachments.uploads",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentContent": {
+      "contract": "pal.attachments.content",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "composerAttachments": {
+      "contract": "pal.composer.attachments",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "pal.browser.tools": {
+      "contract": "pal.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "pal.browser.agent-support.prompts": {
+      "contract": "pal.agent-support.prompt-provider",
+      "apiVersion": 1
+    },
+    "pal.browser.annotations": {
+      "contract": "pal.browser.annotations",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "optionalPermissions": ["pal.agent-support.read", "pal.composer.write"],
+  "contributions": ["services"]
 }

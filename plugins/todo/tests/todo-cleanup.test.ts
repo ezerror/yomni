@@ -1,3 +1,6 @@
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
+import { readPluginManifest } from "../../../packages/plugin-host/src/testing";
+const manifest = readPluginManifest(new URL("..", import.meta.url));
 import * as files from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -50,17 +53,26 @@ async function fixture(root?: string) {
         ),
     }),
   } as unknown as PluginContext;
-  registered = await activate(host);
+  const provider = await toolProviderFixture(activate, host, manifest);
+  registered = provider.contributions;
   const execute = (sessionId: string, input: unknown) =>
-    registered!.tools![0]!.execute(input, {
+    provider.invoke("todo_manage", input, {
       sessionId,
+      runId: "run",
       projectId: "p",
       signal: new AbortController().signal,
     } as ToolContext);
   const cleanup = (sessionId: string, forgetDerivedData = false) =>
-    registered!.sessionDeleted!(
+    provider.serviceCall(
+      "pal.agent-support.cleanup-provider",
+      "deliver",
       { sessionId, projectId: "p", forgetDerivedData },
-      new AbortController().signal,
+      {
+        sessionId,
+        projectId: "p",
+        runId: "",
+        signal: new AbortController().signal,
+      },
     );
   return { root, execute, cleanup };
 }

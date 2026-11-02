@@ -1,10 +1,11 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import { declaredTool } from "@anypal/plugin-sdk/agent";
+import { runDelegationClient } from "@anypal/plugin-sdk/run-execution";
+import { createExecutorSource } from "@anypal/plugin-sdk/executors";
 
 import manifest from "../pal-manifest.json";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
-  EXECUTOR_SOURCE_SLOT,
   type ConversationExecutorDefinition,
   type ConversationExecutorRef,
   type DelegateDefinition,
@@ -32,7 +33,7 @@ import type {
 import type { AssistantService } from "./assistant-service";
 import type { AssistantMemorySource } from "./assistant-memory-service";
 
-type DomainPluginContext = PluginContext & AgentPluginCapabilities;
+type DomainPluginContext = PluginContext;
 
 export const ASSISTANTS_OWNER = "pal.app-assistants";
 export const ASSISTANTS_READ = `${ASSISTANTS_OWNER}.read`;
@@ -40,7 +41,7 @@ export const ASSISTANTS_WRITE = `${ASSISTANTS_OWNER}.write`;
 export const ASSISTANTS_SERVICE = `${ASSISTANTS_OWNER}.domain`;
 const SOURCE = `${ASSISTANTS_OWNER}.source`;
 const GUIDANCE = `${ASSISTANTS_OWNER}.guidance`;
-const id = z.string().min(1).max(200);
+const id = z.string().min(1);
 const target = z.object({ id }).strict();
 const reference = z.object({ source: id, id }).strict();
 const model = z
@@ -62,12 +63,12 @@ const model = z
   .strict();
 const input = z
   .object({
-    name: z.string().trim().min(1).max(120),
-    prompt: z.string().max(32000),
+    name: z.string().trim().min(1),
+    prompt: z.string(),
     memoryEnabled: z.boolean().optional(),
     selection: model.nullable().optional(),
-    tools: z.union([z.literal("inherit"), z.array(id).max(256)]).optional(),
-    childAgents: z.array(reference).max(32).optional(),
+    tools: z.union([z.literal("inherit"), z.array(id)]).optional(),
+    childAgents: z.array(reference).optional(),
   })
   .strict();
 const memoryEntry = z
@@ -94,7 +95,7 @@ const agentsToolInput = z
     id: id.optional(),
     ids: z.array(id).optional(),
     mode: z.enum(["foreground", "background"]).optional(),
-    timeoutMs: z.number().int().min(0).max(60000).optional(),
+    timeoutMs: z.number().int().min(0).optional(),
   })
   .strict();
 
@@ -114,55 +115,10 @@ const permissions = manifest.declarations.provides
 const commands = manifest.declarations.provides
   .commands as readonly PluginCommandDeclaration[];
 const contributions = manifest.declarations.consumes.slots;
-const tools: readonly ToolDefinition[] = [
-  {
-    id: "assistant_memory",
-    title: "Assistant memory",
-    contextCategory: "tools",
-    description:
-      "Search, save or forget this assistant's local memory. Use save with kind=preference only for an explicit preference in the current direct user message. Task and child-agent output can be saved as sourced facts or notes, never as user preferences. No assistant identity or source can be supplied through arguments.",
-    requiredPermissions: ["pal.storage.read", "pal.storage.write"],
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["action"],
-      properties: {
-        action: { type: "string", enum: ["search", "save", "forget"] },
-        query: { type: "string" },
-        text: { type: "string" },
-        id: { type: "string" },
-        kind: { type: "string", enum: ["preference", "fact", "note"] },
-      },
-    },
-    locales: { "zh-CN": { title: "助理记忆" } },
-  },
-  {
-    id: "assistant_agents",
-    title: "Child agents",
-    contextCategory: "agents",
-    description:
-      "Use the configured child agents as tools for bounded parallel work inside the current task. actions: roles, spawn (roleId, task, optional mode), list, wait (ids), stop (id). Inspect roles before spawning; tools and model policy are frozen by the host. These children join the current run.",
-    requiredPermissions: ["pal.runs.delegate"],
-    inputSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["action"],
-      properties: {
-        action: {
-          type: "string",
-          enum: ["roles", "spawn", "list", "wait", "stop"],
-        },
-        roleId: { type: "string" },
-        task: { type: "string" },
-        id: { type: "string" },
-        ids: { type: "array", items: { type: "string" } },
-        mode: { type: "string", enum: ["foreground", "background"] },
-        timeoutMs: { type: "integer", minimum: 0, maximum: 60000 },
-      },
-    },
-    locales: { "zh-CN": { title: "子智能体" } },
-  },
-];
+const tools: readonly ToolDefinition[] = manifest.tools.map((tool) =>
+  declaredTool(manifest, tool.id),
+);
+
 export async function assistantContributions(
   activation: DomainPluginContext,
   service: () => AssistantService,
@@ -273,7 +229,6 @@ export async function assistantContributions(
     call: PluginServiceMethod["call"],
   ): PluginServiceMethod => ({
     requiredPermissions: [permission],
-    timeoutMs: 120000,
     call: async (raw, context) => {
       activation.signal.throwIfAborted();
       context.signal.throwIfAborted();
@@ -299,10 +254,7 @@ export async function assistantContributions(
       if (value.operation === "conversation_records") {
         const query = String(value.input?.query ?? "").toLowerCase();
         const offset = Math.max(0, Number(value.input?.offset) || 0);
-        const limit = Math.min(
-          100,
-          Math.max(1, Number(value.input?.limit) || 30),
-        );
+        const limit = Math.max(1, Number(value.input?.limit) || 30);
         const summaries = (await service().conversations(value.id)).filter(
           (item) => !query || item.title.toLowerCase().includes(query),
         );
@@ -519,56 +471,70 @@ export async function assistantContributions(
         );
       }
     },
-    commands: commands.map((command) => ({
-      ...command,
-      run: async (raw, execution) => {
-        if (command.id === `${ASSISTANTS_OWNER}.ui`)
-          return uiCall(raw, execution, methods);
-        if (command.id === `${ASSISTANTS_OWNER}.conversation.resolve`) {
-          const location = z
-            .object({
-              projectId: z.string().min(1).max(80),
-              sessionId: z.string().uuid(),
-            })
-            .strict()
-            .parse(raw);
-          execution.context.signal.throwIfAborted();
-          const conversation = await service().conversation(
-            location.sessionId as SessionId,
-          );
-          execution.context.signal.throwIfAborted();
-          if (
-            !conversation ||
-            conversation.deletedAt ||
-            conversation.projectId !== location.projectId
-          )
-            throw new Error(
-              "The conversation is unavailable. Refresh and try again.",
+    commands: commands
+      .filter(
+        (command) => !command.id.startsWith(`${ASSISTANTS_OWNER}.executor.`),
+      )
+      .map((command) => ({
+        ...command,
+        run: async (raw, execution) => {
+          if (command.id === `${ASSISTANTS_OWNER}.ui`)
+            return uiCall(raw, execution, methods);
+          if (command.id === `${ASSISTANTS_OWNER}.conversation.resolve`) {
+            const location = z
+              .object({
+                projectId: z.string().min(1).optional(),
+                sessionId: z.string().uuid(),
+              })
+              .strict()
+              .parse(raw);
+            execution.context.signal.throwIfAborted();
+            const conversation = await service().conversation(
+              location.sessionId as SessionId,
             );
-          return conversation.assistant
-            ? { contextKey: conversation.assistant.id }
-            : null;
-        }
-        if (command.id === `${ASSISTANTS_OWNER}.executor.resolve`)
-          return resolveAssistant(target.parse(raw).id, execution.context);
-        return service()
-          .list()
-          .map((assistant) => ({
-            id: assistant.id,
-            name: assistant.name,
-            kind: "agent",
-            icon: "bot",
-          }));
-      },
-    })),
+            execution.context.signal.throwIfAborted();
+            if (
+              !conversation ||
+              conversation.deletedAt ||
+              conversation.projectId !== location.projectId
+            )
+              throw new Error(
+                "The conversation is unavailable. Refresh and try again.",
+              );
+            return conversation.assistant
+              ? { contextKey: conversation.assistant.id }
+              : null;
+          }
+          throw new Error("Choose an available assistant action");
+        },
+      })),
     services: {
+      [SOURCE]: createExecutorSource(activation, {
+        list: async () => ({
+          title: "Personal assistants",
+          items: service()
+            .list()
+            .map((assistant) => ({
+              id: assistant.id,
+              name: assistant.name,
+              kind: "agent" as const,
+              icon: "bot" as const,
+            })),
+        }),
+        resolve: async (id, scope) =>
+          resolveAssistant(id, {
+            ...(scope.projectId ? { projectId: scope.projectId } : {}),
+            sessionId: scope.sessionId ?? "",
+            runId: "",
+            signal: scope.signal ?? activation.signal,
+          }),
+      }),
       [ASSISTANTS_SERVICE]: {
         ...ASSISTANTS_CONTRACT,
         methods,
         events: {
           changed: {
             requiredPermissions: [ASSISTANTS_READ],
-            timeoutMs: 1800000,
             subscribe: (emit, context) => {
               const changed = () => {
                 if (!activation.signal.aborted && !context.signal.aborted)
@@ -698,27 +664,41 @@ export async function assistantContributions(
           return { removed };
         }
         const value = agentsToolInput.parse(raw);
-        const delegation = activation.delegation;
-        if (!delegation)
-          throw new Error("Child-agent execution is unavailable");
+        const handle = activation.services?.delegation;
+        if (!handle)
+          throw new Error(
+            "Child-agent execution is unavailable. Enable the runs provider and try again.",
+          );
+        const delegation = runDelegationClient(handle, {
+          signal: context.signal,
+          ...(context.projectId ? { projectId: context.projectId } : {}),
+          ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+          ...(context.runId ? { runId: context.runId } : {}),
+        });
+        const {
+          signal: _signal,
+          reportProgress: _progress,
+          toolVersions: _versions,
+          ...invocation
+        } = context;
         if (value.action === "roles")
-          return { roles: (await delegation.roles?.(context)) ?? [] };
+          return { roles: (await delegation.roles(invocation)) ?? [] };
         if (value.action === "list")
-          return { tasks: await delegation.list(context) };
+          return { tasks: await delegation.list(invocation) };
         if (value.action === "wait")
           return {
             tasks: await delegation.wait(
-              context,
+              invocation,
               value.ids ?? [],
               value.timeoutMs,
             ),
           };
         if (value.action === "stop") {
           if (!value.id) throw new Error("Choose a child-agent task to stop");
-          await delegation.stop(context, value.id);
+          await delegation.stop(invocation, value.id);
           return { stopped: true };
         }
-        const role = (await delegation.roles?.(context))?.find(
+        const role = (await delegation.roles(invocation))?.find(
           (role) => role.id === value.roleId,
         );
         if (!role || !value.task?.trim())
@@ -726,7 +706,7 @@ export async function assistantContributions(
             "Choose a configured child agent and provide a bounded task",
           );
         return delegation.spawn(
-          context,
+          invocation,
           { ...role, mode: value.mode ?? "background" },
           value.task,
         );

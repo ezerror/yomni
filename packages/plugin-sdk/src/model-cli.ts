@@ -1,0 +1,156 @@
+import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { AgentRuntime } from "@anypal/contracts/agent";
+import type { StartRunInput } from "@anypal/contracts";
+import type {
+  AgentConnection,
+  AgentConnectionInput,
+  AgentModel,
+  CliInstallation,
+  ConnectionAdapterDescriptor,
+  ConnectionInspection,
+  ModelCliEvent,
+  ModelCliRunInput,
+} from "@anypal/contracts/model-cli";
+export * from "@anypal/contracts/model-cli";
+
+export class ModelConnectionTasksClient {
+  constructor(
+    private readonly service: ServiceHandle,
+    private readonly scope?: ServiceCallScope,
+  ) {}
+  list() {
+    return this.service.call("list", {}, this.scope) as Promise<
+      readonly import("@anypal/contracts/model-cli").ModelTaskConnection[]
+    >;
+  }
+  run(
+    input: import("@anypal/contracts/model-cli").ModelConnectionTaskInput,
+    context: import("@anypal/contracts").ToolContext,
+  ) {
+    const { signal, reportProgress: _progress, ...data } = context;
+    return this.service.call(
+      "run",
+      { input, context: data },
+      {
+        ...this.scope,
+        ...(context.projectId ? { projectId: context.projectId } : {}),
+        sessionId: context.sessionId,
+        signal,
+      },
+    ) as Promise<import("@anypal/contracts/model-cli").ConnectionTaskResult>;
+  }
+}
+
+/** The provider is selected by its authoritative models-owner reference before constructing this consumer. */
+export function modelCliRuntime(
+  handle: ServiceHandle,
+  profileId: string,
+  input: Pick<StartRunInput, "selection" | "executionMode">,
+): AgentRuntime {
+  return {
+    async *run(request) {
+      request.signal.throwIfAborted();
+      const {
+        signal,
+        recovery: _recovery,
+        reportToolProgress: _progress,
+        ...data
+      } = request;
+      const stream = handle.stream(
+        "run",
+        {
+          profileId,
+          selection: input.selection,
+          ...(input.executionMode
+            ? { executionMode: input.executionMode }
+            : {}),
+          request: data,
+        } satisfies ModelCliRunInput,
+        {
+          signal,
+
+          sessionId: request.sessionId,
+          ...(request.projectId ? { projectId: request.projectId } : {}),
+        },
+      );
+      let completed = false;
+      try {
+        for await (const event of stream) {
+          signal.throwIfAborted();
+          const value = event as ModelCliEvent;
+          if (value.type === "completed") completed = true;
+          yield value;
+        }
+        if (!completed)
+          throw new Error("Native CLI service ended without a completed event");
+      } finally {
+        await stream.return?.();
+      }
+    },
+  };
+}
+export class ModelCliClient {
+  constructor(
+    private readonly handles: {
+      readonly catalog: ServiceHandle;
+      readonly operations: ServiceHandle;
+    },
+    private readonly scope?: ServiceCallScope,
+  ) {}
+  adapters(): Promise<readonly ConnectionAdapterDescriptor[]> {
+    return this.handles.catalog.call("adapters", {}, this.scope) as Promise<
+      readonly ConnectionAdapterDescriptor[]
+    >;
+  }
+  discover(): Promise<readonly CliInstallation[]> {
+    return this.handles.catalog.call("discover", {}, this.scope) as Promise<
+      readonly CliInstallation[]
+    >;
+  }
+  list(): Promise<readonly AgentConnection[]> {
+    return this.handles.catalog.call("list", {}, this.scope) as Promise<
+      readonly AgentConnection[]
+    >;
+  }
+  save(input: AgentConnectionInput): Promise<AgentConnection> {
+    return this.handles.operations.call(
+      "save",
+      input,
+      this.scope,
+    ) as Promise<AgentConnection>;
+  }
+  inspect(id: string): Promise<ConnectionInspection> {
+    return this.handles.operations.call(
+      "inspect",
+      { id },
+      this.scope,
+    ) as Promise<ConnectionInspection>;
+  }
+  modelOptions(id: string, model: string): Promise<AgentModel> {
+    return this.handles.catalog.call(
+      "modelOptions",
+      { id, model },
+      this.scope,
+    ) as Promise<AgentModel>;
+  }
+  login(id: string): Promise<void> {
+    return this.handles.operations
+      .call("login", { id }, this.scope)
+      .then(() => {});
+  }
+  logout(id: string): Promise<void> {
+    return this.handles.operations
+      .call("logout", { id }, this.scope)
+      .then(() => {});
+  }
+  cancelLogin(id: string): Promise<void> {
+    return this.handles.operations
+      .call("cancelLogin", { id }, this.scope)
+      .then(() => {});
+  }
+  remove(id: string): Promise<void> {
+    return this.handles.operations
+      .call("remove", { id }, this.scope)
+      .then(() => {});
+  }
+}

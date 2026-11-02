@@ -1,0 +1,233 @@
+import type {
+  PluginManifest,
+  PluginStatus,
+  PluginCommandDescriptor,
+  TranslationContribution,
+} from "./plugins";
+import type { PluginUiChange, PluginUiDescriptor } from "./plugin-ui";
+import type { PluginSettingsDescriptor } from "./plugin-settings";
+import type { PluginConfigSnapshot, PluginConfigUpdate } from "./plugin-config";
+import type { InteractionRecord } from "./public-interactions";
+import type { TaskSnapshot } from "./public-tasks";
+export const PLUGIN_CATALOG_CONTRACT = {
+  contract: "pal.plugins.catalog",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const PLUGIN_CONFIGURATION_CONTRACT = {
+  contract: "pal.plugins.configuration",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const PLUGIN_MANAGEMENT_CONTRACT = {
+  contract: "pal.plugins.management",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const PLUGIN_ASSETS_CONTRACT = {
+  contract: "pal.plugins.assets",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const PLATFORM_INTERACTIONS_CONTRACT = {
+  contract: "pal.platform.interactions",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const PLATFORM_TASKS_CONTRACT = {
+  contract: "pal.platform.tasks",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+/** Read-only task directory for activity observers that never cancel or dismiss tasks. */
+export const PLATFORM_TASKS_CATALOG_CONTRACT = {
+  contract: "pal.platform.tasks.catalog",
+  apiVersion: 1,
+  transport: "clone",
+} as const;
+export const PLUGIN_READ_PERMISSION = "pal.plugins.read";
+export const PLUGIN_MANAGE_PERMISSION = "pal.plugins.manage";
+export const PLATFORM_PRESENTATION_READ_PERMISSION =
+  "pal.plugins.presentation.read";
+export const PLATFORM_PRESENTATION_RESPOND_PERMISSION =
+  "pal.plugins.presentation.respond";
+
+export interface PluginCatalogSnapshot {
+  readonly plugins: readonly PluginStatus[];
+  readonly errors: readonly { id: string; message: string }[];
+  readonly configurationDiagnostics?: readonly {
+    level: "default" | "global" | "project" | "overlay";
+    severity: "error" | "warning";
+    message: string;
+  }[];
+}
+export interface PluginCatalogRequest {
+  readonly refresh?: boolean;
+}
+export interface PluginEnableRequest {
+  readonly id: string;
+  readonly enabled: boolean;
+  readonly token?: string;
+}
+export interface PluginEnableConfirmation {
+  readonly token: string;
+  readonly manifest: PluginManifest;
+}
+/** Packaged module bytes only. No filesystem reader or executable callback crosses the service. */
+export interface PluginModuleAsset {
+  readonly body: Uint8Array;
+  readonly mime: string;
+}
+export interface PluginFrontendModule {
+  readonly owner: string;
+  readonly frontend: string;
+  readonly entry: string;
+  readonly scopeKey?: string;
+}
+export interface PluginCatalogOperations {
+  defaultProviders: {
+    input: Record<string, never>;
+    output: readonly import("./plugin-providers").PluginProviderSnapshot[];
+  };
+  providerApprovals: {
+    input: Record<string, never>;
+    output: readonly import("./plugin-providers").ProviderDelegationGrant[];
+  };
+  fileAccessList: {
+    input: { owner: string };
+    output: readonly { id: string; path: string; write: boolean }[];
+  };
+  list: { input: PluginCatalogRequest; output: PluginCatalogSnapshot };
+  ui: { input: Record<string, never>; output: readonly PluginUiDescriptor[] };
+  settings: {
+    input: Record<string, never>;
+    output: readonly PluginSettingsDescriptor[];
+  };
+  commands: {
+    input: Record<string, never>;
+    output: readonly PluginCommandDescriptor[];
+  };
+  translations: {
+    input: Record<string, never>;
+    output: readonly TranslationContribution[];
+  };
+}
+export interface PluginConfigurationOperations {
+  read: { input: { id: string }; output: PluginConfigSnapshot };
+  save: { input: PluginConfigUpdate; output: void };
+}
+export interface PluginAssetOperations {
+  frontendModule: {
+    input: { owner: string; frontend: string; settings?: boolean };
+    output: PluginFrontendModule;
+  };
+  frontendAsset: {
+    input: {
+      owner: string;
+      frontend: string;
+      path: string;
+      settings?: boolean;
+    };
+    output: PluginModuleAsset;
+  };
+  hostRenderer: { input: { owner: string; name: string }; output: string };
+  hostRendererAsset: {
+    input: { owner: string; name: string; path: string };
+    output: PluginModuleAsset;
+  };
+  themeBackground: { input: { owner: string }; output: string | null };
+  hostInjection: {
+    input: { owner: string };
+    output: { script?: string; stylesheet?: string };
+  };
+}
+export type PluginCatalogChange = PluginUiChange;
+export interface PlatformInteractionOperations {
+  list: { input: Record<string, never>; output: InteractionRecord[] };
+  respond: {
+    input: { id: string; value: boolean | string | null };
+    output: void;
+  };
+  action: { input: { id: string; action: string }; output: void };
+}
+export interface PlatformTaskOperations {
+  list: { input: Record<string, never>; output: TaskSnapshot[] };
+  result: { input: { id: string }; output: unknown };
+  cancel: { input: { id: string }; output: void };
+  dismiss: { input: { id: string }; output: void };
+}
+
+export interface PluginManagementOperations {
+  setDefaultProvider: {
+    input: { capability: string; version: number; provider?: string };
+    output: void;
+  };
+  revokeProviderApproval: { input: { id: string }; output: void };
+  chooseFileAccess: { input: { owner: string; write: boolean }; output: void };
+  removeFileAccess: { input: { owner: string; id: string }; output: void };
+  prepareEnable: {
+    input: Omit<PluginEnableRequest, "token">;
+    output: PluginEnableConfirmation;
+  };
+  setEnabled: { input: PluginEnableRequest; output: void };
+  importDirectory: { input: { path?: string }; output: void };
+  remove: { input: { id: string }; output: void };
+  reimportChangedId: { input: { id: string }; output: string };
+  marketSnapshot: {
+    input: { refresh?: boolean };
+    output: import("./plugin-market").PluginMarketSnapshot;
+  };
+  installationProgress: {
+    input: Record<string, never>;
+    output: import("./plugin-market").PluginInstallProgress[];
+  };
+  packagePreparation: {
+    input: Record<string, never>;
+    output: import("./plugin-market").PluginPackagePreparation | null;
+  };
+  cancelPackagePreparation: { input: Record<string, never>; output: void };
+  configureMarket: {
+    input: import("./plugin-market").PluginMarketSource;
+    output: void;
+  };
+  addPackage: { input: { selector: string }; output: void };
+  planInstall: {
+    input: { id: string; digest: string };
+    output: import("./plugin-market").PluginInstallPlan;
+  };
+  confirmInstall: { input: { token: string }; output: void };
+  discardInstallPlan: { input: { token: string }; output: void };
+  checkUpdates: { input: Record<string, never>; output: void };
+  cancelPending: { input: Record<string, never>; output: void };
+  applyPendingNow: { input: Record<string, never>; output: void };
+  importPackage: {
+    input: { path?: string };
+    output: import("./plugin-market").PluginInstallPlan | undefined;
+  };
+  rollback: { input: { id: string; digest: string }; output: void };
+  versions: {
+    input: { id: string };
+    output: import("./plugin-market").PluginPackageRecord[];
+  };
+  prepareRevision: {
+    input: {
+      sources: import("./plugin-revisions").RevisionFiles;
+      parent?: string;
+    };
+    output: import("./plugin-revisions").PluginRevision;
+  };
+  revisions: {
+    input: { id: string };
+    output: import("./plugin-revisions").PluginRevision[];
+  };
+  installRevision: { input: { id: string }; output: void };
+  replaceRevision: { input: { id: string }; output: void };
+  previewRevision: {
+    input: { id: string };
+    output: import("./plugin-revisions").RevisionPreview | null;
+  };
+  revisionPreviews: {
+    input: { id: string };
+    output: import("./plugin-revisions").RevisionPreview[];
+  };
+}

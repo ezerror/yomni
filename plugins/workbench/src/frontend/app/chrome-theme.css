@@ -1,0 +1,45 @@
+/* Codex desktop chrome at the default contrast (light 45 / dark 60).
+   Derive every surface from the selected palette; never freeze a preset's RGB. */
+:where(:root) {
+  --mu-chrome-page: var(--mu-page, var(--surface));
+  --mu-chrome-ink: var(--mu-ink, var(--text));
+}
+:where(.desktop-appearance) {
+  --mu-chrome-page: var(--mu-page);
+  --mu-chrome-ink: var(--mu-ink);
+}
+:where(:root, .desktop-appearance) {
+  --mu-chrome-under: light-dark(
+    rgb(
+      from
+        color-mix(in srgb, var(--mu-chrome-page) 96%, var(--mu-chrome-ink) 4%)
+        round(nearest, r, 1) round(nearest, g, 1) round(nearest, b, 1)
+    ),
+    rgb(
+      from color-mix(in srgb, var(--mu-chrome-page) 84%, black 16%)
+        round(nearest, r, 1) round(nearest, g, 1) round(nearest, b, 1)
+    )
+  );
+  --mu-chrome-sidebar: color-mix(
+    in oklab,
+    var(--mu-chrome-page) 65%,
+    transparent
+  );
+  --mu-chrome-muted: rgb(from var(--mu-chrome-ink) r g b / calc(127 / 255));
+  --mu-tooltip-background: light-dark(
+    var(--mu-chrome-ink),
+    rgb(
+      from
+        color-mix(in srgb, var(--mu-chrome-page) 91%, var(--mu-chrome-ink) 9%)
+        round(nearest, r, 1) round(nearest, g, 1) round(nearest, b, 1)
+    )
+  );
+  --mu-tooltip-foreground: light-dark(
+    var(--mu-chrome-page),
+    var(--mu-chrome-ink)
+  );
+  --mu-tooltip-border: light-dark(
+    color-mix(in oklab, var(--mu-chrome-page) 8%, transparent),
+    color-mix(in oklab, var(--mu-chrome-ink) 5%, transparent)
+  );
+}

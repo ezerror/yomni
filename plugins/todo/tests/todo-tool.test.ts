@@ -1,3 +1,6 @@
+import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
+import { readPluginManifest } from "../../../packages/plugin-host/src/testing";
+const manifest = readPluginManifest(new URL("..", import.meta.url));
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -27,14 +30,18 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
       signal: new AbortController().signal,
       invalidateUi: vi.fn(),
     };
-    const contributions = (registered = await todo(host));
+    const provider = await toolProviderFixture(todo, host, manifest);
+    const contributions = (registered = provider.contributions);
     expect(
       contributions!.ui!.find((item) => item.id === "pal.todo.panel"),
     ).toMatchObject({
       slot: "pal.conversation.before-composer",
       hostRenderer: "todo-panel",
     });
-    const execute = contributions!.tools![0]!.execute;
+    const execute = (
+      input: unknown,
+      context: import("@anypal/contracts").ToolContext,
+    ) => provider.invoke("todo_manage", input, context);
     const context = {
       sessionId: "s",
       runId: "r",
@@ -92,9 +99,47 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
       { action: "update", todoId: result.todos[0]!.id, status: "completed" },
       context,
     );
-    const reopened = (registered = await todo(host));
+    const reopened = await toolProviderFixture(todo, host, manifest);
+    registered = reopened.contributions;
     expect(
-      await reopened!.tools![0]!.execute({ action: "get" }, context),
+      await reopened.invoke("todo_manage", { action: "get" }, context),
+    ).toMatchObject({
+      todos: [{ status: "completed" }, { status: "pending" }],
+    });
+    const longContent = "Large task body ".repeat(400);
+    const largeBatch = (await reopened.invoke(
+      "todo_manage",
+      {
+        action: "add",
+        content: Array.from({ length: 600 }, (_, index) =>
+          index === 0 ? longContent : `Batch task ${index}`,
+        ),
+      },
+      context,
+    )) as { todos: { id: string; content: string; status: string }[] };
+    expect(largeBatch.todos).toHaveLength(602);
+    expect(largeBatch.todos[2]!.content).toBe(longContent.trim());
+    const largeIds = largeBatch.todos.slice(2).map((item) => item.id);
+    const changed = (await reopened.invoke(
+      "todo_manage",
+      { action: "update", todoId: largeIds, status: "completed" },
+      context,
+    )) as typeof largeBatch;
+    expect(
+      changed.todos.slice(2).every((item) => item.status === "completed"),
+    ).toBe(true);
+    const restarted = await toolProviderFixture(todo, host, manifest);
+    registered = restarted.contributions;
+    expect(
+      await restarted.invoke("todo_manage", { action: "get" }, context),
+    ).toEqual(changed);
+    await restarted.invoke(
+      "todo_manage",
+      { action: "delete", todoId: largeIds },
+      context,
+    );
+    expect(
+      await restarted.invoke("todo_manage", { action: "get" }, context),
     ).toMatchObject({
       todos: [{ status: "completed" }, { status: "pending" }],
     });

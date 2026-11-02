@@ -60,13 +60,6 @@ export interface DesktopApi {
     browserAnnotationAction(
       value: import("./web-preview").BrowserAnnotationAction,
     ): Promise<boolean>;
-    onBrowserAnnotation(
-      listener: (value: import("./web-preview").BrowserAnnotationDraft) => void,
-    ): () => void;
-    completeBrowserAnnotation(
-      requestId: string,
-      accepted: boolean,
-    ): Promise<void>;
     onFileAttachment(
       listener: (value: {
         projectId: string;
@@ -118,27 +111,9 @@ export interface DesktopApi {
       }[],
     ): Promise<readonly import("./session").Attachment[]>;
   };
-  readonly panelMenu: {
-    prepare(): Promise<void>;
-    state(): Promise<{ id: number; request: PanelMenuRequest | null }>;
-    onChanged(
-      listener: (state: {
-        id: number;
-        request: PanelMenuRequest | null;
-      }) => void,
-    ): () => void;
-    fit(id: number, height: number): Promise<void>;
-    choose(id: number, action: string | null): Promise<void>;
-    show(request: PanelMenuRequest, owner?: string): Promise<string | null>;
-    action(id: number, action: string): Promise<void>;
-    update(id: number, owner: string, request: PanelMenuRequest): Promise<void>;
-    onAction(
-      listener: (event: { id: number; owner?: string; action: string }) => void,
-    ): () => void;
-    dismiss(owner: string): Promise<void>;
-  };
+  readonly panelMenu: import("./native-menu").NativeMenuApi;
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
-  readonly plugins: {
+  readonly plugins: import("./plugin-ui-host").PluginUiHostApi & {
     readonly fileAccess: {
       list(
         owner: string,
@@ -167,11 +142,6 @@ export interface DesktopApi {
         revisionId: string,
       ): Promise<HostResult<import("./plugin-revisions").RevisionPreview[]>>;
     };
-    backgroundTasks(): Promise<readonly import("./plugins").BackgroundTask[]>;
-    backgroundFailures(): Promise<
-      readonly import("./plugins").BackgroundTaskFailure[]
-    >;
-    dismissBackgroundFailure(id: string): Promise<void>;
     settings(
       projectId: string | null,
       sessionId?: string,
@@ -236,95 +206,6 @@ export interface DesktopApi {
         readonly scopeProjectId: string;
       })[]
     >;
-    toolSlotOpen(input: {
-      sessionId: string;
-      locale: string;
-      phase: "approval" | "result";
-      callId: string;
-    }): Promise<{ token: string }>;
-    workspaceSlotCall(input: {
-      projectId: string;
-      sessionId?: string;
-      locale: string;
-      request: import("./plugin-slots").PluginSlotRequest;
-    }): Promise<unknown>;
-    toolSlotCall(
-      token: string,
-      input:
-        | import("./plugin-slots").PluginSlotRequest
-        | { operation: "close" },
-    ): Promise<unknown>;
-    hostPanelOpen(request: import("./plugin-ui").PluginUiRequest): Promise<{
-      token: string;
-      slot: string;
-      projectId: string;
-      workspacePath?: string;
-      view: import("./plugin-ui").PluginUiView;
-    }>;
-    hostPanelCall(
-      token: string,
-      operation:
-        | "pal.command.execute"
-        | "services.call"
-        | "services.open"
-        | "services.next"
-        | "services.close"
-        | "slots"
-        | "suspend"
-        | "resume"
-        | "close"
-        | "document-open"
-        | "document-release"
-        | "document-gesture"
-        | "terminal-attach"
-        | "web-command"
-        | "web-layout"
-        | "web-capture"
-        | "settings-open"
-        | "conversation-open"
-        | "snapshot"
-        | "action"
-        | "read-asset"
-        | "save-file"
-        | "pal.command.isAvailable"
-        | "providers",
-      input?: unknown,
-    ): Promise<unknown>;
-    onHostPanelTerminal(
-      listener: (event: {
-        token: string;
-        output?: import("./terminal").TerminalOutputEvent;
-        exit?: import("./terminal").TerminalExitEvent;
-      }) => void,
-    ): () => void;
-    onHostPanelWeb(
-      listener: (event: {
-        token: string;
-        state: import("./web-preview").WebPreviewState;
-      }) => void,
-    ): () => void;
-    hostRenderer(input: { id: string; projectId: string }): Promise<string>;
-    uiCommand(
-      request: import("./plugin-ui").PluginUiRequest,
-      id: string,
-      input: unknown,
-    ): Promise<unknown>;
-    uiRequest(
-      request: import("./plugin-ui").PluginUiRequest,
-    ): Promise<import("./plugin-ui").PluginUiView>;
-    uiUnmount(request: import("./plugin-ui").PluginUiRequest): Promise<void>;
-    roleTaskCatalog(
-      request: import("./plugin-ui").PluginUiRequest,
-    ): Promise<readonly { id: string; name: string; description: string }[]>;
-    startRoleTask(
-      request: import("./plugin-ui").PluginUiRequest,
-      input: Parameters<
-        NonNullable<
-          import("./plugin-ui").PluginUiContribution["roleTasks"]
-        >["start"]
-      >[0],
-      draftBinding?: import("./plugin-surface").NativeComposerDraftBinding,
-    ): Promise<import("./plugin-surface").NativeConversationReceipt>;
     onUiChanged(
       listener: (event: import("./plugin-ui").PluginUiChange) => void,
     ): () => void;
@@ -404,6 +285,7 @@ export interface DesktopApi {
     ): Promise<void>;
   };
   readonly mcp: {
+    readConfiguration(id: string): Promise<McpServerConfig>;
     login(
       id: string,
       scope?: import("./plugin-config").ConfigurationScope,
@@ -635,35 +517,4 @@ export interface DesktopApi {
   };
 }
 
-export interface PanelMenuRequest {
-  tabList?: {
-    activeId: string;
-    searchLabel: string;
-    emptyLabel: string;
-    closeLabel: string;
-  };
-  /** Host-resolved submenu edge; request input does not control this value. */
-  submenuSide?: "left" | "right";
-  variant?: "context" | "dropdown";
-  width?: number;
-  /** Maximum menu surface height in CSS pixels, with scrolling. */
-  maxHeight?: number;
-  tokens?: Record<string, string>;
-  x: number;
-  y: number;
-  items: {
-    id: string;
-    label: string;
-    disabled?: boolean;
-    separator?: boolean;
-    icon?: "globe" | "file" | "terminal" | "box" | "folder" | "git-diff";
-    /** Passive image; the icon remains the fallback when loading fails. */
-    image?: string;
-    children?: { id: string; label: string; disabled?: boolean }[];
-    controls?: {
-      /** Stepper: decrease, increase, and optional reset; actions leave the menu open. */
-      value: string;
-      buttons: { id: string; label: string; disabled?: boolean }[];
-    };
-  }[];
-}
+export type { PanelMenuRequest } from "./native-menu";

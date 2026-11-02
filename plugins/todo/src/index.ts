@@ -1,3 +1,5 @@
+import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
 import manifest from "../pal-manifest.json";
 import { definePlugin } from "@anypal/plugin-sdk";
 import { declaredTool } from "@anypal/plugin-sdk/agent";
@@ -10,7 +12,7 @@ import { todoUi } from "./ui";
 
 const definition = declaredTool(manifest, "todo_manage");
 type Todo = { id: string; content: string; status: string };
-export const activate: PluginModule["activate"] = async (host) => {
+const activateContributions: PluginModule["activate"] = async (host) => {
   const queues = new Map<string, Promise<unknown>>();
   const deleted = new Set<string>();
   const sessionKey = (sessionId: string) =>
@@ -39,12 +41,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     const contents =
       content === undefined ? [] : Array.isArray(content) ? content : [content];
     if (
-      contents.length > 100 ||
       (content !== undefined && !contents.length) ||
-      contents.some(
-        (value) =>
-          typeof value !== "string" || !value.trim() || value.length > 2000,
-      ) ||
+      contents.some((value) => typeof value !== "string" || !value.trim()) ||
       (action !== "add" && Array.isArray(content))
     )
       throw new Error("Invalid TODO content");
@@ -75,8 +73,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       }
       if (action === "get") return { todos };
       if (action === "add") {
-        if (!contents.length || todos.length + contents.length > 500)
-          throw new Error("Content required; maximum 500 items");
+        if (!contents.length) throw new Error("Content required");
         todos.push(
           ...contents.map((value) => ({
             id: randomUUID(),
@@ -88,7 +85,6 @@ export const activate: PluginModule["activate"] = async (host) => {
         const ids = Array.isArray(todoId) ? todoId : [todoId];
         if (
           !ids.length ||
-          ids.length > 100 ||
           new Set(ids).size !== ids.length ||
           ids.some(
             (id) =>
@@ -154,3 +150,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     ],
   };
 };
+
+export const activate: typeof activateContributions = async (host) =>
+  toolProviderContributions(
+    host,
+    agentSupportContributions(host, (await activateContributions(host)) ?? {}),
+  );

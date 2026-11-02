@@ -8,9 +8,9 @@ const root = resolve(fileURLToPath(new URL("../..", import.meta.url)));
 process.chdir(root);
 const loaded = await loadConfigFromFile(
   { command: "serve", mode: "development" },
-  resolve(root, "electron.vite.config.ts"),
+  resolve(root, "../../plugins/workbench/vite.config.ts"),
 );
-const renderer = loaded.config.renderer;
+const renderer = loaded.config;
 const legacy = process.env.PAL_MARKDOWN_LEGACY_WORKER_RESOLUTION === "1";
 if (legacy)
   renderer.resolve.alias = renderer.resolve.alias.filter(
@@ -22,8 +22,8 @@ const content =
   ) + "\n$x^2$\n\n```typescript\nconst value = 42;\n```";
 const fixture = `import React from 'react';import{createRoot}from'react-dom/client';
 import i18next from'i18next';import{initReactI18next}from'react-i18next';
-import{MessageMarkdown}from'/src/features/chat/MessageMarkdown.tsx';
-import'/src/features/chat/messages.css';
+import{MessageMarkdown}from'/features/chat/MessageMarkdown.tsx';
+import'/features/chat/messages.css';
 i18next.use(initReactI18next).init({lng:'en',resources:{},initImmediate:false});
 if(new URL(location.href).searchParams.has('fail'))window.Worker=class{constructor(){throw new Error('fixture-worker-unavailable')}};
 createRoot(document.getElementById('app')).render(React.createElement('div',{className:'markdown',style:{fontFamily:'Arial',fontSize:13,lineHeight:1.6}},React.createElement(MessageMarkdown,{content:${JSON.stringify(content)}})));`;
@@ -31,7 +31,7 @@ const server = await createServer({
   ...renderer,
   configFile: false,
   logLevel: "warn",
-  root: resolve(root, "src/renderer"),
+  root: renderer.root,
   optimizeDeps: { entries: [] },
   plugins: [
     ...renderer.plugins,
