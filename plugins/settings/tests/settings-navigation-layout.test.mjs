@@ -19,10 +19,7 @@ test("settings owner supplies defaults; ordinary pages do not need category decl
   const layout = defaultSettingsNavigation(entries);
   assert.deepEqual(
     layout.groups.map((group) => group.items),
-    [
-      ["general", "network"],
-      ["terminal", "browser"],
-    ],
+    [["general"], ["network"], [], ["terminal", "browser"]],
   );
 });
 test("moves within and across categories without changing page identity", () => {
@@ -35,9 +32,9 @@ test("moves within and across categories without changing page identity", () => 
   );
   assert.deepEqual(
     moved.groups.map((group) => group.items),
-    [["general"], ["browser", "network", "terminal"]],
+    [["general"], [], [], ["browser", "network", "terminal"]],
   );
-  assert.deepEqual(layout.groups[0].items, ["general", "network"]);
+  assert.deepEqual(layout.groups[1].items, ["network"]);
 });
 test("disabled pages retain their position even when other pages are rearranged", () => {
   const saved = moveSettingsNavigation(
@@ -56,7 +53,6 @@ test("disabled pages retain their position even when other pages are rearranged"
   assert.deepEqual(restored.groups[0].items, [
     "general",
     "terminal",
-    "network",
     "browser",
   ]);
 });
@@ -67,8 +63,12 @@ test("new pages join Other settings without overriding saved categories or order
     ...entries,
     { id: "new", section: "providers" },
   ]);
-  assert.deepEqual(next.groups[1].items, ["terminal", "browser", "new"]);
-  assert.equal(next.groups[2].name, "Work");
+  assert.deepEqual(next.groups.find((group) => group.id === "other").items, [
+    "terminal",
+    "browser",
+    "new",
+  ]);
+  assert.equal(next.groups.at(-1).name, "Work");
 });
 test("deleting a custom category returns pages to Other settings", () => {
   const saved = defaultSettingsNavigation(entries);
@@ -77,8 +77,11 @@ test("deleting a custom category returns pages to Other settings", () => {
     moveSettingsNavigation(saved, "terminal", "custom:work"),
     "custom:work",
   );
-  assert.deepEqual(next.groups[1].items, ["browser", "terminal"]);
-  assert.equal(next.groups.length, 2);
+  assert.deepEqual(next.groups.find((group) => group.id === "other").items, [
+    "browser",
+    "terminal",
+  ]);
+  assert.equal(next.groups.length, 4);
   assert.equal(removeSettingsNavigationGroup(next, "other"), next);
 });
 test("saved layouts round-trip; reset recomputes current defaults", () => {
@@ -96,4 +99,47 @@ test("saved layouts round-trip; reset recomputes current defaults", () => {
 test("unreadable preferences fall back to defaults rather than losing pages", () => {
   for (const data of [null, "broken", "null", '{"groups":[]}'])
     assert.equal(parseSettingsNavigation(data), null);
+});
+
+test("application pages use finer owner-defined defaults", () => {
+  const sections = [
+    "theme",
+    "accounts",
+    "storage",
+    "notifications",
+    "models",
+    "connectors",
+    "network",
+    "plugins",
+    "providers",
+    "approvals",
+    "plugin:terminal",
+  ];
+  assert.deepEqual(
+    defaultSettingsNavigation(
+      sections.map((section) => ({ id: section, section })),
+    ).groups.map((group) => [group.id, group.items]),
+    [
+      ["application", ["theme", "accounts", "storage", "notifications"]],
+      ["models", ["models", "connectors", "network"]],
+      ["plugins", ["plugins", "providers", "approvals"]],
+      ["other", ["plugin:terminal"]],
+    ],
+  );
+});
+
+test("existing two-group custom arrangements are preserved until explicit reset", () => {
+  const saved = {
+    groups: [
+      { id: "application", items: ["network", "general"] },
+      { id: "other", items: ["browser"] },
+      { id: "custom:work", name: "Work", items: ["terminal"] },
+    ],
+  };
+  const parsed = parseSettingsNavigation(JSON.stringify(saved));
+  assert.deepEqual(resolveSettingsNavigation(parsed, entries), saved);
+  assert.deepEqual(
+    resolveSettingsNavigation(null, entries).groups.map((group) => group.id),
+    ["application", "models", "plugins", "other"],
+  );
 });

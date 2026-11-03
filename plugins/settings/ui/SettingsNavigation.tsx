@@ -11,7 +11,10 @@ import { Tooltip } from "@anypal/ui/tooltip";
 import { useSettingsNavigation } from "./use-settings-navigation";
 import {
   APPLICATION_GROUP,
+  MODELS_GROUP,
+  PLUGINS_GROUP,
   OTHER_GROUP,
+  isDefaultSettingsGroup,
   moveSettingsNavigation,
   removeSettingsNavigationGroup,
   type SettingsNavigationEntry,
@@ -24,7 +27,9 @@ export interface SettingsNavigationItem extends SettingsNavigationEntry {
 const messages = {
   en: {
     settings: "Settings",
-    application: "Application settings",
+    application: "General settings",
+    models: "Models and connections",
+    plugins: "Plugins and execution",
     other: "Other settings",
     organize: "Organize settings",
     create: "New category",
@@ -41,7 +46,9 @@ const messages = {
   },
   zh: {
     settings: "设置",
-    application: "应用设置",
+    application: "通用设置",
+    models: "模型与连接",
+    plugins: "插件与运行",
     other: "其他设置",
     organize: "整理设置",
     create: "新建分类",
@@ -82,9 +89,13 @@ export function SettingsNavigation({
     label:
       group.id === APPLICATION_GROUP
         ? labels.application
-        : group.id === OTHER_GROUP
-          ? labels.other
-          : (group.name ?? ""),
+        : group.id === MODELS_GROUP
+          ? labels.models
+          : group.id === PLUGINS_GROUP
+            ? labels.plugins
+            : group.id === OTHER_GROUP
+              ? labels.other
+              : (group.name ?? ""),
     items: group.items.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
   }));
   const openName = (kind: "create" | "rename", groupId?: string) => {
@@ -163,8 +174,7 @@ export function SettingsNavigation({
               save(moveSettingsNavigation(layout, id, group, before))
             }
             groupActions={(group) =>
-              group.id === APPLICATION_GROUP ||
-              group.id === OTHER_GROUP ? null : (
+              isDefaultSettingsGroup(group.id) ? null : (
                 <Tooltip
                   content={labels.actions}
                   open={openMenu === group.id || !!editor ? false : undefined}

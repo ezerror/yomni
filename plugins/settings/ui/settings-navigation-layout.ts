@@ -12,38 +12,37 @@ export interface SettingsNavigationLayout {
 }
 
 // Product defaults belong to the settings owner, rather than contributing plugins.
-const applicationSections = new Set([
-  "general",
-  "theme",
-  "models",
-  "storage",
-  "accounts",
-  "notifications",
-  "network",
-  "approvals",
-  "providers",
-]);
 export const APPLICATION_GROUP = "application";
+export const MODELS_GROUP = "models";
+export const PLUGINS_GROUP = "plugins";
 export const OTHER_GROUP = "other";
+const defaultGroups = [
+  {
+    id: APPLICATION_GROUP,
+    sections: ["general", "theme", "storage", "accounts", "notifications"],
+  },
+  { id: MODELS_GROUP, sections: ["models", "connectors", "network"] },
+  { id: PLUGINS_GROUP, sections: ["plugins", "providers", "approvals"] },
+  { id: OTHER_GROUP, sections: [] },
+];
+export const isDefaultSettingsGroup = (id: string) =>
+  defaultGroups.some((group) => group.id === id);
 
 export function defaultSettingsNavigation(
   entries: readonly SettingsNavigationEntry[],
 ): SettingsNavigationLayout {
   return {
-    groups: [
-      {
-        id: APPLICATION_GROUP,
-        items: entries
-          .filter((entry) => applicationSections.has(entry.section))
-          .map((entry) => entry.id),
-      },
-      {
-        id: OTHER_GROUP,
-        items: entries
-          .filter((entry) => !applicationSections.has(entry.section))
-          .map((entry) => entry.id),
-      },
-    ],
+    groups: defaultGroups.map((group) => ({
+      id: group.id,
+      items: entries
+        .filter(
+          (entry) =>
+            (defaultGroups.find((candidate) =>
+              candidate.sections.includes(entry.section),
+            )?.id ?? OTHER_GROUP) === group.id,
+        )
+        .map((entry) => entry.id),
+    })),
   };
 }
 
@@ -133,7 +132,7 @@ export function removeSettingsNavigationGroup(
   layout: SettingsNavigationLayout,
   groupId: string,
 ): SettingsNavigationLayout {
-  if (groupId === APPLICATION_GROUP || groupId === OTHER_GROUP) return layout;
+  if (isDefaultSettingsGroup(groupId)) return layout;
   const removed = layout.groups.find((group) => group.id === groupId);
   return {
     groups: layout.groups

@@ -62,8 +62,6 @@ for (const theme of ["light", "dark"])
     expect(await ids(page, "application")).toEqual([
       "general",
       "theme",
-      "network",
-      "approvals",
       "notifications",
     ]);
     expect(await ids(page, "other")).toEqual([
@@ -204,7 +202,12 @@ test("supports keyboard movement, cancel, Chinese labels and synchronization bet
   const second = await context.newPage();
   await open(second);
   await page.getByRole("button", { name: "General", exact: true }).focus();
-  await page.keyboard.press("Alt+ArrowRight");
+  for (let index = 0; index < 3; index++) {
+    await page.keyboard.press("Alt+ArrowRight");
+    await expect(
+      page.getByRole("button", { name: "General", exact: true }),
+    ).toBeFocused();
+  }
   await expect
     .poll(() => ids(second, "other"))
     .toEqual(["plugin:terminal", "plugin:browser", "general"]);
@@ -225,7 +228,7 @@ test("supports keyboard movement, cancel, Chinese labels and synchronization bet
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await expect(
-    group(page, "application").getByText("应用设置", { exact: true }),
+    group(page, "application").getByText("通用设置", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "整理设置", exact: true }),
