@@ -760,7 +760,10 @@ function ProjectApp({
     navigation,
     completedNavigation.current,
   );
-  const uiSessionId = scopedUiSession(projectId, conversations.active);
+  const uiSessionId = scopedUiSession(
+    domainProjectId(projectId) ?? "",
+    conversations.active,
+  );
   const api = useModelProfiles();
   const streamStore = useRunStreamStore(conversations.refresh);
   const runningSessions = useRunningSessions(streamStore);
@@ -2160,6 +2163,7 @@ function ProjectApp({
     <PluginUiProvider
       accountKey={accountKey}
       projectId={projectId}
+      resolveProjectId={domainProjectId}
       sessionId={uiSessionId}
       actions={pluginUiActions}
       openConversation={async (id, messageId) => {

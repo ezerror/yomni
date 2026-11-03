@@ -17,7 +17,7 @@ vi.mock("electron", () => ({
     on() {},
   },
 }));
-import { FrontendServiceBroker, PluginRuntime } from "@anypal/plugin-host";
+import { FrontendServiceBroker, PluginRuntime, ServiceError } from "@anypal/plugin-host";
 import { registerSurfaces } from "../src/main/plugin-surfaces/register-surfaces";
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
 import { PanelBinding } from "../src/main/plugin-surfaces/panel-binding";
@@ -401,7 +401,12 @@ it("window, tool and trusted-panel slot calls retain their actual sender window 
     request: { id: AGENT_TOOL_PRESENTATION_SLOTS[0]!.id, sessionId, locale: "en", toolCallId: "call", tool: { name: "example_tool", input: {} } },
     context: { sessionId, runId: "run" }, readOnly: false,
   }) } as never);
-  const invoke = (channel: string, ...args: unknown[]) => ipc.handlers.get(channel)!(...args);
+  const invoke = async (channel: string, ...args: unknown[]) => {
+    const value = await ipc.handlers.get(channel)!(...args);
+    return ["plugins:slot-call", "plugins:tool-slot-open", "plugins:tool-slot-call"].includes(channel)
+      ? unwrapHostResult(value as HostResult<unknown>)
+      : value;
+  };
   const tools = await Promise.all(events.map(event => invoke("plugins:tool-slot-open", event, { sessionId, callId: "call", phase: "approval", locale: "en" })));
   const panels = await Promise.all(events.map(event => invoke("plugins:host-panel-open", event, { id: "example.page.view", sessionId: "", locale: "en" })));
   const expected = events.map(event => event.sender.id + 100);
@@ -411,14 +416,85 @@ it("window, tool and trusted-panel slot calls retain their actual sender window 
   expect(await Promise.all(events.map(async (event, index) => unwrapToolSlotReply(await invoke("plugins:tool-slot-call", event, tools[index]!.token, {
     operation: "mount", slot: AGENT_TOOL_PRESENTATION_SLOTS[0]!.id, context: {},
   }))))).toEqual(expected);
-  expect(await Promise.all(events.map(async (event, index) => unwrapHostPanelReply(await invoke("plugins:host-panel-call", event, {
+  expect(await Promise.all(events.map(async (event, index) => unwrapHostResult(unwrapHostPanelReply(await invoke("plugins:host-panel-call", event, {
     token: panels[index]!.token, operation: "slots", input: { operation: "mount", slot: "example.page.slot", context: {} },
-  }))))).toEqual(expected);
+  })) as HostResult<unknown>)))).toEqual(expected);
   for (const [index, event] of events.entries()) {
     await invoke("plugins:tool-slot-call", event, tools[index]!.token, { operation: "close" });
     await invoke("plugins:host-panel-call", event, { token: panels[index]!.token, operation: "close" });
   }
   expect(() => currentNativeWindow()).toThrow("application window");
+});
+
+it("guest slot IPC carries expected cancellation as data without changing business replies", async () => {
+  const slotCall = vi.fn(async () => { throw new ServiceError("CANCELLED", "Slot disposed"); });
+  registerSurfaces({ registerHostCommands() {}, assertGuestActive() {}, slotCall } as unknown as SurfaceService);
+  const frame = {};
+  const event = { sender: { mainFrame: frame }, senderFrame: frame };
+  const call = () => ipc.handlers.get("pal.frontend.slots")!(event, {
+    request: { operation: "snapshot", mount: "11111111-1111-4111-8111-111111111111" }, epoch: 0,
+  });
+  const result = await call();
+  expect(result).toMatchObject({ ok: false, error: { code: "CANCELLED", source: "plugin-service" } });
+  expect(() => unwrapHostResult(result)).toThrow(expect.objectContaining({ code: "CANCELLED" }));
+  const value = { ok: false, status: "cancelled" };
+  slotCall.mockResolvedValueOnce(value as never);
+  expect(unwrapHostResult(await call())).toEqual(value);
+  slotCall.mockRejectedValueOnce(new Error("Unexpected failure"));
+  await expect(call()).rejects.toThrow("Unexpected failure");
+});
+
+async function guestSlotFixture() {
+  const host = await fixture();
+  Object.assign(host.sender, { send: vi.fn(), executeJavaScript: vi.fn(async () => {}) });
+  const parent = { isDestroyed: () => false };
+  const binding = new PanelBinding();
+  const entry = {
+    id: "guest", owner: host.owner, projectId: "", slot: "pal.ui.panel",
+    request: { id: "example.page.view", sessionId: "" }, parent, panelBinding: binding,
+    view: { webContents: host.sender, setVisible: vi.fn() },
+  };
+  const directory = vi.fn(async (): Promise<string> => "/workspace");
+  const slotCall = vi.fn(async () => ({ ok: false, status: "cancelled" }));
+  Object.assign(host.plugins, { configurationDirectory: directory, canReadWorkspace: () => true, slotCall });
+  const service = Object.assign(Object.create(SurfaceService.prototype), {
+    plugins: host.plugins, entries: new Map([[entry.id, entry]]), attachments: [],
+    servicesBroker: new FrontendServiceBroker(), serviceNavigation: new WeakSet(),
+  }) as SurfaceService;
+  registerSurfaces(service);
+  const call = () => ipc.handlers.get("pal.frontend.slots")!(host.event, {
+    request: { operation: "snapshot", mount: "11111111-1111-4111-8111-111111111111" }, epoch: binding.epoch,
+  });
+  return { host, parent, binding, service, entry, directory, slotCall, call };
+}
+
+it("settles a late guest slot request after an actual panel suspension without invoking its source", async () => {
+  const f = await guestSlotFixture();
+  f.service.suspendPanel(f.parent as never, f.entry.id);
+  expect(await f.call()).toMatchObject({ ok: false, error: { code: "CANCELLED", source: "plugin-service" } });
+  expect(f.slotCall).not.toHaveBeenCalled();
+  // Other guest handlers retain their existing direct rejection behavior.
+  expect(() => ipc.handlers.get("pal.service.call")!(f.host.event, {})).toThrow(
+    expect.objectContaining({ code: "CANCELLED" }),
+  );
+  vi.spyOn(f.service, "assertGuestActive").mockImplementationOnce(() => { throw new Error("Unexpected guard failure"); });
+  await expect(f.call()).rejects.toThrow("Unexpected guard failure");
+});
+
+it("settles in-flight guest workspace resolution on suspension and preserves real lookup failures", async () => {
+  const f = await guestSlotFixture();
+  let finish!: (value: string) => void;
+  f.directory.mockImplementationOnce(() => new Promise<string>((resolve) => { finish = resolve; }));
+  const pending = f.call();
+  await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
+  f.service.suspendPanel(f.parent as never, f.entry.id);
+  expect(await pending).toMatchObject({ ok: false, error: { code: "CANCELLED", source: "plugin-service" } });
+  expect(f.slotCall).not.toHaveBeenCalled();
+  finish("old-directory");
+  f.binding.resume();
+  f.directory.mockRejectedValueOnce(new Error("Unexpected lookup failure"));
+  await expect(f.call()).rejects.toThrow("Unexpected lookup failure");
+  expect(unwrapHostResult(await f.call())).toEqual({ ok: false, status: "cancelled" });
 });
 
 it("guest slots and service subscription, pull and return keep the guest's real parent window", async () => {

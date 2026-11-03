@@ -492,7 +492,10 @@ describe("unified slots", () => {
       command: "review.slow",
       input: {},
     });
-    const rejected = expect(pending).rejects.toThrow("Slot context changed");
+    const rejected = expect(pending).rejects.toMatchObject({
+      code: "CANCELLED",
+      message: "Slot context changed",
+    });
     await f.call({
       operation: "update",
       mount: mounted.id,
@@ -501,6 +504,69 @@ describe("unified slots", () => {
     await rejected;
     expect(signal.aborted).toBe(true);
     finish("late");
+    f.lifetime.abort();
+  });
+  it("settles a pending module read as cancellation when its mount is disposed", async () => {
+    const f = fixture();
+    f.registry.register(
+      "files",
+      [],
+      [
+        {
+          id: "files.widgets",
+          version: 1,
+          kind: { id: "pal.ui.floating-widget", version: 1 },
+        },
+      ],
+      [],
+    );
+    f.registry.register(
+      "review",
+      [],
+      [],
+      [
+        {
+          id: "review.module",
+          target: { slot: "files.widgets", version: 1 },
+          content: {
+            component: { module: "floating", export: "default" },
+            props: {},
+          },
+        },
+      ],
+    );
+    const mounted = (await f.call({
+      operation: "mount",
+      slot: "files.widgets",
+      context: {},
+    })) as { id: string; snapshot: PluginSlotSnapshot };
+    let started!: () => void;
+    const loading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let finish!: (value: string) => void;
+    const pending = f.instances.call(
+      f.source,
+      {
+        operation: "module",
+        mount: mounted.id,
+        handle: mounted.snapshot.contributions[0]!.handle,
+      },
+      () => {
+        started();
+        return new Promise<string>((resolve) => {
+          finish = resolve;
+        });
+      },
+    );
+    const rejected = expect(pending).rejects.toMatchObject({
+      code: "CANCELLED",
+      message: "Slot disposed",
+    });
+    await loading;
+    await f.call({ operation: "dispose", mount: mounted.id });
+    await rejected;
+    finish("late module source");
     f.lifetime.abort();
   });
   it("adapts ordinary menu data and rejects prototype paths", () => {

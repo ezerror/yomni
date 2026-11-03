@@ -15,9 +15,13 @@ it("revokes old leases even after a cached page resumes", () => {
   const old = binding.capture();
   binding.suspend();
   expect(old.signal.aborted).toBe(true);
+  expect(old.signal.reason).toMatchObject({ code: "CANCELLED" });
   expect(() => binding.capture()).toThrow("revoked");
   binding.resume();
   expect(() => binding.assert(old.epoch)).toThrow("revoked");
+  expect(() => binding.assert(old.epoch)).toThrow(
+    expect.objectContaining({ code: "CANCELLED" }),
+  );
   expect(binding.capture().signal.aborted).toBe(false);
 });
 
@@ -169,7 +173,10 @@ it("cancels admitted command workspace resolution while its old lookup is pendin
   const read = service.currentWorkspace(sender, 0, false);
   await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   service.suspendPanel(parent, id);
-  await expect(read).rejects.toThrow("revoked");
+  await expect(read).rejects.toMatchObject({
+    code: "CANCELLED",
+    message: "Panel workspace binding revoked",
+  });
   finish("old-directory");
   expect(service.entries.get(id).panelBinding.epoch).toBe(1);
 });

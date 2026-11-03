@@ -11,7 +11,11 @@ const hooks = vi.hoisted(() => ({
   pending: [] as (() => void)[],
   listeners: new Set<(event: { sessionId?: string }) => void>(),
   platform: {},
-  context: { projectId: "a", sessionId: "s" },
+  context: {
+    projectId: "a",
+    sessionId: "s",
+    resolveProjectId: (value?: string | null) => value || undefined,
+  },
   read: vi.fn(),
 }));
 vi.mock("react", async (original) => ({

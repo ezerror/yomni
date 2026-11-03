@@ -1,4 +1,5 @@
 import { cancellable } from "../lifecycle";
+import { ServiceError } from "../service-channel";
 import { randomUUID } from "node:crypto";
 import type {
   PluginSlotRequest,
@@ -63,7 +64,7 @@ export class SlotInstanceService {
       entry.source.key !== source.key ||
       entry.source.owner !== source.owner
     )
-      throw new Error("Slot instance unavailable");
+      throw new ServiceError("UNAVAILABLE", "Slot instance unavailable");
     entry.source.context.signal.throwIfAborted();
     // A trusted transport may rehydrate a running call's authoritative result.
     entry.source.request = source.request;
@@ -87,7 +88,9 @@ export class SlotInstanceService {
       resolved.matches.map((m) => [m.contribution.id, m.generation]),
     ]);
     if (fingerprint !== entry.fingerprint || !entry.snapshot) {
-      entry.controller.abort(new Error("Slot context changed"));
+      entry.controller.abort(
+        new ServiceError("CANCELLED", "Slot context changed"),
+      );
       entry.controller = new AbortController();
       entry.fingerprint = fingerprint;
       entry.handles.clear();
@@ -113,7 +116,7 @@ export class SlotInstanceService {
     return structuredClone(entry.snapshot);
   }
   private dispose(id: string, entry: Instance): void {
-    entry.controller.abort(new Error("Slot disposed"));
+    entry.controller.abort(new ServiceError("CANCELLED", "Slot disposed"));
     entry.cleanup();
     this.instances.delete(id);
   }
@@ -223,7 +226,9 @@ export class SlotInstanceService {
       return null;
     }
     if (input.operation === "update") {
-      entry.controller.abort(new Error("Slot context changed"));
+      entry.controller.abort(
+        new ServiceError("CANCELLED", "Slot context changed"),
+      );
       entry.handles.clear();
       entry.context = structuredClone(input.context);
       entry.snapshot = undefined;
@@ -232,7 +237,8 @@ export class SlotInstanceService {
     const snapshot = this.read(entry);
     if (input.operation === "snapshot") return snapshot;
     const match = entry.handles.get(input.handle);
-    if (!match) throw new Error("Stale slot contribution");
+    if (!match)
+      throw new ServiceError("UNAVAILABLE", "Stale slot contribution");
     const revision = entry.revision;
     const signal = AbortSignal.any([
       entry.source.context.signal,
@@ -296,7 +302,8 @@ export class SlotInstanceService {
       );
       signal.throwIfAborted();
       this.read(entry);
-      if (revision !== entry.revision) throw new Error("Slot changed");
+      if (revision !== entry.revision)
+        throw new ServiceError("CANCELLED", "Slot changed");
       return { source, export: component.export };
     }
     if (!(match.contribution.commands ?? []).includes(input.command))
@@ -317,7 +324,8 @@ export class SlotInstanceService {
     );
     signal.throwIfAborted();
     this.read(entry);
-    if (entry.revision !== revision) throw new Error("Slot changed");
+    if (entry.revision !== revision)
+      throw new ServiceError("CANCELLED", "Slot changed");
     return result;
   }
 }

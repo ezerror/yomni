@@ -82,18 +82,21 @@ export function registerSurfaces(
       .parse(raw);
     service.resolvePageScope(event.sender, value.requestId, value.sessionId);
   });
-  handle("pal.frontend.slots", (event, raw: unknown) => {
-    if (event.senderFrame !== event.sender.mainFrame)
-      throw new Error("Top frame required");
-    const input = z
-      .object({
-        request: slotRequestSchema,
-        epoch: z.number().int().nonnegative(),
-      })
-      .strict()
-      .parse(raw);
-    return service.slotCall(event.sender, input.request, input.epoch);
-  });
+  ipcMain.handle("pal.frontend.slots", (event, raw: unknown) =>
+    hostIpcResult(() => {
+      service.assertGuestActive(event.sender);
+      if (event.senderFrame !== event.sender.mainFrame)
+        throw new Error("Top frame required");
+      const input = z
+        .object({
+          request: slotRequestSchema,
+          epoch: z.number().int().nonnegative(),
+        })
+        .strict()
+        .parse(raw);
+      return service.slotCall(event.sender, input.request, input.epoch);
+    }),
+  );
   handle("pal.frontend.providers", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");

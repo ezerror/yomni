@@ -2,6 +2,7 @@ import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contr
 import { useCallback, useEffect, useState } from "react";
 import type { SessionId } from "@anypal/contracts";
 import { conversationApi } from "../../app/conversation-api";
+import { domainProjectId } from "../../app/project-scope";
 import { runApi } from "../../app/run-api";
 import { PluginUiProvider, usePluginUi } from "@anypal/ui-runtime";
 import { ConversationMessages } from "./ConversationMessages";
@@ -82,6 +83,7 @@ export function ChildConversationPanel({ sessionId }: { sessionId: string }) {
   return (
     <PluginUiProvider
       projectId={conversation.projectId ?? "independent"}
+      resolveProjectId={domainProjectId}
       sessionId={conversation.id}
       openConversation={openConversation}
     >

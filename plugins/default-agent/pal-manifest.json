@@ -151,6 +151,15 @@
               "description": "订阅默认智能体来源生命周期。"
             }
           },
+          "group": {
+            "id": "pal.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
           "effect": "observe",
           "scope": "global",
           "target": {

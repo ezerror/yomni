@@ -16,6 +16,7 @@ import { WorktreeManager, WorktreeError, friendlyError } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
 import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
 import { RegisteredWorktrees } from "./registered-worktrees";
+import { worktreeEnvironment } from "./environment";
 
 export const activate: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
@@ -37,7 +38,6 @@ export const activate: PluginModule["activate"] = async (host) => {
     removalHandle,
   );
   const registered = new RegisteredWorktrees(manager, resources);
-  const environmentScreen = new Map<string, "main" | "branches">();
   type Snapshot = {
     current?: { resourceId: string; path: string };
     usage: { path: string; sessions: string[]; busy: boolean }[];
@@ -260,7 +260,11 @@ export const activate: PluginModule["activate"] = async (host) => {
                 if (!context.projectId || !context.workspacePath)
                   return undefined;
                 const settings = await composerSettings.read(context.projectId);
-                return settings.enabled
+                return settings.enabled &&
+                  (await manager.isRepository(
+                    context.workspacePath,
+                    context.signal,
+                  ))
                   ? { title: "正在创建工作树", completedTitle: "已创建工作树" }
                   : undefined;
               },
@@ -317,127 +321,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           execute: (input, context) =>
             run(definition.id.slice("worktrees_".length), input, context),
         })),
-        ui: [
-          {
-            id: "pal.worktrees.environment",
-            slot: "pal.composer.environment",
-            requiredPermissions: [
-              "pal.fs.read",
-              "pal.process.spawn",
-              "pal.storage.read",
-              "pal.storage.write",
-            ],
-            actions: ["toggle", "branches", "select-branch", "back"],
-            readOnlyActions: [],
-            async render(_request, context) {
-              if (!context.projectId)
-                throw new WorktreeError("请先打开一个项目。");
-              const settings = await composerSettings.read(context.projectId);
-              const branch =
-                settings.ref === "HEAD"
-                  ? await manager.currentBranch(
-                      workspace(context),
-                      context.signal,
-                    )
-                  : settings.ref;
-              const screen = environmentScreen.get(context.projectId) ?? "main";
-              const listed =
-                screen === "branches"
-                  ? await manager.listBranches(
-                      workspace(context),
-                      context.signal,
-                    )
-                  : undefined;
-              const localBranches =
-                listed?.branches.filter(
-                  (value) => !listed.remoteBranches.includes(value),
-                ) ?? [];
-              const choices =
-                localBranches.length || listed?.remoteBranches.length
-                  ? localBranches.map((value) => ({
-                      label: value,
-                      value,
-                      icon: "branch" as const,
-                    }))
-                  : [{ label: branch, value: "HEAD", icon: "branch" as const }];
-              return {
-                title: "配置本地环境",
-                badge: settings.enabled ? `新建工作树 · ${branch}` : "此计算机",
-                children:
-                  screen === "branches"
-                    ? [
-                        {
-                          type: "choice-list" as const,
-                          title: "分支",
-                          backAction: "back",
-                          searchPlaceholder: "搜索分支...",
-                          action: "select-branch",
-                          selectedValue: choices.some(
-                            (option) => option.value === settings.ref,
-                          )
-                            ? settings.ref
-                            : branch,
-                          groups: [
-                            {
-                              options:
-                                listed?.remoteBranches.map((value) => ({
-                                  label: value,
-                                  value,
-                                  icon: "branch" as const,
-                                })) ?? [],
-                            },
-                            { label: "本地分支", options: choices },
-                          ],
-                        },
-                      ]
-                    : [
-                        {
-                          type: "toggle" as const,
-                          label: "新建工作树",
-                          checked: settings.enabled,
-                          action: "toggle",
-                          icon: "worktree" as const,
-                        },
-                        {
-                          type: "configuration-link" as const,
-                          label: "分支",
-                          value: branch,
-                          action: "branches",
-                          icon: "branch" as const,
-                        },
-                      ],
-              };
-            },
-            async act(action, context) {
-              if (!context.projectId)
-                throw new WorktreeError("请先打开一个项目。");
-              if (action.id === "toggle")
-                await composerSettings.update(context.projectId, {
-                  enabled: action.value === "true",
-                });
-              else if (action.id === "branches")
-                environmentScreen.set(context.projectId, "branches");
-              else if (action.id === "back")
-                environmentScreen.set(context.projectId, "main");
-              else if (action.id === "select-branch") {
-                const listed = await manager.listBranches(
-                  workspace(context),
-                  context.signal,
-                );
-                if (
-                  !action.value ||
-                  (action.value !== "HEAD" &&
-                    !listed.branches.includes(action.value))
-                )
-                  throw new WorktreeError("所选分支已变化，请刷新后重试。");
-                await composerSettings.update(context.projectId, {
-                  ref: action.value,
-                });
-                environmentScreen.set(context.projectId, "main");
-              }
-            },
-          },
-        ],
+        ui: [worktreeEnvironment(manager, composerSettings)],
       }),
     ),
   );

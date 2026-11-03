@@ -104,6 +104,15 @@
               "description": "订阅智能体来源及可选条目的变化。"
             }
           },
+          "group": {
+            "id": "pal.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
           "effect": "observe",
           "scope": "global",
           "target": {

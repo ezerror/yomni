@@ -1,4 +1,4 @@
-import { domainProjectId } from "../../scope";
+import { domainProjectId, type ProjectScopeResolver } from "../../scope";
 import {
   useApplicationServices,
   scopedPlugins,
@@ -45,7 +45,7 @@ export function useUiPosition(
       const request = ++revision;
       try {
         const descriptors = await scopedPlugins(
-          projectId,
+          current.resolveProjectId(projectId),
           sessionId || undefined,
           platform,
         ).uiDirectory(position);
@@ -63,7 +63,7 @@ export function useUiPosition(
       ++revision;
       stop();
     };
-  }, [key, active, platform]);
+  }, [key, active, platform, current.resolveProjectId]);
   return active && state.key === key ? state.descriptors : emptyDescriptors;
 }
 
@@ -103,6 +103,7 @@ const defaultActions: PluginUiActions = {
 const Context = createContext({
   accountKey: "",
   projectId: "",
+  resolveProjectId: domainProjectId as ProjectScopeResolver,
   sessionId: "",
   descriptors: [] as readonly PluginUiDescriptor[],
   catalogError: "",
@@ -127,6 +128,7 @@ export function PluginUiProvider({
   children,
   actions: suppliedActions,
   accountKey = "",
+  resolveProjectId: suppliedResolveProjectId,
 }: {
   projectId: string;
   sessionId: string;
@@ -134,7 +136,12 @@ export function PluginUiProvider({
   children: React.ReactNode;
   actions?: Partial<PluginUiActions> | undefined;
   accountKey?: string;
+  /** The location owner maps its local navigation scope to a domain project. */
+  resolveProjectId?: ProjectScopeResolver | undefined;
 }): React.JSX.Element {
+  const inherited = usePluginUi();
+  const resolveProjectId =
+    suppliedResolveProjectId ?? inherited.resolveProjectId;
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
   const actions = useMemo(
@@ -179,13 +186,13 @@ export function PluginUiProvider({
     const catalog = createCatalogRefresh({
       loadUi: () =>
         scopedPlugins(
-          projectId,
+          resolveProjectId(projectId),
           sessionId || undefined,
           platform,
         ).uiDirectory(),
       loadTools: async () => {
         const snapshot = await scopedPlugins(
-          projectId,
+          resolveProjectId(projectId),
           sessionId || undefined,
           platform,
         ).list();
@@ -199,8 +206,8 @@ export function PluginUiProvider({
         try {
           const registered = await services.tools.settings({
             scope: {
-              ...(domainProjectId(projectId)
-                ? { projectId: domainProjectId(projectId)! }
+              ...(resolveProjectId(projectId)
+                ? { projectId: resolveProjectId(projectId)! }
                 : {}),
               ...(sessionId ? { sessionId } : {}),
             },
@@ -256,7 +263,7 @@ export function PluginUiProvider({
       refreshRef.current = () => {};
       unsubscribe();
     };
-  }, [projectId, sessionId, platform, services]);
+  }, [projectId, sessionId, platform, services, resolveProjectId]);
   useEffect(
     () =>
       actions.observeRunEvents((event) => {
@@ -281,6 +288,7 @@ export function PluginUiProvider({
     () => ({
       accountKey,
       projectId,
+      resolveProjectId,
       sessionId,
       descriptors,
       catalogError,
@@ -297,6 +305,7 @@ export function PluginUiProvider({
     [
       accountKey,
       projectId,
+      resolveProjectId,
       sessionId,
       descriptors,
       catalogError,

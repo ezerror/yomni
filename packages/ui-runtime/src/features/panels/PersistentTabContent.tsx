@@ -44,7 +44,7 @@ function PluginPanelContent({
   const stateRef = useRef(panels.panelState(workspaceKey, tab.key));
   const [resumed, setResumed] = useState(!tab.restored);
   const { i18n } = useTranslation();
-  const { projectId, descriptors } = usePluginUi();
+  const { projectId, descriptors, resolveProjectId } = usePluginUi();
   const currentDescriptor = descriptors.find((item) => item.id === tab.id);
   const remembered = useRef(currentDescriptor);
   if (currentDescriptor) remembered.current = currentDescriptor;
@@ -56,7 +56,7 @@ function PluginPanelContent({
   const projectScoped = followsWorkspace || descriptor?.scope === "project";
   // Each restored panel keeps its opening conversation and effective workspace.
   const sessionId = tab.sessionId;
-  const ownerProject = tab.projectId ?? projectId;
+  const ownerProject = resolveProjectId(tab.projectId ?? projectId);
   const restorable =
     !!descriptor?.restoreVersion &&
     (!tab.checkpoint || tab.checkpoint.version === descriptor.restoreVersion);
@@ -101,7 +101,7 @@ function PluginPanelContent({
           request={{
             id: tab.id,
             sessionId,
-            ...(projectScoped ? { projectId: ownerProject } : {}),
+            ...(projectScoped && ownerProject ? { projectId: ownerProject } : {}),
             locale: i18n.language,
             ...(tab.resource ? { resource: tab.resource } : {}),
           }}
@@ -112,7 +112,7 @@ function PluginPanelContent({
           request={{
             id: tab.id,
             sessionId,
-            ...(projectScoped ? { projectId: ownerProject } : {}),
+            ...(projectScoped && ownerProject ? { projectId: ownerProject } : {}),
             locale: i18n.language,
             ...(tab.resource ? { resource: tab.resource } : {}),
           }}

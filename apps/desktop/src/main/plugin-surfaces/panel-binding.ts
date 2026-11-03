@@ -1,3 +1,5 @@
+import { ServiceError } from "@anypal/plugin-host";
+
 /** Revocable authority for one visible binding; a cached page has no workspace authority. */
 export class PanelBinding {
   epoch = 0;
@@ -9,11 +11,13 @@ export class PanelBinding {
   }
   assert(epoch: number) {
     if (!this.active || epoch !== this.epoch || this.controller.signal.aborted)
-      throw new Error("Panel workspace binding revoked");
+      throw new ServiceError("CANCELLED", "Panel workspace binding revoked");
   }
   suspend() {
     if (!this.active) return;
-    this.controller.abort(new Error("Panel workspace binding revoked"));
+    this.controller.abort(
+      new ServiceError("CANCELLED", "Panel workspace binding revoked"),
+    );
     this.epoch++;
     this.active = false;
   }

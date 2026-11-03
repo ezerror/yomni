@@ -76,7 +76,7 @@ export function HostToolRenderer({
   fallback: React.ReactNode;
   snapshot?: unknown;
 }) {
-  const { projectId, codeRevisions } = usePluginUi();
+  const { projectId, codeRevisions, resolveProjectId } = usePluginUi();
   const revision = codeRevisions[descriptor.owner] ?? 0;
   return (
     <AgentResultProvider link={ToolResultLink}>
@@ -87,7 +87,7 @@ export function HostToolRenderer({
         <React.Suspense fallback={fallback}>
           <StaticRenderer
             id={descriptor.id}
-            projectId={projectId}
+            projectId={resolveProjectId(projectId)}
             revision={revision}
             props={{ ...props, data: snapshot }}
           />
@@ -104,7 +104,7 @@ function StaticRenderer({
   props,
 }: {
   id: string;
-  projectId: string;
+  projectId: string | undefined;
   revision: number;
   props: PluginToolRendererProps;
 }) {

@@ -19,6 +19,17 @@ export async function hostIpcResult<T>(
         },
       };
     }
+    if (error instanceof Error && error.name === "AbortError") {
+      return {
+        ok: false,
+        error: {
+          code: "CANCELLED",
+          source: "plugin-service",
+          message: error.message,
+          retryable: false,
+        },
+      };
+    }
     // Owner bundles have independent Error prototypes; preserve the public error fields.
     if (
       !error ||

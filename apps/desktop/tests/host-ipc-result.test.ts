@@ -10,6 +10,42 @@ describe("host IPC result", () => {
     expect(unwrapHostResult(result)).toEqual({ runId: "run-1" });
   });
 
+  it("keeps business result fields inside the transport value", async () => {
+    const value = { ok: false, status: "cancelled", reason: "business result" };
+    expect(unwrapHostResult(await hostIpcResult(() => value))).toEqual(value);
+  });
+
+  it("transports AbortSignal cancellation without rejecting Electron invoke", async () => {
+    const signal = AbortSignal.abort();
+    const result = await hostIpcResult(() => signal.throwIfAborted());
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: "CANCELLED", source: "plugin-service", retryable: false },
+    });
+    expect(() => unwrapHostResult(result)).toThrow(
+      expect.objectContaining({ code: "CANCELLED" }),
+    );
+  });
+
+  it("preserves owner errors across independently bundled plugin prototypes", async () => {
+    const result = await hostIpcResult(() => {
+      throw Object.assign(new Error("Project not found"), {
+        code: "NOT_FOUND",
+        source: "project-catalog",
+        retryable: false,
+      });
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: "NOT_FOUND",
+        source: "project-catalog",
+        message: "Project not found",
+        retryable: false,
+      },
+    });
+  });
+
   it("transports typed failures as data and restores a renderer error", async () => {
     const result = await hostIpcResult(() => {
       throw new HostError(

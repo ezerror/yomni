@@ -3,6 +3,7 @@ import {
   useApplicationPlatform,
 } from "@anypal/plugin-sdk/application-react-context";
 import { useSidebarLayout } from "./sidebar-preferences";
+import { domainProjectId } from "./project-scope";
 import { AnimatedSidebarHeader } from "@anypal/ui/animated-sidebar";
 import { Tooltip } from "@anypal/ui/tooltip";
 import { MessageSquarePlus, Search } from "@anypal/ui/icons";
@@ -225,6 +226,7 @@ export function Sidebar({
         {footer}
         <PluginSidebarFooterMount
           projectId={projectId}
+          resolveProjectId={domainProjectId}
           sessionId={sessionId}
           openConversation={async (id) => {
             if (!items.some((item) => item.id === id)) return false;

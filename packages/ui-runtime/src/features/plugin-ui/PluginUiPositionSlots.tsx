@@ -6,6 +6,7 @@ import { SettingsExtensionItems } from "@anypal/ui/settings";
 import { usePluginUi, useUiPosition } from "./PluginUiProvider";
 import { PluginUiProvider } from "./PluginUiProvider";
 import { PluginDocument } from "./PluginDocument";
+import type { ProjectScopeResolver } from "../../scope";
 
 export function PluginSidebarFooterSlot() {
   const items = useUiPosition("pal.sidebar.footer.action");
@@ -24,14 +25,17 @@ export function PluginSidebarFooterMount({
   projectId,
   sessionId,
   openConversation,
+  resolveProjectId,
 }: {
   projectId: string;
   sessionId: string;
   openConversation: (id: string, messageId?: string) => Promise<boolean>;
+  resolveProjectId?: ProjectScopeResolver;
 }) {
   return (
     <PluginUiProvider
       projectId={projectId}
+      resolveProjectId={resolveProjectId}
       sessionId={sessionId}
       openConversation={openConversation}
     >

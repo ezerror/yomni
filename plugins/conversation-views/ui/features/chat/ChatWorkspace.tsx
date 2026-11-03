@@ -2821,7 +2821,7 @@ export function ChatWorkspace({
                   {projectSelector?.("composer")}
                 </div>
                 <ComposerEnvironment
-                  projectId={projectId}
+                  projectId={domainProjectId(projectId) ?? ""}
                   disabled={running || pending}
                 />
               </div>

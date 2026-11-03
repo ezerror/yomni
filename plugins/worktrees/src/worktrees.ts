@@ -99,6 +99,14 @@ export class WorktreeManager {
     finally { await release(); }
   }
   private entries(repo: Repository, signal?: AbortSignal) { return this.git(repo.root, ["worktree", "list", "--porcelain", "-z"], signal).then(parseWorktrees); }
+  async isRepository(workspace: string, signal?: AbortSignal): Promise<boolean> {
+    try {
+      return (await this.git(workspace, ["rev-parse", "--is-inside-work-tree"], signal)).trim() === "true";
+    } catch (error) {
+      if (/not a git repository/i.test(String(error))) return false;
+      throw error;
+    }
+  }
   async currentBranch(workspace: string, signal?: AbortSignal): Promise<string> {
     const branch = (await this.git(workspace, ["branch", "--show-current"], signal)).trim();
     return branch || (await this.git(workspace, ["rev-parse", "--short", "HEAD"], signal)).trim();

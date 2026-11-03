@@ -16,6 +16,7 @@ export function usePluginView(
 ) {
   const {
     projectId,
+    resolveProjectId,
     sessionId: currentSessionId,
     revisions,
     descriptors,
@@ -56,11 +57,14 @@ export function usePluginView(
     };
     return () => {
       if (mountRef.current === mountId) mountRef.current = undefined;
-      void platform.ui.uiUnmount(domainUiRequest(request)).catch(() => {});
+      void platform.ui
+        .uiUnmount(domainUiRequest(request, resolveProjectId))
+        .catch(() => {});
     };
   }, [
     id,
     projectId,
+    resolveProjectId,
     projectComposer,
     sessionId,
     resource,
@@ -94,16 +98,19 @@ export function usePluginView(
     }
     void platform.ui
       .uiRequest(
-        domainUiRequest({
-          id,
-          ...(mountRef.current ? { mountId: mountRef.current } : {}),
-          sessionId,
-          ...(projectComposer ? { projectId } : {}),
-          locale: i18n.language,
-          ...(resource ? { resource } : {}),
-          ...(toolCallId ? { toolCallId } : {}),
-          ...(toolKey ? { tool: JSON.parse(toolKey) } : {}),
-        }),
+        domainUiRequest(
+          {
+            id,
+            ...(mountRef.current ? { mountId: mountRef.current } : {}),
+            sessionId,
+            ...(projectComposer ? { projectId } : {}),
+            locale: i18n.language,
+            ...(resource ? { resource } : {}),
+            ...(toolCallId ? { toolCallId } : {}),
+            ...(toolKey ? { tool: JSON.parse(toolKey) } : {}),
+          },
+          resolveProjectId,
+        ),
       )
       .then((value) => {
         if (generation.current === current) setView(value);
@@ -121,6 +128,7 @@ export function usePluginView(
   }, [
     id,
     projectId,
+    resolveProjectId,
     projectComposer,
     sessionId,
     i18n.language,
@@ -141,17 +149,20 @@ export function usePluginView(
     setError("");
     try {
       const nextView = await platform.ui.uiRequest(
-        domainUiRequest({
-          id,
-          ...(mountRef.current ? { mountId: mountRef.current } : {}),
-          sessionId,
-          ...(projectComposer ? { projectId } : {}),
-          locale: i18n.language,
-          ...(resource ? { resource } : {}),
-          ...(toolCallId ? { toolCallId } : {}),
-          ...(tool ? { tool } : {}),
-          action: { id: action, ...(value === undefined ? {} : { value }) },
-        }),
+        domainUiRequest(
+          {
+            id,
+            ...(mountRef.current ? { mountId: mountRef.current } : {}),
+            sessionId,
+            ...(projectComposer ? { projectId } : {}),
+            locale: i18n.language,
+            ...(resource ? { resource } : {}),
+            ...(toolCallId ? { toolCallId } : {}),
+            ...(tool ? { tool } : {}),
+            action: { id: action, ...(value === undefined ? {} : { value }) },
+          },
+          resolveProjectId,
+        ),
       );
       if (generation.current === current) setView(nextView);
       return true;
@@ -174,14 +185,17 @@ export function usePluginView(
     setError("");
     try {
       await platform.ui.uiCommand(
-        domainUiRequest({
-          id,
-          ...(mountRef.current ? { mountId: mountRef.current } : {}),
-          sessionId,
-          ...(projectComposer ? { projectId } : {}),
-          locale: i18n.language,
-          ...(resource ? { resource } : {}),
-        }),
+        domainUiRequest(
+          {
+            id,
+            ...(mountRef.current ? { mountId: mountRef.current } : {}),
+            sessionId,
+            ...(projectComposer ? { projectId } : {}),
+            locale: i18n.language,
+            ...(resource ? { resource } : {}),
+          },
+          resolveProjectId,
+        ),
         command,
         input,
       );

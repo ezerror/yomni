@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { PluginSlotRequest, PluginSlotSnapshot } from "@anypal/contracts";
-import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
+import { WORKSPACE_MODE_SLOT, unwrapHostResult } from "@anypal/contracts";
 import { ToolRegistry } from "@anypal/tool-runtime";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
@@ -106,7 +106,7 @@ async function fixture(
       slot: WORKSPACE_MODE_SLOT,
       locale: "en",
       request,
-    });
+    }).then(unwrapHostResult);
   const mount = async () =>
     (await call({
       operation: "mount",
@@ -215,7 +215,11 @@ it("accepts repeated disposal without releasing another source's live instance",
     },
   });
   await expect(
-    handler(otherEvent, { slot: WORKSPACE_MODE_SLOT, locale: "en", request }),
+    handler(otherEvent, {
+      slot: WORKSPACE_MODE_SLOT,
+      locale: "en",
+      request,
+    }).then(unwrapHostResult),
   ).rejects.toThrow("Slot instance unavailable");
   expect(await f.invoke(`${f.owner}.resolve`)).toEqual({
     contextKey: "research",

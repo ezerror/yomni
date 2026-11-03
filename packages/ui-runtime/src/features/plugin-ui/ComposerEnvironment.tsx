@@ -10,6 +10,10 @@ import { Settings } from "@anypal/ui/icons";
 import type { PluginUiDescriptor, PluginUiView } from "@anypal/contracts";
 import { usePluginUi, useUiPosition } from "./PluginUiProvider";
 import { PluginView } from "./PluginView";
+import {
+  environmentRefreshKey,
+  loadEnvironmentViews,
+} from "./composer-environment";
 
 /** Generic project environment controls. Repository policy lives in plugins. */
 export function ComposerEnvironment({
@@ -23,7 +27,7 @@ export function ComposerEnvironment({
 }) {
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
-  const { revisions } = usePluginUi();
+  const { revisions, resolveProjectId } = usePluginUi();
   const descriptors = useUiPosition("pal.composer.environment", {
     projectId,
     sessionId,
@@ -36,45 +40,43 @@ export function ComposerEnvironment({
   const [error, setError] = useState("");
   const anchor = useRef<HTMLButtonElement>(null);
   const generation = useRef(0);
+  const refreshKey = environmentRefreshKey(descriptors, revisions);
+  const currentDescriptors = useRef(descriptors);
+  currentDescriptors.current = descriptors;
   useEffect(() => {
     const version = ++generation.current;
+    const contributions = sessionId ? [] : currentDescriptors.current;
     const load = async () => {
-      try {
-        const contributions = sessionId ? [] : descriptors;
-        const pairs = await Promise.all(
-          contributions.map(
-            async (item) =>
-              [
-                item.id,
-                await platform.ui.uiRequest(
-                  domainUiRequest({
-                    id: item.id,
-                    projectId,
-                    sessionId,
-                    locale: i18n.language,
-                  }),
-                ),
-              ] as const,
+      const result = await loadEnvironmentViews(contributions, (item) =>
+        platform.ui.uiRequest(
+          domainUiRequest(
+            {
+              id: item.id,
+              projectId,
+              sessionId,
+              locale: i18n.language,
+            },
+            resolveProjectId,
           ),
-        );
-        if (version === generation.current) {
-          setItems(contributions);
-          setViews(Object.fromEntries(pairs));
-          setError("");
-        }
-      } catch {
-        if (version === generation.current)
-          setError(
-            i18n.language.startsWith("zh")
+        ),
+      );
+      if (version === generation.current) {
+        setItems(contributions);
+        setViews(result.views);
+        setError(
+          result.failed
+            ? i18n.language.startsWith("zh")
               ? "无法加载环境设置，请检查插件状态并重试"
-              : "Could not load environment settings. Check the plugin and retry.",
-          );
+              : "Could not load environment settings. Check the plugin and retry."
+            : "",
+        );
       }
     };
     void load();
     const configure = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
-      if (items.some((item) => item.id === id)) setOpen(true);
+      if (!contributions.some((item) => item.id === id)) return;
+      setOpen(true);
       void load();
     };
     window.addEventListener("pal.composer-configure", configure);
@@ -86,9 +88,9 @@ export function ComposerEnvironment({
     projectId,
     sessionId,
     i18n.language,
-    revisions,
-    descriptors,
-    items.map((item) => item.id).join(","),
+    refreshKey,
+    platform,
+    resolveProjectId,
   ]);
   useEffect(() => {
     setOpen(false);
@@ -173,16 +175,19 @@ export function ComposerEnvironment({
                     setError("");
                     try {
                       const view = await platform.ui.uiRequest(
-                        domainUiRequest({
-                          id: item.id,
-                          projectId,
-                          sessionId,
-                          locale: i18n.language,
-                          action: {
-                            id,
-                            ...(value !== undefined ? { value } : {}),
+                        domainUiRequest(
+                          {
+                            id: item.id,
+                            projectId,
+                            sessionId,
+                            locale: i18n.language,
+                            action: {
+                              id,
+                              ...(value !== undefined ? { value } : {}),
+                            },
                           },
-                        }),
+                          resolveProjectId,
+                        ),
                       );
                       setViews((current) => ({ ...current, [item.id]: view }));
                       window.dispatchEvent(new Event("pal.composer-state"));

@@ -60,7 +60,7 @@ const api: PluginFrontendApi = {
       invokeFrontend("pal.frontend.slots", {
         request,
         epoch: bindingEpoch,
-      }),
+      }).then(unwrapHostResult),
     (listener) => {
       const changed = () => listener();
       ipcRenderer.on("pal.frontend.changed", changed);

@@ -1,6 +1,7 @@
 import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 import { it, expect, vi } from "vitest";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
+import { unwrapHostResult } from "@anypal/contracts";
 vi.mock("electron", () => ({
   ipcMain: { handle: vi.fn() },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
@@ -390,6 +391,8 @@ it("host panels bind commands and slot requests to their instance and revoke pen
       operation,
       input,
     }).then(unwrapHostPanelReply);
+  const callSlots = (input: unknown) =>
+    call("slots", input).then(unwrapHostResult);
   uiRequest.mockClear();
   await expect(
     call("pal.command.execute", {
@@ -405,7 +408,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
     call("pal.command.execute", { id: "review.inspect", input: {} }),
   ).rejects.toThrow("not admitted");
   await expect(
-    call("slots", {
+    callSlots({
       operation: "mount",
       slot: "files.menu",
       context: { file: { relativePath: "test.txt" } },
@@ -416,7 +419,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
     "files",
   ]);
   await expect(
-    call("slots", {
+    callSlots({
       operation: "mount",
       slot: "files.menu",
       context: {},

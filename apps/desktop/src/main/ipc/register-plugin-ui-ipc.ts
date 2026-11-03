@@ -280,7 +280,9 @@ export function registerPluginUiIpc(
       ),
     );
   };
-  ipcMain.handle("plugins:slot-call", slotCall);
+  ipcMain.handle("plugins:slot-call", (event, raw: unknown) =>
+    hostIpcResult(() => slotCall(event, raw)),
+  );
   // The existing host page shares the generic adapter until its UI migration is complete.
   ipcMain.handle("plugins:workspace-slot-call", (event, raw: unknown) => {
     const value = z
@@ -297,11 +299,13 @@ export function registerPluginUiIpc(
       value.request.operation === "update"
         ? { ...value.request, context: { locale: value.locale } }
         : value.request;
-    return slotCall(event, {
-      slot: WORKSPACE_MODE_SLOT,
-      locale: value.locale,
-      request,
-    });
+    return hostIpcResult(() =>
+      slotCall(event, {
+        slot: WORKSPACE_MODE_SLOT,
+        locale: value.locale,
+        request,
+      }),
+    );
   });
   const toolSlotWindows = new WeakSet<Electron.WebContents>();
   ipcMain.handle("plugins:tool-slot-open", async (event, raw: unknown) => {
@@ -326,7 +330,7 @@ export function registerPluginUiIpc(
         },
       );
     }
-    return toolSlots.open(event.sender.id, binding);
+    return hostIpcResult(() => toolSlots.open(event.sender.id, binding));
   });
   ipcMain.handle(
     "plugins:tool-slot-call",
@@ -338,11 +342,13 @@ export function registerPluginUiIpc(
           z.object({ operation: z.literal("close") }).strict(),
         ])
         .parse(raw);
-      return withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () =>
-        toolSlots.callTransport(
-          event.sender.id,
-          z.string().uuid().parse(token),
-          input,
+      return hostIpcResult(() =>
+        withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () =>
+          toolSlots.callTransport(
+            event.sender.id,
+            z.string().uuid().parse(token),
+            input,
+          ),
         ),
       );
     },
@@ -872,13 +878,15 @@ export function registerPluginUiIpc(
     }
     if (JSON.stringify(input).length > 2_100_000)
       throw new Error("Slot request too large");
-    return withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () =>
-      plugins.slotCall(
-        `host:${token}`,
-        panel.owner,
-        slotRequestSchema.parse(input),
-        { ...context, signal: panel.controller.signal },
-        panel.request,
+    return hostIpcResult(() =>
+      withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () =>
+        plugins.slotCall(
+          `host:${token}`,
+          panel.owner,
+          slotRequestSchema.parse(input),
+          { ...context, signal: panel.controller.signal },
+          panel.request,
+        ),
       ),
     );
   };
@@ -920,15 +928,21 @@ export function registerPluginUiIpc(
     const window = BrowserWindow.fromWebContents(event.sender)!;
     if (!requestSignal) throw new Error("Native window source unavailable");
     const signal = requestSignal(event.sender);
-    try {
-      return await requestUi(input, signal);
-    } catch (error) {
-      // A page that has closed has no view to receive an in-flight response.
-      // Keep real failures observable while its window and account are live.
-      if (signal.aborted || window.isDestroyed() || event.sender.isDestroyed())
-        return { children: [] };
-      throw error;
-    }
+    return hostIpcResult(async () => {
+      try {
+        return await requestUi(input, signal);
+      } catch (error) {
+        // A page that has closed has no view to receive an in-flight response.
+        // Keep real failures observable while its window and account are live.
+        if (
+          signal.aborted ||
+          window.isDestroyed() ||
+          event.sender.isDestroyed()
+        )
+          return { children: [] };
+        throw error;
+      }
+    });
   });
   ipcMain.handle("plugins:ui-unmount", async (event, input: unknown) => {
     hostOnly(event);

@@ -1,7 +1,10 @@
 import { unwrapHostResult, type HostResult } from "@anypal/contracts";
 import { ipcRenderer } from "electron";
-import type { PluginUiHostApi } from "@anypal/contracts";
-import { unwrapToolSlotReply } from "../shared/tool-slot-transport";
+import type { PluginUiHostApi, PluginUiView } from "@anypal/contracts";
+import {
+  unwrapToolSlotReply,
+  type ToolSlotReply,
+} from "../shared/tool-slot-transport";
 import { unwrapHostPanelReply } from "../shared/host-panel-transport";
 
 /** The same native presentation adapter serves application and existing host frontends. */
@@ -18,14 +21,20 @@ export function createPluginUiHostApi(): PluginUiHostApi {
       return () =>
         ipcRenderer.removeListener("composer:add-file-attachment", receive);
     },
-    slotCall: (input) => ipcRenderer.invoke("plugins:slot-call", input),
+    slotCall: (input) =>
+      ipcRenderer.invoke("plugins:slot-call", input).then(unwrapHostResult),
     toolSlotOpen: (input) =>
-      ipcRenderer.invoke("plugins:tool-slot-open", input),
+      ipcRenderer
+        .invoke("plugins:tool-slot-open", input)
+        .then(unwrapHostResult<{ token: string }>),
     workspaceSlotCall: (input) =>
-      ipcRenderer.invoke("plugins:workspace-slot-call", input),
+      ipcRenderer
+        .invoke("plugins:workspace-slot-call", input)
+        .then(unwrapHostResult),
     toolSlotCall: (token, input) =>
       ipcRenderer
         .invoke("plugins:tool-slot-call", token, input)
+        .then(unwrapHostResult<ToolSlotReply>)
         .then(unwrapToolSlotReply),
     hostPanelOpen: (request) =>
       ipcRenderer.invoke("plugins:host-panel-open", request),
@@ -38,7 +47,7 @@ export function createPluginUiHostApi(): PluginUiHostApi {
         })
         .then(unwrapHostPanelReply)
         .then((value) =>
-          operation.startsWith("services.")
+          operation.startsWith("services.") || operation === "slots"
             ? unwrapHostResult(value as HostResult<unknown>)
             : value,
         ),
@@ -64,7 +73,10 @@ export function createPluginUiHostApi(): PluginUiHostApi {
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiCommand: (request, id, input) =>
       ipcRenderer.invoke("pal.ui.command.execute", { request, id, input }),
-    uiRequest: (request) => ipcRenderer.invoke("plugins:ui-request", request),
+    uiRequest: (request) =>
+      ipcRenderer
+        .invoke("plugins:ui-request", request)
+        .then(unwrapHostResult<PluginUiView>),
     uiUnmount: (request) => ipcRenderer.invoke("plugins:ui-unmount", request),
   };
 }
