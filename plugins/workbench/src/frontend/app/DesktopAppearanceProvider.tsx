@@ -1,4 +1,5 @@
-import { observePluginChanges } from "../services";
+import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { UiProvider } from "@anypal/ui/provider";
@@ -14,10 +15,9 @@ import {
   themeAppearance,
   resolvedThemeMode,
   THEME_CHANGE_EVENT,
-} from "./theme";
+} from "@anypal/ui-runtime/theme";
 import "./appearance.css";
 import "./theme-plugin.css";
-import { PROJECT_CHANGE_EVENT } from "./project-events";
 
 export function DesktopAppearanceProvider({
   children,
@@ -26,6 +26,7 @@ export function DesktopAppearanceProvider({
   children: ReactNode;
   overlay?: boolean;
 }) {
+  const platform = useApplicationPlatform();
   const [preferences, setPreferences] = useState(readThemePreferences);
   const [, refreshTheme] = useState(0);
   const pluginId = themePluginIdFor(preferences);
@@ -45,7 +46,7 @@ export function DesktopAppearanceProvider({
   useEffect(() => {
     let active = true;
     const refresh = () =>
-      void resolveThemePlugin(pluginId)
+      void resolveThemePlugin(pluginId, platform)
         .then((plugin) => {
           if (!active) return;
           setActiveThemePlugin(plugin);
@@ -59,14 +60,12 @@ export function DesktopAppearanceProvider({
           setLoadedPluginId(pluginId);
         });
     refresh();
-    const unsubscribe = observePluginChanges(refresh);
-    window.addEventListener(PROJECT_CHANGE_EVENT, refresh);
+    const unsubscribe = observePluginChanges(refresh, platform);
     return () => {
       active = false;
       unsubscribe();
-      window.removeEventListener(PROJECT_CHANGE_EVENT, refresh);
     };
-  }, [pluginId]);
+  }, [pluginId, platform]);
   const theme = pluginThemeSnapshot(preferences);
   // The native titlebar/portals sit outside this provider's DOM scope.
   useEffect(() => {
@@ -115,28 +114,34 @@ export function DesktopAppearanceProvider({
       locale={i18n.language.startsWith("zh") ? "zh-CN" : "en"}
       accent={theme.accent}
       onThemeConfigurationChange={(configuration) =>
-        saveThemePreferences({
-          ...readThemePreferences(),
-          mode: configuration.mode,
-          ...(activeMode === "dark"
-            ? {
-                darkAccent: configuration.accent,
-                darkAppearance: configuration.appearance,
-              }
-            : {
-                lightAccent: configuration.accent,
-                lightAppearance: configuration.appearance,
-              }),
-        })
+        saveThemePreferences(
+          {
+            ...readThemePreferences(),
+            mode: configuration.mode,
+            ...(activeMode === "dark"
+              ? {
+                  darkAccent: configuration.accent,
+                  darkAppearance: configuration.appearance,
+                }
+              : {
+                  lightAccent: configuration.accent,
+                  lightAppearance: configuration.appearance,
+                }),
+          },
+          platform,
+        )
       }
       appearance={themeAppearance(preferences)}
       onAppearanceChange={(appearance) =>
-        saveThemePreferences({
-          ...readThemePreferences(),
-          ...(activeMode === "dark"
-            ? { darkAppearance: appearance }
-            : { lightAppearance: appearance }),
-        })
+        saveThemePreferences(
+          {
+            ...readThemePreferences(),
+            ...(activeMode === "dark"
+              ? { darkAppearance: appearance }
+              : { lightAppearance: appearance }),
+          },
+          platform,
+        )
       }
       style={
         {

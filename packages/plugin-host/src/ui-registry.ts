@@ -1,3 +1,5 @@
+import { PLUGIN_UI_POSITIONS, UI_DESCRIPTOR_KIND } from "@anypal/contracts";
+import { SlotRegistry } from "./slots/slot-registry";
 import { z } from "zod";
 import type {
   PluginUiContribution,
@@ -408,6 +410,84 @@ const mountedUiKey = (request: PluginUiRequest) =>
     request.approvalId,
   ]);
 
+const describeUi: (
+  entry: Pick<RegisteredUi, "owner" | "contribution">,
+) => PluginUiDescriptor = ({
+  owner,
+  contribution: {
+    id,
+    slot,
+    beforeComposerLayout,
+    composerMode,
+    scope,
+    toolNames,
+    icon,
+    accepts,
+    frontend,
+    hostRenderer,
+    messagePresentation,
+    contentDirective,
+    sandboxDocuments,
+    restoreVersion,
+    nativeCapabilities,
+    nativeHandlers,
+    audioInput,
+    launcher,
+    persistentSession,
+    stage,
+    stageId,
+    workbench,
+    conversationView,
+    actionLimits,
+    commandLimits,
+    commands,
+    commandInvalidation,
+    capabilities,
+    requiredPermissions,
+    viewLimits,
+  },
+}) => ({
+  owner,
+  ...(commands ? { commands: [...commands] } : {}),
+  requiredPermissions: [...requiredPermissions],
+  ...(capabilities
+    ? { capabilities: capabilities.map((ref) => ({ ...ref })) }
+    : {}),
+  ...(slot === "pal.ui.panel" || slot === "pal.conversation.before-composer"
+    ? {
+        scope: scope ?? ("conversation" as const),
+      }
+    : {}),
+  ...(commandLimits ? { commandLimits: { ...commandLimits } } : {}),
+  ...(commandInvalidation ? { commandInvalidation } : {}),
+  ...(actionLimits ? { actionLimits: { ...actionLimits } } : {}),
+  ...(viewLimits ? { viewLimits: { ...viewLimits } } : {}),
+  ...(workbench ? { workbench } : {}),
+  ...(conversationView
+    ? { conversationView: structuredClone(conversationView) }
+    : {}),
+  ...(launcher ? { launcher } : {}),
+  ...(persistentSession ? { persistentSession } : {}),
+  ...(stage ? { stage } : {}),
+  ...(stageId ? { stageId } : {}),
+  id,
+  slot,
+  ...(beforeComposerLayout ? { beforeComposerLayout } : {}),
+  ...(composerMode ? { composerMode: structuredClone(composerMode) } : {}),
+  ...(frontend ? { frontend } : {}),
+  ...(hostRenderer ? { hostRenderer } : {}),
+  ...(messagePresentation ? { messagePresentation } : {}),
+  ...(contentDirective ? { contentDirective } : {}),
+  ...(sandboxDocuments ? { sandboxDocuments } : {}),
+  ...(restoreVersion ? { restoreVersion } : {}),
+  ...(nativeCapabilities ? { nativeCapabilities } : {}),
+  ...(nativeHandlers ? { nativeHandlers: { ...nativeHandlers } } : {}),
+  ...(audioInput ? { audioInput } : {}),
+  ...(accepts ? { accepts } : {}),
+  ...(toolNames ? { toolNames } : {}),
+  ...(icon ? { icon } : {}),
+});
+
 export class UiRegistry {
   private readonly mounts = new Map<
     string,
@@ -419,6 +499,7 @@ export class UiRegistry {
     controller: AbortController;
   }>();
   private entries = new Map<string, RegisteredUi>();
+  private readonly directory: SlotRegistry;
   constructor(
     private available: (owner: string, project?: string) => boolean,
     private readonly executeCommand?: (
@@ -434,7 +515,12 @@ export class UiRegistry {
       owner: string,
       work: Promise<unknown>,
     ) => void = () => {},
-  ) {}
+    directory?: SlotRegistry,
+  ) {
+    this.directory =
+      directory ??
+      new SlotRegistry((owner, project) => this.available(owner, project));
+  }
   private retained<T>(
     owner: string,
     operation: () => T | PromiseLike<T>,
@@ -625,25 +711,7 @@ export class UiRegistry {
     )
       throw new Error("Invalid or duplicate UI contribution ID");
     if (
-      ![
-        "pal.conversation.before-composer",
-        "pal.conversation.header",
-        "pal.conversation.composer",
-        "pal.conversation.composer.dock",
-        "pal.sidebar.footer.action",
-        "pal.settings.general.item",
-        "pal.settings.theme.item",
-        "pal.conversation.welcome.hero",
-        "pal.conversation.welcome.context",
-        "pal.conversation.welcome.body",
-        "pal.composer.environment",
-        "pal.conversation.stage",
-        "pal.window.overlay",
-        "pal.tool.result",
-        "pal.tool.approval",
-        "pal.ui.panel",
-        "pal.ui.workbench",
-      ].includes(contribution.slot) ||
+      !PLUGIN_UI_POSITIONS.includes(contribution.slot) ||
       typeof contribution.render !== "function"
     )
       throw new Error("Invalid UI contribution");
@@ -982,97 +1050,34 @@ export class UiRegistry {
     }
     const entry = { owner, contribution, signal };
     this.entries.set(contribution.id, entry);
+    let removePosition: () => void;
+    try {
+      removePosition = this.directory.project(owner, {
+        id: contribution.id,
+        target: { kind: contribution.slot, version: 1 },
+        content: { descriptor: describeUi(entry) },
+        commands: [],
+      });
+    } catch (cause) {
+      if (this.entries.get(contribution.id) === entry)
+        this.entries.delete(contribution.id);
+      throw cause;
+    }
     return () => {
       if (this.entries.get(contribution.id) === entry)
         this.entries.delete(contribution.id);
       for (const [key, mounted] of this.mounts)
         if (mounted.entry === entry) this.mounts.delete(key);
+      removePosition();
     };
   }
   list(projectId: string): PluginUiDescriptor[] {
-    return [...this.entries.values()]
-      .filter((entry) => this.available(entry.owner, projectId))
-      .map(
-        ({
-          owner,
-          contribution: {
-            id,
-            slot,
-            beforeComposerLayout,
-            composerMode,
-            scope,
-            toolNames,
-            icon,
-            accepts,
-            frontend,
-            hostRenderer,
-            messagePresentation,
-            contentDirective,
-            sandboxDocuments,
-            restoreVersion,
-            nativeCapabilities,
-            nativeHandlers,
-            audioInput,
-            launcher,
-            persistentSession,
-            stage,
-            stageId,
-            workbench,
-            conversationView,
-            actionLimits,
-            commandLimits,
-            commands,
-            commandInvalidation,
-            capabilities,
-            requiredPermissions,
-            viewLimits,
-          },
-        }) => ({
-          owner,
-          ...(commands ? { commands: [...commands] } : {}),
-          requiredPermissions: [...requiredPermissions],
-          ...(capabilities
-            ? { capabilities: capabilities.map((ref) => ({ ...ref })) }
-            : {}),
-          ...(slot === "pal.ui.panel" ||
-          slot === "pal.conversation.before-composer"
-            ? {
-                scope: scope ?? ("conversation" as const),
-              }
-            : {}),
-          ...(commandLimits ? { commandLimits: { ...commandLimits } } : {}),
-          ...(commandInvalidation ? { commandInvalidation } : {}),
-          ...(actionLimits ? { actionLimits: { ...actionLimits } } : {}),
-          ...(viewLimits ? { viewLimits: { ...viewLimits } } : {}),
-          ...(workbench ? { workbench } : {}),
-          ...(conversationView
-            ? { conversationView: structuredClone(conversationView) }
-            : {}),
-          ...(launcher ? { launcher } : {}),
-          ...(persistentSession ? { persistentSession } : {}),
-          ...(stage ? { stage } : {}),
-          ...(stageId ? { stageId } : {}),
-          id,
-          slot,
-          ...(beforeComposerLayout ? { beforeComposerLayout } : {}),
-          ...(composerMode
-            ? { composerMode: structuredClone(composerMode) }
-            : {}),
-          ...(frontend ? { frontend } : {}),
-          ...(hostRenderer ? { hostRenderer } : {}),
-          ...(messagePresentation ? { messagePresentation } : {}),
-          ...(contentDirective ? { contentDirective } : {}),
-          ...(sandboxDocuments ? { sandboxDocuments } : {}),
-          ...(restoreVersion ? { restoreVersion } : {}),
-          ...(nativeCapabilities ? { nativeCapabilities } : {}),
-          ...(nativeHandlers ? { nativeHandlers: { ...nativeHandlers } } : {}),
-          ...(audioInput ? { audioInput } : {}),
-          ...(accepts ? { accepts } : {}),
-          ...(toolNames ? { toolNames } : {}),
-          ...(icon ? { icon } : {}),
-        }),
-      )
-      .sort((a, b) => a.id.localeCompare(b.id));
+    return this.directory
+      .catalog(UI_DESCRIPTOR_KIND, projectId)
+      .contributions.map((item) => ({
+        ...(item.content.descriptor as unknown as PluginUiDescriptor),
+        owner: item.owner,
+      }));
   }
   reconcile(): void {
     for (const call of this.calls)

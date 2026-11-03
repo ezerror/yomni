@@ -51,18 +51,3 @@ export const rootWindow = {
   target: { slot: PLATFORM_MAIN_WINDOW_SLOT, version: 1 },
   content: { frontend: "main" },
 };
-export const projectMode = {
-  id: "pal.app-shell.projects",
-  target: { slot: WORKSPACE_MODE_SLOT, version: 1 },
-  content: {
-    title: "Projects",
-    icon: "folder",
-    order: 0,
-    default: true,
-    conversationSource: "project",
-    locales: { "zh-CN": { title: "项目" } },
-    component: { module: "projects", export: "default" },
-    props: {},
-  },
-  commands: [],
-};

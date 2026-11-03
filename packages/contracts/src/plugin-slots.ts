@@ -1,3 +1,9 @@
+import type {
+  FrontendServiceCallRequest,
+  FrontendServiceOpenRequest,
+  FrontendServiceTransport,
+} from "./frontend-services";
+
 /** Versioned data contracts; names do not imply inheritance. */
 export interface PluginKindRef {
   readonly id: string;
@@ -36,6 +42,22 @@ export interface PluginSlotSnapshot {
   readonly contributions: readonly PluginSlotItem[];
   readonly diagnostics: readonly string[];
 }
+/** Metadata only: directory reads do not mount a view or grant contribution capabilities. */
+export interface PluginSlotCatalogItem {
+  readonly id: string;
+  readonly owner: string;
+  readonly generation: number;
+  readonly content: Readonly<Record<string, unknown>>;
+}
+export interface PluginSlotCatalogSnapshot {
+  readonly revision: number;
+  readonly contributions: readonly PluginSlotCatalogItem[];
+  readonly diagnostics: readonly string[];
+}
+export type PluginSlotServiceRequest =
+  | ({ operation: "call" } & FrontendServiceCallRequest)
+  | ({ operation: "open" } & FrontendServiceOpenRequest)
+  | { operation: "next" | "close"; id: string };
 export type PluginSlotRequest =
   | {
       operation: "mount";
@@ -58,7 +80,24 @@ export type PluginSlotRequest =
       /** Narrow this invocation to commands declared read-only. */
       readOnly?: boolean | undefined;
     }
-  | { operation: "module"; mount: string; handle: string };
+  | { operation: "module"; mount: string; handle: string }
+  | {
+      operation: "service";
+      mount: string;
+      handle: string;
+      request: PluginSlotServiceRequest;
+    }
+  | {
+      operation: "nested";
+      mount: string;
+      handle: string;
+      request: PluginSlotRequest;
+    };
+/** Capabilities bound to one actual contribution and its current mount generation. */
+export interface PluginSlotComponentApi {
+  readonly services: FrontendServiceTransport;
+  readonly slots: PluginSlotsApi;
+}
 export interface PluginSlotMount {
   readonly id: string;
   onDispose(listener: () => void): () => void;
@@ -78,11 +117,15 @@ export interface PluginSlotMount {
       readOnly?: boolean | undefined;
     },
   ): Promise<unknown>;
+  services(item: PluginSlotItem): FrontendServiceTransport;
+  slots(item: PluginSlotItem): PluginSlotsApi;
   dispose(): Promise<void>;
   /** Available only in trusted host UI; loaded from the contributing plugin's declared module. */
   loadComponent?(item: PluginSlotItem): Promise<unknown>;
 }
 export interface PluginSlotsApi {
+  /** Raw slot operations retain this API's bound source and lifetime. */
+  call(request: PluginSlotRequest): Promise<unknown>;
   mount(input: {
     slot: string;
     context: Readonly<Record<string, unknown>>;

@@ -75,6 +75,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   ).activate(host);
   return toolProviderContributions(host, {
     ...plugin,
+    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {

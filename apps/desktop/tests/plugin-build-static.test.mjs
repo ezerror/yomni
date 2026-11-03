@@ -10,6 +10,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { createRequire } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import * as React from "react";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 let root;
 beforeEach(async () => {
@@ -115,15 +116,62 @@ it("bundles nested styles and imported SVG/PNG assets into an offline host rende
   expect(module).not.toContain(root);
   // Loading the emitted module directly has no asset-serving directory or HTTP
   // origin: imported image URLs must carry their complete original contents.
-  const { default: renderer } = await import(
+  const { createPalFrontendModule } = await import(
     `data:text/javascript;base64,${Buffer.from(module).toString("base64")}`
   );
+  const { default: renderer } = createPalFrontendModule({});
   expect(renderer.svg).toMatch(/^data:image\/svg\+xml[;,]/);
   expect(renderer.png).toMatch(/^data:image\/png;base64,/);
   expect(await (await fetch(renderer.svg)).text()).toBe(svg);
   expect(Buffer.from(await (await fetch(renderer.png)).arrayBuffer())).toEqual(
     png,
   );
+});
+it("keeps each compiled UI module bound to its contributor during concurrent calls", async () => {
+  const manifest = readPluginManifest(root);
+  manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
+  await writePluginPackage(root, manifest);
+  await writePluginMetadata(root, { devDependencies: { "@anypal/plugin-sdk": "0.1.0", react: "19.1.1", "@anypal/ui": "0.1.0" } });
+  for (const [name, files] of Object.entries({
+    react: { "package.json": '{"type":"module","main":"index.js"}', "index.js": "export default {};" },
+    "@anypal/ui": {
+      "package.json": '{"type":"module","exports":{"./styles.css":"./styles.css"}}',
+      "styles.css": "", "index.js": "export const dummy = true;", "markdown.js": "export const dummy = true;", "tool-execution.js": "export const dummy = true;",
+    },
+    "@anypal/plugin-sdk": {
+      "package.json": '{"type":"module","exports":{".":"./index.js","./application":"./application.js","./application-clients":"./application-clients.js"}}',
+      "index.js": "export const __bindPluginModule = implementation => implementation;",
+      "application.js": 'export function applicationPlatform(){throw new Error("GLOBAL_PLATFORM_USED")}',
+      "application-clients.js": `export { applicationServices } from ${JSON.stringify(resolve("../../packages/plugin-sdk/dist/application-clients.js").replaceAll("\\", "/"))};`,
+    },
+  })) {
+    const directory = join(root, "node_modules", name);
+    await mkdir(directory, { recursive: true });
+    for (const [name, body] of Object.entries(files)) await writeFile(join(directory, name), body);
+  }
+  await writeFile(join(root, "src/index.ts"), "export const activate = () => ({});");
+  await mkdir(join(root, "ui"));
+  await writeFile(join(root, "ui/main.tsx"), 'import { applicationServices } from "@anypal/plugin-sdk/application-clients"; import { applicationPlatform } from "@anypal/plugin-sdk/application"; export function View(){return <section>view</section>} let count=0; export default async function run(wait){const n=++count; await wait; return [applicationPlatform().services.id,(await applicationServices().projects.list()).id,n];}');
+  await buildPlugin(root);
+  const source = await readFile(join(root, "dist/ui/main.js"), "utf8");
+  const { createPalFrontendModule } = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+  const previous = globalThis.__palTrustedRenderer;
+  globalThis.__palTrustedRenderer = { ...previous, react: React };
+  try {
+  const view = createPalFrontendModule({}).View();
+  expect(view.type).toBe("section");
+  expect(view.props.children).toBe("view");
+  const first = createPalFrontendModule({ services: { id: "first", call: async () => ({ snapshot: { id: "first" } }) } }).default;
+  const second = createPalFrontendModule({ services: { id: "second", call: async () => ({ snapshot: { id: "second" } }) } }).default;
+  let release;
+  const pending = first(new Promise(resolve => { release = resolve; }));
+  expect(await second(Promise.resolve())).toEqual(["second", "second", 1]);
+  release();
+  expect(await pending).toEqual(["first", "first", 1]);
+  expect(await first(Promise.resolve())).toEqual(["first", "first", 2]);
+  } finally {
+    globalThis.__palTrustedRenderer = previous;
+  }
 });
 it("runs the compiler CLI through an npm workspace package link", async () => {
   await writeFile(
@@ -330,7 +378,7 @@ it.each(["@anypal/ui", "@anypal/ui/primitives"])(
           "#" +
           encodeURIComponent(root)
       );
-      expect(module.default).toBe(button);
+      expect(module.createPalFrontendModule({}).default).toBe(button);
     } finally {
       globalThis.__palTrustedRenderer = previous;
     }

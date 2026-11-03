@@ -30,6 +30,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
   return {
+    slotContributions: declaration.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    kinds: declaration.declarations.provides.kinds as import("@anypal/contracts").PluginKindDefinition[],
     slots: AGENT_TOOL_PRESENTATION_SLOTS,
     permissions: declaration.declarations.provides
       .permissions as readonly PluginPermissionDefinition[],

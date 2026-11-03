@@ -23,9 +23,14 @@
             "maxLength": 4000
           }
         },
-        "required": ["title", "body"]
+        "required": [
+          "title",
+          "body"
+        ]
       },
-      "requiredPermissions": ["pal.notifications.show"]
+      "requiredPermissions": [
+        "pal.notifications.show"
+      ]
     }
   ],
   "locales": {
@@ -43,7 +48,8 @@
     "pal.context.withCallPolicy": 1,
     "pal.context.lifetime": 2,
     "pal.context.selectService": 1,
-    "pal.context.catalog": 1
+    "pal.context.catalog": 1,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "declarations": {
     "provides": {
@@ -889,7 +895,9 @@
           "title": "Publish notification",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["pal.notifications.show"],
+          "requiredPermissions": [
+            "pal.notifications.show"
+          ],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -904,7 +912,10 @@
                 "maxLength": 4000
               }
             },
-            "required": ["title", "body"]
+            "required": [
+              "title",
+              "body"
+            ]
           }
         }
       ],
@@ -920,6 +931,65 @@
           "title": "Manage notifications",
           "description": "Mark messages read, resolve actions and change notification preferences",
           "scope": "global"
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.notifications.settings",
+          "target": {
+            "slot": "pal.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Notifications",
+            "icon": "bell",
+            "order": 0,
+            "locales": {
+              "zh-CN": {
+                "title": "消息与通知"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "notifications"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.notifications.entry",
+          "target": {
+            "kind": "pal.app-shell.notification-entry-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "entry",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.notifications.presenter",
+          "target": {
+            "kind": "pal.app-shell.notification-presenter-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "presenter",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
         }
       ]
     }
@@ -988,6 +1058,22 @@
       "optional": true,
       "autoBind": true,
       "bindingMode": "dynamic"
+    },
+    "notificationsQuery": {
+      "contract": "pal.notifications.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationsManagement": {
+      "contract": "pal.notifications.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "provides": {
@@ -1014,7 +1100,10 @@
       "transport": "reference"
     }
   },
-  "contributions": ["services", "permissions"],
+  "contributions": [
+    "services",
+    "permissions"
+  ],
   "permissions": [
     "pal.notifications.show",
     "pal.notifications.read",
@@ -1035,5 +1124,19 @@
     "pal.agent-tools.read",
     "pal.runs.read",
     "pal.conversation-workflow.read"
-  ]
+  ],
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    },
+    "entry": {
+      "root": "dist/ui",
+      "entry": "NotificationEntry.js"
+    },
+    "presenter": {
+      "root": "dist/ui",
+      "entry": "NotificationPresenter.js"
+    }
+  }
 }

@@ -3,10 +3,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (...args: any[]) => any>(),
+  windows: new Map<number, { id: number; isDestroyed(): boolean }>(),
 }));
 vi.mock("electron", () => ({
   app: { on: vi.fn() },
-  BrowserWindow: { fromWebContents: () => ({}), getAllWindows: () => [] },
+  BrowserWindow: {
+    fromWebContents: (sender: { id: number }) => ipc.windows.get(sender.id) ?? {},
+    getAllWindows: () => [],
+  },
   ipcMain: {
     handle: (name: string, handler: (...args: any[]) => any) =>
       ipc.handlers.set(name, handler),
@@ -19,6 +23,9 @@ import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
 import { PanelBinding } from "../src/main/plugin-surfaces/panel-binding";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
+import { unwrapToolSlotReply } from "../src/shared/tool-slot-transport";
+import { currentNativeWindow } from "../src/main/platform/native-window-context";
+import { AGENT_TOOL_PRESENTATION_SLOTS } from "@anypal/contracts/agent-tools";
 import {
   createFrontendServiceHandle,
   createFrontendServiceTransport,
@@ -28,6 +35,7 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   ipc.handlers.clear();
   for (const cleanup of cleanups.splice(0)) await cleanup();
+  ipc.windows.clear();
 });
 async function fixture() {
   const runtime = new PluginRuntime(
@@ -37,6 +45,7 @@ async function fixture() {
   );
   cleanups.push(() => runtime.close());
   const listeners = new Set<(value: unknown) => void>();
+  const nativeOpened: number[] = [], nativeClosed: number[] = [];
   let pulls = 0,
     returns = 0;
   runtime.add({
@@ -75,6 +84,27 @@ async function fixture() {
                 },
               },
               echo: { call: async (input) => input },
+              nativeWindow: {
+                call: async () => {
+                  await new Promise<void>((resolve) => setImmediate(resolve));
+                  return currentNativeWindow().id;
+                },
+              },
+              nativeSequence: {
+                call: async () => undefined,
+                stream: (): AsyncIterableIterator<unknown> => ({
+                  [Symbol.asyncIterator]() { return this; },
+                  async next() {
+                    await new Promise<void>((resolve) => setImmediate(resolve));
+                    return { done: false, value: currentNativeWindow().id };
+                  },
+                  async return() {
+                    await Promise.resolve();
+                    nativeClosed.push(currentNativeWindow().id);
+                    return { done: true, value: undefined };
+                  },
+                }),
+              },
               stream: {
                 call: async () => undefined,
                 stream: (): AsyncIterableIterator<unknown> => ({
@@ -94,6 +124,12 @@ async function fixture() {
                 subscribe: (emit) => {
                   listeners.add(emit);
                   return () => listeners.delete(emit);
+                },
+              },
+              nativeChanged: {
+                subscribe: () => {
+                  nativeOpened.push(currentNativeWindow().id);
+                  return () => {};
                 },
               },
             },
@@ -162,6 +198,8 @@ async function fixture() {
     sender,
     event,
     listeners,
+    nativeOpened,
+    nativeClosed,
     pulls: () => pulls,
     returns: () => returns,
     disable: () => {
@@ -342,4 +380,71 @@ it("trusted panel services share the broker and revoke token channels on suspend
   expect(host.listeners.size).toBe(0);
   await expect(active.next()).rejects.toThrow("closed");
   await call("close");
+});
+
+it("window, tool and trusted-panel slot calls retain their actual sender window through asynchronous service calls", async () => {
+  const host = await fixture();
+  const events = [host.event, (() => {
+    const sender = Object.assign(new EventEmitter(), { id: 8, mainFrame: {}, isDestroyed: () => false });
+    return { sender, senderFrame: sender.mainFrame };
+  })()];
+  for (const event of events)
+    ipc.windows.set(event.sender.id, { id: event.sender.id + 100, isDestroyed: () => false });
+  // The transport seam delegates to the actual runtime service; no native UI is mocked inside that service.
+  const slotCall = async () => {
+    await Promise.resolve();
+    return host.runtime.serviceHandle(host.owner, "data").call("nativeWindow", {});
+  };
+  Object.assign(host.plugins, { slotOwner: () => host.owner, slotCall, toolSlotCall: slotCall });
+  const sessionId = "11111111-1111-4111-8111-111111111111";
+  registerPluginUiIpc(host.plugins as never, { view: async () => ({
+    request: { id: AGENT_TOOL_PRESENTATION_SLOTS[0]!.id, sessionId, locale: "en", toolCallId: "call", tool: { name: "example_tool", input: {} } },
+    context: { sessionId, runId: "run" }, readOnly: false,
+  }) } as never);
+  const invoke = (channel: string, ...args: unknown[]) => ipc.handlers.get(channel)!(...args);
+  const tools = await Promise.all(events.map(event => invoke("plugins:tool-slot-open", event, { sessionId, callId: "call", phase: "approval", locale: "en" })));
+  const panels = await Promise.all(events.map(event => invoke("plugins:host-panel-open", event, { id: "example.page.view", sessionId: "", locale: "en" })));
+  const expected = events.map(event => event.sender.id + 100);
+  expect(await Promise.all(events.map(event => invoke("plugins:slot-call", event, {
+    slot: "example.page.slot", locale: "en", request: { operation: "mount", slot: "example.page.slot", context: {} },
+  })))).toEqual(expected);
+  expect(await Promise.all(events.map(async (event, index) => unwrapToolSlotReply(await invoke("plugins:tool-slot-call", event, tools[index]!.token, {
+    operation: "mount", slot: AGENT_TOOL_PRESENTATION_SLOTS[0]!.id, context: {},
+  }))))).toEqual(expected);
+  expect(await Promise.all(events.map(async (event, index) => unwrapHostPanelReply(await invoke("plugins:host-panel-call", event, {
+    token: panels[index]!.token, operation: "slots", input: { operation: "mount", slot: "example.page.slot", context: {} },
+  }))))).toEqual(expected);
+  for (const [index, event] of events.entries()) {
+    await invoke("plugins:tool-slot-call", event, tools[index]!.token, { operation: "close" });
+    await invoke("plugins:host-panel-call", event, { token: panels[index]!.token, operation: "close" });
+  }
+  expect(() => currentNativeWindow()).toThrow("application window");
+});
+
+it("guest slots and service subscription, pull and return keep the guest's real parent window", async () => {
+  const host = await fixture();
+  const parent = { id: 41, isDestroyed: () => false };
+  const binding = new PanelBinding();
+  const entry = { id: "guest", owner: host.owner, projectId: "", slot: "pal.ui.panel", request: { id: "example.page.view", sessionId: "" }, parent, panelBinding: binding, view: { webContents: host.sender } };
+  Object.assign(host.plugins, {
+    configurationDirectory: async () => "/workspace",
+    canReadWorkspace: () => true,
+    slotCall: async () => {
+      await Promise.resolve();
+      return host.runtime.serviceHandle(host.owner, "data").call("nativeWindow", {});
+    },
+  });
+  const service = Object.assign(Object.create(SurfaceService.prototype), {
+    plugins: host.plugins, entries: new Map([[entry.id, entry]]), servicesBroker: new FrontendServiceBroker(), serviceNavigation: new WeakSet(),
+  }) as SurfaceService;
+  expect(await service.slotCall(host.sender as never, { operation: "mount", slot: "example.page.slot", context: {} }, 0)).toBe(parent.id);
+  const event = await service.serviceOpen(host.sender as never, { alias: "data", method: "nativeChanged", kind: "subscription" }, 0);
+  expect(host.nativeOpened).toEqual([parent.id]);
+  service.serviceClose(host.sender as never, event.id, 0);
+  const stream = await service.serviceOpen(host.sender as never, { alias: "data", method: "nativeSequence", kind: "stream", input: {} }, 0);
+  expect(await service.serviceNext(host.sender as never, stream.id, 0)).toMatchObject({ value: parent.id });
+  service.serviceClose(host.sender as never, stream.id, 0);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  expect(host.nativeClosed).toEqual([parent.id]);
+  expect(() => currentNativeWindow()).toThrow("application window");
 });

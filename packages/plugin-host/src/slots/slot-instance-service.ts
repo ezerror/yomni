@@ -8,6 +8,18 @@ import type {
 } from "@anypal/contracts";
 import type { CommandRegistry } from "../command-registry";
 import type { SlotRegistry, SlotMatch } from "./slot-registry";
+import {
+  FrontendServiceBroker,
+  type FrontendServiceSource,
+} from "../frontend-service-broker";
+type ServiceHandleSource = (
+  owner: string,
+  alias: string,
+  scope?: import("@anypal/contracts").ServiceCallScope,
+  binding?: import("@anypal/contracts").ServiceBinding,
+) =>
+  | import("@anypal/contracts").ServiceHandle
+  | Promise<import("@anypal/contracts").ServiceHandle>;
 interface Source {
   key: string;
   owner: string;
@@ -25,12 +37,17 @@ interface Instance {
   fingerprint: string;
   controller: AbortController;
   handles: Map<string, SlotMatch>;
+  contributors: Map<
+    string,
+    { source: Source; services: FrontendServiceSource }
+  >;
   snapshot: PluginSlotSnapshot | undefined;
   cleanup: () => void;
 }
 /** One bound instance implementation for all transports and content modes. */
 export class SlotInstanceService {
   private readonly instances = new Map<string, Instance>();
+  private readonly frontendServices = new FrontendServiceBroker();
   constructor(
     private readonly registry: SlotRegistry,
     private readonly commands: CommandRegistry,
@@ -74,6 +91,7 @@ export class SlotInstanceService {
       entry.controller = new AbortController();
       entry.fingerprint = fingerprint;
       entry.handles.clear();
+      entry.contributors.clear();
       ++entry.revision;
       entry.snapshot = {
         revision: entry.revision,
@@ -99,10 +117,57 @@ export class SlotInstanceService {
     entry.cleanup();
     this.instances.delete(id);
   }
+  private contributor(
+    entry: Instance,
+    handle: string,
+    match: SlotMatch,
+    serviceHandle?: ServiceHandleSource,
+  ) {
+    let contributor = entry.contributors.get(handle);
+    if (!contributor) {
+      const context = {
+        ...entry.source.context,
+        signal: AbortSignal.any([
+          entry.source.context.signal,
+          entry.controller.signal,
+          ...(this.resourceSignal
+            ? [this.resourceSignal(match.owner, entry.source.context)]
+            : []),
+        ]),
+      };
+      const source: Source = {
+        key: handle,
+        owner: match.owner,
+        context,
+        request: entry.source.request,
+        ...(entry.source.readOnly === undefined
+          ? {}
+          : { readOnly: entry.source.readOnly }),
+      };
+      contributor = {
+        source,
+        services: {
+          key: source,
+          signal: context.signal,
+          scope: {
+            ...(context.projectId ? { projectId: context.projectId } : {}),
+            ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+          },
+          handle: (alias, binding, scope) => {
+            if (!serviceHandle) throw new Error("Slot services unavailable");
+            return serviceHandle(match.owner, alias, scope, binding);
+          },
+        },
+      };
+      entry.contributors.set(handle, contributor);
+    }
+    return contributor;
+  }
   async call(
     source: Source,
     input: PluginSlotRequest,
     moduleSource: (owner: string, module: string) => Promise<string>,
+    serviceHandle?: ServiceHandleSource,
   ): Promise<unknown> {
     if (input.operation === "mount") {
       source.context.signal.throwIfAborted();
@@ -127,6 +192,7 @@ export class SlotInstanceService {
         fingerprint: "",
         controller: new AbortController(),
         handles: new Map(),
+        contributors: new Map(),
         snapshot: undefined,
         cleanup: () => {},
       };
@@ -172,6 +238,46 @@ export class SlotInstanceService {
       entry.source.context.signal,
       entry.controller.signal,
     ]);
+    if (input.operation === "nested") {
+      const contributor = this.contributor(
+        entry,
+        input.handle,
+        match,
+        serviceHandle,
+      );
+      return this.call(
+        {
+          ...contributor.source,
+          request: entry.source.request,
+          ...(entry.source.readOnly === undefined
+            ? {}
+            : { readOnly: entry.source.readOnly }),
+        },
+        input.request,
+        moduleSource,
+        serviceHandle,
+      );
+    }
+    if (input.operation === "service") {
+      const { services } = this.contributor(
+        entry,
+        input.handle,
+        match,
+        serviceHandle,
+      );
+      const request = input.request;
+      switch (request.operation) {
+        case "call":
+          return this.frontendServices.call(services, request);
+        case "open":
+          return this.frontendServices.open(services, request);
+        case "next":
+          return this.frontendServices.next(services, request.id);
+        case "close":
+          this.frontendServices.close(services, request.id);
+          return null;
+      }
+    }
     if (input.operation === "module") {
       if (snapshot.mode !== "ui")
         throw new Error("Data slots cannot load components");

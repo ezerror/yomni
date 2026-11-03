@@ -1,3 +1,4 @@
+import { applicationKinds, applicationSlots } from "./application-slots";
 import type { PluginModule } from "@anypal/contracts/plugin";
 import { join } from "node:path";
 import { z } from "zod";
@@ -9,7 +10,6 @@ import {
 import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
 import { AppearancePreferences } from "./appearance-preferences";
 import {
-  projectMode,
   rootWindow,
   workspaceModeKinds,
   workspaceModeSlots,
@@ -22,9 +22,9 @@ export const activate: PluginModule["activate"] = async (host) => {
   );
   await preferences.initialize();
   return {
-    kinds: workspaceModeKinds,
-    slots: workspaceModeSlots,
-    slotContributions: [rootWindow, projectMode],
+    kinds: [...workspaceModeKinds, ...applicationKinds],
+    slots: [...workspaceModeSlots, ...applicationSlots],
+    slotContributions: [rootWindow],
     permissions: [
       {
         id: READ,

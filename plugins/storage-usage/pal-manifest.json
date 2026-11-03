@@ -1,10 +1,14 @@
 {
   "title": "Storage usage",
   "category": "system",
-  "permissions": ["pal.storage-usage.read", "pal.native-storage.read"],
+  "permissions": [
+    "pal.storage-usage.read",
+    "pal.native-storage.read"
+  ],
   "requiresHost": {
     "pal.services.callerAuthority": 1,
-    "pal.context.lifetime": 2
+    "pal.context.lifetime": 2,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "provides": {
     "pal.storage-usage.query": {
@@ -19,6 +23,14 @@
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true
+    },
+    "storageUsage": {
+      "contract": "pal.storage-usage.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "declarations": {
@@ -140,6 +152,41 @@
           }
         }
       ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.storage-usage.settings",
+          "target": {
+            "slot": "pal.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Storage",
+            "icon": "folder",
+            "order": 50,
+            "locales": {
+              "zh-CN": {
+                "title": "存储"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "storage"
+            }
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
     }
   }
 }

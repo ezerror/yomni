@@ -1,3 +1,8 @@
+import {
+  UI_DESCRIPTOR_KIND,
+  uiPositionKind,
+  type PluginUiDescriptor,
+} from "@anypal/contracts";
 import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
 import type {
   PluginCatalogOperations,
@@ -87,7 +92,22 @@ export class PluginCatalogClient {
   ui(
     input: Input<PluginCatalogOperations["ui"]> = {},
   ): Promise<Output<PluginCatalogOperations["ui"]>> {
-    return this.invoke("catalog", "ui", input);
+    return this.uiDirectory();
+  }
+  slotCatalog(kind: import("@anypal/contracts").PluginKindRef): Promise<import("@anypal/contracts").PluginSlotCatalogSnapshot> {
+    return this.invoke("catalog", "slotCatalog", { kind });
+  }
+  /** Legacy descriptors and mounted positions read the same SlotRegistry directory. */
+  async uiDirectory(
+    position?: PluginUiDescriptor["slot"],
+  ): Promise<readonly PluginUiDescriptor[]> {
+    const snapshot = await this.slotCatalog(
+      position ? uiPositionKind(position) : UI_DESCRIPTOR_KIND,
+    );
+    return snapshot.contributions.map((item) => ({
+      ...(item.content.descriptor as unknown as PluginUiDescriptor),
+      owner: item.owner,
+    }));
   }
   settings(
     input: Input<PluginCatalogOperations["settings"]> = {},

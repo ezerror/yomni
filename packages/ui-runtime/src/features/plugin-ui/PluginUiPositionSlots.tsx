@@ -1,0 +1,75 @@
+import { createPortal } from "react-dom";
+import { ChatOverlayStack } from "@anypal/ui/chat";
+import "./plugin-slots.css";
+import { ChatSidebarFooterExtensions } from "@anypal/ui/chat";
+import { SettingsExtensionItems } from "@anypal/ui/settings";
+import { usePluginUi, useUiPosition } from "./PluginUiProvider";
+import { PluginUiProvider } from "./PluginUiProvider";
+import { PluginDocument } from "./PluginDocument";
+
+export function PluginSidebarFooterSlot() {
+  const items = useUiPosition("pal.sidebar.footer.action");
+  if (!items.length) return null;
+  return (
+    <ChatSidebarFooterExtensions>
+      {items.map((item) => (
+        <PluginDocument key={item.id} id={item.id} projectScope />
+      ))}
+    </ChatSidebarFooterExtensions>
+  );
+}
+
+/** The sidebar lives outside the conversation content provider in the app shell. */
+export function PluginSidebarFooterMount({
+  projectId,
+  sessionId,
+  openConversation,
+}: {
+  projectId: string;
+  sessionId: string;
+  openConversation: (id: string, messageId?: string) => Promise<boolean>;
+}) {
+  return (
+    <PluginUiProvider
+      projectId={projectId}
+      sessionId={sessionId}
+      openConversation={openConversation}
+    >
+      <PluginSidebarFooterSlot />
+    </PluginUiProvider>
+  );
+}
+
+export function PluginSettingsItemSlot({
+  section,
+}: {
+  section: "general" | "theme";
+}) {
+  const items = useUiPosition(`pal.settings.${section}.item`);
+  if (!items.length) return null;
+  return (
+    <SettingsExtensionItems>
+      {items.map((item) => (
+        <PluginDocument key={item.id} id={item.id} projectScope />
+      ))}
+    </SettingsExtensionItems>
+  );
+}
+
+export function PluginOverlaySlot() {
+  const { sessionId } = usePluginUi();
+  const descriptors = useUiPosition("pal.window.overlay");
+  return createPortal(
+    <ChatOverlayStack>
+      {descriptors.map((item) => (
+        <PluginDocument
+          key={`${sessionId}:${item.id}`}
+          id={item.id}
+          overlay
+          projectScope
+        />
+      ))}
+    </ChatOverlayStack>,
+    document.body,
+  );
+}

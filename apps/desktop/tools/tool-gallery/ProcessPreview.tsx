@@ -2,7 +2,7 @@ import data from "./.generated/fixtures.json";
 import type { ToolDefinition } from "@anypal/contracts";
 import { useEffect, useState } from "react";
 import type { ChatMessage, RunMetrics } from "@anypal/contracts";
-import { ConversationMessages } from "../../../../plugins/workbench/src/frontend/features/chat/ConversationMessages";
+import { ConversationMessages } from "../../../../plugins/conversation-views/ui/features/chat/ConversationMessages";
 const message = (
   id: string,
   role: ChatMessage["role"],

@@ -1,0 +1,25 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "types": ["node", "vite/client"],
+    "baseUrl": ".",
+    "paths": {
+      "@anypal/contracts": ["../contracts/src/index.ts"],
+      "@anypal/contracts/*": ["../contracts/src/*"],
+      "@anypal/plugin-sdk": ["../plugin-sdk/src/index.ts"],
+      "@anypal/plugin-sdk/*": ["../plugin-sdk/src/*"]
+    }
+  },
+  "include": ["src"]
+}

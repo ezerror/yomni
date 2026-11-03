@@ -292,6 +292,11 @@
       "types": "./dist/types/composer-attachments.d.ts",
       "import": "./dist/composer-attachments.js",
       "require": "./dist/composer-attachments.cjs"
+    },
+    "./application-ui": {
+      "types": "./dist/types/application-ui.d.ts",
+      "import": "./dist/application-ui.js",
+      "require": "./dist/application-ui.cjs"
     }
   },
   "files": [

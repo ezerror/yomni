@@ -30,6 +30,56 @@ export function nativeServiceCall(page, alias, method, input = {}, options) {
   );
 }
 
+/** Exercise the same contributor transport as the mounted UI, including nested ownership. */
+export function nativeContributionCall(
+  page,
+  positions,
+  alias,
+  method,
+  input = {},
+) {
+  return page.evaluate(
+    async ({ positions, alias, method, input }) => {
+      const rootSlot = positions[0];
+      const callRoot = (request) =>
+        globalThis.palPlatform.ui.slotCall({
+          slot: rootSlot,
+          locale: "en",
+          request,
+        });
+      let call = callRoot;
+      let rootMount;
+      try {
+        for (const slot of positions) {
+          const opened = await call({ operation: "mount", slot, context: {} });
+          rootMount ??= opened.id;
+          const contribution = opened.snapshot.contributions[0];
+          if (!contribution)
+            throw new Error(
+              `No contribution for ${slot}: ${opened.snapshot.diagnostics}`,
+            );
+          const parentCall = call;
+          const { id: mount } = opened;
+          const { handle } = contribution;
+          call = (request) =>
+            parentCall({ operation: "nested", mount, handle, request });
+          if (slot === positions.at(-1))
+            return await parentCall({
+              operation: "service",
+              mount,
+              handle,
+              request: { operation: "call", alias, method, input },
+            });
+        }
+      } finally {
+        if (rootMount)
+          await callRoot({ operation: "dispose", mount: rootMount });
+      }
+    },
+    { positions, alias, method, input },
+  );
+}
+
 export async function prepareAccount(
   page,
   credentials = {
@@ -39,10 +89,17 @@ export async function prepareAccount(
   },
 ) {
   await page.waitForFunction(() => !!globalThis.palPlatform?.services);
-  const session = await nativeServiceCall(page, "userSession", "session");
-  if (!session.user) {
-    await nativeServiceCall(
+  const call = (alias, method, input) =>
+    nativeContributionCall(
       page,
+      ["pal.app-shell.account-gate"],
+      alias,
+      method,
+      input,
+    );
+  const session = await call("userSession", "session");
+  if (!session.user) {
+    await call(
       "userAuthentication",
       session.setupRequired ? "setup" : "login",
       session.setupRequired

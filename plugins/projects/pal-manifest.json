@@ -9,9 +9,18 @@
     "pal.workspace-resources.manage",
     "pal.configuration.cleanup",
     "pal.fs.read",
-    "pal.process.spawn"
+    "pal.process.spawn",
+    "pal.plugins.read",
+    "pal.ssh.read",
+    "pal.ssh.connect",
+    "pal.conversation-workflow.read",
+    "pal.ssh.manage",
+    "pal.conversation-workflow.write"
   ],
-  "contributions": ["permissions"],
+  "contributions": [
+    "permissions",
+    "slotContributions"
+  ],
   "declarations": {
     "provides": {
       "permissions": [
@@ -541,6 +550,80 @@
           }
         }
       ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.app-projects.state",
+          "target": {
+            "slot": "pal.app-conversations.project-state",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "projects",
+              "export": "ProjectState"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.app-projects.navigation",
+          "target": {
+            "slot": "pal.app-conversations.project-navigation",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "projects",
+              "export": "ProjectNavigation"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.app-projects.selector",
+          "target": {
+            "slot": "pal.app-conversations.project-selector",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "projects",
+              "export": "ProjectSelector"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.app-projects.mode",
+          "target": {
+            "slot": "pal.app-shell.workspace-modes",
+            "version": 1
+          },
+          "content": {
+            "title": "Projects",
+            "icon": "folder",
+            "order": 0,
+            "default": true,
+            "conversationSource": "project",
+            "locales": {
+              "zh-CN": {
+                "title": "项目"
+              }
+            },
+            "component": {
+              "module": "mode",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
     }
   },
   "provides": {
@@ -580,7 +663,92 @@
       "optional": true,
       "autoBind": true,
       "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "pal.projects.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "projectOperations": {
+      "contract": "pal.projects.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginCatalog": {
+      "contract": "pal.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshCatalog": {
+      "contract": "pal.ssh.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshManagement": {
+      "contract": "pal.ssh.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshOperations": {
+      "contract": "pal.ssh.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowQuery": {
+      "contract": "pal.conversations.workflow.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowWrite": {
+      "contract": "pal.conversations.workflow.write",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
-  "optionalPermissions": ["pal.configuration.cleanup"]
+  "optionalPermissions": [
+    "pal.configuration.cleanup",
+    "pal.plugins.read",
+    "pal.ssh.read",
+    "pal.ssh.connect",
+    "pal.conversation-workflow.read",
+    "pal.ssh.manage",
+    "pal.conversation-workflow.write"
+  ],
+  "hostRenderers": {
+    "projects": {
+      "root": "dist/ui",
+      "entry": "projects.js"
+    },
+    "mode": {
+      "root": "dist/ui",
+      "entry": "projects-mode.js"
+    }
+  },
+  "requiresHost": {
+    "pal.ui.workbench.hostRenderer": 2
+  }
 }

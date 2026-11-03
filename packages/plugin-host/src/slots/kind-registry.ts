@@ -1,3 +1,4 @@
+import { PLUGIN_UI_POSITIONS, UI_DESCRIPTOR_KIND } from "@anypal/contracts";
 import Ajv, { type ValidateFunction } from "ajv";
 import type { PluginKindDefinition, PluginKindRef } from "@anypal/contracts";
 const key = (ref: PluginKindRef) => `${ref.id}@${ref.version}`;
@@ -183,6 +184,35 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
   registry.register(
     "pal.host",
     [
+      {
+        ...UI_DESCRIPTOR_KIND,
+        mode: "data",
+        contextSchema: schema({
+          locale: { type: "string" },
+          projectId: { type: "string" },
+          sessionId: { type: "string" },
+        }),
+        contentSchema: schema(
+          {
+            descriptor: {
+              type: "object",
+              properties: {
+                id: { type: "string", minLength: 1 },
+                owner: { type: "string", minLength: 1 },
+                slot: { enum: [...PLUGIN_UI_POSITIONS] },
+              },
+              required: ["id", "owner", "slot"],
+              additionalProperties: true,
+            },
+          },
+          ["descriptor"],
+        ),
+      },
+      ...PLUGIN_UI_POSITIONS.map((id) => ({
+        id,
+        version: 1,
+        extends: [UI_DESCRIPTOR_KIND],
+      })),
       {
         id: "pal.ui.menu",
         version: 1,

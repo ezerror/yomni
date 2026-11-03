@@ -17,9 +17,9 @@ import type {
   FrontendServiceOpenRequest,
 } from "@anypal/contracts/frontend-services";
 import {
-  createWorkbenchDomainClients,
-  WORKBENCH_DOMAIN_CONSUMES,
-} from "../src/frontend/domain-clients";
+  createApplicationClients,
+  APPLICATION_DOMAIN_CONSUMES,
+} from "@anypal/plugin-sdk/application-clients";
 
 it("uses ordinary frontend transport with real data owners and no eager domain calls", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-workbench-clients-"));
@@ -86,8 +86,8 @@ it("uses ordinary frontend transport with real data owners and no eager domain c
             "projectOperations",
           ].map((alias) => [
             alias,
-            WORKBENCH_DOMAIN_CONSUMES[
-              alias as keyof typeof WORKBENCH_DOMAIN_CONSUMES
+            APPLICATION_DOMAIN_CONSUMES[
+              alias as keyof typeof APPLICATION_DOMAIN_CONSUMES
             ],
           ]),
         ),
@@ -124,7 +124,7 @@ it("uses ordinary frontend transport with real data owners and no eager domain c
         return broker.close(source, id);
       },
     );
-    const clients = createWorkbenchDomainClients(transport);
+    const clients = createApplicationClients(transport);
     expect(calls).toBe(0);
     const changes: string[] = [];
     const stop = clients.conversations.onChanged((change) =>

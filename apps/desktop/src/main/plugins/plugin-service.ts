@@ -565,6 +565,9 @@ export class PluginService {
       );
     return this.runtime.ui.list(projectId);
   }
+  slotCatalog(kind: { id: string; version: number }, projectId?: string) {
+    return this.runtime.slots.catalog(kind, projectId);
+  }
   providerCatalog(context: import("@anypal/plugin-host").ProviderCatalogScope) {
     return this.runtime.providers.catalog(context);
   }
@@ -811,6 +814,8 @@ export class PluginService {
         input,
         (owner, module) =>
           this.hostRenderer(owner, context.projectId ?? "", module),
+        (owner, alias, scope, binding) =>
+          this.frontendServiceHandle(owner, alias, scope, binding),
       ),
     );
   }
@@ -831,6 +836,8 @@ export class PluginService {
         input,
         (contributor, module) =>
           this.hostRenderer(contributor, context.projectId ?? "", module),
+        (contributor, alias, scope, binding) =>
+          this.frontendServiceHandle(contributor, alias, scope, binding),
       ),
     );
   }

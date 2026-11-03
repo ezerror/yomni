@@ -92,6 +92,7 @@ for (const name of names) {
             "model-endpoint",
             "frontend-services",
             "platform-window",
+            "application-ui",
             "platform-overlays",
             "application-appearance",
             "filesystem",
@@ -140,6 +141,10 @@ for (const name of names) {
           "model-cli": "src/model-cli.ts",
           "frontend-services": "src/frontend-services.ts",
           application: "src/application.ts",
+          "application-clients": "src/application-clients.ts",
+          "application-consumes": "src/application-consumes.ts",
+          "application-react-context": "src/application-react-context.tsx",
+          projects: "src/projects.ts",
           "application-appearance": "src/application-appearance.ts",
           filesystem: "src/filesystem.ts",
           commands: "src/commands.ts",
@@ -187,6 +192,8 @@ for (const name of names) {
           frontend: "src/frontend-entry.ts",
           react: "src/react.tsx",
           slots: "src/slots.ts",
+          "slot-react": "src/slot-react.tsx",
+          "composer-ui": "src/composer-ui.ts",
           "public-capabilities": "src/public-capabilities.ts",
           "public-interaction-view": "src/public-interaction-view.ts",
           browser: "src/browser/index.ts",
@@ -203,7 +210,7 @@ for (const name of names) {
         outfile: join(dir, "dist", entry + (format === "esm" ? ".js" : ".cjs")),
         bundle: true,
         packages: "external",
-        platform: ["react", "frontend"].includes(entry) ? "browser" : "node",
+        platform: ["react", "frontend", "application-clients", "application-react-context", "slot-react"].includes(entry) ? "browser" : "node",
         format,
         target: "es2022",
         jsx: "automatic",
@@ -215,6 +222,11 @@ for (const name of names) {
                 {
                   name: "shared-sdk-binding",
                   setup(builder) {
+                    if (["application-clients", "application-react-context"].includes(entry))
+                      builder.onResolve({ filter: /^\.\/application(?:-react-context)?\.js$/ }, args => ({
+                        path: format === "cjs" ? args.path.replace(/\.js$/, ".cjs") : args.path,
+                        external: true,
+                      }));
                     builder.onResolve({ filter: /^\.\/pal-binding$/ }, () => ({
                       path: "./internal/pal-binding.cjs",
                       external: true,

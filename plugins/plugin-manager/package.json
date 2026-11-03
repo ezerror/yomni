@@ -1,0 +1,39 @@
+{
+  "name": "@anypal/plugin-plugin-manager",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Application plugin manager interface",
+  "license": "GPL-3.0-only",
+  "files": [
+    "pal-manifest.json",
+    "dist"
+  ],
+  "exports": "./dist/index.cjs",
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@anypal/contracts": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
+    "@anypal/ui": "0.1.0",
+    "@anypal/ui-runtime": "0.1.0",
+    "@anypal/plugin-build": "0.1.0",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "typescript": "^5.9.2",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-i18next": "^17.0.13",
+    "i18next": "^26.4.2"
+  },
+  "pal": {
+    "id": "pal.plugin-manager",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  }
+}

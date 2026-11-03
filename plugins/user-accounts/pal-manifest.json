@@ -5,14 +5,29 @@
     "pal.user-accounts.manage",
     "pal.storage.read",
     "pal.storage.write",
-    "pal.fs.read"
+    "pal.fs.read",
+    "pal.plugins.read",
+    "pal.commands.read",
+    "pal.commands.invoke",
+    "pal.app-shell.appearance.read",
+    "pal.app-shell.appearance.write"
   ],
-  "optionalPermissions": [],
+  "optionalPermissions": [
+    "pal.commands.read",
+    "pal.commands.invoke",
+    "pal.app-shell.appearance.read",
+    "pal.app-shell.appearance.write",
+    "pal.plugins.read"
+  ],
   "requiresHost": {
     "pal.context.lifetime": 2,
-    "pal.services.callerAuthority": 1
+    "pal.services.callerAuthority": 1,
+    "pal.ui.workbench.hostRenderer": 2
   },
-  "contributions": ["permissions", "services"],
+  "contributions": [
+    "permissions",
+    "services"
+  ],
   "declarations": {
     "provides": {
       "permissions": [
@@ -465,6 +480,75 @@
             }
           }
         }
+      ],
+      "slots": [
+        {
+          "id": "pal.user-accounts.plugin-manager",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.plugin-manager-view",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.user-accounts.settings",
+          "target": {
+            "slot": "pal.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "User accounts",
+            "icon": "users",
+            "order": 100,
+            "locales": {
+              "zh-CN": {
+                "title": "用户账户"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "accounts"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.user-accounts.account-gate",
+          "target": {
+            "kind": "pal.app-shell.account-gate-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "account-gate",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.user-accounts.account-menu",
+          "target": {
+            "kind": "pal.app-shell.account-menu-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "account-menu",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
       ]
     }
   },
@@ -496,7 +580,85 @@
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"
+    },
+    "userSession": {
+      "contract": "pal.user-accounts.session",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "userAuthentication": {
+      "contract": "pal.user-accounts.authentication",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "userManagement": {
+      "contract": "pal.user-accounts.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginCatalog": {
+      "contract": "pal.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginAssets": {
+      "contract": "pal.plugins.assets",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "commandsQuery": {
+      "contract": "pal.commands.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "commandsInvocations": {
+      "contract": "pal.commands.invocations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "appearance": {
+      "contract": "pal.app-shell.appearance",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
-  "title": "User accounts"
+  "title": "User accounts",
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    },
+    "account-gate": {
+      "root": "dist/ui",
+      "entry": "AccountGate.js"
+    },
+    "account-menu": {
+      "root": "dist/ui",
+      "entry": "AccountMenu.js"
+    }
+  }
 }

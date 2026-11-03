@@ -1,9 +1,12 @@
 import { BrowserWindow, type Session, type WebContents } from "electron";
 import { ElectronChromeExtensions } from "electron-chrome-extensions";
+type ExtensionTabOptions = Parameters<
+  NonNullable<ConstructorParameters<typeof ElectronChromeExtensions>[0]["createTab"]>
+>[0];
 
 interface RuntimeHost {
   createTab(
-    details: chrome.tabs.CreateProperties,
+    details: ExtensionTabOptions,
   ): Promise<[WebContents, BrowserWindow]>;
   selectTab(contents: WebContents): void;
   removeTab(contents: WebContents): void;

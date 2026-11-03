@@ -10,7 +10,8 @@
     "pal.storage.read",
     "pal.storage.write",
     "pal.agent-tools.read",
-    "pal.agent-tools.manage"
+    "pal.agent-tools.manage",
+    "pal.plugins.read"
   ],
   "provides": {
     "pal.connectors.catalog": {
@@ -76,6 +77,70 @@
       "transport": "reference",
       "optional": true,
       "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "connectors": {
+      "contract": "pal.connectors.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectorOperations": {
+      "contract": "pal.connectors.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectorOauth": {
+      "contract": "pal.connectors.oauth",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectorConfigurationRead": {
+      "contract": "pal.connectors.configuration.read",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsCatalog": {
+      "contract": "pal.agent-tools.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsManagement": {
+      "contract": "pal.agent-tools.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginCatalog": {
+      "contract": "pal.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginAssets": {
+      "contract": "pal.plugins.assets",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
       "bindingMode": "dynamic"
     }
   },
@@ -937,14 +1002,71 @@
           }
         }
       ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.connectors.settings",
+          "target": {
+            "slot": "pal.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Connectors",
+            "icon": "plug",
+            "order": 40,
+            "locales": {
+              "zh-CN": {
+                "title": "连接器"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "connectors"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.connectors.page",
+          "target": {
+            "kind": "pal.app-shell.connectors-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
     }
   },
   "requiresHost": {
     "pal.services.callerAuthority": 1,
     "pal.context.withCallPolicy": 1,
     "pal.context.lifetime": 2,
-    "pal.context.selectService": 1
+    "pal.context.selectService": 1,
+    "pal.ui.workbench.hostRenderer": 2
   },
-  "optionalPermissions": ["pal.agent-tools.read", "pal.agent-tools.manage"],
-  "contributions": ["services"]
+  "optionalPermissions": [
+    "pal.agent-tools.read",
+    "pal.agent-tools.manage",
+    "pal.plugins.read"
+  ],
+  "contributions": [
+    "services"
+  ],
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    }
+  }
 }

@@ -10,113 +10,16 @@
     }
   },
   "permissions": [
-    "pal.fs.read",
-    "pal.fs.write",
-    "pal.process.spawn",
     "pal.plugins.read",
-    "pal.plugins.manage",
-    "pal.plugins.presentation.read",
-    "pal.plugins.presentation.respond",
-    "pal.user-accounts.read",
-    "pal.user-accounts.authenticate",
-    "pal.user-accounts.manage",
-    "pal.app-projects.read",
-    "pal.app-projects.write",
-    "pal.conversation-workflow.read",
-    "pal.conversation-workflow.write",
-    "pal.composer.read",
-    "pal.composer.write",
-    "pal.runs.read",
-    "pal.runs.execute",
-    "pal.runs.interact",
-    "pal.runs.manage",
-    "pal.skills.read",
-    "pal.skills.manage",
-    "pal.models.read",
-    "pal.models.write",
-    "pal.models.use",
-    "pal.model-accounts.read",
-    "pal.model-accounts.write",
-    "pal.model-cli.read",
-    "pal.model-cli.write",
-    "pal.agent-tools.read",
-    "pal.agent-tools.manage",
-    "pal.connectors.read",
-    "pal.connectors.write",
-    "pal.connectors.configurations.read",
-    "pal.executors.read",
-    "pal.history.read",
-    "pal.updates.read",
-    "pal.updates.manage",
-    "pal.notifications.read",
-    "pal.notifications.manage",
     "pal.app-shell.appearance.read",
-    "pal.app-shell.appearance.write",
-    "pal.storage.read",
-    "pal.storage.write",
-    "pal.commands.read",
-    "pal.commands.invoke",
-    "pal.network-proxy.read",
-    "pal.network-proxy.manage",
-    "pal.link-preview.read",
-    "pal.storage-usage.read",
-    "pal.ssh.read",
-    "pal.ssh.manage",
-    "pal.ssh.connect",
-    "pal.browser.control"
+    "pal.app-shell.appearance.write"
   ],
   "optionalPermissions": [
-    "pal.plugins.read",
-    "pal.plugins.manage",
-    "pal.plugins.presentation.read",
-    "pal.plugins.presentation.respond",
-    "pal.user-accounts.read",
-    "pal.user-accounts.authenticate",
-    "pal.user-accounts.manage",
-    "pal.app-projects.read",
-    "pal.app-projects.write",
-    "pal.conversation-workflow.read",
-    "pal.conversation-workflow.write",
-    "pal.composer.read",
-    "pal.composer.write",
-    "pal.runs.read",
-    "pal.runs.execute",
-    "pal.runs.interact",
-    "pal.runs.manage",
-    "pal.skills.read",
-    "pal.skills.manage",
-    "pal.models.read",
-    "pal.models.write",
-    "pal.models.use",
-    "pal.model-accounts.read",
-    "pal.model-accounts.write",
-    "pal.model-cli.read",
-    "pal.model-cli.write",
-    "pal.agent-tools.read",
-    "pal.agent-tools.manage",
-    "pal.connectors.read",
-    "pal.connectors.write",
-    "pal.connectors.configurations.read",
-    "pal.executors.read",
-    "pal.history.read",
-    "pal.updates.read",
-    "pal.updates.manage",
-    "pal.notifications.read",
-    "pal.notifications.manage",
-    "pal.commands.read",
-    "pal.commands.invoke",
-    "pal.network-proxy.read",
-    "pal.network-proxy.manage",
-    "pal.link-preview.read",
-    "pal.storage-usage.read",
-    "pal.ssh.read",
-    "pal.ssh.manage",
-    "pal.ssh.connect",
-    "pal.browser.control"
+    "pal.plugins.read"
   ],
   "requiresHost": {
     "pal.frontend.services": 1,
-    "pal.plugin.slots": 1,
+    "pal.plugin.slots": 2,
     "pal.plugin.declarations": 3,
     "pal.services.callerAuthority": 1
   },
@@ -127,19 +30,6 @@
     "permissions",
     "services"
   ],
-  "config": {
-    "closeBehavior": {
-      "type": "enum",
-      "title": "When closing the window",
-      "default": "ask",
-      "options": ["ask", "hide", "exit"],
-      "locales": {
-        "zh-CN": {
-          "title": "关闭窗口时"
-        }
-      }
-    }
-  },
   "declarations": {
     "provides": {
       "kinds": [
@@ -155,7 +45,9 @@
                 "type": "string"
               }
             },
-            "required": ["locale"]
+            "required": [
+              "locale"
+            ]
           },
           "contentSchema": {
             "type": "object",
@@ -197,13 +89,728 @@
                     "minLength": 1
                   }
                 },
-                "required": ["module", "export"]
+                "required": [
+                  "module",
+                  "export"
+                ]
               },
               "props": {
                 "type": "object"
               }
             },
-            "required": ["title", "component", "props"]
+            "required": [
+              "title",
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.workspace-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.account-gate-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.account-menu-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.settings-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.plugin-manager-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.effects-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.notification-presenter-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.public-interactions-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.updates-entry-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.notification-entry-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.tasks-entry-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
+          }
+        },
+        {
+          "id": "pal.app-shell.connectors-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ]
           }
         }
       ],
@@ -213,6 +820,102 @@
           "version": 1,
           "kind": {
             "id": "pal.app-shell.workspace-mode",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.workspace",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.workspace-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.account-gate",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.account-gate-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.account-menu",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.account-menu-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.settings",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.settings-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.plugin-manager",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.plugin-manager-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.effects",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.effects-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.notification-presenter",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.notification-presenter-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.public-interactions",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.public-interactions-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.updates-entry",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.updates-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.notification-entry",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.notification-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.tasks-entry",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.tasks-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.app-shell.connectors",
+          "version": 1,
+          "kind": {
+            "id": "pal.app-shell.connectors-view",
             "version": 1
           }
         }
@@ -378,78 +1081,13 @@
           "content": {
             "frontend": "main"
           }
-        },
-        {
-          "id": "pal.app-shell.projects",
-          "target": {
-            "slot": "pal.app-shell.workspace-modes",
-            "version": 1
-          },
-          "content": {
-            "title": "Projects",
-            "icon": "folder",
-            "order": 0,
-            "default": true,
-            "conversationSource": "project",
-            "locales": {
-              "zh-CN": {
-                "title": "项目"
-              }
-            },
-            "component": {
-              "module": "projects",
-              "export": "default"
-            },
-            "props": {}
-          },
-          "commands": []
         }
       ]
     }
   },
   "consumes": {
-    "application": {
-      "contract": "pal.platform.application",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "composerDrafts": {
-      "contract": "pal.composer.drafts",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "skills": {
-      "contract": "pal.skills.catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "skillManagement": {
-      "contract": "pal.skills.management",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "updateQuery": {
-      "contract": "pal.updates.query",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "updateOperations": {
-      "contract": "pal.updates.operations",
+    "appearance": {
+      "contract": "pal.app-shell.appearance",
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true,
@@ -464,480 +1102,8 @@
       "optional": true,
       "bindingMode": "dynamic"
     },
-    "pluginConfiguration": {
-      "contract": "pal.plugins.configuration",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "pluginManagement": {
-      "contract": "pal.plugins.management",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
     "pluginAssets": {
       "contract": "pal.plugins.assets",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "platformInteractions": {
-      "contract": "pal.platform.interactions",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "platformTasks": {
-      "contract": "pal.platform.tasks",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "userSession": {
-      "contract": "pal.user-accounts.session",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "userAuthentication": {
-      "contract": "pal.user-accounts.authentication",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "userManagement": {
-      "contract": "pal.user-accounts.management",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "executors": {
-      "contract": "pal.conversations.executors",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "projects": {
-      "contract": "pal.projects.catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "projectOperations": {
-      "contract": "pal.projects.operations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "workflowQuery": {
-      "contract": "pal.conversations.workflow.query",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "workflowWrite": {
-      "contract": "pal.conversations.workflow.write",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "workflowQueue": {
-      "contract": "pal.conversations.workflow.queue",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "runsQuery": {
-      "contract": "pal.runs.query",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "runsCommands": {
-      "contract": "pal.runs.commands",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "runsControl": {
-      "contract": "pal.runs.control",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "runsManagement": {
-      "contract": "pal.runs.management",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "history": {
-      "contract": "pal.conversations.search",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "localCatalog": {
-      "contract": "pal.models.local-embeddings.catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "localOperations": {
-      "contract": "pal.models.local-embeddings.operations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "profiles": {
-      "contract": "pal.models.profiles",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "modelOperations": {
-      "contract": "pal.models.operations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "modelCatalog": {
-      "contract": "pal.models.catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "modelSelection": {
-      "contract": "pal.models.selection",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "modelEndpoints": {
-      "contract": "pal.models.endpoints",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "modelEndpointProvider": {
-      "contract": "pal.models.endpoint",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "accounts": {
-      "contract": "pal.models.accounts",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "accountOperations": {
-      "contract": "pal.models.account-operations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "accountLogin": {
-      "contract": "pal.models.account-login",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "connections": {
-      "contract": "pal.models.cli-catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "connectionOperations": {
-      "contract": "pal.models.cli-operations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "attachments": {
-      "contract": "pal.attachments.content",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "attachmentCatalog": {
-      "contract": "pal.attachments.catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "attachmentUploads": {
-      "contract": "pal.attachments.uploads",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "attachmentImports": {
-      "contract": "pal.attachments.imports",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "materialsRead": {
-      "contract": "pal.attachments.materials.read",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "materialsWrite": {
-      "contract": "pal.attachments.materials.write",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "toolsCatalog": {
-      "contract": "pal.agent-tools.catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "toolsManagement": {
-      "contract": "pal.agent-tools.management",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "connectors": {
-      "contract": "pal.connectors.catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "connectorOperations": {
-      "contract": "pal.connectors.operations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "connectorOauth": {
-      "contract": "pal.connectors.oauth",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "connectorConfigurationRead": {
-      "contract": "pal.connectors.configuration.read",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "notificationsQuery": {
-      "contract": "pal.notifications.query",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "notificationsManagement": {
-      "contract": "pal.notifications.management",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "appearance": {
-      "contract": "pal.app-shell.appearance",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "commandsQuery": {
-      "contract": "pal.commands.query",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "commandsInvocations": {
-      "contract": "pal.commands.invocations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "networkQuery": {
-      "contract": "pal.network-proxy.query",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "networkManagement": {
-      "contract": "pal.network-proxy.management",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "linkPreview": {
-      "contract": "pal.link-preview.metadata",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "storageUsage": {
-      "contract": "pal.storage-usage.query",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "sshCatalog": {
-      "contract": "pal.ssh.catalog",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "sshManagement": {
-      "contract": "pal.ssh.management",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "sshOperations": {
-      "contract": "pal.ssh.operations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "filesystemBytes": {
-      "contract": "pal.filesystem.bytes",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "composerQuery": {
-      "contract": "pal.composer.query",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "composerOperations": {
-      "contract": "pal.composer.operations",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "browserAnnotations": {
-      "contract": "pal.browser.annotations",
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true,
@@ -955,12 +1121,7 @@
       "entry": "menu.html"
     }
   },
-  "hostRenderers": {
-    "projects": {
-      "root": "dist/ui",
-      "entry": "projects.js"
-    }
-  },
+  "hostRenderers": {},
   "provides": {
     "pal.app-shell.appearance": {
       "contract": "pal.app-shell.appearance",

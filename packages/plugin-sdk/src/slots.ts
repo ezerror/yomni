@@ -3,14 +3,23 @@ import type {
   PluginSlotSnapshot,
   PluginSlotsApi,
   PluginSlotMount,
+  PluginSlotItem,
+  PluginSlotComponentApi,
+  PluginSlotServiceRequest,
 } from "@anypal/contracts";
+import { createFrontendServiceTransport } from "./frontend-services";
 /** Transport-neutral client. Source identity and scope are never client arguments. */
 export function createSlotsApi(
   call: (request: PluginSlotRequest) => Promise<unknown>,
   onInvalidate: (listener: () => void) => () => void,
-  loadComponent?: (source: string, name: string) => Promise<unknown>,
+  loadComponent?: (
+    source: string,
+    name: string,
+    api: PluginSlotComponentApi,
+  ) => Promise<unknown>,
 ): PluginSlotsApi {
   return {
+    call,
     async mount(input) {
       const opened = (await call({ operation: "mount", ...input })) as {
         id: string;
@@ -20,8 +29,12 @@ export function createSlotsApi(
       let latest = opened.snapshot;
       const listeners = new Set<() => void>();
       const subscribers = new Set<(snapshot: PluginSlotSnapshot) => void>();
+      const capabilities = new Map<string, PluginSlotComponentApi>();
       const update = (snapshot: PluginSlotSnapshot) => {
-        if (snapshot.revision >= latest.revision) latest = snapshot;
+        if (snapshot.revision >= latest.revision) {
+          if (snapshot.revision !== latest.revision) capabilities.clear();
+          latest = snapshot;
+        }
         return latest;
       };
       const request = async (
@@ -31,6 +44,37 @@ export function createSlotsApi(
         const result = await call(input);
         controller.signal.throwIfAborted();
         return result;
+      };
+      const componentApi = (item: PluginSlotItem): PluginSlotComponentApi => {
+        let api = capabilities.get(item.handle);
+        if (!api) {
+          api = {
+            services: createFrontendServiceTransport((operation, input) =>
+              request({
+                operation: "service",
+                mount: opened.id,
+                handle: item.handle,
+                request: {
+                  operation,
+                  ...(input as object),
+                } as PluginSlotServiceRequest,
+              }),
+            ),
+            slots: createSlotsApi(
+              (input) =>
+                request({
+                  operation: "nested",
+                  mount: opened.id,
+                  handle: item.handle,
+                  request: input,
+                }),
+              onInvalidate,
+              loadComponent,
+            ),
+          };
+          capabilities.set(item.handle, api);
+        }
+        return api;
       };
       const mount: PluginSlotMount = {
         id: opened.id,
@@ -68,6 +112,8 @@ export function createSlotsApi(
             ...input,
           });
         },
+        services: (item) => componentApi(item).services,
+        slots: (item) => componentApi(item).slots,
         subscribe(listener, onError) {
           let alive = true,
             sequence = 0;
@@ -98,6 +144,7 @@ export function createSlotsApi(
         async dispose() {
           if (controller.signal.aborted) return;
           controller.abort(new Error("Slot disposed"));
+          capabilities.clear();
           for (const stop of [...listeners]) stop();
           await call({ operation: "dispose", mount: opened.id }).catch(
             () => {},
@@ -114,6 +161,7 @@ export function createSlotsApi(
                 const component = await loadComponent(
                   module.source,
                   module.export,
+                  componentApi(item),
                 );
                 controller.signal.throwIfAborted();
                 return component;

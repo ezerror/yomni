@@ -1,6 +1,7 @@
 import { ProcessPreview } from "./ProcessPreview";
 import { previewServiceTransport } from "../../../../tools/test-fixtures/preview-service-transport";
-import { WorkbenchServices } from "../../../../plugins/workbench/src/frontend/WorkbenchServices";
+import { ApplicationPlatformProvider } from "@anypal/plugin-sdk/application-react-context";
+import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -13,11 +14,11 @@ import {
 } from "@anypal/ui/icons";
 import "../../../../plugins/workbench/src/frontend/i18n";
 import "../../../../plugins/workbench/src/frontend/styles.css";
-import "../../../../plugins/workbench/src/frontend/features/plugin-ui/plugin-ui.css";
-import { ToolTimeline } from "../../../../plugins/workbench/src/frontend/features/chat/ToolTimeline";
-import { ToolIcon } from "../../../../plugins/workbench/src/frontend/features/chat/ToolIcon";
-import { PluginView } from "../../../../plugins/workbench/src/frontend/features/plugin-ui/PluginView";
-import { MessageView } from "../../../../plugins/workbench/src/frontend/features/chat/MessageView";
+import "@anypal/ui-runtime/styles.css";
+import { ToolTimeline } from "../../../../plugins/conversation-views/ui/features/chat/ToolTimeline";
+import { ToolIcon } from "../../../../plugins/conversation-views/ui/features/chat/ToolIcon";
+import { PluginView } from "@anypal/ui-runtime";
+import { MessageView } from "../../../../plugins/conversation-views/ui/features/chat/MessageView";
 import {
   localizeMetadata,
   type ToolDefinition,
@@ -343,9 +344,10 @@ const transport = previewServiceTransport(({ alias, method }) => {
   if (alias === "linkPreview" && method === "get") return null;
   throw new Error(`Preview fixture does not provide ${alias}.${method}`);
 });
-Object.assign(globalThis, { palPlatform: { services: transport } });
+const platform = { services: transport } as ApplicationPlatform;
+Object.assign(globalThis, { palPlatform: platform });
 createRoot(document.getElementById("root")!).render(
-  <WorkbenchServices transport={transport}>
+  <ApplicationPlatformProvider platform={platform}>
     <Gallery />
-  </WorkbenchServices>,
+  </ApplicationPlatformProvider>,
 );

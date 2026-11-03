@@ -764,6 +764,35 @@
           "id": "pal.models.generate"
         }
       ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.models.settings",
+          "target": {
+            "slot": "pal.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Models",
+            "icon": "plug",
+            "order": 30,
+            "locales": {
+              "zh-CN": {
+                "title": "模型"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "models"
+            }
+          },
+          "commands": []
+        }
+      ]
     }
   },
   "provides": {
@@ -804,6 +833,110 @@
       "autoBind": true,
       "bindingMode": "dynamic",
       "apiVersion": 1
+    },
+    "profiles": {
+      "contract": "pal.models.profiles",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelOperations": {
+      "contract": "pal.models.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelCatalog": {
+      "contract": "pal.models.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelSelection": {
+      "contract": "pal.models.selection",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelEndpoints": {
+      "contract": "pal.models.endpoints",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelEndpointProvider": {
+      "contract": "pal.models.endpoint",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "accounts": {
+      "contract": "pal.models.accounts",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "accountOperations": {
+      "contract": "pal.models.account-operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "accountLogin": {
+      "contract": "pal.models.account-login",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connections": {
+      "contract": "pal.models.cli-catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectionOperations": {
+      "contract": "pal.models.cli-operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "localCatalog": {
+      "contract": "pal.models.local-embeddings.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "localOperations": {
+      "contract": "pal.models.local-embeddings.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "title": "Models",
@@ -822,6 +955,25 @@
     "pal.storage.read",
     "pal.storage.write",
     "pal.network.fetch",
-    "pal.models.generate"
-  ]
+    "pal.models.generate",
+    "pal.model-accounts.read",
+    "pal.model-accounts.write",
+    "pal.model-cli.read",
+    "pal.model-cli.write"
+  ],
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    }
+  },
+  "optionalPermissions": [
+    "pal.model-accounts.read",
+    "pal.model-accounts.write",
+    "pal.model-cli.read",
+    "pal.model-cli.write"
+  ],
+  "requiresHost": {
+    "pal.ui.workbench.hostRenderer": 2
+  }
 }

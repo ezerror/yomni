@@ -1,28 +1,33 @@
-import { lazy, Suspense } from "react";
+import { useTranslation } from "react-i18next";
+import type { ApplicationLayoutRegions } from "@anypal/contracts/application-ui";
+import type { ReactNode } from "react";
+import { ApplicationContribution } from "@anypal/ui-runtime";
 import { WindowTitlebar } from "./WindowTitlebar";
 import { DesktopAppearanceProvider } from "./DesktopAppearanceProvider";
-import { PublicInteractions } from "../features/public-capabilities/PublicInteractions";
-import { NotificationPresenter } from "../features/notifications/NotificationPresenter";
-import { SshHostKeyRequests } from "../features/projects/SshHostKeyRequests";
-
-const App = lazy(() =>
-  import("./App").then((module) => ({ default: module.App })),
-);
+import { useWorkspaceModes } from "./workspace-modes";
+import { Layout } from "../../layout";
 
 /** The sign-in window does not need the workspace and its editor dependencies. */
-export default function WorkspaceRoot() {
+export default function WorkspaceRoot({ accountKey, notificationClientId }: {
+  accountKey: string;
+  notificationClientId: string;
+}) {
+  const { i18n } = useTranslation();
+  const modes = useWorkspaceModes(accountKey, "", i18n.language);
   return (
     <>
       <WindowTitlebar />
       <DesktopAppearanceProvider>
-        <Suspense
-          fallback={<main className="shell" role="status" aria-label="PAL" />}
-        >
-          <App />
-        </Suspense>
-        <PublicInteractions />
-        <NotificationPresenter />
-        <SshHostKeyRequests />
+        <ApplicationContribution
+          slot="pal.app-shell.workspace"
+          context={{ locale: i18n.language }}
+          ownerProps={{
+            accountKey,
+            notificationClientId,
+            modes,
+            renderLayout: (regions: ApplicationLayoutRegions<ReactNode>) => <Layout {...regions} />,
+          }}
+        />
       </DesktopAppearanceProvider>
     </>
   );

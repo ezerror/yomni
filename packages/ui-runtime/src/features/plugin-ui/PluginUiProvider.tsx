@@ -1,0 +1,314 @@
+import { domainProjectId } from "../../scope";
+import {
+  useApplicationServices,
+  scopedPlugins,
+  observePluginChanges,
+} from "@anypal/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useStableEvent } from "../../hooks/useStableEvent";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+} from "react";
+import type { PluginUiDescriptor, ToolDefinition } from "@anypal/contracts";
+import { createCatalogRefresh } from "./catalog-refresh";
+const emptyDescriptors: readonly PluginUiDescriptor[] = [];
+
+/** A position is selected by the shared kind directory, never by filtering the all-UI catalog. */
+export function useUiPosition(
+  position: PluginUiDescriptor["slot"],
+  scope?: { projectId?: string | null; sessionId?: string; active?: boolean },
+): readonly PluginUiDescriptor[] {
+  const current = usePluginUi();
+  const platform = useApplicationPlatform();
+  const projectId =
+    scope?.projectId === undefined ? current.projectId : scope.projectId;
+  const sessionId = scope?.sessionId ?? current.sessionId;
+  const active = scope?.active ?? true;
+  const key = JSON.stringify([projectId, sessionId, position]);
+  const [state, setState] = useState<{
+    key: string;
+    descriptors: readonly PluginUiDescriptor[];
+  }>({ key, descriptors: [] });
+  useEffect(() => {
+    let alive = true,
+      revision = 0;
+    if (!active) {
+      setState({ key, descriptors: [] });
+      return;
+    }
+    const refresh = async () => {
+      const request = ++revision;
+      try {
+        const descriptors = await scopedPlugins(
+          projectId,
+          sessionId || undefined,
+          platform,
+        ).uiDirectory(position);
+        if (alive && revision === request) setState({ key, descriptors });
+      } catch {
+        /* The existing catalog error UI owns retry feedback; other positions stay usable. */
+      }
+    };
+    void refresh();
+    const stop = observePluginChanges((event) => {
+      if (!event.sessionId || event.sessionId === sessionId) void refresh();
+    }, platform);
+    return () => {
+      alive = false;
+      ++revision;
+      stop();
+    };
+  }, [key, active, platform]);
+  return active && state.key === key ? state.descriptors : emptyDescriptors;
+}
+
+/** Local callbacks carry presentation behavior; they never cross service transport. */
+export interface PluginUiActions {
+  observeRunEvents(
+    listener: (event: import("@anypal/contracts").RunEvent) => void,
+  ): () => void;
+  resolveWorkspace(
+    projectId?: string,
+    sessionId?: string,
+  ): Promise<{ path?: string | undefined }>;
+  resolveChildPanel(
+    id: string,
+    parentSessionId: string,
+  ): Promise<{ id: string; title: string } | undefined>;
+  submitComposer(projectId: string, sessionId: string): Promise<void>;
+  importSkill(path: string): Promise<void>;
+  renderChildConversation?:
+    | ((sessionId: string) => React.ReactNode)
+    | undefined;
+  renderError?:
+    | ((
+        props: import("../errors/OperationErrorCard").RuntimeErrorProps,
+      ) => React.ReactNode)
+    | undefined;
+}
+const missing = () => Promise.reject(new Error("This action is unavailable"));
+const defaultActions: PluginUiActions = {
+  observeRunEvents: () => () => {},
+  resolveWorkspace: async () => ({}),
+  resolveChildPanel: async () => undefined,
+  submitComposer: missing,
+  importSkill: missing,
+};
+
+const Context = createContext({
+  accountKey: "",
+  projectId: "",
+  sessionId: "",
+  descriptors: [] as readonly PluginUiDescriptor[],
+  catalogError: "",
+  refreshCatalog: () => {},
+  tools: [] as readonly ToolDefinition[],
+  toolsReady: false,
+  revisions: {} as Record<string, number>,
+  codeRevisions: {} as Record<string, number>,
+  openId: "",
+  open: (_id: string) => {},
+  openConversation: async (
+    _id: string,
+    _messageId?: string,
+  ): Promise<boolean> => false,
+  actions: defaultActions,
+});
+export const usePluginUi = () => useContext(Context);
+export function PluginUiProvider({
+  projectId,
+  sessionId,
+  openConversation,
+  children,
+  actions: suppliedActions,
+  accountKey = "",
+}: {
+  projectId: string;
+  sessionId: string;
+  openConversation: (id: string, messageId?: string) => Promise<boolean>;
+  children: React.ReactNode;
+  actions?: Partial<PluginUiActions> | undefined;
+  accountKey?: string;
+}): React.JSX.Element {
+  const platform = useApplicationPlatform();
+  const services = useApplicationServices();
+  const actions = useMemo(
+    () => ({ ...defaultActions, ...suppliedActions }),
+    [suppliedActions],
+  );
+  const scope = JSON.stringify([projectId, sessionId]);
+  const [catalogSnapshot, setCatalogSnapshot] = useState<{
+    projectId: string;
+    items: readonly PluginUiDescriptor[];
+  }>({ projectId, items: [] });
+  const descriptors =
+    catalogSnapshot.projectId === projectId
+      ? catalogSnapshot.items
+      : emptyDescriptors;
+  const [revisions, setRevisions] = useState<Record<string, number>>({});
+  const [codeRevisions, setCodeRevisions] = useState<Record<string, number>>(
+    {},
+  );
+  const [uiStatus, setUiStatus] = useState({
+    scope,
+    error: "",
+  });
+  const catalogError = uiStatus.scope === scope ? uiStatus.error : "";
+  const [toolSnapshot, setToolSnapshot] = useState<{
+    scope: string;
+    tools: readonly ToolDefinition[];
+  }>();
+  const currentTools = toolSnapshot?.scope === scope ? toolSnapshot : undefined;
+  const tools = useMemo(() => currentTools?.tools ?? [], [currentTools]);
+  const toolsReady = !!currentTools;
+  const sessionRef = useRef(sessionId);
+  sessionRef.current = sessionId;
+  const previousProject = useRef(projectId);
+  const [openId, open] = useState("");
+  const refreshRef = useRef(() => {});
+  const refreshCatalog = useStableEvent(() => {
+    setUiStatus({ scope, error: "" });
+    refreshRef.current();
+  });
+  useEffect(() => {
+    const catalog = createCatalogRefresh({
+      loadUi: () =>
+        scopedPlugins(
+          projectId,
+          sessionId || undefined,
+          platform,
+        ).uiDirectory(),
+      loadTools: async () => {
+        const snapshot = await scopedPlugins(
+          projectId,
+          sessionId || undefined,
+          platform,
+        ).list();
+        const definitions = new Map(
+          snapshot.plugins
+            .flatMap((item) => item.toolDefinitions)
+            .map((tool) => [tool.id, tool]),
+        );
+        // Dynamic providers may publish tools absent from their static manifests.
+        // Keep their public metadata for historical labels even when disabled.
+        try {
+          const registered = await services.tools.settings({
+            scope: {
+              ...(domainProjectId(projectId)
+                ? { projectId: domainProjectId(projectId)! }
+                : {}),
+              ...(sessionId ? { sessionId } : {}),
+            },
+          });
+          for (const tool of registered.tools)
+            definitions.set(tool.definition.id, tool.definition);
+        } catch {
+          /* Plugin metadata remains usable if the registry read fails. */
+        }
+        return [...definitions.values()];
+      },
+      ui: (items) => {
+        setCatalogSnapshot({ projectId, items });
+        setUiStatus({ scope, error: "" });
+      },
+      tools: (snapshot) =>
+        setToolSnapshot({
+          scope,
+          tools: snapshot,
+        }),
+      toolsError: () =>
+        setToolSnapshot((previous) =>
+          previous?.scope === scope ? previous : { scope, tools: [] },
+        ),
+      error: (error) => setUiStatus({ scope, error }),
+    });
+    const refresh = catalog.refresh;
+    refreshRef.current = refresh;
+    setUiStatus({ scope, error: "" });
+    if (previousProject.current !== projectId) {
+      setCatalogSnapshot({ projectId, items: [] });
+    }
+    previousProject.current = projectId;
+    open("");
+    refresh();
+    const unsubscribe = observePluginChanges((event) => {
+      if (event.codeChanged && event.owner) {
+        const owner = event.owner;
+        setCodeRevisions((value) => ({
+          ...value,
+          [owner]: (value[owner] ?? 0) + 1,
+        }));
+      }
+      if (!event.sessionId || event.sessionId === sessionRef.current) refresh();
+      if (!event.sessionId || event.sessionId === sessionRef.current)
+        setRevisions((value) => ({
+          ...value,
+          [event.owner ?? "*"]: (value[event.owner ?? "*"] ?? 0) + 1,
+        }));
+    }, platform);
+    return () => {
+      catalog.dispose();
+      refreshRef.current = () => {};
+      unsubscribe();
+    };
+  }, [projectId, sessionId, platform, services]);
+  useEffect(
+    () =>
+      actions.observeRunEvents((event) => {
+        if (
+          event.sessionId === sessionRef.current &&
+          [
+            "run.started",
+            "run.completed",
+            "run.failed",
+            "run.cancelled",
+          ].includes(event.type)
+        ) {
+          if (event.type === "run.started") refreshRef.current();
+          setRevisions((value) => ({ ...value, "*": (value["*"] ?? 0) + 1 }));
+        }
+      }),
+    [actions],
+  );
+  useEffect(() => open(""), [sessionId]);
+  const stableOpenConversation = useStableEvent(openConversation);
+  const value = useMemo(
+    () => ({
+      accountKey,
+      projectId,
+      sessionId,
+      descriptors,
+      catalogError,
+      refreshCatalog,
+      tools,
+      toolsReady,
+      revisions,
+      codeRevisions,
+      openId,
+      open,
+      openConversation: stableOpenConversation,
+      actions,
+    }),
+    [
+      accountKey,
+      projectId,
+      sessionId,
+      descriptors,
+      catalogError,
+      refreshCatalog,
+      tools,
+      toolsReady,
+      revisions,
+      codeRevisions,
+      openId,
+      stableOpenConversation,
+      actions,
+    ],
+  );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
+}

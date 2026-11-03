@@ -10,7 +10,26 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@anypal/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@anypal/contracts/*": [
+        "../../packages/contracts/src/*"
+      ],
+      "@anypal/plugin-sdk/*": [
+        "../../packages/plugin-sdk/src/*"
+      ]
+    }
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "ui"
+  ]
 }

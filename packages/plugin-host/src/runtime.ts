@@ -1264,6 +1264,7 @@ export class PluginRuntime {
         }
       },
       (owner, work) => this.entries.get(owner)?.lifetime?.retain(work),
+      this.slots,
     );
     this.openers = new OpenerRegistry((id, project) => this.available(id));
     this.services = new ServiceRegistry(

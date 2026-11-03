@@ -13,13 +13,20 @@
     "pal.conversation-workflow.write",
     "pal.app-workspaces.read",
     "pal.composer.coordinate",
-    "pal.fs.read"
+    "pal.fs.read",
+    "pal.fs.write",
+    "pal.plugins.read",
+    "pal.app-projects.read",
+    "pal.model-cli.read",
+    "pal.browser.control"
   ],
   "requiresHost": {
     "pal.services.callerAuthority": 1,
     "pal.context.lifetime": 2,
     "pal.context.catalog": 1,
-    "pal.context.selectService": 1
+    "pal.context.selectService": 1,
+    "pal.plugin.slots": 2,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "provides": {
     "pal.composer.drafts": {
@@ -72,7 +79,8 @@
       "apiVersion": 1,
       "autoBind": true,
       "optional": true,
-      "bindingMode": "dynamic"
+      "bindingMode": "dynamic",
+      "transport": "clone"
     },
     "workspaceContext": {
       "contract": "pal.conversations.workspaces",
@@ -91,6 +99,70 @@
     },
     "windowDelivery": {
       "contract": "pal.platform.window-delivery",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "composerQuery": {
+      "contract": "pal.composer.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "composerOperations": {
+      "contract": "pal.composer.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginCatalog": {
+      "contract": "pal.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentUploads": {
+      "contract": "pal.attachments.uploads",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentImports": {
+      "contract": "pal.attachments.imports",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "pal.projects.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connections": {
+      "contract": "pal.models.cli-catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "browserAnnotations": {
+      "contract": "pal.browser.annotations",
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true,
@@ -415,6 +487,16 @@
             "operation": "stage"
           }
         }
+      ],
+      "slots": [
+        {
+          "id": "pal.composer.approval-menu",
+          "version": 1,
+          "kind": {
+            "id": "pal.agent-tools.approval-menu",
+            "version": 1
+          }
+        }
       ]
     },
     "consumes": {
@@ -434,13 +516,121 @@
         {
           "id": "pal.conversation-workflow.get",
           "reason": "Verify the exact initiating user message and native execution receipt"
+        },
+        {
+          "id": "pal.browser.annotations.remove",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.composer.inputs.list",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.composer.inputs.call",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.composer.inputs.cancel",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.content.catalog.resolve",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.content.catalog.bytes",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.content.uploads.upload-many",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.content.imports.import-files",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.app-projects.catalog.snapshot",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.app-projects.catalog.changed",
+          "reason": "Support the input view through its standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.plugins.catalog.list",
+          "reason": "Read available input and skill contributions for the input view",
+          "optional": true
+        },
+        {
+          "id": "pal.plugins.catalog.changed",
+          "reason": "Read available input and skill contributions for the input view",
+          "optional": true
+        },
+        {
+          "id": "pal.model-cli.model-options",
+          "reason": "Support the input view through the standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.conversation-workflow.create",
+          "reason": "Support the input view through the standard public operation",
+          "optional": true
+        },
+        {
+          "id": "pal.plugins.catalog.slot-catalog",
+          "reason": "Discover input UI contributions through the standard slot kind directory",
+          "optional": true
+        }
+      ],
+      "slots": [
+        {
+          "id": "pal.composer.input",
+          "target": {
+            "slot": "pal.app-conversations.composer",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "composer",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
         }
       ]
     }
   },
-  "contributions": ["services", "permissions"],
+  "contributions": [
+    "services",
+    "permissions",
+    "slots",
+    "slotContributions"
+  ],
   "optionalPermissions": [
     "pal.conversation-workflow.write",
-    "pal.app-workspaces.read"
-  ]
+    "pal.app-workspaces.read",
+    "pal.plugins.read",
+    "pal.app-projects.read",
+    "pal.model-cli.read",
+    "pal.browser.control",
+    "pal.fs.write"
+  ],
+  "hostRenderers": {
+    "composer": {
+      "root": "dist/ui",
+      "entry": "index.js"
+    }
+  }
 }

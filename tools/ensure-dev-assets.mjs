@@ -105,6 +105,13 @@ export async function ensureDevAssets() {
       ],
       build: () => run(app, "run", "build:devkit"),
     },
+    {
+      name: "ui-runtime",
+      root: join(workspace, "packages/ui-runtime"),
+      inputs: ["src", "scripts", "package.json", "../../package-lock.json"],
+      outputs: ["dist/index.js", "dist/index.css", "dist/exports.json"],
+      build: () => run(join(workspace, "packages/ui-runtime"), "run", "build"),
+    },
   ];
   for (const target of targets) {
     const fingerprint = await inputFingerprint(target.root, target.inputs);

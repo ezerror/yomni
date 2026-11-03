@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { loadPluginComponent } from "@anypal/ui/plugin-module";
 import type { PluginSlotSnapshot, ToolContext } from "@anypal/contracts";
 import {
   WORKSPACE_MODE_SLOT,
@@ -125,13 +126,14 @@ describe("workspace modes", () => {
     ).rejects.toThrow("unavailable");
   });
 
-  it("publishes the original project shell as an ordinary UI contribution and asset", async () => {
-    const source = await builtSource("workbench");
+  it("publishes Projects through its own ordinary mode contribution and asset", async () => {
+    const shell = await builtSource("workbench");
+    const source = await builtSource("projects");
     expect(
       requiredHostCapabilities(source.manifest)["pal.ui.workspace-mode"],
     ).toBe(1);
     const registry = new SlotRegistry(() => true);
-    const declarations = source.manifest.declarations!;
+    const declarations = shell.manifest.declarations!;
     registry.register(
       WORKSPACE_SHELL_OWNER,
       declarations.provides!.kinds!,
@@ -139,7 +141,7 @@ describe("workspace modes", () => {
       [],
     );
     registry.register(
-      WORKSPACE_SHELL_OWNER,
+      source.manifest.id,
       [],
       [],
       source.manifest.declarations!.consumes!.slots!,
@@ -154,11 +156,19 @@ describe("workspace modes", () => {
       default: true,
       title: "Projects",
     });
-    const asset = await source.readFrontend!("projects", "projects.js");
-    const module = await import(
-      /* @vite-ignore */ `data:text/javascript;base64,${Buffer.from(asset.body).toString("base64")}`
+    expect(value.matches[0]?.owner).toBe("pal.app-projects");
+    const asset = await source.readFrontend!("mode", "projects-mode.js");
+    const objectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue(
+      `data:text/javascript;base64,${Buffer.from(asset.body).toString("base64")}`,
     );
-    const layout = { contents: "existing layout" };
-    expect(module.default({ defaultLayout: layout })).toBe(layout);
+    try {
+      const Component = (await loadPluginComponent(
+        String(asset.body),
+      )) as (props: { defaultLayout: unknown }) => unknown;
+      const layout = { contents: "existing layout" };
+      expect(Component({ defaultLayout: layout })).toBe(layout);
+    } finally {
+      objectUrl.mockRestore();
+    }
   });
 });

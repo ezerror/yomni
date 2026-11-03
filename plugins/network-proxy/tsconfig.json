@@ -10,7 +10,31 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"]
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "paths": {
+      "@anypal/ui-runtime": [
+        "../../packages/ui-runtime/src/index.ts"
+      ],
+      "@anypal/ui-runtime/*": [
+        "../../packages/ui-runtime/src/*"
+      ],
+      "@anypal/plugin-sdk/*": [
+        "../../packages/plugin-sdk/src/*"
+      ]
+    },
+    "baseUrl": "."
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "ui"
+  ]
 }

@@ -12,7 +12,8 @@
   ],
   "requiresHost": {
     "pal.services.callerAuthority": 1,
-    "pal.context.lifetime": 2
+    "pal.context.lifetime": 2,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "provides": {
     "pal.network-proxy.query": {
@@ -49,6 +50,22 @@
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true
+    },
+    "networkQuery": {
+      "contract": "pal.network-proxy.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "networkManagement": {
+      "contract": "pal.network-proxy.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "declarations": {
@@ -229,6 +246,41 @@
           }
         }
       ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.network-proxy.settings",
+          "target": {
+            "slot": "pal.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Network proxy",
+            "icon": "globe",
+            "order": 70,
+            "locales": {
+              "zh-CN": {
+                "title": "网络代理"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "network"
+            }
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
     }
   }
 }

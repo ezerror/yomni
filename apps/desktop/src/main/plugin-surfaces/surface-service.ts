@@ -2143,8 +2143,8 @@ export class SurfaceService {
     );
   }
   serviceClose(sender: WebContents, id: string, epoch: number): void {
-    const { source } = this.frontendServiceSource(sender, epoch);
-    this.frontendServices.close(source, id);
+    const { entry, source } = this.frontendServiceSource(sender, epoch);
+    withNativeWindow(entry.parent, () => this.frontendServices.close(source, id));
   }
   private frontendServiceSource(sender: WebContents, epoch: number) {
     const entry = [...this.entries.values()].find(
@@ -2306,18 +2306,20 @@ export class SurfaceService {
     if ("kind" in request) throw new Error("Slot unavailable");
     const workspace = await this.currentWorkspace(sender, epoch);
     if (!workspace || !lease) throw new Error("Workspace unavailable");
-    const result = await this.plugins.slotCall(
-      `surface:${entry.id}:${epoch}`,
-      entry.owner,
-      input,
-      {
-        projectId: entry.projectId,
-        sessionId: request.sessionId,
-        workspacePath: workspace.path,
-        runId: "user-interface",
-        signal: lease.signal,
-      },
-      request,
+    const result = await withNativeWindow(entry.parent, () =>
+      this.plugins.slotCall(
+        `surface:${entry.id}:${epoch}`,
+        entry.owner,
+        input,
+        {
+          projectId: entry.projectId,
+          sessionId: request.sessionId,
+          workspacePath: workspace.path,
+          runId: "user-interface",
+          signal: lease.signal,
+        },
+        request,
+      ),
     );
     entry.panelBinding!.assert(lease.epoch);
     return result;

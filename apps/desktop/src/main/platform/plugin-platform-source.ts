@@ -43,6 +43,7 @@ export interface PluginPlatformPorts {
     | "list"
     | "onUiChanged"
     | "uiList"
+    | "slotCatalog"
     | "settingsList"
     | "commandList"
     | "translations"
@@ -130,6 +131,14 @@ type Definition = readonly [
 ];
 const descriptions: Record<string, readonly Definition[]> = {
   catalog: [
+    [
+      "slotCatalog",
+      "Read contribution catalog",
+      "Read active contributions for a declared kind",
+      "读取贡献目录",
+      "读取指定类型当前生效的贡献",
+      "read",
+    ],
     [
       "list",
       "Read plugin catalog",
@@ -617,6 +626,12 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                       context.sessionId,
                       input.refresh,
                     );
+                  }),
+                  slotCatalog: read((raw, context) => {
+                    const { kind } = z.object({
+                      kind: z.object({ id, version: z.number().int().positive() }).strict(),
+                    }).strict().parse(raw);
+                    return plugins.slotCatalog(kind, context.projectId);
                   }),
                   ui: read((raw, context) => {
                     empty.parse(raw);

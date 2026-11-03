@@ -11,7 +11,7 @@ import {
 } from "@anypal/contracts";
 import { projectOwnerSources } from "./fixtures/project-owner";
 
-it("gives shell and external consumers the same packaged project owner and committed events", async () => {
+it("gives project controls and external readers the same packaged project owner and committed events", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-project-consumers-"));
   const providers = await projectOwnerSources();
   const runtime = new PluginRuntime(

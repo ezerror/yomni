@@ -33,7 +33,7 @@ import {
 } from "./fixtures/conversation-bridge";
 import { CONVERSATION_RECORDS_WRITE } from "@anypal/contracts/conversation-records";
 
-it("routes the shell and external conversation observers through declared project and conversation providers", async () => {
+it("routes workspace and external conversation observers through declared project and conversation providers", async () => {
   const directory = await mkdtemp(
     join(tmpdir(), "pal-embedded-conversations-"),
   );

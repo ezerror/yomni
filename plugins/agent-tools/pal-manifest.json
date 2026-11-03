@@ -11,14 +11,16 @@
     "pal.runs.observe",
     "pal.agent-support.read",
     "pal.agent-tools.authorize",
-    "pal.conversation-workflow.read"
+    "pal.conversation-workflow.read",
+    "pal.app-projects.read"
   ],
   "requiresHost": {
     "pal.context.withCallPolicy": 1,
     "pal.context.catalog": 1,
     "pal.services.callerAuthority": 1,
     "pal.context.selectService": 1,
-    "pal.context.lifetime": 2
+    "pal.context.lifetime": 2,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "provides": {
     "pal.agent-tools.catalog": {
@@ -79,6 +81,30 @@
     "workflowQuery": {
       "contract": "pal.conversations.workflow.query",
       "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsCatalog": {
+      "contract": "pal.agent-tools.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsManagement": {
+      "contract": "pal.agent-tools.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "pal.projects.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"
@@ -721,6 +747,46 @@
             "version": 1
           }
         }
+      ],
+      "kinds": [
+        {
+          "id": "pal.agent-tools.approval-menu",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module",
+                  "export"
+                ],
+                "additionalProperties": false
+              },
+              "props": {
+                "type": "object"
+              }
+            },
+            "required": [
+              "component",
+              "props"
+            ],
+            "additionalProperties": false
+          }
+        }
       ]
     },
     "consumes": {
@@ -728,6 +794,48 @@
         {
           "id": "pal.conversation-workflow.read",
           "reason": "Read recorded tool calls, results and workspace bindings for conversation tool views"
+        }
+      ],
+      "slots": [
+        {
+          "id": "pal.agent-tools.settings",
+          "target": {
+            "slot": "pal.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Action approvals",
+            "icon": "shield",
+            "order": 80,
+            "locales": {
+              "zh-CN": {
+                "title": "操作确认"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "approvals"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.agent-tools.approval-menu",
+          "target": {
+            "kind": "pal.agent-tools.approval-menu",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "approval-menu",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
         }
       ]
     }
@@ -740,7 +848,22 @@
   },
   "optionalPermissions": [
     "pal.agent-support.read",
-    "pal.conversation-workflow.read"
+    "pal.conversation-workflow.read",
+    "pal.app-projects.read"
   ],
-  "contributions": ["permissions", "services", "slots"]
+  "contributions": [
+    "permissions",
+    "services",
+    "slots"
+  ],
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    },
+    "approval-menu": {
+      "root": "dist/ui",
+      "entry": "ApprovalModeMenu.js"
+    }
+  }
 }

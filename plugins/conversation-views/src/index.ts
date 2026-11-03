@@ -1,3 +1,4 @@
+import { uiKinds, uiSlots, uiContributions } from "./ui-contributions";
 import type {
   PluginContext,
   PluginModule,
@@ -15,7 +16,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   await observeProjects(host);
   const editing = conversationOperations(host);
   const history = await conversationHistory(host);
-  return { ...editing, services: { ...editing.services, ...history.services } };
+  return { ...editing, kinds: uiKinds, slots: uiSlots, slotContributions: uiContributions, services: { ...editing.services, ...history.services } };
 };
 
 async function observeProjects(host: PluginContext): Promise<void> {

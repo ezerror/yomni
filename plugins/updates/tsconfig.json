@@ -9,14 +9,33 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"],
+    "types": [
+      "node"
+    ],
     "baseUrl": ".",
     "paths": {
-      "@anypal/contracts": ["../../packages/contracts/src/index.ts"],
-      "@anypal/contracts/*": ["../../packages/contracts/src/*"],
-      "@anypal/plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
-      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
-    }
+      "@anypal/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@anypal/contracts/*": [
+        "../../packages/contracts/src/*"
+      ],
+      "@anypal/plugin-sdk": [
+        "../../packages/plugin-sdk/src/index.ts"
+      ],
+      "@anypal/plugin-sdk/*": [
+        "../../packages/plugin-sdk/src/*"
+      ]
+    },
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "ui"
+  ]
 }

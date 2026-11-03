@@ -9,12 +9,37 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"],
+    "types": [
+      "node",
+      "vite/client"
+    ],
     "baseUrl": ".",
     "paths": {
-      "@anypal/contracts": ["../../packages/contracts/src/index.ts"],
-      "@anypal/contracts/*": ["../../packages/contracts/src/*"]
-    }
+      "@anypal/contracts": [
+        "../../packages/contracts/src/index.ts"
+      ],
+      "@anypal/contracts/*": [
+        "../../packages/contracts/src/*"
+      ],
+      "@anypal/ui-runtime": [
+        "../../packages/ui-runtime/src/index.ts"
+      ],
+      "@anypal/ui-runtime/*": [
+        "../../packages/ui-runtime/src/*"
+      ],
+      "@anypal/plugin-sdk/*": [
+        "../../packages/plugin-sdk/src/*"
+      ]
+    },
+    "jsx": "react-jsx",
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "ui"
+  ]
 }

@@ -8,11 +8,13 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"],
+    "types": ["node", "react", "react-dom"],
     "baseUrl": ".",
     "paths": {
       "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
-    }
+    },
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src"]
+  "include": ["src", "ui"]
 }

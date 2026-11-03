@@ -5,6 +5,11 @@ import type {
   PluginSlotItem,
   PluginSlotSnapshot,
 } from "@anypal/contracts";
+function unavailableMessage() {
+  return document.documentElement.lang.startsWith("zh")
+    ? "此插件界面暂不可用，请启用或重新加载插件。"
+    : "This plugin view is unavailable. Enable or reload the plugin.";
+}
 class SlotBoundary extends React.Component<
   { children: React.ReactNode },
   { error: boolean }
@@ -13,9 +18,12 @@ class SlotBoundary extends React.Component<
   static getDerivedStateFromError() {
     return { error: true };
   }
+  componentDidCatch(error: unknown) {
+    console.warn("Plugin component failed", error);
+  }
   render() {
     return this.state.error ? (
-      <span role="alert">插件组件加载失败</span>
+      <span role="alert">{unavailableMessage()}</span>
     ) : (
       this.props.children
     );
@@ -24,46 +32,42 @@ class SlotBoundary extends React.Component<
 function SlotComponent({
   mount,
   item,
+  ownerProps,
 }: {
   mount: PluginSlotMount;
   item: PluginSlotItem;
+  ownerProps?: Readonly<Record<string, unknown>> | undefined;
 }) {
-  const [component, setComponent] =
-    React.useState<React.ComponentType<Record<string, unknown>>>();
+  const [loaded, setLoaded] = React.useState<{
+    component: React.ComponentType<Record<string, unknown>>;
+    signal: AbortSignal;
+  }>();
   const [error, setError] = React.useState("");
-  const controller = React.useMemo(
-    () => new AbortController(),
-    [mount, item.handle],
-  );
-  const signal = controller.signal;
-  React.useEffect(
-    () => mount.onDispose(() => controller.abort()),
-    [mount, controller],
-  );
   React.useEffect(() => {
     let alive = true;
     if (!mount.loadComponent) {
       setError("UI slots require a trusted host renderer");
       return;
     }
+    const controller = new AbortController();
+    const stop = mount.onDispose(() => controller.abort());
     void mount
       .loadComponent(item)
       .then((loaded) => {
-        if (alive)
-          setComponent(
-            () => loaded as React.ComponentType<Record<string, unknown>>,
-          );
+        if (alive) setLoaded({ component: loaded as React.ComponentType<Record<string, unknown>>, signal: controller.signal });
       })
       .catch((error) => {
+        console.warn("Plugin component could not be opened", error);
         if (alive) setError(String(error));
       });
     return () => {
       alive = false;
+      stop();
       controller.abort();
     };
-  }, [mount, item.handle, controller]);
-  if (error) return <span role="alert">{error}</span>;
-  if (!component) return null;
+  }, [mount, item.handle]);
+  if (error) return <span role="alert">{unavailableMessage()}</span>;
+  if (!loaded) return null;
   const props = item.content.props as Record<string, unknown>;
   const command = {
     execute: (id: string, input: unknown) =>
@@ -71,11 +75,14 @@ function SlotComponent({
   };
   return (
     <SlotBoundary>
-      {React.createElement(component, {
+      {React.createElement(loaded.component, {
         ...props,
+        ...ownerProps,
         api: {
-          signal,
+          signal: loaded.signal,
           command,
+          services: mount.services(item),
+          slots: mount.slots(item),
         },
       })}
     </SlotBoundary>
@@ -163,6 +170,7 @@ export function useSlots({
     };
   }, [mount, contextKey, active]);
   return {
+    ready: snapshot !== undefined,
     context: snapshot?.context ?? context,
     contributions: snapshot?.contributions ?? [],
     diagnostics: snapshot?.diagnostics ?? [],
@@ -174,7 +182,10 @@ export function useSlots({
       if (!mount) throw new Error("Slot unavailable");
       return mount.invoke(item, input);
     },
-    render: (items = snapshot?.contributions ?? []) => {
+    render: (
+      items = snapshot?.contributions ?? [],
+      ownerProps?: Readonly<Record<string, unknown>>,
+    ) => {
       if (snapshot?.diagnostics.length && !snapshot.contributions.length)
         return null;
       if (snapshot && snapshot.mode !== "ui")
@@ -184,7 +195,12 @@ export function useSlots({
       return (
         mount &&
         items.map((item) => (
-          <SlotComponent key={item.handle} mount={mount} item={item} />
+          <SlotComponent
+            key={item.handle}
+            mount={mount}
+            item={item}
+            ownerProps={ownerProps}
+          />
         ))
       );
     },

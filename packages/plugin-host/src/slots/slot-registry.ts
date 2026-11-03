@@ -21,7 +21,7 @@ export class SlotRegistry {
     string,
     { owner: string; definition: PluginSlotDefinition }
   >();
-  private readonly contributions = new Map<string, SlotMatch>();
+  private readonly contributions = new Map<string | symbol, SlotMatch>();
   private generation = 0;
   private readonly listeners = new Set<() => void>();
   subscribe(listener: () => void): () => void {
@@ -47,12 +47,13 @@ export class SlotRegistry {
     kinds: readonly PluginKindDefinition[],
     slots: readonly PluginSlotDefinition[],
     contributions: readonly PluginSlotContribution[],
+    projection = false,
   ): () => void {
     if (owner === "pal.host" || owner.startsWith("pal.host."))
       throw new Error("Host namespace is reserved");
     const undoKinds = this.kinds.register(owner, kinds);
     const addedSlots: string[] = [],
-      addedItems: string[] = [];
+      addedItems: (string | symbol)[] = [];
     try {
       for (const value of slots) {
         assertId(owner, value.id);
@@ -73,7 +74,7 @@ export class SlotRegistry {
         assertId(owner, value.id);
         assertVersion(value.target.version);
         if (
-          this.contributions.has(value.id) ||
+          (!projection && this.contributions.has(value.id)) ||
           !("slot" in value.target !== "kind" in value.target)
         )
           throw new Error(
@@ -90,12 +91,13 @@ export class SlotRegistry {
         for (const id of value.commands ?? [])
           if (typeof id !== "string" || !id.includes("."))
             throw new Error("Invalid slot command reference");
-        this.contributions.set(value.id, {
+        const key = projection ? Symbol(value.id) : value.id;
+        this.contributions.set(key, {
           owner,
           contribution: structuredClone(value),
           generation: ++this.generation,
         });
-        addedItems.push(value.id);
+        addedItems.push(key);
       }
       // Validate every currently resolvable declaration before publishing the batch.
       for (const id of addedItems) {
@@ -134,6 +136,71 @@ export class SlotRegistry {
       ++this.revision;
       this.changed();
     };
+  }
+  /** Derived declarations coexist with explicit IDs; their payload retains the original public identity. */
+  project(owner: string, contribution: PluginSlotContribution): () => void {
+    return this.register(owner, [], [], [contribution], true);
+  }
+  /** Read-only kind directory; Native sessions and command capabilities remain separate. */
+  catalog(
+    ref: import("@anypal/contracts").PluginKindRef,
+    projectId = "",
+  ): import("@anypal/contracts").PluginSlotCatalogSnapshot {
+    const kind = this.kinds.resolve(ref);
+    if (
+      !kind ||
+      [...kind.owners].some(
+        (owner) => owner !== "pal.host" && !this.available(owner, projectId),
+      )
+    )
+      return {
+        revision: this.revision,
+        contributions: [],
+        diagnostics: ["Slot kind unavailable"],
+      };
+    const diagnostics: string[] = [];
+    const contributions = [...this.contributions.values()]
+      .filter((item) => {
+        if (!this.available(item.owner, projectId)) return false;
+        const target = item.contribution.target;
+        const slot =
+          "slot" in target ? this.definitions.get(target.slot) : undefined;
+        if (
+          "slot" in target &&
+          (!slot ||
+            target.version !== slot.definition.version ||
+            !this.available(slot.owner, projectId))
+        )
+          return false;
+        const actualRef =
+          "kind" in target
+            ? { id: target.kind, version: target.version }
+            : slot!.definition.kind;
+        const actual = this.kinds.resolve(actualRef);
+        if (
+          !actual?.ancestors.has(`${ref.id}@${ref.version}`) ||
+          [...actual.owners].some(
+            (owner) =>
+              owner !== "pal.host" && !this.available(owner, projectId),
+          )
+        )
+          return false;
+        if (!actual.content(item.contribution.content)) {
+          diagnostics.push(
+            "Incompatible contribution: " + item.contribution.id,
+          );
+          return false;
+        }
+        return true;
+      })
+      .sort((a, b) => a.contribution.id.localeCompare(b.contribution.id))
+      .map((item) => ({
+        id: item.contribution.id,
+        owner: item.owner,
+        generation: item.generation,
+        content: structuredClone(item.contribution.content),
+      }));
+    return { revision: this.revision, contributions, diagnostics };
   }
   resolve(owner: string, slot: string, context: unknown, projectId: string) {
     const entry = this.definitions.get(slot);

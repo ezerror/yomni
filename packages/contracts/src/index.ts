@@ -113,3 +113,5 @@ export * from "./plugin-ui-host";
 export * from "./browser-annotations";
 
 export * from "./composer-attachments";
+
+export type { WorkspaceModeEntry, WorkspaceModes, ApplicationLayoutRegions } from "./application-ui";

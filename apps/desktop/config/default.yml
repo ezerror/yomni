@@ -11,6 +11,8 @@ profiles:
     plugins:
       pal.user-accounts: { enabled: true }
       pal.app-shell: { enabled: true }
+      pal.settings: { enabled: true }
+      pal.plugin-manager: { enabled: true }
       pal.workspace-resources: { enabled: true }
       pal.app-workspaces: { enabled: true }
       pal.conversations: { enabled: true }

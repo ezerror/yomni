@@ -99,6 +99,10 @@ export interface PluginCatalogOperations {
   };
   list: { input: PluginCatalogRequest; output: PluginCatalogSnapshot };
   ui: { input: Record<string, never>; output: readonly PluginUiDescriptor[] };
+  slotCatalog: {
+    input: { kind: import("./plugin-slots").PluginKindRef };
+    output: import("./plugin-slots").PluginSlotCatalogSnapshot;
+  };
   settings: {
     input: Record<string, never>;
     output: readonly PluginSettingsDescriptor[];

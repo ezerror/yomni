@@ -261,21 +261,23 @@ export function registerPluginUiIpc(
       value.request.slot !== value.slot
     )
       throw new Error("Plugin UI slot mismatch");
-    return plugins.slotCall(
-      key,
-      owner,
-      value.request,
-      {
-        ...(value.projectId ? { projectId: value.projectId } : {}),
-        sessionId: value.sessionId ?? "",
-        runId: "",
-        signal: binding.controller.signal,
-      },
-      {
-        id: value.slot,
-        sessionId: value.sessionId ?? "",
-        locale: value.locale,
-      },
+    return withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () =>
+      plugins.slotCall(
+        key,
+        owner,
+        value.request,
+        {
+          ...(value.projectId ? { projectId: value.projectId } : {}),
+          sessionId: value.sessionId ?? "",
+          runId: "",
+          signal: binding.controller.signal,
+        },
+        {
+          id: value.slot,
+          sessionId: value.sessionId ?? "",
+          locale: value.locale,
+        },
+      ),
     );
   };
   ipcMain.handle("plugins:slot-call", slotCall);
@@ -336,10 +338,12 @@ export function registerPluginUiIpc(
           z.object({ operation: z.literal("close") }).strict(),
         ])
         .parse(raw);
-      return toolSlots.callTransport(
-        event.sender.id,
-        z.string().uuid().parse(token),
-        input,
+      return withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () =>
+        toolSlots.callTransport(
+          event.sender.id,
+          z.string().uuid().parse(token),
+          input,
+        ),
       );
     },
   );
@@ -868,12 +872,14 @@ export function registerPluginUiIpc(
     }
     if (JSON.stringify(input).length > 2_100_000)
       throw new Error("Slot request too large");
-    return plugins.slotCall(
-      `host:${token}`,
-      panel.owner,
-      slotRequestSchema.parse(input),
-      { ...context, signal: panel.controller.signal },
-      panel.request,
+    return withNativeWindow(BrowserWindow.fromWebContents(event.sender)!, () =>
+      plugins.slotCall(
+        `host:${token}`,
+        panel.owner,
+        slotRequestSchema.parse(input),
+        { ...context, signal: panel.controller.signal },
+        panel.request,
+      ),
     );
   };
   ipcMain.handle(

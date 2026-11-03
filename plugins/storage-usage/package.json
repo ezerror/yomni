@@ -25,7 +25,14 @@
     "@anypal/plugin-build": "0.1.0",
     "@types/node": "^24.3.0",
     "typescript": "^5.9.2",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "@anypal/ui": "0.1.0",
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "react-i18next": "^17.0.13",
+    "i18next": "^26.4.2"
   },
   "pal": {
     "id": "pal.storage-usage",

@@ -1,0 +1,218 @@
+import { visibleExpandedRegion } from "./dock-region-resize";
+import { paneIds, visibleExpandedPane } from "./dock-layout";
+import { createPortal } from "react-dom";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
+import { useTranslation } from "react-i18next";
+import { usePanels, type PanelTab } from "./PanelProvider";
+import { PanelBoundary } from "./PanelBoundary";
+import { usePluginView } from "../plugin-ui/usePluginView";
+import { PluginView } from "../plugin-ui/PluginView";
+import { HostPanelRenderer } from "../plugin-ui/HostPanelRenderer";
+import { PluginFrontend } from "../plugin-ui/PluginFrontend";
+import { OperationErrorCard } from "../errors/OperationErrorCard";
+import { usePluginUi } from "../plugin-ui/PluginUiProvider";
+
+function StagePanelTarget({ id }: { id: string }) {
+  const { setStageTarget } = usePanels();
+  const target = useCallback(
+    (element: HTMLDivElement | null) => setStageTarget(id, element),
+    [id, setStageTarget],
+  );
+  return (
+    <div ref={target} className="stage-panel-target" data-stage-panel={id} />
+  );
+}
+
+function PluginPanelContent({
+  tab,
+  active,
+  workspaceKey,
+}: {
+  tab: PanelTab;
+  active: boolean;
+  workspaceKey: string;
+}) {
+  const panels = usePanels();
+  const stateRef = useRef(panels.panelState(workspaceKey, tab.key));
+  const [resumed, setResumed] = useState(!tab.restored);
+  const { i18n } = useTranslation();
+  const { projectId, descriptors } = usePluginUi();
+  const currentDescriptor = descriptors.find((item) => item.id === tab.id);
+  const remembered = useRef(currentDescriptor);
+  if (currentDescriptor) remembered.current = currentDescriptor;
+  const descriptor = currentDescriptor ?? remembered.current;
+  const followsWorkspace = tab.scope === "project";
+  // A conversation panel keeps its own session; only a project panel may be
+  // mounted as a project-scoped surface. Sending projectId for both made the
+  // host reject conversation panels opened from a conversation tab.
+  const projectScoped = followsWorkspace || descriptor?.scope === "project";
+  // Each restored panel keeps its opening conversation and effective workspace.
+  const sessionId = tab.sessionId;
+  const ownerProject = tab.projectId ?? projectId;
+  const restorable =
+    !!descriptor?.restoreVersion &&
+    (!tab.checkpoint || tab.checkpoint.version === descriptor.restoreVersion);
+  const permitted = resumed || restorable;
+  const { view, error, busy, act, retry } = usePluginView(
+    tab.id,
+    undefined,
+    undefined,
+    tab.resource,
+    sessionId,
+    followsWorkspace,
+    permitted && active && !tab.frontend && !descriptor?.hostRenderer,
+  );
+  if (!descriptor)
+    return (
+      <p role="status">
+        {i18n.language.startsWith("zh")
+          ? "面板不可用，请检查插件设置。"
+          : "Panel unavailable. Check plugin settings."}
+      </p>
+    );
+  if (!permitted)
+    return (
+      <button type="button" onClick={() => setResumed(true)}>
+        {i18n.language.startsWith("zh") ? "重新打开面板" : "Reopen panel"}
+      </button>
+    );
+  return (
+    <>
+      {error && (
+        <OperationErrorCard
+          cause={error}
+          projectId={projectId}
+          onRetry={retry}
+        />
+      )}
+      {descriptor?.hostRenderer ? (
+        <HostPanelRenderer
+          owner={descriptor.owner}
+          active={active}
+          workspace={stateRef.current}
+          request={{
+            id: tab.id,
+            sessionId,
+            ...(projectScoped ? { projectId: ownerProject } : {}),
+            locale: i18n.language,
+            ...(tab.resource ? { resource: tab.resource } : {}),
+          }}
+        />
+      ) : tab.frontend ? (
+        <PluginFrontend
+          panel
+          request={{
+            id: tab.id,
+            sessionId,
+            ...(projectScoped ? { projectId: ownerProject } : {}),
+            locale: i18n.language,
+            ...(tab.resource ? { resource: tab.resource } : {}),
+          }}
+        />
+      ) : view ? (
+        <PluginView nodes={view.children} busy={busy} act={act} />
+      ) : null}
+    </>
+  );
+}
+
+/** Kept outside the split tree so changing groups never remounts native plugin pages. */
+export function PersistentTabContent({
+  tab,
+  layoutRevision,
+  workspaceKey,
+}: {
+  tab: PanelTab;
+  layoutRevision: unknown;
+  workspaceKey: string;
+}) {
+  const { i18n } = useTranslation();
+  const { actions } = usePluginUi();
+  const zh = i18n.language.startsWith("zh");
+  const panels = usePanels();
+  const expanded = visibleExpandedRegion(
+    panels.layout,
+    panels.layout.expandedRegion ?? null,
+  );
+  const expandedPane = visibleExpandedPane(panels.layout);
+  const visible =
+    panels.workspaceKey === workspaceKey &&
+    Object.entries(panels.layout.activeTabs).some(
+      ([pane, key]) =>
+        key === tab.key &&
+        (!expandedPane || expandedPane === pane) &&
+        (["right", "bottom"] as const).some(
+          (region) =>
+            (!expanded ||
+              expanded === region ||
+              (expanded === "bottom" && region === "right")) &&
+            panels.layout.visible[region] &&
+            paneIds(panels.layout.regions[region]).includes(pane),
+        ),
+    );
+  const [loaded, setLoaded] = useState(visible);
+  useEffect(() => {
+    if (visible) setLoaded(true);
+  }, [visible]);
+  const [host] = useState(() => {
+    const element = document.createElement("div");
+    element.className = "panel-mounted-content";
+    return element;
+  });
+  useLayoutEffect(() => {
+    const target =
+      panels.workspaceKey === workspaceKey
+        ? [
+            ...document.querySelectorAll<HTMLElement>("[data-panel-target]"),
+          ].find((element) => element.dataset.panelTarget === tab.key)
+        : undefined;
+    if (target && host.parentElement !== target) {
+      if (host.isConnected && "moveBefore" in target)
+        (
+          target as HTMLElement & {
+            moveBefore(node: Node, child: Node | null): void;
+          }
+        ).moveBefore(host, null);
+      else target.appendChild(host);
+    } else if (!target) host.remove();
+  }, [host, tab.key, layoutRevision, panels.workspaceKey, workspaceKey]);
+  useEffect(() => () => host.remove(), [host]);
+  if (!loaded && !visible) return null;
+  return createPortal(
+    <PanelBoundary
+      fallback={
+        zh
+          ? "面板暂时不可用，对话不受影响。"
+          : "Panel unavailable. Your conversation is unaffected."
+      }
+    >
+      {tab.childSessionId ? (
+        <Suspense fallback={null}>
+          {actions.renderChildConversation?.(tab.childSessionId)}
+        </Suspense>
+      ) : tab.stageId ? (
+        <StagePanelTarget id={tab.stageId} />
+      ) : tab.id === "host.injected" ? (
+        <div
+          className="host-injection-panel"
+          data-host-injection-panel={tab.resource}
+        />
+      ) : (
+        <PluginPanelContent
+          tab={tab}
+          active={visible}
+          workspaceKey={workspaceKey}
+        />
+      )}
+    </PanelBoundary>,
+    host,
+  );
+}

@@ -18,9 +18,13 @@
   "requiresHost": {
     "pal.context.lifetime": 2,
     "pal.services.callerAuthority": 1,
-    "pal.tasks.start": 1
+    "pal.tasks.start": 1,
+    "pal.ui.workbench.hostRenderer": 2
   },
-  "contributions": ["permissions", "services"],
+  "contributions": [
+    "permissions",
+    "services"
+  ],
   "provides": {
     "pal.updates.query": {
       "contract": "pal.updates.query",
@@ -54,6 +58,22 @@
     "plugins": {
       "contract": "pal.plugins.catalog",
       "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "updateQuery": {
+      "contract": "pal.updates.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "updateOperations": {
+      "contract": "pal.updates.operations",
+      "apiVersion": 1,
+      "transport": "clone",
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"
@@ -291,7 +311,32 @@
           }
         }
       ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.updates.entry",
+          "target": {
+            "kind": "pal.app-shell.updates-entry-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "entry",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
     }
   },
-  "title": "Application updates"
+  "title": "Application updates",
+  "hostRenderers": {
+    "entry": {
+      "root": "dist/ui",
+      "entry": "AppUpdateEntry.js"
+    }
+  }
 }

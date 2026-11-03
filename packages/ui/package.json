@@ -245,6 +245,10 @@
     "./plugin-access-catalog": {
       "types": "./dist/plugin-access-catalog.d.ts",
       "import": "./dist/plugin-access-catalog.js"
+    },
+    "./plugin-module": {
+      "types": "./dist/plugin-module.d.ts",
+      "import": "./dist/plugin-module.js"
     }
   },
   "scripts": {

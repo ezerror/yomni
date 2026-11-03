@@ -1,0 +1,242 @@
+import { applicationPlatform } from "./application.js";
+import { useApplicationPlatform } from "./application-react-context.js";
+import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import { BrowserAnnotationsClient } from "./browser-annotations";
+import { SkillsClient } from "./skills";
+import { applicationUpdatesClient } from "./updates";
+
+import {
+  PluginCatalogClient,
+  PlatformPresentationClient,
+} from "./plugin-catalog";
+import { LocalEmbeddingsClient } from "./local-embeddings";
+
+import { UserAccountsClient } from "./user-accounts";
+
+import { ExecutorCatalogClient } from "./executors-client";
+import { ComposerClient } from "./composer-drafts";
+import { ComposerInputsClient } from "./composer";
+import { NotificationsClient } from "./notifications";
+import { ApplicationAppearanceClient } from "./application-appearance";
+import { CommandsClient } from "./commands";
+import { NetworkProxyClient } from "./network-proxy";
+import { LinkPreviewClient } from "./link-preview";
+import { StorageUsageClient } from "./storage-usage";
+import { SshClient } from "./ssh";
+import { FilesystemClient } from "./filesystem";
+import type { ServiceCallScope } from "@anypal/contracts/plugin";
+
+import type { FrontendServiceTransport } from "@anypal/contracts/frontend-services";
+import { createFrontendServiceHandle } from "./frontend-services";
+import { conversationWorkflowClient } from "./conversation-workflow";
+import { runExecutionClient } from "./run-execution";
+import { HistorySearchClient } from "./history-search";
+import { ModelProfilesClient } from "./model-profiles";
+import { ModelAccountsClient } from "./model-accounts";
+import { ModelCliClient } from "./model-cli";
+import { AttachmentClient } from "./attachments";
+import { AgentToolsClient } from "./agent-tools";
+import { ConnectorsClient, McpClient } from "./connectors";
+import { ProjectsClient } from "./projects";
+
+import { APPLICATION_DOMAIN_CONSUMES } from "./application-consumes";
+export { APPLICATION_DOMAIN_CONSUMES } from "./application-consumes";
+
+/** Public frontend client composition. The supplied transport owns identity and lifetime. */
+export function createApplicationClients(
+  transport: FrontendServiceTransport,
+) {
+  const handle = (alias: keyof typeof APPLICATION_DOMAIN_CONSUMES) =>
+    createFrontendServiceHandle(transport, alias);
+  return {
+    browserAnnotations: new BrowserAnnotationsClient(
+      handle("browserAnnotations"),
+    ),
+    application: { quit: () => handle("application").call("quit", {}) },
+    network: new NetworkProxyClient({
+      query: handle("networkQuery"),
+      management: handle("networkManagement"),
+    }),
+    linkPreview: new LinkPreviewClient(handle("linkPreview")),
+    storage: new StorageUsageClient(handle("storageUsage")),
+    filesystem: new FilesystemClient(handle("filesystemBytes")),
+    ssh: new SshClient({
+      catalog: handle("sshCatalog"),
+      management: handle("sshManagement"),
+      operations: handle("sshOperations"),
+    }),
+    commands: (scope?: ServiceCallScope) =>
+      new CommandsClient(
+        {
+          query: handle("commandsQuery"),
+          invocations: handle("commandsInvocations"),
+        },
+        scope,
+      ),
+    appearance: new ApplicationAppearanceClient(handle("appearance")),
+    composerDrafts: new ComposerClient(handle("composerDrafts")),
+    composer: new ComposerInputsClient({
+      query: handle("composerQuery"),
+      operations: handle("composerOperations"),
+    }),
+    notifications: new NotificationsClient({
+      query: handle("notificationsQuery"),
+      management: handle("notificationsManagement"),
+    }),
+    executors: new ExecutorCatalogClient(handle("executors")),
+    skills: new SkillsClient({
+      catalog: handle("skills"),
+      management: handle("skillManagement"),
+    }),
+    updates: applicationUpdatesClient({
+      query: handle("updateQuery"),
+      operations: handle("updateOperations"),
+    }),
+    plugins: new PluginCatalogClient({
+      catalog: handle("pluginCatalog"),
+      configuration: handle("pluginConfiguration"),
+      management: handle("pluginManagement"),
+      assets: handle("pluginAssets"),
+    }),
+    presentation: new PlatformPresentationClient({
+      interactions: handle("platformInteractions"),
+      tasks: handle("platformTasks"),
+    }),
+    userAccounts: new UserAccountsClient({
+      session: handle("userSession"),
+      authentication: handle("userAuthentication"),
+      management: handle("userManagement"),
+    }),
+    projects: new ProjectsClient(
+      handle("projects"),
+      handle("projectOperations"),
+    ),
+    conversations: conversationWorkflowClient({
+      query: handle("workflowQuery"),
+      write: handle("workflowWrite"),
+      queue: handle("workflowQueue"),
+    }),
+    runs: runExecutionClient({
+      query: handle("runsQuery"),
+      commands: handle("runsCommands"),
+      control: handle("runsControl"),
+      management: handle("runsManagement"),
+    }),
+    history: new HistorySearchClient(handle("history")),
+    localEmbeddings: new LocalEmbeddingsClient({
+      catalog: handle("localCatalog"),
+      operations: handle("localOperations"),
+    }),
+    models: new ModelProfilesClient({
+      profiles: handle("profiles"),
+      operations: handle("modelOperations"),
+      catalog: handle("modelCatalog"),
+      selection: handle("modelSelection"),
+      endpoints: handle("modelEndpoints"),
+      endpointAlias: "modelEndpointProvider",
+      selectService: async (alias, binding) =>
+        createFrontendServiceHandle(transport, alias, 1, binding),
+    }),
+    accounts: new ModelAccountsClient({
+      catalog: handle("accounts"),
+      operations: handle("accountOperations"),
+      login: handle("accountLogin"),
+    }),
+    connections: new ModelCliClient({
+      catalog: handle("connections"),
+      operations: handle("connectionOperations"),
+    }),
+    attachments: new AttachmentClient({
+      content: handle("attachments"),
+      catalog: handle("attachmentCatalog"),
+      uploads: handle("attachmentUploads"),
+      imports: handle("attachmentImports"),
+      materialsRead: handle("materialsRead"),
+      materialsWrite: handle("materialsWrite"),
+    }),
+    tools: new AgentToolsClient({
+      catalog: handle("toolsCatalog"),
+      management: handle("toolsManagement"),
+    }),
+    mcp: new McpClient({
+      catalog: handle("connectors"),
+      operations: handle("connectorOperations"),
+      oauth: handle("connectorOauth"),
+      configurationRead: handle("connectorConfigurationRead"),
+    }),
+    connectors: new ConnectorsClient({
+      catalog: handle("connectors"),
+      operations: handle("connectorOperations"),
+      oauth: handle("connectorOauth"),
+      configurationRead: handle("connectorConfigurationRead"),
+    }),
+  };
+}
+
+const applicationClients = new WeakMap<FrontendServiceTransport, ReturnType<typeof createApplicationClients>>();
+/** Stable clients belong to this frontend module's captured platform. */
+export function applicationServices(platform: ApplicationPlatform = applicationPlatform()) {
+  let clients = applicationClients.get(platform.services);
+  if (!clients) {
+    clients = createApplicationClients(platform.services);
+    applicationClients.set(platform.services, clients);
+  }
+  return clients;
+}
+export function useApplicationServices() {
+  return applicationServices(useApplicationPlatform());
+}
+export function observeServiceEvents<T>(
+  open: (signal: AbortSignal) => AsyncIterableIterator<T>,
+  listener: (event: T) => void,
+): () => void {
+  const controller = new AbortController();
+  const events = open(controller.signal);
+  void (async () => {
+    try {
+      for await (const event of events) if (!controller.signal.aborted) listener(event);
+    } catch (error) {
+      if (!controller.signal.aborted) console.warn("Service subscription ended", error);
+    }
+  })();
+  return () => { controller.abort(); void events.return?.().catch(() => {}); };
+}
+export function observePluginChanges(listener: (event: import("@anypal/contracts/plugin-catalog").PluginCatalogChange) => void, platform?: ApplicationPlatform) {
+  return observeServiceEvents(signal => applicationServices(platform).plugins.withScope({ signal }).changes(), listener);
+}
+export function observePublicTasks(listener: () => void, platform?: ApplicationPlatform) {
+  return observeServiceEvents(signal => applicationServices(platform).presentation.withScope({ signal }).taskChanges(), listener);
+}
+export function observePublicInteractions(listener: () => void, platform?: ApplicationPlatform) {
+  return observeServiceEvents(signal => applicationServices(platform).presentation.withScope({ signal }).changes(), listener);
+}
+export function observeAccountSession(listener: (session: import("@anypal/contracts/user-accounts").AccountSession) => void, platform?: ApplicationPlatform) {
+  return observeServiceEvents(signal => applicationServices(platform).userAccounts.changes({ signal }), event => listener(event.session));
+}
+export function observeVendorLogin(listener: (event: import("@anypal/contracts/model-accounts").VendorLoginEvent) => void, platform?: ApplicationPlatform) {
+  return observeServiceEvents(signal => applicationServices(platform).accounts.loginEvents({ signal }), listener);
+}
+function dataScope(projectId?: string | null, sessionId?: string) {
+  const project = projectId && projectId !== "recent" && projectId !== "independent" ? projectId : undefined;
+  return { ...(project ? { projectId: project } : {}), ...(sessionId ? { sessionId } : {}) };
+}
+export function scopedPlugins(projectId?: string | null, sessionId?: string, platform?: ApplicationPlatform) {
+  return applicationServices(platform).plugins.withScope(dataScope(projectId, sessionId));
+}
+export function scopedCommands(projectId?: string | null, sessionId?: string, platform?: ApplicationPlatform) {
+  return applicationServices(platform).commands(dataScope(projectId, sessionId));
+}
+
+export function scopedComposer(projectId?: string | null, sessionId?: string, platform?: ApplicationPlatform) {
+  return applicationServices(platform).composer.withScope(dataScope(projectId, sessionId));
+}
+
+/** View-only scopes are normalized before a domain service request. */
+export function domainProjectId(scope?: string | null): string | undefined {
+  return scope && scope !== "recent" && scope !== "independent" ? scope : undefined;
+}
+export function domainUiRequest<T extends { readonly projectId?: string }>(request: T): Omit<T, "projectId"> & { readonly projectId?: string } {
+  const { projectId: view, ...value } = request;
+  const projectId = domainProjectId(view);
+  return { ...value, ...(projectId ? { projectId } : {}) };
+}

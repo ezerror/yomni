@@ -6,7 +6,7 @@ import { WORKSPACE_MODE_KIND, WORKSPACE_MODE_SLOT } from "./workspace-mode";
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.host.attachments.extract-document": 1,
   "pal.host.attachments.transcribe-audio": 1,
-  "pal.ui.workbench.hostRenderer": 1,
+  "pal.ui.workbench.hostRenderer": 2,
   "pal.ui.workbench.openConversation": 1,
   "pal.ui.workspace-mode": 1,
   "pal.ui.workspace-mode.conversation-routing": 1,
@@ -105,7 +105,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.frontend.services": 1,
   "pal.frontend.httpRoutes": 1,
   "pal.command.dispatch": 1,
-  "pal.plugin.slots": 1,
+  "pal.plugin.slots": 2,
   "pal.plugin.declarations": 3,
   "pal.plugin.files.commands": 8,
   "pal.permission.clipboard.write": 1,

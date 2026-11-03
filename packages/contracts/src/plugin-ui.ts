@@ -462,3 +462,34 @@ export interface PluginUiChange {
   owner?: string;
   sessionId?: string;
 }
+
+/** Public position names accepted by the portable UI registration contract. */
+export const PLUGIN_UI_POSITIONS = [
+  "pal.conversation.before-composer",
+  "pal.conversation.header",
+  "pal.conversation.composer",
+  "pal.conversation.composer.dock",
+  "pal.sidebar.footer.action",
+  "pal.settings.general.item",
+  "pal.settings.theme.item",
+  "pal.conversation.welcome.hero",
+  "pal.conversation.welcome.context",
+  "pal.conversation.welcome.body",
+  "pal.composer.environment",
+  "pal.conversation.stage",
+  "pal.window.overlay",
+  "pal.tool.result",
+  "pal.tool.approval",
+  "pal.ui.panel",
+  "pal.ui.workbench",
+] as const satisfies readonly PluginUiDescriptor["slot"][];
+export const UI_DESCRIPTOR_KIND = {
+  id: "pal.ui.descriptor",
+  version: 1,
+} as const;
+/** The original public position is its versioned data kind; external registrations need no rewrite. */
+export const uiPositionKind = (position: PluginUiDescriptor["slot"]) =>
+  ({ id: position, version: 1 }) as const;
+export interface PluginUiPositionContent {
+  readonly descriptor: PluginUiDescriptor;
+}

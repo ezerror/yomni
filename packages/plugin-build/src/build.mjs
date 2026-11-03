@@ -261,7 +261,7 @@ async function buildFrontend(
           ),
         });
         return {
-          contents: `export default ${JSON.stringify(css.outputFiles[0].text)};`,
+          contents: `const css = ${JSON.stringify(css.outputFiles[0].text)}; __palModuleStyles.push(css); export default css;`,
           loader: "js",
           watchFiles: Object.keys(css.metafile.inputs).map((path) =>
             resolve(path),
@@ -370,17 +370,52 @@ async function buildFrontend(
         sharedUiEntries.set(specifier, exports);
     }
   }
+  let runtimeExports = {};
+  if (hostEntries.size) {
+    try {
+      runtimeExports = JSON.parse(await readFile(pluginRequire.resolve("@anypal/ui-runtime/exports.json"), "utf8"));
+    } catch { /* A plugin that does not use the optional shared renderer needs no runtime package. */ }
+  }
+  const moduleContext = {
+    name: "frontend-module-context",
+    setup(builder) {
+      builder.onResolve({ filter: /application(?:\.[cm]?js)?$/ }, args => {
+        if (args.path === "@anypal/plugin-sdk/application" ||
+          (/^[.]/.test(args.path) && /(?:plugin-sdk[\\/]|application-clients|application-react-context)/.test(args.importer)))
+          return { path: "application", namespace: "frontend-platform" };
+      });
+      builder.onLoad({ filter: /.*/, namespace: "frontend-platform" }, () => ({
+        contents: "export function applicationPlatform() { return __palModulePlatform; }",
+        loader: "js",
+      }));
+      builder.onResolve({ filter: /^(react-dom|react-i18next|i18next|@anypal\/ui-runtime(?:\/(?:theme|preference-storage))?)$/ }, args => ({ path: args.path, namespace: "frontend-shared" }));
+      builder.onLoad({ filter: /.*/, namespace: "frontend-shared" }, async args => {
+        const runtimeEntry = args.path.split("/").at(-1);
+        const [field, exports] = args.path === "react-dom" ? ["reactDom", await names("react-dom")]
+          : args.path === "react-i18next" ? ["reactI18next", await names("react-i18next")]
+          : args.path === "i18next" ? ["i18next", await names("i18next")]
+          : [runtimeEntry === "theme" ? "uiRuntime.theme" : runtimeEntry === "preference-storage" ? "uiRuntime.preferenceStorage" : "uiRuntime", runtimeExports[args.path === "@anypal/ui-runtime" ? "index" : runtimeEntry] ?? []];
+        if (!exports.length && args.path.startsWith("@anypal/ui-runtime"))
+          throw new Error("Build @anypal/ui-runtime before compiling UI contributions");
+        return {
+          contents: `const shared = globalThis.__palTrustedRenderer.${field}; export default shared; ${exports.map(name => `export const ${name} = shared.${name};`).join(" ")}`,
+          loader: "js",
+        };
+      });
+    },
+  };
   const hostImports = {
     name: "trusted-host-react-imports",
     setup(builder) {
       builder.onResolve(
         {
-          filter: /^(react|@anypal\/ui(?:\/[a-z][a-z0-9-]*(?:\.css)?)?)$/,
+          filter: /^(react(?:\/jsx-runtime)?|@anypal\/ui(?:\/[a-z][a-z0-9-]*(?:\.css)?)?)$/,
         },
         (args) =>
           sharedUiEntries.has(args.path) ||
           [
             "react",
+            "react/jsx-runtime",
             "@anypal/ui/tool-execution",
             "@anypal/ui/markdown",
             "@anypal/ui/markdown.css",
@@ -390,7 +425,9 @@ async function buildFrontend(
       );
       builder.onLoad({ filter: /.*/, namespace: "host-react" }, (args) => ({
         contents:
-          args.path === "react"
+          args.path === "react/jsx-runtime"
+            ? `const React = globalThis.__palTrustedRenderer.react; export const Fragment = React.Fragment; export function jsx(type, props, key) { return React.createElement(type, key === undefined ? props : { ...props, key }); } export const jsxs = jsx;`
+            : args.path === "react"
             ? `const React = globalThis.__palTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
             : args.path === "@anypal/ui/markdown.css"
               ? `export default globalThis.__palTrustedRenderer.uiMarkdownCss;`
@@ -457,7 +494,7 @@ async function buildFrontend(
         if (!inPlace) await rm(outfile, { force: true });
         continue;
       }
-      await build({
+      const compiled = await build({
         entryPoints: [join(from, entry.name)],
         outfile,
         allowOverwrite: inPlace,
@@ -473,15 +510,17 @@ async function buildFrontend(
           ".otf": "file",
           ".svg": "dataurl",
           ".png": "dataurl",
+          ".jpg": "dataurl",
+          ".jpeg": "dataurl",
+          ".webp": "dataurl",
+          ".gif": "dataurl",
         },
         assetNames: "assets/[name]-[hash]",
-        format: hostModule ? "esm" : "iife",
-        jsx: hostModule ? "transform" : "automatic",
-        ...(hostModule
-          ? { jsxFactory: "React.createElement", jsxFragment: "React.Fragment" }
-          : {}),
+        format: "iife",
+        ...(hostModule ? { globalName: "__palFrontendExports", write: false } : {}),
+        jsx: "automatic",
         tsconfigRaw: {
-          compilerOptions: { jsx: hostModule ? "react" : "react-jsx" },
+          compilerOptions: { jsx: "react-jsx" },
         },
         minify: true,
         plugins: hostModule
@@ -489,6 +528,7 @@ async function buildFrontend(
               frontendRaw(),
               moduleAliases,
               dependencyCheck,
+              moduleContext,
               hostImports,
               hostStyles,
             ]
@@ -496,6 +536,14 @@ async function buildFrontend(
         define: { "process.env.NODE_ENV": '"production"' },
         logLevel: "silent",
       });
+      if (hostModule) {
+        for (const output of compiled.outputFiles) {
+          await mkdir(dirname(output.path), { recursive: true });
+          await writeFile(output.path, output.path === outfile
+            ? `export function createPalFrontendModule(__palModulePlatform) {\nconst __palModuleStyles = [];\n${output.text}\nreturn { ...__palFrontendExports, __palModuleStyles };\n}\n`
+            : output.contents);
+        }
+      }
       written.push(outfile);
     }
   }
@@ -566,6 +614,13 @@ async function pruneInto(directory, prefix, wanted) {
 export async function buildPlugin(directory) {
   const root = resolve(directory);
   const description = await readPluginDescription(root);
+  if (Object.keys(description.manifest.hostRenderers ?? {}).length) {
+    const required = description.rawDeclaration.requiresHost ??= {};
+    if ((required["pal.ui.workbench.hostRenderer"] ?? 0) < 2) {
+      required["pal.ui.workbench.hostRenderer"] = 2;
+      description.metadataChanged = true;
+    }
+  }
   if (description.metadataChanged)
     await writeFile(
       description.declarationPath,

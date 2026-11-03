@@ -342,6 +342,36 @@
       "types": "./dist/types/composer-attachments.d.ts",
       "import": "./dist/composer-attachments.js",
       "require": "./dist/composer-attachments.cjs"
+    },
+    "./application-clients": {
+      "types": "./dist/types/application-clients.d.ts",
+      "import": "./dist/application-clients.js",
+      "require": "./dist/application-clients.cjs"
+    },
+    "./application-consumes": {
+      "types": "./dist/types/application-consumes.d.ts",
+      "import": "./dist/application-consumes.js",
+      "require": "./dist/application-consumes.cjs"
+    },
+    "./application-react-context": {
+      "types": "./dist/types/application-react-context.d.ts",
+      "import": "./dist/application-react-context.js",
+      "require": "./dist/application-react-context.cjs"
+    },
+    "./projects": {
+      "types": "./dist/types/projects.d.ts",
+      "import": "./dist/projects.js",
+      "require": "./dist/projects.cjs"
+    },
+    "./slot-react": {
+      "types": "./dist/types/slot-react.d.ts",
+      "import": "./dist/slot-react.js",
+      "require": "./dist/slot-react.cjs"
+    },
+    "./composer-ui": {
+      "types": "./dist/types/composer-ui.d.ts",
+      "import": "./dist/composer-ui.js",
+      "require": "./dist/composer-ui.cjs"
     }
   },
   "dependencies": {

@@ -134,6 +134,7 @@ it("activates the actual workbench package and contributes its windows without l
         contribution: { content: { frontend: "main" } },
       },
     ]);
+    // Projects owns the default mode; Shell only declares the mode slot.
     expect(
       runtime.slots.resolve(
         "pal.app-shell",
@@ -141,14 +142,7 @@ it("activates the actual workbench package and contributes its windows without l
         { locale: "en" },
         "",
       ).matches,
-    ).toMatchObject([
-      {
-        owner: "pal.app-shell",
-        contribution: {
-          content: { title: "Projects", component: { module: "projects" } },
-        },
-      },
-    ]);
+    ).toEqual([]);
     const appearance = new ApplicationAppearanceClient(
       consumer.services!.appearance!,
     );

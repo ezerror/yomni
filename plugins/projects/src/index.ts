@@ -113,6 +113,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.lifetime.defer(stopReplay);
   void removals.replayPending();
   return {
+    slotContributions: manifest.declarations.consumes.slots,
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
