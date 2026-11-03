@@ -19,7 +19,7 @@ export function PluginWorkbench({
 }) {
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
-  const { revisions } = usePluginUi();
+  const { revisions, resolveProjectId } = usePluginUi();
   const [view, setView] = useState<PluginUiView | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +36,7 @@ export function PluginWorkbench({
     setError("");
     setView(null);
     void platform.ui
-      .uiRequest(domainUiRequest(request))
+      .uiRequest(domainUiRequest(request, resolveProjectId))
       .then((value) => {
         if (live) setView(value);
       })
@@ -50,6 +50,7 @@ export function PluginWorkbench({
     descriptor.id,
     descriptor.hostRenderer,
     projectId,
+    resolveProjectId,
     resource,
     i18n.language,
     revisions[descriptor.owner],
@@ -78,10 +79,13 @@ export function PluginWorkbench({
             try {
               setView(
                 await platform.ui.uiRequest(
-                  domainUiRequest({
-                    ...request,
-                    action: { id, ...(value === undefined ? {} : { value }) },
-                  }),
+                  domainUiRequest(
+                    {
+                      ...request,
+                      action: { id, ...(value === undefined ? {} : { value }) },
+                    },
+                    resolveProjectId,
+                  ),
                 ),
               );
               return true;

@@ -1,0 +1,284 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { PluginUiRequest } from "@anypal/contracts";
+
+const hooks = vi.hoisted(() => ({
+  cursor: 0,
+  values: [] as unknown[],
+  effects: new Map<
+    number,
+    { deps: unknown[]; stop?: (() => void) | undefined }
+  >(),
+  pending: [] as (() => void)[],
+  resolver: vi.fn<(scope?: string | null) => string | undefined>(),
+  open: vi.fn(),
+  call: vi.fn(),
+  load: vi.fn(),
+  theme: { mode: "light", colors: {} },
+  platform: {} as Record<string, unknown>,
+}));
+function unused() {}
+vi.mock("react", async (original) => {
+  const effect = (run: () => (() => void) | undefined, deps: unknown[]) => {
+    const index = hooks.cursor++;
+    const previous = hooks.effects.get(index);
+    if (
+      previous &&
+      deps.length === previous.deps.length &&
+      deps.every((value, i) => Object.is(value, previous.deps[i]))
+    )
+      return;
+    hooks.pending.push(() => {
+      previous?.stop?.();
+      hooks.effects.set(index, { deps, stop: run() });
+    });
+  };
+  return {
+    ...(await original<typeof import("react")>()),
+    useContext: () => undefined,
+    useRef(initial: unknown) {
+      const index = hooks.cursor++;
+      if (!(index in hooks.values)) hooks.values[index] = { current: initial };
+      return hooks.values[index];
+    },
+    useState(initial: unknown) {
+      const index = hooks.cursor++;
+      if (!(index in hooks.values))
+        hooks.values[index] =
+          typeof initial === "function" ? initial() : initial;
+      return [
+        hooks.values[index],
+        (value: unknown) => {
+          hooks.values[index] =
+            typeof value === "function" ? value(hooks.values[index]) : value;
+        },
+      ];
+    },
+    useEffect: effect,
+    useLayoutEffect: effect,
+  };
+});
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ i18n: { language: "en" } }),
+}));
+vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+  useApplicationPlatform: () => hooks.platform,
+  ApplicationPlatformProvider: () => null,
+}));
+vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+  observePluginChanges: () => () => {},
+  observePublicInteractions: () => () => {},
+  scopedPlugins: () => ({ ui: async () => [] }),
+}));
+vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
+  usePluginUi: () => ({
+    codeRevisions: {},
+    actions: {},
+    resolveProjectId: hooks.resolver,
+  }),
+}));
+vi.mock("../src/features/plugin-ui/HostToolRenderer", () => ({
+  loadRenderer: (...args: unknown[]) => hooks.load(...args),
+}));
+vi.mock("../src/features/plugin-ui/HostPanelErrorBoundary", () => ({
+  HostPanelErrorBoundary: () => null,
+}));
+vi.mock("../src/features/plugin-ui/host-panel-overlay", () => ({
+  createHostPanelOverlay: vi.fn(),
+}));
+vi.mock("@anypal/plugin-sdk/public-interaction-view", () => ({
+  mountPublicInteractions: vi.fn(),
+}));
+vi.mock("@anypal/plugin-sdk/public-capabilities", () => ({
+  createPublicCapabilities: () => ({}),
+}));
+vi.mock("@anypal/ui/primitives", () => ({ Button: () => null }));
+vi.mock("@anypal/ui/plugin-module", () => ({ loadPluginComponent: vi.fn() }));
+vi.mock("@anypal/ui/public-dialog-styles", () => ({
+  focusRingReset: "",
+  publicDialogStyles: "",
+}));
+vi.mock("@anypal/ui/scroll-area.css?inline", () => ({ default: "" }));
+vi.mock("../src/theme", () => ({
+  pluginThemeSnapshot: () => hooks.theme,
+  THEME_CHANGE_EVENT: "theme",
+  THEME_PACK_CHANGE_EVENT: "theme-pack",
+}));
+import { Button } from "@anypal/ui/primitives";
+import { HostPanelRenderer } from "../src/features/plugin-ui/HostPanelRenderer";
+
+const ReadyPanel = () => null;
+const view = { title: "Clock", children: [], data: { ready: true } };
+const request = (projectId: string, locale = "en"): PluginUiRequest => ({
+  id: "fixture.clock",
+  projectId,
+  sessionId: "session",
+  locale,
+  resource: JSON.stringify({ path: "clock-resource" }),
+});
+function render(input: PluginUiRequest) {
+  hooks.cursor = 0;
+  hooks.pending = [];
+  const tree = HostPanelRenderer({ request: input, owner: "fixture" });
+  for (const effect of hooks.pending) effect();
+  return tree;
+}
+type Node = { type: unknown; props: Record<string, any> };
+function nodes(tree: unknown): Node[] {
+  if (Array.isArray(tree)) return tree.flatMap(nodes);
+  if (!tree || typeof tree !== "object" || !("props" in tree)) return [];
+  const node = tree as Node;
+  return [node, ...nodes(node.props.children)];
+}
+function text(tree: unknown): string {
+  if (typeof tree === "string") return tree;
+  if (Array.isArray(tree)) return tree.map(text).join("");
+  if (tree && typeof tree === "object" && "props" in tree)
+    return text((tree as Node).props.children);
+  return "";
+}
+const flush = async () => {
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+};
+beforeEach(() => {
+  hooks.values = [];
+  hooks.effects.clear();
+  hooks.resolver
+    .mockReset()
+    .mockImplementation((scope) =>
+      scope && !["independent", "recent"].includes(scope) ? scope : undefined,
+    );
+  hooks.open.mockReset().mockImplementation(async (input: PluginUiRequest) => ({
+    token: `token-${hooks.open.mock.calls.length}`,
+    slot: "panel",
+    view,
+    ...(input.projectId ? { projectId: input.projectId } : {}),
+  }));
+  hooks.call.mockReset().mockResolvedValue(view);
+  hooks.load.mockReset().mockResolvedValue(ReadyPanel);
+  hooks.platform = {
+    ui: { hostPanelOpen: hooks.open, hostPanelCall: hooks.call },
+  };
+  vi.stubGlobal("window", {
+    addEventListener: unused,
+    removeEventListener: unused,
+  });
+  vi.spyOn(console, "warn").mockImplementation(unused);
+});
+afterEach(async () => {
+  for (const effect of hooks.effects.values()) effect.stop?.();
+  hooks.effects.clear();
+  await flush();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it.each(["independent", "recent", "project-a"])(
+  "opens %s through the owner's resolver and keeps real scope and resource data",
+  async (scope) => {
+    const input = request(scope);
+    render(input);
+    await flush();
+    const tree = render(input);
+    expect(hooks.resolver).toHaveBeenCalledWith(scope);
+    const sent = hooks.open.mock.calls[0]![0];
+    expect(sent).toMatchObject({
+      id: input.id,
+      sessionId: input.sessionId,
+      locale: input.locale,
+      resource: input.resource,
+    });
+    if (scope === "project-a") expect(sent.projectId).toBe(scope);
+    else expect(sent).not.toHaveProperty("projectId");
+    expect(hooks.load).toHaveBeenCalledOnce();
+    expect(hooks.load.mock.calls[0]!.slice(0, 3)).toEqual([
+      input.id,
+      scope === "project-a" ? scope : undefined,
+      0,
+    ]);
+    const panel = nodes(tree).find((node) => node.props.entry);
+    expect(panel).toBeDefined();
+    expect(panel!.props.entry.renderer).toBe(ReadyPanel);
+    expect(panel!.props.snapshot.view).toBe(view);
+    expect(panel!.props.entry.sessionId).toBe("session");
+    expect(await panel!.props.entry.api.snapshot()).toMatchObject({ view });
+    expect(nodes(tree).some((node) => node.props.role === "alert")).toBe(false);
+  },
+);
+
+it("opens a new lease when the owner remaps the same local scope to another project", async () => {
+  const input = request("local-scope");
+  hooks.resolver.mockImplementation(() => "project-a");
+  render(input);
+  await flush();
+  render(input);
+  expect(hooks.open).toHaveBeenCalledOnce();
+  hooks.resolver = vi.fn(() => "project-b");
+  render(input);
+  await flush();
+  const tree = render(input);
+  expect(hooks.open.mock.calls.map(([sent]) => sent.projectId)).toEqual([
+    "project-a",
+    "project-b",
+  ]);
+  expect(hooks.call).toHaveBeenCalledWith("token-1", "suspend");
+  const panels = nodes(tree).filter((node) => node.props.entry);
+  expect(panels).toHaveLength(2);
+  expect(panels.find((node) => node.props.active)?.props.entry).toMatchObject({
+    token: "token-2",
+    projectId: "project-b",
+    sessionId: input.sessionId,
+  });
+  expect(hooks.load.mock.calls[1]!.slice(0, 3)).toEqual([
+    input.id,
+    "project-b",
+    0,
+  ]);
+  render(input);
+  await flush();
+  expect(hooks.open).toHaveBeenCalledTimes(2);
+});
+
+it.each(["en", "zh-CN"])(
+  "keeps a real project failure actionable in %s without exposing raw IPC details and permits retry",
+  async (locale) => {
+    const input = request("missing-project", locale);
+    const failure = new Error(
+      "Error invoking remote method 'plugins:host-panel-open': ProjectError: Project missing-project not found",
+    );
+    hooks.open.mockRejectedValueOnce(failure);
+    render(input);
+    await flush();
+    const tree = render(input);
+    expect(hooks.open.mock.calls[0]![0].projectId).toBe("missing-project");
+    expect(hooks.load).not.toHaveBeenCalled();
+    const alert = nodes(tree).find((node) => node.props.role === "alert");
+    expect(alert).toBeDefined();
+    expect(text(alert)).toContain(
+      locale === "en" ? "Retry or reopen" : "重试或重新打开",
+    );
+    expect(text(tree)).not.toMatch(
+      /ProjectError|missing-project|plugins:host-panel-open|Error invoking remote method/,
+    );
+    expect(nodes(tree).some((node) => node.type === "details")).toBe(false);
+    expect(console.warn).toHaveBeenCalledWith(
+      "Plugin panel failed to open",
+      expect.objectContaining({
+        owner: "fixture",
+        id: input.id,
+        error: failure,
+      }),
+    );
+    const retry = nodes(alert).find((node) => node.type === Button);
+    expect(retry).toBeDefined();
+    retry!.props.onClick();
+    render(input);
+    await flush();
+    const recovered = render(input);
+    expect(hooks.open).toHaveBeenCalledTimes(2);
+    expect(hooks.open.mock.calls[1]![0].projectId).toBe("missing-project");
+    expect(nodes(recovered).some((node) => node.props.entry)).toBe(true);
+    expect(nodes(recovered).some((node) => node.props.role === "alert")).toBe(
+      false,
+    );
+  },
+);

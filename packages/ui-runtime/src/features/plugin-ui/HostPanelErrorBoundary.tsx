@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Button } from "@anypal/ui/primitives";
 
 /** A trusted plugin can fail without unmounting the conversation and app shell. */
 export class HostPanelErrorBoundary extends React.Component<
@@ -26,9 +27,14 @@ export class HostPanelErrorBoundary extends React.Component<
             ? "插件内容暂时不可用，其他功能仍可继续使用。"
             : "Plugin content is unavailable. You can continue using the app."}
         </span>{" "}
-        <button type="button" onClick={() => this.setState({ failed: false })}>
+        <Button
+          type="button"
+          variant="quiet"
+          size="small"
+          onClick={() => this.setState({ failed: false })}
+        >
           {zh ? "重试" : "Retry"}
-        </button>
+        </Button>
       </div>
     );
   }

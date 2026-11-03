@@ -16,6 +16,7 @@ import {
   publicDialogStyles,
 } from "@anypal/ui/public-dialog-styles";
 import { useTranslation } from "react-i18next";
+import { Button } from "@anypal/ui/primitives";
 import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
 import {
   contributionPlatform,
@@ -124,7 +125,7 @@ async function setPanelEntryActive(entry: Entry, active: boolean) {
 
 /** Shared host JavaScript realm; ShadowRoot scopes styles, it is not a security boundary. */
 export function HostPanelRenderer({
-  request,
+  request: localRequest,
   owner,
   active = true,
   workspace,
@@ -141,7 +142,8 @@ export function HostPanelRenderer({
   owner: string;
 }) {
   const platform = useApplicationPlatform();
-  const { codeRevisions, actions } = usePluginUi();
+  const { codeRevisions, actions, resolveProjectId } = usePluginUi();
+  const request = domainUiRequest(localRequest, resolveProjectId);
   const scopedPlugins = (projectId?: string, sessionId?: string) =>
     pluginsFor(projectId, sessionId, platform);
   const observePluginChanges = (
@@ -236,7 +238,7 @@ export function HostPanelRenderer({
         if (alive) setSelected(key);
         return;
       }
-      const opened = await platform.ui.hostPanelOpen(domainUiRequest(request));
+      const opened = await platform.ui.hostPanelOpen(request);
       lastProject.current = opened.projectId;
       try {
         const panelServices = createFrontendServiceTransport(
@@ -537,12 +539,19 @@ export function HostPanelRenderer({
         throw error;
       }
     })().catch((error) => {
-      if (alive) setError(String(error));
+      if (alive) {
+        console.warn("Plugin panel failed to open", {
+          owner,
+          id: request.id,
+          error,
+        });
+        setError(String(error));
+      }
     });
     return () => {
       alive = false;
     };
-  }, [requestKey, revision, reload]);
+  }, [requestKey, revision, reload, resolveProjectId]);
   React.useLayoutEffect(() => {
     for (const entry of records.current)
       void setPanelEntryActive(entry, active && entry.key === selected).catch(
@@ -553,18 +562,20 @@ export function HostPanelRenderer({
     <>
       {error && (
         <div role="alert">
-          <span>{errorFallback ?? "Plugin content is unavailable."}</span>{" "}
-          <button type="button" onClick={() => setReload((value) => value + 1)}>
+          <span>
+            {errorFallback ??
+              (request.locale.startsWith("zh")
+                ? "无法打开插件页面。请重试或重新打开相关页面。"
+                : "Could not open plugin content. Retry or reopen the page.")}
+          </span>{" "}
+          <Button
+            type="button"
+            variant="quiet"
+            size="small"
+            onClick={() => setReload((value) => value + 1)}
+          >
             {request.locale.startsWith("zh") ? "重试" : "Retry"}
-          </button>
-          <details>
-            <summary>
-              {request.locale.startsWith("zh") ? "错误详情" : "Error details"}
-            </summary>
-            <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              {error}
-            </pre>
-          </details>
+          </Button>
         </div>
       )}
       {!error && entries.length === 0 && loadingFallback}
