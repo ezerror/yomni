@@ -3,7 +3,9 @@
   "author": "PAL",
   "category": "development",
   "icon": "git-branch",
-  "workspaceTargets": ["local"],
+  "workspaceTargets": [
+    "local"
+  ],
   "locales": {
     "zh-CN": {
       "name": "项目操作",
@@ -18,7 +20,9 @@
     "pal.storage.write",
     "pal.agent-support.manage"
   ],
-  "extensions": ["pal.conversation.header"],
+  "extensions": [
+    "pal.conversation.header"
+  ],
   "tools": [],
   "hostRenderers": {
     "entry": {
@@ -36,7 +40,8 @@
     "pal.context.catalog": 1,
     "pal.context.lifetime": 2,
     "pal.context.withCallPolicy": 1,
-    "pal.services.callerAuthority": 1
+    "pal.services.callerAuthority": 1,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "declarations": {
     "provides": {
@@ -140,12 +145,17 @@
       ]
     }
   },
-  "contributions": ["services", "slots"],
+  "contributions": [
+    "services",
+    "slots"
+  ],
   "provides": {
     "pal.project-actions.agent-support.cleanups": {
       "contract": "pal.agent-support.cleanup-provider",
       "apiVersion": 1
     }
   },
-  "optionalPermissions": ["pal.agent-support.manage"]
+  "optionalPermissions": [
+    "pal.agent-support.manage"
+  ]
 }

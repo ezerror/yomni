@@ -31,7 +31,6 @@ for (const surface of ["plain", "settings", "shadow"])
         ".mu-input",
         ".mu-choice-trigger",
         ".mu-select-trigger",
-        ".mu-switch",
         ".mu-tabs-segment .mu-tabs-indicator",
         ".mu-card-interactive",
         ".mu-model-card-title",
@@ -96,9 +95,19 @@ for (const surface of ["plain", "settings", "shadow"])
         name: "Enabled",
         exact: true,
       });
+      await scope.evaluate((el) =>
+        (el as HTMLElement).style.setProperty("--mu-accent", "#02d6af"),
+      );
+      await expect(enabled).toHaveCSS("background-color", "rgb(2, 214, 175)");
       await enabled.focus();
       await page.keyboard.press("Space");
       await expect(enabled).not.toBeChecked();
+      await page.waitForTimeout(220);
+      const unchecked = await paint(enabled);
+      await scope.evaluate((el) =>
+        (el as HTMLElement).style.setProperty("--mu-accent", "#ef6624"),
+      );
+      await expect.poll(() => paint(enabled)).toEqual(unchecked);
       const tabs = page.getByRole("tablist", { name: "Sections" });
       await tabs.getByRole("tab", { name: "One", exact: true }).focus();
       await page.keyboard.press("ArrowRight");

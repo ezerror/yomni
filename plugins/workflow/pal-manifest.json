@@ -51,7 +51,7 @@
     "pal.plugin.declarations": 1,
     "pal.extension.conversation.before-composer": 1,
     "pal.extension.ui.panel": 1,
-    "pal.ui.workbench.hostRenderer": 1,
+    "pal.ui.workbench.hostRenderer": 2,
     "pal.ui.workbench.openConversation": 1,
     "pal.conversations.executors": 1,
     "pal.context.services": 1,
@@ -129,11 +129,18 @@
                         "maximum": 31622400000
                       }
                     },
-                    "required": ["source"]
+                    "required": [
+                      "source"
+                    ]
                   }
                 },
                 "kind": {
-                  "enum": ["trigger", "agent", "script", "condition"]
+                  "enum": [
+                    "trigger",
+                    "agent",
+                    "script",
+                    "condition"
+                  ]
                 },
                 "script": {
                   "type": "object",
@@ -161,17 +168,28 @@
                       "type": "boolean"
                     }
                   },
-                  "required": ["executable", "args"]
+                  "required": [
+                    "executable",
+                    "args"
+                  ]
                 },
                 "condition": {
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
                     "field": {
-                      "enum": ["output", "exitCode"]
+                      "enum": [
+                        "output",
+                        "exitCode"
+                      ]
                     },
                     "operator": {
-                      "enum": ["equals", "notEquals", "contains", "notContains"]
+                      "enum": [
+                        "equals",
+                        "notEquals",
+                        "contains",
+                        "notContains"
+                      ]
                     },
                     "value": {
                       "type": "string",
@@ -192,7 +210,10 @@
                             "maxLength": 32
                           },
                           "field": {
-                            "enum": ["output", "exitCode"]
+                            "enum": [
+                              "output",
+                              "exitCode"
+                            ]
                           },
                           "operator": {
                             "enum": [
@@ -208,16 +229,27 @@
                             "maxLength": 1000
                           }
                         },
-                        "required": ["id", "field", "operator", "value"]
+                        "required": [
+                          "id",
+                          "field",
+                          "operator",
+                          "value"
+                        ]
                       }
                     }
                   },
                   "anyOf": [
                     {
-                      "required": ["cases"]
+                      "required": [
+                        "cases"
+                      ]
                     },
                     {
-                      "required": ["field", "operator", "value"]
+                      "required": [
+                        "field",
+                        "operator",
+                        "value"
+                      ]
                     }
                   ]
                 },
@@ -250,7 +282,10 @@
                       "type": "number"
                     }
                   },
-                  "required": ["x", "y"]
+                  "required": [
+                    "x",
+                    "y"
+                  ]
                 },
                 "trigger": {
                   "type": "object",
@@ -260,7 +295,9 @@
                       "const": "manual"
                     }
                   },
-                  "required": ["type"]
+                  "required": [
+                    "type"
+                  ]
                 },
                 "executor": {
                   "type": "object",
@@ -277,7 +314,10 @@
                       "maxLength": 200
                     }
                   },
-                  "required": ["source", "id"]
+                  "required": [
+                    "source",
+                    "id"
+                  ]
                 },
                 "cliReasoning": {
                   "type": "string",
@@ -285,7 +325,10 @@
                   "description": "Native CLI reasoning option ID. Empty string explicitly follows the CLI default; omit to inherit the workflow selection. Native IDs such as default and max are explicit values."
                 }
               },
-              "required": ["id", "label"]
+              "required": [
+                "id",
+                "label"
+              ]
             }
           },
           "edges": {
@@ -311,18 +354,26 @@
                   "maximum": 31622400000
                 }
               },
-              "required": ["source", "target"]
+              "required": [
+                "source",
+                "target"
+              ]
             }
           }
         },
-        "required": ["nodes"]
+        "required": [
+          "nodes"
+        ]
       }
     },
     {
       "id": "workflow_resume",
       "title": "Resume workflow",
       "description": "Continue a failed workflow node in its original conversation, then run remaining dependencies. Ask the user before calling. Use flowId from the failed workflow result. An optional continuePrompt conveys the user's repair guidance.",
-      "requiredPermissions": ["pal.runs.schedule", "pal.runs.delegate"],
+      "requiredPermissions": [
+        "pal.runs.schedule",
+        "pal.runs.delegate"
+      ],
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -335,7 +386,9 @@
             "maxLength": 32000
           }
         },
-        "required": ["flowId"]
+        "required": [
+          "flowId"
+        ]
       }
     }
   ],
@@ -389,7 +442,10 @@
               }
             }
           },
-          "effects": ["execute", "write"],
+          "effects": [
+            "execute",
+            "write"
+          ],
           "target": {
             "kind": "command",
             "id": "pal.workflow.presentation.act"
@@ -645,7 +701,9 @@
           "title": "Read workflow",
           "visibility": "private",
           "readOnly": true,
-          "requiredPermissions": ["pal.storage.read"],
+          "requiredPermissions": [
+            "pal.storage.read"
+          ],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false
@@ -656,7 +714,10 @@
           "title": "Update workflow",
           "visibility": "private",
           "readOnly": false,
-          "requiredPermissions": ["pal.storage.read", "pal.storage.write"],
+          "requiredPermissions": [
+            "pal.storage.read",
+            "pal.storage.write"
+          ],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -669,7 +730,9 @@
                 "maxLength": 150000
               }
             },
-            "required": ["action"]
+            "required": [
+              "action"
+            ]
           }
         }
       ],
@@ -700,7 +763,10 @@
             "version": 1
           },
           "content": {
-            "toolNames": ["workflow_generate", "workflow_resume"],
+            "toolNames": [
+              "workflow_generate",
+              "workflow_resume"
+            ],
             "component": {
               "module": "workflow-presentation",
               "export": "default"
@@ -744,7 +810,9 @@
       "mode": "dynamic",
       "purpose": "mode",
       "when": {
-        "anyToolAvailable": ["workflow_generate"]
+        "anyToolAvailable": [
+          "workflow_generate"
+        ]
       }
     }
   ],
@@ -786,6 +854,11 @@
       "apiVersion": 1
     }
   },
-  "optionalPermissions": ["pal.agent-support.read", "pal.executors.read"],
-  "contributions": ["services"]
+  "optionalPermissions": [
+    "pal.agent-support.read",
+    "pal.executors.read"
+  ],
+  "contributions": [
+    "services"
+  ]
 }

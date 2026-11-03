@@ -9,6 +9,7 @@ import { ExtensionIcon } from "./ExtensionVisuals";
 interface Props {
   plugins: readonly PluginStatus[];
   busy: boolean;
+  pendingPluginIds?: ReadonlySet<string>;
   enabled(item: PluginStatus): boolean;
   onSelect(item: { kind: "plugin"; id: string }): void;
   onTogglePlugin(item: PluginStatus): void;
@@ -17,6 +18,7 @@ interface Props {
 export function ExtensionList({
   plugins,
   busy,
+  pendingPluginIds,
   enabled,
   onSelect,
   onTogglePlugin,
@@ -77,7 +79,7 @@ export function ExtensionList({
           enabled={enabled(item)}
           onEnabledChange={() => onTogglePlugin(item)}
           onOpen={() => onSelect({ kind: "plugin", id: item.manifest.id })}
-          disabled={busy}
+          disabled={busy || pendingPluginIds?.has(item.manifest.id) === true}
         />
       ))}
     </ExtensionCatalogList>

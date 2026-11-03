@@ -12,7 +12,11 @@ export function usePluginSettings(projectId: string, sessionId?: string) {
   const [snapshot, setSnapshot] = useState<
     import("@anypal/contracts/plugin-catalog").PluginCatalogSnapshot
   >({ plugins: [], errors: [] });
-  const [busy, setBusy] = useState(false);
+  const [globalOperations, setGlobalOperations] = useState(0);
+  const pendingPlugins = useRef(new Set<string>());
+  const [pendingPluginIds, setPendingPluginIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const [errorCause, setErrorCause] = useState<unknown>(null);
   const clearError = () => setErrorCause(null);
   const revision = useRef(0);
@@ -46,8 +50,15 @@ export function usePluginSettings(projectId: string, sessionId?: string) {
   async function perform(
     action: () => Promise<void>,
     onError?: (cause: unknown) => void,
+    pluginId?: string,
   ): Promise<void> {
-    setBusy(true);
+    if (pluginId) {
+      if (pendingPlugins.current.has(pluginId)) return;
+      pendingPlugins.current.add(pluginId);
+      setPendingPluginIds(new Set(pendingPlugins.current));
+    } else {
+      setGlobalOperations((count) => count + 1);
+    }
     clearError();
     try {
       await action();
@@ -56,7 +67,12 @@ export function usePluginSettings(projectId: string, sessionId?: string) {
       if (onError) onError(cause);
       else setErrorCause(cause);
     } finally {
-      setBusy(false);
+      if (pluginId) {
+        pendingPlugins.current.delete(pluginId);
+        setPendingPluginIds(new Set(pendingPlugins.current));
+      } else {
+        setGlobalOperations((count) => count - 1);
+      }
     }
   }
   const localized = useMemo(
@@ -77,7 +93,8 @@ export function usePluginSettings(projectId: string, sessionId?: string) {
   );
   return {
     snapshot: localized,
-    busy,
+    busy: globalOperations > 0,
+    pendingPluginIds,
     errorCause,
     clearError,
     perform,

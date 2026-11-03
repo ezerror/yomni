@@ -1,5 +1,7 @@
 {
-  "extensions": ["pal.ui.workbench"],
+  "extensions": [
+    "pal.ui.workbench"
+  ],
   "author": "PAL",
   "category": "productivity",
   "icon": "clock",
@@ -21,7 +23,14 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "enum": ["create", "list", "pause", "resume", "remove", "recover"]
+            "enum": [
+              "create",
+              "list",
+              "pause",
+              "resume",
+              "remove",
+              "recover"
+            ]
           },
           "id": {
             "type": "string",
@@ -51,7 +60,12 @@
             "additionalProperties": false,
             "properties": {
               "kind": {
-                "enum": ["daily", "weekdays", "weekly", "custom"]
+                "enum": [
+                  "daily",
+                  "weekdays",
+                  "weekly",
+                  "custom"
+                ]
               },
               "time": {
                 "type": "string",
@@ -80,17 +94,28 @@
                 "maximum": 365
               },
               "unit": {
-                "enum": ["day", "week", "month"]
+                "enum": [
+                  "day",
+                  "week",
+                  "month"
+                ]
               },
               "rrule": {
                 "type": "string",
                 "maxLength": 500
               }
             },
-            "required": ["kind", "time", "timezone", "anchor"]
+            "required": [
+              "kind",
+              "time",
+              "timezone",
+              "anchor"
+            ]
           }
         },
-        "required": ["action"]
+        "required": [
+          "action"
+        ]
       },
       "requiredPermissions": [
         "pal.runs.schedule",
@@ -105,7 +130,9 @@
       "description": "管理单次和周期日程，在任务专属对话中执行并记录结果。"
     }
   },
-  "contributions": ["services"],
+  "contributions": [
+    "services"
+  ],
   "title": "Scheduled tasks",
   "hostRenderers": {
     "scheduler": {
@@ -115,7 +142,7 @@
   },
   "requiresHost": {
     "pal.ui.workbench.openConversation": 1,
-    "pal.ui.workbench.hostRenderer": 1,
+    "pal.ui.workbench.hostRenderer": 2,
     "pal.services.callerAuthority": 1,
     "pal.context.withCallPolicy": 1,
     "pal.context.lifetime": 2,

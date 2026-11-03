@@ -122,10 +122,8 @@ function InstalledPluginsPage({
   const platform = useApplicationPlatform();
   const { pluginApi, pluginMarketApi, pluginRevisionApi } = usePluginActions();
   const { t, i18n } = useTranslation("core");
-  const { snapshot, busy, errorCause, clearError, perform } = usePluginSettings(
-    projectId,
-    sessionId,
-  );
+  const { snapshot, busy, pendingPluginIds, errorCause, clearError, perform } =
+    usePluginSettings(projectId, sessionId);
   const configurationScope = { projectId: null };
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
@@ -142,15 +140,19 @@ function InstalledPluginsPage({
     enabled: boolean;
   } | null>(null);
   const change = (item: (typeof snapshot.plugins)[number], next: boolean) =>
-    void perform(async () => {
-      if (next && item.manifest.kind !== "skill" && !item.granted) {
-        const confirmation = await pluginApi.prepareEnable(
-          item.manifest.id,
-          next,
-        );
-        setTrust({ ...confirmation, enabled: next });
-      } else await pluginApi.setEnabled(item.manifest.id, next, undefined);
-    });
+    void perform(
+      async () => {
+        if (next && item.manifest.kind !== "skill" && !item.granted) {
+          const confirmation = await pluginApi.prepareEnable(
+            item.manifest.id,
+            next,
+          );
+          setTrust({ ...confirmation, enabled: next });
+        } else await pluginApi.setEnabled(item.manifest.id, next, undefined);
+      },
+      undefined,
+      item.manifest.id,
+    );
   const [selected, setSelected] = useState<{
     kind: "plugin";
     id: string;
@@ -494,18 +496,22 @@ function InstalledPluginsPage({
       {trust && (
         <PluginTrustDialog
           manifest={trust.manifest}
-          busy={busy}
+          busy={busy || pendingPluginIds.has(trust.manifest.id)}
           onCancel={() => setTrust(null)}
           onConfirm={() =>
-            void perform(async () => {
-              const pending = trust;
-              setTrust(null);
-              await pluginApi.setEnabled(
-                pending.manifest.id,
-                pending.enabled,
-                pending.token,
-              );
-            })
+            void perform(
+              async () => {
+                const pending = trust;
+                setTrust(null);
+                await pluginApi.setEnabled(
+                  pending.manifest.id,
+                  pending.enabled,
+                  pending.token,
+                );
+              },
+              undefined,
+              trust.manifest.id,
+            )
           }
         />
       )}
@@ -516,7 +522,7 @@ function InstalledPluginsPage({
           sessionId={sessionId}
           item={detail}
           enabled={enabled(detail)}
-          busy={busy}
+          busy={busy || pendingPluginIds.has(detail.manifest.id)}
           onBack={() => setSelected(null)}
           onToggle={() => toggle(detail)}
           onRemove={() => remove(detail.manifest.id)}
@@ -640,6 +646,7 @@ function InstalledPluginsPage({
           <ExtensionList
             plugins={plugins}
             busy={busy}
+            pendingPluginIds={pendingPluginIds}
             enabled={enabled}
             onSelect={setSelected}
             onTogglePlugin={toggle}

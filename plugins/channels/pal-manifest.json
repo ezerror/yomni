@@ -3,9 +3,12 @@
   "author": "PAL",
   "category": "communication",
   "icon": "messages-square",
-
-  "workspaceTargets": ["local"],
-  "extensions": ["pal.ui.workbench"],
+  "workspaceTargets": [
+    "local"
+  ],
+  "extensions": [
+    "pal.ui.workbench"
+  ],
   "permissions": [
     "pal.storage.read",
     "pal.storage.write",
@@ -24,9 +27,14 @@
       "description": "将微信、QQ、飞书等消息通道连接到 PAL 对话。"
     }
   },
-  "hostRenderers": { "channels": { "entry": "main.js", "root": "dist/ui" } },
+  "hostRenderers": {
+    "channels": {
+      "entry": "main.js",
+      "root": "dist/ui"
+    }
+  },
   "requiresHost": {
-    "pal.ui.workbench.hostRenderer": 1,
+    "pal.ui.workbench.hostRenderer": 2,
     "pal.ui.workbench.openConversation": 1
   },
   "consumes": {
