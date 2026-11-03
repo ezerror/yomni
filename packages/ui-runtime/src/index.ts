@@ -53,6 +53,7 @@ export * from "./features/panels/use-workspace-panels";
 export * from "./features/panels/useResponsivePanelVisibility";
 export * from "./features/panels/workspace-storage";
 export * from "./ApplicationContribution";
+export * from "./page-transition";
 
 export * from "./application/ActivityBar";
 export * from "./application/WorkbenchNavigation";

@@ -1,4 +1,5 @@
 import { domainUiRequest } from "../../scope";
+import { usePagePreparation, usePageVisibility } from "../../page-transition";
 import {
   observePublicInteractions as observeInteractions,
   observePluginChanges as observeChanges,
@@ -157,12 +158,15 @@ export function HostPanelRenderer({
   const [entries, setEntries] = React.useState<Entry[]>([]);
   const records = React.useRef<Entry[]>([]);
   const [selected, setSelected] = React.useState("");
+  const [committed, setCommitted] = React.useState("");
   const [reload, setReload] = React.useState(0);
   const lastProject = React.useRef<string | undefined>(undefined);
   const [error, setError] = React.useState("");
   const [theme, setTheme] = React.useState(pluginThemeSnapshot);
   const requestKey = JSON.stringify(request);
   const revision = codeRevisions[owner] ?? 0;
+  const targetKey = `${revision}:${requestKey}`;
+  usePagePreparation(active && committed !== targetKey, error || undefined);
   React.useEffect(() => {
     const update = () => setTheme(pluginThemeSnapshot());
     window.addEventListener(THEME_CHANGE_EVENT, update);
@@ -583,6 +587,8 @@ export function HostPanelRenderer({
         <HostPanelInstance
           key={entry.key}
           entry={entry}
+          onCommit={setCommitted}
+          onError={(cause) => setError(String(cause))}
           active={active && entry.key === selected}
           visible={
             entry.key === selected || (!selected && entry === entries.at(-1))
@@ -605,12 +611,17 @@ function HostPanelInstance({
   active,
   visible,
   snapshot,
+  onCommit,
+  onError,
 }: {
   entry: Entry;
   active: boolean;
   visible: boolean;
   snapshot: PluginSurfaceSnapshot;
+  onCommit: (key: string) => void;
+  onError: (error: unknown) => void;
 }) {
+  const presented = usePageVisibility();
   const platform = entry.platform;
   const { i18n } = useTranslation();
   const observePublicInteractions = (listener: () => void) =>
@@ -626,9 +637,9 @@ function HostPanelInstance({
   }, [root]);
   React.useLayoutEffect(() => {
     if (!overlay) return;
-    overlay.host.style.visibility = active ? "visible" : "hidden";
-    if (!active) overlay.menu.dismiss();
-  }, [overlay, active]);
+    overlay.host.style.visibility = active && presented ? "visible" : "hidden";
+    if (!active || !presented) overlay.menu.dismiss();
+  }, [overlay, active, presented]);
   const lastWebBounds = React.useRef<
     Parameters<PluginFrontendApi["webPreview"]["layout"]>[0] | undefined
   >(undefined);
@@ -643,7 +654,7 @@ function HostPanelInstance({
           bounds: Parameters<PluginFrontendApi["webPreview"]["layout"]>[0],
         ) => {
           lastWebBounds.current = bounds;
-          if (!root) return;
+          if (!root || !presented) return;
           const frame = root.host.getBoundingClientRect();
           await platform.ui.hostPanelCall(
             entry.token,
@@ -653,7 +664,7 @@ function HostPanelInstance({
         },
       },
     }),
-    [entry, root, overlay],
+    [entry, root, overlay, presented],
   );
   React.useLayoutEffect(() => {
     if (lastWebBounds.current)
@@ -711,6 +722,7 @@ function HostPanelInstance({
             <HostPanelErrorBoundary
               owner={entry.projectId + ":" + entry.key}
               locale={snapshot.locale}
+              onError={onError}
             >
               <ApplicationPlatformProvider platform={entry.rendererPlatform}>
                 {React.createElement(entry.renderer, {
@@ -719,6 +731,7 @@ function HostPanelInstance({
                   snapshot,
                   active,
                 })}
+                <PanelCommit entryKey={entry.key} onCommit={onCommit} />
               </ApplicationPlatformProvider>
             </HostPanelErrorBoundary>
           </>,
@@ -726,4 +739,15 @@ function HostPanelInstance({
         )}
     </div>
   );
+}
+
+function PanelCommit({
+  entryKey,
+  onCommit,
+}: {
+  entryKey: string;
+  onCommit: (key: string) => void;
+}) {
+  React.useLayoutEffect(() => onCommit(entryKey), [entryKey, onCommit]);
+  return null;
 }

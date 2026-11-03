@@ -89,6 +89,8 @@ import { HostInjections } from "./HostInjections";
 import { useConversations } from "../features/chat/useConversations";
 import { conversationApi } from "./conversation-api";
 import { useModelProfiles } from "./useModelProfiles";
+import { readSettingsPresentation } from "./settings-presentation";
+import { WorkbenchPages, workbenchPageTarget } from "./workbench-pages";
 
 type SettingsSection = string;
 const region = (name: string) => (props: Record<string, any>) => (
@@ -802,7 +804,7 @@ function ProjectApp({
   const [settings, setSettings] = useState<SettingsSection | null>(null);
   const [settingsPresentation, setSettingsPresentation] = useState<
     "page" | "modal"
-  >("page");
+  >(readSettingsPresentation);
   const pageSettings = settings !== null && settingsPresentation === "page";
   const [workbench, setWorkbench] = useState("home");
   useEffect(() => {
@@ -877,6 +879,20 @@ function ProjectApp({
   const pluginsPage = workbench === "plugins" && !pageSettings;
   const connectorsPage = workbench === "connectors" && !pageSettings;
   const builtinWorkbenchPage = pluginsPage || connectorsPage;
+  const pageTarget = workbenchPageTarget({
+    workbench,
+    resource: workbenchResource,
+    descriptor: activeWorkbench,
+    sessionId: uiSessionId,
+    settings,
+    settingsPage,
+    settingsPresentation,
+  });
+  const pageScopeKey = JSON.stringify([
+    accountKey,
+    domainProjectId(projectId) ?? null,
+    modeId,
+  ]);
   type Route = {
     projectId: string;
     workbench: string;
@@ -1460,6 +1476,23 @@ function ProjectApp({
     ),
     renderNativeConversation,
   });
+  const renderSettings = () => (
+    <SettingsPage
+      onPresentationChange={setSettingsPresentation}
+      onClose={() => setSettings(null)}
+      initialPage={settingsPage}
+      projectId={projectId}
+      section={settings}
+      sessionId={conversations.active?.id}
+      onSectionChange={(section: string) => {
+        setSettingsPage("");
+        setSettings(section);
+      }}
+      onBack={() => setSettings(null)}
+      profiles={api.profiles}
+      onProfilesChanged={api.refresh}
+    />
+  );
   const renderNativeConversation = (
     presentation: NativeConversationPresentation<React.ReactNode> = {},
   ) => (
@@ -1559,14 +1592,43 @@ function ProjectApp({
             })),
           ]}
         />
-        <div
-          className="workbench-home"
-          hidden={
-            (!!activeWorkbench &&
-              activeWorkbench.conversationView?.placement !== "workbench") ||
-            builtinWorkbenchPage ||
-            pageSettings ||
-            presentation.hidden
+        <WorkbenchPages
+          scopeKey={pageScopeKey}
+          pageKey={pageTarget.key}
+          hidden={presentation.hidden}
+          page={
+            pageTarget.kind === "plugins" ? (
+              <main
+                className="plugins-workbench"
+                aria-label={t("plugins.title")}
+              >
+                <PluginSettingsPage
+                  key={`${projectId}:${conversations.active?.id ?? ""}:${workbenchResource ?? ""}`}
+                  initialPluginId={workbenchResource}
+                  projectId={projectId}
+                  sessionId={conversations.active?.id}
+                />
+              </main>
+            ) : pageTarget.kind === "connectors" ? (
+              <ConnectorWorkbench
+                projectId={projectId}
+                sessionId={uiSessionId}
+              />
+            ) : pageTarget.kind === "settings" ? (
+              renderSettings()
+            ) : pageTarget.kind === "workbench" && activeWorkbench ? (
+              <PluginWorkbench
+                key={`${projectId}:${activeWorkbench.id}`}
+                descriptor={activeWorkbench}
+                projectId={projectId}
+                resource={workbenchResource}
+              />
+            ) : null
+          }
+          modal={
+            settings !== null && settingsPresentation === "modal" ? (
+              <Suspense fallback={null}>{renderSettings()}</Suspense>
+            ) : null
           }
         >
           <PanelDock>
@@ -1705,55 +1767,8 @@ function ProjectApp({
               />
             </div>
           </PanelDock>
-        </div>
-        {pluginsPage && (
-          <main className="plugins-workbench" aria-label={t("plugins.title")}>
-            <Suspense fallback={null}>
-              <PluginSettingsPage
-                key={`${projectId}:${conversations.active?.id ?? ""}:${workbenchResource ?? ""}`}
-                initialPluginId={workbenchResource}
-                projectId={projectId}
-                sessionId={conversations.active?.id}
-              />
-            </Suspense>
-          </main>
-        )}
-        {connectorsPage && (
-          <Suspense fallback={null}>
-            <ConnectorWorkbench projectId={projectId} sessionId={uiSessionId} />
-          </Suspense>
-        )}
-        {settings !== null && (
-          <Suspense fallback={null}>
-            <SettingsPage
-              onPresentationChange={setSettingsPresentation}
-              onClose={() => setSettings(null)}
-              initialPage={settingsPage}
-              projectId={projectId}
-              section={settings}
-              sessionId={conversations.active?.id}
-              onSectionChange={(section: string) => {
-                setSettingsPage("");
-                setSettings(section);
-              }}
-              onBack={() => setSettings(null)}
-              profiles={api.profiles}
-              onProfilesChanged={api.refresh}
-            />
-          </Suspense>
-        )}
-        {activeWorkbench &&
-          activeWorkbench.conversationView?.placement !== "workbench" &&
-          !pageSettings && (
-            <Suspense fallback={null}>
-              <PluginWorkbench
-                key={`${projectId}:${activeWorkbench.id}`}
-                descriptor={activeWorkbench}
-                projectId={projectId}
-                resource={workbenchResource}
-              />
-            </Suspense>
-          )}
+        </WorkbenchPages>
+
         {workbenchError && (
           <p className="run-error" role="alert">
             {workbenchError}

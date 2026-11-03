@@ -6,6 +6,44 @@ import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
 import type { PluginSlotItem } from "@anypal/contracts";
 import { loadContributionComponent } from "./contribution-platform";
+import { usePagePreparation } from "./page-transition";
+
+function PreparedContribution({
+  render,
+  items,
+  ownerProps,
+  scope,
+}: {
+  render: ReturnType<typeof useSlots>["render"];
+  items: readonly PluginSlotItem[];
+  ownerProps?: Readonly<Record<string, unknown>> | undefined;
+  scope: string;
+}) {
+  const identity = JSON.stringify([scope, items.map((item) => item.handle)]);
+  const [preparation, setPreparation] = React.useState<{
+    identity: string;
+    pending: boolean;
+    error?: unknown;
+  }>();
+  const current = preparation?.identity === identity ? preparation : undefined;
+  usePagePreparation(
+    items.length > 0 && (current?.pending ?? true),
+    current?.error,
+  );
+  const onPreparation = React.useCallback(
+    (pending: boolean, error?: unknown) => {
+      setPreparation((previous) =>
+        previous?.identity === identity &&
+        previous.pending === pending &&
+        previous.error === error
+          ? previous
+          : { identity, pending, error },
+      );
+    },
+    [identity],
+  );
+  return <>{render(items, ownerProps, { onPreparation })}</>;
+}
 
 export interface ApplicationContributionProps {
   slot: string;
@@ -48,6 +86,7 @@ export function useApplicationContributions({
     [platform, slot, projectId, sessionId, i18n.language],
   );
   const state = useSlots({ api, slot, context, active });
+  usePagePreparation(active && !state.ready, state.error || undefined);
   const items = state.contributions.filter(
     (item) =>
       (!contributionId || item.id === contributionId) &&
@@ -59,7 +98,14 @@ export function useApplicationContributions({
     render: (
       selected: readonly PluginSlotItem[] = items,
       ownerProps?: Readonly<Record<string, unknown>>,
-    ) => state.render(selected, ownerProps),
+    ) => (
+      <PreparedContribution
+        render={state.render}
+        items={selected}
+        ownerProps={ownerProps}
+        scope={JSON.stringify([slot, context])}
+      />
+    ),
   };
 }
 export function ApplicationContribution(props: ApplicationContributionProps) {

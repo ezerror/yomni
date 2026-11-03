@@ -15,6 +15,7 @@ const hooks = vi.hoisted(() => ({
   load: vi.fn(),
   theme: { mode: "light", colors: {} },
   platform: {} as Record<string, unknown>,
+  preparation: [] as { pending: boolean; error?: unknown }[],
 }));
 function unused() {}
 vi.mock("react", async (original) => {
@@ -59,6 +60,11 @@ vi.mock("react", async (original) => {
 });
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
+}));
+vi.mock("../src/page-transition", () => ({
+  usePagePreparation: (pending: boolean, error?: unknown) =>
+    hooks.preparation.push({ pending, error }),
+  usePageVisibility: () => true,
 }));
 vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
@@ -142,6 +148,7 @@ const flush = async () => {
 beforeEach(() => {
   hooks.values = [];
   hooks.effects.clear();
+  hooks.preparation = [];
   hooks.resolver
     .mockReset()
     .mockImplementation((scope) =>
@@ -236,6 +243,54 @@ it("opens a new lease when the owner remaps the same local scope to another proj
   render(input);
   await flush();
   expect(hooks.open).toHaveBeenCalledTimes(2);
+});
+
+it("waits for the current panel's portal commit after the Native lease and component have loaded", async () => {
+  const input = request("project-a");
+  render(input);
+  expect(hooks.preparation.at(-1)).toEqual({ pending: true, error: undefined });
+  await flush();
+  const tree = render(input);
+  const panel = nodes(tree).find((node) => node.props.entry)!;
+  expect(panel.props.entry.renderer).toBe(ReadyPanel);
+  expect(hooks.preparation.at(-1)).toEqual({ pending: true, error: undefined });
+  panel.props.onCommit(panel.props.entry.key);
+  render(input);
+  expect(hooks.preparation.at(-1)).toEqual({
+    pending: false,
+    error: undefined,
+  });
+});
+
+it("uses normalized scope for preparation identity and never accepts an old scope's commit", async () => {
+  let input = request("independent");
+  render(input);
+  await flush();
+  let tree = render(input);
+  const previous = nodes(tree).find((node) => node.props.entry)!;
+  previous.props.onCommit(previous.props.entry.key);
+  render(input);
+  expect(hooks.preparation.at(-1)!.pending).toBe(false);
+  input = request("recent");
+  render(input);
+  await flush();
+  expect(hooks.open).toHaveBeenCalledTimes(1);
+  expect(hooks.preparation.at(-1)!.pending).toBe(false);
+
+  input = request("project-b");
+  render(input);
+  await flush();
+  tree = render(input);
+  const current = nodes(tree).find(
+    (node) => node.props.entry?.projectId === "project-b",
+  )!;
+  expect(hooks.preparation.at(-1)!.pending).toBe(true);
+  previous.props.onCommit(previous.props.entry.key);
+  render(input);
+  expect(hooks.preparation.at(-1)!.pending).toBe(true);
+  current.props.onCommit(current.props.entry.key);
+  render(input);
+  expect(hooks.preparation.at(-1)!.pending).toBe(false);
 });
 
 it.each(["en", "zh-CN"])(

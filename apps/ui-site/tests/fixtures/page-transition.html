@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Page transition fixture</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+      }
+      .fixture {
+        min-height: 100vh;
+        padding: 20px;
+        box-sizing: border-box;
+        background: var(--mu-page);
+        color: var(--mu-text);
+      }
+      .fixture nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .fixture button,
+      .fixture input {
+        font: inherit;
+      }
+      .fixture button {
+        padding: 4px 8px;
+      }
+      .fixture-stage {
+        height: 340px;
+        position: relative;
+        border: 1px solid var(--mu-border);
+      }
+      .fixture-panel {
+        height: 100%;
+        padding: 24px;
+        box-sizing: border-box;
+        background: var(--mu-surface);
+      }
+      .fixture-panel h1 {
+        margin: 0 0 16px;
+        font-size: 22px;
+      }
+      .fixture-panel input {
+        display: block;
+        width: 240px;
+        max-width: 100%;
+        margin: 12px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./page-transition.tsx"></script>
+  </body>
+</html>

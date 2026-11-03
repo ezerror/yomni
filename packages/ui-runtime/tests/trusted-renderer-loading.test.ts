@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Button, Select } from "@anypal/ui/primitives";
 import * as uiLoaders from "@anypal/ui/component-loaders";
 import { UiProvider } from "@anypal/ui/provider";
+import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
 import { loadPluginComponent as loadTrustedComponent } from "@anypal/ui/plugin-module";
 
 const bridge = globalThis as typeof globalThis & {
@@ -10,15 +11,129 @@ const bridge = globalThis as typeof globalThis & {
 afterEach(() => {
   delete bridge.__palTrustedRenderer;
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 function blobTransport(...sources: string[]) {
-  // Node's module loader uses data URLs; production still uses a fresh Blob URL.
+  // Node's module loader uses data URLs in place of browser Blob URLs.
   const transport = vi.spyOn(URL, "createObjectURL");
   for (const source of sources)
     transport.mockReturnValueOnce(
       `data:text/javascript;base64,${Buffer.from(source).toString("base64")}#${crypto.randomUUID()}`,
     );
+  return transport;
 }
+
+it("imports one namespace for concurrent callers while binding each platform separately", async () => {
+  const source = `
+    const namespace = {};
+    export function createPalFrontendModule(platform) {
+      const binding = {};
+      return { default: () => ({ platform, namespace, binding }) };
+    }
+  `;
+  const transport = blobTransport(source);
+  const release = vi.spyOn(URL, "revokeObjectURL");
+  const first = { services: {} } as ApplicationPlatform;
+  const second = { services: {} } as ApplicationPlatform;
+  const [a, b] = (await Promise.all([
+    loadTrustedComponent(source, "default", first),
+    loadTrustedComponent(source, "default", second),
+  ])) as (() => {
+    platform: ApplicationPlatform;
+    namespace: object;
+    binding: object;
+  })[];
+  expect(transport).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledOnce();
+  expect(a!().platform).toBe(first);
+  expect(b!().platform).toBe(second);
+  expect(a!().namespace).toBe(b!().namespace);
+  expect(a!().binding).not.toBe(b!().binding);
+  expect(a).not.toBe(b);
+});
+
+it("loads changed source as a new namespace without rebinding an older platform", async () => {
+  const version = (number: number) =>
+    `export function createPalFrontendModule(platform) { return { default: () => ({ version: ${number}, platform }) }; }`;
+  const firstSource = version(1),
+    secondSource = version(2);
+  const transport = blobTransport(firstSource, secondSource);
+  const first = { services: {} } as ApplicationPlatform;
+  const second = { services: {} } as ApplicationPlatform;
+  const a = (await loadTrustedComponent(
+    firstSource,
+    "default",
+    first,
+  )) as () => unknown;
+  const b = (await loadTrustedComponent(
+    secondSource,
+    "default",
+    second,
+  )) as () => unknown;
+  const again = (await loadTrustedComponent(
+    firstSource,
+    "default",
+    second,
+  )) as () => unknown;
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(a()).toEqual({ version: 1, platform: first });
+  expect(b()).toEqual({ version: 2, platform: second });
+  expect(again()).toEqual({ version: 1, platform: second });
+});
+
+it("retries a failed import and releases both temporary module URLs", async () => {
+  const source = `
+    if (!globalThis.__palTestModuleReady) throw new Error("Module temporarily unavailable");
+    export default () => "ready";
+  `;
+  vi.stubGlobal("__palTestModuleReady", false);
+  const transport = blobTransport(source, source);
+  const release = vi.spyOn(URL, "revokeObjectURL");
+  await expect(loadTrustedComponent(source)).rejects.toThrow(
+    "Module temporarily unavailable",
+  );
+  vi.stubGlobal("__palTestModuleReady", true);
+  const ready = (await loadTrustedComponent(source)) as () => string;
+  expect(ready()).toBe("ready");
+  expect(transport).toHaveBeenCalledTimes(2);
+  expect(release).toHaveBeenCalledTimes(2);
+});
+
+it("retries factory binding independently and retains each platform's module styles", async () => {
+  const source = `
+    export function createPalFrontendModule(platform) {
+      if (platform.fail) throw new Error("Platform not ready");
+      return {
+        default: () => platform,
+        __palModuleStyles: [".page { color: inherit; }", ".page { color: inherit; }"]
+      };
+    }
+  `;
+  const transport = blobTransport(source);
+  await expect(
+    loadTrustedComponent(source, "default", {
+      fail: true,
+    } as unknown as ApplicationPlatform),
+  ).rejects.toThrow("Platform not ready");
+  const first = { services: {} } as ApplicationPlatform;
+  const second = { services: {} } as ApplicationPlatform;
+  type Styled = () => {
+    props: {
+      children: [
+        { props: { children: string } },
+        { type: () => ApplicationPlatform },
+      ];
+    };
+  };
+  const a = (await loadTrustedComponent(source, "default", first)) as Styled;
+  const b = (await loadTrustedComponent(source, "default", second)) as Styled;
+  expect(transport).toHaveBeenCalledOnce();
+  expect(a().props.children[0].props.children).toBe(
+    ".page { color: inherit; }",
+  );
+  expect(a().props.children[1].type()).toBe(first);
+  expect(b().props.children[1].type()).toBe(second);
+});
 
 it("loads a new renderer's named components without filling the entire UI namespace", async () => {
   const source =

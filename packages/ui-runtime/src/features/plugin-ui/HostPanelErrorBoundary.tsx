@@ -7,6 +7,7 @@ export class HostPanelErrorBoundary extends React.Component<
     owner: string;
     locale: string;
     children: React.ReactNode;
+    onError?: (error: unknown) => void;
   },
   { failed: boolean }
 > {
@@ -16,6 +17,7 @@ export class HostPanelErrorBoundary extends React.Component<
   }
   componentDidCatch(error: unknown) {
     console.error(`Plugin renderer failed (${this.props.owner})`, error);
+    this.props.onError?.(error);
   }
   render() {
     if (!this.state.failed) return this.props.children;
