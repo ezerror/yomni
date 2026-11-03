@@ -1,4 +1,5 @@
 import { toolBatches, completionOrder } from "./tool-scheduler";
+import { toolInputBatches } from "./tool-input-batches";
 import { estimateContextBreakdown } from "./context-breakdown";
 import { reportDiagnostic, type DiagnosticSink } from "./run-diagnostics";
 import {
@@ -250,12 +251,15 @@ export class AgentLoop implements AgentRuntime {
         inputBudget: context.inputBudget,
       };
       try {
-        for await (const event of this.#model.stream({
-          ...request,
-          recovery,
-          messages: prepared.messages,
-          tools,
-        })) {
+        for await (const event of toolInputBatches(
+          this.#model.stream({
+            ...request,
+            recovery,
+            messages: prepared.messages,
+            tools,
+          }),
+          request.signal,
+        )) {
           request.signal.throwIfAborted();
           firstEventMs ??= performance.now() - modelStarted;
           if (event.type === "tool-call") {

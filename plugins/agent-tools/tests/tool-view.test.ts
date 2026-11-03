@@ -60,7 +60,10 @@ it("composes real approvals, previews, live execution and persisted results with
           "example.render.tools": createToolProvider(host, [
             {
               definition,
-              observeInputDelta: () => ({ data: { node: "a" } }),
+              observeInputDelta: (delta) =>
+                delta === "file"
+                  ? { path: "input", text: "partial", added: 1, removed: 0 }
+                  : { data: { node: "a" } },
               execute: async () => {
                 entered();
                 await gate;
@@ -184,11 +187,56 @@ it("composes real approvals, previews, live execution and persisted results with
           tool: { input: { __streamingPreview: { data: { node: "a" } } } },
         },
       });
+      await executor.observeToolInput(
+        { id: "file-preview", name: "render", delta: "file" },
+        context,
+      );
+      expect(await view("file-preview")).toMatchObject({
+        readOnly: true,
+        invokeError: "Tool preview is read only",
+        request: {
+          tool: {
+            input: {
+              __streamingPreview: { path: "input", text: "partial", added: 1 },
+            },
+          },
+        },
+      });
       const call = {
         id: "call-live",
         name: "render",
         input: { path: "input" },
       };
+      const at = new Date().toISOString();
+      const assistant = {
+        id: "assistant",
+        role: "assistant" as const,
+        content: "",
+        toolCalls: [call],
+        createdAt: at,
+      };
+      await h.conversations.beginRun(
+        conversation.id,
+        undefined,
+        { id: "run-input", role: "user", content: "Render", createdAt: at },
+        {
+          version: 1,
+          runId: context.runId,
+          status: "running",
+          phase: "model",
+          startedAt: at,
+          updatedAt: at,
+        },
+      );
+      await h.conversations.saveToolExecution(conversation.id, context.runId, {
+        type: "prepared",
+        assistant,
+      });
+      expect(await view(call.id)).toMatchObject({
+        readOnly: true,
+        invokeError: "Tool preview is read only",
+        request: { tool: { name: "render", input: { path: "input" } } },
+      });
       const execution = executor.execute(call, context);
       await running;
       expect(await view(call.id)).toMatchObject({
@@ -200,28 +248,25 @@ it("composes real approvals, previews, live execution and persisted results with
       expect((await view(call.id)).request.tool?.result).toContain(
         "REAL RESULT",
       );
-      await h.conversations.appendMessage(
-        conversation.id,
-        {
-          id: "assistant",
-          role: "assistant",
-          content: "",
-          toolCalls: [call],
-          createdAt: new Date().toISOString(),
-        },
-        undefined,
-      );
-      await h.conversations.appendMessage(
-        conversation.id,
-        {
-          id: "result",
-          role: "tool",
-          toolCallId: call.id,
-          content: "PERSISTED RESULT",
-          createdAt: new Date().toISOString(),
-        },
-        undefined,
-      );
+      const result = {
+        id: "result",
+        role: "tool" as const,
+        toolCallId: call.id,
+        content: "PERSISTED RESULT",
+        createdAt: at,
+      };
+      await h.conversations.saveToolExecution(conversation.id, context.runId, {
+        type: "dispatched",
+        callId: call.id,
+      });
+      await h.conversations.saveToolExecution(conversation.id, context.runId, {
+        type: "result",
+        message: result,
+      });
+      await h.conversations.appendToolTurn(conversation.id, [
+        assistant,
+        result,
+      ]);
     } finally {
       finish();
       await executor.close();

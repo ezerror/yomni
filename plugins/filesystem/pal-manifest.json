@@ -402,7 +402,8 @@
     "pal.context.withCallPolicy": 1,
     "pal.context.lifetime": 2,
     "pal.context.selectService": 1,
-    "pal.context.catalog": 1
+    "pal.context.catalog": 1,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "declarations": {
     "provides": {

@@ -83,26 +83,33 @@ export async function toolView(
     const recorded = conversation.messages
       .flatMap((message) => message.toolCalls ?? [])
       .find((item) => item.id === input.callId);
+    const checkpoint = conversation.toolExecution;
+    const prepared = checkpoint?.assistant.toolCalls?.find(
+      (item) => item.id === input.callId,
+    );
+    const savedResult = (message: (typeof conversation.messages)[number]) =>
+      message.role === "tool" && message.toolCallId === input.callId;
+    const checkpointResult = checkpoint?.results.find(savedResult);
     pendingApproval = !!pending;
     previewOnly =
       !presentation.active &&
       !presentation.completed &&
       !pending &&
       !recorded &&
-      !!presentation.preview;
+      (prepared ? !checkpointResult : !!presentation.preview);
     call =
       presentation.active ??
       presentation.completed?.call ??
       pending?.call ??
       recorded ??
+      prepared ??
       presentation.preview;
     if (!call) throw new Error("Tool call unavailable");
     if (!presentation.active)
       result =
-        conversation.messages.find(
-          (message) =>
-            message.role === "tool" && message.toolCallId === input.callId,
-        )?.content ?? presentation.completed?.content;
+        conversation.messages.find(savedResult)?.content ??
+        checkpointResult?.content ??
+        presentation.completed?.content;
   }
   const failed = (() => {
     if (!result) return false;

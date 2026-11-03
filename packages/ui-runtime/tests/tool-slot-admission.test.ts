@@ -100,10 +100,15 @@ function fixture() {
   });
   return {
     open,
-    start: () => {
+    start: (awaitingRecord = false) => {
       // Exercise the actual effect and async admission logic without a DOM renderer.
-      ToolPresentationSlot({ phase: "result", callId: "call", fallback: null });
-      cleanup = hooks.effects[0]!() as () => void;
+      ToolPresentationSlot({
+        phase: "result",
+        callId: "call",
+        fallback: null,
+        awaitingRecord,
+      });
+      cleanup = hooks.effects.at(-1)!() as typeof cleanup;
     },
     run: (value: Record<string, unknown>) => {
       for (const listener of runs) listener(event(value));
@@ -113,6 +118,18 @@ function fixture() {
     },
   };
 }
+
+it("keeps draft placeholders local until a preview or recorded call is available", async () => {
+  const f = fixture();
+  f.open.mockResolvedValue({ token: "ready" });
+  f.start(true);
+  f.changed();
+  for (const item of noise) f.run(item);
+  expect(f.open).not.toHaveBeenCalled();
+  f.start();
+  await vi.waitFor(() => expect(hooks.mount.subscribe).toHaveBeenCalledOnce());
+  expect(f.open).toHaveBeenCalledOnce();
+});
 
 it("admits retries only for authoritative changes in the matching session/tool", () => {
   for (const item of noise)

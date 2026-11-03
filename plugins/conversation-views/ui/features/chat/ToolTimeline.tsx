@@ -4,7 +4,12 @@ import { ChevronRight } from "@anypal/ui/icons";
 import { AgentDisclosure } from "@anypal/ui/agent-disclosure";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, ToolCall, ToolDefinition } from "@anypal/contracts";
+import type {
+  ChatMessage,
+  ToolCall,
+  ToolDefinition,
+  ToolInputPreview,
+} from "@anypal/contracts";
 import { toolResult } from "./toolPresentation";
 import "./tools.css";
 import "./tool-cards.css";
@@ -144,22 +149,24 @@ export function ToolTimeline({
               />
             </VirtualTurn>
           );
+        const streaming =
+          call.input &&
+          typeof call.input === "object" &&
+          "__streamingPreview" in call.input;
+        const preview = streaming
+          ? (call.input as { __streamingPreview?: ToolInputPreview })
+              .__streamingPreview
+          : undefined;
         const card = renderResult ? (
           fallback
         ) : (
           <ToolPresentationSlot
             phase="result"
             callId={call.id}
-            preview={
-              call.input &&
-              typeof call.input === "object" &&
-              "__streamingPreview" in call.input
-                ? (
-                    call.input as {
-                      __streamingPreview?: import("@anypal/contracts").ToolInputPreview;
-                    }
-                  ).__streamingPreview
-                : undefined
+            preview={preview}
+            awaitingRecord={
+              !!streaming &&
+              (!running || !preview || !Object.keys(preview).length)
             }
             state={state}
             open={awaitingInput || expanded.has(call.id)}

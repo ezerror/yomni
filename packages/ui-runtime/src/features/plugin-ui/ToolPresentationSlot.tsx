@@ -35,6 +35,7 @@ export function ToolPresentationSlot({
   phase,
   callId,
   preview,
+  awaitingRecord = false,
   fallback,
   state = "running",
   open = true,
@@ -43,6 +44,7 @@ export function ToolPresentationSlot({
   phase: "approval" | "result";
   callId: string;
   preview?: import("@anypal/contracts").ToolInputPreview | undefined;
+  awaitingRecord?: boolean;
   fallback: React.ReactNode;
   state?: "running" | "done" | "failed" | "interrupted";
   open?: boolean;
@@ -56,11 +58,12 @@ export function ToolPresentationSlot({
     snapshot: PluginSlotSnapshot;
   }>();
   React.useEffect(() => {
+    setEntry(undefined);
+    if (awaitingRecord) return;
     let alive = true,
       token = "",
       mount: PluginSlotMount | undefined,
       stop: (() => void) | undefined;
-    setEntry(undefined);
     let closing: Promise<void> | undefined;
     const close = (): Promise<void> => {
       if (!token) return Promise.resolve();
@@ -151,8 +154,9 @@ export function ToolPresentationSlot({
       retryRun();
       void close().catch(() => {});
     };
-  }, [sessionId, phase, callId, i18n.language, state]);
-  if (!entry?.snapshot.contributions.length) return <>{fallback}</>;
+  }, [sessionId, phase, callId, i18n.language, state, awaitingRecord]);
+  if (awaitingRecord || !entry?.snapshot.contributions.length)
+    return <>{fallback}</>;
   return (
     <AgentResultProvider link={ToolResultLink}>
       {entry.snapshot.contributions.map((item) => {

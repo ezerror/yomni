@@ -320,14 +320,23 @@ export class WorkspaceChangeReview {
             event = { ...event, path };
           }
           if (event.type === "preview" || event.type === "preview-clear") {
-            if (event.type === "preview" && event.path)
+            if (event.type === "preview" && event.path) {
+              const added = event.added ?? 0;
+              const removed = event.removed ?? 0;
+              const previous = pending.get(event.toolCallId);
+              if (
+                previous?.path === event.path &&
+                previous.added === added &&
+                previous.removed === removed
+              )
+                continue;
               pending.set(event.toolCallId, {
                 toolCallId: event.toolCallId,
                 path: event.path,
-                added: event.added ?? 0,
-                removed: event.removed ?? 0,
+                added,
+                removed,
               });
-            else pending.delete(event.toolCallId);
+            } else if (!pending.delete(event.toolCallId)) continue;
             review.pending = [...pending.values()];
             changedUi();
             continue;

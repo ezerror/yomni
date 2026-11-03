@@ -128,17 +128,25 @@ describe("recorded turn changes", () => {
       };
       let updates = 0;
       const capture = review.beginEvents(context, service, () => updates++);
-      push({
+      const preview = {
         type: "preview",
         runId: "run",
         toolCallId: "write-1",
         path: "a.ts",
         added: 4,
         removed: 0,
-      });
+      };
+      push(preview);
       await new Promise<void>((resolve) => setImmediate(resolve));
       expect(review.activeReview("session")?.pending).toMatchObject([
         { path: "a.ts", added: 4, removed: 0 },
+      ]);
+      for (let index = 0; index < 100; index++) push({ ...preview });
+      push({ ...preview, added: 5 });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(updates).toBe(2);
+      expect(review.activeReview("session")?.pending).toMatchObject([
+        { path: "a.ts", added: 5, removed: 0 },
       ]);
       push({
         type: "change",

@@ -34,7 +34,10 @@ export default function WriteResult({ context, presentation, api }: Props) {
     data: AgentFileChangeData;
   }>();
   const [error, setError] = useState<{ binding: Props["api"]; cause: Error }>();
+  const resultReady =
+    context.tool.phase === "approval" || !!context.tool.result;
   useEffect(() => {
+    if (!resultReady) return;
     let alive = true,
       revision = 0;
     const refresh = async () => {
@@ -64,7 +67,8 @@ export default function WriteResult({ context, presentation, api }: Props) {
       alive = false;
       stop();
     };
-  }, [api]);
+  }, [api, resultReady]);
+  if (!resultReady) return <>{presentation.fallback}</>;
   if (error?.binding === api) throw error.cause;
   if (!view || view.binding !== api) return <>{presentation.fallback}</>;
   const call = context.tool;

@@ -266,7 +266,7 @@ export class ToolExecutor implements AgentToolExecutor {
           bounded = rest;
         }
       }
-      if (bounded?.data) {
+      if (bounded && Object.keys(bounded).length > 0) {
         const key = JSON.stringify([context.sessionId, call.id]);
         this.inputPreviews.set(key, {
           call: {
