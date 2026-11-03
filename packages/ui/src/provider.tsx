@@ -1,4 +1,5 @@
 "use client";
+import { OverlayHostContext } from "./overlay-context.js";
 import {
   createContext,
   useContext,
@@ -8,12 +9,28 @@ import {
 } from "react";
 import { useReducedMotion } from "motion/react";
 import { createPortal } from "react-dom";
-import { appearanceVariables, resolveAppearance, type Appearance, type ThemeConfiguration } from "./appearance.js";
+import {
+  appearanceVariables,
+  resolveAppearance,
+  type Appearance,
+  type ThemeConfiguration,
+} from "./appearance.js";
 export type Theme = "system" | "light" | "dark";
 export type Density = "comfortable" | "compact";
 export type MotionPreference = "system" | "reduced";
 export type Locale = "zh-CN" | "en";
-const defaultContext: { portal: HTMLElement | null; externalPortal: boolean; locale: Locale; density: Density; motion: MotionPreference; appearance: Appearance; theme: Theme; accent: string; onThemeConfigurationChange?: (configuration: ThemeConfiguration) => void; onAppearanceChange?: (appearance: Appearance) => void } = {
+const defaultContext: {
+  portal: HTMLElement | null;
+  externalPortal: boolean;
+  locale: Locale;
+  density: Density;
+  motion: MotionPreference;
+  appearance: Appearance;
+  theme: Theme;
+  accent: string;
+  onThemeConfigurationChange?: (configuration: ThemeConfiguration) => void;
+  onAppearanceChange?: (appearance: Appearance) => void;
+} = {
   portal: null,
   externalPortal: false,
   theme: "system",
@@ -44,7 +61,7 @@ export interface UiProviderProps {
   appearance?: Partial<Appearance>;
   onAppearanceChange?: (appearance: Appearance) => void;
 }
-/** Portals stay inside this scope: theme tokens never depend on document.body. */
+/** Portal theme scopes stay inside the owning modal or explicit native host. */
 export function UiProvider({
   children,
   inheritTheme = false,
@@ -61,23 +78,47 @@ export function UiProvider({
   onAppearanceChange,
 }: UiProviderProps) {
   const parent = useContext(Context);
+  const inheritedHost = useContext(OverlayHostContext);
+  const portalHost = portalContainer ?? inheritedHost ?? undefined;
   const locale = localeProp ?? parent.locale;
   const theme = themeProp ?? parent.theme;
   const accent = accentProp ?? parent.accent;
-  const changeTheme = onThemeConfigurationChange ?? parent.onThemeConfigurationChange;
+  const changeTheme =
+    onThemeConfigurationChange ?? parent.onThemeConfigurationChange;
   const appearance = resolveAppearance(configuration ?? parent.appearance);
   const changeAppearance = onAppearanceChange ?? parent.onAppearanceChange;
   const effectiveDensity = density ?? configuration?.density ?? parent.density;
   const effectiveMotion = motion ?? configuration?.motion ?? parent.motion;
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   const variables = appearanceVariables(appearance);
-  const scopedVariables = !inheritTheme && (configuration || parent === defaultContext)
-    ? variables
-    : Object.fromEntries([...Object.keys(variables), "--mu-muted", "--mu-success", "--mu-danger"].map(key => [key, "inherit"]));
+  const scopedVariables =
+    !inheritTheme && (configuration || parent === defaultContext)
+      ? variables
+      : Object.fromEntries(
+          [
+            ...Object.keys(variables),
+            "--mu-muted",
+            "--mu-success",
+            "--mu-danger",
+          ].map((key) => [key, "inherit"]),
+        );
   return (
-    <Context.Provider value={{ portal, externalPortal: !!portalContainer, theme, accent, onThemeConfigurationChange: changeTheme, locale, density: effectiveDensity, motion: effectiveMotion, appearance, onAppearanceChange: changeAppearance }}>
+    <Context.Provider
+      value={{
+        portal,
+        externalPortal: !!portalHost,
+        theme,
+        accent,
+        onThemeConfigurationChange: changeTheme,
+        locale,
+        density: effectiveDensity,
+        motion: effectiveMotion,
+        appearance,
+        onAppearanceChange: changeAppearance,
+      }}
+    >
       <div
-        ref={portalContainer ? undefined : setPortal}
+        ref={portalHost ? undefined : setPortal}
         className={`mu-scope ${className}`}
         data-theme={theme}
         data-density={effectiveDensity}
@@ -86,11 +127,47 @@ export function UiProvider({
         data-execution-style={appearance.execution}
         data-message-style={appearance.messageStyle}
         lang={locale}
-        style={{ ...scopedVariables, "--mu-accent": inheritTheme ? "inherit" : accent, ...(inheritTheme ? { colorScheme: "inherit" } : {}), ...style } as unknown as CSSProperties}
+        style={
+          {
+            ...scopedVariables,
+            "--mu-accent": inheritTheme ? "inherit" : accent,
+            ...(inheritTheme ? { colorScheme: "inherit" } : {}),
+            ...style,
+          } as unknown as CSSProperties
+        }
       >
         {children}
       </div>
-      {portalContainer && createPortal(<div ref={setPortal} className="mu-scope" data-theme={theme} data-density={effectiveDensity} lang={locale} style={{ ...scopedVariables, "--mu-accent": inheritTheme ? "inherit" : accent, ...(inheritTheme ? { colorScheme: "inherit" } : {}), ...style, pointerEvents: "none" } as unknown as CSSProperties} />, portalContainer)}
+      {portalHost &&
+        createPortal(
+          <div
+            ref={setPortal}
+            className={`mu-scope ${className}`}
+            data-ui-portal=""
+            data-theme={theme}
+            data-density={effectiveDensity}
+            data-motion={effectiveMotion}
+            data-layout={appearance.layout}
+            data-execution-style={appearance.execution}
+            data-message-style={appearance.messageStyle}
+            lang={locale}
+            style={
+              {
+                ...scopedVariables,
+                "--mu-accent": inheritTheme ? "inherit" : accent,
+                ...(inheritTheme ? { colorScheme: "inherit" } : {}),
+                ...Object.fromEntries(
+                  Object.entries(style ?? {}).filter(([key]) =>
+                    key.startsWith("--"),
+                  ),
+                ),
+                display: "contents",
+                pointerEvents: "auto",
+              } as unknown as CSSProperties
+            }
+          />,
+          portalHost,
+        )}
     </Context.Provider>
   );
 }
@@ -112,10 +189,20 @@ export function useUiMotion() {
   const reduced = useUiReducedMotion();
   const { motionSpeed: speed, motionIntensity: intensity } = useUi().appearance;
   return {
-    reduced, speed, intensity,
-    duration: (seconds: number) => reduced ? 0 : seconds / speed,
-    offset: (pixels: number) => reduced ? 0 : pixels * intensity,
-    spring: (stiffness: number, damping: number, mass: number) => reduced ? { duration: 0 } : { type: "spring" as const, stiffness, damping: damping / speed, mass: mass / (speed * speed) },
+    reduced,
+    speed,
+    intensity,
+    duration: (seconds: number) => (reduced ? 0 : seconds / speed),
+    offset: (pixels: number) => (reduced ? 0 : pixels * intensity),
+    spring: (stiffness: number, damping: number, mass: number) =>
+      reduced
+        ? { duration: 0 }
+        : {
+            type: "spring" as const,
+            stiffness,
+            damping: damping / speed,
+            mass: mass / (speed * speed),
+          },
   };
 }
 
