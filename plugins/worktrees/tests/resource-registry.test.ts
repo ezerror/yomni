@@ -317,6 +317,21 @@ async function fixture(t: test.TestContext) {
   };
 }
 
+test("the registered environment accepts a startup request with no project or workspace", async (t) => {
+  const host = await fixture(t);
+  const view = await host.runtime.ui.request(
+    { id: "pal.worktrees.environment", sessionId: "", locale: "en" },
+    { sessionId: "", runId: "startup", signal: new AbortController().signal },
+  );
+  assert.equal(view.badge, "此计算机");
+  assert.equal(view.children.length, 1);
+  const toggle = view.children[0];
+  assert.equal(toggle?.type, "toggle");
+  if (toggle?.type !== "toggle") assert.fail("Expected worktree toggle");
+  assert.equal(toggle.checked, false);
+  assert.equal(toggle.disabled, true);
+});
+
 test("worktree creation, scanning, selection and preparation use the same registry identity", async (t) => {
   const host = await fixture(t);
   assert.equal(

@@ -29,6 +29,31 @@ async function fixture(t: test.TestContext) {
   return { root, manager, settings, view, context, request };
 }
 
+test("a welcome page without a project renders a disabled local environment without storage or Git reads", async (t) => {
+  const h = await fixture(t);
+  const unexpected = async () => {
+    assert.fail("An unbound environment must not read project settings or Git");
+  };
+  h.settings.read = unexpected;
+  h.manager.isRepository = unexpected;
+  h.manager.currentBranch = unexpected;
+  h.manager.listBranches = unexpected;
+  const { projectId: _, ...withoutProject } = h.context;
+  const { workspacePath: __, ...withoutDirectory } = withoutProject;
+  for (const context of [withoutProject, withoutDirectory]) {
+    for (let refresh = 0; refresh < 3; refresh++) {
+      const result = await h.view.render(h.request, context);
+      assert.equal(result.badge, "此计算机");
+      assert.equal(result.children.length, 1);
+      assert.equal(result.children[0]?.type, "toggle");
+      if (result.children[0]?.type !== "toggle")
+        assert.fail("Expected worktree toggle");
+      assert.equal(result.children[0].checked, false);
+      assert.equal(result.children[0].disabled, true);
+    }
+  }
+});
+
 test("ordinary folders keep the local environment available without looking up branches", async (t) => {
   const h = await fixture(t);
   let branchReads = 0;

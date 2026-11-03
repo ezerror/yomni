@@ -23,9 +23,10 @@ export function worktreeEnvironment(
     actions: ["toggle", "branches", "select-branch", "back"],
     readOnlyActions: [],
     async render(_request, context) {
-      if (!context.projectId) throw new WorktreeError("请先打开一个项目。");
-      const settings = await composerSettings.read(context.projectId);
-      const available = await repository(context);
+      const settings = context.projectId
+        ? await composerSettings.read(context.projectId)
+        : { enabled: false, ref: "HEAD" };
+      const available = !!context.projectId && (await repository(context));
       const toggle = {
         type: "toggle" as const,
         label: "新建工作树",
@@ -34,7 +35,7 @@ export function worktreeEnvironment(
         action: "toggle",
         icon: "worktree" as const,
       };
-      if (!available)
+      if (!available || !context.projectId)
         return { title: "配置本地环境", badge: "此计算机", children: [toggle] };
       const screen = screens.get(context.projectId) ?? "main";
       const branch =
