@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>Settings navigation</title>
+    <style>
+      body {
+        margin: 0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      .fixture {
+        min-height: 100vh;
+        padding: 16px;
+        background: var(--mu-page);
+        color: var(--mu-ink);
+      }
+      .fixture-tools {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+        flex-wrap: wrap;
+      }
+      .fixture .desktop-settings-ui {
+        height: calc(100vh - 80px);
+      }
+      .fixture-content {
+        padding: 24px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./settings-navigation.tsx"></script>
+  </body>
+</html>

@@ -11,11 +11,6 @@ import {
   type PluginSlotItem,
   type PluginSettingsDescriptor,
 } from "@anypal/contracts";
-import {
-  AnimatedSidebar,
-  AnimatedSidebarContent,
-  AnimatedSidebarItem,
-} from "@anypal/ui/animated-sidebar";
 import { SettingsWorkspace } from "@anypal/ui/settings-workspace";
 import { UiProvider } from "@anypal/ui/provider";
 import {
@@ -42,6 +37,10 @@ import {
 import { readPluginCatalog } from "./catalog";
 import { GeneralSettings } from "./GeneralSettings";
 import { ThemeSettings } from "./ThemeSettings";
+import {
+  SettingsNavigation,
+  type SettingsNavigationItem,
+} from "./SettingsNavigation";
 import "./settings.css";
 
 export type SettingsSection = string;
@@ -159,63 +158,50 @@ export function SettingsPage(props: SettingsProps) {
         current.includes(pluginPage.id) ? current : [...current, pluginPage.id],
       );
   }, [pluginPage?.id]);
+  const navigationEntries: SettingsNavigationItem[] = [
+    {
+      id: "builtin:general",
+      section: "general",
+      label: t("settings.general"),
+      icon: <SlidersHorizontal size={16} />,
+    },
+    {
+      id: "builtin:theme",
+      section: "theme",
+      label: t("theme.title"),
+      icon: <Palette size={16} />,
+    },
+    ...items.map((item) => {
+      const localized = localizeMetadata(
+        item.content as {
+          title: string;
+          locales?: Readonly<Record<string, { title?: string }>>;
+        },
+        locale,
+      );
+      const Icon =
+        icons[String(item.content.icon) as keyof typeof icons] ?? Box;
+      return {
+        id: `slot:${item.id}`,
+        section: sectionId(item),
+        label: localized.title,
+        icon: <Icon size={16} />,
+      };
+    }),
+    ...pages.map((page) => ({
+      id: `page:${page.id}`,
+      section: `plugin:${page.id}`,
+      label: localizeMetadata(page, locale).title,
+      icon: <Box size={16} />,
+    })),
+  ];
   const sidebar = (
-    <AnimatedSidebar
-      className="settings-nav"
-      aria-label={t("settings.sections")}
-    >
-      <AnimatedSidebarContent>
-        <div className="settings-nav-title">{t("navigation.settings")}</div>
-        {[
-          {
-            id: "general",
-            title: t("settings.general"),
-            icon: SlidersHorizontal,
-          },
-          { id: "theme", title: t("theme.title"), icon: Palette },
-        ].map((item) => (
-          <AnimatedSidebarItem
-            key={item.id}
-            icon={<item.icon size={18} />}
-            active={section === item.id}
-            onClick={() => choose(item.id)}
-          >
-            {item.title}
-          </AnimatedSidebarItem>
-        ))}
-        {items.map((item) => {
-          const localized = localizeMetadata(
-            item.content as {
-              title: string;
-              locales?: Readonly<Record<string, { title?: string }>>;
-            },
-            locale,
-          );
-          const Icon =
-            icons[String(item.content.icon) as keyof typeof icons] ?? Box;
-          return (
-            <AnimatedSidebarItem
-              key={item.id}
-              icon={<Icon size={18} />}
-              active={section === sectionId(item)}
-              onClick={() => choose(sectionId(item))}
-            >
-              {localized.title}
-            </AnimatedSidebarItem>
-          );
-        })}
-        {pages.map((page) => (
-          <AnimatedSidebarItem
-            key={page.id}
-            icon={<Box size={18} />}
-            active={section === `plugin:${page.id}`}
-            onClick={() => choose(`plugin:${page.id}`)}
-          >
-            {localizeMetadata(page, locale).title}
-          </AnimatedSidebarItem>
-        ))}
-      </AnimatedSidebarContent>
-    </AnimatedSidebar>
+    <SettingsNavigation
+      entries={navigationEntries}
+      section={section}
+      locale={locale}
+      onSelect={choose}
+    />
   );
   return (
     <UiProvider

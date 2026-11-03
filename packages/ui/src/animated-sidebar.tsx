@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useRef,
   useState,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
@@ -37,7 +38,8 @@ function useSidebar() {
   return context;
 }
 
-export interface AnimatedSidebarProviderProps extends HTMLAttributes<HTMLDivElement> {
+export interface AnimatedSidebarProviderProps
+  extends HTMLAttributes<HTMLDivElement> {
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -205,6 +207,176 @@ export function AnimatedSidebarGroup({
     </div>
   );
 }
+export interface ReorderableSidebarItem {
+  id: string;
+  label: string;
+  icon: ReactNode;
+}
+export interface ReorderableSidebarGroup {
+  id: string;
+  label: string;
+  items: readonly ReorderableSidebarItem[];
+}
+
+/** Controlled presentation only; the owning feature persists order and grouping. */
+export function ReorderableSidebarGroups({
+  groups,
+  activeId,
+  onSelect,
+  onMove,
+  groupActions,
+}: {
+  groups: readonly ReorderableSidebarGroup[];
+  activeId?: string | undefined;
+  onSelect(id: string): void;
+  onMove(id: string, groupId: string, beforeId?: string): void;
+  groupActions?: ((group: ReorderableSidebarGroup) => ReactNode) | undefined;
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const dragged = useRef<string | null>(null);
+  const [target, setTarget] = useState<{
+    group: string;
+    before?: string;
+  } | null>(null);
+  const finish = () => {
+    dragged.current = null;
+    setTarget(null);
+  };
+  const move = (id: string, group: string, before?: string) => {
+    onMove(id, group, before);
+    requestAnimationFrame(() => {
+      Array.from(
+        root.current?.querySelectorAll<HTMLButtonElement>(
+          "[data-sidebar-item]",
+        ) ?? [],
+      )
+        .find((element) => element.dataset.sidebarItem === id)
+        ?.focus({ preventScroll: true });
+    });
+  };
+  return (
+    <div ref={root} className="mu-reorderable-sidebar-groups">
+      <style>{`
+      .mu-reorderable-sidebar-items { min-height: 20px; }
+      .mu-reorderable-sidebar-row, .mu-reorderable-sidebar-groups [data-sidebar-group] { position: relative; }
+      .mu-reorderable-sidebar-groups [data-drop-before]::before,
+      .mu-reorderable-sidebar-groups [data-drop-end]::after {
+        content: ""; position: absolute; z-index: 1; height: 2px;
+        background: var(--mu-muted); pointer-events: none; inset-inline: 8px;
+      }
+      .mu-reorderable-sidebar-groups [data-drop-before]::before { top: 0; }
+      .mu-reorderable-sidebar-groups [data-drop-end]::after { bottom: 0; }
+    `}</style>
+      {groups.map((group, groupIndex) => (
+        <div
+          key={group.id}
+          data-sidebar-group={group.id}
+          data-drop-end={
+            (target?.group === group.id && target.before === undefined) ||
+            undefined
+          }
+          onDragOver={(event) => {
+            if (!dragged.current) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "move";
+            setTarget({ group: group.id });
+          }}
+          onDrop={(event) => {
+            if (!dragged.current) return;
+            event.preventDefault();
+            event.stopPropagation();
+            onMove(dragged.current, group.id);
+            finish();
+          }}
+        >
+          <AnimatedSidebarGroup
+            label={group.label}
+            actions={groupActions?.(group)}
+          >
+            <div className="mu-reorderable-sidebar-items">
+              {group.items.map((item, index) => (
+                <div
+                  key={item.id}
+                  className="mu-reorderable-sidebar-row"
+                  data-drop-before={
+                    (target?.group === group.id && target.before === item.id) ||
+                    undefined
+                  }
+                  onDragOver={(event) => {
+                    if (!dragged.current) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.dataTransfer.dropEffect = "move";
+                    const bounds = event.currentTarget.getBoundingClientRect();
+                    const before =
+                      event.clientY < bounds.top + bounds.height / 2
+                        ? item.id
+                        : group.items[index + 1]?.id;
+                    setTarget({
+                      group: group.id,
+                      ...(before ? { before } : {}),
+                    });
+                  }}
+                  onDrop={(event) => {
+                    if (!dragged.current) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    const bounds = event.currentTarget.getBoundingClientRect();
+                    const before =
+                      event.clientY < bounds.top + bounds.height / 2
+                        ? item.id
+                        : group.items[index + 1]?.id;
+                    onMove(dragged.current, group.id, before);
+                    finish();
+                  }}
+                >
+                  <AnimatedSidebarItem
+                    icon={item.icon}
+                    active={item.id === activeId}
+                    data-sidebar-item={item.id}
+                    draggable
+                    onDragStart={(event) => {
+                      dragged.current = item.id;
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", item.id);
+                    }}
+                    onDragEnd={finish}
+                    onClick={() => onSelect(item.id)}
+                    onKeyDown={(event) => {
+                      if (!event.altKey) return;
+                      if (event.key === "ArrowUp" && index > 0) {
+                        event.preventDefault();
+                        move(item.id, group.id, group.items[index - 1]!.id);
+                      } else if (
+                        event.key === "ArrowDown" &&
+                        index < group.items.length - 1
+                      ) {
+                        event.preventDefault();
+                        move(item.id, group.id, group.items[index + 2]?.id);
+                      } else if (event.key === "ArrowLeft" && groupIndex > 0) {
+                        event.preventDefault();
+                        move(item.id, groups[groupIndex - 1]!.id);
+                      } else if (
+                        event.key === "ArrowRight" &&
+                        groupIndex < groups.length - 1
+                      ) {
+                        event.preventDefault();
+                        move(item.id, groups[groupIndex + 1]!.id);
+                      }
+                    }}
+                  >
+                    {item.label}
+                  </AnimatedSidebarItem>
+                </div>
+              ))}
+            </div>
+          </AnimatedSidebarGroup>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function AnimatedSidebarInset({
   children,
   className,
@@ -216,7 +388,8 @@ export function AnimatedSidebarInset({
     </div>
   );
 }
-export interface AnimatedSidebarItemProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface AnimatedSidebarItemProps
+  extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon: ReactNode;
   active?: boolean;
   badge?: ReactNode;

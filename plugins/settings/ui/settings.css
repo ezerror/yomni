@@ -84,6 +84,15 @@
   font-size: 14px;
   font-weight: 600;
 }
+.settings-nav-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+}
+.settings-nav-heading .settings-nav-title {
+  padding: 0;
+}
 .desktop-settings-ui.mu-settings-codex
   .settings-content:not(.plugin-settings-content) {
   padding: 0;

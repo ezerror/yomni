@@ -74,16 +74,16 @@
       }
     },
     {
-      "sha256": "581294d5514f563add1edab4850bf531bd7ac7f696611423c6a6691d762f3596",
-      "generation": "2969035f38a5ed5482da39378dfa767e3b07f7ce9283ab0f01c7889f19207755",
       "id": "pal.app-conversations",
       "version": "1.0.0",
+      "directory": "app-conversations",
       "package": "pal.app-conversations-1.0.0-win32-x64-136-2969035f38a5.pal.tgz",
       "packageName": "@anypal/plugin-conversation-views",
+      "sha256": "581294d5514f563add1edab4850bf531bd7ac7f696611423c6a6691d762f3596",
+      "generation": "2969035f38a5ed5482da39378dfa767e3b07f7ce9283ab0f01c7889f19207755",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
-      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
@@ -113,17 +113,17 @@
       "id": "pal.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "pal.app-shell-1.0.0-win32-x64-136-089872b5ad44.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-136-37d3f101c58a.pal.tgz",
       "packageName": "@anypal/plugin-workbench",
-      "sha256": "f3c8bdb3b48dc471e86f96979b0ff17902bc416afee0c0f118b941d3f6526bfd",
-      "generation": "089872b5ad44bd68306da651ce12124bbd67b5c67f3a07eb7f639ae76fb241cb",
+      "sha256": "c542b47ac129826615154110f58c85ddb5f65c5d7d0cc2e8ab94c78b83ae0fb7",
+      "generation": "37d3f101c58ac9c148e47d0047ec97c2f034324a40c94a57d611b7a64d0dede3",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "c28be9250e5fb93252eb6ab2c46623ce40e4a07a",
+        "commit": "3806ac78c8826d4f046bb3f69a086e6754dd600f",
         "dirty": true
       }
     },
@@ -812,20 +812,20 @@
       }
     },
     {
+      "sha256": "13ffc51f63bd44bd64eca6588fd904ac7ceb70b1516a01f36ea259132edecd53",
+      "generation": "fc0d0aeee55aa30bebef34672fd5c82de7d7d69dd5859cadbbe94a2a826a1d25",
       "id": "pal.settings",
       "version": "1.0.0",
-      "directory": "settings",
-      "package": "pal.settings-1.0.0-win32-x64-136-dbabaafaac63.pal.tgz",
+      "package": "pal.settings-1.0.0-win32-x64-136-fc0d0aeee55a.pal.tgz",
       "packageName": "@anypal/plugin-settings",
-      "sha256": "2f806a6a5cc1b08a249fd046eab0bbc5390e6e9af5b8164dbdab1edb32f49a75",
-      "generation": "dbabaafaac63358c5cd2f67ade2ff1f1f9829686ea46e5e24e4f6c370bd16d70",
       "platform": "win32",
       "arch": "x64",
       "modules": "136",
+      "directory": "settings",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/settings",
-        "commit": "c0c3d6d385601046ac7ded44a9a5596b6f522bc6",
+        "commit": "3806ac78c8826d4f046bb3f69a086e6754dd600f",
         "dirty": true
       }
     },
