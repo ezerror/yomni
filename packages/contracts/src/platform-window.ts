@@ -48,21 +48,7 @@ export interface PlatformWindowApi {
 }
 
 /** Root frontends receive native primitives and their own declared service handles. */
-export interface NativeJumpListGroup {
-  /** Omitted preserves a named custom category; tasks use the Windows Tasks area. */
-  readonly type?: "custom" | "tasks" | undefined;
-  readonly title: string;
-  readonly items: readonly {
-    readonly title: string;
-    readonly description?: string | undefined;
-    readonly args: string;
-  }[];
-}
 export interface ApplicationPlatform {
-  readonly jumpList: {
-    set(groups: readonly NativeJumpListGroup[]): Promise<boolean>;
-    clear(): Promise<void>;
-  };
   readonly services: FrontendServiceTransport;
   readonly surfaces: import("./plugin-surface").PluginSurfaceApi;
   readonly ui: import("./plugin-ui-host").PluginUiHostApi;

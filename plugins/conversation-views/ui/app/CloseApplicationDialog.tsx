@@ -14,7 +14,6 @@ import {
   TRAY_CONVERSATION_PREFIX,
   WORKBENCH_OPEN_CONVERSATION,
   workbenchTrayMenu,
-  workbenchJumpList,
 } from "./workbench-tray";
 
 export function CloseApplicationDialog() {
@@ -45,9 +44,6 @@ export function CloseApplicationDialog() {
         tooltip: "PAL",
         menu: workbenchTrayMenu(conversations, behavior, !!session.user, t),
       });
-      await platform.jumpList.set(
-        workbenchJumpList(conversations, !!session.user, t),
-      );
       if (active && current === version)
         setState((value) => ({ ...value, tray }));
       return tray;
@@ -126,7 +122,6 @@ export function CloseApplicationDialog() {
       plugins();
       conversations();
       runs();
-      void platform.jumpList.clear().catch(() => {});
     };
   }, [t]);
   const choose = async (choice: "cancel" | "tray" | "exit") => {

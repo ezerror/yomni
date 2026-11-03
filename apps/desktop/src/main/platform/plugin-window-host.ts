@@ -2,7 +2,6 @@ import { appIcon } from "../window/app-icon";
 import { hostIpcResult } from "../ipc/host-ipc-result";
 import { withNativeWindow } from "./native-window-context";
 import { NativeTray } from "./native-tray";
-import { NativeJumpList } from "./native-jump-list";
 import { setTaskbarBadge } from "../window/taskbar-badge";
 import type { PlatformTrayItem } from "@anypal/contracts/platform-tray";
 import type { EventEmitter } from "node:events";
@@ -76,10 +75,7 @@ export class PluginWindowHost {
   private readonly closeListeners = new WeakSet<BrowserWindow>();
   private readonly closing = new WeakSet<BrowserWindow>();
   private readonly tray = new NativeTray();
-  private readonly jumpList = new NativeJumpList();
   private quitting = false;
-  private jumpListOwner: Page | undefined;
-  private readonly jumpListListeners = new WeakSet<Page>();
   beginQuit(): void {
     this.quitting = true;
   }
@@ -284,60 +280,6 @@ export class PluginWindowHost {
         return;
       }
       return this.tray.set(page.window, page.signal, request.input);
-    });
-    ipcMain.handle("pal.application.jump-list", (event, raw) => {
-      const page = this.page(event);
-      const request = z
-        .discriminatedUnion("operation", [
-          z
-            .object({
-              operation: z.literal("set"),
-              groups: z.array(
-                z
-                  .object({
-                    type: z.enum(["custom", "tasks"]).optional(),
-                    title: z.string(),
-                    items: z.array(
-                      z
-                        .object({
-                          title: z.string(),
-                          description: z.string().optional(),
-                          args: z.string(),
-                        })
-                        .strict(),
-                    ),
-                  })
-                  .strict(),
-              ),
-            })
-            .strict(),
-          z.object({ operation: z.literal("clear") }).strict(),
-        ])
-        .parse(raw);
-      if (process.platform !== "win32")
-        return request.operation === "clear" ? undefined : false;
-      if (request.operation === "clear") {
-        if (this.jumpListOwner?.key === page.key) {
-          this.jumpList.clear();
-          this.jumpListOwner = undefined;
-        }
-        return;
-      }
-      this.jumpListOwner = page;
-      if (!this.jumpListListeners.has(page)) {
-        this.jumpListListeners.add(page);
-        page.signal.addEventListener(
-          "abort",
-          () => {
-            if (this.jumpListOwner?.key === page.key && !this.quitting) {
-              this.jumpListOwner = undefined;
-              this.jumpList.clear();
-            }
-          },
-          { once: true },
-        );
-      }
-      return this.jumpList.set(request.groups);
     });
     ipcMain.handle("pal.application.clipboard", (event, input) => {
       this.page(event);
@@ -771,7 +713,6 @@ export class PluginWindowHost {
       "close-choice",
       "badge",
       "tray",
-      "jump-list",
       "input",
       "overlay",
     ])

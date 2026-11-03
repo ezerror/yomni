@@ -22,7 +22,6 @@ import { conversationWorkspace } from "./conversation-workspace";
 import { scopedCommands } from "@anypal/plugin-sdk/application-clients";
 import { domainProjectId } from "./project-scope";
 import { WORKBENCH_OPEN_CONVERSATION } from "./workbench-tray";
-import { workbenchArguments } from "./launch-arguments";
 import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
 import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
 import {
@@ -201,7 +200,6 @@ export function ApplicationWorkspace({
 }: ApplicationWorkspaceProps): React.JSX.Element {
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
-  useEffect(() => workbenchArguments.mount(platform.window), [platform]);
   const [projectsReady, setProjectsReady] = useState(false);
   const [projectState, setProjectState] = useState<ProjectUiState>({
     snapshot: { activeId: "independent", items: [] },
@@ -506,27 +504,6 @@ export function ApplicationWorkspace({
     window.addEventListener(WORKBENCH_OPEN_CONVERSATION, open);
     return () => window.removeEventListener(WORKBENCH_OPEN_CONVERSATION, open);
   }, [openConversation]);
-  useEffect(() => {
-    if (!projects.snapshot) return;
-    return workbenchArguments.listen((action) => {
-      if (action.type === "new-conversation") {
-        window.dispatchEvent(new Event("pal.new-conversation"));
-        return;
-      }
-      void (async () => {
-        const conversation = await conversationApi.get(
-          action.sessionId as import("@anypal/contracts").SessionId,
-        );
-        if (
-          conversation &&
-          !conversation.deletedAt &&
-          !conversation.archived &&
-          !conversation.hidden
-        )
-          await openConversation(conversation.id);
-      })().catch((cause) => reportOperationError(cause));
-    });
-  }, [!!projects.snapshot, openConversation]);
   const onNotificationNavigate = useStableEvent(
     async (value: NotificationNavigation) => {
       if (value.target.type !== "settings") {

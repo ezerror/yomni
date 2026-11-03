@@ -14,15 +14,6 @@ const windowCall = (operation: string) =>
   ipcRenderer.invoke("pal.application.window", { operation });
 let closeSubscriptions = 0;
 const api: ApplicationPlatform = {
-  jumpList: {
-    set: (groups) =>
-      ipcRenderer.invoke("pal.application.jump-list", {
-        operation: "set",
-        groups,
-      }),
-    clear: () =>
-      ipcRenderer.invoke("pal.application.jump-list", { operation: "clear" }),
-  },
   ui: createPluginUiHostApi(),
   panelMenu: createNativeMenuApi(),
   surfaces: createSurfaceApi(),

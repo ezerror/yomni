@@ -29,30 +29,6 @@ export function workbenchConversationGroups(
   ];
 }
 
-export function workbenchJumpList(
-  conversations: readonly ConversationWorkflowSummary[],
-  signedIn: boolean,
-  t: TFunction<"core">,
-) {
-  if (!signedIn) return [];
-  return [
-    ...workbenchConversationGroups(conversations, t)
-      .filter((group) => group.items.length)
-      .map((group) => ({
-        title: group.label,
-        items: group.items.slice(0, 6).map((item) => ({
-          title: item.title.slice(0, 100),
-          args: `--pal-task=${item.id}`,
-        })),
-      })),
-    {
-      type: "tasks" as const,
-      title: "PAL",
-      items: [{ title: t("tray.newConversation"), args: "--pal-new-chat" }],
-    },
-  ];
-}
-
 /** The workbench projects public conversation metadata into native menu data. */
 export function workbenchTrayMenu(
   conversations: readonly ConversationWorkflowSummary[],

@@ -9,7 +9,6 @@ const electron = vi.hoisted(() => ({
 }));
 vi.mock("electron", () => ({
   app: {
-    setJumpList: vi.fn(() => "ok"),
     getVersion: () => "1.0.0",
     getLocale: () => "en",
     on: vi.fn(),
@@ -64,7 +63,6 @@ import {
   ELECTRON_PLATFORM_OWNER,
 } from "../src/main/platform/electron-platform-source";
 import { PluginWindowHost } from "../src/main/platform/plugin-window-host";
-import { app } from "electron";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -220,10 +218,12 @@ it("loads a declared root frontend, uses its ordinary data services and releases
     isFullScreen: () => false,
     isFocused: () => true,
     isVisible: () => true,
+    hide: vi.fn(),
+    close: vi.fn(),
     loadURL: vi.fn(async (_url: string) => {}),
   });
   const initialInput = {
-    arguments: ["pal.exe", "--pal-new-chat"],
+    arguments: ["pal.exe", "--example-view=first"],
     cwd: "C:/work",
   };
   host.setInput(window as never, initialInput);
@@ -242,7 +242,7 @@ it("loads a declared root frontend, uses its ordinary data services and releases
     initialInput,
   );
   const nextInput = {
-    arguments: ["pal.exe", "--pal-task=session"],
+    arguments: ["pal.exe", "--example-view=second"],
     cwd: "D:/work",
   };
   host.setInput(window as never, nextInput);
@@ -274,28 +274,6 @@ it("loads a declared root frontend, uses its ordinary data services and releases
     source: "example.data",
     retryable: true,
   });
-  if (process.platform === "win32") {
-    expect(
-      await electron.handlers.get("pal.application.jump-list")!(event, {
-        operation: "set",
-        groups: [
-          {
-            title: "Pinned",
-            items: [{ title: "Example", args: "--pal-task=example" }],
-          },
-          {
-            type: "tasks",
-            title: "Actions",
-            items: [{ title: "New", args: "--new" }],
-          },
-        ],
-      }),
-    ).toBe(true);
-    expect(app.setJumpList).toHaveBeenLastCalledWith([
-      expect.objectContaining({ type: "custom", name: "Pinned" }),
-      { type: "tasks", items: [expect.objectContaining({ args: "--new" })] },
-    ]);
-  }
   const overlays = electron.handlers.get("pal.application.overlay")!;
   const { id } = await overlays(event, {
     operation: "open",
@@ -332,6 +310,27 @@ it("loads a declared root frontend, uses its ordinary data services and releases
     id,
   });
   expect(view.webContents.close).not.toHaveBeenCalled();
+  await electron.handlers.get("pal.application.close-listen")!(event, {
+    active: true,
+  });
+  const requestedClose = { preventDefault: vi.fn() };
+  window.emit("close", requestedClose);
+  expect(requestedClose.preventDefault).toHaveBeenCalledOnce();
+  expect(sender.send).toHaveBeenCalledWith("pal.application.close-requested");
+  const closeChoice = electron.handlers.get("pal.application.close-choice")!;
+  await closeChoice(event, { choice: "hide" });
+  expect(window.hide).toHaveBeenCalledOnce();
+  await closeChoice(event, { choice: "cancel" });
+  expect(window.close).not.toHaveBeenCalled();
+  await closeChoice(event, { choice: "close" });
+  expect(window.close).toHaveBeenCalledOnce();
+  const approvedClose = { preventDefault: vi.fn() };
+  window.emit("close", approvedClose);
+  expect(approvedClose.preventDefault).not.toHaveBeenCalled();
+  host.beginQuit();
+  const quittingClose = { preventDefault: vi.fn() };
+  window.emit("close", quittingClose);
+  expect(quittingClose.preventDefault).not.toHaveBeenCalled();
   window.emit("closed");
   expect(view.webContents.close).toHaveBeenCalledTimes(1);
   expect(window.contentView.children).toEqual([]);
