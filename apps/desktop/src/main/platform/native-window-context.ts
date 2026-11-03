@@ -9,8 +9,12 @@ export function withNativeWindow<T>(window: BrowserWindow, run: () => T): T {
 }
 
 export function currentNativeWindow(): BrowserWindow {
-  const window = windows.getStore();
-  if (!window || window.isDestroyed())
-    throw new Error("Open this action in an application window");
+  const window = findNativeWindow();
+  if (!window) throw new Error("Open this action in an application window");
   return window;
+}
+
+export function findNativeWindow(): BrowserWindow | undefined {
+  const window = windows.getStore();
+  return window && !window.isDestroyed() ? window : undefined;
 }

@@ -310,7 +310,7 @@ it("admits inline mounts beyond the former capacity and recovers after failure",
   ).resolves.toBe("recovered");
 });
 
-it("reuses a live settings surface and creates a fresh view after closing it", async () => {
+it("gives overlapping settings mounts independent lifetimes", async () => {
   const { parent, service } = fixture();
   const first = await service.mount(parent, {
     kind: "settings",
@@ -318,17 +318,19 @@ it("reuses a live settings surface and creates a fresh view after closing it", a
     projectId: "p",
     locale: "en",
   });
-  expect(
-    await service.mount(parent, {
-      kind: "settings",
-      id: "settings",
-      projectId: "p",
-      locale: "en",
-    }),
-  ).toBe(first);
+  const second = await service.mount(parent, {
+    kind: "settings",
+    id: "settings",
+    projectId: "p",
+    locale: "en",
+  });
+  expect(second).not.toBe(first);
+  const retained = service.entries.get(second).view.webContents;
   const closed = service.entries.get(first).view.webContents;
   service.close(parent, first);
   expect(closed.close).toHaveBeenCalledOnce();
+  expect(retained.close).not.toHaveBeenCalled();
+  expect(service.entries.has(second)).toBe(true);
   const reopened = await service.mount(parent, {
     kind: "settings",
     id: "settings",
@@ -336,7 +338,7 @@ it("reuses a live settings surface and creates a fresh view after closing it", a
     locale: "zh-CN",
   });
   expect(reopened).not.toBe(first);
-  expect(service.create).toHaveBeenCalledTimes(2);
+  expect(service.create).toHaveBeenCalledTimes(3);
   expect(service.entries.get(reopened).request.locale).toBe("zh-CN");
   for (let i = 0; i < 12; i++)
     await expect(

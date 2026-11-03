@@ -191,7 +191,9 @@
           "visibility": "private",
           "requiredPermissions": [
             "pal.app-assistants.read",
-            "pal.app-assistants.write"
+            "pal.app-assistants.write",
+            "pal.executors.read",
+            "pal.agent-tools.read"
           ],
           "inputSchema": {
             "type": "object"

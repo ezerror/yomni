@@ -249,7 +249,10 @@ export const activate: PluginModule["activate"] = async (host) => {
   });
   const tools = new RunToolExecutors(
     () =>
-      new AgentToolsClient({ execution: service("toolsExecution", ["close"]) }),
+      new AgentToolsClient({
+        catalog: service("toolsCatalog"),
+        execution: service("toolsExecution", ["close"]),
+      }),
     host.lifetime.revokedSignal,
     () => {
       const policy = policies.getStore();

@@ -545,7 +545,11 @@ export function Menu({
   };
   return (
     <div
-      className={cx("mu-menu-host", className)}
+      className={cx(
+        "mu-menu-host",
+        !children && !contextOnly && "mu-menu-standalone",
+        className,
+      )}
       tabIndex={contextOnly ? 0 : undefined}
       onKeyDown={(event) => {
         if (
@@ -600,7 +604,11 @@ export function Menu({
         </button>
       )}
       <PopoverMorph
-        className={cx("mu-menu-popover", "mu-menu-" + origin, size === "compact" && "mu-menu-compact")}
+        className={cx(
+          "mu-menu-popover",
+          "mu-menu-" + origin,
+          size === "compact" && "mu-menu-compact",
+        )}
         open={open}
         onOpenChange={changeOpen}
         anchor={anchor}

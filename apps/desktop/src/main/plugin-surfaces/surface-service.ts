@@ -1241,28 +1241,8 @@ export class SurfaceService {
       throw new Error(
         "Workbenches render directly in the host; frontend surfaces are unsupported",
       );
-    const settingsRequest = "kind" in request ? request : undefined;
-    if (settingsRequest) {
-      const cached = [...this.entries.values()].find(
-        (entry) =>
-          entry.parent === parent &&
-          entry.slot === "pal.ui.settings" &&
-          entry.owner === request.id &&
-          "kind" in entry.request &&
-          entry.request.projectId === settingsRequest.projectId,
-      );
-      if (cached && !cached.view.webContents.isDestroyed()) {
-        cached.request = settingsRequest;
-        cached.view.webContents.send("pal.frontend.changed");
-        if (settingsRequest.page !== undefined)
-          void cached.view.webContents
-            .executeJavaScript(
-              `if (location.hash !== ${JSON.stringify(`#${settingsRequest.page}`)}) location.hash = ${JSON.stringify(`#${settingsRequest.page}`)}`,
-            )
-            .catch(() => {});
-        return cached.id;
-      }
-    }
+    // Each mount owns its view. Sharing a live settings view lets an old
+    // React effect's cleanup close a newer mount during page transitions.
     return this.create(parent, request);
   }
   private async create(
@@ -2144,7 +2124,9 @@ export class SurfaceService {
   }
   serviceClose(sender: WebContents, id: string, epoch: number): void {
     const { entry, source } = this.frontendServiceSource(sender, epoch);
-    withNativeWindow(entry.parent, () => this.frontendServices.close(source, id));
+    withNativeWindow(entry.parent, () =>
+      this.frontendServices.close(source, id),
+    );
   }
   private frontendServiceSource(sender: WebContents, epoch: number) {
     const entry = [...this.entries.values()].find(

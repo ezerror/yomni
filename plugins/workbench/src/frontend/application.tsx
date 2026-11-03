@@ -9,7 +9,10 @@ import { configurePluginModules } from "@anypal/ui/plugin-module";
 import { focusRingReset } from "@anypal/ui/public-dialog-styles";
 import { applicationPlatform } from "@anypal/plugin-sdk/application";
 import { ApplicationPlatformProvider } from "@anypal/plugin-sdk/application-react-context";
-import { ApplicationContribution, mountBrowserGuests } from "@anypal/ui-runtime";
+import {
+  ApplicationContribution,
+  mountBrowserGuests,
+} from "@anypal/ui-runtime";
 import { i18n } from "./i18n";
 import WorkspaceRoot from "./app/WorkspaceRoot";
 import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
@@ -21,7 +24,11 @@ configurePluginModules({
   reactDom: ReactDom,
   reactI18next: ReactI18next,
   i18next: i18n,
-  uiRuntime: { ...UiRuntime, theme: Theme, preferenceStorage: PreferenceStorage },
+  uiRuntime: {
+    ...UiRuntime,
+    theme: Theme,
+    preferenceStorage: PreferenceStorage,
+  },
 });
 Theme.initializeTheme(platform);
 void platform.panelMenu.prepare("menu").catch(console.warn);
@@ -43,7 +50,11 @@ function Application() {
   const [notificationClientId] = useState(() => crypto.randomUUID());
   const workspace = (
     <ApplicationPlatformProvider platform={platform}>
-      <WorkspaceRoot key={accountKey} accountKey={accountKey} notificationClientId={notificationClientId} />
+      <WorkspaceRoot
+        key={accountKey}
+        accountKey={accountKey}
+        notificationClientId={notificationClientId}
+      />
     </ApplicationPlatformProvider>
   );
   return (
@@ -63,8 +74,10 @@ function Application() {
 
 createRoot(root).render(
   <StrictMode>
-    <ApplicationPlatformProvider platform={platform}>
-      <Application />
-    </ApplicationPlatformProvider>
+    <ReactI18next.I18nextProvider i18n={i18n}>
+      <ApplicationPlatformProvider platform={platform}>
+        <Application />
+      </ApplicationPlatformProvider>
+    </ReactI18next.I18nextProvider>
   </StrictMode>,
 );

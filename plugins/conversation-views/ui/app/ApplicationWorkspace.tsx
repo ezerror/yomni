@@ -20,7 +20,7 @@ import {
 import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
 import { conversationWorkspace } from "./conversation-workspace";
 import { scopedCommands } from "@anypal/plugin-sdk/application-clients";
-import { domainProjectId } from "./project-scope";
+import { domainProjectId, domainUiRequest } from "./project-scope";
 import { WORKBENCH_OPEN_CONVERSATION } from "./workbench-tray";
 import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
 import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
@@ -61,7 +61,7 @@ import {
 import { useGlobalModel } from "./useGlobalModel";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import { projectLabel } from "./project-label";
-import { useTranslation } from "react-i18next";
+import { I18nextProvider, useTranslation } from "react-i18next";
 import { PanelProvider } from "@anypal/ui-runtime";
 import { useStableEvent } from "../features/chat/useStableEvent";
 import {
@@ -1400,6 +1400,10 @@ function ProjectApp({
       ),
     [api.enabledProfiles],
   );
+  // UI supplied to another plugin keeps its owner's translation namespace.
+  const nativeContent = (children: React.ReactNode) => (
+    <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+  );
   const modeProps = (
     defaultLayout: React.ReactNode,
     renderNativeConversation: PluginWorkspaceModeProps<React.ReactNode>["renderNativeConversation"],
@@ -1441,7 +1445,9 @@ function ProjectApp({
         !navigation.signal?.aborted
           ? {
               id: navigation.key,
-              projectId: navigation.projectId ?? projectId,
+              ...domainUiRequest({
+                projectId: navigation.projectId ?? projectId,
+              }),
               sessionId: navigation.target.sessionId,
               contextKey: navigation.route?.contextKey,
             }
@@ -1455,7 +1461,7 @@ function ProjectApp({
         locale={i18n.language}
       />
     ),
-    accountFooter: (
+    accountFooter: nativeContent(
       <ApplicationPlatformProvider platform={platform}>
         <div className="app-sidebar-navigation-footer">
           <AccountMenu
@@ -1467,12 +1473,12 @@ function ProjectApp({
           <PublicTasks />
           <AppUpdateEntry />
         </div>
-      </ApplicationPlatformProvider>
+      </ApplicationPlatformProvider>,
     ),
-    defaultLayout: (
+    defaultLayout: nativeContent(
       <ApplicationPlatformProvider platform={platform}>
         {defaultLayout}
-      </ApplicationPlatformProvider>
+      </ApplicationPlatformProvider>,
     ),
     renderNativeConversation,
   });
@@ -1493,7 +1499,7 @@ function ProjectApp({
       onProfilesChanged={api.refresh}
     />
   );
-  const renderNativeConversation = (
+  const renderConversationContent = (
     presentation: NativeConversationPresentation<React.ReactNode> = {},
   ) => (
     <ApplicationPlatformProvider platform={platform}>
@@ -1800,6 +1806,8 @@ function ProjectApp({
       </div>
     </ApplicationPlatformProvider>
   );
+  const renderNativeConversation: PluginWorkspaceModeProps<React.ReactNode>["renderNativeConversation"] =
+    (presentation) => nativeContent(renderConversationContent(presentation));
   const pluginUiActions = useMemo<Partial<PluginUiActions>>(
     () => ({
       observeRunEvents: runApi.onEvent,

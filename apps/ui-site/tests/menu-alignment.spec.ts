@@ -1,4 +1,24 @@
 import { test, expect } from "@playwright/test";
+test("standalone menus reserve their own space beside clickable actions in a ShadowRoot", async ({ page }) => {
+  await page.goto("/tests/fixtures/menu-alignment.html");
+  const actions = page.getByTestId("actions");
+  for (const [index, theme] of ["light", "dark"].entries()) {
+    if (theme === "dark") await page.getByRole("button", { name: "Theme", exact: true }).click();
+    await page.setViewportSize({ width: 640, height: 700 });
+    await actions.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(actions.locator("output")).toContainText(`${index + 1} runs`);
+    const run = (await actions.getByRole("button", { name: "Run", exact: true }).boundingBox())!;
+    const menu = actions.getByRole("button", { name: "Actions", exact: true });
+    expect((await menu.boundingBox())!.x).toBeGreaterThanOrEqual(run.x + run.width);
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Inspect", exact: true }).click();
+    await expect(actions.locator("output")).toContainText("inspected");
+    await menu.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Inspect", exact: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+  }
+});
 test("wrapped menu icons align disabled rows, text-only and nested menus keep independent columns", async ({ page }) => {
   await page.goto("/tests/fixtures/menu-alignment.html");
   const mixed = page.getByRole("menu", { name: "Mixed", exact: true });

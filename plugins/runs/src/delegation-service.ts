@@ -77,50 +77,41 @@ export class DelegationService {
         lifetime.throwIfAborted();
         if (!this.available(owner, projectId))
           throw new Error("Delegation plugin unavailable");
-        const context = {
-          sessionId: "",
-          runId: "",
-          ...(projectId ? { projectId } : {}),
-          signal: lifetime,
-        };
-        await this.executor?.open(context);
-        const tools = this.executor?.definitions(context) ?? [];
-        try {
-          const models = await this.models.list();
-          lifetime.throwIfAborted();
-          return {
-            tools: tools
-              .filter(
-                (tool) =>
-                  tool.executionKind !== "interaction" &&
-                  !tool.requiredPermissions.some((permission) =>
-                    forbiddenPermissions.has(permission),
-                  ),
-              )
-              .map((tool) => ({ id: tool.id, title: tool.title })),
-            models: models
-              .filter(
-                (profile) =>
-                  profile.enabled &&
-                  profile.purpose !== "embedding" &&
-                  profile.connection?.kind !== "agent",
-              )
-              .map((profile) =>
-                publicModelOption(
-                  profile,
-                  [
-                    ...new Set([
-                      profile.defaultModel,
-                      ...profile.models,
-                      ...(profile.availableModels ?? []),
-                    ]),
-                  ].filter(Boolean),
+        const tools =
+          (await this.executor?.availableDefinitions(projectId, lifetime)) ??
+          [];
+        const models = await this.models.list();
+        lifetime.throwIfAborted();
+        return {
+          tools: tools
+            .filter(
+              (tool) =>
+                tool.executionKind !== "interaction" &&
+                !tool.requiredPermissions.some((permission) =>
+                  forbiddenPermissions.has(permission),
                 ),
+            )
+            .map((tool) => ({ id: tool.id, title: tool.title })),
+          models: models
+            .filter(
+              (profile) =>
+                profile.enabled &&
+                profile.purpose !== "embedding" &&
+                profile.connection?.kind !== "agent",
+            )
+            .map((profile) =>
+              publicModelOption(
+                profile,
+                [
+                  ...new Set([
+                    profile.defaultModel,
+                    ...profile.models,
+                    ...(profile.availableModels ?? []),
+                  ]),
+                ].filter(Boolean),
               ),
-          };
-        } finally {
-          await this.executor?.closeRun(context);
-        }
+            ),
+        };
       },
       spawn: (context, definition, task) =>
         this.spawn(owner, lifetime, context, definition, task),

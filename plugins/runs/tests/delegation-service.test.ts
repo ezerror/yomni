@@ -55,6 +55,7 @@ async function harness(profileOptions?: readonly ModelProfile[]) {
   ];
   const execute = vi.fn(async () => "ok");
   const executor = {
+    availableDefinitions: vi.fn(async () => catalog),
     open: vi.fn(async () => {}),
     closeRun: vi.fn(async () => {}),
     ownsActiveCall: () => ownsCall,
@@ -334,6 +335,12 @@ describe("host delegation", () => {
       },
     ]);
     expect(JSON.stringify(options)).not.toContain("secret");
+    expect(h.executor.availableDefinitions).toHaveBeenCalledWith(
+      "project",
+      h.lifetime.signal,
+    );
+    expect(h.executor.open).not.toHaveBeenCalled();
+    expect(h.executor.closeRun).not.toHaveBeenCalled();
   });
   it("persists launch failure and delivers the actual reason to the parent", async () => {
     const h = await harness();

@@ -33,6 +33,18 @@ export class RunToolExecutors implements AgentToolExecutor {
       context.runId,
     ]);
   }
+  async availableDefinitions(
+    projectId: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const settings = await this.client()
+      .withScope({ ...(projectId ? { projectId } : {}), signal })
+      .settings({ scope: projectId ? { projectId } : {} });
+    signal.throwIfAborted();
+    return settings.tools
+      .filter((tool) => tool.enabled)
+      .map((tool) => tool.definition);
+  }
   async open(context: ToolContext): Promise<void> {
     const key = this.key(context);
     if (this.entries.has(key)) {

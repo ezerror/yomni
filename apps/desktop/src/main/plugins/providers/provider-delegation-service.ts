@@ -9,6 +9,7 @@ import type {
 } from "@anypal/plugin-host";
 import type { PublicCapabilityService } from "../../public-capabilities/public-capability-service";
 import { readJson, writeJson } from "../../infrastructure/atomic-json";
+import { findNativeWindow } from "../../platform/native-window-context";
 
 const storedGrant = z
   .object({
@@ -94,7 +95,9 @@ export class ProviderDelegationService {
     const title = translation?.title ?? capability.title;
     const controller = new AbortController();
     const window =
-      BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+      findNativeWindow() ??
+      BrowserWindow.getFocusedWindow() ??
+      BrowserWindow.getAllWindows().find((candidate) => candidate.isVisible());
     if (!window) throw new Error("Application window unavailable");
     const signal = AbortSignal.any([
       request.context.signal,
