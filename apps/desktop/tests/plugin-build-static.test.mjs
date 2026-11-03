@@ -173,6 +173,62 @@ it("keeps each compiled UI module bound to its contributor during concurrent cal
     globalThis.__palTrustedRenderer = previous;
   }
 });
+it("shares named APIs exposed through a CommonJS default object", async () => {
+  const manifest = readPluginManifest(root);
+  manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
+  await writePluginPackage(root, manifest);
+  await writePluginMetadata(root, { devDependencies: { i18next: "26.5.6" } });
+  for (const [name, files] of Object.entries({
+    react: {
+      "package.json": '{"type":"module","main":"index.js"}',
+      "index.js": "export default {};",
+    },
+    "@anypal/ui": {
+      "package.json":
+        '{"type":"module","exports":{"./styles.css":"./styles.css"}}',
+      "styles.css": "",
+      "index.js": "export const dummy = true;",
+      "markdown.js": "export const dummy = true;",
+      "tool-execution.js": "export const dummy = true;",
+    },
+    i18next: {
+      "package.json": '{"main":"index.cjs"}',
+      "index.cjs":
+        'const api = { createInstance: () => "package instance", "not-an-identifier": true }; module.exports = api;',
+    },
+  })) {
+    const directory = join(root, "node_modules", name);
+    await mkdir(directory, { recursive: true });
+    for (const [file, body] of Object.entries(files))
+      await writeFile(join(directory, file), body);
+  }
+  await writeFile(
+    join(root, "src/index.ts"),
+    "export const activate = () => ({});",
+  );
+  await mkdir(join(root, "ui"));
+  await writeFile(
+    join(root, "ui/main.ts"),
+    'import i18next, { createInstance } from "i18next"; export default { i18next, createInstance };',
+  );
+  await buildPlugin(root);
+  const source = await readFile(join(root, "dist/ui/main.js"), "utf8");
+  const { createPalFrontendModule } = await import(
+    `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+  );
+  const previous = globalThis.__palTrustedRenderer;
+  const instance = { origin: "shared host" };
+  const shared = { createInstance: () => instance };
+  globalThis.__palTrustedRenderer = { ...previous, i18next: shared };
+  try {
+    const renderer = createPalFrontendModule({}).default;
+    expect(renderer.i18next).toBe(shared);
+    expect(renderer.createInstance).toBe(shared.createInstance);
+    expect(renderer.createInstance()).toBe(instance);
+  } finally {
+    globalThis.__palTrustedRenderer = previous;
+  }
+});
 it("runs the compiler CLI through an npm workspace package link", async () => {
   await writeFile(
     join(root, "src/index.ts"),

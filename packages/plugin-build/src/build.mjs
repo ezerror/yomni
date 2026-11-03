@@ -320,21 +320,30 @@ async function buildFrontend(
       `${renderer.root}/${renderer.entry}`.replaceAll("\\", "/"),
     ),
   );
-  const names = async (specifier) =>
-    Object.keys(
-      await import(
-        pathToFileURL(
-          specifier.startsWith("@anypal/ui")
-            ? join(
-                dirname(pluginRequire.resolve("@anypal/ui/styles.css")),
-                specifier === "@anypal/ui"
-                  ? "index.js"
-                  : `${specifier.slice("@anypal/ui/".length)}.js`,
-              )
-            : pluginRequire.resolve(specifier),
-        ).href
-      ),
-    ).filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
+  const names = async (specifier) => {
+    const module = await import(
+      pathToFileURL(
+        specifier.startsWith("@anypal/ui")
+          ? join(
+              dirname(pluginRequire.resolve("@anypal/ui/styles.css")),
+              specifier === "@anypal/ui"
+                ? "index.js"
+                : `${specifier.slice("@anypal/ui/".length)}.js`,
+            )
+          : pluginRequire.resolve(specifier),
+      ).href
+    );
+    // Node may expose CommonJS APIs only on the default export object.
+    const value = module.default;
+    return [
+      ...new Set([
+        ...Object.keys(module),
+        ...(value && (typeof value === "object" || typeof value === "function")
+          ? Object.keys(value)
+          : []),
+      ]),
+    ].filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
+  };
   const reactExports = hostEntries.size ? await names("react") : [];
   const uiExports = hostEntries.size ? await names("@anypal/ui") : [];
   const toolUiExports = hostEntries.size

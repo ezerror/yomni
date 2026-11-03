@@ -124,8 +124,10 @@ export class ChannelRuntime {
     return Object.fromEntries(this.states);
   }
   private state(id: string, state: ConnectionState, reason?: string): void {
+    const previous = this.states.get(id);
     this.states.set(id, { state, reason, updatedAt: Date.now() });
-    this.changed();
+    if (previous?.state !== state || previous?.reason !== reason)
+      this.changed();
   }
   async initialize(): Promise<void> {
     for (const account of await this.store.accounts()) {

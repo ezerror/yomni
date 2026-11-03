@@ -310,6 +310,48 @@ async function fixture() {
   };
 }
 
+it("publishes executor changes for assistant edits while session and memory updates remain quiet", async () => {
+  const f = await fixture();
+  const changed = vi.fn();
+  const caller = "test.executor-consumer";
+  const close = f.contributions.services![
+    "pal.app-assistants.source"
+  ]!.events!.changed!.subscribe(changed, {
+    caller,
+    callerAuthority: {
+      pluginId: caller,
+      manifest: {
+        id: caller,
+        name: caller,
+        version: "1",
+        apiVersion: 1,
+        permissions: ["pal.executors.read"],
+      },
+      grantedPermissions: ["pal.executors.read"],
+      signal: f.signal,
+      available: () => !f.signal.aborted,
+    },
+    signal: f.signal,
+    ownerSignal: f.signal,
+    depth: 1,
+  });
+  const created = (await f.ui("create", {
+    name: "Writer",
+    prompt: "Draft clear prose",
+  })) as { id: string };
+  expect(changed).toHaveBeenCalledTimes(1);
+  await f.ui("open", { id: created.id });
+  expect(changed).toHaveBeenCalledTimes(1);
+  const memoryChanged = f.memory.onChanged.mock.calls[0]![0] as () => void;
+  memoryChanged();
+  expect(changed).toHaveBeenCalledTimes(1);
+  await f.ui("update", { id: created.id, name: "Editor" });
+  expect(changed).toHaveBeenCalledTimes(2);
+  close();
+  await f.ui("update", { id: created.id, name: "Writer" });
+  expect(changed).toHaveBeenCalledTimes(2);
+});
+
 it("resolves its own conversation provenance and leaves ordinary sessions unclaimed", async () => {
   const f = await fixture();
   const [assistant] = (await f.ui("list")) as { id: string }[];

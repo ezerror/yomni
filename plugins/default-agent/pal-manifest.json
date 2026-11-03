@@ -142,6 +142,24 @@
           }
         },
         {
+          "id": "pal.default-agent.executors.changed",
+          "title": "Observe default agent catalog changes",
+          "description": "Subscribe to the default agent source lifecycle.",
+          "locales": {
+            "zh": {
+              "title": "订阅默认智能体目录变化",
+              "description": "订阅默认智能体来源生命周期。"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.executors.source",
+            "operation": "changed"
+          }
+        },
+        {
           "id": "pal.default-agent.executors.resolve",
           "title": "Read a selected execution policy",
           "description": "Read a selected execution policy",

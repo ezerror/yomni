@@ -1,6 +1,4 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { domainProjectId } from "../../app/project-scope";
-import { useEffect, useReducer, useState, type ReactNode } from "react";
+import { useEffect, useReducer, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ConversationWelcome as Welcome,
@@ -14,16 +12,16 @@ import {
   BookOpen,
   Sparkles,
 } from "@anypal/ui/icons";
-import {
-  unwrapHostResult,
-  type ConversationExecutorCatalog,
-  type PluginUiDescriptor,
-} from "@anypal/contracts";
+import type { PluginUiDescriptor } from "@anypal/contracts";
 import { usePluginUi, useUiPosition } from "@anypal/ui-runtime";
 import { usePluginView } from "@anypal/ui-runtime";
 import { PluginView } from "@anypal/ui-runtime";
 import { usePanels } from "@anypal/ui-runtime";
-import { composerDraftKey, useComposerDrafts } from "@anypal/plugin-sdk/composer-ui";
+import {
+  composerDraftKey,
+  useComposerDrafts,
+} from "@anypal/plugin-sdk/composer-ui";
+import { useExecutorCatalog } from "./use-executor-catalog";
 
 function WelcomeContribution({
   item,
@@ -77,56 +75,28 @@ export function ConversationWelcome({
   disabled?: boolean;
 }) {
   const { i18n } = useTranslation();
-  const services = useApplicationServices();
-
   const zh = i18n.language.startsWith("zh");
-  const { revisions, accountKey } = usePluginUi();
+  const { accountKey } = usePluginUi();
   const heroes = useUiPosition("pal.conversation.welcome.hero");
   const contextItems = useUiPosition("pal.conversation.welcome.context");
   const bodyItems = useUiPosition("pal.conversation.welcome.body");
   const drafts = useComposerDrafts(accountKey);
-  const { readComposerDraft, subscribeComposerDraft, updateComposerDraft } = drafts;
+  const { readComposerDraft, subscribeComposerDraft, updateComposerDraft } =
+    drafts;
   const panels = usePanels();
-  const [catalog, setCatalog] = useState<ConversationExecutorCatalog>();
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
   const [retry, reload] = useReducer((value: number) => value + 1, 0);
+  const { catalog, loading, failed } = useExecutorCatalog({
+    accountKey,
+    projectId,
+    sessionId,
+    enabled: executorEnabled,
+    retry,
+  });
   const [, redraw] = useReducer((value: number) => value + 1, 0);
   const key = composerDraftKey(projectId, sessionId);
   const selected = readComposerDraft(key).executor;
   const draftId = `${key}:${draftGeneration}`;
   useEffect(() => subscribeComposerDraft(key, redraw), [key, drafts]);
-  useEffect(() => {
-    if (!executorEnabled) {
-      setLoading(false);
-      return;
-    }
-    let alive = true;
-    setLoading(true);
-    setError("");
-    setCatalog(undefined);
-    void services
-      .executors.list(
-        domainProjectId(projectId)
-          ? { projectId: domainProjectId(projectId)! }
-          : {},
-      )
-      .then((value) => {
-        if (alive) setCatalog(value);
-      })
-      .catch(() => {
-        if (alive)
-          setError(
-            zh ? "无法加载智能体，请重试" : "Could not load assistants. Retry.",
-          );
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [projectId, revisions, retry, zh, executorEnabled]);
   const identity = (value: { source: string; id: string }) =>
     JSON.stringify([value.source, value.id]);
   const options = [...(catalog?.items ?? [])]
@@ -209,13 +179,16 @@ export function ConversationWelcome({
                 label={zh ? "选择智能体或团队" : "Choose an assistant or team"}
                 value={value}
                 options={options}
-                loading={loading}
-                disabled={!!disabled}
+                disabled={!!disabled || (loading && !catalog)}
                 placeholder={
                   selected ? (zh ? "重新选择" : "Choose again") : "PAL"
                 }
                 error={
-                  error ||
+                  (failed
+                    ? zh
+                      ? "无法加载智能体，请重试"
+                      : "Could not load assistants. Retry."
+                    : "") ||
                   (catalog?.unavailable.length
                     ? zh
                       ? "部分智能体未能加载，请检查插件后重试"

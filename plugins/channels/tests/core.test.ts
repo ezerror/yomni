@@ -9,6 +9,7 @@ import {
   CHANNEL_KINDS,
   type ChannelAccount,
   type ChannelAdapterFactory,
+  type ChannelAdapterHost,
   type ChannelKind,
   type ChannelMessage,
   type ChannelReply,
@@ -110,6 +111,76 @@ async function runtimeFixture(patch: Partial<ChannelRuntimePorts> = {}) {
   await runtime.initialize();
   return { ...fixtureValue, runtime, replies, controller };
 }
+it("suppresses repeated adapter status notifications without losing transitions or report times", async () => {
+  const { store, account } = await fixture();
+  const changed = vi.fn();
+  const now = vi.spyOn(Date, "now").mockReturnValue(1000);
+  let adapterHost!: ChannelAdapterHost;
+  const factory: ChannelAdapterFactory = (_account, host) => {
+    adapterHost = host;
+    return {
+      start: async () => host.status("connected"),
+      stop: async () => {},
+      probe: async () => {},
+      send: async () => {},
+    };
+  };
+  const controller = new AbortController();
+  const runtime = new ChannelRuntime(
+    store,
+    ports(),
+    Object.fromEntries(CHANNEL_KINDS.map((kind) => [kind, factory])) as Record<
+      ChannelKind,
+      ChannelAdapterFactory
+    >,
+    controller.signal,
+    changed,
+  );
+  try {
+    await runtime.initialize();
+    expect(runtime.statuses()[account.id]?.state).toBe("connected");
+    changed.mockClear();
+
+    now.mockReturnValue(2000);
+    adapterHost.status("connected");
+    adapterHost.status("connected");
+    expect(changed).not.toHaveBeenCalled();
+    expect(runtime.statuses()[account.id]).toEqual({
+      state: "connected",
+      reason: undefined,
+      updatedAt: 2000,
+    });
+
+    now.mockReturnValue(3000);
+    adapterHost.status("error", "connection_failed");
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(runtime.statuses()[account.id]?.reason).toBe("connection");
+
+    now.mockReturnValue(4000);
+    adapterHost.status("error", "connection_failed");
+    adapterHost.status("error", "authorization_expired");
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(runtime.statuses()[account.id]?.updatedAt).toBe(4000);
+
+    // A change to the displayed reason is observable even if state stays error.
+    adapterHost.status("error");
+    expect(changed).toHaveBeenCalledTimes(2);
+    expect(runtime.statuses()[account.id]?.reason).toBeUndefined();
+    adapterHost.status("connected");
+    expect(changed).toHaveBeenCalledTimes(3);
+    expect(runtime.statuses()[account.id]?.state).toBe("connected");
+
+    await runtime.disconnect(account.id);
+    expect(changed).toHaveBeenCalledTimes(4);
+    expect(runtime.statuses()[account.id]?.state).toBe("disabled");
+    await runtime.disconnect(account.id);
+    expect(changed).toHaveBeenCalledTimes(4);
+  } finally {
+    controller.abort();
+    await runtime.shutdown();
+  }
+});
+
 describe("durable channel state", () => {
   it("allocates a fresh route after its project or executor changes", async () => {
     const { store, account } = await fixture();

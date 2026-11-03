@@ -36,6 +36,25 @@ export const activate: PluginModule["activate"] = async (host) => {
     services: {
       "pal.executors.catalog": {
         ...EXECUTOR_CATALOG_CONTRACT,
+        events: {
+          changed: {
+            requiredPermissions: [EXECUTOR_READ_PERMISSION],
+            subscribe: (emit, context) => {
+              assertServiceCallPermissions(
+                context,
+                [EXECUTOR_READ_PERMISSION],
+                {
+                  readOnly: true,
+                },
+              );
+              return owner.subscribe(emit, {
+                ...(context.projectId ? { projectId: context.projectId } : {}),
+                ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+                signal: context.signal,
+              });
+            },
+          },
+        },
         methods: {
           list: {
             requiredPermissions: [EXECUTOR_READ_PERMISSION],

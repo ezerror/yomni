@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -48,8 +48,13 @@ function source(
   options: { duplicate?: boolean; settings?: boolean } = {},
 ) {
   let loads = 0;
+  const listeners = new Set<() => void>();
   return {
     loads: () => loads,
+    subscribers: () => listeners.size,
+    changed: () => {
+      for (const listener of listeners) listener();
+    },
     source: {
       manifest: {
         id,
@@ -70,6 +75,12 @@ function source(
           activate: async (host) => ({
             services: {
               [id + ".source"]: createExecutorSource(host, {
+                subscribe: (listener) => {
+                  listeners.add(listener);
+                  return () => {
+                    listeners.delete(listener);
+                  };
+                },
                 list: async () => ({
                   title: id,
                   settings: options.settings,
@@ -213,6 +224,44 @@ it("aggregates ordinary clone sources, keeps model selections as references and 
   ).toEqual({ owner: "example.agents", definition: agent });
   await h.client.list(h.context);
   expect(a.loads()).toBe(1);
+});
+it("delivers source changes through the public catalog event and releases scoped subscriptions", async () => {
+  const a = source("example.agents", agent);
+  const h = await fixture([a.source]);
+  await h.client.list(h.context);
+  const events = h.client.changes(h.context);
+  const next = events.next();
+  await vi.waitFor(() => expect(a.subscribers()).toBe(1));
+  a.changed();
+  await expect(next).resolves.toMatchObject({ done: false, value: {} });
+  await events.return?.();
+  await vi.waitFor(() => expect(a.subscribers()).toBe(0));
+});
+it("subscribes before the first catalog read and settles after lazy source activation", async () => {
+  const a = source("example.agents", agent);
+  const h = await fixture([a.source]);
+  const events = h.client.changes(h.context);
+  const notifications: unknown[] = [];
+  let closing = false;
+  const reading = (async () => {
+    try {
+      for await (const value of events) notifications.push(value);
+    } catch (error) {
+      if (!closing) throw error;
+    }
+  })();
+  await vi.waitFor(() => expect(a.subscribers()).toBe(1));
+  expect((await h.client.list(h.context)).items).toHaveLength(1);
+  const previous = notifications.length;
+  await h.runtime.reconcile(h.wanted);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(notifications).toHaveLength(previous);
+  a.changed();
+  await vi.waitFor(() => expect(notifications).toHaveLength(previous + 1));
+  closing = true;
+  await events.return?.();
+  await reading;
+  expect(a.subscribers()).toBe(0);
 });
 it("keeps a healthy source usable when another catalog is invalid and rejects references after source disablement", async () => {
   const a = source("example.agents", agent),

@@ -18,6 +18,16 @@ interface Source {
   readonly owner: string;
   readonly title: string;
   readonly generation: number;
+  readonly version: string;
+  readonly enabled: boolean;
+  readonly available: boolean;
+  readonly demandable: boolean;
+  readonly state: string;
+}
+interface SourceSubscription {
+  readonly key: string;
+  readonly controller: AbortController;
+  events?: AsyncIterableIterator<unknown>;
 }
 const catalog = z
   .object({
@@ -31,25 +41,121 @@ const catalog = z
 /** The catalog owns discovery and validation. Definitions and preferences stay with each source. */
 export class ExecutorCatalog {
   constructor(private readonly host: PluginContext) {}
-  private sources(): Source[] {
+  private sourceMetadata(): Source[] {
     return (this.host.catalog?.list() ?? []).flatMap((row) =>
-      !row.enabled || (!row.available && !row.demandable)
-        ? []
-        : Object.entries(row.manifest.provides ?? {})
-            .filter(
-              ([id, offer]) =>
-                id.startsWith(row.manifest.id + ".") &&
-                offer.contract === EXECUTOR_SOURCE_CONTRACT.contract &&
-                offer.apiVersion === 1 &&
-                (offer.transport ?? "clone") === "clone",
-            )
-            .map(([id]) => ({
-              id,
-              owner: row.manifest.id,
-              title: row.manifest.name,
-              generation: row.generation,
-            })),
+      Object.entries(row.manifest.provides ?? {})
+        .filter(
+          ([id, offer]) =>
+            id.startsWith(row.manifest.id + ".") &&
+            offer.contract === EXECUTOR_SOURCE_CONTRACT.contract &&
+            offer.apiVersion === 1 &&
+            (offer.transport ?? "clone") === "clone",
+        )
+        .map(([id]) => ({
+          id,
+          owner: row.manifest.id,
+          title: row.manifest.name,
+          generation: row.generation,
+          version: row.manifest.version,
+          enabled: row.enabled,
+          available: row.available,
+          demandable: row.demandable,
+          state: row.state,
+        })),
     );
+  }
+  private sources(): Source[] {
+    return this.sourceMetadata().filter(
+      (source) => source.enabled && (source.available || source.demandable),
+    );
+  }
+  subscribe(
+    emit: (value: unknown) => void,
+    scope: ServiceCallScope,
+  ): () => void {
+    const controller = new AbortController();
+    const signal = AbortSignal.any([
+      this.host.signal,
+      controller.signal,
+      ...(scope.signal ? [scope.signal] : []),
+    ]);
+    signal.throwIfAborted();
+    const directory = this.host.catalog!.changes(signal);
+    const subscriptions = new Map<string, SourceSubscription>();
+    let metadata = "";
+    let closed = false;
+    const stop = (subscription: SourceSubscription) => {
+      subscription.controller.abort();
+      void subscription.events?.return?.().catch(() => {});
+    };
+    const reconcile = (notify: boolean) => {
+      const sources = this.sourceMetadata().sort((a, b) =>
+        a.id.localeCompare(b.id),
+      );
+      const next = JSON.stringify(sources);
+      const changed = next !== metadata;
+      metadata = next;
+      const active = sources.filter(
+        (source) => source.enabled && (source.available || source.demandable),
+      );
+      for (const [id, subscription] of subscriptions) {
+        const source = active.find((entry) => entry.id === id);
+        if (!source || JSON.stringify(source) !== subscription.key) {
+          subscriptions.delete(id);
+          stop(subscription);
+        }
+      }
+      for (const source of active) {
+        if (subscriptions.has(source.id)) continue;
+        const subscription: SourceSubscription = {
+          key: JSON.stringify(source),
+          controller: new AbortController(),
+        };
+        subscriptions.set(source.id, subscription);
+        const sourceSignal = AbortSignal.any([
+          signal,
+          subscription.controller.signal,
+        ]);
+        void (async () => {
+          try {
+            const context = { ...scope, signal: sourceSignal };
+            const selected = await this.select(source, context);
+            sourceSignal.throwIfAborted();
+            const events = selected.handle.subscribe("changed", context);
+            subscription.events = events;
+            for await (const value of events) {
+              if (!sourceSignal.aborted) emit(value);
+            }
+          } catch {
+            // Availability changes reconnect through the public catalog.
+          }
+        })();
+      }
+      if (notify && changed) emit({});
+    };
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      signal.removeEventListener("abort", close);
+      controller.abort();
+      for (const subscription of subscriptions.values()) stop(subscription);
+      subscriptions.clear();
+      void directory.return?.().catch(() => {});
+    };
+    signal.addEventListener("abort", close, { once: true });
+    reconcile(false);
+    void (async () => {
+      try {
+        for await (const _revision of directory) {
+          if (!signal.aborted) reconcile(true);
+        }
+      } catch {
+        // The subscription follows its caller and catalog owner lifetimes.
+      } finally {
+        close();
+      }
+    })();
+    return close;
   }
   private async select(
     source: Source,

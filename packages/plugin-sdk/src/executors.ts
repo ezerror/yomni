@@ -17,6 +17,8 @@ export {
 } from "@anypal/contracts";
 
 export interface ExecutorSource {
+  /** Announce changes affecting list or resolve in this scope; static sources may omit. */
+  subscribe?(listener: () => void, scope: ServiceCallScope): () => void;
   list(scope: ServiceCallScope): Promise<ConversationExecutorSourceCatalog>;
   resolve(
     id: string,
@@ -31,6 +33,23 @@ export function createExecutorSource(
 ): PluginService {
   return {
     ...EXECUTOR_SOURCE_CONTRACT,
+    events: {
+      changed: {
+        requiredPermissions: [EXECUTOR_READ_PERMISSION],
+        subscribe: (emit, context) => {
+          assertServiceCallPermissions(context, [EXECUTOR_READ_PERMISSION], {
+            readOnly: true,
+          });
+          return (
+            source.subscribe?.(() => emit({}), {
+              ...(context.projectId ? { projectId: context.projectId } : {}),
+              ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+              signal: context.signal,
+            }) ?? (() => {})
+          );
+        },
+      },
+    },
     methods: Object.fromEntries(
       ["list", "resolve"].map((method) => [
         method,

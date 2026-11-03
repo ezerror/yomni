@@ -157,6 +157,13 @@ export class AgentStore {
     projects: {},
   };
   private queue: Promise<unknown> = Promise.resolve();
+  private readonly listeners = new Set<(projectId: string | null) => void>();
+  onChanged(listener: (projectId: string | null) => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
   private readonly directory: string;
   constructor(directory: string) {
     this.directory = directory;
@@ -229,6 +236,13 @@ export class AgentStore {
         await writeFile(temporary, JSON.stringify(next), "utf8");
         await rename(temporary, join(this.directory, "agents.json"));
         this.state = next;
+        for (const listener of this.listeners) {
+          try {
+            listener(scope === "personal" ? null : projectId);
+          } catch {
+            // Observers cannot roll back saved data.
+          }
+        }
       });
     this.queue = operation;
     return operation;

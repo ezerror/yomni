@@ -80,6 +80,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       tools,
       services: {
         "pal.agents.source": createExecutorSource(host, {
+          subscribe: (listener, scope) =>
+            store.onChanged((projectId) => {
+              if (projectId === null || projectId === scope.projectId)
+                listener();
+            }),
           list: async (scope) => ({
             title: "Agents",
             settings: true,

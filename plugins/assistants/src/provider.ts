@@ -510,6 +510,29 @@ export async function assistantContributions(
       })),
     services: {
       [SOURCE]: createExecutorSource(activation, {
+        subscribe: (listener) => {
+          const snapshot = () =>
+            JSON.stringify(
+              service()
+                .list()
+                .map(
+                  ({
+                    mainSessionId: _session,
+                    updatedAt: _updated,
+                    ...assistant
+                  }) => assistant,
+                )
+                .sort((a, b) => a.id.localeCompare(b.id)),
+            );
+          let previous = snapshot();
+          return service().onChanged(() => {
+            const next = snapshot();
+            if (next !== previous) {
+              previous = next;
+              listener();
+            }
+          });
+        },
         list: async () => ({
           title: "Personal assistants",
           items: service()

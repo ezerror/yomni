@@ -13,6 +13,27 @@ async function fixture(t) {
   await store.load();
   return { store, directory };
 }
+
+test("source listeners receive only committed personal or project edits and can unsubscribe", async (t) => {
+  const { store } = await fixture(t);
+  const changes = [];
+  const close = store.onChanged((projectId) => changes.push(projectId));
+  await store.change("a", "project", 0, (rows) => {
+    rows.push({ ...store.snapshot(null).rows[0], name: "Project agent" });
+  });
+  await assert.rejects(
+    store.change("b", "project", 0, () => {}),
+    /配置已在/,
+  );
+  assert.deepEqual(changes, ["a"]);
+  await store.change(null, "personal", 1, (rows) => {
+    rows[0].name = "Personal agent";
+  });
+  assert.deepEqual(changes, ["a", null]);
+  close();
+  await store.change("b", "project", 2, () => {});
+  assert.deepEqual(changes, ["a", null]);
+});
 test("project overrides stay local and archived members block new team resolution", async (t) => {
   const { store } = await fixture(t);
   const reviewer = store

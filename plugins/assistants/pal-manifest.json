@@ -1061,6 +1061,24 @@
           }
         },
         {
+          "id": "pal.app-assistants.source.changed",
+          "title": "Observe selectable assistant changes",
+          "description": "Observe changes to available assistant entries and policies.",
+          "locales": {
+            "zh": {
+              "title": "订阅可选助手变化",
+              "description": "订阅可用助手条目及策略的变化。"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.executors.source",
+            "operation": "changed"
+          }
+        },
+        {
           "id": "pal.app-assistants.source.resolve",
           "title": "Read a selected execution policy",
           "description": "Read a selected execution policy",
@@ -1217,7 +1235,8 @@
     "pal.context.lifetime": 2,
     "pal.context.selectService": 1,
     "pal.context.catalog": 1,
-    "pal.tasks.start": 1
+    "pal.tasks.start": 1,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "contributions": ["permissions", "commands", "slotContributions", "services"],
   "optionalPermissions": [

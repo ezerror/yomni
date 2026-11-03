@@ -95,6 +95,24 @@
           }
         },
         {
+          "id": "pal.executors.catalog.changed",
+          "title": "Observe available agents and teams",
+          "description": "Observe changes to agent sources and selectable entries.",
+          "locales": {
+            "zh": {
+              "title": "订阅智能体与团队变化",
+              "description": "订阅智能体来源及可选条目的变化。"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "pal.conversations.executors",
+            "operation": "changed"
+          }
+        },
+        {
           "id": "pal.executors.catalog.resolve",
           "title": "Resolve a selected agent or team",
           "description": "Read the current policy from its enabled source.",

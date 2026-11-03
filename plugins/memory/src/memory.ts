@@ -77,6 +77,7 @@ export class Memory {
       // One network operation per tick keeps UI writes responsive and permits fair retries.
       const source = eligible.sort((a, b) => a.nextAttempt - b.nextAttempt)[0];
       if (!source) return;
+      const previousState = source.state;
       const bounded = AbortSignal.any([signal, AbortSignal.timeout(15_000)]);
       try {
         if (source.state === "pending") {
@@ -117,7 +118,7 @@ export class Memory {
           Math.min(300_000, 2_000 * 2 ** Math.min(source.attempts, 7));
       }
       await this.store.save();
-      this.changed();
+      if (source.state !== previousState) this.changed();
     });
   }
   forget(project: string, document: string) {

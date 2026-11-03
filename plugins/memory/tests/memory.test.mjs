@@ -24,6 +24,7 @@ async function fixture(t) {
   await store.load();
   store.config.configured = true;
   const calls = [];
+  const notifications = [];
   let status = "completed";
   const engine = {
     retain: async (source) => {
@@ -49,8 +50,13 @@ async function fixture(t) {
     dir,
     store,
     calls,
+    notifications,
     engine,
-    memory: new Memory(store, () => engine),
+    memory: new Memory(
+      store,
+      () => engine,
+      () => notifications.push(true),
+    ),
     setStatus: (value) => {
       status = value;
     },
@@ -163,6 +169,80 @@ test("lost retain response retries the same upstream idempotency key", async (t)
   assert.deepEqual(f.calls, [operation, operation]);
   assert.equal(source.state, "submitted");
 });
+test("pending and processing polls persist their schedule without notifying unchanged UI", async (t) => {
+  const f = await fixture(t);
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  await f.memory.observe(event());
+  await f.memory.tick(f.signal);
+  const source = Object.values(f.store.sources)[0];
+  assert.equal(f.notifications.length, 2);
+  let polls = 0;
+  for (const status of ["pending", "processing", "pending", "processing"]) {
+    f.engine.operation = async () => {
+      polls++;
+      return status;
+    };
+    now += 2_000;
+    await f.memory.tick(f.signal);
+    assert.equal(source.state, "submitted");
+    assert.equal(source.nextAttempt, now + 2_000);
+    assert.equal(f.notifications.length, 2);
+    const persisted = new Store(f.dir);
+    await persisted.load();
+    assert.equal(persisted.sources[source.id].nextAttempt, now + 2_000);
+    const previousPolls = polls;
+    await f.memory.tick(f.signal);
+    assert.equal(polls, previousPolls);
+  }
+  assert.equal(polls, 4);
+});
+test("extraction transitions notify while internal retry counters stay silent", async (t) => {
+  const f = await fixture(t);
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  await f.memory.observe(event());
+  await f.memory.tick(f.signal);
+  const source = Object.values(f.store.sources)[0];
+  assert.equal(f.notifications.length, 2);
+  now += 2_000;
+  f.setStatus("failed");
+  await f.memory.tick(f.signal);
+  assert.equal(source.state, "pending");
+  assert.equal(source.attempts, 1);
+  assert.equal(source.nextAttempt, now + 4_000);
+  assert.equal(f.notifications.length, 3);
+
+  const retain = f.engine.retain;
+  f.engine.retain = async () => {
+    throw new Error("Service unavailable");
+  };
+  now += 4_000;
+  await f.memory.tick(f.signal);
+  assert.equal(source.state, "pending");
+  assert.equal(source.attempts, 2);
+  assert.equal(source.nextAttempt, now + 8_000);
+  assert.equal(f.notifications.length, 3);
+  const persisted = new Store(f.dir);
+  await persisted.load();
+  assert.equal(persisted.sources[source.id].attempts, 2);
+  assert.equal(persisted.sources[source.id].nextAttempt, now + 8_000);
+
+  f.engine.retain = retain;
+  now += 8_000;
+  await f.memory.tick(f.signal);
+  assert.equal(source.state, "submitted");
+  assert.equal(source.attempts, 0);
+  assert.equal(f.notifications.length, 4);
+  f.setStatus("completed");
+  now += 2_000;
+  await f.memory.tick(f.signal);
+  assert.equal(source.state, "done");
+  assert.equal(source.text, "");
+  assert.equal(f.notifications.length, 5);
+  await f.memory.tick(f.signal);
+  assert.equal(f.notifications.length, 5);
+});
 test("deletion waits for in-flight extraction and tombstones prevent replay resurrection", async (t) => {
   const f = await fixture(t);
   await f.memory.observe(event());
@@ -170,8 +250,10 @@ test("deletion waits for in-flight extraction and tombstones prevent replay resu
   const source = Object.values(f.store.sources)[0];
   f.setStatus("processing");
   await f.memory.forget(source.project, source.id);
+  assert.equal(f.notifications.length, 3);
   await f.memory.tick(f.signal);
   assert.equal(f.calls.includes("delete"), false);
+  assert.equal(f.notifications.length, 3);
   const context = {
     projectId: source.project,
     sessionId: "another-session",
@@ -187,6 +269,7 @@ test("deletion waits for in-flight extraction and tombstones prevent replay resu
   assert.equal(source.state, "deleted");
   assert.equal(source.text, "");
   assert.equal(source.label, "");
+  assert.equal(f.notifications.length, 4);
   await f.memory.observe(event());
   assert.equal(source.state, "deleted");
 });

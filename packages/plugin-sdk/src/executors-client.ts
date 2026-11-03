@@ -16,6 +16,10 @@ export class ExecutorCatalogClient {
       this.scope(context),
     ) as Promise<ConversationExecutorCatalog>;
   }
+  /** Subscribe before reading the catalog to retain changes during the initial load. */
+  changes(context: ServiceCallScope = {}): AsyncIterableIterator<unknown> {
+    return this.handle.subscribe("changed", this.scope(context));
+  }
   resolve(
     reference: ConversationExecutorRef,
     context: ServiceCallScope = {},
