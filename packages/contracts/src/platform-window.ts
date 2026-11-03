@@ -49,10 +49,12 @@ export interface PlatformWindowApi {
 
 /** Root frontends receive native primitives and their own declared service handles. */
 export interface NativeJumpListGroup {
+  /** Omitted preserves a named custom category; tasks use the Windows Tasks area. */
+  readonly type?: "custom" | "tasks" | undefined;
   readonly title: string;
   readonly items: readonly {
     readonly title: string;
-    readonly description?: string;
+    readonly description?: string | undefined;
     readonly args: string;
   }[];
 }

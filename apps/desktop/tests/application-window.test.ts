@@ -64,6 +64,7 @@ import {
   ELECTRON_PLATFORM_OWNER,
 } from "../src/main/platform/electron-platform-source";
 import { PluginWindowHost } from "../src/main/platform/plugin-window-host";
+import { app } from "electron";
 
 const cleanups: (() => Promise<void> | void)[] = [];
 afterEach(async () => {
@@ -282,9 +283,18 @@ it("loads a declared root frontend, uses its ordinary data services and releases
             title: "Pinned",
             items: [{ title: "Example", args: "--pal-task=example" }],
           },
+          {
+            type: "tasks",
+            title: "Actions",
+            items: [{ title: "New", args: "--new" }],
+          },
         ],
       }),
     ).toBe(true);
+    expect(app.setJumpList).toHaveBeenLastCalledWith([
+      expect.objectContaining({ type: "custom", name: "Pinned" }),
+      { type: "tasks", items: [expect.objectContaining({ args: "--new" })] },
+    ]);
   }
   const overlays = electron.handlers.get("pal.application.overlay")!;
   const { id } = await overlays(event, {

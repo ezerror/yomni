@@ -46,6 +46,7 @@ export function workbenchJumpList(
         })),
       })),
     {
+      type: "tasks" as const,
       title: "PAL",
       items: [{ title: t("tray.newConversation"), args: "--pal-new-chat" }],
     },

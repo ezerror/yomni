@@ -30,3 +30,13 @@ it("keeps running, pinned and recent shortcuts sorted and excludes removed, arch
   );
   expect(workbenchJumpList(conversations, false, t)).toEqual([]);
 });
+
+it("puts the new-conversation action in standard Tasks without a custom PAL category", () => {
+  expect(workbenchJumpList([], true, t)).toEqual([
+    {
+      type: "tasks",
+      title: "PAL",
+      items: [{ title: "tray.newConversation", args: "--pal-new-chat" }],
+    },
+  ]);
+});

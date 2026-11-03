@@ -2,6 +2,7 @@ import { appIcon } from "../window/app-icon";
 import { hostIpcResult } from "../ipc/host-ipc-result";
 import { withNativeWindow } from "./native-window-context";
 import { NativeTray } from "./native-tray";
+import { NativeJumpList } from "./native-jump-list";
 import { setTaskbarBadge } from "../window/taskbar-badge";
 import type { PlatformTrayItem } from "@anypal/contracts/platform-tray";
 import type { EventEmitter } from "node:events";
@@ -75,6 +76,7 @@ export class PluginWindowHost {
   private readonly closeListeners = new WeakSet<BrowserWindow>();
   private readonly closing = new WeakSet<BrowserWindow>();
   private readonly tray = new NativeTray();
+  private readonly jumpList = new NativeJumpList();
   private quitting = false;
   private jumpListOwner: Page | undefined;
   private readonly jumpListListeners = new WeakSet<Page>();
@@ -293,6 +295,7 @@ export class PluginWindowHost {
               groups: z.array(
                 z
                   .object({
+                    type: z.enum(["custom", "tasks"]).optional(),
                     title: z.string(),
                     items: z.array(
                       z
@@ -315,7 +318,7 @@ export class PluginWindowHost {
         return request.operation === "clear" ? undefined : false;
       if (request.operation === "clear") {
         if (this.jumpListOwner?.key === page.key) {
-          app.setJumpList(null);
+          this.jumpList.clear();
           this.jumpListOwner = undefined;
         }
         return;
@@ -328,29 +331,13 @@ export class PluginWindowHost {
           () => {
             if (this.jumpListOwner?.key === page.key && !this.quitting) {
               this.jumpListOwner = undefined;
-              app.setJumpList(null);
+              this.jumpList.clear();
             }
           },
           { once: true },
         );
       }
-      return (
-        app.setJumpList(
-          request.groups.map((group) => ({
-            type: "custom" as const,
-            name: group.title,
-            items: group.items.map((item) => ({
-              type: "task" as const,
-              title: item.title,
-              description: item.description ?? item.title,
-              args: item.args,
-              program: process.execPath,
-              iconPath: process.execPath,
-              iconIndex: 0,
-            })),
-          })),
-        ) === "ok"
-      );
+      return this.jumpList.set(request.groups);
     });
     ipcMain.handle("pal.application.clipboard", (event, input) => {
       this.page(event);
