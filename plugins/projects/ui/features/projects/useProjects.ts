@@ -36,7 +36,8 @@ export function useProjects() {
           .find((item) => item.manifest.id === metadata.pal.id)
           ?.serviceConnections?.find((item) => item.alias === "projects");
         const nextBinding =
-          connection?.state === "connected"
+          connection?.state === "connected" ||
+          connection?.state === "provider-deferred"
             ? JSON.stringify(connection.binding)
             : undefined;
         if (binding !== nextBinding) {

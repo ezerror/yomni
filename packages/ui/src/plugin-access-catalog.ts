@@ -352,7 +352,8 @@ export function collectPluginAccess(
       ? "review"
       : !connection
         ? "connection-unknown"
-        : connection.state === "connected"
+        : connection.state === "connected" ||
+            connection.state === "provider-deferred"
           ? "provider-ready"
           : connection.state === "binding-ambiguous" ||
               connection.state === "binding-missing" ||

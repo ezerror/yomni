@@ -8,6 +8,7 @@ export type PluginServiceConnectionState =
   | "provider-disabled"
   | "provider-unapproved"
   | "provider-error"
+  | "provider-deferred"
   | "provider-unavailable"
   | "service-missing"
   | "contract-mismatch"

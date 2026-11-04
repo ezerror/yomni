@@ -45,7 +45,7 @@ export function createFrontendServiceHandle(
   apiVersion = 1,
   binding?: ServiceBinding,
 ): ServiceHandle {
-  const registrations = new Set<Promise<FrontendServiceChannel>>();
+  const registrations = new Set<Promise<void>>();
   const options = (scope?: ServiceCallScope): FrontendServiceOptions => {
     scope?.signal?.throwIfAborted();
     const data = {
@@ -79,15 +79,23 @@ export function createFrontendServiceHandle(
     let closed = false,
       pulling = false;
     let failure: unknown;
+    let registration: Promise<void> | undefined;
+    const closure = new AbortController();
+    const signal = scope?.signal
+      ? AbortSignal.any([scope.signal, closure.signal])
+      : closure.signal;
     const start = () => (opened ??= (async () => transport.open(request))());
-    const wait = <T>(pending: Promise<T>) =>
-      scope?.signal ? abortable(pending, scope.signal) : pending;
+    const wait = <T>(pending: Promise<T>) => abortable(pending, signal);
     const close = async () => {
       if (closed) return;
       closed = true;
+      closure.abort();
       scope?.signal?.removeEventListener("abort", abort);
+      if (registration) registrations.delete(registration);
       if (opened)
-        await opened
+        // Local cancellation cannot wait for provider activation or registration.
+        // Its eventual channel still belongs to this iterator and must be closed.
+        void opened
           .then(
             (channel) => transport.close(channel.id),
             () => {},
@@ -100,11 +108,17 @@ export function createFrontendServiceHandle(
     };
     scope?.signal?.addEventListener("abort", abort, { once: true });
     if (kind === "subscription") {
-      const registration = start();
+      registration = wait(start()).then(
+        () => {},
+        (error) => {
+          if (!closed) throw error;
+        },
+      );
       registrations.add(registration);
+      const pending = registration;
       registration.then(
-        () => registrations.delete(registration),
-        () => registrations.delete(registration),
+        () => registrations.delete(pending),
+        () => registrations.delete(pending),
       );
       // Keep registration failures observable by next() without unhandled rejections.
       void registration.catch(() => {});
@@ -132,7 +146,9 @@ export function createFrontendServiceHandle(
           }
           return { done: false, value: item.value };
         } catch (error) {
+          const returned = closed && !failure;
           await close();
+          if (returned) return { done: true, value: undefined };
           throw error;
         } finally {
           pulling = false;

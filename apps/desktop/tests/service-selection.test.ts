@@ -1,5 +1,9 @@
 import { expect, it, vi } from "vitest";
-import type { PluginContext, PluginManifest } from "@anypal/contracts";
+import type {
+  PluginContext,
+  PluginManifest,
+  ServiceHandle,
+} from "@anypal/contracts";
 import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
 
 const contract = { contract: "example.inference", apiVersion: 1 };
@@ -262,6 +266,99 @@ it.each(["request", "consumer"] as const)(
       await rejected;
     } finally {
       release();
+      await f.runtime.close();
+    }
+  },
+);
+
+it.each([
+  { ended: "request", scenario: "one request cancelled" },
+  { ended: "consumer", scenario: "one consumer disposed" },
+  { ended: "none", scenario: "both selectors active" },
+] as const)(
+  "shares one provider load between backend selectors with $scenario",
+  async ({ ended }) => {
+    const f = await fixture();
+    let release!: () => void;
+    let entered!: () => void;
+    const loading = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      entered = resolve;
+    });
+    const load = f.loads.get("example.alpha")!;
+    const original = load.getMockImplementation()!;
+    load.mockImplementationOnce(async () => {
+      entered();
+      await loading;
+      return original();
+    });
+    let other!: PluginContext;
+    const otherId = "example.other";
+    f.runtime.add({
+      manifest: manifest(otherId, {
+        consumes: {
+          inference: {
+            ...contract,
+            optional: true,
+            autoBind: true,
+            bindingMode: "dynamic",
+          },
+        },
+      }),
+      load: async () => ({
+        activate: async (context) => {
+          other = context;
+        },
+      }),
+    });
+    f.enabled.add(otherId);
+    const request = new AbortController();
+    let selection: Promise<ServiceHandle> | undefined;
+    let surviving: Promise<ServiceHandle> | undefined;
+    try {
+      await f.runtime.reconcile(
+        f.enabled,
+        {},
+        new Set(["example.consumer", otherId]),
+      );
+      const lifetime = f.runtime.lifetime("example.consumer");
+      selection = f.context.selectService!(
+        "inference",
+        binding("example.alpha"),
+        { signal: request.signal },
+      );
+      const rejected =
+        ended === "none"
+          ? undefined
+          : expect(selection).rejects.toThrow(
+              ended === "request" ? "request ended" : "consumer closed",
+            );
+      await started;
+      surviving = other.selectService!("inference", binding("example.alpha"));
+      if (ended === "request") request.abort(new Error("request ended"));
+      else if (ended === "consumer")
+        await lifetime.dispose(new Error("consumer closed"));
+      await rejected;
+      expect(f.runtime.available("example.alpha")).toBe(false);
+      release();
+      const handle = await surviving;
+      expect(await handle.call("generate", {})).toMatchObject({
+        owner: "example.alpha",
+        caller: otherId,
+      });
+      if (ended === "none") {
+        const first = await selection;
+        expect(await first.call("generate", {})).toMatchObject({
+          owner: "example.alpha",
+          caller: "example.consumer",
+        });
+      }
+      expect(load).toHaveBeenCalledOnce();
+    } finally {
+      release();
+      await Promise.allSettled([selection, surviving]);
       await f.runtime.close();
     }
   },

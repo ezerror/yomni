@@ -1,5 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { PluginManifest, ServiceCallContext } from "@anypal/contracts";
+import type {
+  PluginManifest,
+  ServiceCallContext,
+  ServiceHandle,
+} from "@anypal/contracts";
 import { FrontendServiceBroker, PluginRuntime } from "@anypal/plugin-host";
 import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/frontend-services";
 import type { FrontendServiceTransport } from "@anypal/contracts/frontend-services";
@@ -349,7 +353,7 @@ it("SDK aborts a call and cleans up subscription registration completed after re
   host.unblock();
   const events = handle.subscribe("changed");
   await events.return?.();
-  expect(host.subscribers.size).toBe(0);
+  await vi.waitFor(() => expect(host.subscribers.size).toBe(0));
   expect(
     await handle.call(
       "echo",
@@ -409,3 +413,78 @@ it("selecting an already active provider leaves declaration subscriptions unchan
   await pending;
   await changes.return?.();
 });
+
+it.each([
+  { operation: "call", cancellation: "page" },
+  { operation: "call", cancellation: "revoke" },
+  { operation: "subscription", cancellation: "page" },
+  { operation: "subscription", cancellation: "revoke" },
+] as const)(
+  "cancels $operation admission on $cancellation while a shared provider is still loading",
+  async ({ operation, cancellation }) => {
+    const broker = new FrontendServiceBroker();
+    const page = new AbortController();
+    let release!: (handle: ServiceHandle) => void;
+    const loading = new Promise<ServiceHandle>((resolve) => {
+      release = resolve;
+    });
+    const call = vi.fn(async () => "ready");
+    const subscribe = vi.fn(async function* () {
+      yield "changed";
+    });
+    const handle: ServiceHandle = {
+      apiVersion: 1,
+      call,
+      stream: async function* () {
+        yield "ready";
+      },
+      subscribe,
+    };
+    const source = {
+      key: {},
+      signal: page.signal,
+      scope: {},
+      handle: vi.fn(() => loading),
+    };
+    const other = {
+      ...source,
+      key: {},
+      signal: new AbortController().signal,
+    };
+    const pending =
+      operation === "call"
+        ? broker.call(source, { alias: "data", method: "read" })
+        : broker.open(source, {
+            alias: "data",
+            method: "changed",
+            kind: "subscription",
+          });
+    let settled = false;
+    void pending.then(
+      () => {
+        settled = true;
+      },
+      () => {
+        settled = true;
+      },
+    );
+    const rejected = expect(pending).rejects.toThrow(
+      cancellation === "page" ? "page closed" : "source revoked",
+    );
+    const surviving = broker.call(other, { alias: "data", method: "read" });
+    try {
+      if (cancellation === "page") page.abort(new Error("page closed"));
+      else broker.revoke(source.key);
+      await vi.waitFor(() => expect(settled).toBe(true));
+      await rejected;
+      expect(call).not.toHaveBeenCalled();
+      expect(subscribe).not.toHaveBeenCalled();
+    } finally {
+      release(handle);
+      await rejected.catch(() => {});
+      await expect(surviving).resolves.toBe("ready");
+    }
+    expect(call).toHaveBeenCalledOnce();
+    expect(subscribe).not.toHaveBeenCalled();
+  },
+);

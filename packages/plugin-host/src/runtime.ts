@@ -1154,10 +1154,15 @@ export class PluginRuntime {
       throw new Error(`Requested service does not satisfy ${alias}: ${issue}`);
     if (!this.wanted.has(binding.provider) || !this.canDemand(binding.provider))
       throw new Error("Requested service provider is not enabled or available");
+    // The current activation controller is allocated before its module finishes loading.
     const generation =
-      target.generation +
-      (target.activating || target.state === "active" ? 0 : 1);
-    await this.demand(binding.provider);
+      target.generation + (target.controller?.signal.aborted === false ? 0 : 1);
+    const admissionSignal = AbortSignal.any([
+      controller.signal,
+      consumer.lifetime!.signal,
+      ...(selectedScope.signal ? [selectedScope.signal] : []),
+    ]);
+    await cancellable(this.demand(binding.provider), admissionSignal);
     check();
     if (
       this.entries.get(binding.provider) !== target ||
@@ -1516,6 +1521,14 @@ export class PluginRuntime {
                 if (!granted(binding.provider)) return "provider-unapproved";
                 if (!enabled(provider)) return "provider-disabled";
                 if (provider.state === "error") return "provider-error";
+                if (
+                  provider.state === "inactive" &&
+                  requirement.optional &&
+                  requirement.autoBind &&
+                  requirement.bindingMode === "dynamic" &&
+                  this.canDemand(binding.provider)
+                )
+                  return "provider-deferred";
                 if (!this.available(binding.provider))
                   return "provider-unavailable";
                 try {

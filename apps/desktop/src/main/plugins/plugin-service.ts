@@ -236,9 +236,44 @@ export class PluginService {
   serviceHandle(owner: string, alias: string, projectId?: string) {
     return this.runtime.serviceHandle(owner, alias, projectId);
   }
+  private boundServiceHandle(
+    owner: string,
+    alias: string,
+    scope?: import("@anypal/contracts").ServiceCallScope,
+  ) {
+    scope?.signal?.throwIfAborted();
+    try {
+      return this.runtime.serviceHandle(owner, alias, scope?.projectId);
+    } catch (error) {
+      const connection = this.runtime
+        .serviceConnections(owner)
+        .find((item) => item.alias === alias && !item.selection);
+      if (connection?.state !== "provider-deferred" || !connection.binding)
+        throw error;
+      const lifetime = this.runtime.lifetime(owner).signal;
+      const binding = connection.binding;
+      const signal = scope?.signal
+        ? AbortSignal.any([lifetime, scope.signal])
+        : lifetime;
+      return cancellable(this.demand(binding.provider), signal).then(() => {
+        lifetime.throwIfAborted();
+        scope?.signal?.throwIfAborted();
+        const current = this.runtime
+          .serviceConnections(owner)
+          .find((item) => item.alias === alias && !item.selection);
+        if (
+          current?.binding?.provider !== binding.provider ||
+          current.binding.service !== binding.service
+        )
+          throw new Error("Service binding changed during activation");
+        return this.runtime.serviceHandle(owner, alias, scope?.projectId);
+      });
+    }
+  }
   /** Native adapters enter through the current declared connection after a rebind. */
   admitNativeServiceHandle(owner: string, alias: string, signal?: AbortSignal) {
-    const resolve = () => this.runtime.serviceHandle(owner, alias);
+    const resolve = () =>
+      this.boundServiceHandle(owner, alias, signal ? { signal } : undefined);
     try {
       return resolve();
     } catch (error) {
@@ -284,7 +319,7 @@ export class PluginService {
       throw new Error("Frontend service must be a declared data service");
     return binding
       ? this.runtime.selectService(owner, alias, binding, scope)
-      : this.runtime.serviceHandle(owner, alias, scope?.projectId);
+      : this.boundServiceHandle(owner, alias, scope);
   }
   async demand(owner: string): Promise<void> {
     const active = this.runtime.available(owner);

@@ -9,6 +9,8 @@ import type {
   ServiceHandle,
 } from "@anypal/contracts";
 import { collectPluginAccess } from "@anypal/ui/plugin-access-catalog";
+import { PluginService } from "../src/main/plugins/plugin-service";
+import { currentServiceHandle } from "../src/main/plugins/current-service-handle";
 
 const contract = "example.records";
 const manifest = (id: string, extra: Partial<PluginManifest> = {}) =>
@@ -124,6 +126,156 @@ function fixture(requirement: Partial<PluginServiceRequirement> = {}) {
 }
 
 describe("runtime service connection diagnostics", () => {
+  it("starts a selected optional provider through the shared frontend and native admission", async () => {
+    const f = fixture({ autoBind: true, bindingMode: "dynamic" });
+    const provider = f.addProvider("example.a");
+    const selected = new Set(["example.a", f.consumer.id]);
+    const start = () =>
+      f.runtime.reconcile(selected, f.bind(), new Set([f.consumer.id]));
+    const demand = vi.fn((id: string) => f.runtime.demand(id));
+    const plugins = Object.assign(Object.create(PluginService.prototype), {
+      runtime: f.runtime,
+      sources: new Map([[f.consumer.id, { manifest: f.consumer }]]),
+      demand,
+    }) as PluginService;
+    try {
+      await start();
+      expect(f.runtime.available(f.consumer.id)).toBe(true);
+      const deferred = f.snapshot();
+      expect(deferred).toMatchObject({
+        state: "provider-deferred",
+        binding: f.bind()[f.consumer.id]!.records,
+      });
+      const catalog = collectPluginAccess(
+        f.consumer,
+        [
+          {
+            manifest: provider.manifest,
+            effectiveEnabled: true,
+            granted: true,
+          } as unknown as PluginStatus,
+        ],
+        {
+          manifest: f.consumer,
+          effectiveEnabled: true,
+          granted: true,
+          serviceConnections: [deferred],
+        } as unknown as PluginStatus,
+      );
+      expect(catalog.requested[0]).toMatchObject({
+        providerId: "example.a",
+        connection: deferred,
+        state: "provider-ready",
+      });
+      expect(demand).not.toHaveBeenCalled();
+      const handle = await plugins.frontendServiceHandle(
+        f.consumer.id,
+        "records",
+      );
+      expect(await handle.call("list", {})).toBe("example.a");
+      expect(f.snapshot().state).toBe("connected");
+      expect(demand).toHaveBeenCalledOnce();
+
+      await f.runtime.reconcile(new Set([f.consumer.id]), f.bind());
+      await expect(
+        plugins.frontendServiceHandle(f.consumer.id, "records"),
+      ).rejects.toThrow();
+      expect(demand).toHaveBeenCalledOnce();
+
+      await start();
+      expect(f.snapshot().state).toBe("provider-deferred");
+      const native = await plugins.admitNativeServiceHandle(
+        f.consumer.id,
+        "records",
+      );
+      expect(await native.call("list", {})).toBe("example.a");
+      expect(demand).toHaveBeenCalledTimes(2);
+    } finally {
+      await f.runtime.close();
+    }
+  });
+  it.each(["request", "consumer"] as const)(
+    "cancels native admission when its %s ends while a shared provider is loading",
+    async (ended) => {
+      const f = fixture({ autoBind: true, bindingMode: "dynamic" });
+      const provider = f.addProvider("example.a");
+      const load = provider.load;
+      let release!: () => void;
+      let entered!: () => void;
+      const loading = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const started = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      provider.load = async () => {
+        entered();
+        await loading;
+        return load();
+      };
+      const other = manifest("example.other", {
+        consumes: f.consumer.consumes!,
+      });
+      f.runtime.add({
+        manifest: other,
+        load: async () => ({ activate: async () => {} }),
+      });
+      const selected = new Set(["example.a", f.consumer.id, other.id]);
+      const bindings = {
+        ...f.bind(),
+        [other.id]: f.bind()[f.consumer.id]!,
+      };
+      const plugins = Object.assign(Object.create(PluginService.prototype), {
+        runtime: f.runtime,
+        sources: new Map([
+          [f.consumer.id, { manifest: f.consumer }],
+          [other.id, { manifest: other }],
+        ]),
+        demand: (id: string) => f.runtime.demand(id),
+      }) as PluginService;
+      const native = (owner: string) =>
+        currentServiceHandle(
+          () => plugins.serviceHandle(owner, "records"),
+          (scope) =>
+            plugins.admitNativeServiceHandle(owner, "records", scope?.signal),
+        );
+      const request = new AbortController();
+      let pending: Promise<unknown> | undefined;
+      let surviving: Promise<unknown> | undefined;
+      try {
+        await f.runtime.reconcile(
+          selected,
+          bindings,
+          new Set([f.consumer.id, other.id]),
+        );
+        const lifetime = f.runtime.lifetime(f.consumer.id);
+        pending = native(f.consumer.id).call(
+          "list",
+          {},
+          {
+            signal: request.signal,
+          },
+        );
+        const rejected = expect(pending).rejects.toThrow(
+          ended === "request" ? "request ended" : "consumer closed",
+        );
+        await started;
+        surviving = native(other.id).call("list", {});
+        if (ended === "request") request.abort(new Error("request ended"));
+        else await lifetime.dispose(new Error("consumer closed"));
+        await rejected;
+        expect(f.runtime.available("example.a")).toBe(false);
+        expect(f.invoke).not.toHaveBeenCalled();
+        release();
+        await expect(surviving).resolves.toBe("example.a");
+        expect(f.invoke).toHaveBeenCalledOnce();
+      } finally {
+        release();
+        await Promise.allSettled([pending, surviving]);
+        await f.runtime.close();
+      }
+    },
+  );
   it("reports the selected provider among several candidates and projects the same facts into details", async () => {
     const f = fixture();
     const a = f.addProvider("example.a");

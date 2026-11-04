@@ -94,7 +94,7 @@ const clone = (value: unknown) => {
 /** Clone IPC adapter only. Admission, permissions, provider generations and cancellation stay in the runtime. */
 export class FrontendServiceBroker {
   private readonly channels = new Map<string, Channel>();
-  private readonly calls = new Map<
+  private readonly requests = new Map<
     symbol,
     { key: object; controller: AbortController }
   >();
@@ -108,9 +108,12 @@ export class FrontendServiceBroker {
     const signal = AbortSignal.any([source.signal, controller.signal]);
     const scope = callScope(source, request, signal);
     const token = Symbol("frontend-service-call");
-    this.calls.set(token, { key: source.key, controller });
+    this.requests.set(token, { key: source.key, controller });
     try {
-      const handle = await source.handle(request.alias, request.binding, scope);
+      const handle = await raceAbort(
+        () => source.handle(request.alias, request.binding, scope),
+        signal,
+      );
       signal.throwIfAborted();
       const result = await raceAbort(
         () => handle.call(request.method, clone(request.input), scope),
@@ -119,7 +122,7 @@ export class FrontendServiceBroker {
       signal.throwIfAborted();
       return clone(result);
     } finally {
-      this.calls.delete(token);
+      this.requests.delete(token);
     }
   }
 
@@ -133,30 +136,39 @@ export class FrontendServiceBroker {
     const controller = new AbortController();
     const signal = AbortSignal.any([source.signal, controller.signal]);
     const scope = callScope(source, request, signal);
-    const handle = await source.handle(request.alias, request.binding, scope);
-    signal.throwIfAborted();
-    const abort = () => this.stop(id);
-    const channel: Channel = {
-      source,
-      controller,
-      signal,
-      pulling: false,
-      detach: () => source.signal.removeEventListener("abort", abort),
-      create: () =>
-        request.kind === "stream"
-          ? handle.stream(request.method, input, scope)
-          : (async function* () {
-              yield await handle.call(request.method, input, scope);
-            })(),
-    };
-    // Registry subscriptions register synchronously. No next() is issued here.
-    if (request.kind === "subscription")
-      channel.iterator = handle.subscribe(request.method, scope);
-    source.signal.addEventListener("abort", abort, { once: true });
-    this.channels.set(id, channel);
-    if (source.signal.aborted) this.stop(id);
-    source.signal.throwIfAborted();
-    return { id };
+    const token = Symbol("frontend-service-open");
+    this.requests.set(token, { key: source.key, controller });
+    try {
+      const handle = await raceAbort(
+        () => source.handle(request.alias, request.binding, scope),
+        signal,
+      );
+      signal.throwIfAborted();
+      const abort = () => this.stop(id);
+      const channel: Channel = {
+        source,
+        controller,
+        signal,
+        pulling: false,
+        detach: () => signal.removeEventListener("abort", abort),
+        create: () =>
+          request.kind === "stream"
+            ? handle.stream(request.method, input, scope)
+            : (async function* () {
+                yield await handle.call(request.method, input, scope);
+              })(),
+      };
+      // Registry subscriptions register synchronously. No next() is issued here.
+      if (request.kind === "subscription")
+        channel.iterator = handle.subscribe(request.method, scope);
+      signal.addEventListener("abort", abort, { once: true });
+      this.channels.set(id, channel);
+      if (signal.aborted) this.stop(id);
+      signal.throwIfAborted();
+      return { id };
+    } finally {
+      this.requests.delete(token);
+    }
   }
 
   async next(
@@ -199,9 +211,9 @@ export class FrontendServiceBroker {
   revoke(key: object): void {
     for (const [id, channel] of this.channels)
       if (channel.source.key === key) this.stop(id);
-    for (const call of this.calls.values())
-      if (call.key === key)
-        call.controller.abort(
+    for (const request of this.requests.values())
+      if (request.key === key)
+        request.controller.abort(
           new ServiceError("CANCELLED", "Frontend service source revoked"),
         );
   }
