@@ -1,9 +1,12 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { once } from "node:events";
+import { Worker } from "node:worker_threads";
+import { runInNewContext } from "node:vm";
 import { frontendRaw } from "../../../packages/plugin-build/src/frontend-raw.mjs";
 
 test("compiler remains an executable Node CLI on Windows and Unix", async () => {
@@ -15,6 +18,119 @@ test("compiler remains an executable Node CLI on Windows and Unix", async () => 
     source.startsWith("#!/usr/bin/env node\n") ||
       source.startsWith("#!/usr/bin/env node\r\n"),
   );
+});
+
+test("inline workers select worker exports while keeping browser/default fallbacks and run without a DOM", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-worker-conditions-"));
+  let thread;
+  try {
+    for (const [name, exports, files] of [
+      [
+        "conditioned",
+        {
+          worker: "./worker.js",
+          browser: "./browser.js",
+          default: "./default.js",
+        },
+        {
+          "worker.js": 'export const choice = "worker";',
+          "browser.js":
+            'document.createElement("i"); export const choice = "browser";',
+          "default.js": 'export const choice = "default";',
+        },
+      ],
+      [
+        "browser-fallback",
+        { browser: "./browser.js", default: "./default.js" },
+        {
+          "browser.js": 'export default "browser-fallback";',
+          "default.js": 'export default "wrong-default";',
+        },
+      ],
+      [
+        "default-fallback",
+        { default: "./default.js" },
+        {
+          "default.js": 'export default "default-fallback";',
+        },
+      ],
+    ]) {
+      const directory = join(root, "node_modules", name);
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        join(directory, "package.json"),
+        JSON.stringify({ name, type: "module", exports }),
+      );
+      for (const [name, contents] of Object.entries(files))
+        await writeFile(join(directory, name), contents);
+    }
+    await writeFile(
+      join(root, "entry.worker.js"),
+      `
+      import { choice } from "conditioned";
+      import browser from "browser-fallback";
+      import standard from "default-fallback";
+      self.onmessage = ({ data }) => self.postMessage({ choice, browser, standard, data, hasDocument: typeof document !== "undefined" });
+    `,
+    );
+    const result = await build({
+      stdin: {
+        contents:
+          'export { default as WorkerConstructor } from "./entry.worker.js?worker&inline"; export { choice } from "conditioned";',
+        resolveDir: root,
+      },
+      bundle: true,
+      write: false,
+      format: "cjs",
+      platform: "browser",
+      logLevel: "silent",
+      plugins: [frontendRaw()],
+    });
+    let workerSource;
+    let revoked = false;
+    const module = { exports: {} };
+    runInNewContext(result.outputFiles[0].text, {
+      module,
+      document: { createElement: () => ({}) },
+      Worker: class {},
+      Blob: class {
+        constructor(parts) {
+          workerSource = parts.join("");
+        }
+      },
+      URL: {
+        createObjectURL: () => "blob:fixture",
+        revokeObjectURL: () => {
+          revoked = true;
+        },
+      },
+    });
+    assert.equal(module.exports.choice, "browser");
+    new module.exports.WorkerConstructor();
+    assert.equal(revoked, true);
+    thread = new Worker(
+      `
+      const { parentPort } = require("node:worker_threads");
+      globalThis.self = globalThis;
+      globalThis.postMessage = value => parentPort.postMessage(value);
+      parentPort.on("message", data => globalThis.onmessage({ data }));
+      ${workerSource}
+    `,
+      { eval: true },
+    );
+    const reply = once(thread, "message");
+    thread.postMessage({ fixture: "ordered worker input" });
+    assert.deepEqual((await reply)[0], {
+      choice: "worker",
+      browser: "browser-fallback",
+      standard: "default-fallback",
+      data: { fixture: "ordered worker input" },
+      hasDocument: false,
+    });
+  } finally {
+    await thread?.terminate();
+    await rm(root, { recursive: true, force: true });
+  }
 });
 test("raw imports retain normal resolution and dependency checks", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-raw-"));

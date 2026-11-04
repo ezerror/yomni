@@ -14,7 +14,7 @@ export function frontendRaw() {
       builder.onLoad({ filter: /.*/, namespace: "plugin-inline-worker" }, async (args) => {
         const worker = await build({
           entryPoints: [args.path], bundle: true, write: false, format: "esm",
-          platform: "browser", target: "es2022", minify: true, metafile: true,
+          platform: "browser", conditions: ["worker"], target: "es2022", minify: true, metafile: true,
           define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent",
         });
         return {

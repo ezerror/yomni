@@ -68,7 +68,7 @@ it("routes all primary pages through stable keys while modal settings preserve t
   ).not.toBe(plugins.key);
   const settings = workbenchPageTarget({ ...base, settings: "general" });
   expect(settings.kind).toBe("settings");
-  expect(workbenchPageTarget({ ...base, settings: "theme" }).key).not.toBe(
+  expect(workbenchPageTarget({ ...base, settings: "theme" }).key).toBe(
     settings.key,
   );
   expect(
@@ -76,6 +76,13 @@ it("routes all primary pages through stable keys while modal settings preserve t
       ...base,
       settings: "general",
       settingsPage: "advanced",
+    }).key,
+  ).not.toBe(settings.key);
+  expect(
+    workbenchPageTarget({
+      ...base,
+      settings: "general",
+      sessionId: "other-session",
     }).key,
   ).not.toBe(settings.key);
   expect(

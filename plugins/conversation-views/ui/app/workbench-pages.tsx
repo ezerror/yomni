@@ -21,7 +21,6 @@ export function workbenchPageTarget(route: WorkbenchPageRoute): {
       kind: "settings",
       key: JSON.stringify([
         "settings",
-        route.settings,
         route.settingsPage,
         route.sessionId ?? null,
       ]),

@@ -22,8 +22,10 @@ function subscribe(listener: () => void) {
     listeners.delete(listener);
   };
 }
-async function load(refresh: boolean) {
-  const services = useApplicationServices();
+async function load(
+  services: ReturnType<typeof useApplicationServices>,
+  refresh: boolean,
+) {
   if (state.busy) return;
   requested = true;
   publish({ ...state, busy: true, error: "" });
@@ -38,7 +40,7 @@ async function load(refresh: boolean) {
       (!Number.isFinite(Date.parse(catalog.updatedAt)) ||
         Date.now() - Date.parse(catalog.updatedAt) > 24 * 60 * 60 * 1000)
     ) {
-      void load(true);
+      void load(services, true);
     }
   } catch (cause) {
     publish({
@@ -50,9 +52,10 @@ async function load(refresh: boolean) {
 }
 /** Shared parameter reference; never determines account model availability. */
 export function useModelCatalog(enabled = true) {
+  const services = useApplicationServices();
   const value = useSyncExternalStore(subscribe, snapshot);
   useEffect(() => {
-    if (enabled && !requested) void load(false);
-  }, [enabled]);
-  return { ...value, refresh: () => load(true) };
+    if (enabled && !requested) void load(services, false);
+  }, [enabled, services]);
+  return { ...value, refresh: () => load(services, true) };
 }

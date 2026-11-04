@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import {
   scopedPlugins,
   observePluginChanges,
+  affectsPluginDeclarations,
 } from "@anypal/plugin-sdk/application-clients";
 import { hostSettingsStyle } from "@anypal/plugin-sdk/react";
 import {
@@ -34,6 +35,7 @@ import {
   themePluginIdFor,
   THEME_CHANGE_EVENT,
 } from "@anypal/ui-runtime/theme";
+import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
 import { readPluginCatalog } from "./catalog";
 import { GeneralSettings } from "./GeneralSettings";
 import { ThemeSettings } from "./ThemeSettings";
@@ -102,33 +104,33 @@ export function SettingsPage(props: SettingsProps) {
     context,
   });
   useEffect(() => {
-    let active = true;
-    const refresh = () =>
-      Promise.all([
-        scopedPlugins(projectId, sessionId, platform).settings(),
-        readPluginCatalog(platform, projectId),
-      ])
-        .then(([found, catalog]) => {
-          if (active) {
-            setPages(found);
-            setThemeIds(
-              catalog.plugins
-                .filter((item) => item.manifest.theme)
-                .map((item) => item.manifest.id),
-            );
-            setError(false);
-          }
-        })
-        .catch(() => {
-          if (active) setError(true);
-        });
-    void refresh();
-    const stop = observePluginChanges(() => void refresh(), platform);
+    const refresh = createLatestRefresh(async (isCurrent) => {
+      try {
+        const [found, catalog] = await Promise.all([
+          scopedPlugins(projectId, sessionId, platform).settings(),
+          readPluginCatalog(platform, projectId),
+        ]);
+        if (!isCurrent()) return;
+        setPages(found);
+        setThemeIds(
+          catalog.plugins
+            .filter((item) => item.manifest.theme)
+            .map((item) => item.manifest.id),
+        );
+        setError(false);
+      } catch {
+        if (isCurrent()) setError(true);
+      }
+    });
+    void refresh.refresh();
+    const stop = observePluginChanges((event) => {
+      if (affectsPluginDeclarations(event)) void refresh.refresh();
+    }, platform);
     return () => {
-      active = false;
+      refresh.dispose();
       stop();
     };
-  }, [projectId, sessionId]);
+  }, [platform, projectId, sessionId]);
   useEffect(() => {
     const sync = () => setActiveTheme(themePluginIdFor(readThemePreferences()));
     window.addEventListener(THEME_CHANGE_EVENT, sync);
