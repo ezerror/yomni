@@ -752,6 +752,16 @@ export const en: Record<keyof typeof zhCN, string> = {
     "Click to insert. Resolves to the conversation ID when sending. Headers using these variables are omitted for discovery and tests.",
   "models.currentConversation": "Conversation ID",
   "connections.title": "Local CLI",
+  "connections.loadFailed":
+    "Could not load local CLIs. Check that the CLI plugin is enabled in Plugins, then retry.",
+  "connections.operationFailed":
+    "Could not update the local CLI. Check its executable path and sign-in, then retry.",
+  "modelAccounts.loadFailed":
+    "Could not load provider accounts. Check that the accounts plugin is enabled in Plugins, then retry.",
+  "modelAccounts.operationFailed":
+    "Could not update the provider account. Check its sign-in and try again.",
+  "modelAccounts.loginFailed":
+    "Could not start sign-in. Check that the accounts plugin is enabled in Plugins, then retry.",
   "connections.description":
     "Use the local CLI’s models, tools and execution workflow.",
   "connections.add": "Add CLI",

@@ -489,6 +489,98 @@ describe("optional permission providers", () => {
     }
   });
 
+  it("admits an optional service from a provider that requires the consumer's own service and permission", async () => {
+    const host = runtime();
+    const basePermission = "example.base.read";
+    const baseDefinition = { ...definition, id: basePermission };
+    const baseContract = { ...contract, contract: "example.base" };
+    let context!: PluginContext;
+    host.add(
+      source(
+        "example.base",
+        async (value) => {
+          context = value;
+          return {
+            permissions: [baseDefinition],
+            services: {
+              "example.base.api": {
+                ...baseContract,
+                methods: {
+                  read: {
+                    requiredPermissions: [basePermission],
+                    call: async () => "base",
+                  },
+                },
+              },
+            },
+          };
+        },
+        {
+          permissions: [basePermission, permission],
+          optionalPermissions: [permission],
+          declarations: { provides: { permissions: [baseDefinition] } },
+          provides: { "example.base.api": baseContract },
+          consumes: {
+            extension: {
+              ...contract,
+              autoBind: true,
+              optional: true,
+              bindingMode: "dynamic",
+            },
+          },
+        },
+      ),
+    );
+    host.add(
+      source(
+        "example.data",
+        async () => ({
+          permissions: [definition],
+          services: {
+            "example.data.api": {
+              ...contract,
+              methods: {
+                read: {
+                  requiredPermissions: [permission],
+                  call: async () => "extension",
+                },
+              },
+            },
+          },
+        }),
+        {
+          permissions: [basePermission, permission],
+          declarations: { provides: { permissions: [definition] } },
+          provides: { "example.data.api": contract },
+          consumes: { base: { ...baseContract, autoBind: true } },
+        },
+      ),
+    );
+    const wanted = new Set(["example.base", "example.data"]);
+    try {
+      await host.reconcile(wanted);
+      expect(host.available("example.base")).toBe(true);
+      expect(host.available("example.data")).toBe(true);
+      expect(context.grantedPermissions.has(permission)).toBe(true);
+      const original = host.serviceHandle("example.base", "extension");
+      await expect(original.call("read", {})).resolves.toBe("extension");
+
+      await host.reconcile(new Set(["example.base"]));
+      expect(context.signal.aborted).toBe(false);
+      expect(context.grantedPermissions.has(permission)).toBe(false);
+      expect(() => host.serviceHandle("example.base", "extension")).toThrow();
+      await expect(original.call("read", {})).rejects.toThrow();
+
+      await host.reconcile(wanted);
+      await expect(
+        host.serviceHandle("example.base", "extension").call("read", {}),
+      ).resolves.toBe("extension");
+      await expect(original.call("read", {})).rejects.toThrow();
+    } finally {
+      await host.close();
+    }
+  });
+
   it("permanently revokes affected old handles, streams, caller snapshots and returned capabilities without restarting the consumer", async () => {
     const host = runtime();
     let context!: PluginContext;

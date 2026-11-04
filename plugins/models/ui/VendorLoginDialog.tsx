@@ -2,6 +2,7 @@ import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
 import { observeVendorLogin } from "@anypal/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Check, ExternalLink, LoaderCircle } from "@anypal/ui/icons";
 import { Button, Input, Select } from "@anypal/ui/primitives";
 import { Dialog, DialogNotice } from "@anypal/ui/dialog";
@@ -23,6 +24,7 @@ export function VendorLoginDialog({
 }) {
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
+  const { t } = useTranslation("core");
   const loginId = useRef("");
   const [events, setEvents] = useState<VendorLoginEvent[]>([]);
   const [answer, setAnswer] = useState("");
@@ -48,7 +50,8 @@ export function VendorLoginDialog({
         else loginId.current = result.loginId;
       })
       .catch((cause) => {
-        if (active) setError(String(cause));
+        console.warn("Provider sign-in unavailable", cause);
+        if (active) setError(t("modelAccounts.loginFailed"));
       });
     return () => {
       active = false;
@@ -90,7 +93,8 @@ export function VendorLoginDialog({
       );
       setAnswer("");
     } catch (cause) {
-      setError(String(cause));
+      console.warn("Provider sign-in response failed", cause);
+      setError(t("modelAccounts.loginFailed"));
     } finally {
       setBusy(false);
     }

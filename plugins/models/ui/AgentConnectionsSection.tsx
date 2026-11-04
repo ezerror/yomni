@@ -8,6 +8,7 @@ import { AgentConnectionEditor } from "./AgentConnectionEditor";
 import { Button, IconButton } from "@anypal/ui/primitives";
 import { ManageItem } from "@anypal/ui/manage-item";
 import { SettingsEmptyState } from "@anypal/ui/settings";
+import { DialogNotice } from "@anypal/ui/dialog";
 
 export function AgentConnectionsSection({
   onChanged,
@@ -23,6 +24,7 @@ export function AgentConnectionsSection({
   const [rows, setRows] = useState<readonly AgentConnection[]>([]);
   const [editing, setEditing] = useState<AgentConnection | null | undefined>();
   const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
   const lastAddRequest = useRef(addRequest);
   useEffect(() => {
     if (addRequest !== lastAddRequest.current) setEditing(null);
@@ -33,15 +35,38 @@ export function AgentConnectionsSection({
     await onChanged();
   }
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
     void services.connections
       .list()
-      .then(setRows)
-      .catch((e) => setError(String(e)))
-      .finally(() => setLoading(false));
-  }, []);
+      .then((value) => {
+        if (active) setRows(value);
+      })
+      .catch((cause) => {
+        console.warn("Local CLI catalog unavailable", cause);
+        if (active) setError(t("connections.loadFailed"));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reload, t]);
   return (
     <section className="agent-connections-section">
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <DialogNotice tone="error">
+          <span>{error}</span>
+          <Button
+            variant="quiet"
+            onClick={() => setReload((value) => value + 1)}
+          >
+            {t("account.retry")}
+          </Button>
+        </DialogNotice>
+      )}
       {!loading && !error && !rows.length && (
         <SettingsEmptyState
           title={zh ? "尚未添加本地 CLI" : "No local CLI connections"}
@@ -69,7 +94,10 @@ export function AgentConnectionsSection({
             void services.connections
               .save({ ...row, enabled })
               .then(refresh)
-              .catch((e) => setError(String(e)));
+              .catch((cause) => {
+                console.warn("Local CLI update failed", cause);
+                setError(t("connections.operationFailed"));
+              });
           }}
           actions={
             <>
@@ -90,7 +118,10 @@ export function AgentConnectionsSection({
                   void services.connections
                     .remove(row.id)
                     .then(refresh)
-                    .catch((e) => setError(String(e)));
+                    .catch((cause) => {
+                      console.warn("Local CLI removal failed", cause);
+                      setError(t("connections.operationFailed"));
+                    });
                 }}
               >
                 <Trash2 size={15} />

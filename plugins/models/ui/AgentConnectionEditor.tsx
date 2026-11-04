@@ -46,22 +46,19 @@ export function AgentConnectionEditor({
     void services.connections
       .adapters()
       .then(setAdapters)
-      .catch((e) => setError(String(e)));
+      .catch((cause) => {
+        console.warn("Local CLI adapters unavailable", cause);
+        setError(t("connections.loadFailed"));
+      });
   }, []);
   async function perform(action: () => Promise<void>) {
     setBusy(true);
     setError("");
     try {
       await action();
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message.replace(
-              /^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/,
-              "",
-            )
-          : String(e),
-      );
+    } catch (cause) {
+      console.warn("Local CLI operation failed", cause);
+      setError(t("connections.operationFailed"));
     } finally {
       setBusy(false);
     }

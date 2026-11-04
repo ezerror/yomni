@@ -701,6 +701,15 @@ export const zhCN = {
     "点击插入到值中。发送时替换为当前对话 ID；获取列表和测试时省略包含该变量的请求头。",
   "models.currentConversation": "当前对话 ID",
   "connections.title": "本机 CLI",
+  "connections.loadFailed":
+    "无法读取本地 CLI。请检查插件页中的 CLI 插件是否已启用，然后重试。",
+  "connections.operationFailed":
+    "无法更新本地 CLI。请检查程序路径和登录状态，然后重试。",
+  "modelAccounts.loadFailed":
+    "无法读取厂商账户。请检查插件页中的账户插件是否已启用，然后重试。",
+  "modelAccounts.operationFailed": "无法更新厂商账户。请检查登录状态后重试。",
+  "modelAccounts.loginFailed":
+    "无法开始登录。请检查插件页中的账户插件是否已启用，然后重试。",
   "connections.description": "使用本机 CLI 的模型、工具与执行流程。",
   "connections.add": "添加 CLI",
   "connections.executable": "CLI 程序路径",

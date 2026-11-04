@@ -510,7 +510,13 @@ export class PluginRuntime {
         !entry.lifetime?.signal.aborted &&
         this.enabled(id)
       );
-    return this.isAvailable(owner, new Set([...visited, id]), false);
+    // An optional grant adds no lifecycle dependency. Its provider may require
+    // this consumer, so evaluate the provider's required graph on its own.
+    return this.isAvailable(
+      owner,
+      optional ? new Set() : new Set([...visited, id]),
+      false,
+    );
   }
   private holdsPermission(
     id: string,

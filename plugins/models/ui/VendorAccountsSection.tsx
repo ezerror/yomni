@@ -27,7 +27,7 @@ export function VendorAccountsSection({
   addRequest: number;
 }) {
   const services = useApplicationServices();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const [loading, setLoading] = useState(true);
   const [vendors, setVendors] = useState<readonly VendorAccountProvider[]>([]);
@@ -36,6 +36,7 @@ export function VendorAccountsSection({
   const [expanded, setExpanded] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
   const [removing, setRemoving] = useState<VendorAccount>();
   const lastAddRequest = useRef(addRequest);
   useEffect(() => {
@@ -47,12 +48,25 @@ export function VendorAccountsSection({
     await onChanged();
   }
   useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
     void services.accounts
       .list()
-      .then(setVendors)
-      .catch((cause) => setError(String(cause)))
-      .finally(() => setLoading(false));
-  }, []);
+      .then((value) => {
+        if (active) setVendors(value);
+      })
+      .catch((cause) => {
+        console.warn("Provider accounts unavailable", cause);
+        if (active) setError(t("modelAccounts.loadFailed"));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reload, t]);
   async function action(id: string, work: () => Promise<unknown>) {
     setBusy(id);
     setError("");
@@ -60,7 +74,8 @@ export function VendorAccountsSection({
       await work();
       await refresh();
     } catch (cause) {
-      setError(String(cause));
+      console.warn("Provider account update failed", cause);
+      setError(t("modelAccounts.operationFailed"));
     } finally {
       setBusy("");
     }
@@ -70,7 +85,17 @@ export function VendorAccountsSection({
   );
   return (
     <section className="vendor-accounts-section">
-      {error && <DialogNotice tone="error">{error}</DialogNotice>}
+      {error && (
+        <DialogNotice tone="error">
+          <span>{error}</span>
+          <Button
+            variant="quiet"
+            onClick={() => setReload((value) => value + 1)}
+          >
+            {t("account.retry")}
+          </Button>
+        </DialogNotice>
+      )}
       {!loading && !error && accounts.length === 0 && (
         <SettingsEmptyState
           title={zh ? "尚未连接厂商账户" : "No provider accounts connected"}
