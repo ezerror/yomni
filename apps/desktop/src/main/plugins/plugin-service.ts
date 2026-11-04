@@ -236,6 +236,12 @@ export class PluginService {
   serviceHandle(owner: string, alias: string, projectId?: string) {
     return this.runtime.serviceHandle(owner, alias, projectId);
   }
+  serviceConnections(owner: string, projectId?: string) {
+    return this.runtime.serviceConnections(owner, projectId, (id) => {
+      const source = this.sources.get(id);
+      return !!source && this.isGranted(id, source);
+    });
+  }
   private boundServiceHandle(
     owner: string,
     alias: string,
@@ -302,12 +308,6 @@ export class PluginService {
     return this.runtime.selectService(owner, alias, binding, scope);
   }
   /** Frontend transports carry data only; backend reference capabilities stay in their realm. */
-  cloneServiceHandle(owner: string, alias: string, projectId?: string) {
-    const requirement = this.sources.get(owner)?.manifest.consumes?.[alias];
-    if (!requirement || requirement.transport === "reference")
-      throw new Error("Frontend service must be a declared data service");
-    return this.runtime.serviceHandle(owner, alias, projectId);
-  }
   async frontendServiceHandle(
     owner: string,
     alias: string,
@@ -1865,14 +1865,7 @@ export class PluginService {
           granted,
           pendingGrant: (globalEntry?.enabled ?? false) && !granted,
           effectiveEnabled: this.runtime.available(id),
-          serviceConnections: this.runtime.serviceConnections(
-            id,
-            undefined,
-            (owner) => {
-              const provider = this.sources.get(owner);
-              return !!provider && this.isGranted(owner, provider);
-            },
-          ),
+          serviceConnections: this.serviceConnections(id),
           issues: [...(globalEntry?.issues ?? [])],
         };
       }),

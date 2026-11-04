@@ -1,4 +1,10 @@
-import { unwrapHostResult, type HostResult } from "@anypal/contracts";
+import {
+  unwrapHostResult,
+  type HostResult,
+  type PluginSlotRequest,
+  type PluginUiRequest,
+  type ToolContext,
+} from "@anypal/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { EventEmitter } from "node:events";
 const ipc = vi.hoisted(() => ({
@@ -8,7 +14,8 @@ const ipc = vi.hoisted(() => ({
 vi.mock("electron", () => ({
   app: { on: vi.fn() },
   BrowserWindow: {
-    fromWebContents: (sender: { id: number }) => ipc.windows.get(sender.id) ?? {},
+    fromWebContents: (sender: { id: number }) =>
+      ipc.windows.get(sender.id) ?? {},
     getAllWindows: () => [],
   },
   ipcMain: {
@@ -17,7 +24,11 @@ vi.mock("electron", () => ({
     on() {},
   },
 }));
-import { FrontendServiceBroker, PluginRuntime, ServiceError } from "@anypal/plugin-host";
+import {
+  FrontendServiceBroker,
+  PluginRuntime,
+  ServiceError,
+} from "@anypal/plugin-host";
 import { registerSurfaces } from "../src/main/plugin-surfaces/register-surfaces";
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
 import { PanelBinding } from "../src/main/plugin-surfaces/panel-binding";
@@ -45,7 +56,8 @@ async function fixture() {
   );
   cleanups.push(() => runtime.close());
   const listeners = new Set<(value: unknown) => void>();
-  const nativeOpened: number[] = [], nativeClosed: number[] = [];
+  const nativeOpened: number[] = [],
+    nativeClosed: number[] = [];
   let pulls = 0,
     returns = 0;
   runtime.add({
@@ -93,7 +105,9 @@ async function fixture() {
               nativeSequence: {
                 call: async () => undefined,
                 stream: (): AsyncIterableIterator<unknown> => ({
-                  [Symbol.asyncIterator]() { return this; },
+                  [Symbol.asyncIterator]() {
+                    return this;
+                  },
                   async next() {
                     await new Promise<void>((resolve) => setImmediate(resolve));
                     return { done: false, value: currentNativeWindow().id };
@@ -384,59 +398,167 @@ it("trusted panel services share the broker and revoke token channels on suspend
 
 it("window, tool and trusted-panel slot calls retain their actual sender window through asynchronous service calls", async () => {
   const host = await fixture();
-  const events = [host.event, (() => {
-    const sender = Object.assign(new EventEmitter(), { id: 8, mainFrame: {}, isDestroyed: () => false });
-    return { sender, senderFrame: sender.mainFrame };
-  })()];
+  const events = [
+    host.event,
+    (() => {
+      const sender = Object.assign(new EventEmitter(), {
+        id: 8,
+        mainFrame: {},
+        isDestroyed: () => false,
+      });
+      return { sender, senderFrame: sender.mainFrame };
+    })(),
+  ];
   for (const event of events)
-    ipc.windows.set(event.sender.id, { id: event.sender.id + 100, isDestroyed: () => false });
+    ipc.windows.set(event.sender.id, {
+      id: event.sender.id + 100,
+      isDestroyed: () => false,
+    });
   // The transport seam delegates to the actual runtime service; no native UI is mocked inside that service.
   const slotCall = async () => {
     await Promise.resolve();
-    return host.runtime.serviceHandle(host.owner, "data").call("nativeWindow", {});
+    return host.runtime
+      .serviceHandle(host.owner, "data")
+      .call("nativeWindow", {});
   };
-  Object.assign(host.plugins, { slotOwner: () => host.owner, slotCall, toolSlotCall: slotCall });
+  Object.assign(host.plugins, {
+    slotOwner: () => host.owner,
+    slotCall,
+    toolSlotCall: slotCall,
+  });
   const sessionId = "11111111-1111-4111-8111-111111111111";
-  registerPluginUiIpc(host.plugins as never, { view: async () => ({
-    request: { id: AGENT_TOOL_PRESENTATION_SLOTS[0]!.id, sessionId, locale: "en", toolCallId: "call", tool: { name: "example_tool", input: {} } },
-    context: { sessionId, runId: "run" }, readOnly: false,
-  }) } as never);
+  registerPluginUiIpc(
+    host.plugins as never,
+    {
+      view: async () => ({
+        request: {
+          id: AGENT_TOOL_PRESENTATION_SLOTS[0]!.id,
+          sessionId,
+          locale: "en",
+          toolCallId: "call",
+          tool: { name: "example_tool", input: {} },
+        },
+        context: { sessionId, runId: "run" },
+        readOnly: false,
+      }),
+    } as never,
+  );
   const invoke = async (channel: string, ...args: unknown[]) => {
     const value = await ipc.handlers.get(channel)!(...args);
-    return ["plugins:slot-call", "plugins:tool-slot-open", "plugins:tool-slot-call"].includes(channel)
+    return [
+      "plugins:slot-call",
+      "plugins:tool-slot-open",
+      "plugins:tool-slot-call",
+    ].includes(channel)
       ? unwrapHostResult(value as HostResult<unknown>)
       : value;
   };
-  const tools = await Promise.all(events.map(event => invoke("plugins:tool-slot-open", event, { sessionId, callId: "call", phase: "approval", locale: "en" })));
-  const panels = await Promise.all(events.map(event => invoke("plugins:host-panel-open", event, { id: "example.page.view", sessionId: "", locale: "en" })));
-  const expected = events.map(event => event.sender.id + 100);
-  expect(await Promise.all(events.map(event => invoke("plugins:slot-call", event, {
-    slot: "example.page.slot", locale: "en", request: { operation: "mount", slot: "example.page.slot", context: {} },
-  })))).toEqual(expected);
-  expect(await Promise.all(events.map(async (event, index) => unwrapToolSlotReply(await invoke("plugins:tool-slot-call", event, tools[index]!.token, {
-    operation: "mount", slot: AGENT_TOOL_PRESENTATION_SLOTS[0]!.id, context: {},
-  }))))).toEqual(expected);
-  expect(await Promise.all(events.map(async (event, index) => unwrapHostResult(unwrapHostPanelReply(await invoke("plugins:host-panel-call", event, {
-    token: panels[index]!.token, operation: "slots", input: { operation: "mount", slot: "example.page.slot", context: {} },
-  })) as HostResult<unknown>)))).toEqual(expected);
+  const tools = await Promise.all(
+    events.map((event) =>
+      invoke("plugins:tool-slot-open", event, {
+        sessionId,
+        callId: "call",
+        phase: "approval",
+        locale: "en",
+      }),
+    ),
+  );
+  const panels = await Promise.all(
+    events.map((event) =>
+      invoke("plugins:host-panel-open", event, {
+        id: "example.page.view",
+        sessionId: "",
+        locale: "en",
+      }),
+    ),
+  );
+  const expected = events.map((event) => event.sender.id + 100);
+  expect(
+    await Promise.all(
+      events.map((event) =>
+        invoke("plugins:slot-call", event, {
+          slot: "example.page.slot",
+          locale: "en",
+          request: {
+            operation: "mount",
+            slot: "example.page.slot",
+            context: {},
+          },
+        }),
+      ),
+    ),
+  ).toEqual(expected);
+  expect(
+    await Promise.all(
+      events.map(async (event, index) =>
+        unwrapToolSlotReply(
+          await invoke("plugins:tool-slot-call", event, tools[index]!.token, {
+            operation: "mount",
+            slot: AGENT_TOOL_PRESENTATION_SLOTS[0]!.id,
+            context: {},
+          }),
+        ),
+      ),
+    ),
+  ).toEqual(expected);
+  expect(
+    await Promise.all(
+      events.map(async (event, index) =>
+        unwrapHostResult(
+          unwrapHostPanelReply(
+            await invoke("plugins:host-panel-call", event, {
+              token: panels[index]!.token,
+              operation: "slots",
+              input: {
+                operation: "mount",
+                slot: "example.page.slot",
+                context: {},
+              },
+            }),
+          ) as HostResult<unknown>,
+        ),
+      ),
+    ),
+  ).toEqual(expected);
   for (const [index, event] of events.entries()) {
-    await invoke("plugins:tool-slot-call", event, tools[index]!.token, { operation: "close" });
-    await invoke("plugins:host-panel-call", event, { token: panels[index]!.token, operation: "close" });
+    await invoke("plugins:tool-slot-call", event, tools[index]!.token, {
+      operation: "close",
+    });
+    await invoke("plugins:host-panel-call", event, {
+      token: panels[index]!.token,
+      operation: "close",
+    });
   }
   expect(() => currentNativeWindow()).toThrow("application window");
 });
 
 it("guest slot IPC carries expected cancellation as data without changing business replies", async () => {
-  const slotCall = vi.fn(async () => { throw new ServiceError("CANCELLED", "Slot disposed"); });
-  registerSurfaces({ registerHostCommands() {}, assertGuestActive() {}, slotCall } as unknown as SurfaceService);
+  const slotCall = vi.fn(async () => {
+    throw new ServiceError("CANCELLED", "Slot disposed");
+  });
+  registerSurfaces({
+    registerHostCommands() {},
+    assertGuestActive() {},
+    slotCall,
+  } as unknown as SurfaceService);
   const frame = {};
   const event = { sender: { mainFrame: frame }, senderFrame: frame };
-  const call = () => ipc.handlers.get("pal.frontend.slots")!(event, {
-    request: { operation: "snapshot", mount: "11111111-1111-4111-8111-111111111111" }, epoch: 0,
-  });
+  const call = () =>
+    ipc.handlers.get("pal.frontend.slots")!(event, {
+      request: {
+        operation: "snapshot",
+        mount: "11111111-1111-4111-8111-111111111111",
+      },
+      epoch: 0,
+    });
   const result = await call();
-  expect(result).toMatchObject({ ok: false, error: { code: "CANCELLED", source: "plugin-service" } });
-  expect(() => unwrapHostResult(result)).toThrow(expect.objectContaining({ code: "CANCELLED" }));
+  expect(result).toMatchObject({
+    ok: false,
+    error: { code: "CANCELLED", source: "plugin-service" },
+  });
+  expect(() => unwrapHostResult(result)).toThrow(
+    expect.objectContaining({ code: "CANCELLED" }),
+  );
   const value = { ok: false, status: "cancelled" };
   slotCall.mockResolvedValueOnce(value as never);
   expect(unwrapHostResult(await call())).toEqual(value);
@@ -444,83 +566,293 @@ it("guest slot IPC carries expected cancellation as data without changing busine
   await expect(call()).rejects.toThrow("Unexpected failure");
 });
 
+it("settles late root-slot disposal after its owner is removed and keeps genuine faults rejected", async () => {
+  const host = await fixture();
+  const slotCall = vi.fn(async (..._args: unknown[]) => null);
+  Object.assign(host.plugins, {
+    slotOwner: () =>
+      host.runtime.available(host.owner) ? host.owner : undefined,
+    slotCall,
+  });
+  registerPluginUiIpc(host.plugins as never, {} as never);
+  const slot = "example.page.slot";
+  const mount = "11111111-1111-4111-8111-111111111111";
+  const invoke = (request: unknown) =>
+    ipc.handlers.get("plugins:slot-call")!(host.event, {
+      slot,
+      locale: "en",
+      request,
+    });
+  expect(
+    unwrapHostResult(await invoke({ operation: "mount", slot, context: {} })),
+  ).toBeNull();
+  const lifetime = (slotCall.mock.calls[0]![3] as { signal: AbortSignal })
+    .signal;
+  const failure = new Error("Unexpected slot failure");
+  slotCall.mockRejectedValueOnce(failure);
+  await expect(invoke({ operation: "snapshot", mount })).rejects.toBe(failure);
+  await host.runtime.remove(host.owner);
+  for (let attempt = 0; attempt < 2; ++attempt)
+    expect(
+      unwrapHostResult(await invoke({ operation: "dispose", mount })),
+    ).toBeNull();
+  expect(lifetime.aborted).toBe(true);
+  expect(slotCall).toHaveBeenCalledTimes(2);
+  expect(await invoke({ operation: "mount", slot, context: {} })).toMatchObject(
+    {
+      ok: false,
+      error: { code: "UNAVAILABLE", source: "plugin-service" },
+    },
+  );
+});
+
+async function rootSlotFixture() {
+  const host = await fixture();
+  const slot = "example.page.slot";
+  const register = () =>
+    host.runtime.slots.register(
+      host.owner,
+      [],
+      [
+        {
+          id: slot,
+          version: 1,
+          kind: { id: "pal.ui.floating-widget", version: 1 },
+        },
+      ],
+      [],
+    );
+  const removeSlot = register();
+  const slotCall = vi.fn(
+    (
+      key: string,
+      owner: string,
+      input: PluginSlotRequest,
+      context: ToolContext,
+      request: PluginUiRequest,
+    ) =>
+      host.runtime.slotInstances.call(
+        { key, owner, context, request },
+        input,
+        async () => "module",
+      ),
+  );
+  Object.assign(host.plugins, {
+    slotOwner: (id: string) => host.runtime.slots.owner(id),
+    slotCall,
+  });
+  registerPluginUiIpc(host.plugins as never, {} as never);
+  const invoke = async (request: PluginSlotRequest) =>
+    unwrapHostResult(
+      await ipc.handlers.get("plugins:slot-call")!(host.event, {
+        slot,
+        locale: "en",
+        request,
+      }),
+    );
+  const mount = () =>
+    invoke({ operation: "mount", slot, context: {} }) as Promise<{
+      id: string;
+    }>;
+  return { host, slot, register, removeSlot, slotCall, invoke, mount };
+}
+
+it("keeps another mount of the same root slot active when one mount is disposed", async () => {
+  const f = await rootSlotFixture();
+  const first = await f.mount();
+  const second = await f.mount();
+  const sourceSignal = f.slotCall.mock.calls[0]![3].signal;
+  expect(f.slotCall.mock.calls[1]![3].signal).toBe(sourceSignal);
+  await f.invoke({ operation: "dispose", mount: first.id });
+  expect(sourceSignal.aborted).toBe(false);
+  expect(
+    await f.invoke({ operation: "snapshot", mount: second.id }),
+  ).toMatchObject({ diagnostics: [] });
+  await f.invoke({ operation: "dispose", mount: second.id });
+  expect(sourceSignal.aborted).toBe(false);
+  f.host.sender.emit(
+    "did-start-navigation",
+    {},
+    "https://new-page",
+    false,
+    true,
+  );
+  expect(sourceSignal.aborted).toBe(true);
+});
+
+it("keeps a restored root source active when an old mount disposes again in the same scope", async () => {
+  const f = await rootSlotFixture();
+  const previous = await f.mount();
+  const previousSignal = f.slotCall.mock.calls[0]![3].signal;
+  const manifest = f.host.runtime
+    .list()
+    .find((entry) => entry.manifest.id === f.host.owner)!.manifest;
+  f.removeSlot();
+  await f.host.runtime.remove(f.host.owner);
+  await f.invoke({ operation: "dispose", mount: previous.id });
+  expect(previousSignal.aborted).toBe(true);
+  f.host.runtime.add({
+    manifest,
+    load: async () => ({ activate: async () => {} }),
+  });
+  await f.host.runtime.reconcile(
+    new Set(f.host.runtime.list().map((entry) => entry.manifest.id)),
+  );
+  f.register();
+  const current = await f.mount();
+  const currentSignal = f.slotCall.mock.calls.at(-1)![3].signal;
+  expect(currentSignal).not.toBe(previousSignal);
+  await f.invoke({ operation: "dispose", mount: previous.id });
+  expect(currentSignal.aborted).toBe(false);
+  expect(
+    await f.invoke({ operation: "snapshot", mount: current.id }),
+  ).toMatchObject({ diagnostics: [] });
+  await f.invoke({ operation: "dispose", mount: current.id });
+});
+
 async function guestSlotFixture() {
   const host = await fixture();
-  Object.assign(host.sender, { send: vi.fn(), executeJavaScript: vi.fn(async () => {}) });
+  Object.assign(host.sender, {
+    send: vi.fn(),
+    executeJavaScript: vi.fn(async () => {}),
+  });
   const parent = { isDestroyed: () => false };
   const binding = new PanelBinding();
   const entry = {
-    id: "guest", owner: host.owner, projectId: "", slot: "pal.ui.panel",
-    request: { id: "example.page.view", sessionId: "" }, parent, panelBinding: binding,
+    id: "guest",
+    owner: host.owner,
+    projectId: "",
+    slot: "pal.ui.panel",
+    request: { id: "example.page.view", sessionId: "" },
+    parent,
+    panelBinding: binding,
     view: { webContents: host.sender, setVisible: vi.fn() },
   };
   const directory = vi.fn(async (): Promise<string> => "/workspace");
   const slotCall = vi.fn(async () => ({ ok: false, status: "cancelled" }));
-  Object.assign(host.plugins, { configurationDirectory: directory, canReadWorkspace: () => true, slotCall });
+  Object.assign(host.plugins, {
+    configurationDirectory: directory,
+    canReadWorkspace: () => true,
+    slotCall,
+  });
   const service = Object.assign(Object.create(SurfaceService.prototype), {
-    plugins: host.plugins, entries: new Map([[entry.id, entry]]), attachments: [],
-    servicesBroker: new FrontendServiceBroker(), serviceNavigation: new WeakSet(),
+    plugins: host.plugins,
+    entries: new Map([[entry.id, entry]]),
+    attachments: [],
+    servicesBroker: new FrontendServiceBroker(),
+    serviceNavigation: new WeakSet(),
   }) as SurfaceService;
   registerSurfaces(service);
-  const call = () => ipc.handlers.get("pal.frontend.slots")!(host.event, {
-    request: { operation: "snapshot", mount: "11111111-1111-4111-8111-111111111111" }, epoch: binding.epoch,
-  });
+  const call = () =>
+    ipc.handlers.get("pal.frontend.slots")!(host.event, {
+      request: {
+        operation: "snapshot",
+        mount: "11111111-1111-4111-8111-111111111111",
+      },
+      epoch: binding.epoch,
+    });
   return { host, parent, binding, service, entry, directory, slotCall, call };
 }
 
 it("settles a late guest slot request after an actual panel suspension without invoking its source", async () => {
   const f = await guestSlotFixture();
   f.service.suspendPanel(f.parent as never, f.entry.id);
-  expect(await f.call()).toMatchObject({ ok: false, error: { code: "CANCELLED", source: "plugin-service" } });
+  expect(await f.call()).toMatchObject({
+    ok: false,
+    error: { code: "CANCELLED", source: "plugin-service" },
+  });
   expect(f.slotCall).not.toHaveBeenCalled();
   // Other guest handlers retain their existing direct rejection behavior.
   expect(() => ipc.handlers.get("pal.service.call")!(f.host.event, {})).toThrow(
     expect.objectContaining({ code: "CANCELLED" }),
   );
-  vi.spyOn(f.service, "assertGuestActive").mockImplementationOnce(() => { throw new Error("Unexpected guard failure"); });
+  vi.spyOn(f.service, "assertGuestActive").mockImplementationOnce(() => {
+    throw new Error("Unexpected guard failure");
+  });
   await expect(f.call()).rejects.toThrow("Unexpected guard failure");
 });
 
 it("settles in-flight guest workspace resolution on suspension and preserves real lookup failures", async () => {
   const f = await guestSlotFixture();
   let finish!: (value: string) => void;
-  f.directory.mockImplementationOnce(() => new Promise<string>((resolve) => { finish = resolve; }));
+  f.directory.mockImplementationOnce(
+    () =>
+      new Promise<string>((resolve) => {
+        finish = resolve;
+      }),
+  );
   const pending = f.call();
   await vi.waitFor(() => expect(finish).toBeTypeOf("function"));
   f.service.suspendPanel(f.parent as never, f.entry.id);
-  expect(await pending).toMatchObject({ ok: false, error: { code: "CANCELLED", source: "plugin-service" } });
+  expect(await pending).toMatchObject({
+    ok: false,
+    error: { code: "CANCELLED", source: "plugin-service" },
+  });
   expect(f.slotCall).not.toHaveBeenCalled();
   finish("old-directory");
   f.binding.resume();
   f.directory.mockRejectedValueOnce(new Error("Unexpected lookup failure"));
   await expect(f.call()).rejects.toThrow("Unexpected lookup failure");
-  expect(unwrapHostResult(await f.call())).toEqual({ ok: false, status: "cancelled" });
+  expect(unwrapHostResult(await f.call())).toEqual({
+    ok: false,
+    status: "cancelled",
+  });
 });
 
 it("guest slots and service subscription, pull and return keep the guest's real parent window", async () => {
   const host = await fixture();
   const parent = { id: 41, isDestroyed: () => false };
   const binding = new PanelBinding();
-  const entry = { id: "guest", owner: host.owner, projectId: "", slot: "pal.ui.panel", request: { id: "example.page.view", sessionId: "" }, parent, panelBinding: binding, view: { webContents: host.sender } };
+  const entry = {
+    id: "guest",
+    owner: host.owner,
+    projectId: "",
+    slot: "pal.ui.panel",
+    request: { id: "example.page.view", sessionId: "" },
+    parent,
+    panelBinding: binding,
+    view: { webContents: host.sender },
+  };
   Object.assign(host.plugins, {
     configurationDirectory: async () => "/workspace",
     canReadWorkspace: () => true,
     slotCall: async () => {
       await Promise.resolve();
-      return host.runtime.serviceHandle(host.owner, "data").call("nativeWindow", {});
+      return host.runtime
+        .serviceHandle(host.owner, "data")
+        .call("nativeWindow", {});
     },
   });
   const service = Object.assign(Object.create(SurfaceService.prototype), {
-    plugins: host.plugins, entries: new Map([[entry.id, entry]]), servicesBroker: new FrontendServiceBroker(), serviceNavigation: new WeakSet(),
+    plugins: host.plugins,
+    entries: new Map([[entry.id, entry]]),
+    servicesBroker: new FrontendServiceBroker(),
+    serviceNavigation: new WeakSet(),
   }) as SurfaceService;
-  expect(await service.slotCall(host.sender as never, { operation: "mount", slot: "example.page.slot", context: {} }, 0)).toBe(parent.id);
-  const event = await service.serviceOpen(host.sender as never, { alias: "data", method: "nativeChanged", kind: "subscription" }, 0);
+  expect(
+    await service.slotCall(
+      host.sender as never,
+      { operation: "mount", slot: "example.page.slot", context: {} },
+      0,
+    ),
+  ).toBe(parent.id);
+  const event = await service.serviceOpen(
+    host.sender as never,
+    { alias: "data", method: "nativeChanged", kind: "subscription" },
+    0,
+  );
   expect(host.nativeOpened).toEqual([parent.id]);
   service.serviceClose(host.sender as never, event.id, 0);
-  const stream = await service.serviceOpen(host.sender as never, { alias: "data", method: "nativeSequence", kind: "stream", input: {} }, 0);
-  expect(await service.serviceNext(host.sender as never, stream.id, 0)).toMatchObject({ value: parent.id });
+  const stream = await service.serviceOpen(
+    host.sender as never,
+    { alias: "data", method: "nativeSequence", kind: "stream", input: {} },
+    0,
+  );
+  expect(
+    await service.serviceNext(host.sender as never, stream.id, 0),
+  ).toMatchObject({ value: parent.id });
   service.serviceClose(host.sender as never, stream.id, 0);
-  await new Promise<void>(resolve => setImmediate(resolve));
+  await new Promise<void>((resolve) => setImmediate(resolve));
   expect(host.nativeClosed).toEqual([parent.id]);
   expect(() => currentNativeWindow()).toThrow("application window");
 });

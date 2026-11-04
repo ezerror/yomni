@@ -25,6 +25,7 @@ import {
   frontendServiceCallSchema,
   frontendServiceOpenSchema,
   frontendServiceChannelSchema,
+  ServiceError,
 } from "@anypal/plugin-host";
 import type { ServiceBinding, ServiceCallScope } from "@anypal/contracts";
 import type { PlatformWindowState } from "@anypal/contracts/platform-window";
@@ -65,6 +66,7 @@ interface Page {
 export class PluginWindowHost {
   private readonly broker = new FrontendServiceBroker();
   private readonly pages = new Map<number, Page>();
+  private readonly releasedPages = new WeakMap<WebContents, AbortSignal>();
   private readonly windows = new Map<BrowserWindow, string>();
   private readonly windowInputs = new WeakMap<BrowserWindow, unknown>();
   private readonly overlays = new Map<
@@ -182,14 +184,17 @@ export class PluginWindowHost {
       ),
     );
     ipcMain.handle("pal.application.service.close", (event, input) =>
-      hostIpcResult(() =>
-        withNativeWindow(this.page(event).window, () =>
-          this.broker.close(
-            source(event),
-            frontendServiceChannelSchema.parse(input).id,
-          ),
-        ),
-      ),
+      hostIpcResult(() => {
+        const { id } = frontendServiceChannelSchema.parse(input);
+        if (
+          !this.pages.has(event.sender.id) &&
+          this.releasedPages.get(event.sender)?.aborted
+        )
+          return;
+        return withNativeWindow(this.page(event).window, () =>
+          this.broker.close(source(event), id),
+        );
+      }),
     );
     ipcMain.handle("pal.application.delivery-response", (event, raw) => {
       const page = this.page(event);
@@ -666,7 +671,11 @@ export class PluginWindowHost {
   }
   private page(event: IpcMainInvokeEvent): Page {
     const page = this.pages.get(event.sender.id);
-    if (!page || event.senderFrame !== event.sender.mainFrame)
+    if (!page) {
+      this.releasedPages.get(event.sender)?.throwIfAborted();
+      throw new ServiceError("UNAVAILABLE", "Application frontend unavailable");
+    }
+    if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Application frontend unavailable");
     page.signal.throwIfAborted();
     return page;
@@ -683,9 +692,12 @@ export class PluginWindowHost {
     const page = this.pages.get(id);
     if (!page) return;
     this.pages.delete(id);
+    this.releasedPages.set(page.contents, page.signal);
     if (page.contents === page.window.webContents)
       this.closeListeners.delete(page.window);
-    page.controller.abort(new Error("Application frontend closed"));
+    page.controller.abort(
+      new ServiceError("CANCELLED", "Application frontend closed"),
+    );
     this.broker.revoke(page.key);
     page.onRelease?.();
   }

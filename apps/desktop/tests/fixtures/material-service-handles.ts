@@ -1,4 +1,4 @@
-import type { ServiceHandle } from "@anypal/contracts";
+import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts";
 
 /** Data-only service endpoints around spies; no private attachment implementation. */
 export function materialServiceHandles(attachments: {
@@ -8,8 +8,14 @@ export function materialServiceHandles(attachments: {
   remove?: (...args: any[]) => Promise<unknown>;
 }) {
   return {
+    serviceConnections: () =>
+      [] as import("@anypal/contracts").PluginServiceConnection[],
     resourceSignal: () => new AbortController().signal,
-    cloneServiceHandle: (_owner: string, alias: string): ServiceHandle => ({
+    frontendServiceHandle: async (
+      _owner: string,
+      alias: string,
+      _scope?: ServiceCallScope,
+    ): Promise<ServiceHandle> => ({
       apiVersion: 1,
       async call(method, input) {
         const value = input as {

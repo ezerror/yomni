@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HostError } from "../src/main/infrastructure/host-error";
 import { hostIpcResult } from "../src/main/ipc/host-ipc-result";
 import { RemoteHostError, unwrapHostResult } from "@anypal/contracts";
-import { ServiceError } from "@anypal/plugin-host";
+import { ResourceLifetime, ServiceError } from "@anypal/plugin-host";
 
 describe("host IPC result", () => {
   it("preserves successful values across the run boundary", async () => {
@@ -102,5 +102,33 @@ describe("host IPC result", () => {
         throw new Error("unexpected");
       }),
     ).rejects.toThrow("unexpected");
+  });
+
+  it.each(["quiesce", "revoke", "dispose"] as const)(
+    "transports a resource lifetime's normal %s as cancellation",
+    async (operation) => {
+      const lifetime = new ResourceLifetime();
+      await lifetime[operation]();
+      expect(
+        await hostIpcResult(() => lifetime.signal.throwIfAborted()),
+      ).toMatchObject({
+        ok: false,
+        error: {
+          code: "CANCELLED",
+          source: "plugin-service",
+          retryable: false,
+        },
+      });
+      await lifetime.dispose();
+    },
+  );
+
+  it("preserves a resource lifetime's explicit failure reason", async () => {
+    const lifetime = new ResourceLifetime();
+    const failure = new Error("Provider storage failed");
+    await lifetime.dispose(failure);
+    await expect(
+      hostIpcResult(() => lifetime.signal.throwIfAborted()),
+    ).rejects.toBe(failure);
   });
 });

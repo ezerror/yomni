@@ -7,6 +7,7 @@ import type {
 import { FrontendServiceBroker, PluginRuntime } from "@anypal/plugin-host";
 import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/frontend-services";
 import type { FrontendServiceTransport } from "@anypal/contracts/frontend-services";
+import { hostIpcResult } from "../src/main/ipc/host-ipc-result";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -21,6 +22,10 @@ async function fixture() {
   cleanup.push(() => runtime.close());
   const subscribers = new Set<(value: unknown) => void>();
   const contexts: ServiceCallContext[] = [];
+  let callStarted!: () => void;
+  const started = new Promise<void>((resolve) => {
+    callStarted = resolve;
+  });
   let pulls = 0,
     returns = 0;
   let unblock: (() => void) | undefined;
@@ -68,6 +73,23 @@ async function fixture() {
               fail: {
                 call: async () => {
                   throw new Error("provider failed");
+                },
+              },
+              hold: {
+                call: async (_input, context) => {
+                  callStarted();
+                  await new Promise<void>((resolve) => {
+                    if (context.signal.aborted) resolve();
+                    else
+                      context.signal.addEventListener(
+                        "abort",
+                        () => resolve(),
+                        {
+                          once: true,
+                        },
+                      );
+                  });
+                  return "late";
                 },
               },
               sequence: {
@@ -220,6 +242,7 @@ async function fixture() {
     controller,
     subscribers,
     contexts,
+    started,
     pulls: () => pulls,
     returns: () => returns,
     unblock: () => unblock?.(),
@@ -488,3 +511,54 @@ it.each([
     expect(subscribe).not.toHaveBeenCalled();
   },
 );
+
+it.each([
+  { operation: "call", lifecycle: "stop" },
+  { operation: "call", lifecycle: "remove" },
+  { operation: "subscription", lifecycle: "stop" },
+  { operation: "subscription", lifecycle: "remove" },
+] as const)(
+  "transports pending $operation cancellation as data when its provider is $lifecycle",
+  async ({ operation, lifecycle }) => {
+    const host = await fixture();
+    let response: ReturnType<typeof hostIpcResult>;
+    if (operation === "call") {
+      response = hostIpcResult(() =>
+        host.broker.call(host.source, { alias: "data", method: "hold" }),
+      );
+      await host.started;
+    } else {
+      const channel = await host.broker.open(host.source, {
+        alias: "data",
+        method: "changed",
+        kind: "subscription",
+      });
+      response = hostIpcResult(() => host.broker.next(host.source, channel.id));
+    }
+    const cancelled = expect(response).resolves.toMatchObject({
+      ok: false,
+      error: {
+        code: "CANCELLED",
+        source: "plugin-service",
+        retryable: false,
+      },
+    });
+    host.wanted.delete(host.provider.id);
+    const stopping =
+      lifecycle === "stop"
+        ? host.runtime.reconcile(host.wanted)
+        : host.runtime.remove(host.provider.id);
+    await cancelled;
+    await stopping;
+    expect(host.subscribers.size).toBe(0);
+  },
+);
+
+it("keeps an ordinary provider failure rejected at the IPC boundary", async () => {
+  const host = await fixture();
+  await expect(
+    hostIpcResult(() =>
+      host.broker.call(host.source, { alias: "data", method: "fail" }),
+    ),
+  ).rejects.toThrow("provider failed");
+});

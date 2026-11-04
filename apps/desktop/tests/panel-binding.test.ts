@@ -145,6 +145,9 @@ it("closes a settings view and cancels its requests without closing another view
   entry.publicController = new AbortController();
   service.close(parent, first);
   expect(entry.publicController.signal.aborted).toBe(true);
+  expect(entry.publicController.signal.reason).toMatchObject({
+    name: "AbortError",
+  });
   expect(entry.view.webContents.close).toHaveBeenCalledOnce();
   expect(service.entries.has(first)).toBe(false);
   expect(service.entries.has(second)).toBe(true);

@@ -5,7 +5,11 @@ import { ProviderRegistry } from "./provider-registry";
 import { TaskService } from "./tasks/task-service";
 import { ResourceLifetime } from "./resource-lifetime";
 import { immutableMetadata } from "./immutable-metadata";
-import { eventIterator, managedIterator } from "./service-channel";
+import {
+  eventIterator,
+  managedIterator,
+  ServiceError,
+} from "./service-channel";
 import type {
   PluginManifest,
   PluginModule,
@@ -2494,7 +2498,7 @@ export class PluginRuntime {
     });
     // Publish one graph-wide barrier before any cancellation listener can dispose a projection.
     for (const entry of ordered) this.draining.set(entry, barrier);
-    const reason = new Error("PLUGIN_DEACTIVATED");
+    const reason = new ServiceError("CANCELLED", "PLUGIN_DEACTIVATED");
     const failures = new Map<PluginRuntimeEntry, unknown>();
     try {
       for (const entry of ordered) {
@@ -2546,7 +2550,9 @@ export class PluginRuntime {
     try {
       if (entry.lifetime)
         await lifecycle(
-          entry.lifetime.dispose(new Error("PLUGIN_DEACTIVATED")),
+          entry.lifetime.dispose(
+            new ServiceError("CANCELLED", "PLUGIN_DEACTIVATED"),
+          ),
         );
     } catch (cause) {
       failures.push(cause);
@@ -2561,7 +2567,9 @@ export class PluginRuntime {
     }
     const module = entry.module;
     delete entry.module;
-    entry.controller?.abort(new Error("PLUGIN_DEACTIVATED"));
+    entry.controller?.abort(
+      new ServiceError("CANCELLED", "PLUGIN_DEACTIVATED"),
+    );
     delete entry.controller;
     try {
       if (module?.deactivate)

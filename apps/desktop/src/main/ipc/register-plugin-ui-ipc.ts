@@ -14,6 +14,7 @@ import {
   frontendServiceCallSchema,
   frontendServiceOpenSchema,
   frontendServiceChannelSchema,
+  ServiceError,
 } from "@anypal/plugin-host";
 import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain, dialog } from "electron";
@@ -224,10 +225,20 @@ export function registerPluginUiIpc(
       })
       .strict()
       .parse(raw);
-    const owner = plugins.slotOwner(value.slot);
-    if (!owner) throw new Error("Plugin UI slot unavailable");
     const key = `window:${event.sender.id}:${value.slot}`;
     const scope = JSON.stringify([value.projectId, value.sessionId]);
+    const owner = plugins.slotOwner(value.slot);
+    if (!owner) {
+      if (value.request.operation === "dispose") {
+        const previous = windowSlots.get(key);
+        if (previous?.scope === scope) {
+          previous.controller.abort();
+          windowSlots.delete(key);
+        }
+        return null;
+      }
+      throw new ServiceError("UNAVAILABLE", "Plugin UI slot unavailable");
+    }
     let binding = windowSlots.get(key);
     if (value.request.operation === "mount" && binding?.scope !== scope) {
       binding?.controller.abort();
@@ -236,7 +247,7 @@ export function registerPluginUiIpc(
     }
     if (!binding || binding.scope !== scope) {
       if (value.request.operation === "dispose") return null;
-      throw new Error("Plugin UI slot scope changed");
+      throw new ServiceError("UNAVAILABLE", "Plugin UI slot scope changed");
     }
     if (!slotWindows.has(event.sender)) {
       slotWindows.add(event.sender);

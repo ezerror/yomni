@@ -123,6 +123,9 @@ it("loads a declared root frontend, uses its ordinary data services and releases
                 }),
               },
             },
+            events: {
+              changed: { subscribe: () => () => {} },
+            },
           },
         },
       }),
@@ -331,11 +334,39 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   const quittingClose = { preventDefault: vi.fn() };
   window.emit("close", quittingClose);
   expect(quittingClose.preventDefault).not.toHaveBeenCalled();
+  const channel = unwrapHostResult(
+    await electron.handlers.get("pal.application.service.open")!(event, {
+      alias: "data",
+      method: "changed",
+      kind: "subscription",
+    }),
+  ) as { id: string };
+  const cancelled = expect(
+    electron.handlers.get("pal.application.service.next")!(event, channel),
+  ).resolves.toMatchObject({
+    ok: false,
+    error: {
+      code: "CANCELLED",
+      source: "plugin-service",
+      retryable: false,
+    },
+  });
   window.emit("closed");
+  await cancelled;
+  for (let attempt = 0; attempt < 2; ++attempt)
+    expect(
+      await electron.handlers.get("pal.application.service.close")!(
+        event,
+        channel,
+      ),
+    ).toEqual({ ok: true, value: undefined });
   expect(view.webContents.close).toHaveBeenCalledTimes(1);
   expect(window.contentView.children).toEqual([]);
   expect(
     (await electron.protocols.get("pal-application")!(new Request(url))).status,
   ).toBe(404);
-  await expect(data.call("echo", {})).rejects.toThrow("unavailable");
+  await expect(data.call("echo", {})).rejects.toMatchObject({
+    code: "CANCELLED",
+    source: "plugin-service",
+  });
 });

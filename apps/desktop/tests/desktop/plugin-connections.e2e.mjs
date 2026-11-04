@@ -366,6 +366,15 @@ try {
     }
   }
   if (result.pageErrors.length) result.passed = false;
+  result.handlerErrors = logs
+    .join("")
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("Error occurred in handler for "));
+  if (result.handlerErrors.length) {
+    result.passed = false;
+    result.failure ??=
+      "Electron IPC handlers rejected during normal page teardown";
+  }
   await writeFile(join(artifacts, "host.log"), logs.join(""));
   await writeFile(
     join(artifacts, "result.json"),
@@ -380,6 +389,7 @@ try {
         ({ disconnected, ...summary }) => summary,
       ),
       probes: result.probes.length,
+      handlerErrors: result.handlerErrors,
       shutdown: result.shutdown,
       failure: result.failure,
     }),

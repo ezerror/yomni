@@ -495,6 +495,7 @@ export class SurfaceService {
       !this.plugins.canReadHistory(entry.owner, entry.projectId)
     )
       throw new Error("Native conversation workbench unavailable");
+    const pageSignal = this.pageNativeScope(entry).signal;
     if (
       input.workspacePath &&
       (!isAbsolute(input.workspacePath) ||
@@ -542,6 +543,7 @@ export class SurfaceService {
         throw new Error("Workspace permission was not granted");
     }
     const validateScope = async () => {
+      pageSignal.throwIfAborted();
       const descriptor = this.plugins
         .uiList(entry.projectId, entry.request.sessionId)
         .find(
@@ -583,10 +585,13 @@ export class SurfaceService {
     const validate = async () => {
       await validateScope();
       if (input.sourceMaterial) {
-        const source = await this.materialAttachments(
-          entry.owner,
-          entry.projectId,
-          false,
+        const source = await (
+          await this.materialAttachments(
+            entry.owner,
+            entry.projectId,
+            false,
+            pageSignal,
+          )
         ).extractMaterial(
           {
             owner: entry.owner,
@@ -626,7 +631,7 @@ export class SurfaceService {
       validate,
       (request) =>
         entry.parent.webContents.send("surfaces:conversation-request", request),
-      entry.publicController?.signal,
+      pageSignal,
     );
     if (!receipt)
       throw new Error(
@@ -737,7 +742,21 @@ export class SurfaceService {
       .uiList(projectId)
       .find((item) => item.id === input.id);
     const action = descriptor?.conversationView?.materialDropAction;
+    const controller = new AbortController();
+    const closed = () =>
+      controller.abort(
+        new DOMException("Material workbench closed", "AbortError"),
+      );
+    const navigating = (
+      _event: unknown,
+      _url: string,
+      _inPlace: boolean,
+      mainFrame: boolean,
+    ) => {
+      if (mainFrame) closed();
+    };
     const validate = () => {
+      controller.signal.throwIfAborted();
       const current = this.plugins
         .uiList(projectId)
         .find(
@@ -758,8 +777,13 @@ export class SurfaceService {
     if (this.materialDrops.has(parent.id))
       throw new Error("Material import already pending");
     this.materialDrops.add(parent.id);
+    const contents = parent.webContents;
+    parent.once("closed", closed);
+    contents.on("did-start-navigation", navigating);
+    contents.on("render-process-gone", closed);
     let uploaded: import("@anypal/contracts").Attachment[] = [],
       handedOff = false;
+    let attachments: AttachmentClient | undefined;
     try {
       const request = {
         id: input.id,
@@ -767,42 +791,47 @@ export class SurfaceService {
         sessionId: "",
         locale: input.locale,
       };
-      const view = await this.requestUi(request);
+      const view = await this.requestUi(request, controller.signal);
       const canvasId = view.conversationView?.workspaceKey;
       if (!canvasId) throw new Error("Material workspace unavailable");
       validate();
-      uploaded = await this.materialAttachments(
+      attachments = await this.materialAttachments(
         descriptor!.owner,
         projectId,
         true,
-      ).uploadMaterials(
+        controller.signal,
+      );
+      validate();
+      uploaded = await attachments.uploadMaterials(
         { owner: descriptor!.owner, projectId: projectId },
         input.files,
       );
       validate();
       // An action may commit before a reply fails. Retain handed-off source files.
       handedOff = true;
-      await this.requestUi({
-        ...request,
-        action: {
-          id: action!,
-          value: JSON.stringify({
-            canvasId,
-            attachmentIds: uploaded.map((item) => item.id),
-            x: 0,
-            y: 0,
-          }),
+      await this.requestUi(
+        {
+          ...request,
+          action: {
+            id: action!,
+            value: JSON.stringify({
+              canvasId,
+              attachmentIds: uploaded.map((item) => item.id),
+              x: 0,
+              y: 0,
+            }),
+          },
         },
-      });
+        controller.signal,
+      );
     } catch (cause) {
-      if (!handedOff && uploaded.length)
-        await this.materialAttachments(
-          descriptor!.owner,
-          projectId,
-          true,
-        ).remove(uploaded.map((item) => item.id));
+      if (!handedOff && uploaded.length && attachments)
+        await attachments.remove(uploaded.map((item) => item.id));
       throw cause;
     } finally {
+      parent.removeListener("closed", closed);
+      contents.removeListener("did-start-navigation", navigating);
+      contents.removeListener("render-process-gone", closed);
       this.materialDrops.delete(parent.id);
     }
   }
@@ -2430,57 +2459,84 @@ export class SurfaceService {
       throw new Error("Material workbench unavailable");
     return entry;
   }
-  private materialAttachments(
+  private async materialAttachments(
     owner: string,
     projectId: string,
     write: boolean,
-  ): AttachmentClient {
-    try {
-      return new AttachmentClient(
-        write
-          ? {
-              materialsWrite: this.plugins.cloneServiceHandle(
-                owner,
-                "attachmentMaterialsWrite",
-                projectId,
-              ),
-              content: this.plugins.cloneServiceHandle(
-                owner,
-                "attachmentContent",
-                projectId,
-              ),
-            }
-          : {
-              materialsRead: this.plugins.cloneServiceHandle(
-                owner,
-                "attachmentMaterialsRead",
-                projectId,
-              ),
-            },
-        {
-          projectId,
-          signal: this.plugins.resourceSignal(owner, { projectId }),
-        },
-      );
-    } catch {
-      throw new Error(
-        "Enable an attachment content provider and update this plugin to declare its material services",
-      );
-    }
+    pageSignal: AbortSignal,
+  ): Promise<AttachmentClient> {
+    const ownerSignal = this.plugins.resourceSignal(owner, { projectId });
+    const scope = {
+      projectId,
+      // Page revocation cancels this admission wait, never shared provider activation.
+      signal: AbortSignal.any([ownerSignal, pageSignal]),
+    };
+    const aliases = write
+      ? ["attachmentMaterialsWrite", "attachmentContent"]
+      : ["attachmentMaterialsRead"];
+    const handles = await Promise.all(
+      aliases.map(async (alias) => {
+        try {
+          return await this.plugins.frontendServiceHandle(owner, alias, scope);
+        } catch (error) {
+          scope.signal.throwIfAborted();
+          const failure = error as { code?: string; name?: string } | undefined;
+          if (failure?.code === "CANCELLED" || failure?.name === "AbortError")
+            throw error;
+          const connection = this.plugins
+            .serviceConnections(owner, projectId)
+            .find((item) => item.alias === alias && !item.selection);
+          if (!connection || connection.requirement.transport === "reference")
+            throw new Error(
+              "Update this plugin to declare its attachment material services",
+              { cause: error },
+            );
+          if (
+            [
+              "provider-missing",
+              "provider-disabled",
+              "provider-unapproved",
+              "binding-missing",
+              "binding-ambiguous",
+            ].includes(connection?.state ?? "")
+          )
+            throw new Error(
+              "Enable an attachment content provider, review its permissions and connect this plugin's material services",
+              { cause: error },
+            );
+          throw error;
+        }
+      }),
+    );
+    scope.signal.throwIfAborted();
+    return new AttachmentClient(
+      write
+        ? { materialsWrite: handles[0], content: handles[1] }
+        : { materialsRead: handles[0] },
+      {
+        projectId,
+        // Writes must finish so their returned IDs can be rolled back after page closure.
+        signal: write ? ownerSignal : scope.signal,
+      },
+    );
   }
   async uploadMaterials(
     sender: WebContents,
     files: readonly { name: string; bytes: Uint8Array }[],
   ): Promise<import("@anypal/contracts").Attachment[]> {
     const entry = this.materialGuest(sender);
-    const attachments = this.materialAttachments(
-      entry.owner,
-      entry.projectId,
-      true,
-    );
+    const pageSignal = this.pageNativeScope(entry).signal;
     const release = await this.beginRequest(entry);
+    let attachments: AttachmentClient | undefined;
     let uploaded: import("@anypal/contracts").Attachment[] = [];
     try {
+      attachments = await this.materialAttachments(
+        entry.owner,
+        entry.projectId,
+        true,
+        pageSignal,
+      );
+      pageSignal.throwIfAborted();
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
       uploaded = await attachments.uploadMaterials(
@@ -2492,11 +2548,12 @@ export class SurfaceService {
         },
         files,
       );
+      pageSignal.throwIfAborted();
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
       return uploaded;
     } catch (cause) {
-      if (uploaded.length)
+      if (uploaded.length && attachments)
         await attachments.remove(uploaded.map((item) => item.id));
       throw cause;
     } finally {
@@ -2508,13 +2565,15 @@ export class SurfaceService {
     ids: readonly string[],
   ): Promise<import("@anypal/contracts").Attachment[]> {
     const entry = this.materialGuest(sender);
-    const attachments = this.materialAttachments(
-      entry.owner,
-      entry.projectId,
-      false,
-    );
+    const pageSignal = this.pageNativeScope(entry).signal;
     const release = await this.beginRequest(entry);
     try {
+      const attachments = await this.materialAttachments(
+        entry.owner,
+        entry.projectId,
+        false,
+        pageSignal,
+      );
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
       const result = await attachments.resolveMaterials(
@@ -2526,6 +2585,7 @@ export class SurfaceService {
         },
         ids,
       );
+      pageSignal.throwIfAborted();
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
       return result;
@@ -2538,13 +2598,15 @@ export class SurfaceService {
     id: string,
   ): Promise<import("@anypal/contracts").AttachmentExtraction> {
     const entry = this.materialGuest(sender);
-    const attachments = this.materialAttachments(
-      entry.owner,
-      entry.projectId,
-      false,
-    );
+    const pageSignal = this.pageNativeScope(entry).signal;
     const release = await this.beginRequest(entry);
     try {
+      const attachments = await this.materialAttachments(
+        entry.owner,
+        entry.projectId,
+        false,
+        pageSignal,
+      );
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
       const result = await attachments.extractMaterial(
@@ -2556,6 +2618,7 @@ export class SurfaceService {
         },
         id,
       );
+      pageSignal.throwIfAborted();
       if (this.materialGuest(sender) !== entry)
         throw new Error("Material workbench changed");
       return result;
@@ -2908,7 +2971,9 @@ export class SurfaceService {
   }
   private dispose(entry: Surface): void {
     this.frontendServices.revoke(entry);
-    entry.publicController?.abort(new Error("Frontend closed"));
+    entry.publicController?.abort(
+      new DOMException("Frontend closed", "AbortError"),
+    );
     if (entry.panelBinding?.active) {
       for (const other of this.entries.values()) {
         if (

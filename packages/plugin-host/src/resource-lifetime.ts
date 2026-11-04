@@ -116,14 +116,18 @@ export class ResourceLifetime implements PluginLifetime {
   }
 
   /** Stop all ordinary work before running any finalizer; retain subscriptions and providers. */
-  quiesce(reason: unknown = new Error("RESOURCE_QUIESCING")): void {
+  quiesce(
+    reason: unknown = new DOMException("RESOURCE_QUIESCING", "AbortError"),
+  ): void {
     if (this.currentPhase === "active") this.currentPhase = "quiescing";
     this.controller.abort(reason);
     for (const child of this.children) child.quiesce(reason);
   }
 
   /** Immediately withdraw existing authority, including any closing lease. */
-  revoke(reason: unknown = new Error("RESOURCE_REVOKED")): void {
+  revoke(
+    reason: unknown = new DOMException("RESOURCE_REVOKED", "AbortError"),
+  ): void {
     if (this.currentPhase === "active") this.currentPhase = "quiescing";
     this.controller.abort(reason);
     this.revocation.abort(reason);
@@ -232,7 +236,9 @@ export class ResourceLifetime implements PluginLifetime {
     }
   }
 
-  dispose(reason: unknown = new Error("RESOURCE_DISPOSED")): Promise<void> {
+  dispose(
+    reason: unknown = new DOMException("RESOURCE_DISPOSED", "AbortError"),
+  ): Promise<void> {
     if (this.pending) return this.pending;
     // Install before abort listeners can re-enter disposal.
     this.pending = Promise.resolve().then(async () => {

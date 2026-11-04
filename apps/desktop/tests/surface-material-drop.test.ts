@@ -1,4 +1,6 @@
 import { expect, test, vi } from "vitest";
+import { EventEmitter } from "node:events";
+import { cancellable } from "@anypal/plugin-host";
 vi.mock("electron", () => ({
   BrowserWindow: {},
   WebContentsView: class {},
@@ -10,7 +12,11 @@ import { materialServiceHandles } from "./fixtures/material-service-handles";
 
 function fixture() {
   const service = Object.create(SurfaceService.prototype);
-  const parent = { id: 1, isDestroyed: vi.fn(() => false) };
+  const parent = Object.assign(new EventEmitter(), {
+    id: 1,
+    isDestroyed: vi.fn(() => false),
+    webContents: new EventEmitter(),
+  });
   const input = {
     id: "view",
     projectId: "project",
@@ -26,15 +32,15 @@ function fixture() {
       materialDropAction: "material.add",
     },
   };
-  const plugins = {
-    uiList: vi.fn(() => [descriptor]),
-    canReadHistory: vi.fn(() => true),
-  };
   const attachments = {
     uploadMaterials: vi.fn(async () => [{ id: "file", name: "source.txt" }]),
     remove: vi.fn(async () => {}),
   };
-  Object.assign(plugins, materialServiceHandles(attachments));
+  const plugins = {
+    ...materialServiceHandles(attachments),
+    uiList: vi.fn(() => [descriptor]),
+    canReadHistory: vi.fn(() => true),
+  };
   const requestUi = vi.fn(async (_input: unknown) => ({
     title: "Canvas",
     conversationView: { workspaceKey: "canvas", hasContent: false },
@@ -154,4 +160,29 @@ test("a pending host material import rejects overlap and releases its reservatio
   finish();
   await first;
   expect((f.service as any).materialDrops.size).toBe(0);
+});
+
+test("closing the host cancels pending material admission and removes its listeners", async () => {
+  const f = fixture();
+  let entered!: () => void;
+  const started = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  f.plugins.frontendServiceHandle = async (_owner, _alias, scope) => {
+    entered();
+    return cancellable(new Promise(() => {}), scope!.signal!);
+  };
+  const pending = f.service.importMaterials(f.parent as never, f.input);
+  const rejected = expect(pending).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  await started;
+  f.parent.emit("closed");
+  await rejected;
+  expect(f.attachments.uploadMaterials).not.toHaveBeenCalled();
+  expect(f.requestUi).toHaveBeenCalledTimes(1);
+  expect((f.service as any).materialDrops.size).toBe(0);
+  expect(f.parent.listenerCount("closed")).toBe(0);
+  expect(f.parent.webContents.listenerCount("did-start-navigation")).toBe(0);
+  expect(f.parent.webContents.listenerCount("render-process-gone")).toBe(0);
 });
