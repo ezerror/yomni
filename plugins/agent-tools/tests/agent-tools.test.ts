@@ -35,6 +35,10 @@ import {
   TOOL_GUARDS_CONTRACT,
   TOOL_RESULTS_CONTRACT,
 } from "@anypal/contracts/tool-provider";
+import type {
+  AgentToolsExecutionResult,
+  AgentToolsExecutionSnapshot,
+} from "@anypal/contracts/agent-tools";
 
 const manager = parsePluginPackage(pkg, declaration).manifest;
 const providerId = "example.tools";
@@ -355,6 +359,287 @@ function hookSource(
   };
 }
 describe("Agent tools owner through standard services", () => {
+  it("shares unchanged immutable execution metadata without sharing another role's projection", async () => {
+    const f = await fixture([
+      { definition: definition(), execute: async () => "read" },
+      {
+        definition: definition("write", ["pal.fs.write"]),
+        execute: async () => "write",
+      },
+    ]);
+    await f.client().setApprovalMode("full");
+    const context = f.context();
+    const handle = f.handles.get("test.consumer")!.execution!;
+    const scope = {
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+      signal: context.signal,
+    };
+    const initial = (await handle.call(
+      "open",
+      {
+        context: {
+          projectId: context.projectId,
+          sessionId: context.sessionId,
+          runId: context.runId,
+        },
+        allowedToolIds: ["read"],
+        lifetime: context.signal,
+      },
+      scope,
+    )) as AgentToolsExecutionSnapshot;
+    const result = (await handle.call(
+      "execute",
+      {
+        id: initial.id,
+        call: { id: "read", name: "read", input: { path: "file" } },
+      },
+      scope,
+    )) as AgentToolsExecutionResult;
+    expect(result.catalog).toBe(initial.catalog);
+    expect(result.definitions).toBe(initial.definitions);
+    expect(result.owners).toBe(initial.owners);
+    expect(Object.isFrozen(initial.catalog)).toBe(true);
+    expect(Object.isFrozen(initial.catalog[0]!.inputSchema)).toBe(true);
+    expect(Reflect.set(initial.catalog[0]!.inputSchema, "required", [])).toBe(
+      false,
+    );
+    expect(initial.catalog[0]!.inputSchema.required).toEqual(["path"]);
+    const other = await f
+      .client()
+      .openExecutor(
+        { ...context, runId: "other-role" },
+        { allowedToolIds: ["write"] },
+      );
+    expect(other.catalog().map((tool) => tool.id)).toEqual(["write"]);
+    expect(initial.catalog.map((tool) => tool.id)).toEqual(["read"]);
+    const projected = other.catalog();
+    expect(other.catalog()).toBe(projected);
+    expect(other.definitions()).toBe(other.definitions());
+    await other.execute(
+      { id: "write", name: "write", input: { path: "file" } },
+      { ...context, runId: "other-role" },
+    );
+    expect(other.catalog()).toBe(projected);
+    await other.close();
+    await handle.call("close", { id: initial.id }, scope);
+  });
+  it("updates a stable projection after live loading-mode and provider availability changes", async () => {
+    const f = await fixture();
+    await f.client().setApprovalMode("full");
+    const context = f.context(),
+      executor = await f.client().openExecutor(context);
+    const originalCatalog = executor.catalog(),
+      originalDefinitions = executor.definitions();
+    expect(originalDefinitions.map((tool) => tool.id)).not.toContain("read");
+    await f.client().setLoadingMode("read", "resident");
+    await executor.execute(
+      { id: "resident", name: "read", input: { path: "file" } },
+      context,
+    );
+    expect(executor.definitions().map((tool) => tool.id)).toContain("read");
+    expect(executor.definitions()).toBe(executor.definitions());
+    expect(originalDefinitions.map((tool) => tool.id)).not.toContain("read");
+    await f.client().setToolsEnabled(["read"], false);
+    expect(
+      await executor.execute(
+        { id: "off", name: "read", input: { path: "file" } },
+        context,
+      ),
+    ).toContain("error");
+    expect(executor.catalog()).toEqual([]);
+    await f.client().setToolsEnabled(["read"], true);
+    await executor.execute(
+      { id: "on", name: "read", input: { path: "file" } },
+      context,
+    );
+    expect(executor.catalog().map((tool) => tool.id)).toEqual(["read"]);
+    f.enabled.delete(providerId);
+    expect(
+      JSON.parse(
+        await executor.execute(
+          { id: "disabled", name: "read", input: { path: "file" } },
+          context,
+        ),
+      ),
+    ).toHaveProperty("error");
+    expect(executor.catalog().map((tool) => tool.id)).not.toContain("read");
+    expect(originalCatalog.map((tool) => tool.id)).toEqual(["read"]);
+    await executor.close();
+  });
+  it("publishes changed dynamic definitions and opaque availability without mutating earlier snapshots", async () => {
+    let visible = true,
+      description = "First";
+    const f = await fixture([], {
+      dynamic: () => [
+        { definition: definition("check"), execute: async () => "check" },
+        {
+          definition: { ...definition("conditional"), description },
+          isAvailable: () => visible,
+          execute: async () => "conditional",
+        },
+      ],
+    });
+    await f.client().setApprovalMode("full");
+    const context = f.context(),
+      executor = await f.client().openExecutor(context);
+    const original = executor.catalog();
+    visible = false;
+    await f
+      .client()
+      .withScope({ projectId: context.projectId, sessionId: context.sessionId })
+      .settings();
+    await executor.execute(
+      { id: "hidden", name: "check", input: { path: "file" } },
+      context,
+    );
+    expect(executor.catalog().map((tool) => tool.id)).toEqual(["check"]);
+    visible = true;
+    description = "Updated";
+    await f
+      .client()
+      .withScope({ projectId: context.projectId, sessionId: context.sessionId })
+      .settings();
+    await executor.execute(
+      { id: "changed", name: "check", input: { path: "file" } },
+      context,
+    );
+    expect(
+      executor.catalog().find((tool) => tool.id === "conditional")?.description,
+    ).toBe("Updated");
+    expect(
+      original.find((tool) => tool.id === "conditional")?.description,
+    ).toBe("First");
+    await executor.close();
+  });
+  it("refreshes declined and retained-result tools independently for each execution", async () => {
+    const f = await fixture([
+      {
+        definition: definition(),
+        execute: async () => ({ text: "x".repeat(30_000) }),
+      },
+    ]);
+    const context = f.context(),
+      declined = await f.client().openExecutor(context);
+    const initial = declined.catalog();
+    const denied = declined.execute(
+      { id: "deny", name: "read", input: { path: "file" } },
+      context,
+    );
+    await vi.waitFor(async () =>
+      expect((await f.client().approvals()).pending).toHaveLength(1),
+    );
+    await f
+      .client()
+      .resolveApproval((await f.client().approvals()).pending[0]!.id, false);
+    expect(JSON.parse(await denied)).toHaveProperty("reason", "user_rejected");
+    expect(declined.catalog().map((tool) => tool.id)).not.toContain("read");
+    expect(initial.map((tool) => tool.id)).toContain("read");
+    await f.client().setApprovalMode("full");
+    const nextContext = { ...context, runId: "retained" };
+    const retained = await f.client().openExecutor(nextContext);
+    const beforeRetained = retained.catalog();
+    expect(beforeRetained.map((tool) => tool.id)).toEqual(["read"]);
+    await retained.execute(
+      { id: "large", name: "read", input: { path: "file" } },
+      nextContext,
+      900,
+    );
+    expect(retained.catalog().map((tool) => tool.id)).toContain(
+      "tool_result_read",
+    );
+    expect(retained.definitions().map((tool) => tool.id)).toContain(
+      "tool_result_read",
+    );
+    expect(beforeRetained.map((tool) => tool.id)).not.toContain(
+      "tool_result_read",
+    );
+    expect(declined.catalog().map((tool) => tool.id)).not.toContain(
+      "tool_result_read",
+    );
+    await Promise.all([declined.close(), retained.close()]);
+  });
+  it("refreshes a snapshot when an optional permission provider is disabled without a catalog event", async () => {
+    const permission = {
+      id: "example.access.read",
+      title: "Read example data",
+      description: "Read example data",
+      scope: "global" as const,
+    };
+    const accessId = "example.access";
+    const tools = [
+      { definition: definition(), execute: async () => "read" },
+      {
+        definition: definition("custom", [permission.id]),
+        execute: async () => "custom",
+      },
+    ];
+    const access: PluginSource = {
+      manifest: {
+        ...bare(accessId),
+        contributions: ["permissions"],
+        permissions: [permission.id],
+        declarations: { provides: { permissions: [permission] } },
+      },
+      load: async () => ({
+        activate: async () => ({ permissions: [permission] }),
+      }),
+    };
+    const f = await fixture(tools, {
+      hookSources: [access],
+      providerManifest: {
+        ...bare(providerId),
+        permissions: ["pal.fs.read", permission.id],
+        optionalPermissions: [permission.id],
+        tools: tools.map((tool) => tool.definition),
+        consumes: {
+          toolAuthorizations: {
+            contract: "pal.tools.authorizations",
+            apiVersion: 1,
+            transport: "reference",
+            autoBind: true,
+            optional: true,
+            bindingMode: "dynamic",
+          },
+        },
+        provides: {
+          "example.tools.provider": {
+            contract: "pal.tools.provider",
+            apiVersion: 1,
+            transport: "reference",
+          },
+        },
+      },
+    });
+    f.startup.add(accessId);
+    await f.runtime.reconcile(f.enabled, {}, f.startup);
+    await f.client().setApprovalMode("full");
+    const context = f.context();
+    const executor = await f.client().openExecutor(context);
+    const original = executor.catalog();
+    expect(original.map((tool) => tool.id)).toContain("custom");
+    await executor.execute(
+      { id: "custom", name: "custom", input: { path: "file" } },
+      context,
+    );
+    expect(f.hosts.get(providerId)!.grantedPermissions.has(permission.id)).toBe(
+      true,
+    );
+    f.enabled.delete(accessId);
+    expect(f.runtime.available(providerId)).toBe(true);
+    expect(f.hosts.get(providerId)!.grantedPermissions.has(permission.id)).toBe(
+      false,
+    );
+    expect(
+      await executor.execute(
+        { id: "withdrawn", name: "custom", input: { path: "file" } },
+        context,
+      ),
+    ).toContain("error");
+    expect(executor.catalog().map((tool) => tool.id)).not.toContain("custom");
+    expect(original.map((tool) => tool.id)).toContain("custom");
+    await executor.close();
+  });
   it("keeps warm tool and hook operations on provider lookups and observes immediate disable", async () => {
     const reads = vi.fn<(pluginId?: string) => void>();
     const execute = vi.fn(async () => "read result");

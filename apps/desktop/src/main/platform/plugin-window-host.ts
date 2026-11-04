@@ -3,13 +3,13 @@ import { hostIpcResult } from "../ipc/host-ipc-result";
 import { withNativeWindow } from "./native-window-context";
 import { NativeTray } from "./native-tray";
 import { setTaskbarBadge } from "../window/taskbar-badge";
+import { readClipboardText, writeClipboardText } from "./clipboard";
 import type { PlatformTrayItem } from "@anypal/contracts/platform-tray";
 import type { EventEmitter } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import {
   app,
-  clipboard,
   ipcMain,
   protocol,
   dialog,
@@ -296,8 +296,8 @@ export class PluginWindowHost {
             .strict(),
         ])
         .parse(input);
-      if (value.operation === "readText") return clipboard.readText();
-      clipboard.writeText(value.text);
+      if (value.operation === "readText") return readClipboardText();
+      return writeClipboardText(value.text);
     });
     ipcMain.handle("pal.application.info", (event) => {
       this.page(event);

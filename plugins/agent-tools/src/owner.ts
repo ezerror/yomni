@@ -33,6 +33,7 @@ import { ToolHookDirectory } from "./tool-hook-directory";
 import { AGENT_SUPPORT_CLEANUP_CATALOG_CONTRACT } from "@anypal/contracts/agent-support";
 import { ToolAuthorizations } from "./authorizations";
 import { isReadOnlyToolPermission } from "@anypal/plugin-sdk/tool-provider";
+import { executionSnapshot } from "./execution-snapshot";
 interface ToolScope {
   readonly key: string;
   readonly namespace: string;
@@ -55,6 +56,7 @@ interface Execution {
   readonly allowed: ReadonlySet<string> | undefined;
   readonly controller: AbortController;
   readonly detach: () => void;
+  snapshot?: AgentToolsExecutionSnapshot;
 }
 function record(input: unknown): Record<string, unknown> {
   if (!input || typeof input !== "object" || Array.isArray(input))
@@ -755,12 +757,10 @@ export class AgentToolsOwner {
   }
   private snapshot(execution: Execution): AgentToolsExecutionSnapshot {
     execution.scope.directory.refresh();
-    return this.run(execution, (executor, context) => ({
+    const current = this.run(execution, (executor, context) => ({
       id: execution.id,
-      definitions: structuredClone(executor.definitions(context)),
-      catalog: structuredClone(
-        executor.catalog?.(context) ?? executor.definitions(context),
-      ),
+      definitions: executor.definitions(context),
+      catalog: executor.catalog?.(context) ?? executor.definitions(context),
       owners: Object.fromEntries(
         execution.scope.registry
           .entries()
@@ -776,6 +776,10 @@ export class AgentToolsOwner {
           ]),
       ),
     }));
+    return (execution.snapshot = executionSnapshot(
+      execution.snapshot,
+      current,
+    ));
   }
   async requestApproval(input: unknown, context: ServiceCallContext) {
     const value = record(input),

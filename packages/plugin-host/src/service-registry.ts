@@ -109,6 +109,16 @@ export class ServiceRegistry {
     );
   }
   private readonly entries = new Map<string, Registered>();
+  // Authorization epochs outlive an RPC. Weak keys retain neither owner epoch,
+  // and request cancellation is never part of this reusable combination.
+  private readonly authorizationSignals = new WeakMap<
+    AbortSignal,
+    WeakMap<AbortSignal, AbortSignal>
+  >();
+  private readonly requestSources = new WeakMap<
+    AbortSignal,
+    { targets: Set<AbortController>; abort(): void }
+  >();
   private readonly subscribers = new Set<{
     name: string;
     entry: Registered;
@@ -446,6 +456,74 @@ export class ServiceRegistry {
     return handle;
   }
 
+  /** One source listener serves concurrent leases; each lease releases its registration. */
+  private requestSignal(
+    controller: AbortController,
+    sources: readonly AbortSignal[],
+  ): AbortSignal {
+    const signal = controller.signal;
+    const releases: (() => void)[] = [];
+    const dispose = () => {
+      signal.removeEventListener("abort", dispose);
+      for (const release of releases) release();
+      releases.length = 0;
+    };
+    signal.addEventListener("abort", dispose, { once: true });
+    for (const source of new Set(sources)) {
+      if (source.aborted) {
+        controller.abort(source.reason);
+        break;
+      }
+      let bucket = this.requestSources.get(source);
+      if (!bucket) {
+        const targets = new Set<AbortController>();
+        const abort = () => {
+          this.requestSources.delete(source);
+          for (const target of targets) target.abort(source.reason);
+          targets.clear();
+        };
+        bucket = { targets, abort };
+        this.requestSources.set(source, bucket);
+        source.addEventListener("abort", abort, { once: true });
+      }
+      const current = bucket;
+      current.targets.add(controller);
+      releases.push(() => {
+        current.targets.delete(controller);
+        if (!current.targets.size) {
+          source.removeEventListener("abort", current.abort);
+          if (this.requestSources.get(source) === current)
+            this.requestSources.delete(source);
+        }
+      });
+    }
+    return signal;
+  }
+
+  private authorizationSignal(
+    authorization: ServiceAuthorization | undefined,
+    providerAuthorization: ServiceAuthorization | undefined,
+    completing: boolean,
+  ): AbortSignal | undefined {
+    const consumer = completing
+      ? authorization?.completionSignal
+      : authorization?.signal;
+    const provider = completing
+      ? providerAuthorization?.completionSignal
+      : providerAuthorization?.signal;
+    if (!consumer) return provider;
+    if (!provider || consumer === provider) return consumer;
+    let providers = this.authorizationSignals.get(consumer);
+    if (!providers)
+      this.authorizationSignals.set(consumer, (providers = new WeakMap()));
+    let signal = providers.get(provider);
+    if (!signal) {
+      signal = AbortSignal.any([consumer, provider]);
+      providers.set(provider, signal);
+    }
+    return signal;
+  }
+
   private lease(
     consumer: string,
     name: string,
@@ -512,8 +590,7 @@ export class ServiceRegistry {
       ...new Set([...(consumer === HOST ? [] : [consumer]), entry.owner]),
     ];
     const controller = new AbortController();
-    const signal = AbortSignal.any([
-      controller.signal,
+    const signal = this.requestSignal(controller, [
       entry.signal,
       ...(consumerSignal ? [consumerSignal] : []),
       ...(scope?.signal ? [scope.signal] : []),
@@ -530,71 +607,77 @@ export class ServiceRegistry {
           ]
         : []),
     ]);
-    signal.throwIfAborted();
-    const releases = owners.map((owner) =>
-      this.track(owner, scope?.projectId, controller, !!completion),
-    );
-    const cancelDeadline = scheduleDeadline(timeout, () =>
-      controller.abort(
-        new ServiceError("TIMEOUT", "Service call timed out: " + name),
-      ),
-    );
+    const releases: (() => void)[] = [];
+    let cancelDeadline = () => {};
     let closed = false;
     const close = () => {
       if (closed) return;
       closed = true;
-      cancelDeadline();
-      for (const release of releases) release();
-      controller.abort(new ServiceError("CANCELLED", "Service channel closed"));
+      try {
+        cancelDeadline();
+        for (const release of releases) release();
+      } finally {
+        controller.abort(
+          new ServiceError("CANCELLED", "Service channel closed"),
+        );
+      }
     };
-    const callerAuthority =
-      consumer === HOST
-        ? undefined
-        : this.callerAuthority?.(consumer, authorization, completing);
-    const context: ServiceCallContext = {
-      caller: consumer === HOST ? "host" : consumer,
-      ...(callerAuthority ? { callerAuthority } : {}),
-      depth,
-      signal,
-      ...(authorization || providerAuthorization
-        ? {
-            authorizationSignal: AbortSignal.any([
-              ...(authorization
-                ? [
-                    completing
-                      ? authorization.completionSignal
-                      : authorization.signal,
-                  ]
-                : []),
-              ...(providerAuthorization
-                ? [
-                    completing
-                      ? providerAuthorization.completionSignal
-                      : providerAuthorization.signal,
-                  ]
-                : []),
-            ]),
-          }
-        : {}),
-      ...(consumerSignal ? { ownerSignal: consumerSignal } : {}),
-      ...(finalization ? { finalization } : {}),
-      ...(scope?.projectId === undefined ? {} : { projectId: scope.projectId }),
-      ...(scope?.sessionId === undefined ? {} : { sessionId: scope.sessionId }),
-    };
-    return {
-      signal,
-      check,
-      close,
-      context,
-      abort: (error: unknown) => controller.abort(error),
-      retain: <T>(operation: () => T | PromiseLike<T>): Promise<T> => {
-        // Invoke synchronously, as before; retain the real promise rather than
-        // raceAbort's early rejection when a provider is still unwinding.
-        const work = new Promise<T>((resolve) => resolve(operation()));
-        for (const owner of owners) this.retainExecution(owner, work);
-        return work;
-      },
-    };
+    try {
+      signal.throwIfAborted();
+      for (const owner of owners)
+        releases.push(
+          this.track(owner, scope?.projectId, controller, !!completion),
+        );
+      cancelDeadline = scheduleDeadline(timeout, () =>
+        controller.abort(
+          new ServiceError("TIMEOUT", "Service call timed out: " + name),
+        ),
+      );
+      const callerAuthority =
+        consumer === HOST
+          ? undefined
+          : this.callerAuthority?.(consumer, authorization, completing);
+      const context: ServiceCallContext = {
+        caller: consumer === HOST ? "host" : consumer,
+        ...(callerAuthority ? { callerAuthority } : {}),
+        depth,
+        signal,
+        ...(authorization || providerAuthorization
+          ? {
+              authorizationSignal: this.authorizationSignal(
+                authorization,
+                providerAuthorization,
+                completing,
+              )!,
+            }
+          : {}),
+        ...(consumerSignal ? { ownerSignal: consumerSignal } : {}),
+        ...(finalization ? { finalization } : {}),
+        ...(scope?.projectId === undefined
+          ? {}
+          : { projectId: scope.projectId }),
+        ...(scope?.sessionId === undefined
+          ? {}
+          : { sessionId: scope.sessionId }),
+      };
+      return {
+        signal,
+        check,
+        close,
+        context,
+        abort: (error: unknown) => controller.abort(error),
+        retain: <T>(operation: () => T | PromiseLike<T>): Promise<T> => {
+          // Invoke synchronously, as before; retain the real promise rather than
+          // raceAbort's early rejection when a provider is still unwinding.
+          const work = new Promise<T>((resolve) => resolve(operation()));
+          for (const owner of owners) this.retainExecution(owner, work);
+          return work;
+        },
+      };
+    } catch (error) {
+      close();
+      throw error;
+    }
   }
   private async invoke(
     consumer: string,

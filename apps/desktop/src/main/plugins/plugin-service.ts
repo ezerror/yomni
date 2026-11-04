@@ -16,7 +16,8 @@ import {
   publicCommandOperation,
 } from "@anypal/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { BrowserWindow, clipboard, dialog } from "electron";
+import { BrowserWindow, dialog } from "electron";
+import { writeClipboardText } from "../platform/clipboard";
 import { registerClipboardCommands } from "./clipboard/clipboard-command-service";
 import { localData } from "./local-data";
 import { isDeepStrictEqual } from "node:util";
@@ -1389,9 +1390,7 @@ export class PluginService {
     registerFileNavigation(this.runtime);
     registerAttachmentCapabilities(this.runtime);
     registerBrowserNavigation(this.runtime);
-    registerClipboardCommands(this.runtime, (text) =>
-      clipboard.writeText(text),
-    );
+    registerClipboardCommands(this.runtime, writeClipboardText);
     this.processCommands = new ProcessCommandService(
       this.runtime,
       () => this.publicCapabilities.accountSignal,

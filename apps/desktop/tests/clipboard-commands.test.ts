@@ -64,3 +64,38 @@ it("dispatches authorized copies and rejects revoked, aborted, undeclared and in
   await expect(run({ text: "late" })).rejects.toThrow();
   expect(write).toHaveBeenCalledTimes(2);
 });
+it("keeps a clipboard command pending until the asynchronous system write completes", async () => {
+  let finishWrite!: () => void;
+  const write = new Promise<void>((resolve) => {
+    finishWrite = resolve;
+  });
+  const commands = new CommandRegistry(
+    () => true,
+    () => ["pal.clipboard.write"],
+  );
+  const copy = vi.fn(() => write);
+  registerClipboardCommands(
+    { commands, permissions: { define: vi.fn() } } as unknown as PluginRuntime,
+    copy,
+  );
+  const run = () =>
+    commands.executeBound(
+      "example.clip",
+      "pal.clipboard.write",
+      { text: "exact text" },
+      { sessionId: "s", runId: "r", signal: new AbortController().signal },
+      { id: "example.clip.panel", sessionId: "s", locale: "en" },
+      ["pal.clipboard.write"],
+    );
+  const completion = run();
+  let settled = false;
+  void completion.then(() => {
+    settled = true;
+  });
+  await vi.waitFor(() => expect(copy).toHaveBeenCalledWith("exact text"));
+  expect(settled).toBe(false);
+  finishWrite();
+  await expect(completion).resolves.toBeNull();
+  copy.mockRejectedValueOnce(new Error("Clipboard unavailable"));
+  await expect(run()).rejects.toThrow("Clipboard unavailable");
+});

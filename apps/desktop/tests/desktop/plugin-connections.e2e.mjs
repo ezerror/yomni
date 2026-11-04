@@ -20,11 +20,13 @@ const data = join(artifacts, "profile");
 await mkdir(data, { recursive: true });
 const lock = await readFile(join(desktop, "plugin-packages/lock.json"));
 await writeFile(join(artifacts, "plugin-lock.json"), lock);
-const resolvedPluginsRoot = execFileSync(
-  process.execPath,
-  [join(desktop, "../../tools/bundled-plugins.mjs"), "verify"],
-  { cwd: desktop, encoding: "utf8", windowsHide: true },
-).trim();
+const resolvedPluginsRoot =
+  process.env.PAL_E2E_PLUGINS ||
+  execFileSync(
+    process.execPath,
+    [join(desktop, "../../tools/bundled-plugins.mjs"), "verify"],
+    { cwd: desktop, encoding: "utf8", windowsHide: true },
+  ).trim();
 const env = {
   ...process.env,
   PAL_TEST_DATA: data,
@@ -236,6 +238,14 @@ try {
     env,
     timeout: 60000,
   });
+  result.runtime = await app.evaluate(() => ({
+    electron: process.versions.electron,
+    node: process.versions.node,
+    modules: process.versions.modules,
+    napi: process.versions.napi,
+    chrome: process.versions.chrome,
+    v8: process.versions.v8,
+  }));
   for (const stream of [app.process().stdout, app.process().stderr])
     stream?.on("data", (chunk) => logs.push(String(chunk)));
   page = await workbenchPage(app);

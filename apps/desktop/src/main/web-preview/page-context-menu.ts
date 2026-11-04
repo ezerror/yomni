@@ -1,15 +1,11 @@
 import { randomUUID } from "node:crypto";
-import {
-  clipboard,
-  shell,
-  type ContextMenuParams,
-  type WebContents,
-} from "electron";
+import { shell, type ContextMenuParams, type WebContents } from "electron";
 import type {
   WebPreviewContextAction,
   WebPreviewContextMenu,
 } from "@anypal/contracts";
 import { webUrl } from "./policy";
+import { writeClipboardText } from "../platform/clipboard";
 interface BoundMenu {
   view: WebPreviewContextMenu;
   params: ContextMenuParams;
@@ -164,10 +160,10 @@ export class PageContextMenus {
         contents.selectAll();
         break;
       case "copy-link":
-        clipboard.writeText(p.linkURL);
+        await writeClipboardText(p.linkURL);
         break;
       case "copy-image-address":
-        clipboard.writeText(p.srcURL);
+        await writeClipboardText(p.srcURL);
         break;
       case "copy-image":
         contents.copyImageAt(p.x, p.y);

@@ -202,13 +202,33 @@ export class RemoteToolExecutor implements AgentToolExecutor {
   private readonly active = new Map<string, ToolCall>();
   private readonly previews = new Map<string, ToolCall>();
   private readonly controller = new AbortController();
+  private current: AgentToolsExecutionSnapshot;
+  private source: AgentToolsExecutionSnapshot;
+  private sourceImmutable: boolean;
   constructor(
     private readonly handle: ServiceHandle,
-    private current: AgentToolsExecutionSnapshot,
+    snapshot: AgentToolsExecutionSnapshot,
     private readonly context: ToolContext,
     private readonly scope: ServiceCallScope,
     private readonly lifetime: AbortSignal,
-  ) {}
+  ) {
+    this.source = metadata(snapshot);
+    this.sourceImmutable = immutableMetadata(this.source);
+    this.current = freezeMetadata(structuredClone(this.source));
+  }
+  private updateSnapshot(snapshot: AgentToolsExecutionSnapshot) {
+    if (
+      this.sourceImmutable &&
+      this.source.id === snapshot.id &&
+      this.source.definitions === snapshot.definitions &&
+      this.source.catalog === snapshot.catalog &&
+      this.source.owners === snapshot.owners
+    )
+      return;
+    this.source = metadata(snapshot);
+    this.sourceImmutable = immutableMetadata(this.source);
+    this.current = freezeMetadata(structuredClone(this.source));
+  }
   private check(context = this.context) {
     this.controller.signal.throwIfAborted();
     this.lifetime.throwIfAborted();
@@ -221,11 +241,11 @@ export class RemoteToolExecutor implements AgentToolExecutor {
   }
   catalog(context?: ToolContext): readonly ToolDefinition[] {
     this.check(context);
-    return structuredClone(this.current.catalog);
+    return this.current.catalog;
   }
   definitions(context?: ToolContext): readonly ToolDefinition[] {
     this.check(context);
-    return structuredClone(this.current.definitions);
+    return this.current.definitions;
   }
   title(name: string): string {
     return (
@@ -327,12 +347,7 @@ export class RemoteToolExecutor implements AgentToolExecutor {
         else if (event.type === "result") result = event.value;
       }
       if (!result) throw new Error("Tool execution ended without a result");
-      this.current = {
-        id: result.id,
-        definitions: result.definitions,
-        catalog: result.catalog,
-        owners: result.owners,
-      };
+      this.updateSnapshot(result);
       if (result.completed)
         this.completed.set(call.id, structuredClone(result.completed));
       if (this.completed.size > 128)
@@ -355,4 +370,33 @@ export class RemoteToolExecutor implements AgentToolExecutor {
       this.previews.clear();
     }
   }
+}
+
+function metadata(
+  snapshot: AgentToolsExecutionSnapshot,
+): AgentToolsExecutionSnapshot {
+  return {
+    id: snapshot.id,
+    definitions: snapshot.definitions,
+    catalog: snapshot.catalog,
+    owners: snapshot.owners,
+  };
+}
+function immutableMetadata(snapshot: AgentToolsExecutionSnapshot): boolean {
+  const seen = new WeakSet<object>();
+  const immutable = (value: unknown): boolean => {
+    if (!value || typeof value !== "object" || seen.has(value)) return true;
+    if (!Object.isFrozen(value)) return false;
+    seen.add(value);
+    return Object.values(value).every(immutable);
+  };
+  return Object.values(snapshot).every(immutable);
+}
+function freezeMetadata<T>(value: T, seen = new WeakSet<object>()): T {
+  if (value && typeof value === "object" && !seen.has(value)) {
+    seen.add(value);
+    for (const child of Object.values(value)) freezeMetadata(child, seen);
+    Object.freeze(value);
+  }
+  return value;
 }

@@ -427,7 +427,7 @@ export function registerSurfaces(
   handle("pal.frontend.copy-text", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw Error("Top frame required");
-    service.copyText(
+    return service.copyText(
       event.sender,
       z
         .string()

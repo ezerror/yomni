@@ -6,6 +6,10 @@ const electron = vi.hoisted(() => ({
   views: [] as any[],
   handlers: new Map<string, (...args: any[]) => any>(),
   protocols: new Map<string, (request: Request) => Promise<Response>>(),
+  clipboard: {
+    readText: vi.fn(async () => "clipboard"),
+    writeText: vi.fn(async (_text: string) => {}),
+  },
 }));
 vi.mock("electron", () => ({
   app: {
@@ -14,7 +18,7 @@ vi.mock("electron", () => ({
     on: vi.fn(),
     removeListener: vi.fn(),
   },
-  clipboard: { readText: () => "clipboard", writeText: vi.fn() },
+  clipboard: electron.clipboard,
   dialog: { showOpenDialog: vi.fn(), showSaveDialog: vi.fn() },
   nativeTheme: {
     on: vi.fn(),
@@ -241,6 +245,25 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   );
   expect(await asset.text()).toContain("loaded = true");
   const event = { sender, senderFrame: sender.mainFrame };
+  const clipboard = electron.handlers.get("pal.application.clipboard")!;
+  expect(await clipboard(event, { operation: "readText" })).toBe("clipboard");
+  let finishWrite!: () => void;
+  const write = new Promise<void>((resolve) => {
+    finishWrite = resolve;
+  });
+  electron.clipboard.writeText.mockReturnValueOnce(write);
+  const copied = clipboard(event, {
+    operation: "writeText",
+    text: "exact text",
+  });
+  let clipboardSettled = false;
+  void Promise.resolve(copied).then(() => {
+    clipboardSettled = true;
+  });
+  await Promise.resolve();
+  expect(clipboardSettled).toBe(false);
+  finishWrite();
+  await expect(copied).resolves.toBeUndefined();
   expect(await electron.handlers.get("pal.application.input")!(event)).toEqual(
     initialInput,
   );

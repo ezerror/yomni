@@ -1,0 +1,153 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { PluginUiChange, ProjectSnapshot } from "@anypal/contracts";
+
+const state = vi.hoisted(() => ({
+  effects: [] as (() => (() => void) | void)[],
+  stops: [] as (() => void)[],
+  setters: [] as ReturnType<typeof vi.fn>[],
+  pluginListeners: new Set<(event: PluginUiChange) => void>(),
+  projectListeners: new Set<(event: { snapshot: ProjectSnapshot }) => void>(),
+  catalog: vi.fn(),
+  projects: vi.fn(),
+  changes: vi.fn(),
+  stopProjects: vi.fn(),
+}));
+vi.mock("react", async (original) => ({
+  ...(await original<typeof import("react")>()),
+  useEffect(effect: () => (() => void) | void) {
+    state.effects.push(effect);
+  },
+  useRef: (value: unknown) => ({ current: value }),
+  useState(value: unknown) {
+    const setter = vi.fn();
+    state.setters.push(setter);
+    return [value, setter];
+  },
+}));
+vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+  useApplicationPlatform: () => ({}),
+}));
+vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+  useApplicationServices: () => ({
+    plugins: { list: state.catalog },
+    projects: { list: state.projects, changes: state.changes },
+  }),
+  observePluginChanges(listener: (event: PluginUiChange) => void) {
+    state.pluginListeners.add(listener);
+    return () => state.pluginListeners.delete(listener);
+  },
+  observeServiceEvents(
+    open: (signal: AbortSignal) => unknown,
+    listener: (event: { snapshot: ProjectSnapshot }) => void,
+  ) {
+    open(new AbortController().signal);
+    state.projectListeners.add(listener);
+    return () => {
+      state.stopProjects();
+      state.projectListeners.delete(listener);
+    };
+  },
+}));
+vi.mock("../ui/features/errors/operation-error-events", () => ({
+  reportOperationError: vi.fn(),
+}));
+import { useProjects } from "../ui/features/projects/useProjects";
+
+const initial = { activeId: "project", items: [] };
+const catalog = (provider?: string) => ({
+  plugins: [
+    {
+      manifest: { id: "pal.app-projects" },
+      serviceConnections: [
+        {
+          alias: "projects",
+          state: provider ? "connected" : "provider-disabled",
+          binding: { provider, service: "projects" },
+        },
+      ],
+    },
+  ],
+});
+const flush = async () => {
+  for (let i = 0; i < 8; i++) await Promise.resolve();
+};
+const change = async (event: PluginUiChange) => {
+  for (const listener of state.pluginListeners) listener(event);
+  await flush();
+};
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.effects = [];
+  state.stops = [];
+  state.setters = [];
+  state.catalog.mockResolvedValue(catalog("provider"));
+  state.projects.mockResolvedValue(initial);
+});
+afterEach(() => {
+  for (const stop of state.stops) stop();
+  expect(state.pluginListeners.size).toBe(0);
+  expect(state.projectListeners.size).toBe(0);
+});
+const mount = async () => {
+  const view = useProjects();
+  for (const effect of state.effects) {
+    const stop = effect();
+    if (stop) state.stops.push(stop);
+  }
+  await flush();
+  return view;
+};
+
+it("keeps project updates live without rereading the management catalog for content events", async () => {
+  await mount();
+  expect(state.catalog).toHaveBeenCalledTimes(1);
+  expect(state.projects).toHaveBeenCalledTimes(1);
+  expect(state.changes).toHaveBeenCalledTimes(1);
+  expect(state.setters[0]).toHaveBeenLastCalledWith(initial);
+  for (let i = 0; i < 12; i++)
+    await change({ kind: "content", owner: "files", sessionId: "session" });
+  await change({ kind: "content", owner: "tasks" });
+  expect(state.catalog).toHaveBeenCalledTimes(1);
+  expect(state.projects).toHaveBeenCalledTimes(1);
+  const updated = { activeId: "created-project", items: [] };
+  for (const listener of state.projectListeners)
+    listener({ snapshot: updated });
+  expect(state.setters[0]).toHaveBeenLastCalledWith(updated);
+  expect(state.catalog).toHaveBeenCalledTimes(1);
+
+  for (const event of [
+    { owner: "installed" },
+    { owner: "enabled" },
+    { owner: "binding" },
+    { kind: "content" as const, owner: "reimported", codeChanged: true },
+    {},
+  ])
+    await change(event);
+  expect(state.catalog).toHaveBeenCalledTimes(6);
+  expect(state.projects).toHaveBeenCalledTimes(6);
+  expect(state.changes).toHaveBeenCalledTimes(1);
+});
+
+it("releases a disabled project binding and subscribes again after a real provider change", async () => {
+  const view = await mount();
+  state.catalog.mockResolvedValue(catalog());
+  await change({ owner: "provider" });
+  expect(state.stopProjects).toHaveBeenCalledTimes(1);
+  expect(state.projectListeners.size).toBe(0);
+  expect(state.setters[0]).toHaveBeenLastCalledWith({
+    activeId: "independent",
+    items: [],
+  });
+  expect(state.projects).toHaveBeenCalledTimes(1);
+
+  state.catalog.mockResolvedValue(catalog("replacement"));
+  await change({ owner: "provider", codeChanged: true });
+  expect(state.changes).toHaveBeenCalledTimes(2);
+  expect(state.projectListeners.size).toBe(1);
+  expect(state.setters[0]).toHaveBeenLastCalledWith(initial);
+  const action = vi.fn(async () => {});
+  await view.perform(action);
+  expect(action).toHaveBeenCalledOnce();
+  expect(state.catalog).toHaveBeenCalledTimes(4);
+  expect(state.projects).toHaveBeenCalledTimes(3);
+});

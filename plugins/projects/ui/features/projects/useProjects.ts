@@ -73,7 +73,9 @@ export function useProjects() {
       void refresh.current();
     };
     changed();
-    const stopPlugins = observePluginChanges(changed, platform);
+    const stopPlugins = observePluginChanges((event) => {
+      if (event.kind !== "content" || event.codeChanged) changed();
+    }, platform);
     return () => {
       alive = false;
       stopPlugins();

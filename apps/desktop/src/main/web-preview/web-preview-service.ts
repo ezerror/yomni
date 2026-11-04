@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 
 import { z } from "zod";
 import {
-  clipboard,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -18,6 +17,7 @@ import type {
   WebPreviewOpenRequest,
 } from "@anypal/contracts";
 import type { SurfaceService } from "../plugin-surfaces/surface-service";
+import { writeClipboardImage } from "../platform/clipboard";
 import { PageContextMenus } from "./page-context-menu";
 import { PageAutomation } from "./page-automation";
 import { PageFullscreen } from "./page-fullscreen";
@@ -1412,7 +1412,7 @@ export class WebPreviewService {
         const image = await wc.capturePage();
         if (!this.live(entry)) throw new Error("Preview closed");
         entry.owner.assert();
-        clipboard.writeImage(image);
+        await writeClipboardImage(image);
         break;
       }
 

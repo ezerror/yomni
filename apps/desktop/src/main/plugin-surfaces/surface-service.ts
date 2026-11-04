@@ -11,7 +11,6 @@ import {
   app,
   WebContentsView,
   dialog,
-  clipboard,
   type WebContents,
 } from "electron";
 import type {
@@ -38,6 +37,7 @@ import { redactHistory } from "../services/history-redaction";
 import { NativeConversationRequests } from "./native-conversation-requests";
 import type { ComposerClient } from "@anypal/plugin-sdk/composer-drafts";
 import { withNativeWindow } from "../platform/native-window-context";
+import { writeClipboardText } from "../platform/clipboard";
 import type { ModelConversationClient } from "@anypal/plugin-sdk/model-profiles";
 import { composerDraftBindingSchema } from "./composer-draft-binding-policy";
 import { PanelBinding } from "./panel-binding";
@@ -2865,13 +2865,13 @@ export class SurfaceService {
       throw new Error("Workspace directory changed; reopen this panel");
     return path ? { projectId: entry.projectId, path } : null;
   }
-  copyText(sender: WebContents, text: string): void {
+  copyText(sender: WebContents, text: string): Promise<void> {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
     if (!entry || entry.parent.isDestroyed() || sender.isDestroyed())
       throw Error("Unknown plugin surface");
-    clipboard.writeText(text);
+    return writeClipboardText(text);
   }
   disposeAll(): void {
     clearInterval(this.watchdog);
