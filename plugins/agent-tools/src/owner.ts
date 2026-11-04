@@ -11,6 +11,7 @@ import type {
 } from "@anypal/contracts";
 import type {
   PluginContext,
+  ServiceBinding,
   ServiceCallContext,
   ServiceCallerAuthority,
 } from "@anypal/contracts/plugin";
@@ -126,6 +127,9 @@ export class AgentToolsOwner {
   private closed = false;
   private pendingCleanup = new Set<string>();
   private cleanupRead: Promise<void> | undefined;
+  private cleanupProviders: readonly ServiceBinding[] = [];
+  private cleanupCatalogRevision: number | undefined;
+  private cleanupCatalogRead = false;
   constructor(
     private readonly host: PluginContext,
     path: string,
@@ -187,21 +191,33 @@ export class AgentToolsOwner {
   private refreshQuarantine(signal: AbortSignal): Promise<void> {
     if (this.cleanupRead) return this.cleanupRead;
     const work = this.activation(async () => {
-      const providers = this.host
-        .catalog!.list()
-        .flatMap((row) =>
-          row.enabled && (row.available || row.demandable)
-            ? Object.entries(row.manifest.provides ?? {}).flatMap(
-                ([service, offer]) =>
-                  offer.contract ===
-                    AGENT_SUPPORT_CLEANUP_CATALOG_CONTRACT.contract &&
-                  offer.apiVersion === 1 &&
-                  (offer.transport ?? "clone") === "clone"
-                    ? [{ provider: row.manifest.id, service }]
-                    : [],
-              )
-            : [],
-        );
+      const catalog = this.host.catalog!;
+      const revision = catalog.revision;
+      if (
+        !this.cleanupCatalogRead ||
+        revision === undefined ||
+        revision !== this.cleanupCatalogRevision
+      ) {
+        this.cleanupProviders = catalog
+          .list()
+          .flatMap((row) =>
+            Object.entries(row.manifest.provides ?? {}).flatMap(
+              ([service, offer]) =>
+                offer.contract ===
+                  AGENT_SUPPORT_CLEANUP_CATALOG_CONTRACT.contract &&
+                offer.apiVersion === 1 &&
+                (offer.transport ?? "clone") === "clone"
+                  ? [{ provider: row.manifest.id, service }]
+                  : [],
+            ),
+          );
+        this.cleanupCatalogRevision = revision;
+        this.cleanupCatalogRead = true;
+      }
+      const providers = this.cleanupProviders.filter(({ provider }) => {
+        const row = catalog.list(provider)[0];
+        return row?.enabled && (row.available || row.demandable);
+      });
       // Optional absence/ambiguity keeps the last confirmed projection, never clears quarantine by guessing.
       if (providers.length !== 1) return;
       const handle = await this.host.selectService!(
@@ -542,8 +558,14 @@ export class AgentToolsOwner {
       const active = executor.activeCall(sessionId, callId);
       const completed = executor.completedCall(sessionId, callId);
       const preview = executor.previewCall(sessionId, callId);
-      if (active || completed || preview)
+      if (active || completed || preview) {
+        const provider =
+          completed?.toolProvenance?.owner ??
+          execution.scope.registry.get(
+            (active ?? preview ?? completed!.call).name,
+          )?.ownerPluginId;
         return structuredClone({
+          ...(provider ? { provider } : {}),
           ...(active ? { active } : {}),
           ...(completed
             ? {
@@ -552,6 +574,7 @@ export class AgentToolsOwner {
             : {}),
           ...(preview ? { preview } : {}),
         });
+      }
     }
     return {};
   }

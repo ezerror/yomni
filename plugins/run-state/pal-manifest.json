@@ -1,14 +1,8 @@
 {
   "title": "Run state",
   "category": "system",
-  "permissions": [
-    "pal.run-state.read",
-    "pal.run-state.write"
-  ],
-  "contributions": [
-    "permissions",
-    "services"
-  ],
+  "permissions": ["pal.run-state.read", "pal.run-state.write"],
+  "contributions": ["permissions", "services"],
   "provides": {
     "pal.run-state.query": {
       "contract": "pal.runs.state.query",
@@ -418,6 +412,31 @@
             "kind": "service-method",
             "contract": "pal.runs.journal.write",
             "operation": "append"
+          }
+        },
+        {
+          "id": "pal.run-state.journal-write.append-batch",
+          "group": {
+            "id": "pal.run-state",
+            "title": "Run state",
+            "locales": {
+              "zh": { "title": "运行状态" }
+            }
+          },
+          "title": "Append execution journal events in order",
+          "description": "Persist a contiguous batch of execution events with their original sequence and hash identities",
+          "locales": {
+            "zh": {
+              "title": "按顺序追加执行日志事件",
+              "description": "持久化连续的一批执行事件，并保留各事件原有的序号和哈希标识"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.runs.journal.write",
+            "operation": "appendBatch"
           }
         },
         {

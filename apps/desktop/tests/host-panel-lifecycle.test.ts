@@ -8,6 +8,7 @@ vi.mock("electron", () => ({
 import { ipcMain } from "electron";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
+import { ServiceError } from "@anypal/plugin-host";
 
 it("opens conversations through a live host workbench lease and preserves project scope", async () => {
   let allowed = false;
@@ -27,6 +28,7 @@ it("opens conversations through a live host workbench lease and preserves projec
       canSchedule: () => allowed,
       hostRenderer: async () => "",
       configurationDirectory: async () => undefined,
+      resourceSignal: () => new AbortController().signal,
       uiRequest: async () => ({ title: "Tasks", children: [] }),
       onUiChanged() {},
     } as never,
@@ -75,10 +77,10 @@ it("opens conversations through a live host workbench lease and preserves projec
   await call("close");
   await expect(
     call("conversation-open", { sessionId: conversation.id }),
-  ).rejects.toThrow("closed");
+  ).rejects.toMatchObject({ name: "AbortError" });
 });
 
-it("settles late unmount cleanup after close while keeping closed commands and foreign leases rejected", async () => {
+it("cancels late reads and actions after close while keeping foreign and unknown leases rejected", async () => {
   const release = vi.fn();
   registerPluginUiIpc(
     {
@@ -93,6 +95,7 @@ it("settles late unmount cleanup after close while keeping closed commands and f
       ],
       hostRenderer: async () => "",
       configurationDirectory: async () => undefined,
+      resourceSignal: () => new AbortController().signal,
       uiRequest: async () => ({ title: "Panel", children: [] }),
       onUiChanged() {},
     } as never,
@@ -114,6 +117,7 @@ it("settles late unmount cleanup after close while keeping closed commands and f
   const event = { sender, senderFrame: sender.mainFrame } as never;
   const call: ReturnType<typeof handler> = async (...args) =>
     unwrapHostPanelReply(await handler("plugins:host-panel-call")(...args));
+  const closedTokens: string[] = [];
   for (let index = 0; index < 6; index++) {
     const { token } = await handler("plugins:host-panel-open")(event, {
       id: "example.panel",
@@ -121,6 +125,7 @@ it("settles late unmount cleanup after close while keeping closed commands and f
       sessionId: "",
       locale: "en",
     });
+    closedTokens.push(token);
     await expect(
       call(event, { token, operation: "snapshot" }),
     ).resolves.toMatchObject({ title: "Panel" });
@@ -132,29 +137,31 @@ it("settles late unmount cleanup after close while keeping closed commands and f
       call(foreign, { token, operation: "document-release", input: "url" }),
     ).rejects.toThrow("Host panel closed");
     await call(event, { token, operation: "close" });
-    await expect(
-      call(event, {
-        token,
-        operation: "pal.command.execute",
-        input: { id: "pal.host.interaction.list", input: {} },
-      }),
-    ).resolves.toEqual([]);
-    await expect(
-      call(event, {
-        token,
-        operation: "pal.command.execute",
-        input: { id: "pal.dialog.confirm", input: {} },
-      }),
-    ).rejects.toThrow("Host panel closed");
+    for (const id of ["pal.host.interaction.list", "pal.dialog.confirm"])
+      await expect(
+        call(event, {
+          token,
+          operation: "pal.command.execute",
+          input: { id, input: {} },
+        }),
+      ).rejects.toMatchObject({ name: "AbortError" });
     for (const operation of ["suspend", "document-release", "close"])
       await expect(
         call(event, { token, operation, input: "url" }),
       ).resolves.toBeUndefined();
     for (const operation of ["resume", "snapshot"])
-      await expect(call(event, { token, operation })).rejects.toThrow(
-        "Host panel closed",
-      );
+      await expect(call(event, { token, operation })).rejects.toMatchObject({
+        name: "AbortError",
+      });
+    await expect(
+      call(foreign, { token, operation: "snapshot" }),
+    ).rejects.toThrow("Host panel closed");
   }
+  sender.emit("destroyed");
+  for (const token of closedTokens)
+    await expect(call(event, { token, operation: "snapshot" })).rejects.toThrow(
+      "Host panel closed",
+    );
   expect(release).toHaveBeenCalledTimes(6);
 });
 
@@ -185,6 +192,7 @@ it.each(["navigation", "destroyed", "suspend"])(
       ],
       hostRenderer: async () => "",
       configurationDirectory: async () => undefined,
+      resourceSignal: () => new AbortController().signal,
       uiRequest: async () => ({ title: "Panel", children: [] }),
       uiCommand: (_request: unknown, context: { signal: AbortSignal }) =>
         wait(context.signal),
@@ -272,3 +280,95 @@ it("keeps plugin result objects separate from the cancellation envelope", () => 
   const value = { status: "cancelled", data: "plugin-owned value" };
   expect(unwrapHostPanelReply({ status: "ok", value })).toBe(value);
 });
+
+it.each(["abort", "deactivated"])(
+  "cancels a panel's in-flight and late reads against its original provider generation (%s)",
+  async (kind) => {
+    let owner = new AbortController();
+    let visible = true;
+    let started!: () => void;
+    let wait = false;
+    let failure: Error | undefined;
+    const plugins = {
+      resourceSignal: () => owner.signal,
+      uiList: () =>
+        visible
+          ? [
+              {
+                id: "example.panel",
+                owner: "example",
+                slot: "pal.ui.panel",
+                hostRenderer: "fixture",
+              },
+            ]
+          : [],
+      hostRenderer: async () => "",
+      uiRequest: async (
+        _request: unknown,
+        context: { signal: AbortSignal },
+      ) => {
+        if (failure) throw failure;
+        if (!wait) return { title: "Panel", children: [] };
+        return new Promise((_resolve, reject) => {
+          context.signal.addEventListener(
+            "abort",
+            () => reject(context.signal.reason),
+            { once: true },
+          );
+          started();
+        });
+      },
+      onUiChanged() {},
+    };
+    registerPluginUiIpc(plugins as never, {} as never);
+    const handler = (name: string) =>
+      vi
+        .mocked(ipcMain.handle)
+        .mock.calls.filter(([id]) => id === name)
+        .at(-1)![1];
+    const sender = Object.assign(new EventEmitter(), {
+      id: 1,
+      mainFrame: {},
+      isDestroyed: () => false,
+    });
+    const event = { sender, senderFrame: sender.mainFrame } as never;
+    const open = () =>
+      handler("plugins:host-panel-open")(event, {
+        id: "example.panel",
+        sessionId: "",
+        locale: "en",
+      });
+    const { token } = await open();
+    wait = true;
+    const ready = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const call = handler("plugins:host-panel-call");
+    const pending = call(event, { token, operation: "snapshot" });
+    await ready;
+    owner.abort(
+      kind === "deactivated"
+        ? new ServiceError("CANCELLED", "PLUGIN_DEACTIVATED")
+        : undefined,
+    );
+    expect(await pending).toEqual({ status: "cancelled" });
+    visible = false;
+    expect(await call(event, { token, operation: "snapshot" })).toEqual({
+      status: "cancelled",
+    });
+    owner = new AbortController();
+    visible = true;
+    // Reinstalling the same plugin ID does not reconnect a stale panel token.
+    expect(await call(event, { token, operation: "snapshot" })).toEqual({
+      status: "cancelled",
+    });
+    await call(event, { token, operation: "close" });
+    wait = false;
+    const current = await open();
+    failure = new ServiceError("UNAVAILABLE", "Real backend failure");
+    await expect(
+      call(event, { token: current.token, operation: "snapshot" }),
+    ).rejects.toBe(failure);
+    await call(event, { token: current.token, operation: "close" });
+  },
+);

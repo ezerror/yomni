@@ -18,7 +18,8 @@ interface TerminalIdentity {
 export class RunTerminalCommitter {
   constructor(
     private readonly checkpoints: Pick<RunCheckpointService, "persistTerminal">,
-    private readonly events: Pick<RunEventPublisher, "publishCommitted">,
+    private readonly events: Pick<RunEventPublisher, "publishCommitted"> &
+      Partial<Pick<RunEventPublisher, "flush">>,
     private readonly runFinished?: (
       event: import("./domain").RunFinishedHookEvent,
     ) => Promise<void>,
@@ -31,6 +32,7 @@ export class RunTerminalCommitter {
     },
     afterPersist?: () => Promise<(() => void) | void>,
   ): Promise<void> {
+    await this.events.flush?.(input.sessionId);
     await this.checkpoints.persistTerminal(input.sessionId, {
       ...(input.projectId ? { projectId: input.projectId } : {}),
       runId: input.runId,
@@ -47,16 +49,19 @@ export class RunTerminalCommitter {
         error,
       );
     }
-    await this.events.publishCommitted(
-      {
-        type: "run.completed",
-        sessionId: input.sessionId,
-        runId: input.runId,
-        message: input.message,
-      },
-      beforeEmit || undefined,
-    );
-    await this.notifyHooks(input, "completed", input.message.content);
+    try {
+      await this.events.publishCommitted(
+        {
+          type: "run.completed",
+          sessionId: input.sessionId,
+          runId: input.runId,
+          message: input.message,
+        },
+        beforeEmit || undefined,
+      );
+    } finally {
+      await this.notifyHooks(input, "completed", input.message.content);
+    }
   }
 
   async stop(
@@ -73,26 +78,29 @@ export class RunTerminalCommitter {
       ...(input.message ? { message: input.message } : {}),
       ...(input.error ? { error: input.error } : {}),
     });
-    await this.events.publishCommitted(
-      input.status === "cancelled"
-        ? {
-            type: "run.cancelled",
-            sessionId: input.sessionId,
-            runId: input.runId,
-          }
-        : {
-            type: "run.failed",
-            sessionId: input.sessionId,
-            runId: input.runId,
-            message: input.error ?? "Run failed",
-          },
-    );
-    await this.notifyHooks(
-      input,
-      input.status,
-      input.message?.content,
-      input.error,
-    );
+    try {
+      await this.events.publishCommitted(
+        input.status === "cancelled"
+          ? {
+              type: "run.cancelled",
+              sessionId: input.sessionId,
+              runId: input.runId,
+            }
+          : {
+              type: "run.failed",
+              sessionId: input.sessionId,
+              runId: input.runId,
+              message: input.error ?? "Run failed",
+            },
+      );
+    } finally {
+      await this.notifyHooks(
+        input,
+        input.status,
+        input.message?.content,
+        input.error,
+      );
+    }
   }
 
   private async notifyHooks(

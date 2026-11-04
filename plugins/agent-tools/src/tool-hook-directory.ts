@@ -22,7 +22,7 @@ interface Group {
 interface Provider {
   readonly owner: string;
   readonly generation: number;
-  readonly signature: string;
+  readonly signature: readonly unknown[];
   readonly controller: AbortController;
   readonly dispose: () => void;
   readonly authorization: readonly string[];
@@ -31,6 +31,9 @@ interface Provider {
 /** Scope-local policy proxies; executable callbacks remain inside ordinary provider services. */
 export class ToolHookDirectory {
   private readonly providers = new Map<string, Provider>();
+  private candidates: readonly string[] = [];
+  private catalogRevision: number | undefined;
+  private catalogDirty = true;
   private subscription: AsyncIterableIterator<number> | undefined;
   private watching: Promise<void> | undefined;
   private queue = Promise.resolve();
@@ -61,10 +64,27 @@ export class ToolHookDirectory {
     this.providers.delete(provider.owner);
   }
   refresh() {
-    for (const provider of this.providers.values()) {
-      const row = this.host
+    const revision = this.host.catalog!.revision;
+    if (
+      this.catalogDirty ||
+      revision === undefined ||
+      revision !== this.catalogRevision
+    ) {
+      this.candidates = this.host
         .catalog!.list()
-        .find((entry) => entry.manifest.id === provider.owner);
+        .filter((row) =>
+          Object.values(row.manifest.provides ?? {}).some(
+            (offer) =>
+              isDeepStrictEqual(offer, TOOL_GUARDS_CONTRACT) ||
+              isDeepStrictEqual(offer, TOOL_RESULTS_CONTRACT),
+          ),
+        )
+        .map((row) => row.manifest.id);
+      this.catalogRevision = revision;
+      this.catalogDirty = false;
+    }
+    for (const provider of this.providers.values()) {
+      const row = this.host.catalog!.list(provider.owner)[0];
       if (
         !row?.available ||
         !row.enabled ||
@@ -118,8 +138,10 @@ export class ToolHookDirectory {
     context.signal.throwIfAborted();
     this.refresh();
     const present = new Set<string>();
-    for (const row of this.host.catalog!.list()) {
+    for (const owner of this.candidates) {
+      const row = this.host.catalog!.list(owner)[0];
       if (
+        !row ||
         !row.enabled ||
         (!row.available && !row.demandable) ||
         this.excluded(row.manifest.id)
@@ -147,20 +169,19 @@ export class ToolHookDirectory {
       present.add(row.manifest.id);
       this.signal.throwIfAborted();
       context.signal.throwIfAborted();
-      const current = this.host
-        .catalog!.list()
-        .find((entry) => entry.manifest.id === row.manifest.id);
+      const current = this.host.catalog!.list(row.manifest.id)[0];
       if (!current?.available)
         throw new Error("Tool hook provider changed during discovery");
-      const signature = JSON.stringify([
+      const signature = [
         current.generation,
         current.manifest.version,
         current.manifest.provides,
         groups.guard?.catalog,
         groups.result?.catalog,
-      ]);
+      ];
       const previous = this.providers.get(row.manifest.id);
-      if (previous?.signature === signature) continue;
+      if (previous && isDeepStrictEqual(previous.signature, signature))
+        continue;
       if (previous) this.remove(previous);
       const definitions = new Map<string, ToolHookDefinition>();
       for (const group of Object.values(groups))
@@ -174,16 +195,13 @@ export class ToolHookDirectory {
         }
       const controller = new AbortController();
       const signal = AbortSignal.any([controller.signal, this.signal]);
-      const available = () =>
-        !signal.aborted &&
-        this.host
-          .catalog!.list()
-          .some(
-            (entry) =>
-              entry.manifest.id === row.manifest.id &&
-              entry.available &&
-              entry.generation === current.generation,
-          );
+      const available = () => {
+        if (signal.aborted) return false;
+        const entry = this.host.catalog!.list(row.manifest.id)[0];
+        return (
+          entry?.available === true && entry.generation === current.generation
+        );
+      };
       const invoke = async (
         kind: "guard" | "result",
         id: string,

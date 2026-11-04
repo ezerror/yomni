@@ -312,6 +312,24 @@ it("rebases only appended output while preserving concurrent user metadata and d
 });
 
 it("adapts the existing native SessionEventJournal through granted public service handles", async () => {
+  expect(
+    runManifest.declarations.provides.access.find(
+      (entry) => entry.id === "pal.run-state.journal-write.append-batch",
+    ),
+  ).toMatchObject({
+    effect: "write",
+    scope: "global",
+    title: expect.any(String),
+    description: expect.any(String),
+    locales: {
+      zh: { title: expect.any(String), description: expect.any(String) },
+    },
+    target: {
+      kind: "service-method",
+      contract: RUN_JOURNAL_WRITE.contract,
+      operation: "appendBatch",
+    },
+  });
   const root = await directory();
   const client = await harness(root);
   const id = randomUUID() as SessionId;
@@ -324,15 +342,30 @@ it("adapts the existing native SessionEventJournal through granted public servic
     type: "response",
     payload: { content: "内容", omitted: undefined },
   });
+  await events.appendBatch(
+    ["{", '"path":"fixture"}'].map((payload) => ({
+      sessionId: id,
+      runId,
+      source: "model" as const,
+      type: "tool.input.delta",
+      payload,
+    })),
+  );
   expect(await events.read(id)).toMatchObject([
     { seq: 1, payload: { content: "内容" } },
+    { seq: 2, payload: "{" },
+    { seq: 3, payload: '"path":"fixture"}' },
   ]);
   expect(await client.records.get({ id })).toBeNull();
   await client.runtime.close();
   const restarted = await harness(root);
   expect(
     await new SessionEventJournal(restarted.runs.journal).read(id),
-  ).toMatchObject([{ seq: 1, runId }]);
+  ).toMatchObject([
+    { seq: 1, runId },
+    { seq: 2, runId },
+    { seq: 3, runId },
+  ]);
 });
 
 async function anchored(client: Clients) {

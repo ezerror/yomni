@@ -60,7 +60,7 @@ it("treats scheduled execution options as a public service DTO without legacy co
     await rm(root, { recursive: true, force: true });
   }
 });
-it("maps catalog and caller value members to their atomic capabilities, including destructuring", async () => {
+it("maps catalog and caller members to atomic capabilities and registers catalog revision, including destructuring", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-value-capabilities-"));
   try {
     await mkdir(join(root, "src"));
@@ -83,9 +83,10 @@ it("maps catalog and caller value members to their atomic capabilities, includin
       join(root, "src/index.ts"),
       `import type {PluginCatalogApi, ServiceCallerAuthority, PluginContext} from "@anypal/contracts";
       export function inspect(catalog: PluginCatalogApi, caller: ServiceCallerAuthority, context: PluginContext) {
-        catalog.list(); catalog.changes(); const { pluginId, grantedPermissions, manifest, signal, available, permissionBudget, readOnly } = caller;
+        catalog.list(); catalog.changes(); void catalog.revision; const { revision } = catalog;
+        const { pluginId, grantedPermissions, manifest, signal, available, permissionBudget, readOnly } = caller;
         available(); context.withCallPolicy?.({permissionBudget: [], readOnly: true}, () => pluginId);
-        return { grantedPermissions, manifest, signal, permissionBudget, readOnly };
+        return { grantedPermissions, manifest, signal, permissionBudget, readOnly, revision };
       }`,
     );
     const required = inferHostRequirements(root, {
@@ -98,6 +99,7 @@ it("maps catalog and caller value members to their atomic capabilities, includin
     });
     expect(required).toMatchObject({
       "pal.context.catalog": 1,
+      "pal.context.catalog.revision": 1,
       "pal.services.callerAuthority": 1,
       "pal.context.withCallPolicy": 1,
     });
@@ -107,7 +109,12 @@ it("maps catalog and caller value members to their atomic capabilities, includin
           name.startsWith("pal.services.callerAuthority.") ||
           name.startsWith("pal.context.catalog."),
       ),
-    ).toEqual([]);
+    ).toEqual(["pal.context.catalog.revision"]);
+    const olderHost = { ...HOST_CAPABILITIES };
+    delete olderHost["pal.context.catalog.revision"];
+    expect(
+      hostCompatibilityIssues({ requiresHost: required }, olderHost),
+    ).toContain("Unsupported host capability: pal.context.catalog.revision@1");
   } finally {
     if (dirname(resolve(root)) !== resolve(tmpdir()))
       throw new Error("Unexpected capability fixture cleanup path");

@@ -128,13 +128,51 @@ it("mounts an empty tool view through the real catalog when its provider has no 
         false,
       ),
     ).resolves.toMatchObject({ contributions: [] });
+    // A genuine executor-owned call has no plugin registry entry or renderer.
+    for (const name of [
+      "pal_tool_search",
+      "pal_tool_call",
+      "tool_result_read",
+    ]) {
+      const fallback = (await service.toolSlotCall(
+        `internal:${name}`,
+        {
+          operation: "mount",
+          slot: request.id,
+          context: {
+            tool: {
+              name,
+              input: {},
+              callId: `internal:${name}`,
+              phase: "result",
+            },
+            locale: "en",
+          },
+        },
+        context,
+        { ...request, tool: { name, input: {} } },
+        false,
+      )) as typeof mounted;
+      expect(fallback.snapshot.contributions).toEqual([]);
+    }
+    await service.setEnabled("example.preview", false);
     await expect(
       service.toolSlotCall(
-        "missing-call",
+        "stopped-provider",
         { operation: "mount", slot: request.id, context: {} },
         context,
-        { ...request, tool: { name: "unavailable_tool", input: {} } },
+        request,
         false,
+      ),
+    ).rejects.toThrow("Tool provider unavailable");
+    await expect(
+      service.toolSlotCall(
+        "removed-provider",
+        { operation: "mount", slot: request.id, context: {} },
+        context,
+        { ...request, tool: { name: "removed_tool", input: {} } },
+        false,
+        "removed.provider",
       ),
     ).rejects.toThrow("Tool provider unavailable");
   } finally {

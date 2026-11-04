@@ -13,6 +13,7 @@ import type { ModelProfileService } from "./model-profile-service";
 import type { RunAgentResolver } from "./run-agent-resolver";
 import { TerminalPersistenceError } from "./run-checkpoint-service";
 import type { RunEventPublisher } from "./run-event-publisher";
+import { CommittedRunJournalError } from "./run-event-publisher";
 import type { RunObservationService } from "./run-observation-service";
 import type { RunRegistry } from "./run-registry";
 import { RunStreamProjector } from "./run-stream-projector";
@@ -395,7 +396,11 @@ export class RunExecutionService {
     } catch (error) {
       this.delegation?.finishParent(runId);
       // Preserve an uncertain terminal identity; do not reinterpret it as a model failure.
-      if (error instanceof TerminalPersistenceError) throw error;
+      if (
+        error instanceof TerminalPersistenceError ||
+        error instanceof CommittedRunJournalError
+      )
+        throw error;
       await cliTools.finish();
       const abortReason = controller.signal.reason;
       const timedOut =

@@ -71,6 +71,7 @@ export async function toolView(
         : item.call.id === input.callId),
   );
   let call: ToolCall | undefined, result: string | undefined;
+  let provider: string | undefined;
   let pendingApproval = false,
     previewOnly = false;
   if (input.phase === "approval") {
@@ -90,6 +91,10 @@ export async function toolView(
     const savedResult = (message: (typeof conversation.messages)[number]) =>
       message.role === "tool" && message.toolCallId === input.callId;
     const checkpointResult = checkpoint?.results.find(savedResult);
+    provider =
+      presentation.provider ??
+      conversation.messages.find(savedResult)?.toolProvenance?.owner ??
+      checkpointResult?.toolProvenance?.owner;
     pendingApproval = !!pending;
     previewOnly =
       !presentation.active &&
@@ -104,7 +109,12 @@ export async function toolView(
       recorded ??
       prepared ??
       presentation.preview;
-    if (!call) throw new Error("Tool call unavailable");
+    if (!call)
+      throw Object.assign(new Error("Tool call unavailable"), {
+        code: "NOT_FOUND",
+        source: "tool-presentation",
+        retryable: false,
+      });
     if (!presentation.active)
       result =
         conversation.messages.find(savedResult)?.content ??
@@ -143,6 +153,7 @@ export async function toolView(
       runId: pending?.runId ?? conversation.run?.runId ?? "",
     },
     readOnly: input.phase === "approval" || pendingApproval || previewOnly,
+    ...(provider ? { provider } : {}),
     ...(previewOnly
       ? { invokeError: "Tool preview is read only" }
       : input.phase === "result" && failed

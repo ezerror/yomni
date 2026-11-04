@@ -171,6 +171,7 @@ export function registerPluginUiIpc(
       sender: number;
       request: import("@anypal/contracts").PluginUiRequest;
       owner: string;
+      ownerSignal: AbortSignal;
       projectId: string;
       workspacePath?: string;
       controller: AbortController;
@@ -179,6 +180,9 @@ export function registerPluginUiIpc(
       lifetime: AbortController;
     }
   >();
+  // Keep only ownership of revoked tokens until their window navigates/closes.
+  // Late renderer reads are cancellation, while unknown/foreign tokens still fail.
+  const closedHostPanels = new Map<string, number>();
   const hostPanelTerminals = new HostPanelTerminals();
   const frontendServices = new FrontendServiceBroker();
   const closeHostPanel = (token: string) => {
@@ -186,6 +190,7 @@ export function registerPluginUiIpc(
     if (!panel) return;
     frontendServices.revoke(panel);
     hostPanels.delete(token);
+    closedHostPanels.set(token, panel.sender);
     documents?.release(token);
     try {
       webPages?.().containers.release(token);
@@ -372,6 +377,8 @@ export function registerPluginUiIpc(
       const closeOwned = () => {
         for (const [token, panel] of hostPanels)
           if (panel.sender === senderId) closeHostPanel(token);
+        for (const [token, sender] of closedHostPanels)
+          if (sender === senderId) closedHostPanels.delete(token);
       };
       event.sender.once("destroyed", closeOwned);
       event.sender.on(
@@ -404,6 +411,8 @@ export function registerPluginUiIpc(
       throw new Error("Host panel unavailable");
     if (request.presentation && !descriptor.messagePresentation)
       throw new Error("Message presentation unavailable");
+    const ownerSignal = plugins.resourceSignal(descriptor.owner);
+    ownerSignal.throwIfAborted();
     await plugins.hostRenderer(
       descriptor.owner,
       projectId,
@@ -428,7 +437,7 @@ export function registerPluginUiIpc(
       sessionId: request.sessionId,
       ...(workspacePath ? { workspacePath } : {}),
       runId: "user-interface",
-      signal: controller.signal,
+      signal: AbortSignal.any([controller.signal, ownerSignal]),
     };
     const token = randomUUID();
     const lifetime = new AbortController();
@@ -449,13 +458,14 @@ export function registerPluginUiIpc(
     try {
       view = await plugins.uiRequest(bound, {
         ...context,
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
+        signal: AbortSignal.any([context.signal, AbortSignal.timeout(5000)]),
       });
+      context.signal.throwIfAborted();
       if (lease)
         terminal = lease.bind(
           plugins.bindTerminal(bound, {
             ...context,
-            signal: lifetime.signal,
+            signal: AbortSignal.any([lifetime.signal, ownerSignal]),
           }),
         );
     } catch (error) {
@@ -468,6 +478,7 @@ export function registerPluginUiIpc(
       sender: event.sender.id,
       request: bound,
       owner: descriptor.owner,
+      ownerSignal,
       projectId,
       ...(workspacePath ? { workspacePath } : {}),
       controller,
@@ -489,7 +500,7 @@ export function registerPluginUiIpc(
           request: bound,
           persistentSession: descriptor.persistentSession,
           nativeHandlers: descriptor.nativeHandlers,
-          signal: lifetime.signal,
+          signal: AbortSignal.any([lifetime.signal, ownerSignal]),
           assert: () => {
             const current = plugins
               .uiList(projectId, bound.sessionId)
@@ -565,20 +576,8 @@ export function registerPluginUiIpc(
         operation === "document-release")
     )
       return;
-    // A revocation can broadcast before the renderer unmounts its presenter.
-    // Its last read clears the old view; all other closed-panel commands fail.
-    if (
-      !panel &&
-      operation === "pal.command.execute" &&
-      z
-        .object({
-          id: z.literal("pal.host.interaction.list"),
-          input: z.unknown(),
-        })
-        .strict()
-        .safeParse(input).success
-    )
-      return [];
+    if (!panel && closedHostPanels.get(token) === event.sender.id)
+      throw new HostPanelCancelledError();
     if (!panel || panel.sender !== event.sender.id)
       throw new Error("Host panel closed");
     if (operation === "web-layout") {
@@ -601,6 +600,7 @@ export function registerPluginUiIpc(
       panel.controller.abort(new HostPanelCancelledError());
       return;
     }
+    panel.ownerSignal.throwIfAborted();
     if (operation === "resume") {
       if (panel.active) return;
       panel.controller = new AbortController();
@@ -621,10 +621,7 @@ export function registerPluginUiIpc(
     if (operation.startsWith("services.")) {
       const source = {
         key: panel,
-        signal: AbortSignal.any([
-          panel.controller.signal,
-          plugins.resourceSignal(panel.owner),
-        ]),
+        signal: AbortSignal.any([panel.controller.signal, panel.ownerSignal]),
         scope: {
           ...(panel.projectId ? { projectId: panel.projectId } : {}),
           ...(panel.request.sessionId
@@ -666,6 +663,7 @@ export function registerPluginUiIpc(
     }
     const signal = AbortSignal.any([
       panel.controller.signal,
+      panel.ownerSignal,
       AbortSignal.timeout(
         operation === "pal.command.execute"
           ? (descriptor.commandLimits?.timeoutMs ?? 150000)
@@ -867,7 +865,13 @@ export function registerPluginUiIpc(
         return plugins.publicCall(
           plugins.publicSource(
             panel.owner,
-            { ...context, signal: panel.controller.signal },
+            {
+              ...context,
+              signal: AbortSignal.any([
+                panel.controller.signal,
+                panel.ownerSignal,
+              ]),
+            },
             panel.request,
             BrowserWindow.fromWebContents(event.sender)!,
             `host:${token}`,
@@ -895,7 +899,13 @@ export function registerPluginUiIpc(
           `host:${token}`,
           panel.owner,
           slotRequestSchema.parse(input),
-          { ...context, signal: panel.controller.signal },
+          {
+            ...context,
+            signal: AbortSignal.any([
+              panel.controller.signal,
+              panel.ownerSignal,
+            ]),
+          },
           panel.request,
         ),
       ),
@@ -904,10 +914,19 @@ export function registerPluginUiIpc(
   ipcMain.handle(
     "plugins:host-panel-call",
     async (event, raw: unknown): Promise<HostPanelReply> => {
+      const token = z.object({ token: z.string() }).parse(raw).token;
+      const ownerSignal = hostPanels.get(token)?.ownerSignal;
       try {
         return { status: "ok", value: await callHostPanel(event, raw) };
       } catch (error) {
-        if (error instanceof HostPanelCancelledError)
+        if (
+          error instanceof HostPanelCancelledError ||
+          (error !== null &&
+            typeof error === "object" &&
+            "code" in error &&
+            error.code === "CANCELLED") ||
+          (ownerSignal?.aborted && error === ownerSignal.reason)
+        )
           return { status: "cancelled" };
         throw error;
       }
@@ -938,8 +957,9 @@ export function registerPluginUiIpc(
     hostOnly(event);
     const window = BrowserWindow.fromWebContents(event.sender)!;
     if (!requestSignal) throw new Error("Native window source unavailable");
-    const signal = requestSignal(event.sender);
     return hostIpcResult(async () => {
+      const signal = requestSignal(event.sender);
+      signal.throwIfAborted();
       try {
         return await requestUi(input, signal);
       } catch (error) {

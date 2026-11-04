@@ -461,6 +461,20 @@ export class ServiceRegistry {
     const finalization = this.finalization?.();
     finalization?.assertActive();
     const completing = !!completion || !!finalization;
+    // The method and its authorization epochs are pinned for the whole channel.
+    // Capture grant membership once; available() still checks live generation,
+    // opaque enablement and withdrawal facts on every pull. Registries without
+    // captured authorization keep their dynamic permission callback fallback.
+    const permissions = (owner: string, captured?: ServiceAuthorization) => {
+      if (!captured) return () => this.holds(owner, requiredPermissions);
+      const granted = captured.grantedPermissions;
+      const admitted = requiredPermissions.every((permission) =>
+        granted.includes(permission),
+      );
+      return () => admitted && captured.available(completing);
+    };
+    const consumerAuthorized = permissions(consumer, authorization);
+    const providerAuthorized = permissions(entry.owner, providerAuthorization);
     const check = () => {
       if (
         this.entries.get(name) !== entry ||
@@ -476,23 +490,7 @@ export class ServiceRegistry {
           !completion?.available())
       )
         throw new ServiceError("DISABLED", "PLUGIN_DISABLED");
-      const authorized = (owner: string, captured?: ServiceAuthorization) => {
-        if (!completing || !captured)
-          return (
-            this.holds(owner, requiredPermissions) &&
-            captured?.available() !== false
-          );
-        return (
-          captured.available(true) &&
-          requiredPermissions.every((permission) =>
-            captured.grantedPermissions.includes(permission),
-          )
-        );
-      };
-      if (
-        !authorized(consumer, authorization) ||
-        !authorized(entry.owner, providerAuthorization)
-      )
+      if (!consumerAuthorized() || !providerAuthorized())
         throw new ServiceError(
           "PERMISSION",
           "Service permission not held: " + name,

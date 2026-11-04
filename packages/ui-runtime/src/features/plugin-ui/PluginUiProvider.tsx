@@ -3,6 +3,7 @@ import {
   useApplicationServices,
   scopedPlugins,
   observePluginChanges,
+  observeServiceEvents,
 } from "@anypal/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
 import { useStableEvent } from "../../hooks/useStableEvent";
@@ -178,11 +179,36 @@ export function PluginUiProvider({
   const previousProject = useRef(projectId);
   const [openId, open] = useState("");
   const refreshRef = useRef(() => {});
+  const refreshRunRef = useRef(() => {});
   const refreshCatalog = useStableEvent(() => {
     setUiStatus({ scope, error: "" });
     refreshRef.current();
   });
   useEffect(() => {
+    let staticTools: Promise<Map<string, ToolDefinition>> | undefined;
+    const readStaticTools = () => {
+      if (!staticTools) {
+        const request = scopedPlugins(
+          resolveProjectId(projectId),
+          sessionId || undefined,
+          platform,
+        )
+          .list()
+          .then(
+            (snapshot) =>
+              new Map(
+                snapshot.plugins
+                  .flatMap((item) => item.toolDefinitions)
+                  .map((tool) => [tool.id, tool]),
+              ),
+          );
+        staticTools = request;
+        void request.catch(() => {
+          if (staticTools === request) staticTools = undefined;
+        });
+      }
+      return staticTools;
+    };
     const catalog = createCatalogRefresh({
       loadUi: () =>
         scopedPlugins(
@@ -191,16 +217,7 @@ export function PluginUiProvider({
           platform,
         ).uiDirectory(),
       loadTools: async () => {
-        const snapshot = await scopedPlugins(
-          resolveProjectId(projectId),
-          sessionId || undefined,
-          platform,
-        ).list();
-        const definitions = new Map(
-          snapshot.plugins
-            .flatMap((item) => item.toolDefinitions)
-            .map((tool) => [tool.id, tool]),
-        );
+        const definitions = new Map(await readStaticTools());
         // Dynamic providers may publish tools absent from their static manifests.
         // Keep their public metadata for historical labels even when disabled.
         try {
@@ -234,8 +251,22 @@ export function PluginUiProvider({
         ),
       error: (error) => setUiStatus({ scope, error }),
     });
-    const refresh = catalog.refresh;
+    let unsubscribeTools = () => {};
+    const refresh = () => {
+      staticTools = undefined;
+      catalog.refresh();
+      // The provider may have been enabled again or replaced since the last directory.
+      unsubscribeTools();
+      unsubscribeTools = observeServiceEvents(
+        (signal) => services.tools.changes(signal),
+        () => catalog.refreshTools(),
+      );
+    };
     refreshRef.current = refresh;
+    refreshRunRef.current = () => {
+      catalog.refreshUi();
+      catalog.ensureTools();
+    };
     setUiStatus({ scope, error: "" });
     if (previousProject.current !== projectId) {
       setCatalogSnapshot({ projectId, items: [] });
@@ -251,7 +282,10 @@ export function PluginUiProvider({
           [owner]: (value[owner] ?? 0) + 1,
         }));
       }
-      if (!event.sessionId || event.sessionId === sessionRef.current) refresh();
+      if (!event.sessionId || event.sessionId === sessionRef.current) {
+        if (event.kind === "content" && !event.codeChanged) catalog.refreshUi();
+        else refresh();
+      }
       if (!event.sessionId || event.sessionId === sessionRef.current)
         setRevisions((value) => ({
           ...value,
@@ -261,7 +295,9 @@ export function PluginUiProvider({
     return () => {
       catalog.dispose();
       refreshRef.current = () => {};
+      refreshRunRef.current = () => {};
       unsubscribe();
+      unsubscribeTools();
     };
   }, [projectId, sessionId, platform, services, resolveProjectId]);
   useEffect(
@@ -276,7 +312,7 @@ export function PluginUiProvider({
             "run.cancelled",
           ].includes(event.type)
         ) {
-          if (event.type === "run.started") refreshRef.current();
+          if (event.type === "run.started") refreshRunRef.current();
           setRevisions((value) => ({ ...value, "*": (value["*"] ?? 0) + 1 }));
         }
       }),

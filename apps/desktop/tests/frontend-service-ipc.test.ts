@@ -223,6 +223,54 @@ async function fixture() {
   };
 }
 
+it.each(["aborted-signal", "cancelled-lookup"])(
+  "returns structured cancellation for a late native UI request (%s) while preserving live faults",
+  async (mode) => {
+    const host = await fixture();
+    const controller = new AbortController();
+    let unknown = false;
+    let closed = false;
+    const failure = new Error("provider view failed");
+    const uiRequest = vi.fn(async () => {
+      throw failure;
+    });
+    Object.assign(host.plugins, { uiRequest });
+    ipc.windows.set(host.sender.id, { id: 2, isDestroyed: () => false });
+    registerPluginUiIpc(
+      host.plugins as never,
+      {} as never,
+      undefined,
+      undefined,
+      undefined,
+      () => {
+        if (unknown) throw new Error("Unknown native frontend");
+        if (closed && mode === "cancelled-lookup")
+          throw new ServiceError("CANCELLED", "Application frontend closed");
+        return controller.signal;
+      },
+    );
+    const request = () =>
+      ipc.handlers.get("plugins:ui-request")!(host.event, {
+        id: "example.page.view",
+        sessionId: "",
+        locale: "en",
+      });
+    await expect(request()).rejects.toBe(failure);
+    expect(uiRequest).toHaveBeenCalledOnce();
+    closed = true;
+    controller.abort(
+      new ServiceError("CANCELLED", "Application frontend closed"),
+    );
+    await expect(request()).resolves.toMatchObject({
+      ok: false,
+      error: { code: "CANCELLED", source: "plugin-service", retryable: false },
+    });
+    expect(uiRequest).toHaveBeenCalledOnce();
+    unknown = true;
+    await expect(request()).rejects.toThrow("Unknown native frontend");
+  },
+);
+
 it("guest IPC binds real sender and epoch, keeps registration ahead of snapshot and revokes a switched page", async () => {
   const host = await fixture();
   const binding = new PanelBinding();
@@ -392,7 +440,7 @@ it("trusted panel services share the broker and revoke token channels on suspend
   expect(host.listeners.size).toBe(1);
   host.disable();
   expect(host.listeners.size).toBe(0);
-  await expect(active.next()).rejects.toThrow("closed");
+  await expect(active.next()).rejects.toMatchObject({ name: "AbortError" });
   await call("close");
 });
 

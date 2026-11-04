@@ -268,6 +268,16 @@ export const activate: PluginModule["activate"] = async (host) => {
               .parse(input);
             return store.append(value.event as RunJournalEvent, scope.signal);
           }),
+          appendBatch: write(async (input, scope) => {
+            const value = z
+              .object({ events: z.array(z.unknown()) })
+              .strict()
+              .parse(input);
+            return store.appendBatch(
+              value.events as RunJournalEvent[],
+              scope.signal,
+            );
+          }),
         },
       },
     },

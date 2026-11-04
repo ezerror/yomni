@@ -1,0 +1,241 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { PluginUiChange, ToolDefinition } from "@anypal/contracts";
+
+const hooks = vi.hoisted(() => ({
+  cursor: 0,
+  values: [] as any[],
+  pending: [] as (() => void)[],
+  effects: new Map<
+    number,
+    { deps?: unknown[]; stop?: (() => void) | undefined }
+  >(),
+  listeners: new Set<(event: PluginUiChange) => void>(),
+  toolListeners: new Set<() => void>(),
+  runListeners: new Set<(event: any) => void>(),
+  list: vi.fn(),
+  ui: vi.fn(),
+  settings: vi.fn(),
+  platform: {},
+  services: undefined as any,
+}));
+vi.mock("react", async (original) => ({
+  ...(await original<typeof import("react")>()),
+  useContext: () => ({ resolveProjectId: (value?: string) => value }),
+  useState(initial: unknown) {
+    const index = hooks.cursor++;
+    if (!(index in hooks.values)) hooks.values[index] = initial;
+    return [
+      hooks.values[index],
+      (value: any) => {
+        hooks.values[index] =
+          typeof value === "function" ? value(hooks.values[index]) : value;
+      },
+    ];
+  },
+  useRef(initial: unknown) {
+    return (hooks.values[hooks.cursor++] ??= { current: initial });
+  },
+  useMemo(factory: () => unknown, deps: unknown[]) {
+    const index = hooks.cursor++;
+    const previous = hooks.values[index];
+    if (
+      !previous ||
+      !deps.every((value, i) => Object.is(value, previous.deps[i]))
+    )
+      hooks.values[index] = { deps, value: factory() };
+    return hooks.values[index].value;
+  },
+  useCallback(callback: unknown) {
+    return callback;
+  },
+  useLayoutEffect(effect: () => void) {
+    hooks.pending.push(effect);
+  },
+  useEffect(effect: () => (() => void) | void, deps?: unknown[]) {
+    const index = hooks.cursor++;
+    const previous = hooks.effects.get(index);
+    if (
+      previous &&
+      deps?.every((value, i) => Object.is(value, previous.deps?.[i]))
+    )
+      return;
+    hooks.pending.push(() => {
+      previous?.stop?.();
+      hooks.effects.set(index, { deps, stop: effect() || undefined });
+    });
+  },
+}));
+vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+  useApplicationPlatform: () => hooks.platform,
+}));
+vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+  useApplicationServices: () => hooks.services,
+  scopedPlugins: (projectId?: string, sessionId?: string) => ({
+    list: () => hooks.list(projectId, sessionId),
+    uiDirectory: () => hooks.ui(projectId, sessionId),
+  }),
+  observePluginChanges: (listener: (event: PluginUiChange) => void) => {
+    hooks.listeners.add(listener);
+    return () => hooks.listeners.delete(listener);
+  },
+  observeServiceEvents: (
+    open: (signal: AbortSignal) => unknown,
+    listener: () => void,
+  ) => {
+    const controller = new AbortController();
+    open(controller.signal);
+    hooks.toolListeners.add(listener);
+    return () => {
+      controller.abort();
+      hooks.toolListeners.delete(listener);
+    };
+  },
+}));
+import { PluginUiProvider } from "../src/features/plugin-ui/PluginUiProvider";
+
+const resolveProjectId = (value?: string | null) => value || undefined;
+const actions = {
+  observeRunEvents(listener: (event: any) => void) {
+    hooks.runListeners.add(listener);
+    return () => hooks.runListeners.delete(listener);
+  },
+};
+function render(projectId = "project", sessionId = "session") {
+  hooks.cursor = 0;
+  hooks.pending = [];
+  const element = PluginUiProvider({
+    projectId,
+    sessionId,
+    actions,
+    resolveProjectId,
+    children: null,
+    openConversation: async () => true,
+  });
+  for (const effect of hooks.pending) effect();
+  return element.props.value;
+}
+function change(event: PluginUiChange) {
+  for (const listener of hooks.listeners) listener(event);
+}
+const flush = async () => {
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+};
+const tool = (id: string) =>
+  ({
+    id,
+    title: id,
+    description: id,
+    inputSchema: {},
+    requiredPermissions: [],
+  }) as ToolDefinition;
+const snapshot = (...tools: ToolDefinition[]) => ({
+  plugins: [{ toolDefinitions: tools }],
+});
+beforeEach(() => {
+  hooks.values = [];
+  hooks.list.mockReset().mockResolvedValue(snapshot(tool("disabled.static")));
+  hooks.ui.mockReset().mockResolvedValue([]);
+  hooks.settings.mockReset().mockResolvedValue({ tools: [] });
+  hooks.services = { tools: { settings: hooks.settings, changes: vi.fn() } };
+});
+afterEach(() => {
+  for (const effect of hooks.effects.values()) effect.stop?.();
+  hooks.effects.clear();
+  expect(hooks.listeners.size).toBe(0);
+  expect(hooks.toolListeners.size).toBe(0);
+  expect(hooks.runListeners.size).toBe(0);
+});
+
+it("refreshes content and run views without rereading ready management metadata", async () => {
+  render();
+  await flush();
+  expect(render().tools.map((value: ToolDefinition) => value.id)).toEqual([
+    "disabled.static",
+  ]);
+  const uiReads = hooks.ui.mock.calls.length;
+  change({ kind: "content", owner: "files", sessionId: "session" });
+  change({ kind: "content", owner: "tasks" });
+  change({ kind: "content", owner: "other", sessionId: "unrelated" });
+  for (const listener of hooks.runListeners)
+    listener({ type: "run.started", sessionId: "session" });
+  await flush();
+  const current = render();
+  expect(current.revisions).toMatchObject({ files: 1, tasks: 1, "*": 1 });
+  expect(current.revisions.other).toBeUndefined();
+  expect(hooks.ui).toHaveBeenCalledTimes(uiReads + 3);
+  expect(hooks.list).toHaveBeenCalledTimes(1);
+  expect(hooks.settings).toHaveBeenCalledTimes(1);
+});
+
+it("refreshes genuine and legacy directory changes and merges dynamic tools with disabled static labels", async () => {
+  render();
+  await flush();
+  for (const event of [
+    {},
+    { owner: "installed" },
+    { owner: "enabled" },
+    { owner: "binding" },
+    { owner: "reimported", codeChanged: true },
+  ]) {
+    change(event);
+    await flush();
+  }
+  expect(hooks.list).toHaveBeenCalledTimes(6);
+  expect(hooks.services.tools.changes).toHaveBeenCalledTimes(6);
+  expect(hooks.toolListeners.size).toBe(1);
+  expect(render().codeRevisions.reimported).toBe(1);
+  hooks.settings.mockResolvedValue({
+    tools: [{ definition: tool("dynamic.live") }],
+  });
+  for (const listener of hooks.toolListeners) listener();
+  await flush();
+  expect(render().tools.map((value: ToolDefinition) => value.id)).toEqual([
+    "disabled.static",
+    "dynamic.live",
+  ]);
+  expect(hooks.list).toHaveBeenCalledTimes(6);
+  hooks.list.mockResolvedValue(snapshot(tool("replacement.static")));
+  change({ owner: "reimported", codeChanged: true });
+  await flush();
+  expect(render().tools.map((value: ToolDefinition) => value.id)).toEqual([
+    "replacement.static",
+    "dynamic.live",
+  ]);
+});
+
+it("does not discard pending tool metadata on content refresh or accept old-scope results", async () => {
+  let oldTools!: (value: ReturnType<typeof snapshot>) => void;
+  let oldUi!: (value: any[]) => void;
+  hooks.list.mockImplementationOnce(
+    () => new Promise((resolve) => (oldTools = resolve)),
+  );
+  hooks.ui.mockImplementationOnce(
+    () => new Promise((resolve) => (oldUi = resolve)),
+  );
+  render();
+  change({ kind: "content", sessionId: "session" });
+  for (const listener of hooks.runListeners)
+    listener({ type: "run.started", sessionId: "session" });
+  expect(hooks.list).toHaveBeenCalledTimes(1);
+  oldTools(snapshot(tool("ready.static")));
+  await flush();
+  expect(render().tools.map((value: ToolDefinition) => value.id)).toEqual([
+    "ready.static",
+  ]);
+  let previous!: (value: ReturnType<typeof snapshot>) => void;
+  hooks.list.mockImplementationOnce(
+    () => new Promise((resolve) => (previous = resolve)),
+  );
+  change({ owner: "installed" });
+  hooks.list.mockResolvedValue(snapshot(tool("next.scope")));
+  render("next", "next-session");
+  await flush();
+  previous(snapshot(tool("old.scope")));
+  oldUi([{ id: "old.scope" }]);
+  await flush();
+  const current = render("next", "next-session");
+  expect(current.tools.map((value: ToolDefinition) => value.id)).toEqual([
+    "next.scope",
+  ]);
+  expect(current.descriptors).toEqual([]);
+});

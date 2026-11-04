@@ -76,6 +76,7 @@ async function fixture(
     builtProvider?: PluginModule;
     providerManifest?: PluginManifest;
     hookSources?: readonly PluginSource[];
+    catalogReads?: (pluginId?: string) => void;
   } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), "pal-agent-tools-"));
@@ -103,7 +104,27 @@ async function fixture(
   runtime.add({
     manifest: manager,
     load: async () => {
-      if (!options.builtOwner) return { activate };
+      if (!options.builtOwner)
+        return {
+          activate: async (host: PluginContext) => {
+            if (!options.catalogReads) return activate(host);
+            const observed = Object.create(host) as PluginContext;
+            Object.defineProperty(observed, "catalog", {
+              value: {
+                get revision() {
+                  return host.catalog!.revision;
+                },
+                list(pluginId?: string) {
+                  options.catalogReads!(pluginId);
+                  return host.catalog!.list(pluginId);
+                },
+                changes: (signal?: AbortSignal) =>
+                  host.catalog!.changes(signal),
+              },
+            });
+            return activate(observed);
+          },
+        };
       const require = createRequire(import.meta.url);
       delete require.cache[require.resolve("../dist/index.cjs")];
       return require("../dist/index.cjs");
@@ -334,6 +355,41 @@ function hookSource(
   };
 }
 describe("Agent tools owner through standard services", () => {
+  it("keeps warm tool and hook operations on provider lookups and observes immediate disable", async () => {
+    const reads = vi.fn<(pluginId?: string) => void>();
+    const execute = vi.fn(async () => "read result");
+    const guard = vi.fn(async () => true);
+    const f = await fixture([{ definition: definition(), execute }], {
+      catalogReads: reads,
+      hookSources: [hookSource("example.policy", [{ id: "policy", guard }])],
+    });
+    await f.client().setApprovalMode("full");
+    const context = f.context();
+    const executor = await f.client().openExecutor(context);
+    await executor.execute(
+      { id: "cold", name: "read", input: { path: "file" } },
+      context,
+    );
+    await Promise.resolve();
+    reads.mockClear();
+    await executor.execute(
+      { id: "warm", name: "read", input: { path: "file" } },
+      context,
+    );
+    expect(reads.mock.calls.filter(([id]) => id === undefined)).toHaveLength(0);
+    expect(reads.mock.calls.some(([id]) => id === providerId)).toBe(true);
+    expect(reads.mock.calls.some(([id]) => id === "example.policy")).toBe(true);
+    expect(guard).toHaveBeenCalledTimes(2);
+    f.enabled.delete(providerId); // The opaque switch has no catalog notification.
+    expect(
+      await executor.execute(
+        { id: "disabled", name: "read", input: { path: "file" } },
+        context,
+      ),
+    ).toContain("error");
+    expect(execute).toHaveBeenCalledTimes(2);
+    await executor.close();
+  });
   it("rejects direct callers and forged issuers before any verification service or tool callback runs", async () => {
     const actors = new Map<string, PluginContext>();
     const claim = vi.fn(async () => ({

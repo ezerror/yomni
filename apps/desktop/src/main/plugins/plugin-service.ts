@@ -835,6 +835,7 @@ export class PluginService {
     context: import("@anypal/contracts").ToolContext,
     request: import("@anypal/contracts").PluginUiRequest,
     readOnly: boolean,
+    provider?: string,
   ) {
     if (!this.toolsClient) throw new Error("Tool catalog unavailable");
     const catalog = await this.toolsClient.settings({
@@ -846,10 +847,18 @@ export class PluginService {
     const tool = catalog.tools.find(
       (item) => item.definition.id === request.tool?.name,
     );
+    // Presentation is selected independently of execution. Executor-owned tools
+    // have no plugin renderer; declared or recorded providers must remain live.
+    const toolOwner =
+      provider ??
+      tool?.owner ??
+      [...this.sources.values()].find((source) =>
+        source.manifest.tools?.some((item) => item.id === request.tool?.name),
+      )?.manifest.id;
     if (
-      !tool ||
-      (!this.runtime.available(tool.owner) &&
-        !this.runtime.canDemand(tool.owner))
+      toolOwner &&
+      !this.runtime.available(toolOwner) &&
+      !this.runtime.canDemand(toolOwner)
     )
       throw new Error("Tool provider unavailable");
     const owner = this.runtime.slots.owner(request.id);
@@ -864,7 +873,7 @@ export class PluginService {
           request,
           readOnly,
           accept: (match) =>
-            match.owner === tool.owner &&
+            match.owner === toolOwner &&
             Array.isArray(match.contribution.content.toolNames) &&
             match.contribution.content.toolNames.includes(request.tool!.name),
         },

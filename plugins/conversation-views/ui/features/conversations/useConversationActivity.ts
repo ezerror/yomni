@@ -65,7 +65,8 @@ function useActivitySource() {
     }
     void definitions().catch(() => {});
     const offPlugins = observePluginChanges((e) => {
-      if (!e.sessionId) void definitions().catch(() => {});
+      if (!e.sessionId && (e.kind !== "content" || e.codeChanged))
+        void definitions().catch(() => {});
     });
     const off = subscribeRuns(runApi, restore, (event) => {
       if (

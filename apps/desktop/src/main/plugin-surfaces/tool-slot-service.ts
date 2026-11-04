@@ -29,6 +29,7 @@ export class ToolSlotService {
       controller: AbortController;
     }
   >();
+  private readonly closedBindings = new Map<string, number>();
   private readonly epochs = new Map<number, number>();
   constructor(
     private plugins: PluginService,
@@ -57,6 +58,8 @@ export class ToolSlotService {
         entry.controller.abort(new ToolSlotCancelledError());
         this.bindings.delete(token);
       }
+    for (const [token, owner] of this.closedBindings)
+      if (owner === sender) this.closedBindings.delete(token);
   }
   async callTransport(
     sender: number,
@@ -82,17 +85,40 @@ export class ToolSlotService {
       (input.operation === "close" || input.operation === "dispose")
     )
       return null;
+    if (!entry && this.closedBindings.get(token) === sender)
+      throw new ToolSlotCancelledError();
     if (!entry || entry.sender !== sender)
       throw new Error("Tool presentation closed");
     if (input.operation === "close" || input.operation === "dispose") {
       entry.controller.abort(new ToolSlotCancelledError());
       this.bindings.delete(token);
+      this.closedBindings.set(token, sender);
       return null;
     }
-    const { request, context, readOnly, invokeError } = await this.hydrate(
-      entry.binding,
-      entry.controller.signal,
-    );
+    let view: Awaited<ReturnType<ToolSlotService["hydrate"]>>;
+    try {
+      view = await this.hydrate(entry.binding, entry.controller.signal);
+    } catch (error) {
+      if (entry.controller.signal.aborted) throw entry.controller.signal.reason;
+      if (
+        error &&
+        typeof error === "object" &&
+        "code" in error &&
+        error.code === "NOT_FOUND" &&
+        "source" in error &&
+        error.source === "tool-presentation"
+      ) {
+        // This sender previously opened a real record. Its removal revokes
+        // only that presentation token; unknown tokens never reach this branch.
+        const reason = new ToolSlotCancelledError();
+        entry.controller.abort(reason);
+        this.bindings.delete(token);
+        this.closedBindings.set(token, sender);
+        throw reason;
+      }
+      throw error;
+    }
+    const { request, context, readOnly, invokeError, provider } = view;
     entry.controller.signal.throwIfAborted();
     if (invokeError && input.operation === "invoke")
       throw new Error(invokeError);
@@ -132,6 +158,7 @@ export class ToolSlotService {
         context,
         request,
         readOnly,
+        provider,
       ),
       entry.controller.signal,
     );

@@ -19,47 +19,73 @@ export function createCatalogRefresh<T, U>(options: {
   error(message: string): void;
 }) {
   let active = true;
-  let generation = 0;
+  let uiGeneration = 0;
+  let toolsGeneration = 0;
+  let toolsPending = false;
+  let toolsLoaded = false;
   let attempts = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const run = () => {
-    const version = ++generation;
+  const runUi = () => {
+    const version = ++uiGeneration;
     clearTimeout(timer);
     timer = undefined;
     void options
       .loadUi()
       .then((value) => {
-        if (!active || version !== generation) return;
+        if (!active || version !== uiGeneration) return;
         attempts = 0;
         options.ui(value);
         options.error("");
       })
       .catch(() => {
-        if (!active || version !== generation) return;
+        if (!active || version !== uiGeneration) return;
         options.error(
           "插件入口加载失败，请重试 / Unable to load plugin entries. Retry.",
         );
-        if (attempts < 3) timer = setTimeout(run, 250 * 2 ** attempts++);
+        if (attempts < 3) timer = setTimeout(runUi, 250 * 2 ** attempts++);
       });
+  };
+  const runTools = () => {
+    const version = ++toolsGeneration;
+    toolsPending = true;
+    toolsLoaded = false;
     void options
       .loadTools()
       .then((value) => {
-        if (active && version === generation) options.tools(value);
+        if (!active || version !== toolsGeneration) return;
+        toolsLoaded = true;
+        options.tools(value);
       })
       .catch(() => {
-        if (active && version === generation) options.toolsError?.();
+        if (active && version === toolsGeneration) options.toolsError?.();
+      })
+      .finally(() => {
+        if (version === toolsGeneration) toolsPending = false;
       });
+  };
+  const refreshUi = () => {
+    if (!active) return;
+    attempts = 0;
+    runUi();
   };
   return {
     refresh() {
       if (active) {
-        attempts = 0;
-        run();
+        refreshUi();
+        runTools();
       }
+    },
+    refreshUi,
+    refreshTools() {
+      if (active) runTools();
+    },
+    ensureTools() {
+      if (active && !toolsPending && !toolsLoaded) runTools();
     },
     dispose() {
       active = false;
-      generation++;
+      uiGeneration++;
+      toolsGeneration++;
       clearTimeout(timer);
     },
   };

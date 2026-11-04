@@ -49,6 +49,7 @@ async function fixture(
       client: AgentSupportClient,
       signal: AbortSignal,
     ) => Promise<void>;
+    catalogReads?: (pluginId?: string) => void;
   } = {},
 ) {
   const root = await mkdtemp(join(tmpdir(), "pal-agent-support-"));
@@ -79,7 +80,29 @@ async function fixture(
     load: async () => {
       const entry = require.resolve(join(directory, "dist/index.cjs"));
       delete require.cache[entry];
-      return require(entry);
+      const module = require(
+        entry,
+      ) as import("@anypal/contracts/plugin").PluginModule;
+      if (!options.catalogReads) return module;
+      return {
+        ...module,
+        activate: async (host: PluginContext) => {
+          const observed = Object.create(host) as PluginContext;
+          Object.defineProperty(observed, "catalog", {
+            value: {
+              get revision() {
+                return host.catalog!.revision;
+              },
+              list(pluginId?: string) {
+                options.catalogReads!(pluginId);
+                return host.catalog!.list(pluginId);
+              },
+              changes: (signal?: AbortSignal) => host.catalog!.changes(signal),
+            },
+          });
+          return module.activate(observed);
+        },
+      };
     },
   });
   runtime.add({
@@ -163,6 +186,29 @@ async function fixture(
 }
 
 describe("Agent support owner through ordinary services", () => {
+  it("reuses provider declarations while checking immediate availability through owner lookups", async () => {
+    const reads = vi.fn<(pluginId?: string) => void>();
+    const provide = vi.fn(async () => [
+      { id: "context", text: "Current context" },
+    ]);
+    const f = await fixture(
+      { contextProviders: [{ provide }] },
+      { catalogReads: reads },
+    );
+    await f.client().collectContext(f.context());
+    await Promise.resolve();
+    reads.mockClear();
+    expect(await f.client().collectContext(f.context())).toMatchObject([
+      { text: "Current context" },
+    ]);
+    expect(reads.mock.calls.filter(([id]) => id === undefined)).toHaveLength(0);
+    expect(
+      reads.mock.calls.some(([id]) => id === "example.support-source"),
+    ).toBe(true);
+    f.enabled.delete("example.support-source");
+    expect(await f.client().collectContext(f.context())).toEqual([]);
+    expect(provide).toHaveBeenCalledTimes(2);
+  });
   it("keeps local context when another optional source is unavailable", async () => {
     const f = await fixture({
       contextProviders: [

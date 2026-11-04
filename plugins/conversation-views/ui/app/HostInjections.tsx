@@ -125,7 +125,10 @@ export function HostInjections({
                     return () => sessionListeners.current.delete(listener);
                   },
                   setTheme: (mode) =>
-                    saveThemePreferences({ ...readThemePreferences(), mode }, applicationPlatform()),
+                    saveThemePreferences(
+                      { ...readThemePreferences(), mode },
+                      applicationPlatform(),
+                    ),
                   signal: controller.signal,
                 })) ?? undefined;
             } finally {
@@ -140,7 +143,9 @@ export function HostInjections({
         }
       }
     };
-    const unsubscribe = observePluginChanges(() => void refresh());
+    const unsubscribe = observePluginChanges((event) => {
+      if (event.kind !== "content" || event.codeChanged) void refresh();
+    });
     const onThemeChange = () => void refresh();
     window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
     void refresh();

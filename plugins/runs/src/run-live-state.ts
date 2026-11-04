@@ -56,6 +56,39 @@ export class RunLiveState {
       case "run.metrics":
         next = { ...next, metrics: event.metrics };
         break;
+      case "tool.input.delta": {
+        const calls = next.toolCalls ?? [];
+        if (event.reset) {
+          next = {
+            ...next,
+            toolCalls: calls.filter((call) => call.id !== event.toolCallId),
+          };
+          break;
+        }
+        const previous = calls.find((call) => call.id === event.toolCallId);
+        const preview =
+          event.preview ??
+          (
+            previous?.input as
+              | {
+                  __streamingPreview?: import("@anypal/contracts").ToolInputPreview;
+                }
+              | undefined
+          )?.__streamingPreview;
+        next = {
+          ...next,
+          toolCalls: [
+            ...calls.filter((call) => call.id !== event.toolCallId),
+            {
+              id: event.toolCallId,
+              name: event.name,
+              title: event.name,
+              input: { __streamingPreview: preview ?? {} },
+            },
+          ],
+        };
+        break;
+      }
       case "tool.started":
         next = {
           ...next,

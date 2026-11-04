@@ -89,6 +89,8 @@ export interface AgentToolView {
   readonly request: import("./plugin-ui").PluginUiRequest;
   readonly context: ToolProviderContext;
   readonly readOnly: boolean;
+  /** Execution-time provider, derived from live ownership or saved provenance. */
+  readonly provider?: string;
   readonly invokeError?: string;
 }
 export const AGENT_TOOL_PRESENTATION_SLOTS = ["approval", "result"].map(
@@ -100,6 +102,7 @@ export const AGENT_TOOL_PRESENTATION_SLOTS = ["approval", "result"].map(
 );
 
 export interface AgentToolsPresentation {
+  readonly provider?: string;
   readonly active?: ToolCall;
   readonly preview?: ToolCall;
   readonly completed?: { readonly call: ToolCall; readonly content: string };

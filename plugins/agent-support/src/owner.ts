@@ -88,6 +88,13 @@ function text(input: unknown): string {
 /** Owns orchestration, cleanup state and retained run resources. It does not own or start a project. */
 export class AgentSupportOwner {
   private snapshot: readonly PluginCatalogEntry[] = [];
+  private snapshotByOwner = new Map<string, PluginCatalogEntry>();
+  private readonly providerIndex = new Map<
+    AgentSupportProviderKind,
+    readonly Provider[]
+  >();
+  private catalogRevision: number | undefined;
+  private catalogRead = false;
   private readonly completionHandles = new Map<string, Selected>();
   private readonly changes = new Map<string, ChangeCapture>();
   private readonly plans = new Map<string, WorkspacePlan>();
@@ -178,14 +185,14 @@ export class AgentSupportOwner {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     }
-    this.snapshot = this.host.catalog.list();
+    this.updateSnapshot();
     let cleanupRevision = this.cleanupRevision(this.snapshot);
     const signal = AbortSignal.any([this.watchers.signal, this.host.signal]);
     this.watching = (async () => {
       try {
         for await (const _revision of this.host.catalog!.changes(signal)) {
           signal.throwIfAborted();
-          this.snapshot = this.host.catalog!.list();
+          this.updateSnapshot();
           const next = this.cleanupRevision(this.snapshot);
           if (next !== cleanupRevision) {
             cleanupRevision = next;
@@ -228,15 +235,51 @@ export class AgentSupportOwner {
         ]),
     );
   }
-  private current(context?: ServiceCallContext): readonly PluginCatalogEntry[] {
-    if (!context?.finalization) this.snapshot = this.host.catalog!.list();
-    return this.snapshot;
+  private updateSnapshot(): void {
+    const catalog = this.host.catalog!;
+    const revision = catalog.revision;
+    if (
+      this.catalogRead &&
+      revision !== undefined &&
+      revision === this.catalogRevision
+    )
+      return;
+    this.snapshot = catalog.list();
+    this.snapshotByOwner = new Map(
+      this.snapshot.map((entry) => [entry.manifest.id, entry]),
+    );
+    this.providerIndex.clear();
+    for (const kind of Object.keys(contracts) as AgentSupportProviderKind[]) {
+      const providers = this.snapshot.flatMap((entry) =>
+        Object.entries(entry.manifest.provides ?? {}).flatMap(
+          ([service, offer]) =>
+            offer.contract === contracts[kind].contract &&
+            offer.apiVersion === 1 &&
+            (offer.transport ?? "clone") === "clone"
+              ? [
+                  {
+                    owner: entry.manifest.id,
+                    service,
+                    kind,
+                    generation: entry.generation,
+                  },
+                ]
+              : [],
+        ),
+      );
+      providers.sort(
+        (a, b) =>
+          a.owner.localeCompare(b.owner) || a.service.localeCompare(b.service),
+      );
+      this.providerIndex.set(kind, providers);
+    }
+    this.catalogRevision = revision;
+    this.catalogRead = true;
   }
   private currentEntry(owner: string, context?: ServiceCallContext) {
-    const entries = context?.finalization
-      ? this.snapshot
-      : this.host.catalog!.list(owner);
-    return entries.find((entry) => entry.manifest.id === owner);
+    return context?.finalization
+      ? this.snapshotByOwner.get(owner)
+      : this.host.catalog!.list(owner)[0];
   }
   private pending(owner: string) {
     return [...this.cleanupPending.values()].some((owners) =>
@@ -251,36 +294,22 @@ export class AgentSupportOwner {
       readonly includePending?: boolean;
     } = {},
   ): Provider[] {
-    return this.current(context)
-      .flatMap((entry) => {
-        if (
-          !options.installed &&
-          (!entry.enabled ||
-            (!entry.available && !entry.demandable && !context?.finalization))
-        )
-          return [];
-        if (!options.includePending && this.pending(entry.manifest.id))
-          return [];
-        return Object.entries(entry.manifest.provides ?? {}).flatMap(
-          ([service, offer]) =>
-            offer.contract === contracts[kind].contract &&
-            offer.apiVersion === 1 &&
-            (offer.transport ?? "clone") === "clone"
-              ? [
-                  {
-                    owner: entry.manifest.id,
-                    service,
-                    kind,
-                    generation: entry.generation,
-                  },
-                ]
-              : [],
-        );
-      })
-      .sort(
-        (a, b) =>
-          a.owner.localeCompare(b.owner) || a.service.localeCompare(b.service),
-      );
+    if (!context?.finalization) this.updateSnapshot();
+    const entries = new Map<string, PluginCatalogEntry | undefined>();
+    return (this.providerIndex.get(kind) ?? []).flatMap((provider) => {
+      if (!entries.has(provider.owner))
+        entries.set(provider.owner, this.currentEntry(provider.owner, context));
+      const entry = entries.get(provider.owner);
+      if (!entry) return [];
+      if (
+        !options.installed &&
+        (!entry.enabled ||
+          (!entry.available && !entry.demandable && !context?.finalization))
+      )
+        return [];
+      if (!options.includePending && this.pending(entry.manifest.id)) return [];
+      return [{ ...provider, generation: entry.generation }];
+    });
   }
   private scope(
     context: ServiceCallContext,

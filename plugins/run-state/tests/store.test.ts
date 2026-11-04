@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 import { appendFile, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
+import type {
+  ChatMessage,
+  RunId,
+  SessionId,
+  SessionEvent,
+} from "@anypal/contracts";
 import type { RunSessionData } from "@anypal/contracts/run-state";
 import { SessionEventJournal } from "../../../packages/agent-host/src/session-event-journal";
 import { RunStateStore } from "../src/store";
@@ -48,7 +53,50 @@ const journal = (store: RunStateStore) =>
   new SessionEventJournal({
     list: (id) => store.events(id),
     append: (event) => store.append(event),
+    appendBatch: (events) => store.appendBatch(events),
   });
+
+it("validates a whole journal batch before writing, preserves all original events on disk and accepts an already-written prefix", async () => {
+  const root = await directory();
+  const store = await openStore(root);
+  const id = sessionId();
+  const run = runId();
+  const staged: SessionEvent[] = [];
+  const source = new SessionEventJournal({
+    list: async () => [],
+    append: async (event) => {
+      staged.push(event);
+    },
+  });
+  await source.appendBatch(
+    ["{", '"path":"test"', "}"].map((payload) => ({
+      sessionId: id,
+      runId: run,
+      source: "model" as const,
+      type: "tool.input.delta",
+      payload,
+    })),
+  );
+  await expect(
+    store.appendBatch([staged[0]!, { ...staged[1]!, hash: "invalid" }]),
+  ).rejects.toThrow();
+  expect(await store.events(id)).toEqual([]);
+  await store.append(staged[0]!);
+  await expect(
+    store.appendBatch([{ ...staged[0]!, payload: "tampered" }, staged[1]!]),
+  ).rejects.toThrow();
+  expect(await store.events(id)).toEqual([staged[0]]);
+  await store.appendBatch(staged);
+  await store.close();
+  const restored = await openStore(root);
+  expect(await restored.events(id)).toEqual(staged);
+  expect(
+    (await readFile(join(root, `${id}.events.jsonl`), "utf8"))
+      .trimEnd()
+      .split("\n"),
+  ).toHaveLength(3);
+  source.assertValid(await restored.events(id));
+});
 
 afterEach(async () => {
   await Promise.allSettled(stores.splice(0).map((store) => store.close()));

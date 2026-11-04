@@ -906,26 +906,64 @@ export class RunStateStore {
     );
   }
   append(raw: RunJournalEvent, signal?: AbortSignal): Promise<void> {
-    const value = eventSchema.parse(jsonCopy(raw)) as RunJournalEvent;
+    return this.appendBatch([raw], signal);
+  }
+  appendBatch(
+    raw: readonly RunJournalEvent[],
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const values = z
+      .array(eventSchema)
+      .parse(jsonCopy(raw)) as RunJournalEvent[];
+    if (!values.length) return Promise.resolve();
+    const sessionId = values[0]!.sessionId;
+    if (values.some((value) => value.sessionId !== sessionId))
+      return Promise.reject(
+        new RunStateError(
+          "UNAVAILABLE",
+          "Journal batch must belong to one session",
+        ),
+      );
     return this.serialize(
-      value.sessionId,
+      sessionId,
       async () => {
-        this.assertNotDeleted(value.sessionId);
-        const events = await this.readEvents(value.sessionId);
-        const previous = events.at(-1);
-        if (previous?.seq === value.seq && previous.hash === value.hash) return;
-        this.assertEvent(value, previous);
-        const file = await open(this.eventPath(value.sessionId), "a");
+        this.assertNotDeleted(sessionId);
+        const events = await this.readEvents(sessionId);
+        let previous = events.at(-1);
+        const appended: RunJournalEvent[] = [];
+        for (const [index, value] of values.entries()) {
+          if (index > 0 && value.seq !== values[index - 1]!.seq + 1)
+            throw new RunStateError(
+              "UNAVAILABLE",
+              "Journal batch is not contiguous",
+            );
+          if (events[value.seq - 1]?.hash === value.hash) {
+            // Idempotent prefixes still validate their supplied payload/hash;
+            // a copied hash alone cannot authorize a different event body.
+            this.assertEvent(value, events[value.seq - 2]);
+            continue;
+          }
+          this.assertEvent(value, previous);
+          appended.push(value);
+          previous = value;
+        }
+        if (!appended.length) return;
+        // Keep every original event/sequence/hash, with one durability barrier
+        // for this contiguous batch rather than one open/sync per live chunk.
+        const file = await open(this.eventPath(sessionId), "a");
         try {
-          await file.writeFile(`${JSON.stringify(value)}\n`, "utf8");
+          await file.writeFile(
+            appended.map((value) => `${JSON.stringify(value)}\n`).join(""),
+            "utf8",
+          );
           await file.sync();
         } catch (error) {
-          this.failures.set(value.sessionId, error);
+          this.failures.set(sessionId, error);
           throw error;
         } finally {
           await file.close();
         }
-        this.journals.set(value.sessionId, [...events, value]);
+        this.journals.set(sessionId, [...events, ...appended]);
       },
       signal,
     );

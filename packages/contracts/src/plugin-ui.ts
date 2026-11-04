@@ -457,6 +457,8 @@ export interface PluginUiContribution
   ): void | Promise<void>;
 }
 export interface PluginUiChange {
+  /** View data changed without replacing plugin declarations or directory metadata. */
+  kind?: "content";
   /** Host-only development code replacement; invalidates compiled renderer modules. */
   codeChanged?: boolean;
   owner?: string;

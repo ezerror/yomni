@@ -64,7 +64,9 @@ export class ToolProviderDirectory {
   private readonly providers = new Map<string, Provider>();
   private readonly sources = new WeakMap<ToolContribution, Source>();
   private readonly problems = new Map<string, string>();
-  private fingerprint = "";
+  private catalogRevision: number | undefined;
+  private catalogDirty = true;
+  private readonly exclusions = new Map<string, boolean>();
   // One immutable directory snapshot per catalog refresh; per-tool predicates never clone the whole plugin graph.
   private rows = new Map<string, PluginCatalogEntry>();
   private readonly activationSignal: AbortSignal;
@@ -156,51 +158,67 @@ export class ToolProviderDirectory {
     this.retire(provider);
     this.clearDeclarations(provider);
     this.providers.delete(provider.owner);
+    this.exclusions.delete(provider.owner);
   }
   refresh() {
+    const revision = this.host.catalog?.revision;
+    const scan =
+      this.catalogDirty ||
+      revision === undefined ||
+      revision !== this.catalogRevision;
+    const previousRows = this.rows;
     const rows = new Map(
-      (this.host.catalog?.list() ?? []).map((row) => [row.manifest.id, row]),
+      (scan
+        ? (this.host.catalog?.list() ?? [])
+        : [...this.providers.keys()].flatMap(
+            (owner) => this.host.catalog?.list(owner) ?? [],
+          )
+      ).map((row) => [row.manifest.id, row]),
     );
     this.rows = rows;
-    const fingerprint = JSON.stringify(
-      [...rows.values()].map((row) => [
-        row.manifest.id,
-        row.manifest.version,
-        row.manifest.tools,
-        row.manifest.provides,
-        row.generation,
-        row.enabled,
-        row.available,
-        row.demandable,
-        row.grantedPermissions,
-        this.excluded(row.manifest.id),
-      ]),
-    );
-    if (fingerprint === this.fingerprint) return;
-    this.fingerprint = fingerprint;
+    this.catalogRevision = revision;
+    this.catalogDirty = false;
+    let changed = false;
     for (const provider of [...this.providers.values()]) {
       const row = rows.get(provider.owner),
+        previous = previousRows.get(provider.owner),
         offer = row?.manifest.provides?.[provider.service];
+      const excluded = this.excluded(provider.owner);
+      changed ||=
+        previous?.generation !== row?.generation ||
+        previous?.enabled !== row?.enabled ||
+        previous?.available !== row?.available ||
+        previous?.demandable !== row?.demandable ||
+        !isDeepStrictEqual(
+          previous?.grantedPermissions,
+          row?.grantedPermissions,
+        ) ||
+        this.exclusions.get(provider.owner) !== excluded;
+      this.exclusions.set(provider.owner, excluded);
       if (
         !row ||
         row.manifest.version !== provider.version ||
-        !isDeepStrictEqual(
-          row.manifest.tools?.length ? row.manifest.tools : undefined,
-          provider.staticDefinitions,
-        ) ||
+        (previous?.manifest !== row.manifest &&
+          !isDeepStrictEqual(
+            row.manifest.tools?.length ? row.manifest.tools : undefined,
+            provider.staticDefinitions,
+          )) ||
         offer?.contract !== TOOL_PROVIDER_CONTRACT.contract ||
         offer.apiVersion !== 1 ||
         offer.transport !== "reference"
-      )
+      ) {
         this.remove(provider);
-      else if (
+        changed = true;
+      } else if (
         !row.available ||
         row.generation !== provider.generation ||
-        this.excluded(provider.owner) ||
+        excluded ||
         provider.authorization?.some(
           (permission) => !this.host.grantedPermissions.has(permission),
         )
       ) {
+        changed ||=
+          provider.handle !== undefined || provider.controller !== undefined;
         this.retire(provider);
         provider.generation = row.generation;
         if (!provider.staticDefinitions) {
@@ -234,7 +252,10 @@ export class ToolProviderDirectory {
         proxies: [],
         reserved: [],
       });
+      this.exclusions.set(row.manifest.id, this.excluded(row.manifest.id));
+      changed = true;
     }
+    if (!changed) return;
     this.reserve();
     this.changed();
   }

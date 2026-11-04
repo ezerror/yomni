@@ -77,6 +77,7 @@ vi.mock("@anypal/plugin-sdk/application-clients", () => ({
     list: async () => ({ plugins: [] }),
   }),
   observePluginChanges: () => () => {},
+  observeServiceEvents: () => () => {},
 }));
 import { PluginUiProvider } from "../../../packages/ui-runtime/src/features/plugin-ui/PluginUiProvider";
 import { usePluginView } from "../../../packages/ui-runtime/src/features/plugin-ui/usePluginView";

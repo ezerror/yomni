@@ -353,6 +353,14 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   });
   window.emit("closed");
   await cancelled;
+  const released = host.signal(sender as never);
+  expect(released.aborted).toBe(true);
+  expect(() => released.throwIfAborted()).toThrow(
+    expect.objectContaining({ code: "CANCELLED" }),
+  );
+  expect(() => host.signal({ id: -1 } as never)).toThrow(
+    "Application frontend unavailable",
+  );
   for (let attempt = 0; attempt < 2; ++attempt)
     expect(
       await electron.handlers.get("pal.application.service.close")!(

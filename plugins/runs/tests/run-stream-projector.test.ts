@@ -31,6 +31,7 @@ function harness(external = false, persistCheckpoint = true) {
     order.push(event.type);
   });
   const notify = vi.fn();
+  const flush = vi.fn(async (_sessionId?: SessionId) => {});
   const acceptExternalTool = vi.fn(async () => {
     order.push("external-tool");
   });
@@ -41,14 +42,40 @@ function harness(external = false, persistCheckpoint = true) {
     [user],
     external,
     store as never,
-    { publish, notify },
+    { publish, notify, flush },
     acceptExternalTool,
     persistCheckpoint,
   );
-  return { projector, order, store, publish, notify, acceptExternalTool };
+  return {
+    projector,
+    order,
+    store,
+    publish,
+    notify,
+    flush,
+    acceptExternalTool,
+  };
 }
 
 describe("RunStreamProjector", () => {
+  it("settles live journal events before tool dispatch persistence and surfaces a failed stream batch", async () => {
+    const { projector, flush, store } = harness();
+    await projector.accept({
+      type: "tool-input-delta",
+      id: "call",
+      name: "write",
+      delta: '{"path":',
+    });
+    expect(flush).not.toHaveBeenCalled();
+    flush.mockRejectedValueOnce(new Error("journal disk unavailable"));
+    await expect(
+      projector.accept({
+        type: "tool-started",
+        call: { id: "call", name: "write", input: { path: "a" } },
+      }),
+    ).rejects.toThrow("journal disk unavailable");
+    expect(store.saveToolExecution).not.toHaveBeenCalled();
+  });
   it("keeps final replay blocks and clears them at stored tool or message boundaries", async () => {
     const { projector } = harness();
     const blocks = [{ type: "signed", signature: "opaque" }];

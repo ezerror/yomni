@@ -36,7 +36,8 @@ export class RunStreamProjector {
     messages: readonly ChatMessage[],
     private readonly external: boolean,
     private readonly store: ProjectionStore,
-    private readonly events: Pick<RunEventPublisher, "publish" | "notify">,
+    private readonly events: Pick<RunEventPublisher, "publish" | "notify"> &
+      Partial<Pick<RunEventPublisher, "flush">>,
     private readonly acceptExternalTool: (
       event: Extract<AgentEvent, { type: "external-tool" }>,
     ) => Promise<void>,
@@ -99,6 +100,15 @@ export class RunStreamProjector {
 
   /** Returns true only when the model completed its stream. */
   async accept(event: AgentEvent): Promise<boolean> {
+    if (
+      event.type === "tool-round-prepared" ||
+      event.type === "tool-started" ||
+      event.type === "tool-finished" ||
+      event.type === "messages" ||
+      event.type === "context-compacted" ||
+      event.type === "completed"
+    )
+      await this.events.flush?.(this.sessionId);
     if (event.type === "external-tool") {
       if (!this.external)
         throw new Error("External tool events require a CLI connection");

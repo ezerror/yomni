@@ -18,6 +18,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.services.dynamicBindings": 1,
   "pal.context.selectService": 1,
   "pal.context.catalog": 1,
+  "pal.context.catalog.revision": 1,
   "pal.context.withCallPolicy": 1,
   "pal.services.callerAuthority": 1,
   "pal.permissions.providers": 1,
@@ -408,6 +409,10 @@ export const HOST_CAPABILITY_MEMBERS: Readonly<
     ]),
   ),
   "ServiceCallContext.callerAuthority": ["pal.services.callerAuthority"],
+  "PluginCatalogApi.revision": [
+    "pal.context.catalog",
+    "pal.context.catalog.revision",
+  ],
   "ServiceCallContext.authorizationSignal": [
     "pal.services.context.authorizationSignal",
   ],

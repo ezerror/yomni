@@ -201,6 +201,10 @@ type Listener = () => void;
 /** Body updates notify only their session; chrome subscribes to active IDs. */
 export class RunStreamStore {
   private readonly values = new Map<string, StreamState>();
+  private readonly cursors = new Map<
+    string,
+    { runId: RunId; sequence: number }
+  >();
   private all: Record<string, StreamState> | undefined;
   private running: ReadonlySet<string> = new Set();
   private readonly listeners = new Map<string, Set<Listener>>();
@@ -279,13 +283,42 @@ export class RunStreamStore {
       current.runId !== event.runId
     )
       return false;
+    if (this.covers(event)) return false;
+    if (event.eventSequence !== undefined) {
+      const previous = this.cursors.get(event.sessionId);
+      this.cursors.set(event.sessionId, {
+        runId: event.runId,
+        sequence:
+          previous?.runId === event.runId
+            ? Math.max(previous.sequence, event.eventSequence)
+            : event.eventSequence,
+      });
+    } else if (event.type === "run.started")
+      this.cursors.delete(event.sessionId);
     this.replace(event.sessionId, reduceRunStream(current, event));
     return true;
+  }
+
+  covers(event: RunEvent): boolean {
+    const cursor = this.cursors.get(event.sessionId);
+    return (
+      event.eventSequence !== undefined &&
+      cursor?.runId === event.runId &&
+      event.eventSequence <= cursor.sequence
+    );
   }
 
   restore(snapshots: readonly RunSnapshot[], sessionId?: string): void {
     for (const snapshot of snapshots) {
       if (sessionId && snapshot.sessionId !== sessionId) continue;
+      const cursor = this.cursors.get(snapshot.sessionId);
+      if (snapshot.eventSequence !== undefined) {
+        if (
+          cursor?.runId === snapshot.runId &&
+          snapshot.eventSequence < cursor.sequence
+        )
+          continue;
+      }
       const active = [
         "starting",
         "running",
@@ -293,6 +326,11 @@ export class RunStreamStore {
         "paused",
       ].includes(snapshot.status);
       if (active) {
+        if (snapshot.eventSequence !== undefined)
+          this.cursors.set(snapshot.sessionId, {
+            runId: snapshot.runId,
+            sequence: snapshot.eventSequence,
+          });
         this.replace(snapshot.sessionId, {
           ...emptyStream,
           runId: snapshot.runId,
@@ -312,6 +350,32 @@ export class RunStreamStore {
             ? { messagePhase: snapshot.messagePhase }
             : {}),
           ...(snapshot.compaction ? { compaction: snapshot.compaction } : {}),
+        });
+      } else if (
+        snapshot.status === "completed" ||
+        snapshot.status === "cancelled" ||
+        snapshot.status === "failed"
+      ) {
+        const current = this.getSession(snapshot.sessionId);
+        // A reconnect may cover a terminal event with the snapshot cursor.
+        // Settle that same live run even when its final event was never seen,
+        // without letting an older run's snapshot clear a newer active run.
+        if (current.runId && current.runId !== snapshot.runId) continue;
+        if (snapshot.eventSequence !== undefined)
+          this.cursors.set(snapshot.sessionId, {
+            runId: snapshot.runId,
+            sequence: snapshot.eventSequence,
+          });
+        const metrics = snapshot.metrics ?? current.metrics;
+        this.replace(snapshot.sessionId, {
+          ...emptyStream,
+          outcome: snapshot.status,
+          savedMessages: current.savedMessages ?? [],
+          ...(metrics ? { metrics } : {}),
+          error:
+            snapshot.status === "failed"
+              ? (snapshot.error ?? current.error)
+              : "",
         });
       } else if (snapshot.status === "interrupted") {
         this.replace(snapshot.sessionId, {
@@ -342,6 +406,19 @@ export function connectRunStreams(
   onStarted?: (sessionId: string) => void,
 ): () => void {
   let alive = true;
+  const refresh = (
+    terminals: readonly (readonly [string, StreamState])[] = [],
+  ) => {
+    void onFinished()
+      .then(() => {
+        if (alive)
+          for (const [id, terminal] of terminals)
+            store.historyRefreshed(id, terminal);
+      })
+      .catch(() => {
+        /* Preserve committed evidence until durable history can be read. */
+      });
+  };
   const apply = (event: RunEvent) => {
     if (sessionId && event.sessionId !== sessionId) return;
     if (!store.accept(event)) return;
@@ -353,14 +430,7 @@ export function connectRunStreams(
       event.type === "run.cancelled" ||
       event.type === "run.failed"
     ) {
-      const terminal = store.getSession(event.sessionId);
-      void onFinished()
-        .then(() => {
-          if (alive) store.historyRefreshed(event.sessionId, terminal);
-        })
-        .catch(() => {
-          /* Preserve committed evidence until durable history can be read. */
-        });
+      refresh([[event.sessionId, store.getSession(event.sessionId)]]);
     }
   };
   const buffer = bufferRunEvents(apply);
@@ -368,11 +438,30 @@ export function connectRunStreams(
     api,
     (snapshots) => {
       if (!alive) return;
-      // Scoped panels can mount between a history read and a committed step.
-      if (sessionId) void onFinished().catch(() => {});
+      const settled = snapshots.filter(
+        (snapshot) =>
+          (!sessionId || snapshot.sessionId === sessionId) &&
+          ["completed", "cancelled", "failed"].includes(snapshot.status) &&
+          store.getSession(snapshot.sessionId).runId === snapshot.runId,
+      );
       store.restore(snapshots, sessionId);
+      // Scoped panels and reconnects can bridge the terminal event itself.
+      if (sessionId || settled.length)
+        refresh(
+          settled.map(
+            (snapshot) =>
+              [
+                snapshot.sessionId,
+                store.getSession(snapshot.sessionId),
+              ] as const,
+          ),
+        );
     },
-    buffer.push,
+    (event) => {
+      // Discard replay before coalescing: a later text batch must not include
+      // earlier deltas already held by the same live store.
+      if (!store.covers(event)) buffer.push(event);
+    },
   );
   return () => {
     alive = false;

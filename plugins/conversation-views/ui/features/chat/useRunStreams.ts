@@ -1,5 +1,11 @@
 import { recordWorkbenchTiming } from "../../app/timing";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { runApi } from "../../app/run-api";
 import { connectRunStreams, RunStreamStore } from "./run-stream-store";
 export {
@@ -14,16 +20,24 @@ export function useRunStreamStore(
   sessionId?: string,
 ): RunStreamStore {
   const [store] = useState(() => new RunStreamStore());
+  const finished = useRef(onFinished);
+  finished.current = onFinished;
   useEffect(
     () =>
-      connectRunStreams(store, runApi, onFinished, sessionId, (id) => {
-        void recordWorkbenchTiming({
-          phase: "renderer.run.event",
-          traceId: crypto.randomUUID(),
-          sessionId: id,
-        }).catch(() => {});
-      }),
-    [store, onFinished, sessionId],
+      connectRunStreams(
+        store,
+        runApi,
+        () => finished.current(),
+        sessionId,
+        (id) => {
+          void recordWorkbenchTiming({
+            phase: "renderer.run.event",
+            traceId: crypto.randomUUID(),
+            sessionId: id,
+          }).catch(() => {});
+        },
+      ),
+    [store, sessionId],
   );
   return store;
 }

@@ -22,6 +22,7 @@ async function fixture() {
   cleanup.push(() => runtime.close());
   const subscribers = new Set<(value: unknown) => void>();
   const contexts: ServiceCallContext[] = [];
+  const shared = { marker: "provider-result", nested: { value: "original" } };
   let callStarted!: () => void;
   const started = new Promise<void>((resolve) => {
     callStarted = resolve;
@@ -58,6 +59,12 @@ async function fixture() {
             contract: "example.transport.data",
             apiVersion: 1,
             methods: {
+              shared: {
+                call: async () => shared,
+                stream: async function* () {
+                  yield shared;
+                },
+              },
               echo: {
                 call: async (input, context) => {
                   contexts.push(context);
@@ -242,6 +249,7 @@ async function fixture() {
     controller,
     subscribers,
     contexts,
+    shared,
     started,
     pulls: () => pulls,
     returns: () => returns,
@@ -561,4 +569,67 @@ it("keeps an ordinary provider failure rejected at the IPC boundary", async () =
       host.broker.call(host.source, { alias: "data", method: "fail" }),
     ),
   ).rejects.toThrow("provider failed");
+});
+
+it("isolates clone call, stream and subscription results once at the provider boundary", async () => {
+  const host = await fixture();
+  const originalClone = globalThis.structuredClone;
+  let copies = 0;
+  const clone = vi
+    .spyOn(globalThis, "structuredClone")
+    .mockImplementation((value, options) => {
+      if (
+        value &&
+        typeof value === "object" &&
+        (value as { marker?: unknown }).marker === "provider-result"
+      )
+        copies++;
+      return originalClone(value, options);
+    });
+  try {
+    const call = (await host.broker.call(host.source, {
+      alias: "data",
+      method: "shared",
+    })) as typeof host.shared;
+    expect(copies).toBe(1);
+    host.shared.nested.value = "after call";
+    expect(call.nested.value).toBe("original");
+    copies = 0;
+    const stream = await host.broker.open(host.source, {
+      alias: "data",
+      method: "shared",
+      kind: "stream",
+    });
+    const chunk = await host.broker.next(host.source, stream.id);
+    expect(copies).toBe(1);
+    host.shared.nested.value = "after stream";
+    expect(chunk).toMatchObject({
+      done: false,
+      value: { nested: { value: "after call" } },
+    });
+    host.broker.close(host.source, stream.id);
+    copies = 0;
+    const subscription = await host.broker.open(host.source, {
+      alias: "data",
+      method: "changed",
+      kind: "subscription",
+    });
+    for (const emit of host.subscribers) emit(host.shared);
+    host.shared.nested.value = "after event";
+    expect(await host.broker.next(host.source, subscription.id)).toMatchObject({
+      done: false,
+      value: { nested: { value: "after stream" } },
+    });
+    expect(copies).toBe(1);
+    host.broker.close(host.source, subscription.id);
+    await expect(
+      host.broker.open(host.source, {
+        alias: "reference",
+        method: "capability",
+        kind: "call",
+      }),
+    ).rejects.toThrow("Frontend data service required");
+  } finally {
+    clone.mockRestore();
+  }
 });

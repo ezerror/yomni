@@ -11,6 +11,7 @@ import {
   emptyStream,
   RunStreamStore,
 } from "../ui/features/chat/run-stream-store";
+import { RunLiveState } from "../../runs/src/run-live-state";
 
 afterEach(() => vi.useRealTimers());
 const ids = { sessionId: "session" as SessionId, runId: "run" as RunId };
@@ -66,6 +67,129 @@ function harness(
     disconnected,
   };
 }
+
+it.each(["completed", "cancelled", "failed"] as const)(
+  "settles a previous live run from a %s snapshot when its covered terminal event is filtered on reconnect",
+  async (status) => {
+    const listed = deferred<readonly RunSnapshot[]>();
+    const refreshed = deferred<void>();
+    const refresh = vi.fn(() => refreshed.promise);
+    const h = harness(refresh, listed.promise);
+    h.store.accept({ type: "run.started", ...ids });
+    h.store.accept({ type: "run.step.saved", ...ids, messages: [step] });
+    h.emit({
+      type:
+        status === "completed"
+          ? "run.completed"
+          : status === "cancelled"
+            ? "run.cancelled"
+            : "run.failed",
+      ...ids,
+      message: status === "completed" ? step : "provider failed",
+      eventSequence: 2,
+    } as RunEvent);
+    listed.resolve([
+      {
+        ...snapshot,
+        status,
+        eventSequence: 2,
+        ...(status === "failed" ? { error: "provider failed" } : {}),
+      },
+    ]);
+    await Promise.resolve();
+    expect(h.store.getSession(ids.sessionId)).toMatchObject({
+      runId: null,
+      outcome: status,
+      savedMessages: [step],
+    });
+    expect(h.store.getRunning().has(ids.sessionId)).toBe(false);
+    expect(refresh).toHaveBeenCalledOnce();
+    refreshed.resolve();
+    await Promise.resolve();
+    expect(h.store.getSession(ids.sessionId).savedMessages).toBeUndefined();
+    h.dispose();
+  },
+);
+
+it("does not let an older run's terminal snapshot clear a newer active run", () => {
+  const store = new RunStreamStore();
+  const newer = "new-run" as RunId;
+  store.accept({ type: "run.started", ...ids, runId: newer });
+  const current = store.getSession(ids.sessionId);
+  store.restore([{ ...snapshot, status: "cancelled" }]);
+  expect(store.getSession(ids.sessionId)).toBe(current);
+  expect(store.getRunning().has(ids.sessionId)).toBe(true);
+});
+
+it("rejects an older same-run snapshot and covered deltas before batching replayed text", async () => {
+  vi.useFakeTimers();
+  const store = new RunStreamStore();
+  store.restore([{ ...snapshot, eventSequence: 10, content: "A" }]);
+  store.accept({
+    type: "model.text.delta",
+    ...ids,
+    delta: "B",
+    eventSequence: 11,
+  });
+  const listed = deferred<readonly RunSnapshot[]>();
+  let emit!: (event: RunEvent) => void;
+  const off = connectRunStreams(
+    store,
+    {
+      list: () => listed.promise,
+      onEvent: (listener) => {
+        emit = listener;
+        return () => {};
+      },
+    },
+    async () => {},
+  );
+  emit({ type: "model.text.delta", ...ids, delta: "B", eventSequence: 11 });
+  emit({ type: "model.text.delta", ...ids, delta: "C", eventSequence: 12 });
+  listed.resolve([{ ...snapshot, eventSequence: 10, content: "A" }]);
+  await Promise.resolve();
+  await vi.advanceTimersByTimeAsync(32);
+  expect(store.getSession(ids.sessionId).content).toBe("ABC");
+  store.restore([
+    { ...snapshot, eventSequence: 13, content: "", toolCalls: [] },
+  ]);
+  expect(store.getSession(ids.sessionId).content).toBe("");
+  expect(store.getSession(ids.sessionId).toolCalls).toEqual([]);
+  off();
+});
+
+it("restores the production preview projection and accepts its subsequent formal call and step reset", () => {
+  const live = new RunLiveState();
+  const store = new RunStreamStore();
+  live.begin(snapshot);
+  const oldSnapshot = live.read(ids.sessionId, ids.runId)!;
+  live.apply({
+    type: "tool.input.delta",
+    ...ids,
+    toolCallId: "call",
+    name: "write",
+    deltaLength: 4,
+    preview: { path: "stream.txt", text: "live" },
+  });
+  store.restore(live.merge([snapshot]));
+  expect(store.getSession(ids.sessionId).toolCalls[0]!.input).toEqual({
+    __streamingPreview: { path: "stream.txt", text: "live" },
+  });
+  const current = store.getSession(ids.sessionId);
+  store.restore([oldSnapshot]);
+  expect(store.getSession(ids.sessionId)).toBe(current);
+  const call = {
+    id: "call",
+    name: "write",
+    input: { path: "stream.txt", content: "complete" },
+  };
+  live.apply({ type: "tool.started", ...ids, name: "write", call });
+  store.restore(live.merge([snapshot]));
+  expect(store.getSession(ids.sessionId).toolCalls).toEqual([call]);
+  live.apply({ type: "run.step.saved", ...ids, messages: [step] });
+  store.restore(live.merge([snapshot]));
+  expect(store.getSession(ids.sessionId).toolCalls).toEqual([]);
+});
 
 it("isolates 100,000 body updates from app chrome and other session subscribers", async () => {
   const store = new RunStreamStore();

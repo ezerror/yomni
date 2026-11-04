@@ -41,6 +41,29 @@ export class FinalizationGateway {
       return callback({ ...scope, signal: lease.signal });
     });
   }
+
+  /**
+   * Idempotent journal operations may cross ordinary-call revocation while
+   * already in flight. Retry the SAME minted events under completion authority;
+   * retrying drafts would instead allocate new sequence/hash identities.
+   */
+  async retryOnQuiesce<T>(operation: () => Promise<T>): Promise<T> {
+    try {
+      return await operation();
+    } catch (error) {
+      if (
+        !this.ordinary.aborted ||
+        this.revoked.aborted ||
+        !error ||
+        typeof error !== "object" ||
+        !("code" in error) ||
+        typeof error.code !== "string" ||
+        !["CANCELLED", "UNAVAILABLE", "DISABLED"].includes(error.code)
+      )
+        throw error;
+      return this.invoke(undefined, async () => operation());
+    }
+  }
   enter(lease: PluginFinalizationLease): void {
     lease.assertActive();
     this.lease = lease;

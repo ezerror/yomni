@@ -197,8 +197,11 @@ export const activate: PluginModule["activate"] = async (host) => {
     journalWrite: service("journalWrite", true),
   });
   const journal = new SessionEventJournal({
-    list: (id) => state.journal.list(id),
-    append: (event) => state.journal.append(event),
+    list: (id) => gateway.retryOnQuiesce(() => state.journal.list(id)),
+    append: (event) =>
+      gateway.retryOnQuiesce(() => state.journal.append(event)),
+    appendBatch: (events) =>
+      gateway.retryOnQuiesce(() => state.journal.appendBatch(events)),
   });
   const models = new ModelProfileService({
     authorizeExecution(profile) {

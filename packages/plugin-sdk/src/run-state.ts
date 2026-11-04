@@ -101,6 +101,10 @@ export interface RunStateClient {
       scope?: ServiceCallScope,
     ): Promise<readonly RunJournalEvent[]>;
     append(event: RunJournalEvent, scope?: ServiceCallScope): Promise<void>;
+    appendBatch(
+      events: readonly RunJournalEvent[],
+      scope?: ServiceCallScope,
+    ): Promise<void>;
   };
 }
 
@@ -214,6 +218,24 @@ export function runStateClient(handles: {
         )) as readonly RunJournalEvent[],
       append: async (event, scope) => {
         await handles.journalWrite.call("append", { event }, scope);
+      },
+      appendBatch: async (events, scope) => {
+        try {
+          await handles.journalWrite.call("appendBatch", { events }, scope);
+        } catch (error) {
+          // Batch append is an optional v1 extension. METHOD is the registry's
+          // pre-dispatch capability result; storage, validation and provider
+          // execution errors must never be mistaken for lack of batching.
+          if (
+            !error ||
+            typeof error !== "object" ||
+            !("code" in error) ||
+            error.code !== "METHOD"
+          )
+            throw error;
+          for (const event of events)
+            await handles.journalWrite.call("append", { event }, scope);
+        }
       },
     },
   };

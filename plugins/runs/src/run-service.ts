@@ -22,7 +22,10 @@ import { RunInputService } from "./run-input-service";
 import { RunObservationService } from "./run-observation-service";
 import { RunCheckpointService } from "./run-checkpoint-service";
 import { RunTerminalCommitter } from "./run-terminal-committer";
-import { RunEventPublisher } from "./run-event-publisher";
+import {
+  CommittedRunJournalError,
+  RunEventPublisher,
+} from "./run-event-publisher";
 import { RunQueueContinuation } from "./run-queue-continuation";
 import { RunQueuedInterruption } from "./run-queued-interruption";
 import { RunStartService } from "./run-start-service";
@@ -1258,7 +1261,16 @@ export class RunService {
       const execution = this.launchOwned(() =>
         this.execution
           .execute(input, runId, messages, profile, controller, workspacePath)
-          .catch(() => {
+          .catch((error: unknown) => {
+            if (error instanceof CommittedRunJournalError) {
+              // The conversation already committed its terminal identity. Keep
+              // that result; flush/close retains and reports the journal fault.
+              console.error(
+                "[Runs] committed result journal unavailable",
+                error,
+              );
+              return;
+            }
             // Storage can also fail while recording the failure. Preserve the checkpoint
             // and notify every projection without relying on the unavailable journal.
             try {
@@ -1322,6 +1334,7 @@ export class RunService {
 
   quiesce(): void {
     this.closing = true;
+    this.events.quiesce();
     this.shutdown.abort();
     this.cancelAll();
   }
@@ -1333,7 +1346,7 @@ export class RunService {
         while (this.preparationTasks.size)
           await Promise.allSettled([...this.preparationTasks]);
         await this.registry.settle();
-        await this.checkpoints.flush();
+        await Promise.all([this.events.flush(), this.checkpoints.flush()]);
         this.execution.assertCleaned();
       })(),
     ]);

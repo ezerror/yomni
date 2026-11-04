@@ -92,3 +92,43 @@ it("discards late responses after scope disposal and bounds retries while accept
     vi.useRealTimers();
   }
 });
+
+it("keeps pending tool metadata independent from UI refreshes and retries only missing tools", async () => {
+  let complete!: (value: string[]) => void;
+  const loadTools = vi.fn().mockImplementationOnce(
+    () =>
+      new Promise<string[]>((resolve) => {
+        complete = resolve;
+      }),
+  );
+  const tools = vi.fn();
+  const catalog = createCatalogRefresh({
+    loadUi: async () => [],
+    loadTools,
+    tools,
+    ui: vi.fn(),
+    error: vi.fn(),
+  });
+  try {
+    catalog.refresh();
+    catalog.refreshUi();
+    catalog.ensureTools();
+    expect(loadTools).toHaveBeenCalledTimes(1);
+    complete(["ready"]);
+    await vi.waitFor(() => expect(tools).toHaveBeenLastCalledWith(["ready"]));
+    catalog.ensureTools();
+    expect(loadTools).toHaveBeenCalledTimes(1);
+    loadTools.mockRejectedValueOnce(new Error("temporary"));
+    catalog.refreshTools();
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    loadTools.mockResolvedValueOnce(["recovered"]);
+    catalog.ensureTools();
+    await vi.waitFor(() =>
+      expect(tools).toHaveBeenLastCalledWith(["recovered"]),
+    );
+  } finally {
+    catalog.dispose();
+  }
+});

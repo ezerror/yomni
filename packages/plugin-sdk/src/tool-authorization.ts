@@ -3,6 +3,7 @@ import { serialize } from "node:v8";
 import { BUILTIN_ACCESS_DEFINITIONS } from "@anypal/contracts";
 import type {
   PluginContext,
+  PluginCatalogApi,
   ServiceCallContext,
 } from "@anypal/contracts/plugin";
 import {
@@ -12,27 +13,43 @@ import {
   type ToolAuthorizationGrant,
 } from "@anypal/contracts/tool-provider";
 
+const readOnlyPermissions = new WeakMap<
+  PluginCatalogApi,
+  {
+    revision: number;
+    permissions: ReadonlyMap<string, boolean>;
+  }
+>();
+
 export function isReadOnlyToolPermission(
   host: PluginContext,
   permission: string,
 ): boolean {
-  const published = [
+  const catalog = host.catalog;
+  const revision = catalog?.revision;
+  const cached = catalog && readOnlyPermissions.get(catalog);
+  if (revision !== undefined && cached?.revision === revision)
+    return cached.permissions.get(permission) === true;
+  // Access effects are declarations. Grants and activation state remain live
+  // checks at the execution boundary, independently of this metadata index.
+  const permissions = new Map<string, boolean>();
+  for (const entry of [
     ...BUILTIN_ACCESS_DEFINITIONS,
-    ...(host.catalog?.list() ?? []).flatMap(
+    ...(catalog?.list() ?? []).flatMap(
       (entry) => entry.manifest.declarations?.provides?.access ?? [],
     ),
-  ].filter(
-    (entry) =>
-      entry.target.kind === "permission" && entry.target.id === permission,
-  );
-  return (
-    published.length > 0 &&
-    published.every(
-      (entry) =>
+  ]) {
+    if (entry.target.kind !== "permission") continue;
+    permissions.set(
+      entry.target.id,
+      (permissions.get(entry.target.id) ?? true) &&
         entry.effect === "read" &&
         (entry.effects ?? []).every((effect) => effect === "read"),
-    )
-  );
+    );
+  }
+  if (catalog && revision !== undefined)
+    readOnlyPermissions.set(catalog, { revision, permissions });
+  return permissions.get(permission) === true;
 }
 
 /** Exact cloneable operation fingerprint, independent of object identity and RPC completion. */

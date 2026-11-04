@@ -36,6 +36,62 @@ const base = (): PluginService => ({
   methods: { run: { call: async (value) => value } },
 });
 describe("service channels", () => {
+  it("captures channel grant membership once but still rejects live authorization withdrawal", async () => {
+    let available = true;
+    const grants = vi.fn(() => ["example.read"]);
+    const authorization = {
+      get grantedPermissions() {
+        return grants();
+      },
+      signal: new AbortController().signal,
+      completionSignal: new AbortController().signal,
+      available: () => available,
+    };
+    const permissionHeld = vi.fn(() => true);
+    const registry = new ServiceRegistry(
+      () => true,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => authorization,
+      permissionHeld,
+    );
+    const dispose = registry.register("provider", {
+      "provider.text": {
+        ...base(),
+        methods: {
+          run: {
+            requiredPermissions: ["example.read"],
+            call: async () => undefined,
+            stream: async function* () {
+              while (true) yield "part";
+            },
+          },
+        },
+      },
+    });
+    const handle = registry.handles(
+      "consumer",
+      { text: { contract: "example.text", apiVersion: 1 } },
+      undefined,
+      { text: { provider: "provider", service: "provider.text" } },
+    ).text!;
+    const stream = handle.stream("run", undefined);
+    const captured = grants.mock.calls.length;
+    const checked = permissionHeld.mock.calls.length;
+    for (let i = 0; i < 32; i++)
+      expect((await stream.next()).value).toBe("part");
+    expect(grants).toHaveBeenCalledTimes(captured);
+    expect(permissionHeld).toHaveBeenCalledTimes(checked);
+    available = false;
+    await expect(stream.next()).rejects.toMatchObject({ code: "PERMISSION" });
+    dispose();
+  });
   it("reports only live subscribers in the requested scope", async () => {
     const f = setup({
       ...base(),

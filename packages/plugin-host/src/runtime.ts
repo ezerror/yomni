@@ -72,6 +72,35 @@ interface BoundServiceProvider {
   readonly entry: PluginRuntimeEntry;
   readonly signal: AbortSignal | undefined;
 }
+interface AdmissionFacts {
+  readonly entry: PluginRuntimeEntry | undefined;
+  readonly source: PluginSource | undefined;
+  readonly generation: number | undefined;
+  readonly state: PluginRuntimeEntry["state"] | undefined;
+  readonly activating: boolean | undefined;
+  readonly controller: AbortController | undefined;
+  readonly controllerAborted: boolean;
+  readonly lifetime: ResourceLifetime | undefined;
+  readonly quiesced: boolean;
+  readonly revoked: boolean;
+  readonly permissionProviders: PluginRuntimeEntry["permissionProviders"];
+  readonly optionalPermissionProviders: PluginRuntimeEntry["optionalPermissionProviders"];
+  readonly requiredProviders: PluginRuntimeEntry["requiredProviders"];
+  readonly draining: boolean;
+  readonly enabled: boolean;
+  readonly extensionsAvailable: boolean;
+}
+interface AdmissionReads {
+  readonly entries: Map<string, AdmissionFacts>;
+  readonly permissions: Map<string, string | undefined>;
+  readonly available: Set<string>;
+  wanted?: ReadonlySet<string>;
+  plan?: PluginDependencyPlan;
+}
+interface AdmissionResult<T> {
+  readonly reads: AdmissionReads;
+  readonly value: T;
+}
 export interface PluginRuntimeEntry {
   generation: number;
   activating?: boolean;
@@ -258,37 +287,166 @@ export class PluginRuntime {
     PluginRuntimeEntry,
     Map<string, import("@anypal/contracts").ServiceHandle>
   >();
-  private readonly manifestCache = new WeakMap<
-    PluginRuntimeEntry,
-    { source: PluginSource; generation: number; manifest: PluginManifest }
-  >();
   private callerManifest(entry: PluginRuntimeEntry): PluginManifest {
-    const cached = this.manifestCache.get(entry);
-    if (
-      cached?.source === entry.source &&
-      cached.generation === entry.generation
-    )
-      return cached.manifest;
-    const manifest = immutableMetadata(structuredClone(entry.source.manifest));
-    this.manifestCache.set(entry, {
-      source: entry.source,
-      generation: entry.generation,
-      manifest,
-    });
-    return manifest;
+    return entry.source.manifest;
   }
+  private readonly availabilityCache = new Map<
+    string,
+    AdmissionResult<boolean>
+  >();
+  private readonly permissionCache = new Map<
+    string,
+    AdmissionResult<boolean>
+  >();
+  private readonly grantsCache = new Map<
+    string,
+    AdmissionResult<readonly import("@anypal/contracts").PluginPermission[]>
+  >();
+  private readonly demandCache = new Map<string, AdmissionResult<boolean>>();
+  private readonly catalogEntries = new WeakMap<
+    PluginRuntimeEntry,
+    {
+      row: import("@anypal/contracts").PluginCatalogEntry;
+      list: readonly import("@anypal/contracts").PluginCatalogEntry[];
+    }
+  >();
+  private catalogSnapshot: readonly import("@anypal/contracts").PluginCatalogEntry[] =
+    Object.freeze([]);
   private catalogRevision = 0;
   private readonly catalogListeners = new Set<(revision: number) => void>();
 
   private catalogChanged(): void {
+    this.availabilityCache.clear();
+    this.permissionCache.clear();
+    this.grantsCache.clear();
+    this.demandCache.clear();
     this.refreshAuthorizations();
     const revision = ++this.catalogRevision;
     for (const emit of this.catalogListeners) emit(revision);
   }
 
+  private admissionFacts(id: string, reads: AdmissionReads): AdmissionFacts {
+    const previous = reads.entries.get(id);
+    if (previous) return previous;
+    const entry = this.entries.get(id);
+    const facts: AdmissionFacts = {
+      entry,
+      source: entry?.source,
+      generation: entry?.generation,
+      state: entry?.state,
+      activating: entry?.activating,
+      controller: entry?.controller,
+      controllerAborted: entry?.controller?.signal.aborted ?? false,
+      lifetime: entry?.lifetime,
+      quiesced: entry?.lifetime?.signal.aborted ?? false,
+      revoked: entry?.lifetime?.revokedSignal.aborted ?? false,
+      permissionProviders: entry?.permissionProviders,
+      optionalPermissionProviders: entry?.optionalPermissionProviders,
+      requiredProviders: entry?.requiredProviders,
+      draining: !!entry && this.draining.has(entry),
+      enabled: !!entry && this.enabled(id),
+      extensionsAvailable: !this.extensions.some(
+        (extension) => extension.available?.(id) === false,
+      ),
+    };
+    reads.entries.set(id, facts);
+    return facts;
+  }
+
+  private admissionCurrent(reads: AdmissionReads): boolean {
+    if (
+      reads.wanted &&
+      (reads.wanted !== this.wanted || reads.plan !== this.plan)
+    )
+      return false;
+    for (const [id, facts] of reads.entries) {
+      const entry = this.entries.get(id);
+      if (
+        entry !== facts.entry ||
+        entry?.source !== facts.source ||
+        entry?.generation !== facts.generation ||
+        entry?.state !== facts.state ||
+        entry?.activating !== facts.activating ||
+        entry?.controller !== facts.controller ||
+        (entry?.controller?.signal.aborted ?? false) !==
+          facts.controllerAborted ||
+        entry?.lifetime !== facts.lifetime ||
+        (entry?.lifetime?.signal.aborted ?? false) !== facts.quiesced ||
+        (entry?.lifetime?.revokedSignal.aborted ?? false) !== facts.revoked ||
+        entry?.permissionProviders !== facts.permissionProviders ||
+        entry?.optionalPermissionProviders !==
+          facts.optionalPermissionProviders ||
+        entry?.requiredProviders !== facts.requiredProviders ||
+        (!!entry && this.draining.has(entry)) !== facts.draining ||
+        (!!entry && this.enabled(id)) !== facts.enabled ||
+        !this.extensions.some(
+          (extension) => extension.available?.(id) === false,
+        ) !== facts.extensionsAvailable
+      )
+        return false;
+    }
+    for (const [permission, owner] of reads.permissions)
+      if (this.permissions.owner(permission) !== owner) return false;
+    return true;
+  }
+
+  private admission<T>(
+    cache: Map<string, AdmissionResult<T>>,
+    key: string,
+    evaluate: (reads: AdmissionReads) => T,
+  ): T {
+    const cached = cache.get(key);
+    if (cached && this.admissionCurrent(cached.reads)) return cached.value;
+    // Opaque enablement/extension callbacks remain live. Reuse the dependency
+    // calculation only while all facts it actually read are unchanged.
+    const reads: AdmissionReads = {
+      entries: new Map(),
+      permissions: new Map(),
+      available: new Set(),
+    };
+    const value = evaluate(reads);
+    cache.set(key, { reads, value });
+    return value;
+  }
+
+  private catalogEntry(entry: PluginRuntimeEntry) {
+    const id = entry.source.manifest.id;
+    const grantedPermissions = this.grantedPermissions(id);
+    const enabled = this.wanted.has(id) && this.enabled(id);
+    const available = this.available(id);
+    const demandable = this.canDemand(id);
+    const previous = this.catalogEntries.get(entry);
+    if (
+      previous &&
+      previous.row.generation === entry.generation &&
+      previous.row.state === entry.state &&
+      previous.row.enabled === enabled &&
+      previous.row.available === available &&
+      previous.row.demandable === demandable &&
+      previous.row.grantedPermissions.length === grantedPermissions.length &&
+      previous.row.grantedPermissions.every(
+        (permission, index) => permission === grantedPermissions[index],
+      )
+    )
+      return previous;
+    const row = Object.freeze({
+      manifest: this.callerManifest(entry),
+      generation: entry.generation,
+      enabled,
+      available,
+      demandable,
+      state: entry.state,
+      grantedPermissions,
+    });
+    const current = { row, list: Object.freeze([row]) };
+    this.catalogEntries.set(entry, current);
+    return current;
+  }
+
   private catalogFor(
     entry: PluginRuntimeEntry,
   ): import("@anypal/contracts").PluginCatalogApi {
+    const runtime = this;
     const lifetime = entry.lifetime!;
     const generation = entry.generation;
     const check = () => {
@@ -300,31 +458,27 @@ export class PluginRuntime {
         throw new Error("Plugin catalog generation expired");
     };
     return Object.freeze({
+      get revision() {
+        check();
+        return runtime.catalogRevision;
+      },
       list: (pluginId?: string) => {
         check();
-        const selected =
-          pluginId === undefined ? undefined : this.entries.get(pluginId);
-        const entries =
-          pluginId === undefined
-            ? [...this.entries.values()]
-            : selected
-              ? [selected]
-              : [];
-        return immutableMetadata(
-          entries.map((value) => ({
-            manifest: structuredClone(value.source.manifest),
-            generation: value.generation,
-            enabled:
-              this.wanted.has(value.source.manifest.id) &&
-              this.enabled(value.source.manifest.id),
-            available: this.available(value.source.manifest.id),
-            demandable: this.canDemand(value.source.manifest.id),
-            state: value.state,
-            grantedPermissions: [
-              ...this.grantedPermissions(value.source.manifest.id),
-            ],
-          })),
+        if (pluginId !== undefined) {
+          const selected = this.entries.get(pluginId);
+          return selected
+            ? this.catalogEntry(selected).list
+            : Object.freeze([]);
+        }
+        const rows = [...this.entries.values()].map(
+          (value) => this.catalogEntry(value).row,
         );
+        if (
+          rows.length !== this.catalogSnapshot.length ||
+          rows.some((row, index) => row !== this.catalogSnapshot[index])
+        )
+          this.catalogSnapshot = Object.freeze(rows);
+        return this.catalogSnapshot;
       },
       changes: (requestSignal?: AbortSignal) => {
         check();
@@ -482,9 +636,18 @@ export class PluginRuntime {
     permission: string,
     completing = false,
     visited = new Set<string>(),
+    reads?: AdmissionReads,
   ): boolean {
+    if (!reads)
+      return this.admission(
+        this.permissionCache,
+        JSON.stringify([id, permission, completing]),
+        (current) =>
+          this.permissionHeld(id, permission, completing, visited, current),
+      );
     if (platformPermissions.has(permission)) return true;
-    const entry = this.entries.get(id);
+    const facts = this.admissionFacts(id, reads);
+    const entry = facts.entry;
     if (!entry) return false;
     const optional =
       entry.source.manifest.optionalPermissions?.includes(permission) === true;
@@ -499,8 +662,10 @@ export class PluginRuntime {
       !entry.controller?.signal.aborted
     )
       return true;
-    if (this.permissions.owner(permission) !== owner) return false;
-    const provider = this.entries.get(owner);
+    if (!reads.permissions.has(permission))
+      reads.permissions.set(permission, this.permissions.owner(permission));
+    if (reads.permissions.get(permission) !== owner) return false;
+    const provider = this.admissionFacts(owner, reads).entry;
     if (
       !provider ||
       provider.controller?.signal.aborted ||
@@ -512,7 +677,7 @@ export class PluginRuntime {
       return (
         entry.state === "active" &&
         !entry.lifetime?.signal.aborted &&
-        this.enabled(id)
+        facts.enabled
       );
     // An optional grant adds no lifecycle dependency. Its provider may require
     // this consumer, so evaluate the provider's required graph on its own.
@@ -520,6 +685,7 @@ export class PluginRuntime {
       owner,
       optional ? new Set() : new Set([...visited, id]),
       false,
+      reads,
     );
   }
   private holdsPermission(
@@ -547,8 +713,18 @@ export class PluginRuntime {
     } catch {
       /* expired completion authority grants nothing extra */
     }
-    return (this.entries.get(id)?.source.manifest.permissions ?? []).filter(
-      (permission) => this.permissionHeld(id, permission, completing),
+    return this.admission(
+      this.grantsCache,
+      JSON.stringify([id, completing]),
+      (reads) =>
+        Object.freeze(
+          (
+            this.admissionFacts(id, reads).entry?.source.manifest.permissions ??
+            []
+          ).filter((permission) =>
+            this.permissionHeld(id, permission, completing, new Set(), reads),
+          ),
+        ),
     );
   }
   private refreshAuthorizations(): void {
@@ -696,7 +872,7 @@ export class PluginRuntime {
   }
 
   readonly tasks = new TaskService((task) =>
-    this.changed(task ? { owner: task.owner } : {}),
+    this.changed({ kind: "content", ...(task ? { owner: task.owner } : {}) }),
   );
   executionSignal(context: Partial<ToolContext>): AbortSignal {
     const signals = this.extensions.flatMap((extension) => {
@@ -1385,7 +1561,7 @@ export class PluginRuntime {
     const original = source;
     source = {
       ...source,
-      manifest: structuredClone(source.manifest),
+      manifest: immutableMetadata(structuredClone(source.manifest)),
       load: () => original.load(),
       ...(original.verify ? { verify: original.verify.bind(original) } : {}),
       ...(original.readFrontend
@@ -1582,47 +1758,59 @@ export class PluginRuntime {
     );
   }
   available(id: string): boolean {
-    return this.isAvailable(id, new Set(), false);
+    return this.admission(this.availabilityCache, `${id}:active`, (reads) =>
+      this.isAvailable(id, new Set(), false, reads),
+    );
   }
   /** Metadata admission only: listing a selected capability never executes plugin code. */
   canDemand(id: string): boolean {
-    const plan = (this.plan ??= this.resolvePlan(this.wanted));
-    const visit = (owner: string, seen: Set<string>): boolean => {
-      const entry = this.entries.get(owner);
-      if (
-        !entry ||
-        !this.wanted.has(owner) ||
-        !this.enabled(owner) ||
-        entry.state === "error" ||
-        this.draining.has(entry) ||
-        plan.blocked.has(owner) ||
-        seen.has(owner) ||
-        this.extensions.some(
-          (extension) => extension.available?.(owner) === false,
+    return this.admission(this.demandCache, id, (reads) => {
+      const plan = (this.plan ??= this.resolvePlan(this.wanted));
+      reads.wanted = this.wanted;
+      reads.plan = plan;
+      const ready = new Set<string>();
+      const visit = (owner: string, seen: Set<string>): boolean => {
+        const facts = this.admissionFacts(owner, reads);
+        const entry = facts.entry;
+        if (
+          !entry ||
+          !this.wanted.has(owner) ||
+          !facts.enabled ||
+          entry.state === "error" ||
+          facts.draining ||
+          plan.blocked.has(owner) ||
+          seen.has(owner) ||
+          !facts.extensionsAvailable
         )
-      )
-        return false;
-      seen.add(owner);
-      return plan.edges
-        .filter((edge) => edge.consumer === owner)
-        .every((edge) => visit(edge.provider, new Set(seen)));
-    };
-    return visit(id, new Set());
+          return false;
+        if (ready.has(owner)) return true;
+        seen.add(owner);
+        const demandable = plan.edges
+          .filter((edge) => edge.consumer === owner)
+          .every((edge) => visit(edge.provider, new Set(seen)));
+        if (demandable) ready.add(owner);
+        return demandable;
+      };
+      return visit(id, new Set());
+    });
   }
   private consumerAvailable(id: string): boolean {
-    return this.isAvailable(id, new Set(), true);
+    return this.admission(this.availabilityCache, `${id}:consumer`, (reads) =>
+      this.isAvailable(id, new Set(), true, reads),
+    );
   }
   private isAvailable(
     id: string,
     visited: Set<string>,
     allowActivating: boolean,
+    reads: AdmissionReads,
   ): boolean {
-    if (
-      visited.has(id) ||
-      this.extensions.some((extension) => extension.available?.(id) === false)
-    )
-      return false;
-    const entry = this.entries.get(id);
+    if (visited.has(id)) return false;
+    const key = `${id}:${allowActivating}`;
+    if (reads.available.has(key)) return true;
+    const facts = this.admissionFacts(id, reads);
+    if (!facts.extensionsAvailable) return false;
+    const entry = facts.entry;
     if (
       !entry ||
       entry.lifetime?.signal.aborted ||
@@ -1632,27 +1820,29 @@ export class PluginRuntime {
           entry.activating &&
           !entry.controller?.signal.aborted
         )) ||
-      !this.enabled(id)
+      !facts.enabled
     )
       return false;
     visited.add(id);
-    return (
+    const available =
       entry.source.manifest.permissions
         .filter(
           (permission) =>
             !entry.source.manifest.optionalPermissions?.includes(permission),
         )
         .every((permission) =>
-          this.permissionHeld(id, permission, false, visited),
+          this.permissionHeld(id, permission, false, visited, reads),
         ) &&
       this.serviceDependencies(entry).every((provider) =>
-        this.isAvailable(provider, new Set(visited), false),
+        this.isAvailable(provider, new Set(visited), false, reads),
       ) &&
       (entry.source.manifest.dependencies ?? []).every(
         (dep) =>
-          dep.optional || this.isAvailable(dep.id, new Set(visited), false),
-      )
-    );
+          dep.optional ||
+          this.isAvailable(dep.id, new Set(visited), false, reads),
+      );
+    if (available) reads.available.add(key);
+    return available;
   }
   lifetime(id: string): ResourceLifetime {
     const entry = this.entries.get(id);
@@ -2169,6 +2359,7 @@ export class PluginRuntime {
             invalidateUi: (sessionId) => {
               if (!controller.signal.aborted)
                 this.changed({
+                  kind: "content",
                   owner: id,
                   ...(sessionId ? { sessionId } : {}),
                 });

@@ -368,6 +368,9 @@ it("keeps a persisted terminal state when its journal and emit both fail", async
         message.role === "assistant" && message.content === "answer",
     ),
   ).toHaveLength(1);
+  await expect(service.close()).rejects.toThrow(
+    "Run shutdown could not complete its durable cleanup",
+  );
 });
 
 it("reconciles a partially persisted beginRun without executing the model", async () => {

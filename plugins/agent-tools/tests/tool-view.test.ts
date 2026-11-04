@@ -241,6 +241,7 @@ it("composes real approvals, previews, live execution and persisted results with
       await running;
       expect(await view(call.id)).toMatchObject({
         readOnly: false,
+        provider: "example.render",
         request: { tool: { name: "render", input: { path: "input" } } },
       });
       finish();
@@ -253,6 +254,11 @@ it("composes real approvals, previews, live execution and persisted results with
         role: "tool" as const,
         toolCallId: call.id,
         content: "PERSISTED RESULT",
+        toolProvenance: {
+          tool: call.name,
+          owner: "example.render",
+          version: "1",
+        },
         createdAt: at,
       };
       await h.conversations.saveToolExecution(conversation.id, context.runId, {
@@ -274,6 +280,12 @@ it("composes real approvals, previews, live execution and persisted results with
     expect((await view("call-live")).request.tool?.result).toBe(
       "PERSISTED RESULT",
     );
+    expect((await view("call-live")).provider).toBe("example.render");
+    await expect(view("file-preview")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      source: "tool-presentation",
+      retryable: false,
+    });
     await h.conversations.delete(conversation.id);
     await expect(view("call-live")).rejects.toThrow(/Conversation unavailable/);
   } finally {

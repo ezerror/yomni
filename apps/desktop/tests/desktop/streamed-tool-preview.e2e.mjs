@@ -1,6 +1,12 @@
 import { _electron as electron, expect } from "@playwright/test";
 import { createServer } from "node:http";
-import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  realpath,
+  writeFile,
+} from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import {
   nativeContributionCall,
@@ -61,20 +67,20 @@ const server = createServer(async (request, response) => {
   setTimeout(() => {
     if (!response.destroyed) call({ function: { arguments: prefix } });
   }, 100);
+  let position = prefix.length + 1;
   gates.set(target, () => {
     if (response.destroyed) return;
-    for (
-      let index = prefix.length + 1;
-      index < args.length;
-      index += fragmentSize
-    ) {
+    const end = Math.min(args.length, position + fragmentSize * 80);
+    for (; position < end; position += fragmentSize) {
       call({
-        function: { arguments: args.slice(index, index + fragmentSize) },
+        function: { arguments: args.slice(position, position + fragmentSize) },
       });
       result.argumentChunks++;
     }
+    if (position < args.length) return true;
     send({}, "tool_calls");
     finish();
+    return false;
   });
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -92,6 +98,25 @@ if (process.env.PAL_E2E_PLUGINS) {
   env.PAL_TRUSTED_CORE_PLUGINS_DIR = process.env.PAL_E2E_PLUGINS;
   env.PAL_DEFAULT_CONFIG = resolve("config/default.yml");
 }
+result.pluginRoot = env.PAL_PLUGINS_DIR ?? resolve("artifacts/product-plugins");
+const packageLock = JSON.parse(
+  await readFile("plugin-packages/lock.json", "utf8"),
+);
+result.pluginGenerations = await Promise.all(
+  packageLock.plugins
+    .filter((item) =>
+      ["pal.runs", "pal.app-conversations", "pal.agent-tools"].includes(
+        item.id,
+      ),
+    )
+    .map(async (item) => ({
+      id: item.id,
+      expectedGeneration: item.generation,
+      actualInstallation: await realpath(
+        join(result.pluginRoot, item.directory),
+      ).catch((error) => String(error)),
+    })),
+);
 let app, page;
 const stopName = "停止";
 try {
@@ -105,6 +130,8 @@ try {
   page = await workbenchPage(app);
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
+    if (message.type() === "warning")
+      logs.push(`[renderer warning] ${message.text()}\n`);
     if (
       message.type() === "error" &&
       /tool presentation renderer|Tool call unavailable|File change preview unavailable/i.test(
@@ -177,7 +204,50 @@ try {
   await page.screenshot({ path: join(artifacts, "preview.png") });
   console.log("Live preview observed", artifacts);
   const releasedAt = performance.now();
-  gates.get(file)();
+  const previewActivity = page.locator(".mu-agent-activity-toggle").first();
+  if ((await previewActivity.getAttribute("aria-expanded")) !== "true")
+    await previewActivity.click();
+  await expect(previewActivity).toHaveAttribute("aria-expanded", "true");
+  const summary = page
+    .locator(".mu-tool-execution-summary")
+    .filter({ hasText: file })
+    .first();
+  await expect(summary).toBeVisible();
+  if ((await summary.getAttribute("aria-expanded")) !== "true")
+    await summary.click();
+  await expect(summary).toHaveAttribute("aria-expanded", "true");
+  result.previewExpansion = [];
+  let previousLength = 0;
+  const previewLength = async () => {
+    const events = (await previewJournal(file))
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    return Math.max(
+      0,
+      ...events
+        .filter((event) => event.type === "tool.input.delta")
+        .map((event) => event.payload?.preview?.text?.length ?? 0),
+    );
+  };
+  while (gates.get(file)()) {
+    await expect.poll(previewLength).toBeGreaterThan(previousLength);
+    previousLength = await previewLength();
+    await page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(done)),
+        ),
+    );
+    result.previewExpansion.push({
+      length: previousLength,
+      expanded: await summary.getAttribute("aria-expanded"),
+      identity: await summary.getAttribute("aria-controls"),
+    });
+    await expect(summary).toHaveAttribute("aria-expanded", "true");
+    if (result.previewExpansion.length === 1)
+      await page.screenshot({ path: join(artifacts, "expanded-preview.png") });
+  }
   await expect
     .poll(
       async () => {
@@ -238,6 +308,79 @@ try {
   result.passed = true;
 } catch (error) {
   result.error = error.stack;
+  if (page && !page.isClosed()) {
+    result.liveSnapshots = await nativeContributionCall(
+      page,
+      ["pal.app-shell.workspace"],
+      "runsQuery",
+      "list",
+      { args: [] },
+    )
+      .then((items) =>
+        items.map((item) => ({
+          sessionId: item.sessionId,
+          runId: item.runId,
+          status: item.status,
+          eventSequence: item.eventSequence,
+          toolCalls: item.toolCalls?.map((call) => ({
+            id: call.id,
+            name: call.name,
+            preview: call.input?.__streamingPreview,
+          })),
+        })),
+      )
+      .catch((error) => ({ error: String(error) }));
+    result.uiStores = await page
+      .evaluate(() => {
+        const node = document.getElementById("root");
+        const key = Object.keys(node).find((key) =>
+          key.startsWith("__reactContainer$"),
+        );
+        const root = node[key]?.stateNode?.current ?? node[key];
+        const pending = [root],
+          seen = new Set(),
+          stores = [];
+        while (pending.length) {
+          const fiber = pending.pop();
+          if (!fiber || seen.has(fiber)) continue;
+          seen.add(fiber);
+          if (fiber.child) pending.push(fiber.child);
+          if (fiber.sibling) pending.push(fiber.sibling);
+          const hooks = new Set();
+          for (
+            let hook = fiber.memoizedState;
+            hook && !hooks.has(hook);
+            hook = hook.next
+          ) {
+            hooks.add(hook);
+            const value = hook.memoizedState;
+            if (
+              value &&
+              typeof value.getAll === "function" &&
+              typeof value.getSession === "function"
+            )
+              stores.push(
+                Object.fromEntries(
+                  Object.entries(value.getAll()).map(([id, state]) => [
+                    id,
+                    {
+                      runId: state.runId,
+                      toolCalls: state.toolCalls?.map((call) => ({
+                        id: call.id,
+                        name: call.name,
+                        preview: call.input?.__streamingPreview,
+                      })),
+                      outcome: state.outcome,
+                    },
+                  ]),
+                ),
+              );
+          }
+        }
+        return stores;
+      })
+      .catch((error) => ({ error: String(error) }));
+  }
   if (page && !page.isClosed())
     await page
       .screenshot({ path: join(artifacts, "failure.png"), timeout: 5000 })
@@ -246,20 +389,33 @@ try {
 } finally {
   server.closeAllConnections();
   await new Promise((done) => server.close(done));
-  await writeFile(
-    join(artifacts, "result.json"),
-    JSON.stringify({ ...result, errors }, null, 2),
-  );
-  await writeFile(join(artifacts, "host.log"), logs.join(""));
-  console.log(JSON.stringify(result));
-  if (app && app.process().exitCode === null && page && !page.isClosed()) {
-    const closed = app.waitForEvent("close", { timeout: 20000 });
-    void nativeContributionCall(
-      page,
-      ["pal.app-shell.workspace"],
-      "application",
-      "quit",
-    ).catch(() => {});
-    await closed;
-  } else if (app && app.process().exitCode === null) await app.close();
+  const child = app?.process();
+  try {
+    if (app && child.exitCode === null && page && !page.isClosed()) {
+      const closed = app.waitForEvent("close", { timeout: 20000 });
+      void nativeContributionCall(
+        page,
+        ["pal.app-shell.workspace"],
+        "application",
+        "quit",
+      ).catch(() => {});
+      await closed;
+    } else if (app && child.exitCode === null) await app.close();
+    result.exited = !child || child.exitCode !== null;
+  } finally {
+    result.handlerErrors = logs
+      .join("")
+      .split("\n")
+      .filter((line) => line.includes("Error occurred in handler"));
+    if (result.handlerErrors.length || errors.length) {
+      result.passed = false;
+      process.exitCode = 1;
+    }
+    await writeFile(
+      join(artifacts, "result.json"),
+      JSON.stringify({ ...result, errors }, null, 2),
+    );
+    await writeFile(join(artifacts, "host.log"), logs.join(""));
+    console.log(JSON.stringify(result));
+  }
 }

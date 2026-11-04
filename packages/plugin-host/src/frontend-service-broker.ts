@@ -120,7 +120,7 @@ export class FrontendServiceBroker {
         signal,
       );
       signal.throwIfAborted();
-      return clone(result);
+      return result;
     } finally {
       this.requests.delete(token);
     }
@@ -193,7 +193,10 @@ export class FrontendServiceBroker {
         this.stop(id);
         return { done: true };
       }
-      return { done: false, value: clone(item.value) };
+      // source.handle admits clone transport only. The registry captured the
+      // result/event at its real provider boundary; Electron IPC supplies the
+      // process boundary, so another generic clone here adds no isolation.
+      return { done: false, value: item.value };
     } catch (error) {
       this.stop(id);
       throw error;

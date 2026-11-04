@@ -420,9 +420,12 @@ export class PluginWindowHost {
     return this.pages.has(window.webContents.id);
   }
   signal(contents: WebContents): AbortSignal {
-    const page = this.pages.get(contents.id);
-    if (!page) throw new Error("Application frontend unavailable");
-    return page.signal;
+    const signal =
+      this.pages.get(contents.id)?.signal ?? this.releasedPages.get(contents);
+    // Late requests from a page we actually released retain its cancellation
+    // reason. A WebContents that never belonged to this host still fails.
+    if (!signal) throw new Error("Application frontend unavailable");
+    return signal;
   }
   /** Native launch data is opaque to the host; the selected application owns its meaning. */
   setInput(window: BrowserWindow, input: unknown): void {

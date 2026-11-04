@@ -34,6 +34,7 @@ it("binds host workbench actions and assets to its lease and revokes both when c
       hostRenderer: async () => "module",
       hostRendererAsset: read,
       configurationDirectory: async () => undefined,
+      resourceSignal: () => new AbortController().signal,
       uiRequest: render,
       onUiChanged() {},
     } as unknown as PluginService,
@@ -92,8 +93,12 @@ it("binds host workbench actions and assets to its lease and revokes both when c
     call("action", { id: "save", projectId: "other" }),
   ).rejects.toThrow();
   await call("close");
-  await expect(call("action", { id: "save" })).rejects.toThrow("closed");
-  await expect(call("read-asset", "pdf.worker.js")).rejects.toThrow("closed");
+  await expect(call("action", { id: "save" })).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  await expect(call("read-asset", "pdf.worker.js")).rejects.toMatchObject({
+    name: "AbortError",
+  });
 });
 it("binds sandbox documents to a declared panel lease and releases them when its plugin is disabled", async () => {
   let enabled = true,
@@ -120,6 +125,7 @@ it("binds sandbox documents to a declared panel lease and releases them when its
           : [],
       hostRenderer: async () => "module",
       configurationDirectory: async () => undefined,
+      resourceSignal: () => new AbortController().signal,
       uiRequest: async () => ({ title: "Document", children: [] }),
       onUiChanged: (listener: typeof changed) => {
         changed = listener;
@@ -183,7 +189,9 @@ it("binds sandbox documents to a declared panel lease and releases them when its
   enabled = false;
   changed({ owner: "sample" });
   expect(documents.release).toHaveBeenCalledWith(opened.token);
-  await expect(call("document-open", "x")).rejects.toThrow("closed");
+  await expect(call("document-open", "x")).rejects.toMatchObject({
+    name: "AbortError",
+  });
 });
 it("allows project panels without a conversation and rejects cross-project session binding", async () => {
   const workspaces = await nativeWorkspaceFixture();
@@ -355,6 +363,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
       ],
       hostRenderer: async () => "module",
       configurationDirectory: async () => "D:/a",
+      resourceSignal: () => new AbortController().signal,
       uiRequest,
       uiCommand,
       slotCall,
@@ -437,5 +446,5 @@ it("host panels bind commands and slot requests to their instance and revoke pen
     call("pal.command.execute", { id: "files.read", input: {} }),
   ).resolves.toBe("done");
   await call("close");
-  await expect(call("resume")).rejects.toThrow("closed");
+  await expect(call("resume")).rejects.toMatchObject({ name: "AbortError" });
 });
