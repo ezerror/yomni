@@ -1,6 +1,8 @@
 import {
   preferenceScopeKey,
   preferenceScopeLayers,
+  type PreferenceScope,
+  type PreferenceScopeSource,
 } from "@anypal/contracts/preference-scope";
 import type { ApprovalMode, ToolDefinition } from "@anypal/contracts";
 import type { ToolLoadingMode } from "@anypal/contracts";
@@ -10,6 +12,14 @@ type Scope = {
   tools: Record<string, ToolLoadingMode>;
   owners: Record<string, boolean>;
 };
+interface ToolPreferenceState {
+  readonly scopeEnabled: boolean;
+  readonly scopeSource: PreferenceScopeSource | "default";
+  readonly scopeOverride: boolean | null;
+  readonly loadingMode: ToolLoadingMode;
+  readonly loadingOverride: ToolLoadingMode | null;
+  readonly source: "default" | "global" | "overlay";
+}
 export type Remembered = AgentToolsRememberedApproval & { key: string };
 interface Data {
   mode: ApprovalMode;
@@ -79,6 +89,58 @@ export class ToolPreferences {
   }
   scope(key: string) {
     return this.data.scopes[key];
+  }
+  /** One settings read uses one preference generation and resolves its layers once. */
+  projection(key: string, context: PreferenceScope) {
+    const data = this.data;
+    const layers = preferenceScopeLayers(context);
+    const scopes = [
+      ...new Set([key, ...layers.map((layer) => layer.key), DEFAULT_SCOPE]),
+    ].map((candidate) => data.scopes[candidate]);
+    const enabledLayers = layers.map((layer) => ({
+      source: layer.source,
+      values: data.enabled[layer.key],
+    }));
+    const directEnabled = data.enabled[layers[0]!.key];
+    const direct = data.scopes[key]?.tools;
+    const global = data.scopes[DEFAULT_SCOPE]?.tools;
+    const owners = new Map<string, boolean>();
+    return {
+      ownerEnabled(id: string) {
+        if (owners.has(id)) return owners.get(id)!;
+        const matching = scopes.find(
+          (scope) => scope?.owners[id] !== undefined,
+        );
+        const enabled = matching ? matching.owners[id]! : true;
+        owners.set(id, enabled);
+        return enabled;
+      },
+      tool(definition: ToolDefinition): ToolPreferenceState {
+        const id = definition.id;
+        const enabled = enabledLayers.find(
+          (layer) => layer.values && Object.hasOwn(layer.values, id),
+        );
+        const loading = scopes.find((scope) => scope?.tools[id] !== undefined);
+        return {
+          scopeEnabled: enabled ? enabled.values![id]! : true,
+          scopeSource: enabled?.source ?? ("default" as const),
+          scopeOverride:
+            directEnabled && Object.hasOwn(directEnabled, id)
+              ? directEnabled[id]!
+              : null,
+          loadingMode: loading
+            ? loading.tools[id]!
+            : (definition.loadingMode ?? "on-demand"),
+          loadingOverride: direct?.[id] ?? null,
+          source:
+            key && direct?.[id]
+              ? ("overlay" as const)
+              : global?.[id]
+                ? ("global" as const)
+                : ("default" as const),
+        };
+      },
+    };
   }
   loading(
     id: string,

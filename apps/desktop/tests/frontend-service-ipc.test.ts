@@ -6,6 +6,7 @@ import {
   type ToolContext,
 } from "@anypal/contracts";
 import { afterEach, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { EventEmitter } from "node:events";
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (...args: any[]) => any>(),
@@ -704,6 +705,46 @@ async function rootSlotFixture() {
     }>;
   return { host, slot, register, removeSlot, slotCall, invoke, mount };
 }
+
+it("reuses root-slot schemas while validating every request before dispatch", async () => {
+  const f = await rootSlotFixture();
+  const mounted = await f.mount();
+  const strict = vi.spyOn(z.ZodObject.prototype, "strict");
+  try {
+    for (let attempt = 0; attempt < 25; ++attempt)
+      expect(
+        await f.invoke({ operation: "snapshot", mount: mounted.id }),
+      ).toMatchObject({
+        revision: 1,
+      });
+    expect(f.slotCall).toHaveBeenCalledTimes(26);
+    const call = (raw: unknown) =>
+      ipc.handlers.get("plugins:slot-call")!(f.host.event, raw);
+    for (const raw of [
+      {
+        slot: f.slot,
+        locale: "en",
+        request: { operation: "snapshot", mount: mounted.id },
+        extra: true,
+      },
+      {
+        slot: f.slot,
+        locale: "en",
+        request: { operation: "snapshot", mount: "invalid" },
+      },
+      {
+        slot: f.slot,
+        locale: "en",
+        request: { operation: "snapshot", mount: mounted.id, extra: true },
+      },
+    ])
+      await expect(call(raw)).rejects.toThrow(z.ZodError);
+    expect(f.slotCall).toHaveBeenCalledTimes(26);
+    expect(strict.mock.calls.length).toBe(0);
+  } finally {
+    strict.mockRestore();
+  }
+});
 
 it("keeps another mount of the same root slot active when one mount is disposed", async () => {
   const f = await rootSlotFixture();

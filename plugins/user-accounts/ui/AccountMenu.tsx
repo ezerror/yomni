@@ -122,7 +122,9 @@ export function AccountMenu({
         });
     };
     void refresh();
-    const unsubscribe = observePluginChanges(() => void refresh(), platform);
+    const unsubscribe = observePluginChanges((event) => {
+      if (event.kind !== "content" || event.codeChanged) void refresh();
+    }, platform);
     return () => {
       alive = false;
       unsubscribe();

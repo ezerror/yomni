@@ -19,6 +19,7 @@ import { AccountService } from "../src/account-service";
 import modelsPackage from "../../models/package.json";
 import modelsDeclaration from "../../models/pal-manifest.json";
 import { activate as models } from "../../models/src/index";
+import { ModelProviders } from "../../models/src/providers";
 import pkg from "../package.json";
 import declaration from "../pal-manifest.json";
 import { activate } from "../src/index";
@@ -413,6 +414,64 @@ async function collect(stream: AsyncIterable<unknown>) {
 }
 
 describe("model account owner", () => {
+  it("converges actual catalog subscription and publication after startup and account changes", async () => {
+    const actualPublish = ModelProviders.prototype.publish;
+    const references = new Map<string, ReturnType<ModelProviders["publish"]>>();
+    const stable = Promise.withResolvers<void>();
+    let publications = 0;
+    let observing = false;
+    const publish = vi
+      .spyOn(ModelProviders.prototype, "publish")
+      .mockImplementation(function (
+        this: ModelProviders,
+        input,
+        context,
+        localIds,
+      ) {
+        if (++publications > 64) {
+          const error = new Error(
+            "Model publication feedback did not converge",
+          );
+          stable.reject(error);
+          throw error;
+        }
+        const reference = actualPublish.call(this, input, context, localIds);
+        const key = JSON.stringify([context.caller, input.id]);
+        if (observing && references.get(key) === reference) stable.resolve();
+        references.set(key, reference);
+        return reference;
+      });
+    void stable.promise.catch(() => {});
+    try {
+      const f = await fixture();
+      expect(publications).toBe(1);
+      const revisions: unknown[] = [];
+      const events = f.projectedProfiles.subscribe("changed");
+      const reader = (async () => {
+        for await (const event of events) revisions.push(event);
+      })().catch(() => {});
+      cleanups.push(async () => {
+        await events.return?.();
+        await reader;
+      });
+      await f.projectedProfiles.call("list", {});
+      await f.client.list();
+      observing = true;
+      const accountId = await f.connect();
+      await stable.promise;
+      expect(await f.projectedProfiles.call("list", {})).toEqual([
+        expect.objectContaining({
+          id: accountId,
+          connection: { kind: "account", accountId },
+        }),
+      ]);
+      expect(revisions).toHaveLength(1);
+      expect(publications).toBeLessThan(64);
+    } finally {
+      publish.mockRestore();
+    }
+  });
+
   it("publishes its empty headless projection without importing OAuth collections or requiring secure storage", async () => {
     const f = await fixture(false);
     expect(fake.create).not.toHaveBeenCalled();

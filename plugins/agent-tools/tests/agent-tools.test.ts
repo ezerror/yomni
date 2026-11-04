@@ -359,6 +359,119 @@ function hookSource(
   };
 }
 describe("Agent tools owner through standard services", () => {
+  it("detaches settings results while making scoped preference writes and resets immediately visible", async () => {
+    const f = await fixture([
+      { definition: definition(), execute: async () => "read" },
+      {
+        definition: definition("write", ["pal.fs.write"]),
+        execute: async () => "write",
+      },
+    ]);
+    const scope = { projectId: "project", sessionId: "session" };
+    const key = JSON.stringify([scope.projectId, scope.sessionId]);
+    const client = f.client().withScope(scope);
+    await f.client().setLoadingMode(["read", "write"], "resident");
+    await f.client().setToolsEnabled(["read"], false, { projectId: "project" });
+    const first = await client.settings();
+    expect(
+      first.tools.find((tool) => tool.definition.id === "read"),
+    ).toMatchObject({
+      enabled: false,
+      scopeSource: "project",
+      scopeOverride: null,
+    });
+    expect(first.disabledTools).toEqual(["read"]);
+    expect(first.residentCount).toBe(1);
+    const read = first.tools.find((tool) => tool.definition.id === "read")!;
+    expect(Object.isFrozen(read.definition)).toBe(false);
+    read.definition.description = "Caller mutation";
+    (
+      read.definition.inputSchema.properties as Record<string, { type: string }>
+    ).path!.type = "number";
+    (first.disabledTools as string[]).push("write");
+    const second = await client.settings();
+    expect(
+      second.tools.find((tool) => tool.definition.id === "read")!.definition,
+    ).toMatchObject({
+      description: "Description read",
+      inputSchema: { properties: { path: { type: "string" } } },
+    });
+    expect(second.disabledTools).toEqual(["read"]);
+    await client.setToolsEnabled(["read"], true, scope);
+    expect((await client.settings()).residentCount).toBe(2);
+    await client.setLoadingMode("read", "off", key);
+    await client.setOwnerEnabled(providerId, false, key);
+    const disabled = await client.settings();
+    expect(disabled.disabledOwners).toEqual([providerId]);
+    expect(disabled.disabledTools).toEqual(["read"]);
+    expect(disabled.residentCount).toBe(0);
+    await client.setOwnerEnabled(providerId, null, key);
+    await client.setLoadingMode("read", null, key);
+    await client.setToolsEnabled(["read"], null, scope);
+    expect((await client.settings()).residentCount).toBe(1);
+    expect(disabled.residentCount).toBe(0);
+  });
+  it("refreshes in-place contextual metadata while retaining registration and activation isolation", async () => {
+    const metadata = definition();
+    const contextual = {
+      ...definition("contextual"),
+      description: "Context first",
+    };
+    const f = await fixture(
+      [
+        { definition: metadata, execute: async () => "read" },
+        {
+          definition: definition("contextual"),
+          definitionForContext: () => contextual,
+          execute: async () => "contextual",
+        },
+      ],
+      {
+        providerManifest: {
+          ...bare(providerId),
+          permissions: ["pal.fs.read"],
+          provides: {
+            "example.tools.provider": {
+              contract: "pal.tools.provider",
+              apiVersion: 1,
+              transport: "reference",
+            },
+          },
+        },
+      },
+    );
+    const client = f
+      .client()
+      .withScope({ projectId: "project", sessionId: "session" });
+    const first = await client.settings();
+    const description = (snapshot: typeof first, id: string) =>
+      snapshot.tools.find((tool) => tool.definition.id === id)?.definition
+        .description;
+    expect(description(first, "read")).toBe("Description read");
+    expect(description(first, "contextual")).toBe("Context first");
+    // The ordinary SDK provider copies registered metadata, while its explicit
+    // context callback may return a changed object even under the same revision.
+    metadata.description = "External registration object changed";
+    contextual.description = "Same provider, updated description";
+    const updated = await client.settings();
+    expect(description(updated, "read")).toBe("Description read");
+    expect(description(updated, "contextual")).toBe(contextual.description);
+    expect(description(first, "contextual")).toBe("Context first");
+    f.enabled.delete(providerId);
+    await f.runtime.reconcile(f.enabled, {}, f.startup);
+    expect((await client.settings()).tools).toEqual([]);
+    metadata.description = "Reactivated provider";
+    contextual.description = "Reactivated context";
+    f.enabled.add(providerId);
+    await f.runtime.reconcile(f.enabled, {}, f.startup);
+    const reactivated = await client.settings();
+    expect(description(reactivated, "read")).toBe("Reactivated provider");
+    expect(description(reactivated, "contextual")).toBe("Reactivated context");
+    expect(description(updated, "contextual")).toBe(
+      "Same provider, updated description",
+    );
+    expect(f.loaded).toHaveBeenCalledTimes(2);
+  });
   it("shares unchanged immutable execution metadata without sharing another role's projection", async () => {
     const f = await fixture([
       { definition: definition(), execute: async () => "read" },
@@ -484,11 +597,15 @@ describe("Agent tools owner through standard services", () => {
     const context = f.context(),
       executor = await f.client().openExecutor(context);
     const original = executor.catalog();
+    const client = f.client().withScope({
+      projectId: context.projectId,
+      sessionId: context.sessionId,
+    });
+    const originalSettings = await client.settings();
     visible = false;
-    await f
-      .client()
-      .withScope({ projectId: context.projectId, sessionId: context.sessionId })
-      .settings();
+    expect(
+      (await client.settings()).tools.map((tool) => tool.definition.id),
+    ).toEqual(["check"]);
     await executor.execute(
       { id: "hidden", name: "check", input: { path: "file" } },
       context,
@@ -496,10 +613,16 @@ describe("Agent tools owner through standard services", () => {
     expect(executor.catalog().map((tool) => tool.id)).toEqual(["check"]);
     visible = true;
     description = "Updated";
-    await f
-      .client()
-      .withScope({ projectId: context.projectId, sessionId: context.sessionId })
-      .settings();
+    expect(
+      (await client.settings()).tools.find(
+        (tool) => tool.definition.id === "conditional",
+      )?.definition.description,
+    ).toBe("Updated");
+    expect(
+      originalSettings.tools.find(
+        (tool) => tool.definition.id === "conditional",
+      )?.definition.description,
+    ).toBe("First");
     await executor.execute(
       { id: "changed", name: "check", input: { path: "file" } },
       context,

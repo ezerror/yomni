@@ -1,0 +1,174 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type {
+  AccountSession,
+  PluginUiChange,
+  UserAccount,
+} from "@anypal/contracts";
+
+const state = vi.hoisted(() => ({
+  effects: [] as (() => (() => void) | void)[],
+  stops: [] as (() => void)[],
+  pluginListeners: new Set<(event: PluginUiChange) => void>(),
+  accountListeners: new Set<(session: AccountSession) => void>(),
+  catalog: vi.fn(),
+  commands: vi.fn(),
+  session: vi.fn(),
+  zoom: vi.fn(),
+  updates: vi.fn(),
+  readPreferences: vi.fn(),
+  preferences: {
+    mode: "light" as "light" | "dark",
+    lightThemeId: "pal",
+    darkThemeId: "pal",
+  },
+}));
+vi.mock("react", async (original) => ({
+  ...(await original<typeof import("react")>()),
+  useEffect(effect: () => (() => void) | void) {
+    state.effects.push(effect);
+  },
+  useState(value: unknown) {
+    return [typeof value === "function" ? value() : value, state.updates];
+  },
+}));
+vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+  useApplicationPlatform: () => ({ window: { setZoom: state.zoom } }),
+}));
+vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+  useApplicationServices: () => ({ userAccounts: { session: state.session } }),
+  scopedPlugins: () => ({ list: state.catalog, commands: state.commands }),
+  scopedCommands: () => ({}),
+  observePluginChanges(listener: (event: PluginUiChange) => void) {
+    state.pluginListeners.add(listener);
+    return () => state.pluginListeners.delete(listener);
+  },
+  observeAccountSession(listener: (session: AccountSession) => void) {
+    state.accountListeners.add(listener);
+    return () => state.accountListeners.delete(listener);
+  },
+}));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ i18n: { language: "en" } }),
+}));
+vi.mock("@anypal/ui/menu", () => ({ Menu: () => null }));
+vi.mock("@anypal/ui/icons", () =>
+  Object.fromEntries(
+    [
+      "Settings",
+      "Palette",
+      "LogOut",
+      "PawPrint",
+      "Languages",
+      "Sun",
+      "TextCursorInput",
+      "Scaling",
+      "Maximize2",
+      "ArrowLeftRight",
+    ].map((name) => [name, () => null]),
+  ),
+);
+vi.mock("../ui/UserAvatar", () => ({ UserAvatar: () => null }));
+vi.mock("../ui/account-ui", () => ({ accountError: String }));
+vi.mock("@anypal/ui-runtime/preference-storage", () => ({
+  preferenceKey: (key: string) => key,
+}));
+vi.mock("@anypal/ui-runtime/theme", () => ({
+  readThemePreferences: state.readPreferences,
+  saveThemePreferences: vi.fn(),
+  resolvedThemeMode: (mode: string) => mode,
+  themeAppearance: () => ({
+    typography: { uiFont: "system", uiSize: 14 },
+    conversationWidthMode: "auto",
+  }),
+  THEME_CHANGE_EVENT: "fixture-theme-changed",
+  isAvailableThemePlugin: (item: { manifest: { theme?: unknown } }) =>
+    !!item.manifest.theme,
+  codexThemePresets: {},
+}));
+import { AccountMenu } from "../ui/AccountMenu";
+
+const flush = async () => {
+  for (let turn = 0; turn < 8; turn++) await Promise.resolve();
+};
+const catalog = (name: string) => ({
+  plugins: [{ manifest: { id: "example.theme", name, theme: { light: {} } } }],
+});
+const change = async (event: PluginUiChange) => {
+  for (const listener of state.pluginListeners) listener(event);
+  await flush();
+};
+const mount = async () => {
+  AccountMenu({ projectId: "project", onSettings: vi.fn() });
+  for (const effect of state.effects) {
+    const stop = effect();
+    if (stop) state.stops.push(stop);
+  }
+  await flush();
+};
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.effects = [];
+  state.stops = [];
+  state.preferences = {
+    mode: "light",
+    lightThemeId: "pal",
+    darkThemeId: "pal",
+  };
+  state.readPreferences.mockImplementation(() => state.preferences);
+  state.catalog.mockResolvedValue(catalog("First theme"));
+  state.commands.mockResolvedValue([]);
+  state.session.mockResolvedValue({ user: null });
+  state.zoom.mockResolvedValue(undefined);
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("localStorage", { getItem: () => null });
+});
+afterEach(() => {
+  for (const stop of state.stops) stop();
+  expect(state.pluginListeners.size).toBe(0);
+  expect(state.accountListeners.size).toBe(0);
+  vi.unstubAllGlobals();
+});
+
+it("keeps theme/command directories across content events and refreshes structural or code changes", async () => {
+  await mount();
+  expect(state.catalog).toHaveBeenCalledTimes(1);
+  expect(state.commands).toHaveBeenCalledTimes(1);
+  expect(state.updates).toHaveBeenCalledWith([
+    { id: "plugin:example.theme", title: "First theme" },
+  ]);
+  for (let index = 0; index < 12; index++)
+    await change({ kind: "content", owner: "example.theme" });
+  await change({ kind: "content", owner: "other", sessionId: "session" });
+  expect(state.catalog).toHaveBeenCalledTimes(1);
+  expect(state.commands).toHaveBeenCalledTimes(1);
+  state.catalog.mockResolvedValue(catalog("Changed theme"));
+  for (const event of [
+    { owner: "installed" },
+    { kind: "content" as const, owner: "example.theme", codeChanged: true },
+    {},
+  ])
+    await change(event);
+  expect(state.catalog).toHaveBeenCalledTimes(4);
+  expect(state.commands).toHaveBeenCalledTimes(4);
+  expect(state.updates).toHaveBeenCalledWith([
+    { id: "plugin:example.theme", title: "Changed theme" },
+  ]);
+});
+
+it("keeps account and theme-preference subscriptions live without rereading plugin directories", async () => {
+  await mount();
+  state.updates.mockClear();
+  const user = { id: "fixture-user", username: "Updated user" } as UserAccount;
+  for (const listener of state.accountListeners)
+    listener({ user } as AccountSession);
+  expect(state.updates).toHaveBeenCalledWith(user);
+  state.preferences = { ...state.preferences, mode: "dark" };
+  window.dispatchEvent(new Event("fixture-theme-changed"));
+  expect(state.updates).toHaveBeenCalledWith(state.preferences);
+  expect(state.catalog).toHaveBeenCalledTimes(1);
+  expect(state.session).toHaveBeenCalledTimes(1);
+  for (const stop of state.stops.splice(0)) stop();
+  const calls = state.updates.mock.calls.length;
+  window.dispatchEvent(new Event("fixture-theme-changed"));
+  expect(state.updates.mock.calls).toHaveLength(calls);
+});

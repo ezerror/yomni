@@ -17,7 +17,7 @@ const serviceRequest = z.discriminatedUnion("operation", [
     .extend({ operation: z.literal("close") })
     .strict(),
 ]);
-export const slotRequestSchema: z.ZodType<PluginSlotRequest> = z.lazy(() =>
+export const slotRequestSchema: z.ZodType<PluginSlotRequest> =
   z.discriminatedUnion("operation", [
     z
       .object({
@@ -59,8 +59,7 @@ export const slotRequestSchema: z.ZodType<PluginSlotRequest> = z.lazy(() =>
         operation: z.literal("nested"),
         mount,
         handle: z.string().uuid(),
-        request: slotRequestSchema,
+        request: z.lazy(() => slotRequestSchema),
       })
       .strict(),
-  ]),
-);
+  ]);

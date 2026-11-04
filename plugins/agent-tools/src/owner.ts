@@ -34,6 +34,7 @@ import { AGENT_SUPPORT_CLEANUP_CATALOG_CONTRACT } from "@anypal/contracts/agent-
 import { ToolAuthorizations } from "./authorizations";
 import { isReadOnlyToolPermission } from "@anypal/plugin-sdk/tool-provider";
 import { executionSnapshot } from "./execution-snapshot";
+import { SettingsDefinitions } from "./settings-definitions";
 interface ToolScope {
   readonly key: string;
   readonly namespace: string;
@@ -119,6 +120,7 @@ export class AgentToolsOwner {
   private readonly current = new AsyncLocalStorage<Execution>();
   private readonly executions = new Map<string, Execution>();
   private readonly scopes = new Map<AbortSignal, Map<string, ToolScope>>();
+  private readonly settingsDefinitions = new SettingsDefinitions();
   private readonly closing = new Set<Promise<void>>();
   private readonly closingErrors: unknown[] = [];
   readonly preferences: ToolPreferences;
@@ -463,62 +465,34 @@ export class AgentToolsOwner {
       value.scopeKey === undefined ? preferenceScopeKey(data) : callerScopeKey;
     const scope = await this.scope(caller, data, key, context.ownerSignal!);
     await scope.directory.discover(context.signal);
+    const preferences = this.preferences.projection(key, data);
+    const disabledOwners = new Set<string>();
+    const disabledTools: string[] = [];
+    let residentCount = 0;
     const tools = scope.registry.entries().map((tool) => {
-      const mode = this.preferences.loading(
-        tool.contribution.definition.id,
-        tool.contribution.definition,
-        key,
-        data,
-      );
-      const ownerEnabled = this.preferences.ownerEnabled(
-        tool.ownerPluginId,
-        key,
-        data,
-      );
+      const definition = tool.contribution.definition;
+      const state = preferences.tool(definition);
+      const ownerEnabled = preferences.ownerEnabled(tool.ownerPluginId);
+      const enabled =
+        state.loadingMode !== "off" && ownerEnabled && state.scopeEnabled;
+      if (!ownerEnabled) disabledOwners.add(tool.ownerPluginId);
+      if (state.loadingMode === "off" || !state.scopeEnabled)
+        disabledTools.push(definition.id);
+      if (enabled && state.loadingMode === "resident") residentCount++;
       return {
-        ...this.preferences.enabledState(tool.contribution.definition.id, data),
+        ...state,
         owner: tool.ownerPluginId,
-        enabled:
-          mode !== "off" &&
-          ownerEnabled &&
-          this.preferences.enabled(tool.contribution.definition.id, data),
-        loadingMode: mode,
-        loadingOverride:
-          this.preferences.scope(key)?.tools[tool.contribution.definition.id] ??
-          null,
-        source:
-          key &&
-          this.preferences.scope(key)?.tools[tool.contribution.definition.id]
-            ? ("overlay" as const)
-            : this.preferences.scope("")?.tools[tool.contribution.definition.id]
-              ? ("global" as const)
-              : ("default" as const),
-        definition: structuredClone(tool.contribution.definition),
+        enabled,
+        definition: this.settingsDefinitions.get(definition),
       };
     });
     return {
       scopeKey: key,
       issues: scope.directory.issues(),
-      disabledOwners: [
-        ...new Set(
-          tools
-            .filter(
-              (tool) => !this.preferences.ownerEnabled(tool.owner, key, data),
-            )
-            .map((tool) => tool.owner),
-        ),
-      ],
-      disabledTools: tools
-        .filter(
-          (tool) =>
-            tool.loadingMode === "off" ||
-            !this.preferences.enabled(tool.definition.id, data),
-        )
-        .map((tool) => tool.definition.id),
+      disabledOwners: [...disabledOwners],
+      disabledTools,
       tools,
-      residentCount: tools.filter(
-        (tool) => tool.enabled && tool.loadingMode === "resident",
-      ).length,
+      residentCount,
     };
   }
   view(input: unknown, context: ServiceCallContext) {

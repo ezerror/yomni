@@ -4,6 +4,7 @@ import type {
   ModelProviderReference,
 } from "@anypal/contracts/model-profiles";
 import type { ServiceCallContext } from "@anypal/contracts/plugin";
+import { isDeepStrictEqual } from "node:util";
 import { validateModelHeaders } from "@anypal/model-catalog";
 import {
   MODEL_ENDPOINT_CONTRACT,
@@ -65,6 +66,12 @@ export class ModelProviders {
         throw new Error("Model profile connection does not match its provider");
     }
     const previous = this.entries.get(key);
+    // Equivalent metadata retains its connection only within the same activation.
+    if (
+      previous?.signal === signal &&
+      isDeepStrictEqual(previous.publication, input)
+    )
+      return previous.reference;
     previous?.release();
     const entry: Entry = {
       reference: {

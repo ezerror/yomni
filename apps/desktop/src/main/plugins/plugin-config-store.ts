@@ -11,6 +11,7 @@ import type {
 import { validateConfig, type CompositionLayer } from "@anypal/plugin-host";
 import { HostError } from "../infrastructure/host-error";
 import {
+  CompositionDocumentCache,
   editCompositionLayer,
   loadCompositionLayers,
   setScopedEnabled,
@@ -58,6 +59,7 @@ export const userScopeConfigurationPath = (
 /** All editors and runtime consumers read the same disk-backed configuration layers. */
 export class PluginConfigStore {
   private readonly cached = new Map<string, readonly CompositionLayer[]>();
+  private readonly documents = new CompositionDocumentCache();
   private readonly paths = new Map<string, string>();
   private queue = Promise.resolve();
   readonly profile: string;
@@ -90,16 +92,19 @@ export class PluginConfigStore {
       projectId !== null && (projectId !== "independent" || sessionId)
         ? await this.target(projectId, sessionId)
         : undefined;
-    const layers = await loadCompositionLayers({
-      ...(this.options.defaultPath
-        ? { default: this.options.defaultPath }
-        : {}),
-      global: this.file,
-      ...(project ? { project } : {}),
-      ...(this.options.overlayPath
-        ? { overlay: this.options.overlayPath }
-        : {}),
-    });
+    const layers = await loadCompositionLayers(
+      {
+        ...(this.options.defaultPath
+          ? { default: this.options.defaultPath }
+          : {}),
+        global: this.file,
+        ...(project ? { project } : {}),
+        ...(this.options.overlayPath
+          ? { overlay: this.options.overlayPath }
+          : {}),
+      },
+      this.documents,
+    );
     this.cached.set(configurationScopeKey(projectId, sessionId), layers);
     const shared = layers.filter((layer) => layer.level !== "project");
     this.cached.set("global", shared);
@@ -142,6 +147,8 @@ export class PluginConfigStore {
   retainScopes(keys: ReadonlySet<string>) {
     for (const key of this.cached.keys())
       if (!keys.has(key)) {
+        const path = this.paths.get(key);
+        if (path) this.documents.forget(path);
         this.cached.delete(key);
         this.paths.delete(key);
       }
@@ -315,6 +322,7 @@ export class PluginConfigStore {
             : userScopeConfigurationPath(this.file, target.projectId);
         this.cached.delete(key);
         this.paths.delete(key);
+        this.documents.forget(path);
         await rm(path, { force: true });
         return;
       }

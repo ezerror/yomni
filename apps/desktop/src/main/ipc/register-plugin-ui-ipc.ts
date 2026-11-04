@@ -59,6 +59,16 @@ const requestSchema = z
   })
   .strict();
 
+const slotCallSchema = z
+  .object({
+    slot: z.string().min(1),
+    projectId: z.string().min(1).optional(),
+    sessionId: z.string().min(1).optional(),
+    locale: z.string().max(30),
+    request: slotRequestSchema,
+  })
+  .strict();
+
 class HostPanelCancelledError extends Error {
   constructor() {
     super("Panel request cancelled");
@@ -220,16 +230,7 @@ export function registerPluginUiIpc(
   const slotWindows = new WeakSet<Electron.WebContents>();
   const slotCall = async (event: Electron.IpcMainInvokeEvent, raw: unknown) => {
     hostOnly(event);
-    const value = z
-      .object({
-        slot: z.string().min(1),
-        projectId: z.string().min(1).optional(),
-        sessionId: z.string().min(1).optional(),
-        locale: z.string().max(30),
-        request: slotRequestSchema,
-      })
-      .strict()
-      .parse(raw);
+    const value = slotCallSchema.parse(raw);
     const key = `window:${event.sender.id}:${value.slot}`;
     const scope = JSON.stringify([value.projectId, value.sessionId]);
     const owner = plugins.slotOwner(value.slot);

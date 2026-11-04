@@ -60,25 +60,59 @@ function describe(cause: unknown): string {
   return cause instanceof Error ? cause.message : String(cause);
 }
 
+/** Parsed text belongs to one configuration store; callers receive detached documents. */
+export class CompositionDocumentCache {
+  private readonly entries = new Map<
+    string,
+    { raw: string; value: Pick<CompositionLayer, "document" | "error"> }
+  >();
+
+  parse(
+    path: string,
+    raw: string,
+  ): Pick<CompositionLayer, "document" | "error"> {
+    let entry = this.entries.get(path);
+    if (entry?.raw !== raw) {
+      let value: Pick<CompositionLayer, "document" | "error">;
+      try {
+        value = { document: parseCompositionDocument(parse(raw)) };
+      } catch (cause) {
+        value = { error: describe(cause) };
+      }
+      entry = { raw, value };
+      this.entries.set(path, entry);
+    }
+    return structuredClone(entry.value);
+  }
+
+  forget(path: string) {
+    this.entries.delete(path);
+  }
+}
+
 async function readLayer(
   level: CompositionLayer["level"],
   path: string,
   required: boolean,
+  documents: CompositionDocumentCache,
 ): Promise<CompositionLayer> {
   let raw: string;
   try {
     if (
       isRemotePath(path) &&
       remoteTransport().connected?.(remotePath(path).profileId) === false
-    )
+    ) {
+      documents.forget(path);
       return {
         level,
         path,
         error:
           "SSH workspace disconnected; connect before reading project configuration",
       };
+    }
     raw = await readFile(path, "utf8");
   } catch (cause) {
+    documents.forget(path);
     const missing = (cause as NodeJS.ErrnoException).code === "ENOENT";
     // An absent layer is normal for user scopes, but the shipped default is
     // part of the product: if it cannot be read, say so instead of silently
@@ -86,12 +120,7 @@ async function readLayer(
     if (missing && !required) return { level, path };
     return { level, path, error: describe(cause) };
   }
-  try {
-    const document = parseCompositionDocument(parse(raw));
-    return { level, path, document };
-  } catch (cause) {
-    return { level, path, error: describe(cause) };
-  }
+  return { level, path, ...documents.parse(path, raw) };
 }
 
 /**
@@ -100,15 +129,17 @@ async function readLayer(
  */
 export async function loadCompositionLayers(
   paths: CompositionPaths,
+  documents = new CompositionDocumentCache(),
 ): Promise<CompositionLayer[]> {
   const layers: CompositionLayer[] = [];
   if (paths.default)
-    layers.push(await readLayer("default", paths.default, true));
-  if (paths.global) layers.push(await readLayer("global", paths.global, false));
+    layers.push(await readLayer("default", paths.default, true, documents));
+  if (paths.global)
+    layers.push(await readLayer("global", paths.global, false, documents));
   if (paths.project)
-    layers.push(await readLayer("project", paths.project, false));
+    layers.push(await readLayer("project", paths.project, false, documents));
   if (paths.overlay)
-    layers.push(await readLayer("overlay", paths.overlay, false));
+    layers.push(await readLayer("overlay", paths.overlay, false, documents));
   return layers;
 }
 

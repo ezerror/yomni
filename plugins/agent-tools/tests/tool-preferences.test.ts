@@ -146,3 +146,69 @@ it("uses the same persisted scope switches and owner reset for directory and exe
   await f.store.setOwner(key, "provider", null);
   expect(f.store.ownerEnabled("provider", key, project)).toBe(true);
 });
+it("keeps a settings projection consistent across preference writes and resolves its scope once", async () => {
+  const f = await fixture(),
+    tool = f.definitions[0]!,
+    session = { projectId: "p", sessionId: "s" },
+    key = "opaque-settings-scope";
+  await f.store.setLoading("", tool.id, "resident");
+  await f.store.setLoading(
+    preferenceScopeKey({ projectId: "p" }),
+    tool.id,
+    "off",
+  );
+  await f.store.setLoading(key, tool.id, "on-demand");
+  await f.store.setEnabled([tool.id], false, { projectId: "p" });
+  await f.store.setEnabled([tool.id], true, session);
+  let scopeReads = 0;
+  const projection = f.store.projection(key, {
+    get projectId() {
+      scopeReads++;
+      return session.projectId;
+    },
+    get sessionId() {
+      scopeReads++;
+      return session.sessionId;
+    },
+  });
+  const preparedReads = scopeReads;
+  expect(projection.tool(tool)).toEqual({
+    scopeEnabled: true,
+    scopeSource: "overlay",
+    scopeOverride: true,
+    loadingMode: "on-demand",
+    loadingOverride: "on-demand",
+    source: "overlay",
+  });
+  for (const definition of f.definitions) {
+    projection.tool(definition);
+    projection.ownerEnabled("provider");
+  }
+  expect(scopeReads).toBe(preparedReads);
+  await f.store.setLoading(key, tool.id, "off");
+  await f.store.setEnabled([tool.id], false, session);
+  await f.store.setOwner(key, "provider", false);
+  expect(projection.tool(tool).loadingMode).toBe("on-demand");
+  expect(projection.tool(tool).scopeEnabled).toBe(true);
+  expect(projection.ownerEnabled("provider")).toBe(true);
+  const current = f.store.projection(key, session);
+  expect(current.tool(tool)).toMatchObject({
+    loadingMode: "off",
+    scopeEnabled: false,
+    scopeOverride: false,
+  });
+  expect(current.ownerEnabled("provider")).toBe(false);
+  await f.store.setLoading(key, tool.id, null);
+  await f.store.setEnabled([tool.id], null, session);
+  await f.store.setOwner(key, "provider", null);
+  const inherited = f.store.projection(key, session);
+  expect(inherited.tool(tool)).toMatchObject({
+    loadingMode: "off",
+    loadingOverride: null,
+    scopeEnabled: false,
+    scopeSource: "project",
+    scopeOverride: null,
+    source: "global",
+  });
+  expect(inherited.ownerEnabled("provider")).toBe(true);
+});
