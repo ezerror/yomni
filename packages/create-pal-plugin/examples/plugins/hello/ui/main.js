@@ -1,5 +1,5 @@
 // This script can be replaced by a bundled React/Vue app. It receives only this plugin's SDK.
-const api = window.palPlugin;
+import { pal as api } from "@anypal/plugin-sdk";
 const element = (id) => document.getElementById(id);
 let current;
 let busy = false;

@@ -1,4 +1,5 @@
 import "./native-pointer";
+import { encodeBridgeApi } from "./bridge-errors";
 import { unwrapHostResult } from "@anypal/contracts";
 import { createNativeMenuApi } from "./menu-api";
 import { createPluginUiHostApi } from "./plugin-ui-api";
@@ -204,4 +205,4 @@ const api: ApplicationPlatform = {
   },
   info: () => ipcRenderer.invoke("pal.application.info"),
 };
-contextBridge.exposeInMainWorld("palPlatform", api);
+contextBridge.exposeInMainWorld("palPlatform", encodeBridgeApi(api));

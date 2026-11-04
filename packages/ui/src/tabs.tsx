@@ -29,6 +29,7 @@ export function TabsList({ children, className, wrapperClassName, "aria-label": 
   const { reduced, spring } = useUiMotion();
   const viewportRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const measureEdgesRef = useRef<(() => void) | undefined>(undefined);
   const [edges, setEdges] = useState({ overflow: false, left: false, right: false });
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
@@ -36,29 +37,46 @@ export function TabsList({ children, className, wrapperClassName, "aria-label": 
     if (!viewport || !list) return;
     const measure = () => {
       const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+      const scrollLeft = viewport.scrollLeft;
+      const next = { overflow: max > 1, left: scrollLeft > 1, right: scrollLeft < max - 1 };
       setEdges((previous) => {
-        const next = { overflow: max > 1, left: viewport.scrollLeft > 1, right: viewport.scrollLeft < max - 1 };
         return previous.overflow === next.overflow && previous.left === next.left && previous.right === next.right ? previous : next;
       });
     };
-    const observer = new ResizeObserver(measure);
+    const scheduleMeasure = () => { frame.read(measure); };
+    measureEdgesRef.current = scheduleMeasure;
+    const observer = new ResizeObserver(scheduleMeasure);
     observer.observe(viewport);
     observer.observe(list);
-    viewport.addEventListener("scroll", measure, { passive: true });
-    measure();
-    return () => { observer.disconnect(); viewport.removeEventListener("scroll", measure); };
-  }, [children]);
+    viewport.addEventListener("scroll", scheduleMeasure, { passive: true });
+    scheduleMeasure();
+    return () => {
+      measureEdgesRef.current = undefined;
+      cancelFrame(measure);
+      observer.disconnect();
+      viewport.removeEventListener("scroll", scheduleMeasure);
+    };
+  }, []);
   useLayoutEffect(() => {
     const viewport = viewportRef.current;
-    const active = listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!viewport || !active) return;
-    const frame = viewport.getBoundingClientRect();
-    const item = active.getBoundingClientRect();
-    const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
-    const left = frame.left + (viewport.scrollLeft > 1 ? 36 : 0);
-    const right = frame.right - (viewport.scrollLeft < max - 1 ? 36 : 0);
-    const delta = item.left < left ? item.left - left : item.right > right ? item.right - right : 0;
-    if (delta) viewport.scrollBy({ left: delta, behavior: reduced ? "instant" : "smooth" });
+    if (!viewport) return;
+    let delta = 0;
+    const reveal = () => viewport.scrollBy({ left: delta, behavior: reduced ? "instant" : "smooth" });
+    const measure = () => {
+      const active = listRef.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!active) return;
+      const bounds = viewport.getBoundingClientRect();
+      const item = active.getBoundingClientRect();
+      const max = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+      const scrollLeft = viewport.scrollLeft;
+      const left = bounds.left + (scrollLeft > 1 ? 36 : 0);
+      const right = bounds.right - (scrollLeft < max - 1 ? 36 : 0);
+      delta = item.left < left ? item.left - left : item.right > right ? item.right - right : 0;
+      if (delta) frame.update(reveal);
+    };
+    measureEdgesRef.current?.();
+    frame.read(measure);
+    return () => { cancelFrame(measure); cancelFrame(reveal); };
   }, [value, children, edges.overflow, reduced]);
   useLayoutEffect(() => {
     if (variant === "underline") return;

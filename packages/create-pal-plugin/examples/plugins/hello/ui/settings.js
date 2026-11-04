@@ -1,4 +1,5 @@
-const api = window.palPlugin.settings;
+import { pal } from "@anypal/plugin-sdk";
+const api = pal.settings;
 let config;
 const status = document.querySelector("#status");
 api

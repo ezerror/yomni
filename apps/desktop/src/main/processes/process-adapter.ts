@@ -63,20 +63,27 @@ export function stopProcessTree(child: ChildProcess): void {
     }
     return;
   }
+  stopWindowsProcessTree(child.pid, () => child.kill());
+}
+function stopWindowsProcessTree(pid: number, fallback: () => void): void {
   const killer = spawn(
     join(process.env.SystemRoot ?? "C:\\Windows", "System32", "taskkill.exe"),
-    ["/PID", String(child.pid), "/T", "/F"],
+    ["/PID", String(pid), "/T", "/F"],
     { windowsHide: true, stdio: "ignore" },
   );
+  let fellBack = false;
+  const fail = () => {
+    clearTimeout(timer);
+    if (fellBack) return;
+    fellBack = true;
+    fallback();
+  };
   const timer = setTimeout(() => {
     killer.kill();
-    child.kill();
+    fail();
   }, 2000);
   timer.unref();
-  killer.once("error", () => {
-    clearTimeout(timer);
-    child.kill();
-  });
+  killer.once("error", fail);
   killer.once("close", () => clearTimeout(timer));
 }
 /** OS/SSH handles never leave the host. Each adapter reports one final close. */
@@ -98,7 +105,8 @@ export async function startProcess(
     else env[key] = value;
   }
   if (input.mode === "pty") {
-    const raw = isRemotePath(input.cwd)
+    const remote = isRemotePath(input.cwd);
+    const raw = remote
       ? await remoteTransport().pty(
           input.cwd,
           input.cols ?? 100,
@@ -112,8 +120,12 @@ export async function startProcess(
           env: { ...env, TERM: "xterm-256color", COLORTERM: "truecolor" },
           useConpty: process.platform === "win32",
         });
+    let exited = false,
+      stopping = false;
     const output = raw.onData((data) => events.output("pty", data));
     const exit = raw.onExit(({ exitCode, signal }) => {
+      if (exited) return;
+      exited = true;
       output.dispose();
       exit.dispose();
       events.exit(exitCode, signal === undefined ? undefined : String(signal));
@@ -127,7 +139,26 @@ export async function startProcess(
         if (raw.cols === cols && raw.rows === rows) return;
         raw.resize(cols, rows);
       },
-      stop: () => raw.kill(),
+      stop: () => {
+        if (exited || stopping) return;
+        stopping = true;
+        if (remote || process.platform !== "win32") {
+          raw.kill();
+          return;
+        }
+        // node-pty's system-ConPTY kill forks a console-list helper immediately
+        // before killing that console. Reuse the owned tree stop instead; native
+        // PTY exit/output cleanup remains authoritative, including the fallback.
+        stopWindowsProcessTree(raw.pid, () => {
+          if (exited) return;
+          try {
+            process.kill(raw.pid);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code !== "ESRCH")
+              console.error("[ProcessAdapter] PTY stop failed", raw.pid, error);
+          }
+        });
+      },
     };
   }
   const child = spawn(input.executable, input.args ?? [], {

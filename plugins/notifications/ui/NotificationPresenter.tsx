@@ -19,6 +19,7 @@ import {
 } from "@anypal/ui-runtime/theme";
 
 export interface NotificationPresenterProps {
+  api?: { readonly signal?: AbortSignal | undefined } | undefined;
   clientId: string;
   projectId?: string | undefined;
   sessionId?: string | undefined;
@@ -28,6 +29,7 @@ export interface NotificationPresenterProps {
 }
 /** This owner chooses its own overlay and reports navigation through its layout callback. */
 export function NotificationPresenter({
+  api,
   clientId,
   projectId,
   sessionId,
@@ -38,16 +40,39 @@ export function NotificationPresenter({
   const { i18n } = useTranslation();
   const navigate = useRef(onNavigate);
   navigate.current = onNavigate;
+  const themeAnchor = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (!clientId) return;
+    const controller = new AbortController();
+    const signal = api?.signal
+      ? AbortSignal.any([api.signal, controller.signal])
+      : controller.signal;
+    if (signal.aborted) return;
+    // View work shares the existing slot/effect scope. Owner cleanup below
+    // deliberately retains the original client, beyond this effect's abort.
+    const scoped = notifications.withScope({ signal });
     let active = true;
+    let providerStopped = false;
+    const cancelled = (error: unknown) =>
+      error !== null &&
+      typeof error === "object" &&
+      (("name" in error && error.name === "AbortError") ||
+        ("code" in error && error.code === "CANCELLED"));
+    const report = (error: unknown) => {
+      if (active && !signal.aborted)
+        console.warn("Notification presentation unavailable", error);
+    };
+    const reportCleanup = (error: unknown) => {
+      if (!cancelled(error))
+        console.warn("Notification cleanup unavailable", error);
+    };
     let received = false;
-    const update = (
+    const updateContext = (
       state: import("@anypal/contracts/platform-window").PlatformWindowState,
     ) => {
-      if (!active) return;
+      if (!active || signal.aborted) return;
       received = true;
-      void notifications
+      void scoped
         .context({
           clientId,
           focused: state.focused,
@@ -55,24 +80,15 @@ export function NotificationPresenter({
           ...(projectId ? { projectId } : {}),
           ...(sessionId ? { sessionId } : {}),
         })
-        .catch(console.warn);
+        .catch(report);
     };
-    const stop = platform.window.onChanged(update);
+    const stopWindow = platform.window.onChanged(updateContext);
     void platform.window
       .state()
       .then((state) => {
-        if (!received) update(state);
+        if (!received) updateContext(state);
       })
-      .catch(console.warn);
-    return () => {
-      active = false;
-      stop();
-    };
-  }, [platform, notifications, clientId, projectId, sessionId]);
-  const themeAnchor = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!clientId) return;
-    let active = true;
+      .catch(report);
     let id: string | undefined;
     let opening: Promise<string> | undefined;
     let current: NotificationPresentation | undefined;
@@ -107,7 +123,7 @@ export function NotificationPresenter({
           input: input(),
         })
         .then(async (opened) => {
-          if (!active) {
+          if (!active || signal.aborted) {
             await platform.overlays.close(opened.id);
             return opened.id;
           }
@@ -121,7 +137,7 @@ export function NotificationPresenter({
     const sync = () => {
       updates = updates
         .then(async () => {
-          if (!active || !current) return;
+          if (!active || signal.aborted || !current) return;
           if (!current.visible) {
             if (id)
               await platform.overlays.layout(id, {
@@ -134,7 +150,7 @@ export function NotificationPresenter({
             return;
           }
           const overlay = await ensure();
-          if (!active || !current.visible) return;
+          if (!active || signal.aborted || !current.visible) return;
           const viewportWidth = window.innerWidth,
             viewportHeight = window.innerHeight;
           const width = Math.max(1, Math.min(400, viewportWidth - 80));
@@ -176,42 +192,66 @@ export function NotificationPresenter({
             focus: current.mode === "center",
           });
         })
-        .catch((error) => {
-          if (active)
-            console.warn("Notification presentation unavailable", error);
-        });
+        .catch(report);
     };
     const update = (value: NotificationPresentation) => {
-      if (value.clientId === clientId) {
+      if (active && !signal.aborted && value.clientId === clientId) {
         current = value;
         sync();
       }
     };
     const unsubscribe = observeServiceEvents(
-      (signal) => notifications.presentations({ signal }),
+      (observerSignal) =>
+        (async function* () {
+          try {
+            yield* scoped.presentations({
+              signal: AbortSignal.any([signal, observerSignal]),
+            });
+          } catch (error) {
+            if (!signal.aborted && cancelled(error)) providerStopped = true;
+            throw error;
+          } finally {
+            // The remote owner may stop before React unmounts this view. Stop
+            // window callbacks immediately instead of writing through a dead slot.
+            if (active && !signal.aborted) {
+              active = false;
+              controller.abort(
+                new DOMException("Notification source ended", "AbortError"),
+              );
+            }
+          }
+        })(),
       update,
     );
-    void notifications.overlay(clientId).then(update).catch(console.warn);
+    void scoped.overlay(clientId).then(update).catch(report);
     const stopNavigation = observeServiceEvents(
-      (signal) => notifications.navigations({ signal }),
+      (observerSignal) =>
+        scoped.navigations({
+          signal: AbortSignal.any([signal, observerSignal]),
+        }),
       (value) => {
         if (
+          active &&
+          !signal.aborted &&
           (!value.clientId || value.clientId === clientId) &&
           navigate.current
         )
           void Promise.resolve()
-            .then(() => navigate.current?.(value))
-            .catch(console.warn);
+            .then(() => {
+              if (!signal.aborted) return navigate.current?.(value);
+            })
+            .catch(report);
       },
     );
     const closed = platform.overlays.onClosed((event) => {
       if (event.id !== id) return;
       id = undefined;
-      if (active) void notifications.dismiss(clientId).catch(console.warn);
+      if (active && !signal.aborted)
+        void scoped.dismiss(clientId).catch(report);
     });
     const dismiss = () => {
-      if (current?.visible)
-        void notifications.dismiss(clientId).catch(console.warn);
+      if (active && !signal.aborted && current?.visible)
+        void scoped.dismiss(clientId).catch(report);
     };
     const outside = platform.overlays.onOutsidePointer((event) => {
       if (event.id === id) dismiss();
@@ -235,6 +275,10 @@ export function NotificationPresenter({
     i18n.on("languageChanged", refresh);
     return () => {
       active = false;
+      controller.abort(
+        new DOMException("Notification view closed", "AbortError"),
+      );
+      stopWindow();
       cancelAnimationFrame(frame);
       unsubscribe();
       stopNavigation();
@@ -249,10 +293,21 @@ export function NotificationPresenter({
         .finally(() => {
           if (id) return platform.overlays.close(id);
         })
-        .catch(console.warn);
-      void notifications.releaseContext(clientId).catch(console.warn);
+        .catch(reportCleanup);
+      // A stopped provider releases presentations in its owner lifetime. A normal
+      // view unmount still releases its client context using the owner client.
+      if (!providerStopped)
+        void notifications.releaseContext(clientId).catch(reportCleanup);
     };
-  }, [platform, notifications, clientId, i18n]);
+  }, [
+    platform,
+    notifications,
+    clientId,
+    i18n,
+    projectId,
+    sessionId,
+    api?.signal,
+  ]);
   return <span hidden aria-hidden="true" ref={themeAnchor} />;
 }
 

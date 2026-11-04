@@ -250,8 +250,13 @@ export function HostPanelRenderer({
             const current = records.current.find(
               (entry) => entry.token === opened.token,
             );
-            if (current?.closed || current?.active === false)
-              return Promise.reject(new Error("Host panel inactive"));
+            if (
+              operation !== "close" &&
+              (current?.closed || current?.active === false)
+            )
+              return Promise.reject(
+                new DOMException("Host panel inactive", "AbortError"),
+              );
             return platform.ui.hostPanelCall(
               opened.token,
               `services.${operation}`,

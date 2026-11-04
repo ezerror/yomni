@@ -1,3 +1,13 @@
+/** Cancellation survives IPC/bundle realms through these public error fields. */
+export function isServiceCancellation(error: unknown): boolean {
+  return (
+    error !== null &&
+    typeof error === "object" &&
+    (("name" in error && error.name === "AbortError") ||
+      ("code" in error && error.code === "CANCELLED"))
+  );
+}
+
 /**
  * Races work against an AbortSignal.
  *

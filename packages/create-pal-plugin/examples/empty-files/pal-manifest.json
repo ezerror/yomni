@@ -3,7 +3,7 @@
   "workspaceTargets": ["local"],
   "frontends": {
     "main": {
-      "root": "ui",
+      "root": "dist/ui",
       "entry": "index.html"
     }
   },

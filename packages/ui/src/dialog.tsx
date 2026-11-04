@@ -1,6 +1,6 @@
 "use client";
 import { OverlayHostContext } from "./overlay-context.js";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Info, X } from "./icons.js";
 import { Dialog as RDialog } from "radix-ui";
@@ -22,6 +22,14 @@ export interface DialogProps {
   presentation?: "modal" | "inline";
 }
 
+function deepActiveElement(ownerDocument: Document | undefined) {
+  let active = ownerDocument?.activeElement;
+  while (active?.shadowRoot?.activeElement)
+    active = active.shadowRoot.activeElement;
+  const view = ownerDocument?.defaultView;
+  return view && active instanceof view.HTMLElement ? active : null;
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -38,6 +46,17 @@ export function Dialog({
 }: DialogProps) {
   const { portal, locale } = useUi();
   const [layer, setLayer] = useState<HTMLDivElement | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  const modalOpen = open && presentation === "modal";
+  // Capture before child autoFocus can replace the invoking control during commit.
+  if (modalOpen && !wasOpen.current)
+    returnFocus.current = deepActiveElement(
+      portal?.ownerDocument ??
+        layer?.ownerDocument ??
+        (typeof document === "undefined" ? undefined : document),
+    );
+  wasOpen.current = modalOpen;
   if (presentation === "inline")
     return (
       <section
@@ -91,6 +110,12 @@ export function Dialog({
               (event.currentTarget as HTMLElement).focus({
                 preventScroll: true,
               });
+            }}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              const target = returnFocus.current;
+              returnFocus.current = null;
+              if (target?.isConnected) target.focus({ preventScroll: true });
             }}
           >
             <OverlayHostContext.Provider value={layer}>

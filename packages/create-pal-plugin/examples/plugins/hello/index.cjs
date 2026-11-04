@@ -1,4 +1,4 @@
-// No build step: Node loads the public SDK and this CJS entry directly.
+// The standard plugin build forwards this CJS implementation through src/index.ts.
 // The UI lives separately in ui/, not in the host application.
 const {
   toolProviderContributions,

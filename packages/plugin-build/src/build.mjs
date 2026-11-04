@@ -829,7 +829,8 @@ async function main() {
   for (const target of targets) {
     try {
       const { manifest, output, frontend } = await buildPlugin(target);
-      const name = relative(repoRoot, output).split(sep).join("/");
+      const destination = output ?? (frontend[0] ? dirname(frontend[0]) : target);
+      const name = relative(repoRoot, destination).split(sep).join("/") || ".";
       process.stdout.write(
         `built ${manifest.id}@${manifest.version} -> ${name}` +
           (frontend.length ? ` (+${frontend.length} frontend files)\n` : "\n"),

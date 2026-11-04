@@ -245,6 +245,34 @@ it("opens a new lease when the owner remaps the same local scope to another proj
   expect(hooks.open).toHaveBeenCalledTimes(2);
 });
 
+it("cancels inactive panel reads locally, sends cleanup through the host, and preserves active provider failures", async () => {
+  const input = request("project-a");
+  render(input);
+  await flush();
+  const tree = render(input);
+  const entry = nodes(tree).find((node) => node.props.entry)!.props.entry;
+  const services = entry.rendererPlatform.services;
+  entry.active = false;
+  hooks.call.mockClear();
+  await expect(services.next("channel")).rejects.toMatchObject({
+    name: "AbortError",
+  });
+  expect(hooks.call).not.toHaveBeenCalled();
+  await services.close("channel");
+  expect(hooks.call).toHaveBeenCalledWith("token-1", "services.close", {
+    id: "channel",
+  });
+  entry.active = true;
+  const failure = new Error("Actual provider failure");
+  hooks.call.mockRejectedValueOnce(failure);
+  await expect(services.next("new-channel")).rejects.toBe(failure);
+  hooks.call.mockResolvedValueOnce({ done: false, value: "resumed" });
+  await expect(services.next("new-channel")).resolves.toEqual({
+    done: false,
+    value: "resumed",
+  });
+});
+
 it("waits for the current panel's portal commit after the Native lease and component have loaded", async () => {
   const input = request("project-a");
   render(input);

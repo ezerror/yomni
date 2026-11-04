@@ -1,4 +1,5 @@
 import { applicationPlatform } from "./application.js";
+import { isServiceCancellation } from "./abort";
 import { useApplicationPlatform } from "./application-react-context.js";
 import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
 import { BrowserAnnotationsClient } from "./browser-annotations";
@@ -196,11 +197,22 @@ export function observeServiceEvents<T>(
   const controller = new AbortController();
   const events = open(controller.signal);
   void (async () => {
+    let listenerFailed = false;
     try {
       for await (const event of events)
-        if (!controller.signal.aborted) listener(event);
+        if (!controller.signal.aborted) {
+          try {
+            listener(event);
+          } catch (error) {
+            listenerFailed = true;
+            throw error;
+          }
+        }
     } catch (error) {
-      if (!controller.signal.aborted)
+      if (
+        listenerFailed ||
+        (!controller.signal.aborted && !isServiceCancellation(error))
+      )
         console.warn("Service subscription ended", error);
     }
   })();

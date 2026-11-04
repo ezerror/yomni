@@ -1,4 +1,5 @@
 import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import { isServiceCancellation } from "./abort";
 import {
   CONVERSATION_WORKFLOW_QUERY_METHODS,
   CONVERSATION_WORKFLOW_WRITE_METHODS,
@@ -90,7 +91,7 @@ export function conversationWorkflowClient(
         }
       }
     })().catch((error) => {
-      if (!signal.aborted)
+      if (!signal.aborted && !isServiceCancellation(error))
         console.warn("Conversation subscription ended", error);
     });
     return () => {

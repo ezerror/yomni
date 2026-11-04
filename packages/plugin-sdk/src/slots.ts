@@ -143,7 +143,7 @@ export function createSlotsApi(
         },
         async dispose() {
           if (controller.signal.aborted) return;
-          controller.abort(new Error("Slot disposed"));
+          controller.abort(new DOMException("Slot disposed", "AbortError"));
           capabilities.clear();
           for (const stop of [...listeners]) stop();
           await call({ operation: "dispose", mount: opened.id }).catch(

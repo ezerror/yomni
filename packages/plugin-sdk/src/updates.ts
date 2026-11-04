@@ -1,5 +1,6 @@
 import type { ServiceHandle } from "@anypal/contracts/plugin";
 import type { AppUpdateApi, AppUpdateState } from "@anypal/contracts/updates";
+import { isServiceCancellation } from "./abort";
 export * from "@anypal/contracts/updates";
 
 export function applicationUpdatesClient(handles: {
@@ -24,12 +25,21 @@ export function applicationUpdatesClient(handles: {
       const events = handles.query.subscribe("changed");
       let active = true;
       void (async () => {
+        let listenerFailed = false;
         try {
           for await (const event of events) {
-            if (active) listener(event as AppUpdateState);
+            if (active) {
+              try {
+                listener(event as AppUpdateState);
+              } catch (error) {
+                listenerFailed = true;
+                throw error;
+              }
+            }
           }
         } catch (error) {
-          if (active) console.warn("Update subscription ended", error);
+          if (listenerFailed || (active && !isServiceCancellation(error)))
+            console.warn("Update subscription ended", error);
         }
       })();
       return () => {

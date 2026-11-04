@@ -440,7 +440,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
   expect(signal.aborted).toBe(true);
   await expect(
     call("pal.command.execute", { id: "files.read", input: {} }),
-  ).rejects.toThrow("inactive");
+  ).rejects.toMatchObject({ name: "AbortError" });
   await call("resume");
   await expect(
     call("pal.command.execute", { id: "files.read", input: {} }),

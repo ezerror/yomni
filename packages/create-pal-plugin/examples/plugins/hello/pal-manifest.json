@@ -13,11 +13,11 @@
   "author": "PAL",
   "frontends": {
     "greeting": {
-      "root": "ui",
+      "root": "dist/ui",
       "entry": "index.html"
     },
     "settings": {
-      "root": "ui",
+      "root": "dist/ui",
       "entry": "settings.html"
     }
   },

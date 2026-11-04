@@ -609,8 +609,14 @@ export function registerPluginUiIpc(
       webPages?.().containers.suspend(token, true);
       return;
     }
-    if (!panel.active && operation !== "terminal-attach")
-      throw new Error("Host panel inactive");
+    // Suspension revokes reads immediately. Channel cleanup remains idempotent
+    // through the existing broker, including its source/channel ownership check.
+    if (
+      !panel.active &&
+      operation !== "terminal-attach" &&
+      operation !== "services.close"
+    )
+      throw new HostPanelCancelledError();
     const descriptor = plugins
       .uiList(panel.projectId, panel.request.sessionId)
       .find(

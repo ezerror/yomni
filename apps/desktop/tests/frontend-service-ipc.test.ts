@@ -434,11 +434,38 @@ it("trusted panel services share the broker and revoke token channels on suspend
   ).rejects.toThrow("closed");
   await call("suspend");
   expect(host.listeners.size).toBe(0);
+  // A queued pull arriving after suspension is cancellation, not an IPC handler
+  // failure. Iterator cleanup remains on the same broker path and is repeatable.
+  await expect(events.next()).rejects.toMatchObject({ name: "AbortError" });
+  const late = await ipc.handlers.get("plugins:host-panel-call")!(host.event, {
+    token: opened.token,
+    operation: "services.next",
+    input: { id: "11111111-1111-4111-8111-111111111111" },
+  });
+  expect(late).toEqual({ status: "cancelled" });
+  for (let index = 0; index < 2; index++)
+    expect(
+      unwrapHostResult(
+        (await call("services.close", {
+          id: "11111111-1111-4111-8111-111111111111",
+        })) as HostResult<unknown>,
+      ),
+    ).toBeUndefined();
+  await expect(
+    call("services.close", { id: "11111111-1111-4111-8111-111111111111" }, {
+      ...host.event,
+      sender: { ...host.sender, id: 9 },
+    } as never),
+  ).rejects.toThrow("closed");
   await call("resume");
-  await expect(events.next()).rejects.toThrow("unavailable");
   const active = handle.subscribe("changed");
   await handle.call("snapshot", {});
   expect(host.listeners.size).toBe(1);
+  expect(await active.next()).toMatchObject({ value: { revision: 1 } });
+  await expect(handle.call("conflict", {})).rejects.toMatchObject({
+    code: "CONFLICT",
+    source: "example.data",
+  });
   host.disable();
   expect(host.listeners.size).toBe(0);
   await expect(active.next()).rejects.toMatchObject({ name: "AbortError" });

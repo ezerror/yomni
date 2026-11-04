@@ -611,4 +611,41 @@ describe("unified slots", () => {
     expect(disposed).toBe(true);
     f.lifetime.abort();
   });
+  it("the real SDK mount disposes late service results as AbortError while preserving provider failures", async () => {
+    const f = fixture();
+    f.register();
+    let finish!: (value: unknown) => void;
+    let reject!: (error: unknown) => void;
+    const api = createSlotsApi(
+      (request) =>
+        request.operation === "service"
+          ? new Promise((resolve, fail) => {
+              finish = resolve;
+              reject = fail;
+            })
+          : f.call(request),
+      () => () => {},
+    );
+    for (const providerFailed of [false, true]) {
+      const mount = await api.mount({ slot: "files.menu", context });
+      const item = (await mount.snapshot()).contributions[0]!;
+      const services = mount.services(item);
+      const pending = services.call("data", "snapshot", {});
+      const failure = new Error("Actual provider failure");
+      const rejected = providerFailed
+        ? expect(pending).rejects.toBe(failure)
+        : expect(pending).rejects.toMatchObject({ name: "AbortError" });
+      await mount.dispose();
+      if (providerFailed) reject(failure);
+      else finish({ revision: 1 });
+      await rejected;
+      await expect(services.call("data", "snapshot", {})).rejects.toMatchObject(
+        {
+          name: "AbortError",
+        },
+      );
+      await mount.dispose();
+    }
+    f.lifetime.abort();
+  });
 });

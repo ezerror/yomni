@@ -1,0 +1,165 @@
+import { EventEmitter } from "node:events";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+const hooks = vi.hoisted(() => ({
+  spawn: vi.fn(),
+  pty: vi.fn(),
+  remotePty: vi.fn(),
+}));
+vi.mock("node-pty", () => ({ spawn: hooks.pty }));
+vi.mock("@anypal/plugin-sdk/workspace-process", () => ({
+  spawn: hooks.spawn,
+  isRemoteProcess: (child: { palRemote?: boolean }) => !!child.palRemote,
+}));
+vi.mock("@anypal/plugin-sdk/workspace-transport", () => ({
+  remoteTransport: () => ({ pty: hooks.remotePty }),
+}));
+import {
+  startProcess,
+  stopProcessTree,
+} from "../src/main/processes/process-adapter";
+
+const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+const setPlatform = (value: string) =>
+  Object.defineProperty(process, "platform", { ...platform, value });
+beforeEach(() => {
+  setPlatform("win32");
+  vi.useFakeTimers();
+  hooks.spawn.mockReset();
+  hooks.pty.mockReset();
+  hooks.remotePty.mockReset();
+  vi.spyOn(process, "kill").mockReturnValue(true);
+});
+afterEach(() => {
+  Object.defineProperty(process, "platform", platform);
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+function fixture() {
+  const data = vi.fn();
+  const exit = vi.fn();
+  const raw = {
+    pid: 42123,
+    cols: 80,
+    rows: 24,
+    kill: vi.fn(),
+    write: vi.fn(),
+    resize: vi.fn(),
+    onData: vi.fn((listener: (value: string) => void) => {
+      data.mockImplementation(listener);
+      return { dispose: vi.fn() };
+    }),
+    onExit: vi.fn((listener: (value: { exitCode: number }) => void) => {
+      exit.mockImplementation(listener);
+      return { dispose: vi.fn() };
+    }),
+  };
+  const killer = Object.assign(new EventEmitter(), { kill: vi.fn() });
+  hooks.pty.mockReturnValue(raw);
+  hooks.remotePty.mockResolvedValue(raw);
+  hooks.spawn.mockReturnValue(killer);
+  const events = { output: vi.fn(), exit: vi.fn() };
+  const start = (cwd = "D:/fixture") =>
+    startProcess({ mode: "pty", executable: "shell", cwd }, events);
+  return { raw, killer, data, exit, events, start };
+}
+
+it("stops one owned Windows PTY tree once, and waits for its actual exit callback", async () => {
+  const f = fixture();
+  const handle = await f.start();
+  handle.stop();
+  handle.stop();
+  expect(hooks.spawn).toHaveBeenCalledExactlyOnceWith(
+    expect.stringMatching(/taskkill\.exe$/),
+    ["/PID", "42123", "/T", "/F"],
+    { windowsHide: true, stdio: "ignore" },
+  );
+  expect(f.raw.kill).not.toHaveBeenCalled();
+  expect(f.events.exit).not.toHaveBeenCalled();
+  f.data("final output");
+  expect(f.events.output).toHaveBeenCalledWith("pty", "final output");
+  f.killer.emit("close", 0);
+  f.exit({ exitCode: 7 });
+  f.exit({ exitCode: 7 });
+  expect(f.events.exit).toHaveBeenCalledExactlyOnceWith(7, undefined);
+  expect(f.raw.onData.mock.results[0]!.value.dispose).toHaveBeenCalledOnce();
+  expect(f.raw.onExit.mock.results[0]!.value.dispose).toHaveBeenCalledOnce();
+  handle.stop();
+  vi.advanceTimersByTime(2100);
+  expect(hooks.spawn).toHaveBeenCalledOnce();
+  expect(process.kill).not.toHaveBeenCalled();
+});
+
+it("does not target a Windows PTY whose exit was already observed", async () => {
+  const f = fixture();
+  const handle = await f.start();
+  f.exit({ exitCode: 0 });
+  handle.stop();
+  handle.stop();
+  expect(hooks.spawn).not.toHaveBeenCalled();
+  expect(process.kill).not.toHaveBeenCalled();
+  expect(f.raw.kill).not.toHaveBeenCalled();
+});
+
+it.each(["error", "timeout"])(
+  "falls back from taskkill %s to the current shell PID without invoking node-pty kill",
+  async (trigger) => {
+    const f = fixture();
+    const handle = await f.start();
+    handle.stop();
+    if (trigger === "error") f.killer.emit("error", new Error("Spawn failed"));
+    else vi.advanceTimersByTime(2000);
+    if (trigger === "timeout")
+      f.killer.emit("error", new Error("Late failure"));
+    vi.advanceTimersByTime(2100);
+    expect(process.kill).toHaveBeenCalledExactlyOnceWith(42123);
+    expect(f.raw.kill).not.toHaveBeenCalled();
+    expect(f.events.exit).not.toHaveBeenCalled();
+    f.exit({ exitCode: 1 });
+    expect(f.events.exit).toHaveBeenCalledExactlyOnceWith(1, undefined);
+  },
+);
+
+it.each(["error", "timeout"])(
+  "does not apply the taskkill %s fallback after that PTY has exited",
+  async (trigger) => {
+    const f = fixture();
+    const handle = await f.start();
+    handle.stop();
+    f.exit({ exitCode: 0 });
+    if (trigger === "error") f.killer.emit("error", new Error("Spawn failed"));
+    else vi.advanceTimersByTime(2000);
+    expect(process.kill).not.toHaveBeenCalled();
+    expect(f.raw.kill).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["posix", "remote"])(
+  "preserves the %s PTY stop API without a local Windows tree operation",
+  async (kind) => {
+    const f = fixture();
+    if (kind === "posix") setPlatform("linux");
+    const handle = await f.start(
+      kind === "remote" ? "ssh://fixture/work" : "/work",
+    );
+    handle.stop();
+    handle.stop();
+    expect(f.raw.kill).toHaveBeenCalledOnce();
+    expect(hooks.spawn).not.toHaveBeenCalled();
+    expect(process.kill).not.toHaveBeenCalled();
+    if (kind === "remote") expect(hooks.remotePty).toHaveBeenCalledOnce();
+    else expect(hooks.pty).toHaveBeenCalledOnce();
+  },
+);
+
+it("preserves pipe tree fallback and remote child stop", () => {
+  const f = fixture();
+  const local = { pid: 42124, kill: vi.fn() };
+  stopProcessTree(local as never);
+  expect(hooks.spawn.mock.calls[0]![1]).toEqual(["/PID", "42124", "/T", "/F"]);
+  f.killer.emit("error", new Error("Spawn failed"));
+  expect(local.kill).toHaveBeenCalledOnce();
+  const remote = { pid: 42125, palRemote: true, kill: vi.fn() };
+  stopProcessTree(remote as never);
+  expect(remote.kill).toHaveBeenCalledOnce();
+  expect(hooks.spawn).toHaveBeenCalledOnce();
+});

@@ -1,4 +1,5 @@
 import { unwrapHostResult } from "@anypal/contracts";
+import { encodeBridgeApi } from "./bridge-errors";
 import "./native-pointer";
 import { publicCommandId } from "@anypal/contracts";
 import { isFrontendCommand } from "@anypal/contracts";
@@ -272,7 +273,7 @@ const api: PluginFrontendApi = {
       ...(value === undefined ? {} : { value }),
     }),
 };
-contextBridge.exposeInMainWorld("palPlugin", api);
+contextBridge.exposeInMainWorld("palPlugin", encodeBridgeApi(api));
 ipcRenderer.on("pal.frontend.ping", () =>
   ipcRenderer.send("pal.frontend.pong"),
 );

@@ -1,4 +1,4 @@
-const pal = window.palPlugin;
+import { pal } from "@anypal/plugin-sdk";
 const element = (id) => document.getElementById(id);
 const ignored = new Set([
   "node_modules",
@@ -156,38 +156,41 @@ element("copy").addEventListener("click", async () => {
 // The host supplies the initial context and suspends this page before rebinding.
 // No theme subscription is needed: host CSS variables update independently.
 element("scan").disabled = true;
-await pal.ready();
-const unsubscribe = pal.context.subscribe((binding) => {
-  const wasActive = active;
-  active = binding.active;
-  if (!active) {
-    cancel();
-    element("scan").disabled = true;
-    element("copy").disabled = true;
-    element("status").textContent = "等待工作区重新激活。";
-    return;
-  }
-  if (!binding.workspace) {
-    cancel();
-    paths = [];
-    workspaceKey = undefined;
-    element("files").replaceChildren();
-    element("count").textContent = "0";
-    element("details").textContent = "";
-    element("workspace").textContent = "选择一个项目后开始扫描。";
-    element("copy").disabled = true;
-    element("status").textContent = "当前没有可读取的工作区。";
-    return;
-  }
-  const key = JSON.stringify([binding.project.id, binding.workspace.path]);
-  if (!wasActive || key !== workspaceKey) void scan(binding);
-});
-window.addEventListener(
-  "pagehide",
-  () => {
-    active = false;
-    generation++;
-    unsubscribe();
-  },
-  { once: true },
-);
+async function initialize() {
+  await pal.ready();
+  const unsubscribe = pal.context.subscribe((binding) => {
+    const wasActive = active;
+    active = binding.active;
+    if (!active) {
+      cancel();
+      element("scan").disabled = true;
+      element("copy").disabled = true;
+      element("status").textContent = "等待工作区重新激活。";
+      return;
+    }
+    if (!binding.workspace) {
+      cancel();
+      paths = [];
+      workspaceKey = undefined;
+      element("files").replaceChildren();
+      element("count").textContent = "0";
+      element("details").textContent = "";
+      element("workspace").textContent = "选择一个项目后开始扫描。";
+      element("copy").disabled = true;
+      element("status").textContent = "当前没有可读取的工作区。";
+      return;
+    }
+    const key = JSON.stringify([binding.project.id, binding.workspace.path]);
+    if (!wasActive || key !== workspaceKey) void scan(binding);
+  });
+  window.addEventListener(
+    "pagehide",
+    () => {
+      active = false;
+      generation++;
+      unsubscribe();
+    },
+    { once: true },
+  );
+}
+void initialize();

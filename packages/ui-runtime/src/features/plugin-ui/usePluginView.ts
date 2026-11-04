@@ -5,6 +5,15 @@ import { useTranslation } from "react-i18next";
 import type { PluginUiRequest, PluginUiView } from "@anypal/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 
+function cancelled(cause: unknown): boolean {
+  return (
+    cause !== null &&
+    typeof cause === "object" &&
+    (("code" in cause && cause.code === "CANCELLED") ||
+      ("name" in cause && cause.name === "AbortError"))
+  );
+}
+
 export function usePluginView(
   id: string,
   tool?: PluginUiRequest["tool"],
@@ -116,7 +125,7 @@ export function usePluginView(
         if (generation.current === current) setView(value);
       })
       .catch((cause) => {
-        if (generation.current === current) {
+        if (generation.current === current && !cancelled(cause)) {
           setError(String(cause));
           console.warn("Plugin panel request failed", cause);
           setView(null);
@@ -167,7 +176,8 @@ export function usePluginView(
       if (generation.current === current) setView(nextView);
       return true;
     } catch (cause) {
-      if (generation.current === current) setError(String(cause));
+      if (generation.current === current && !cancelled(cause))
+        setError(String(cause));
       return false;
     } finally {
       busyRef.current = false;
@@ -202,7 +212,8 @@ export function usePluginView(
       if (generation.current === current) retry();
       return true;
     } catch (cause) {
-      if (generation.current === current) setError(String(cause));
+      if (generation.current === current && !cancelled(cause))
+        setError(String(cause));
       return false;
     } finally {
       busyRef.current = false;
