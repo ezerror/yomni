@@ -4,6 +4,7 @@ import {
   scopedPlugins,
   observePluginChanges,
   observeServiceEvents,
+  affectsPluginDeclarations,
 } from "@anypal/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
 import { useStableEvent } from "../../hooks/useStableEvent";
@@ -283,10 +284,13 @@ export function PluginUiProvider({
         }));
       }
       if (!event.sessionId || event.sessionId === sessionRef.current) {
-        if (event.kind === "content" && !event.codeChanged) catalog.refreshUi();
-        else refresh();
+        if (affectsPluginDeclarations(event)) refresh();
+        else if (event.kind === "content") catalog.refreshUi();
       }
-      if (!event.sessionId || event.sessionId === sessionRef.current)
+      if (
+        (event.kind !== "connections" || event.codeChanged) &&
+        (!event.sessionId || event.sessionId === sessionRef.current)
+      )
         setRevisions((value) => ({
           ...value,
           [event.owner ?? "*"]: (value[event.owner ?? "*"] ?? 0) + 1,

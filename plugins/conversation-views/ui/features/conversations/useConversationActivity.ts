@@ -1,6 +1,10 @@
 import { applicationServices } from "@anypal/plugin-sdk/application-clients";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import {
+  observePluginChanges,
+  affectsPluginDeclarations,
+} from "@anypal/plugin-sdk/application-clients";
 import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
+import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
 import { subscribeRuns } from "../chat/run-subscription";
 import { runApi } from "../../app/run-api";
 import {
@@ -51,10 +55,10 @@ function useActivitySource() {
       }
       setStates(restored);
     };
-    async function definitions() {
+    const definitions = createLatestRefresh(async (isCurrent) => {
       const projects = await applicationServices().projects.list();
       const snapshot = await scopedPlugins(projects.activeId).list();
-      if (alive)
+      if (alive && isCurrent())
         interactions.current = new Set(
           snapshot.plugins.flatMap((p) =>
             p.toolDefinitions
@@ -62,11 +66,11 @@ function useActivitySource() {
               .map((t) => t.id),
           ),
         );
-    }
-    void definitions().catch(() => {});
+    });
+    void definitions.refresh().catch(() => {});
     const offPlugins = observePluginChanges((e) => {
-      if (!e.sessionId && (e.kind !== "content" || e.codeChanged))
-        void definitions().catch(() => {});
+      if (!e.sessionId && affectsPluginDeclarations(e))
+        void definitions.refresh().catch(() => {});
     });
     const off = subscribeRuns(runApi, restore, (event) => {
       if (
@@ -113,6 +117,7 @@ function useActivitySource() {
     });
     return () => {
       alive = false;
+      definitions.dispose();
       off();
       offPlugins();
     };

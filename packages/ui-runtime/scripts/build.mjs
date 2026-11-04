@@ -9,7 +9,12 @@ const require = createRequire(import.meta.url);
 await mkdir(join(root, "dist"), { recursive: true });
 const result = await build({
   absWorkingDir: root,
-  entryPoints: ["src/index.ts", "src/theme.ts", "src/preference-storage.ts"],
+  entryPoints: [
+    "src/index.ts",
+    "src/theme.ts",
+    "src/preference-storage.ts",
+    "src/latest-refresh.ts",
+  ],
   outdir: "dist",
   bundle: true,
   format: "esm",

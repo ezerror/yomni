@@ -132,3 +132,71 @@ it("keeps pending tool metadata independent from UI refreshes and retries only m
     catalog.dispose();
   }
 });
+
+it("coalesces UI and tool bursts independently and applies only the latest snapshots", async () => {
+  let oldUi!: (value: string[]) => void, oldTools!: (value: string[]) => void;
+  let latestUi!: (value: string[]) => void,
+    latestTools!: (value: string[]) => void;
+  const loadUi = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          oldUi = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          latestUi = resolve;
+        }),
+    );
+  const loadTools = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          oldTools = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          latestTools = resolve;
+        }),
+    );
+  const ui = vi.fn(),
+    tools = vi.fn();
+  const catalog = createCatalogRefresh({
+    loadUi,
+    loadTools,
+    ui,
+    tools,
+    error: vi.fn(),
+  });
+  try {
+    catalog.refresh();
+    for (let index = 0; index < 30; ++index) catalog.refresh();
+    catalog.ensureTools();
+    expect(loadUi).toHaveBeenCalledTimes(1);
+    expect(loadTools).toHaveBeenCalledTimes(1);
+    oldUi(["stale-ui"]);
+    oldTools(["stale-tools"]);
+    for (let turn = 0; turn < 8; ++turn) await Promise.resolve();
+    expect(loadUi).toHaveBeenCalledTimes(2);
+    expect(loadTools).toHaveBeenCalledTimes(2);
+    expect(ui).not.toHaveBeenCalled();
+    expect(tools).not.toHaveBeenCalled();
+    latestUi(["ui"]);
+    for (let turn = 0; turn < 8; ++turn) await Promise.resolve();
+    expect(ui).toHaveBeenLastCalledWith(["ui"]);
+    expect(tools).not.toHaveBeenCalled();
+    latestTools(["tools"]);
+    for (let turn = 0; turn < 8; ++turn) await Promise.resolve();
+    catalog.ensureTools();
+    expect(tools).toHaveBeenLastCalledWith(["tools"]);
+    expect(loadTools).toHaveBeenCalledTimes(2);
+  } finally {
+    catalog.dispose();
+  }
+});

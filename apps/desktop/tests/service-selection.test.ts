@@ -3,6 +3,7 @@ import type {
   PluginContext,
   PluginManifest,
   ServiceHandle,
+  PluginUiChange,
 } from "@anypal/contracts";
 import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
 
@@ -22,7 +23,10 @@ const manifest = (id: string, extra: Partial<PluginManifest> = {}) =>
     permissions: ["pal.fs.read"],
     ...extra,
   });
-async function fixture(permissions: string[] = ["pal.fs.read"]) {
+async function fixture(
+  permissions: string[] = ["pal.fs.read"],
+  changes: PluginUiChange[] = [],
+) {
   const enabled = new Set([
     "example.consumer",
     "example.alpha",
@@ -32,6 +36,7 @@ async function fixture(permissions: string[] = ["pal.fs.read"]) {
     [],
     (id) => enabled.has(id),
     async () => "storage",
+    (event) => changes.push(event),
   );
   const loads = new Map<string, ReturnType<typeof vi.fn>>();
   let context!: PluginContext;
@@ -88,6 +93,69 @@ async function fixture(permissions: string[] = ["pal.fs.read"]) {
   await runtime.reconcile(enabled, {}, new Set(["example.consumer"]));
   return { runtime, context, loads, enabled };
 }
+
+it("classifies static selection changes without invalidating declarations or announcing request leases", async () => {
+  const changes: PluginUiChange[] = [];
+  const f = await fixture(undefined, changes);
+  const consumerChanges = () =>
+    changes.filter((event) => event.owner === "example.consumer");
+  try {
+    changes.length = 0;
+    const request = new AbortController();
+    const operation = await f.context.selectService!(
+      "inference",
+      binding("example.alpha"),
+      { signal: request.signal },
+    );
+    expect(await operation.call("generate", {})).toMatchObject({
+      owner: "example.alpha",
+    });
+    request.abort();
+    expect(consumerChanges()).toEqual([]);
+
+    const previous = await f.context.selectService!(
+      "inference",
+      binding("example.alpha"),
+    );
+    await f.context.selectService!("inference", binding("example.alpha"));
+    expect(consumerChanges()).toEqual([
+      { kind: "connections", owner: "example.consumer" },
+    ]);
+    f.enabled.delete("example.alpha");
+    await f.runtime.reconcile(f.enabled, {}, new Set(["example.consumer"]));
+    // Provider revocation keeps the expired selection available to diagnostics.
+    expect(consumerChanges()).toHaveLength(1);
+    expect(f.runtime.serviceConnections("example.consumer")).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          alias: "inference",
+          state: "provider-disabled",
+        }),
+      ]),
+    );
+    await expect(previous.call("generate", {})).rejects.toThrow();
+
+    f.enabled.add("example.alpha");
+    await f.runtime.reconcile(f.enabled, {}, new Set(["example.consumer"]));
+    const current = await f.context.selectService!(
+      "inference",
+      binding("example.alpha"),
+    );
+    expect(await current.call("generate", {})).toMatchObject({
+      owner: "example.alpha",
+    });
+    await expect(previous.call("generate", {})).rejects.toThrow();
+    expect(consumerChanges()).toHaveLength(2);
+    f.enabled.delete("example.consumer");
+    await f.runtime.reconcile(f.enabled, {}, new Set());
+    expect(consumerChanges()).toHaveLength(4);
+    expect(
+      consumerChanges().every((event) => event.kind === "connections"),
+    ).toBe(true);
+  } finally {
+    await f.runtime.close();
+  }
+});
 
 it("selects two explicit providers without changing the alias or loading unrelated implementations", async () => {
   const f = await fixture();

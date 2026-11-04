@@ -4,6 +4,10 @@ import type {
   PluginUiChange,
   UserAccount,
 } from "@anypal/contracts";
+vi.mock(
+  "@anypal/ui-runtime/latest-refresh",
+  () => import("../../../packages/ui-runtime/src/latest-refresh"),
+);
 
 const state = vi.hoisted(() => ({
   effects: [] as (() => (() => void) | void)[],
@@ -34,7 +38,10 @@ vi.mock("react", async (original) => ({
 vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({ window: { setZoom: state.zoom } }),
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@anypal/plugin-sdk/application-clients", async () => ({
+  ...(await vi.importActual<
+    typeof import("../../../packages/plugin-sdk/src/application-clients")
+  >("../../../packages/plugin-sdk/src/application-clients")),
   useApplicationServices: () => ({ userAccounts: { session: state.session } }),
   scopedPlugins: () => ({ list: state.catalog, commands: state.commands }),
   scopedCommands: () => ({}),
@@ -139,17 +146,20 @@ it("keeps theme/command directories across content events and refreshes structur
   for (let index = 0; index < 12; index++)
     await change({ kind: "content", owner: "example.theme" });
   await change({ kind: "content", owner: "other", sessionId: "session" });
+  await change({ kind: "connections", owner: "example.theme" });
+  await change({ kind: "connections" });
   expect(state.catalog).toHaveBeenCalledTimes(1);
   expect(state.commands).toHaveBeenCalledTimes(1);
   state.catalog.mockResolvedValue(catalog("Changed theme"));
   for (const event of [
     { owner: "installed" },
     { kind: "content" as const, owner: "example.theme", codeChanged: true },
+    { kind: "connections" as const, owner: "example.theme", codeChanged: true },
     {},
   ])
     await change(event);
-  expect(state.catalog).toHaveBeenCalledTimes(4);
-  expect(state.commands).toHaveBeenCalledTimes(4);
+  expect(state.catalog).toHaveBeenCalledTimes(5);
+  expect(state.commands).toHaveBeenCalledTimes(5);
   expect(state.updates).toHaveBeenCalledWith([
     { id: "plugin:example.theme", title: "Changed theme" },
   ]);
@@ -171,4 +181,39 @@ it("keeps account and theme-preference subscriptions live without rereading plug
   const calls = state.updates.mock.calls.length;
   window.dispatchEvent(new Event("fixture-theme-changed"));
   expect(state.updates.mock.calls).toHaveLength(calls);
+});
+
+it("coalesces structural bursts without committing a superseded theme snapshot", async () => {
+  await mount();
+  state.updates.mockClear();
+  let first!: (value: unknown) => void, second!: (value: unknown) => void;
+  state.catalog
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          first = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          second = resolve;
+        }),
+    );
+  await change({ owner: "directory" });
+  for (let index = 0; index < 20; ++index)
+    for (const listener of state.pluginListeners)
+      listener({ owner: "directory" });
+  expect(state.catalog).toHaveBeenCalledTimes(2);
+  first(catalog("Stale theme"));
+  await flush();
+  expect(state.catalog).toHaveBeenCalledTimes(3);
+  expect(state.updates).not.toHaveBeenCalledWith([
+    { id: "plugin:example.theme", title: "Stale theme" },
+  ]);
+  second(catalog("Latest theme"));
+  await flush();
+  expect(state.updates).toHaveBeenCalledWith([
+    { id: "plugin:example.theme", title: "Latest theme" },
+  ]);
 });

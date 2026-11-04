@@ -1,4 +1,5 @@
 import { domainProjectId } from "../../scope";
+import { createLatestRefresh } from "../../latest-refresh";
 /** A conversation from the previous project must never accompany the next project. */
 export function scopedUiSession(
   projectId: string,
@@ -19,54 +20,48 @@ export function createCatalogRefresh<T, U>(options: {
   error(message: string): void;
 }) {
   let active = true;
-  let uiGeneration = 0;
-  let toolsGeneration = 0;
-  let toolsPending = false;
   let toolsLoaded = false;
   let attempts = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const runUi = () => {
-    const version = ++uiGeneration;
-    clearTimeout(timer);
-    timer = undefined;
-    void options
-      .loadUi()
-      .then((value) => {
-        if (!active || version !== uiGeneration) return;
-        attempts = 0;
-        options.ui(value);
-        options.error("");
-      })
-      .catch(() => {
-        if (!active || version !== uiGeneration) return;
-        options.error(
-          "插件入口加载失败，请重试 / Unable to load plugin entries. Retry.",
+  const uiRefresh = createLatestRefresh(async (isCurrent) => {
+    try {
+      const value = await options.loadUi();
+      if (!active || !isCurrent()) return;
+      attempts = 0;
+      options.ui(value);
+      options.error("");
+    } catch {
+      if (!active || !isCurrent()) return;
+      options.error(
+        "插件入口加载失败，请重试 / Unable to load plugin entries. Retry.",
+      );
+      if (attempts < 3)
+        timer = setTimeout(
+          () => void uiRefresh.refresh(),
+          250 * 2 ** attempts++,
         );
-        if (attempts < 3) timer = setTimeout(runUi, 250 * 2 ** attempts++);
-      });
-  };
+    }
+  });
+  const toolsRefresh = createLatestRefresh(async (isCurrent) => {
+    try {
+      const value = await options.loadTools();
+      if (!active || !isCurrent()) return;
+      toolsLoaded = true;
+      options.tools(value);
+    } catch {
+      if (active && isCurrent()) options.toolsError?.();
+    }
+  });
   const runTools = () => {
-    const version = ++toolsGeneration;
-    toolsPending = true;
     toolsLoaded = false;
-    void options
-      .loadTools()
-      .then((value) => {
-        if (!active || version !== toolsGeneration) return;
-        toolsLoaded = true;
-        options.tools(value);
-      })
-      .catch(() => {
-        if (active && version === toolsGeneration) options.toolsError?.();
-      })
-      .finally(() => {
-        if (version === toolsGeneration) toolsPending = false;
-      });
+    void toolsRefresh.refresh();
   };
   const refreshUi = () => {
     if (!active) return;
     attempts = 0;
-    runUi();
+    clearTimeout(timer);
+    timer = undefined;
+    void uiRefresh.refresh();
   };
   return {
     refresh() {
@@ -80,12 +75,12 @@ export function createCatalogRefresh<T, U>(options: {
       if (active) runTools();
     },
     ensureTools() {
-      if (active && !toolsPending && !toolsLoaded) runTools();
+      if (active && !toolsRefresh.pending && !toolsLoaded) runTools();
     },
     dispose() {
       active = false;
-      uiGeneration++;
-      toolsGeneration++;
+      uiRefresh.dispose();
+      toolsRefresh.dispose();
       clearTimeout(timer);
     },
   };

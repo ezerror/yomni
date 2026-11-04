@@ -839,23 +839,26 @@ export class PluginService {
     provider?: string,
   ) {
     if (!this.toolsClient) throw new Error("Tool catalog unavailable");
-    const catalog = await this.toolsClient.settings({
-      scope: {
-        ...(context.projectId ? { projectId: context.projectId } : {}),
-        sessionId: context.sessionId,
-      },
-    });
-    const tool = catalog.tools.find(
-      (item) => item.definition.id === request.tool?.name,
-    );
+    let toolOwner = provider;
+    // Hydrated live/history provenance already identifies an active provider.
+    // Keep discovery for dormant providers: settings may admit their directory
+    // before the first historical presentation can resolve its contribution.
+    if (!provider || !this.runtime.available(provider)) {
+      const catalog = await this.toolsClient.settings({
+        scope: {
+          ...(context.projectId ? { projectId: context.projectId } : {}),
+          sessionId: context.sessionId,
+        },
+      });
+      toolOwner ??=
+        catalog.tools.find((item) => item.definition.id === request.tool?.name)
+          ?.owner ??
+        [...this.sources.values()].find((source) =>
+          source.manifest.tools?.some((item) => item.id === request.tool?.name),
+        )?.manifest.id;
+    }
     // Presentation is selected independently of execution. Executor-owned tools
     // have no plugin renderer; declared or recorded providers must remain live.
-    const toolOwner =
-      provider ??
-      tool?.owner ??
-      [...this.sources.values()].find((source) =>
-        source.manifest.tools?.some((item) => item.id === request.tool?.name),
-      )?.manifest.id;
     if (
       toolOwner &&
       !this.runtime.available(toolOwner) &&

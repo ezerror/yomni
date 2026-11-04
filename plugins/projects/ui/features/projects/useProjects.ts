@@ -3,8 +3,10 @@ import {
   useApplicationServices,
   observeServiceEvents,
   observePluginChanges,
+  affectsPluginDeclarations,
 } from "@anypal/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
+import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
 import type { ProjectSnapshot } from "@anypal/contracts";
 import metadata from "../../../package.json";
 import { reportOperationError } from "../errors/operation-error-events";
@@ -27,11 +29,11 @@ export function useProjects() {
       version = 0,
       binding: string | undefined;
     let stopProjects: (() => void) | undefined;
-    refresh.current = async () => {
+    const latest = createLatestRefresh(async (isCurrent) => {
       const request = ++version;
       try {
         const catalog = await services.plugins.list();
-        if (!alive || request !== version) return;
+        if (!alive || request !== version || !isCurrent()) return;
         const connection = catalog.plugins
           .find((item) => item.manifest.id === metadata.pal.id)
           ?.serviceConnections?.find((item) => item.alias === "projects");
@@ -58,26 +60,33 @@ export function useProjects() {
         const next = binding
           ? await services.projects.list()
           : independentSnapshot;
-        if (alive && request === version) {
+        if (alive && request === version && isCurrent()) {
           setSnapshot(next);
           setError("");
         }
       } catch (cause) {
-        if (!alive || request !== version) return;
+        if (!alive || request !== version || !isCurrent()) return;
         console.warn("Project view refresh failed", cause);
         setSnapshot(independentSnapshot);
         setError("unavailable");
       }
-    };
+    });
+    refresh.current = latest.refresh;
     const changed = () => {
       void refresh.current();
     };
     changed();
     const stopPlugins = observePluginChanges((event) => {
-      if (event.kind !== "content" || event.codeChanged) changed();
+      if (
+        affectsPluginDeclarations(event) ||
+        (event.kind === "connections" &&
+          (!event.owner || event.owner === metadata.pal.id))
+      )
+        changed();
     }, platform);
     return () => {
       alive = false;
+      latest.dispose();
       stopPlugins();
       stopProjects?.();
     };

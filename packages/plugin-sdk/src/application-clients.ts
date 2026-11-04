@@ -43,9 +43,7 @@ import { APPLICATION_DOMAIN_CONSUMES } from "./application-consumes";
 export { APPLICATION_DOMAIN_CONSUMES } from "./application-consumes";
 
 /** Public frontend client composition. The supplied transport owns identity and lifetime. */
-export function createApplicationClients(
-  transport: FrontendServiceTransport,
-) {
+export function createApplicationClients(transport: FrontendServiceTransport) {
   const handle = (alias: keyof typeof APPLICATION_DOMAIN_CONSUMES) =>
     createFrontendServiceHandle(transport, alias);
   return {
@@ -173,9 +171,14 @@ export function createApplicationClients(
   };
 }
 
-const applicationClients = new WeakMap<FrontendServiceTransport, ReturnType<typeof createApplicationClients>>();
+const applicationClients = new WeakMap<
+  FrontendServiceTransport,
+  ReturnType<typeof createApplicationClients>
+>();
 /** Stable clients belong to this frontend module's captured platform. */
-export function applicationServices(platform: ApplicationPlatform = applicationPlatform()) {
+export function applicationServices(
+  platform: ApplicationPlatform = applicationPlatform(),
+) {
   let clients = applicationClients.get(platform.services);
   if (!clients) {
     clients = createApplicationClients(platform.services);
@@ -194,48 +197,133 @@ export function observeServiceEvents<T>(
   const events = open(controller.signal);
   void (async () => {
     try {
-      for await (const event of events) if (!controller.signal.aborted) listener(event);
+      for await (const event of events)
+        if (!controller.signal.aborted) listener(event);
     } catch (error) {
-      if (!controller.signal.aborted) console.warn("Service subscription ended", error);
+      if (!controller.signal.aborted)
+        console.warn("Service subscription ended", error);
     }
   })();
-  return () => { controller.abort(); void events.return?.().catch(() => {}); };
+  return () => {
+    controller.abort();
+    void events.return?.().catch(() => {});
+  };
 }
-export function observePluginChanges(listener: (event: import("@anypal/contracts/plugin-catalog").PluginCatalogChange) => void, platform?: ApplicationPlatform) {
-  return observeServiceEvents(signal => applicationServices(platform).plugins.withScope({ signal }).changes(), listener);
+/** Unknown or unclassified notifications conservatively invalidate declarations. */
+export function affectsPluginDeclarations(
+  event: import("@anypal/contracts/plugin-catalog").PluginCatalogChange,
+): boolean {
+  return (
+    !!event.codeChanged ||
+    (event.kind !== "content" && event.kind !== "connections")
+  );
 }
-export function observePublicTasks(listener: () => void, platform?: ApplicationPlatform) {
-  return observeServiceEvents(signal => applicationServices(platform).presentation.withScope({ signal }).taskChanges(), listener);
+export function observePluginChanges(
+  listener: (
+    event: import("@anypal/contracts/plugin-catalog").PluginCatalogChange,
+  ) => void,
+  platform?: ApplicationPlatform,
+) {
+  return observeServiceEvents(
+    (signal) =>
+      applicationServices(platform).plugins.withScope({ signal }).changes(),
+    listener,
+  );
 }
-export function observePublicInteractions(listener: () => void, platform?: ApplicationPlatform) {
-  return observeServiceEvents(signal => applicationServices(platform).presentation.withScope({ signal }).changes(), listener);
+export function observePublicTasks(
+  listener: () => void,
+  platform?: ApplicationPlatform,
+) {
+  return observeServiceEvents(
+    (signal) =>
+      applicationServices(platform)
+        .presentation.withScope({ signal })
+        .taskChanges(),
+    listener,
+  );
 }
-export function observeAccountSession(listener: (session: import("@anypal/contracts/user-accounts").AccountSession) => void, platform?: ApplicationPlatform) {
-  return observeServiceEvents(signal => applicationServices(platform).userAccounts.changes({ signal }), event => listener(event.session));
+export function observePublicInteractions(
+  listener: () => void,
+  platform?: ApplicationPlatform,
+) {
+  return observeServiceEvents(
+    (signal) =>
+      applicationServices(platform)
+        .presentation.withScope({ signal })
+        .changes(),
+    listener,
+  );
 }
-export function observeVendorLogin(listener: (event: import("@anypal/contracts/model-accounts").VendorLoginEvent) => void, platform?: ApplicationPlatform) {
-  return observeServiceEvents(signal => applicationServices(platform).accounts.loginEvents({ signal }), listener);
+export function observeAccountSession(
+  listener: (
+    session: import("@anypal/contracts/user-accounts").AccountSession,
+  ) => void,
+  platform?: ApplicationPlatform,
+) {
+  return observeServiceEvents(
+    (signal) => applicationServices(platform).userAccounts.changes({ signal }),
+    (event) => listener(event.session),
+  );
+}
+export function observeVendorLogin(
+  listener: (
+    event: import("@anypal/contracts/model-accounts").VendorLoginEvent,
+  ) => void,
+  platform?: ApplicationPlatform,
+) {
+  return observeServiceEvents(
+    (signal) => applicationServices(platform).accounts.loginEvents({ signal }),
+    listener,
+  );
 }
 function dataScope(projectId?: string | null, sessionId?: string) {
-  const project = projectId && projectId !== "recent" && projectId !== "independent" ? projectId : undefined;
-  return { ...(project ? { projectId: project } : {}), ...(sessionId ? { sessionId } : {}) };
+  const project =
+    projectId && projectId !== "recent" && projectId !== "independent"
+      ? projectId
+      : undefined;
+  return {
+    ...(project ? { projectId: project } : {}),
+    ...(sessionId ? { sessionId } : {}),
+  };
 }
-export function scopedPlugins(projectId?: string | null, sessionId?: string, platform?: ApplicationPlatform) {
-  return applicationServices(platform).plugins.withScope(dataScope(projectId, sessionId));
+export function scopedPlugins(
+  projectId?: string | null,
+  sessionId?: string,
+  platform?: ApplicationPlatform,
+) {
+  return applicationServices(platform).plugins.withScope(
+    dataScope(projectId, sessionId),
+  );
 }
-export function scopedCommands(projectId?: string | null, sessionId?: string, platform?: ApplicationPlatform) {
-  return applicationServices(platform).commands(dataScope(projectId, sessionId));
+export function scopedCommands(
+  projectId?: string | null,
+  sessionId?: string,
+  platform?: ApplicationPlatform,
+) {
+  return applicationServices(platform).commands(
+    dataScope(projectId, sessionId),
+  );
 }
 
-export function scopedComposer(projectId?: string | null, sessionId?: string, platform?: ApplicationPlatform) {
-  return applicationServices(platform).composer.withScope(dataScope(projectId, sessionId));
+export function scopedComposer(
+  projectId?: string | null,
+  sessionId?: string,
+  platform?: ApplicationPlatform,
+) {
+  return applicationServices(platform).composer.withScope(
+    dataScope(projectId, sessionId),
+  );
 }
 
 /** View-only scopes are normalized before a domain service request. */
 export function domainProjectId(scope?: string | null): string | undefined {
-  return scope && scope !== "recent" && scope !== "independent" ? scope : undefined;
+  return scope && scope !== "recent" && scope !== "independent"
+    ? scope
+    : undefined;
 }
-export function domainUiRequest<T extends { readonly projectId?: string }>(request: T): Omit<T, "projectId"> & { readonly projectId?: string } {
+export function domainUiRequest<T extends { readonly projectId?: string }>(
+  request: T,
+): Omit<T, "projectId"> & { readonly projectId?: string } {
   const { projectId: view, ...value } = request;
   const projectId = domainProjectId(view);
   return { ...value, ...(projectId ? { projectId } : {}) };

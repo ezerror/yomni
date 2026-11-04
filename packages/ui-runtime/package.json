@@ -21,6 +21,10 @@
       "types": "./src/preference-storage.ts",
       "import": "./dist/preference-storage.js"
     },
+    "./latest-refresh": {
+      "types": "./src/latest-refresh.ts",
+      "import": "./dist/latest-refresh.js"
+    },
     "./styles.css": "./dist/index.css",
     "./exports.json": "./dist/exports.json"
   },

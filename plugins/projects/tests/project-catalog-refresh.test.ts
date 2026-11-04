@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PluginUiChange, ProjectSnapshot } from "@anypal/contracts";
+vi.mock(
+  "@anypal/ui-runtime/latest-refresh",
+  () => import("../../../packages/ui-runtime/src/latest-refresh"),
+);
 
 const state = vi.hoisted(() => ({
   effects: [] as (() => (() => void) | void)[],
@@ -27,7 +31,10 @@ vi.mock("react", async (original) => ({
 vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({}),
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@anypal/plugin-sdk/application-clients", async () => ({
+  ...(await vi.importActual<
+    typeof import("../../../packages/plugin-sdk/src/application-clients")
+  >("../../../packages/plugin-sdk/src/application-clients")),
   useApplicationServices: () => ({
     plugins: { list: state.catalog },
     projects: { list: state.projects, changes: state.changes },
@@ -107,6 +114,7 @@ it("keeps project updates live without rereading the management catalog for cont
   for (let i = 0; i < 12; i++)
     await change({ kind: "content", owner: "files", sessionId: "session" });
   await change({ kind: "content", owner: "tasks" });
+  await change({ kind: "connections", owner: "unrelated-consumer" });
   expect(state.catalog).toHaveBeenCalledTimes(1);
   expect(state.projects).toHaveBeenCalledTimes(1);
   const updated = { activeId: "created-project", items: [] };
@@ -126,6 +134,20 @@ it("keeps project updates live without rereading the management catalog for cont
   expect(state.catalog).toHaveBeenCalledTimes(6);
   expect(state.projects).toHaveBeenCalledTimes(6);
   expect(state.changes).toHaveBeenCalledTimes(1);
+});
+
+it("refreshes its own or unscoped connection records while preserving code-change invalidation", async () => {
+  await mount();
+  state.catalog.mockResolvedValue(catalog());
+  await change({ kind: "connections", owner: "pal.app-projects" });
+  expect(state.catalog).toHaveBeenCalledTimes(2);
+  expect(state.projectListeners.size).toBe(0);
+  state.catalog.mockResolvedValue(catalog("replacement"));
+  await change({ kind: "connections" });
+  expect(state.catalog).toHaveBeenCalledTimes(3);
+  expect(state.projectListeners.size).toBe(1);
+  await change({ kind: "connections", owner: "unrelated", codeChanged: true });
+  expect(state.catalog).toHaveBeenCalledTimes(4);
 });
 
 it("releases a disabled project binding and subscribes again after a real provider change", async () => {
@@ -150,4 +172,44 @@ it("releases a disabled project binding and subscribes again after a real provid
   expect(action).toHaveBeenCalledOnce();
   expect(state.catalog).toHaveBeenCalledTimes(4);
   expect(state.projects).toHaveBeenCalledTimes(3);
+});
+
+it("coalesces directory bursts and keeps perform pending until the newest project snapshot", async () => {
+  const view = await mount();
+  let stale!: (value: unknown) => void, latest!: (value: unknown) => void;
+  state.catalog
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          stale = resolve;
+        }),
+    )
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          latest = resolve;
+        }),
+    );
+  let finished = false;
+  const action = view
+    .perform(async () => {})
+    .then(() => {
+      finished = true;
+    });
+  await flush();
+  for (let index = 0; index < 30; ++index)
+    for (const listener of state.pluginListeners)
+      listener({ owner: "directory" });
+  expect(state.catalog).toHaveBeenCalledTimes(2);
+  stale(catalog());
+  await flush();
+  expect(state.catalog).toHaveBeenCalledTimes(3);
+  expect(finished).toBe(false);
+  expect(state.projectListeners.size).toBe(1);
+  const snapshot = { activeId: "latest-project", items: [] };
+  state.projects.mockResolvedValue(snapshot);
+  latest(catalog("replacement"));
+  await action;
+  expect(state.setters[0]).toHaveBeenLastCalledWith(snapshot);
+  expect(state.changes).toHaveBeenCalledTimes(2);
 });

@@ -1,7 +1,11 @@
 import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
 import { applicationPlatform } from "@anypal/plugin-sdk/application";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import {
+  observePluginChanges,
+  affectsPluginDeclarations,
+} from "@anypal/plugin-sdk/application-clients";
 import { useEffect, useRef } from "react";
+import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
 import {
   readThemePreferences,
   themePluginIdFor,
@@ -41,12 +45,13 @@ export function HostInjections({
       string,
       { signature: string; cleanup: () => void }
     >();
-    const refresh = async () => {
+    const refresh = createLatestRefresh(async (isCurrent) => {
       const current = ++generation;
       const snapshot = await scopedPlugins(projectId, undefined)
         .list()
         .catch(() => null);
-      if (disposed || current !== generation || !snapshot) return;
+      if (disposed || current !== generation || !isCurrent() || !snapshot)
+        return;
       const wanted = snapshot.plugins.filter(
         (item) =>
           item.effectiveEnabled &&
@@ -64,7 +69,7 @@ export function HostInjections({
         }
       }
       for (const item of wanted) {
-        if (disposed || current !== generation) return;
+        if (disposed || current !== generation || !isCurrent()) return;
         const signature = JSON.stringify([
           item.manifest,
           item.package?.digest,
@@ -96,7 +101,7 @@ export function HostInjections({
           const assets = await scopedPlugins(projectId).hostInjection({
             owner: item.manifest.id,
           });
-          if (disposed || current !== generation) return;
+          if (disposed || current !== generation || !isCurrent()) return;
           if (assets.stylesheet) {
             style = document.createElement("style");
             style.dataset.hostInjection = item.manifest.id;
@@ -111,7 +116,7 @@ export function HostInjections({
               const module = (await import(
                 /* @vite-ignore */ url
               )) as InjectionModule;
-              if (disposed || current !== generation) {
+              if (disposed || current !== generation || !isCurrent()) {
                 cleanup();
                 return;
               }
@@ -135,22 +140,23 @@ export function HostInjections({
               URL.revokeObjectURL(url);
             }
           }
-          if (disposed || current !== generation) cleanup();
+          if (disposed || current !== generation || !isCurrent()) cleanup();
           else active.set(item.manifest.id, { signature, cleanup });
         } catch (error) {
           cleanup();
           console.error("Host injection failed", item.manifest.id, error);
         }
       }
-    };
-    const unsubscribe = observePluginChanges((event) => {
-      if (event.kind !== "content" || event.codeChanged) void refresh();
     });
-    const onThemeChange = () => void refresh();
+    const unsubscribe = observePluginChanges((event) => {
+      if (affectsPluginDeclarations(event)) void refresh.refresh();
+    });
+    const onThemeChange = () => void refresh.refresh();
     window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
-    void refresh();
+    void refresh.refresh();
     return () => {
       disposed = true;
+      refresh.dispose();
       generation++;
       unsubscribe();
       window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);

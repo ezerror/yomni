@@ -68,7 +68,10 @@ vi.mock("react", async (original) => ({
 vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@anypal/plugin-sdk/application-clients", async (original) => ({
+  ...(await original<
+    typeof import("../../plugin-sdk/src/application-clients")
+  >()),
   useApplicationServices: () => hooks.services,
   scopedPlugins: (projectId?: string, sessionId?: string) => ({
     list: () => hooks.list(projectId, sessionId),
@@ -92,6 +95,22 @@ vi.mock("@anypal/plugin-sdk/application-clients", () => ({
   },
 }));
 import { PluginUiProvider } from "../src/features/plugin-ui/PluginUiProvider";
+import { affectsPluginDeclarations } from "@anypal/plugin-sdk/application-clients";
+
+it.each([
+  [{}, true],
+  [{ owner: "changed" }, true],
+  [{ kind: "content" }, false],
+  [{ kind: "connections" }, false],
+  [{ kind: "future-kind" }, true],
+  [{ kind: "content", codeChanged: true }, true],
+  [{ kind: "connections", codeChanged: true }, true],
+] as const)(
+  "classifies declaration invalidation conservatively for %j",
+  (event, expected) => {
+    expect(affectsPluginDeclarations(event as PluginUiChange)).toBe(expected);
+  },
+);
 
 const resolveProjectId = (value?: string | null) => value || undefined;
 const actions = {
@@ -153,6 +172,13 @@ it("refreshes content and run views without rereading ready management metadata"
     "disabled.static",
   ]);
   const uiReads = hooks.ui.mock.calls.length;
+  change({ kind: "connections", owner: "provider" });
+  change({ kind: "connections" });
+  await flush();
+  expect(hooks.ui).toHaveBeenCalledTimes(uiReads);
+  expect(hooks.list).toHaveBeenCalledTimes(1);
+  expect(hooks.services.tools.changes).toHaveBeenCalledTimes(1);
+  expect(render().revisions.provider).toBeUndefined();
   change({ kind: "content", owner: "files", sessionId: "session" });
   change({ kind: "content", owner: "tasks" });
   change({ kind: "content", owner: "other", sessionId: "unrelated" });
@@ -162,7 +188,7 @@ it("refreshes content and run views without rereading ready management metadata"
   const current = render();
   expect(current.revisions).toMatchObject({ files: 1, tasks: 1, "*": 1 });
   expect(current.revisions.other).toBeUndefined();
-  expect(hooks.ui).toHaveBeenCalledTimes(uiReads + 3);
+  expect(hooks.ui).toHaveBeenCalledTimes(uiReads + 2);
   expect(hooks.list).toHaveBeenCalledTimes(1);
   expect(hooks.settings).toHaveBeenCalledTimes(1);
 });
@@ -176,14 +202,15 @@ it("refreshes genuine and legacy directory changes and merges dynamic tools with
     { owner: "enabled" },
     { owner: "binding" },
     { owner: "reimported", codeChanged: true },
+    { kind: "connections" as const, owner: "reimported", codeChanged: true },
   ]) {
     change(event);
     await flush();
   }
-  expect(hooks.list).toHaveBeenCalledTimes(6);
-  expect(hooks.services.tools.changes).toHaveBeenCalledTimes(6);
+  expect(hooks.list).toHaveBeenCalledTimes(7);
+  expect(hooks.services.tools.changes).toHaveBeenCalledTimes(7);
   expect(hooks.toolListeners.size).toBe(1);
-  expect(render().codeRevisions.reimported).toBe(1);
+  expect(render().codeRevisions.reimported).toBe(2);
   hooks.settings.mockResolvedValue({
     tools: [{ definition: tool("dynamic.live") }],
   });
@@ -193,7 +220,7 @@ it("refreshes genuine and legacy directory changes and merges dynamic tools with
     "disabled.static",
     "dynamic.live",
   ]);
-  expect(hooks.list).toHaveBeenCalledTimes(6);
+  expect(hooks.list).toHaveBeenCalledTimes(7);
   hooks.list.mockResolvedValue(snapshot(tool("replacement.static")));
   change({ owner: "reimported", codeChanged: true });
   await flush();

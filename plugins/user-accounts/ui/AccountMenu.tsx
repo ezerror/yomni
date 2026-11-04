@@ -3,10 +3,14 @@ import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-con
 import { scopedCommands } from "@anypal/plugin-sdk/application-clients";
 
 import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import {
+  observePluginChanges,
+  affectsPluginDeclarations,
+} from "@anypal/plugin-sdk/application-clients";
 import { observeAccountSession } from "@anypal/plugin-sdk/application-clients";
 import { readPluginCatalog } from "./catalog";
 import { useEffect, useState } from "react";
+import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
 import { Menu, type MenuItem } from "@anypal/ui/menu";
 import { type Appearance } from "@anypal/ui/appearance";
 import {
@@ -93,40 +97,44 @@ export function AccountMenu({
   useEffect(() => {
     let alive = true;
     let generation = 0;
-    const refresh = () => {
+    const refresh = createLatestRefresh(async (isCurrent) => {
       const version = ++generation;
-      void scopedPlugins(projectId, undefined, platform)
-        .commands()
-        .then((items) => {
-          if (alive && version === generation)
-            setCommands(items.filter((item) => item.accountMenu));
-        })
-        .catch((error) => {
-          if (alive && version === generation) {
-            setCommands([]);
-            setError(accountError(error));
-          }
-        });
-      void readPluginCatalog(platform, projectId)
-        .then((snapshot) => {
-          if (!alive || version !== generation) return;
-          setThemes(
-            snapshot.plugins.filter(isAvailableThemePlugin).map((item) => ({
-              id: `plugin:${item.manifest.id}`,
-              title: localizeMetadata(item.manifest, i18n.language).name,
-            })),
-          );
-        })
-        .catch((error) => {
-          if (alive && version === generation) setError(accountError(error));
-        });
-    };
-    void refresh();
+      await Promise.all([
+        scopedPlugins(projectId, undefined, platform)
+          .commands()
+          .then((items) => {
+            if (alive && version === generation && isCurrent())
+              setCommands(items.filter((item) => item.accountMenu));
+          })
+          .catch((error) => {
+            if (alive && version === generation && isCurrent()) {
+              setCommands([]);
+              setError(accountError(error));
+            }
+          }),
+        readPluginCatalog(platform, projectId)
+          .then((snapshot) => {
+            if (!alive || version !== generation || !isCurrent()) return;
+            setThemes(
+              snapshot.plugins.filter(isAvailableThemePlugin).map((item) => ({
+                id: `plugin:${item.manifest.id}`,
+                title: localizeMetadata(item.manifest, i18n.language).name,
+              })),
+            );
+          })
+          .catch((error) => {
+            if (alive && version === generation && isCurrent())
+              setError(accountError(error));
+          }),
+      ]);
+    });
+    void refresh.refresh();
     const unsubscribe = observePluginChanges((event) => {
-      if (event.kind !== "content" || event.codeChanged) void refresh();
+      if (affectsPluginDeclarations(event)) void refresh.refresh();
     }, platform);
     return () => {
       alive = false;
+      refresh.dispose();
       unsubscribe();
     };
   }, [projectId, i18n.language, menuRevision]);

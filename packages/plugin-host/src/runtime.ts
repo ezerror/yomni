@@ -1391,11 +1391,13 @@ export class PluginRuntime {
         () => {
           selected.delete(selection);
           if (!selected.size) selections.delete(alias);
-          if (!selection.operation) this.changed({ owner: id });
+          if (!selection.operation)
+            this.changed({ kind: "connections", owner: id });
         },
         { once: true },
       );
-      if (!selection.operation) this.changed({ owner: id });
+      if (!selection.operation)
+        this.changed({ kind: "connections", owner: id });
     }
     const callScope = (
       next?: import("@anypal/contracts").ServiceCallScope,
