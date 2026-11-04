@@ -93,9 +93,11 @@ export class ToolAuthorizations {
       throw new Error("Invalid tool authorization claim");
     const record = this.records.get(value.authorization);
     const caller = context.callerAuthority;
-    const provider = this.host
-      .catalog!.list()
-      .find((row) => row.manifest.id === record?.owner);
+    const provider = record
+      ? this.host
+          .catalog!.list(record.owner)
+          .find((row) => row.manifest.id === record.owner)
+      : undefined;
     if (
       !record ||
       !caller ||

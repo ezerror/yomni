@@ -236,6 +236,28 @@ export class PluginService {
   serviceHandle(owner: string, alias: string, projectId?: string) {
     return this.runtime.serviceHandle(owner, alias, projectId);
   }
+  /** Native adapters enter through the current declared connection after a rebind. */
+  admitNativeServiceHandle(owner: string, alias: string, signal?: AbortSignal) {
+    const resolve = () => this.runtime.serviceHandle(owner, alias);
+    try {
+      return resolve();
+    } catch (error) {
+      if (
+        this.runtime.available(owner) ||
+        this.compositionTransaction.getStore()?.active
+      )
+        throw error;
+      return this.admitNativeService(owner, signal).then(resolve);
+    }
+  }
+  private async admitNativeService(owner: string, signal?: AbortSignal) {
+    await (signal ? cancellable(this.queue, signal) : this.queue);
+    signal?.throwIfAborted();
+    if (!this.runtime.available(owner) && this.runtime.canDemand(owner)) {
+      const activating = this.demand(owner);
+      await (signal ? cancellable(activating, signal) : activating);
+    }
+  }
   selectService(
     owner: string,
     alias: string,
@@ -970,6 +992,9 @@ export class PluginService {
     { projectId: string; sessionId: string; path: string }
   >();
   private queue = Promise.resolve();
+  private readonly compositionTransaction = new AsyncLocalStorage<{
+    active: boolean;
+  }>();
   constructor(
     private readonly file: string,
     storageRoot: string,
@@ -2852,7 +2877,16 @@ export class PluginService {
     if (notify) this.notify();
   }
   private serialize<T>(action: () => Promise<T>): Promise<T> {
-    const result = this.queue.then(action);
+    const result = this.queue.then(() => {
+      const transaction = { active: true };
+      return this.compositionTransaction.run(transaction, async () => {
+        try {
+          return await action();
+        } finally {
+          transaction.active = false;
+        }
+      });
+    });
     this.queue = result.then(
       () => undefined,
       () => undefined,

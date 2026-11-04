@@ -38,7 +38,7 @@ export class RunEventPublisher {
     this.notify(event);
   }
 
-  /** An already-persisted state can still update the UI when its journal is unavailable. */
+  /** Publish live display estimates or already-committed state without a journal write. */
   notify(event: RunEvent): void {
     try {
       this.emit(this.live.apply(event));

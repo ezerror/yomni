@@ -656,7 +656,8 @@ export interface PluginCatalogEntry {
 }
 
 export interface PluginCatalogApi {
-  list(): readonly PluginCatalogEntry[];
+  /** Omit the plugin ID to list the entire catalog. */
+  list(pluginId?: string): readonly PluginCatalogEntry[];
   /** Subscribe before taking a snapshot; events announce committed catalog changes. */
   changes(signal?: AbortSignal): AsyncIterableIterator<number>;
 }

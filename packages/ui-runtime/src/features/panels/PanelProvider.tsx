@@ -119,12 +119,14 @@ export function PanelProvider({
   shellWidth = Infinity,
   sidebarVisible = true,
   accountKey = "",
+  adoptedDraftSessionId,
 }: {
   ensureSession: () => Promise<void>;
   children: React.ReactNode;
   shellWidth?: number;
   sidebarVisible?: boolean;
   accountKey?: string;
+  adoptedDraftSessionId?: string | undefined;
 }): React.JSX.Element {
   const platform = useApplicationPlatform();
   const { descriptors, sessionId, projectId, actions } = usePluginUi();
@@ -154,7 +156,12 @@ export function PanelProvider({
     | undefined
   >(undefined);
   const [launchError, setLaunchError] = useState("");
-  const workspace = useWorkspacePanels(projectId, sessionId, accountKey);
+  const workspace = useWorkspacePanels(
+    projectId,
+    sessionId,
+    accountKey,
+    adoptedDraftSessionId,
+  );
   const { tabs, setTabs, layout: preferredLayout, setLayout } = workspace;
   const panelState = (scope: string, key: string): PanelWorkspaceApi => {
     const instance = workspace.instance(scope, key);

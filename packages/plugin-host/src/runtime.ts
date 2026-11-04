@@ -296,10 +296,18 @@ export class PluginRuntime {
         throw new Error("Plugin catalog generation expired");
     };
     return Object.freeze({
-      list: () => {
+      list: (pluginId?: string) => {
         check();
+        const selected =
+          pluginId === undefined ? undefined : this.entries.get(pluginId);
+        const entries =
+          pluginId === undefined
+            ? [...this.entries.values()]
+            : selected
+              ? [selected]
+              : [];
         return immutableMetadata(
-          [...this.entries.values()].map((value) => ({
+          entries.map((value) => ({
             manifest: structuredClone(value.source.manifest),
             generation: value.generation,
             enabled:

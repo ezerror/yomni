@@ -6,6 +6,7 @@ import type {
   SessionId,
 } from "./domain";
 import type { ConversationService } from "./conversation-service";
+import type { RunEventPublisher } from "./run-event-publisher";
 import { RunMetricsTracker } from "./run-metrics";
 import { isWindowsReplacementConflict } from "./atomic-file";
 
@@ -17,7 +18,7 @@ type ProjectionStore = Pick<
   | "appendToolTurn"
 >;
 
-/** Persists each stream event before the Agent requests the next one. */
+/** Persists run checkpoints and projects live status to the conversation. */
 export class RunStreamProjector {
   readonly metrics: RunMetricsTracker;
   private contentValue = "";
@@ -35,7 +36,7 @@ export class RunStreamProjector {
     messages: readonly ChatMessage[],
     private readonly external: boolean,
     private readonly store: ProjectionStore,
-    private readonly publish: (event: RunEvent) => Promise<void>,
+    private readonly events: Pick<RunEventPublisher, "publish" | "notify">,
     private readonly acceptExternalTool: (
       event: Extract<AgentEvent, { type: "external-tool" }>,
     ) => Promise<void>,
@@ -63,14 +64,23 @@ export class RunStreamProjector {
     return this.blocksValue;
   }
 
-  private async publishMetrics(): Promise<void> {
+  private metricsEvent(): Extract<RunEvent, { type: "run.metrics" }> {
     this.lastMetricsAt = performance.now();
-    const metrics = this.metrics.snapshot();
+    return {
+      type: "run.metrics",
+      sessionId: this.sessionId,
+      runId: this.runId,
+      metrics: this.metrics.snapshot(),
+    };
+  }
+
+  private async publishMetrics(): Promise<void> {
+    const event = this.metricsEvent();
     try {
       await this.store.updateRunDraft(this.sessionId, this.runId, {
         content: this.contentValue,
         thinking: this.thinkingValue,
-        metrics,
+        metrics: event.metrics,
       });
     } catch (error) {
       // The draft is a recoverable streaming cache. Authoritative tool turns and
@@ -84,12 +94,7 @@ export class RunStreamProjector {
         );
       }
     }
-    await this.publish({
-      type: "run.metrics",
-      sessionId: this.sessionId,
-      runId: this.runId,
-      metrics,
-    });
+    await this.events.publish(event);
   }
 
   /** Returns true only when the model completed its stream. */
@@ -108,7 +113,13 @@ export class RunStreamProjector {
         },
         event.phase === "start",
       );
-      if (event.phase === "start") this.metrics.resetThinking();
+      if (event.phase === "start") {
+        this.metrics.resetThinking();
+        // The model request follows this estimate. Display it immediately and
+        // persist it with the next streaming checkpoint or terminal reply.
+        this.events.notify(this.metricsEvent());
+        return false;
+      }
       await this.publishMetrics();
     } else if (event.type === "tool-round-prepared") {
       this.blocksValue = undefined;
@@ -120,7 +131,7 @@ export class RunStreamProjector {
         assistant: event.assistant,
       });
     } else if (event.type === "context-compacting") {
-      await this.publish({
+      await this.events.publish({
         type: "run.compaction",
         state: "running",
         sessionId: this.sessionId,
@@ -132,7 +143,7 @@ export class RunStreamProjector {
           this.sessionId,
           event.checkpoint,
         );
-      await this.publish({
+      await this.events.publish({
         type: "run.compaction",
         state: "completed",
         sessionId: this.sessionId,
@@ -149,7 +160,7 @@ export class RunStreamProjector {
       await this.store.appendToolTurn(this.sessionId, event.messages);
       this.contentValue = "";
       this.thinkingValue = "";
-      await this.publish({
+      await this.events.publish({
         type: "run.step.saved",
         messages: event.messages,
         sessionId: this.sessionId,
@@ -160,7 +171,7 @@ export class RunStreamProjector {
         type: "result",
         message: event.message,
       });
-      await this.publish({
+      await this.events.publish({
         type: "tool.finished",
         message: event.message,
         sessionId: this.sessionId,
@@ -171,7 +182,7 @@ export class RunStreamProjector {
         type: "dispatched",
         callId: event.call.id,
       });
-      await this.publish({
+      await this.events.publish({
         type: "tool.started",
         sessionId: this.sessionId,
         runId: this.runId,
@@ -179,7 +190,7 @@ export class RunStreamProjector {
         call: event.call,
       });
     } else if (event.type === "tool-input-delta") {
-      await this.publish({
+      await this.events.publish({
         type: "tool.input.delta",
         sessionId: this.sessionId,
         runId: this.runId,
@@ -194,7 +205,7 @@ export class RunStreamProjector {
       this.blocksValue = structuredClone(event.blocks);
     } else if (event.type === "message-phase") {
       this.phaseValue = event.phase;
-      await this.publish({
+      await this.events.publish({
         type: "model.message.phase",
         phase: event.phase,
         sessionId: this.sessionId,
@@ -203,7 +214,7 @@ export class RunStreamProjector {
     } else if (event.type === "text-delta") {
       this.contentValue += event.text;
       this.metrics.addText(event.text);
-      await this.publish({
+      await this.events.publish({
         type: "model.text.delta",
         sessionId: this.sessionId,
         runId: this.runId,
@@ -212,7 +223,7 @@ export class RunStreamProjector {
     } else if (event.type === "thinking-delta") {
       this.thinkingValue += event.text;
       this.metrics.addThinking(event.text);
-      await this.publish({
+      await this.events.publish({
         type: "model.thinking.delta",
         sessionId: this.sessionId,
         runId: this.runId,

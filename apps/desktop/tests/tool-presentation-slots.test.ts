@@ -4,10 +4,8 @@ import { ToolSlotService } from "../src/main/plugin-surfaces/tool-slot-service";
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
 import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
-import {
-  AGENT_TOOL_PRESENTATION_SLOTS,
-  type AgentToolView,
-} from "@anypal/contracts/agent-tools";
+import type { AgentToolView } from "@anypal/contracts/agent-tools";
+import { readPluginManifest } from "@anypal/plugin-host/testing";
 
 function fixture() {
   const snapshot: AgentToolView = {
@@ -290,7 +288,15 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
   const available = (owner: string) => enabled.has(owner);
   const registry = new SlotRegistry(available);
   enabled.add("pal.agent-tools");
-  registry.register("pal.agent-tools", [], AGENT_TOOL_PRESENTATION_SLOTS, []);
+  const manifest = readPluginManifest(
+    new URL("../../../plugins/agent-tools/", import.meta.url),
+  );
+  registry.register(
+    "pal.agent-tools",
+    [],
+    manifest.declarations?.provides?.slots ?? [],
+    [],
+  );
   const commands = new CommandRegistry(available, () => []);
   const lifetime = new AbortController();
   const instances = new SlotInstanceService(registry, commands);
@@ -301,7 +307,13 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
   };
   const contribution = (owner: string) => ({
     id: owner + ".approval",
-    target: { slot: "pal.agent-tools.ui.tool.approval", version: 1 },
+    target: {
+      slot:
+        owner === "terminal"
+          ? "pal.app-tools.ui.tool.approval"
+          : "pal.agent-tools.ui.tool.approval",
+      version: 1,
+    },
     content: contents,
     commands: [owner + ".read", owner + ".write"],
   });

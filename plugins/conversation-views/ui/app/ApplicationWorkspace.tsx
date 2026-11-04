@@ -2196,6 +2196,7 @@ function ProjectApp({
       />
       <PanelProvider
         accountKey={accountKey}
+        adoptedDraftSessionId={conversations.adoptedDraftSessionId}
         ensureSession={conversations.ensureSession}
         shellWidth={shellWidth}
         sidebarVisible={sidebarVisible}

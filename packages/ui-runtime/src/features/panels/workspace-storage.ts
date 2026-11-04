@@ -23,6 +23,7 @@ async function store(
   mode: IDBTransactionMode,
   key: string,
   value?: WorkspaceSnapshot,
+  previousKey?: string,
 ) {
   const db = await (connection ??= database().catch((error) => {
     connection = undefined;
@@ -30,23 +31,34 @@ async function store(
   }));
   return new Promise<unknown>((resolve, reject) => {
     const transaction = db.transaction("workspaces", mode);
-    const request = value
-      ? transaction.objectStore("workspaces").put(value, key)
-      : transaction.objectStore("workspaces").get(key);
+    const workspaces = transaction.objectStore("workspaces");
+    const request = value ? workspaces.put(value, key) : workspaces.get(key);
+    if (previousKey) workspaces.delete(previousKey);
     transaction.oncomplete = () => resolve(request.result);
     transaction.onabort = () => reject(transaction.error);
     transaction.onerror = () => reject(transaction.error);
   });
 }
 /** One transaction stores layout and checkpoints together. Runtime handles never cross restart. */
-export async function saveWorkspace(key: string, value: WorkspaceSnapshot) {
-  await store("readwrite", key, {
-    version: 1,
-    layout: value.layout,
-    tabs: value.tabs
-      .filter((tab) => !tab.stageId && tab.id !== "host.injected")
-      .map(({ nativeSurfaceId: _surface, instance: _instance, ...tab }) => tab),
-  });
+export async function saveWorkspace(
+  key: string,
+  value: WorkspaceSnapshot,
+  previousKey?: string,
+) {
+  await store(
+    "readwrite",
+    key,
+    {
+      version: 1,
+      layout: value.layout,
+      tabs: value.tabs
+        .filter((tab) => !tab.stageId && tab.id !== "host.injected")
+        .map(
+          ({ nativeSurfaceId: _surface, instance: _instance, ...tab }) => tab,
+        ),
+    },
+    previousKey,
+  );
 }
 export async function loadWorkspace(
   key: string,

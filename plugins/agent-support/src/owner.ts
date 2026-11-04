@@ -232,6 +232,12 @@ export class AgentSupportOwner {
     if (!context?.finalization) this.snapshot = this.host.catalog!.list();
     return this.snapshot;
   }
+  private currentEntry(owner: string, context?: ServiceCallContext) {
+    const entries = context?.finalization
+      ? this.snapshot
+      : this.host.catalog!.list(owner);
+    return entries.find((entry) => entry.manifest.id === owner);
+  }
   private pending(owner: string) {
     return [...this.cleanupPending.values()].some((owners) =>
       owners.has(owner),
@@ -328,9 +334,7 @@ export class AgentSupportOwner {
       selectionScope,
     );
     context.signal.throwIfAborted();
-    const entry = this.current().find(
-      (entry) => entry.manifest.id === provider.owner,
-    );
+    const entry = this.currentEntry(provider.owner);
     if (!entry?.available)
       throw new Error("Enable the selected support provider and retry");
     const selected = { ...provider, generation: entry.generation, handle };
@@ -348,9 +352,7 @@ export class AgentSupportOwner {
         return false;
       }
     }
-    const entry = this.current().find(
-      (entry) => entry.manifest.id === provider.owner,
-    );
+    const entry = this.currentEntry(provider.owner);
     return (
       !!entry &&
       entry.generation === provider.generation &&
@@ -428,9 +430,7 @@ export class AgentSupportOwner {
       (id) => visibleTools.has(id),
     );
     for (const owner of new Set(providers.map((provider) => provider.owner))) {
-      const entry = this.current(context).find(
-        (entry) => entry.manifest.id === owner,
-      )!;
+      const entry = this.currentEntry(owner, context)!;
       const declarations = entry.manifest.promptSections ?? [];
       const source = providers.find((provider) => provider.owner === owner)!;
       registry.register(

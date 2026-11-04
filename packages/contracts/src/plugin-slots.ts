@@ -19,6 +19,8 @@ export interface PluginSlotDefinition {
   readonly id: string;
   readonly version: number;
   readonly kind: PluginKindRef;
+  /** Previous IDs accepted for contributions of this version. Mounts still use id. */
+  readonly contributionAliases?: readonly string[];
 }
 export interface PluginSlotContribution {
   readonly id: string;

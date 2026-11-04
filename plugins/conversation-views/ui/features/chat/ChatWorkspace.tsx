@@ -1894,19 +1894,18 @@ export function ChatWorkspace({
       stream.thinking,
     ],
   );
+  const showWelcome = !optimisticMessages.length && !running && !pending;
   const centered =
     !presentation.title &&
     !activeConversationView &&
-    !conversation?.messages.length &&
-    !running &&
-    !pending &&
+    showWelcome &&
     !stageActive &&
     !conversation?.toolExecution;
   const nativeEmpty =
     !!activeConversationView &&
     (workbenchView
       ? !workbenchHasContent && !pending
-      : !conversation?.messages.length && !running && !pending);
+      : showWelcome);
   const previewSource =
     focusedNativeMessage ||
     conversation?.messages.filter((message) => message.role === "user").at(-1)
@@ -2523,7 +2522,7 @@ export function ChatWorkspace({
                       }}
                     />
                   )}
-                {!centered && !conversation?.messages.length && !running && (
+                {!centered && showWelcome && (
                   <ConversationWelcome
                     className="empty-state"
                     icon={presentation.welcomeIcon ?? <AppMark />}
@@ -2815,7 +2814,7 @@ export function ChatWorkspace({
                 />
               </>
             )}
-            {!workbenchView && !conversation && projectSelector && (
+            {!workbenchView && !conversation && showWelcome && projectSelector && (
               <div className="composer-project-bar">
                 <div className="composer-project-bar-project">
                   {projectSelector?.("composer")}

@@ -144,7 +144,12 @@ export const declarationsSchema = z
         slots: z
           .array(
             z
-              .object({ id, version: z.number().int().positive(), kind: ref })
+              .object({
+                id,
+                version: z.number().int().positive(),
+                kind: ref,
+                contributionAliases: z.array(id).optional(),
+              })
               .strict(),
           )
           .optional(),

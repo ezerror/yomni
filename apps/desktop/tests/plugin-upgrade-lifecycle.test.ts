@@ -5,6 +5,11 @@ import {
   type PluginSource,
 } from "@anypal/plugin-host";
 import type { PluginContext, ServiceHandle } from "@anypal/contracts";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { PluginService } from "../src/main/plugins/plugin-service";
+import { currentServiceHandle } from "../src/main/plugins/current-service-handle";
 
 const providerId = "example.provider";
 const serviceId = "example.provider.records";
@@ -248,5 +253,106 @@ it("reconnects static consumers when a failed same-ID candidate is replaced by t
     await expect(original.call("read", {})).rejects.toThrow();
   } finally {
     await f.runtime.close();
+  }
+});
+
+it("admits native operations through the replacement connection after a plugin upgrade", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pal-native-rebind-"));
+  const cleanupEntered = deferred();
+  const cleanup = deferred();
+  const reads = vi.fn();
+  const source = (label: string): PluginSource => ({
+    manifest: parsePluginManifest({
+      id: providerId,
+      name: providerId,
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "embedded",
+      permissions: [],
+      declarations: {},
+      provides: { [serviceId]: contract },
+    }),
+    load: async () => ({
+      activate: async (context) => {
+        if (label === "old") {
+          context.lifetime.defer(async () => {
+            cleanupEntered.resolve();
+            await cleanup.promise;
+          });
+        }
+        return {
+          services: {
+            [serviceId]: {
+              ...contract,
+              methods: {
+                read: {
+                  call: async () => {
+                    reads(label);
+                    return label;
+                  },
+                },
+              },
+            },
+          },
+        };
+      },
+    }),
+  });
+  const consumer = "example.native-client";
+  const service = new PluginService(
+    join(root, "prefs.json"),
+    join(root, "storage"),
+    [],
+    {
+      development: true,
+      embeddedSources: [
+        source("old"),
+        {
+          manifest: parsePluginManifest({
+            id: consumer,
+            name: consumer,
+            version: "1.0.0",
+            apiVersion: 1,
+            main: "embedded",
+            permissions: [],
+            declarations: {},
+            consumes: { records: { ...contract, autoBind: true } },
+          }),
+          load: async () => ({ activate: async () => ({}) }),
+        },
+      ],
+    },
+  );
+  try {
+    await service.initialize();
+    const native = currentServiceHandle(
+      () => service.serviceHandle(consumer, "records"),
+      (scope) =>
+        service.admitNativeServiceHandle(consumer, "records", scope?.signal),
+    );
+    await expect(native.call("read", {})).resolves.toBe("old");
+    const replacement = service.deployDevelopment("test", [source("new")]);
+    await cleanupEntered.promise;
+    expect(() => service.serviceHandle(consumer, "records")).toThrow(
+      "Service consumer unavailable",
+    );
+
+    const pending = expect(native.call("read", {})).resolves.toBe("new");
+    const controller = new AbortController();
+    const cancelled = expect(
+      native.call("read", {}, { signal: controller.signal }),
+    ).rejects.toThrow("Cancelled native request");
+    controller.abort(new Error("Cancelled native request"));
+    await cancelled;
+    expect(reads.mock.calls).toEqual([["old"]]);
+
+    cleanup.resolve();
+    await replacement;
+    await pending;
+    expect(reads.mock.calls).toEqual([["old"], ["new"]]);
+  } finally {
+    cleanup.resolve();
+    await service.close();
+    await rm(root, { recursive: true, force: true });
   }
 });

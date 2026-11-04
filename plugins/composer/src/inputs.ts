@@ -14,7 +14,6 @@ import {
   COMPOSER_SOURCE_CONTRACT,
   type ComposerInvocation,
   type ComposerSourceCatalog,
-  type ComposerSourceDefinition,
   type ComposerOwnedDescriptor,
 } from "@anypal/contracts/composer";
 import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
@@ -69,18 +68,19 @@ export function createComposerInputs(host: PluginContext) {
       ? { write: host.services.workflowWrite }
       : {}),
   });
-  async function directory(context: ServiceCallContext) {
+  async function directory(context: ServiceCallContext, definitionId?: string) {
     context.signal.throwIfAborted();
     const catalog = host.catalog?.list() ?? [];
-    const result: {
-      definition: ComposerSourceDefinition;
+    const sources: Promise<{
       owner: string;
-      generation: number;
       handle: ServiceHandle;
-      revision: string;
-    }[] = [];
+      catalog: ComposerSourceCatalog;
+    }>[] = [];
+    const sourceScope = scope(context);
     for (const row of catalog) {
       if (!row.enabled || (!row.available && !row.demandable)) continue;
+      const owner = row.manifest.id;
+      if (definitionId && !definitionId.startsWith(owner + ".")) continue;
       for (const [service, offer] of Object.entries(
         row.manifest.provides ?? {},
       )) {
@@ -90,32 +90,33 @@ export function createComposerInputs(host: PluginContext) {
           (offer.transport ?? "clone") !== "clone"
         )
           continue;
-        const handle = await privateRun(() =>
-          host.selectService!(
-            "sources",
-            { provider: row.manifest.id, service },
-            scope(context),
-          ),
+        sources.push(
+          privateRun(async () => {
+            const handle = await host.selectService!(
+              "sources",
+              { provider: owner, service },
+              sourceScope,
+            );
+            const value = sourceCatalog.parse(
+              await handle.call("catalog", {}, sourceScope),
+            ) as ComposerSourceCatalog;
+            return { owner, handle, catalog: value };
+          }),
         );
-        const value = sourceCatalog.parse(
-          await privateRun(() => handle.call("catalog", {}, scope(context))),
-        ) as ComposerSourceCatalog;
-        for (const definition of value.definitions) {
-          if (!definition.id.startsWith(row.manifest.id + "."))
-            throw new Error("Invalid composer source ownership");
-          if (result.some((item) => item.definition.id === definition.id))
-            throw new Error("Multiple sources publish the same composer entry");
-          result.push({
-            definition,
-            owner: row.manifest.id,
-            generation: row.generation,
-            handle,
-            revision: value.revision,
-          });
-        }
       }
     }
-    return result;
+    const seen = new Set<string>();
+    return (await Promise.all(sources)).flatMap(
+      ({ owner, handle, catalog: value }) =>
+        value.definitions.map((definition) => {
+          if (!definition.id.startsWith(owner + "."))
+            throw new Error("Invalid composer source ownership");
+          if (seen.has(definition.id))
+            throw new Error("Multiple sources publish the same composer entry");
+          seen.add(definition.id);
+          return { definition, owner, handle, revision: value.revision };
+        }),
+    );
   }
   async function list(
     context: ServiceCallContext,
@@ -166,7 +167,7 @@ export function createComposerInputs(host: PluginContext) {
     const current = { ...context, signal };
     try {
       await conversation(current);
-      const entry = (await directory(current)).find(
+      const entry = (await directory(current, input.id)).find(
         (item) => item.definition.id === input.id,
       );
       if (!entry) throw new Error("Enable this input provider and retry");

@@ -5,8 +5,10 @@ const state = vi.hoisted(() => ({
   cursor: 0,
   slots: [] as any[],
   effects: [] as (() => void)[],
+  create: vi.fn(),
   get: vi.fn(),
   list: vi.fn(),
+  start: vi.fn(),
 }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
@@ -57,10 +59,13 @@ vi.mock("react-i18next", () => ({
 }));
 vi.mock("@anypal/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({}) }));
 vi.mock("../ui/app/conversation-api", () => ({
-  conversationApi: { get: state.get, list: state.list },
+  conversationApi: { create: state.create, get: state.get, list: state.list },
 }));
+vi.mock("../ui/app/run-api", () => ({ runApi: { start: state.start } }));
+vi.mock("../ui/app/timing", () => ({ recordWorkbenchTiming: async () => {} }));
 vi.mock("@anypal/plugin-sdk/application-clients", async original => ({
   ...await original<typeof import("@anypal/plugin-sdk/application-clients")>(),
+  scopedComposer: () => ({ list: async () => [] }),
   useApplicationServices: () => ({ conversations: { onChanged: () => () => {} } }),
 }));
 vi.mock("@anypal/plugin-sdk/composer-ui", async original => ({
@@ -94,6 +99,8 @@ const render = (key = "mode-b") => {
 };
 beforeEach(() => {
   state.slots = [];
+  state.create.mockReset().mockResolvedValue(row("created"));
+  state.start.mockReset().mockResolvedValue({ runId: "run" });
   state.get.mockReset().mockImplementation(async (id: string) => row(id));
   state.list.mockReset().mockResolvedValue([]);
   vi.stubGlobal("localStorage", {
@@ -150,4 +157,19 @@ it("does not restore saved history after an explicit selection in the new contex
   restored.resolve(row("saved"));
   await Promise.resolve();
   expect(render("mode-b").active?.id).toBe("target");
+});
+
+it("marks the conversation created by the first send for panel adoption", async () => {
+  let hook = render();
+  await hook.refresh();
+  await hook.send(
+    "first message",
+    { profileId: "profile", model: "model", reasoningEffort: "none" },
+  );
+  hook = render();
+  expect(hook.active?.id).toBe("created");
+  expect(hook.adoptedDraftSessionId).toBe("created");
+
+  await hook.select("history" as SessionId);
+  expect(render().adoptedDraftSessionId).toBeUndefined();
 });

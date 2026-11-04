@@ -266,14 +266,15 @@ app.whenReady().then(async () => {
   const windowDelivery = new WindowDelivery();
   const nativeNetwork = new NativeNetworkAdapter();
   nativeNetwork.start();
+  const nativeHandle = (owner: string, alias: string) =>
+    currentServiceHandle(
+      () => plugins.serviceHandle(owner, alias),
+      (scope) => plugins.admitNativeServiceHandle(owner, alias, scope?.signal),
+    );
   const domainHandle = (alias: string) =>
-    currentServiceHandle(() =>
-      plugins.serviceHandle(DESKTOP_DATA_OWNER, alias),
-    );
+    nativeHandle(DESKTOP_DATA_OWNER, alias);
   const getAttachmentHandle = (alias: string) =>
-    currentServiceHandle(() =>
-      plugins.serviceHandle(DESKTOP_CONTENT_OWNER, alias),
-    );
+    nativeHandle(DESKTOP_CONTENT_OWNER, alias);
   const attachments = new AttachmentClient({
     content: getAttachmentHandle("attachmentContent"),
     catalog: getAttachmentHandle("attachmentCatalog"),
@@ -295,16 +296,12 @@ app.whenReady().then(async () => {
     },
   );
   const workspaceBindings = new ConversationWorkspaceClient(
-    currentServiceHandle(() =>
-      plugins.serviceHandle(DESKTOP_WORKSPACE_OWNER, "workspaceBindings"),
-    ),
+    nativeHandle(DESKTOP_WORKSPACE_OWNER, "workspaceBindings"),
   );
   let nativeWorkspaceBindings =
     (): readonly import("@anypal/contracts/ui-frames").NativeUiBinding[] => [];
   const modelHandle = (alias: string) =>
-    currentServiceHandle(() =>
-      plugins.serviceHandle(DESKTOP_MODELS_OWNER, alias),
-    );
+    nativeHandle(DESKTOP_MODELS_OWNER, alias);
   const modelChoices = new ModelConversationClient(modelHandle("profiles"));
   const directoryGrants = new DirectoryGrantRegistry(async (owner) => {
     const path = join(paths.pluginStorage, owner);
@@ -514,9 +511,7 @@ app.whenReady().then(async () => {
     },
   );
   const toolHandle = (alias: string) =>
-    currentServiceHandle(() =>
-      plugins.serviceHandle(DESKTOP_TOOLS_OWNER, alias),
-    );
+    nativeHandle(DESKTOP_TOOLS_OWNER, alias);
   const tools = new AgentToolsClient({
     catalog: toolHandle("catalog"),
     management: toolHandle("management"),
@@ -614,12 +609,8 @@ app.whenReady().then(async () => {
     sandboxDocuments.preview(input, context);
   let webPages: ReturnType<typeof registerWebPreview>;
   const composerInputs = new ComposerInputsClient({
-    query: currentServiceHandle(() =>
-      plugins.serviceHandle(DESKTOP_COMPOSER_OWNER, "inputsQuery"),
-    ),
-    operations: currentServiceHandle(() =>
-      plugins.serviceHandle(DESKTOP_COMPOSER_OWNER, "inputsOperations"),
-    ),
+    query: nativeHandle(DESKTOP_COMPOSER_OWNER, "inputsQuery"),
+    operations: nativeHandle(DESKTOP_COMPOSER_OWNER, "inputsOperations"),
   });
   const requestUi = registerPluginUiIpc(
     plugins,
@@ -635,11 +626,7 @@ app.whenReady().then(async () => {
     requestUi,
     workspaceBindings,
     attachments,
-    new ComposerClient(
-      currentServiceHandle(() =>
-        plugins.serviceHandle(DESKTOP_COMPOSER_OWNER, "drafts"),
-      ),
-    ),
+    new ComposerClient(nativeHandle(DESKTOP_COMPOSER_OWNER, "drafts")),
     modelChoices,
     composerInputs,
   );

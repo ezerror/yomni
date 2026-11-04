@@ -30,6 +30,7 @@ function harness(external = false, persistCheckpoint = true) {
   const publish = vi.fn(async (event) => {
     order.push(event.type);
   });
+  const notify = vi.fn();
   const acceptExternalTool = vi.fn(async () => {
     order.push("external-tool");
   });
@@ -40,11 +41,11 @@ function harness(external = false, persistCheckpoint = true) {
     [user],
     external,
     store as never,
-    publish,
+    { publish, notify },
     acceptExternalTool,
     persistCheckpoint,
   );
-  return { projector, order, store, publish, acceptExternalTool };
+  return { projector, order, store, publish, notify, acceptExternalTool };
 }
 
 describe("RunStreamProjector", () => {
@@ -68,8 +69,8 @@ describe("RunStreamProjector", () => {
     expect(projector.modelBlocks).toBeUndefined();
   });
 
-  it("persists request attribution with metrics and replaces it at the next request boundary", async () => {
-    const { projector, store } = harness();
+  it("shows the request estimate live and persists attribution with provider usage", async () => {
+    const { projector, store, notify, publish } = harness();
     const breakdown = {
       estimatedTokens: 100,
       parts: [{ category: "skills" as const, tokens: 100 }],
@@ -82,7 +83,16 @@ describe("RunStreamProjector", () => {
       breakdown,
     });
     expect(projector.metrics.snapshot().context?.breakdown).toEqual(breakdown);
-    expect(store.updateRunDraft.mock.calls.length).toBeGreaterThan(0);
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "run.metrics",
+        metrics: expect.objectContaining({
+          context: expect.objectContaining({ breakdown }),
+        }),
+      }),
+    );
+    expect(store.updateRunDraft).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
     await projector.accept({
       type: "context-usage",
       phase: "end",
@@ -95,6 +105,8 @@ describe("RunStreamProjector", () => {
       breakdown,
       usage: { inputTokens: 50 },
     });
+    expect(store.updateRunDraft).toHaveBeenCalledOnce();
+    expect(publish).toHaveBeenCalledOnce();
     await projector.accept({
       type: "context-usage",
       phase: "start",
@@ -119,7 +131,7 @@ describe("RunStreamProjector", () => {
         for (let index = 0; index < 3; index++)
           await projector.accept({
             type: "context-usage",
-            phase: "start",
+            phase: "end",
             inputTokens: 10,
             inputBudget: 1000,
           });
@@ -144,7 +156,7 @@ describe("RunStreamProjector", () => {
     await expect(
       projector.accept({
         type: "context-usage",
-        phase: "start",
+        phase: "end",
         inputTokens: 10,
         inputBudget: 1000,
       }),

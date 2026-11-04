@@ -6,7 +6,6 @@ import type {
 } from "@anypal/contracts/plugin";
 import type { PluginPermissionDefinition } from "@anypal/contracts";
 import {
-  AGENT_TOOL_PRESENTATION_SLOTS,
   AGENT_TOOLS_CATALOG_CONTRACT,
   AGENT_TOOLS_EXECUTION_CONTRACT,
   AGENT_TOOLS_MANAGEMENT_CONTRACT,
@@ -30,9 +29,11 @@ export const activate: PluginModule["activate"] = async (host) => {
     ...(timeoutMs === undefined ? {} : { timeoutMs }),
   });
   return {
-    slotContributions: declaration.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
-    kinds: declaration.declarations.provides.kinds as import("@anypal/contracts").PluginKindDefinition[],
-    slots: AGENT_TOOL_PRESENTATION_SLOTS,
+    slotContributions: declaration.declarations.consumes
+      .slots as import("@anypal/contracts").PluginSlotContribution[],
+    kinds: declaration.declarations.provides
+      .kinds as import("@anypal/contracts").PluginKindDefinition[],
+    slots: declaration.declarations.provides.slots,
     permissions: declaration.declarations.provides
       .permissions as readonly PluginPermissionDefinition[],
     services: {

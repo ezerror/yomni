@@ -26,7 +26,7 @@ const require = createRequire(import.meta.url),
 afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
-async function fixture() {
+async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
   const root = await mkdtemp(join(tmpdir(), "composer-inputs-"));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   await writeFile(join(root, "note.txt"), "File mention evidence");
@@ -265,6 +265,15 @@ async function fixture() {
     manifest: readPluginManifest(directory),
     load: async () => require(entry),
   });
+  if (extraCatalog)
+    runtime.add(
+      own("example.extra", ["pal.composer.read"], {
+        "example.extra.source": {
+          ...COMPOSER_SOURCE_CONTRACT,
+          methods: { catalog: extraCatalog },
+        },
+      }),
+    );
   let consumer!: PluginContext;
   runtime.add({
     manifest: parsePluginManifest({
@@ -294,6 +303,7 @@ async function fixture() {
       "pal.conversation-workflow",
       "pal.app-workspaces",
       "example.inputs",
+      ...(extraCatalog ? ["example.extra"] : []),
       "pal.composer",
       "example.frontend",
     ]),
@@ -340,6 +350,21 @@ it("lists and resolves a file mention through the SDK producer and real command 
     expect.objectContaining({ runId: "", sessionId: f.sessionId }),
   );
   expect(f.observed.mock.calls[0]![0]).not.toHaveProperty("projectId");
+});
+it("resolves a chosen input without querying unrelated plugin catalogs", async () => {
+  const call = vi.fn(async () => {
+    throw new Error("Unrelated provider unavailable");
+  });
+  const f = await fixture({ requiredPermissions: ["pal.composer.read"], call });
+  const scoped = f.client.withScope({ sessionId: f.sessionId });
+  await expect(
+    scoped.call({
+      id: "example.inputs.files",
+      operation: "search",
+      request: { locale: "en", query: "note" },
+    }),
+  ).resolves.toEqual({ items: [{ id: "note.txt", title: "Note" }] });
+  expect(call).not.toHaveBeenCalled();
 });
 it("persists a visible command result through the workflow owner and cancels an in-flight input action", async () => {
   const f = await fixture(),

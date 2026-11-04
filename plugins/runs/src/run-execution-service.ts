@@ -48,7 +48,7 @@ export class RunExecutionService {
       | "update"
       | "closeInput"
     >,
-    private readonly events: Pick<RunEventPublisher, "publish">,
+    private readonly events: Pick<RunEventPublisher, "publish" | "notify">,
     private readonly agentResolver: Pick<
       RunAgentResolver,
       "resolve" | "prepareTools" | "closeTools"
@@ -109,7 +109,7 @@ export class RunExecutionService {
       context.messages,
       profile.connection?.kind === "agent",
       this.conversations,
-      (event) => this.events.publish(event),
+      this.events,
       (event) => cliTools.accept(event),
       !context.compiled,
     );
@@ -128,9 +128,11 @@ export class RunExecutionService {
     const finishChanges = () =>
       isWorkspaceDisconnected(workspacePath) ? [] : (changes?.finish() ?? []);
     try {
-      const beginCapture = async () => {
-        if (isWorkspaceDisconnected(workspacePath)) return undefined;
-        return this.beginChanges?.({
+      controller.signal.throwIfAborted();
+      const captureChanges = async () => {
+        if (isWorkspaceDisconnected(workspacePath)) return;
+        const captureAt = performance.now();
+        changes = await this.beginChanges?.({
           ...(input.projectId ? { projectId: input.projectId } : {}),
           sessionId: input.sessionId,
           runId,
@@ -140,40 +142,48 @@ export class RunExecutionService {
             captureController.signal,
           ]),
         });
+        recordRunStartTiming({
+          phase: "execution.change.subscribe",
+          sessionId: input.sessionId,
+          runId,
+          elapsedMs: Math.round(performance.now() - captureAt),
+          detail: this.beginChanges ? "provider enabled" : "no provider",
+        });
       };
-      // Subscribers are registered before any tool can publish a change.
-      const captureAt = performance.now();
-      changes = await beginCapture();
-      recordRunStartTiming({
-        phase: "execution.change.subscribe",
-        sessionId: input.sessionId,
-        runId,
-        elapsedMs: Math.round(performance.now() - captureAt),
-        detail: this.beginChanges ? "provider enabled" : "no provider",
-      });
-      const statusAt = performance.now();
-      await this.conversations.updateRun(input.sessionId, runId, {
-        status: "running",
-        updatedAt: new Date().toISOString(),
-      });
-      recordRunStartTiming({
-        phase: "execution.status.saved",
-        sessionId: input.sessionId,
-        runId,
-        elapsedMs: Math.round(performance.now() - statusAt),
-      });
-      await this.events.publish({
-        type: "run.started",
-        sessionId: input.sessionId,
-        runId,
-      });
-      recordRunStartTiming({
-        phase: "execution.started.published",
-        sessionId: input.sessionId,
-        runId,
-        elapsedMs: Math.round(performance.now() - executionAt),
-      });
-      await this.agentResolver.prepareTools(toolContext);
+      const publishStart = async () => {
+        const statusAt = performance.now();
+        await this.conversations.updateRun(input.sessionId, runId, {
+          status: "running",
+          updatedAt: new Date().toISOString(),
+        });
+        recordRunStartTiming({
+          phase: "execution.status.saved",
+          sessionId: input.sessionId,
+          runId,
+          elapsedMs: Math.round(performance.now() - statusAt),
+        });
+        await this.events.publish({
+          type: "run.started",
+          sessionId: input.sessionId,
+          runId,
+        });
+        recordRunStartTiming({
+          phase: "execution.started.published",
+          sessionId: input.sessionId,
+          runId,
+          elapsedMs: Math.round(performance.now() - executionAt),
+        });
+      };
+      // Open the tool scope and register change capture while saving the run.
+      // Wait for every setup to settle so cleanup owns every acquired resource.
+      const startup = await Promise.allSettled([
+        captureChanges(),
+        publishStart(),
+        this.agentResolver.prepareTools(toolContext),
+      ]);
+      for (const result of startup)
+        if (result.status === "rejected") throw result.reason;
+      controller.signal.throwIfAborted();
       const conversation = await this.conversations.get(input.sessionId);
       const primary = !!conversation?.executionBinding;
       const delegate =
@@ -230,8 +240,7 @@ export class RunExecutionService {
             }
           : undefined,
       );
-      const checkpoint = (await this.conversations.get(input.sessionId))
-        ?.contextCheckpoint;
+      const checkpoint = conversation?.contextCheckpoint;
       for await (const event of loop.run({
         reportToolProgress: async (toolCallId, message) => {
           if (controller.signal.aborted) return;

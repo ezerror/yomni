@@ -737,7 +737,8 @@
           "kind": {
             "id": "pal.ui.tool.presentation",
             "version": 1
-          }
+          },
+          "contributionAliases": ["pal.app-tools.ui.tool.approval"]
         },
         {
           "id": "pal.agent-tools.ui.tool.result",
@@ -745,7 +746,8 @@
           "kind": {
             "id": "pal.ui.tool.presentation",
             "version": 1
-          }
+          },
+          "contributionAliases": ["pal.app-tools.ui.tool.result"]
         }
       ],
       "kinds": [

@@ -57,6 +57,10 @@ it("provides an empty substrate and lists disabled or deferred declarations with
   const wanted = new Set(["example.reader", "example.deferred"]);
   await runtime.reconcile(wanted, {}, new Set(["example.reader"]));
   const rows = catalog.list();
+  expect(catalog.list("example.deferred")).toEqual(
+    rows.filter((row) => row.manifest.id === "example.deferred"),
+  );
+  expect(catalog.list("example.missing")).toEqual([]);
   expect(
     rows.find((row) => row.manifest.id === "example.deferred"),
   ).toMatchObject({
@@ -80,14 +84,8 @@ it("provides an empty substrate and lists disabled or deferred declarations with
   await runtime.demand("example.deferred");
   expect((await next).done).toBe(false);
   expect(load).toHaveBeenCalledOnce();
-  expect(
-    catalog.list().find((row) => row.manifest.id === "example.deferred")!
-      .available,
-  ).toBe(true);
-  expect(
-    catalog.list().find((row) => row.manifest.id === "example.deferred")!
-      .generation,
-  ).toBeGreaterThan(
+  expect(catalog.list("example.deferred")[0]!.available).toBe(true);
+  expect(catalog.list("example.deferred")[0]!.generation).toBeGreaterThan(
     rows.find((row) => row.manifest.id === "example.deferred")!.generation,
   );
   await changes.return!();

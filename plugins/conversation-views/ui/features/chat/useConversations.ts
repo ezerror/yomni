@@ -73,6 +73,7 @@ export function useConversations(
       cache.current.delete(cache.current.keys().next().value!);
   }
   const activeRef = useRef<Conversation | null>(null);
+  const adoptedDraft = useRef<SessionId | undefined>(undefined);
   const selectionVersion = useRef(0);
   const refreshVersion = useRef(0);
   const projectRef = useRef(projectId);
@@ -83,6 +84,7 @@ export function useConversations(
     refreshVersion.current += 1;
     selectionVersion.current += 1;
     activeRef.current = null;
+    adoptedDraft.current = undefined;
     setActive(null);
     setArchived(false);
     setError("");
@@ -214,6 +216,7 @@ export function useConversations(
   }, [projectId, listProjectIds, modeKey, refresh]);
 
   function newDraft(targetProjectId = projectId): void {
+    adoptedDraft.current = undefined;
     try {
       localStorage.removeItem(
         modeKey
@@ -261,7 +264,11 @@ export function useConversations(
     }
     await refresh();
   }
-  async function select(id: SessionId, signal?: AbortSignal): Promise<void> {
+  async function select(
+    id: SessionId,
+    signal?: AbortSignal,
+    adoptDraft = false,
+  ): Promise<void> {
     if (signal?.aborted) return;
     const retrying = failedSelectionId.current === id;
     setSelectionError("");
@@ -299,6 +306,7 @@ export function useConversations(
         ),
       };
       remember(conversation);
+      if (adoptDraft && !activeRef.current) adoptedDraft.current = id;
       activeRef.current = conversation;
       setActive((current) =>
         current?.updatedAt === conversation.updatedAt &&
@@ -414,8 +422,8 @@ export function useConversations(
           projectRef.current === projectId
         ) {
           moveNewComposerDraft(draftScope, receipt.sessionId);
-          await select(receipt.sessionId as SessionId).catch((cause: unknown) =>
-            reportError(cause),
+          await select(receipt.sessionId as SessionId, undefined, true).catch(
+            (cause: unknown) => reportError(cause),
           );
         }
         await refresh().catch((cause: unknown) => reportError(cause));
@@ -452,6 +460,7 @@ export function useConversations(
       projectRef.current === projectId
     ) {
       if (newSession) moveNewComposerDraft(draftScope, target.id);
+      if (!activeRef.current) adoptedDraft.current = target.id;
       activeRef.current = target;
       setActive(target);
     }
@@ -470,6 +479,7 @@ export function useConversations(
     )
       return;
     if (modeKey) moveNewComposerDraft(draftScope, draft.id);
+    adoptedDraft.current = draft.id;
     activeRef.current = draft;
     setActive(draft);
   }
@@ -515,6 +525,8 @@ export function useConversations(
     update,
     remove,
     active,
+    adoptedDraftSessionId:
+      active?.id === adoptedDraft.current ? active?.id : undefined,
     draftGeneration,
     selectionGeneration,
     error: selectionError || error,

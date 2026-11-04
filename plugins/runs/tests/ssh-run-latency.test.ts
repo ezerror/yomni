@@ -39,16 +39,20 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
     update: vi.fn(async () => {}),
   };
   const begin = vi.fn((_context: any) => baseline);
+  const prepareTools = vi.fn(async () => {});
   const service = new RunExecutionService(
     store as any,
     {
       publish: async (event) => {
         published.push(event);
       },
+      notify: (event) => {
+        published.push(event);
+      },
     },
     {
       resolve: async () => ({ run }),
-      prepareTools: async () => {},
+      prepareTools,
       closeTools: async () => {},
     } as any,
     { steers: async () => [] },
@@ -71,6 +75,8 @@ function fixture(run: () => AsyncIterable<AgentEvent>, baseline: Promise<any>) {
     published,
     terminal,
     begin,
+    prepareTools,
+    store,
     execute: (path: string, controller = new AbortController()) =>
       service.execute(input, "run" as any, [], {} as any, controller, path),
   };
@@ -96,6 +102,29 @@ it("registers the change subscription before streaming a connected remote reply"
   expect(changes.finish).toHaveBeenCalledOnce();
   expect(changes.dispose).toHaveBeenCalledOnce();
   expect(f.terminal.complete).toHaveBeenCalledOnce();
+});
+it("prepares the tool scope and change subscription while the running state is saved", async () => {
+  const status = Promise.withResolvers<void>();
+  const streamed = vi.fn();
+  const f = fixture(async function* () {
+    streamed();
+    yield { type: "text-delta", text: "remote reply" };
+  }, Promise.resolve(capture()));
+  f.store.updateRun.mockReturnValueOnce(status.promise);
+  const running = f.execute("ssh://test/project");
+  try {
+    await vi.waitFor(() => expect(f.prepareTools).toHaveBeenCalledOnce());
+    expect(f.begin).toHaveBeenCalledOnce();
+    expect(f.store.updateRun).toHaveBeenCalledOnce();
+    expect(f.published).toEqual([]);
+    expect(streamed).not.toHaveBeenCalled();
+  } finally {
+    status.resolve();
+    await running;
+  }
+  expect(streamed).toHaveBeenCalledOnce();
+  expect(f.store.get).toHaveBeenCalledOnce();
+  expect(f.published[0].type).toBe("run.started");
 });
 it("allows an offline SSH reply without preparing a remote change subscription", async () => {
   connected = false;

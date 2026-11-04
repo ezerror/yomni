@@ -23,6 +23,9 @@ function storage() {
             queueMicrotask(() => transaction.oncomplete?.());
             return { result: structuredClone(values.get(key)) };
           },
+          delete(key: string) {
+            values.delete(key);
+          },
         }),
       };
       return transaction;
@@ -94,4 +97,20 @@ it("restores every persisted tab and nested pane without a count or split-depth 
     ),
   ).toBe(true);
   expect(restored?.tabs.at(-1)?.checkpoint).toEqual(tabs.at(-1)?.checkpoint);
+});
+
+it("moves the draft layout and removes the old checkpoint", async () => {
+  vi.resetModules();
+  storage();
+  const { saveWorkspace, loadWorkspace } = await import(
+    "../src/features/panels/workspace-storage"
+  );
+  const layout = initialDockLayout();
+  layout.visible.right = true;
+  await saveWorkspace("draft", { version: 1, tabs: [], layout });
+
+  await saveWorkspace("new-session", { version: 1, tabs: [], layout }, "draft");
+
+  expect((await loadWorkspace("new-session"))?.layout.visible.right).toBe(true);
+  expect(await loadWorkspace("draft")).toBeUndefined();
 });

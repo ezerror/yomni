@@ -21,6 +21,7 @@ export class SlotRegistry {
     string,
     { owner: string; definition: PluginSlotDefinition }
   >();
+  private readonly contributionAliases = new Map<string, string>();
   private readonly contributions = new Map<string | symbol, SlotMatch>();
   private generation = 0;
   private readonly listeners = new Set<() => void>();
@@ -42,6 +43,11 @@ export class SlotRegistry {
   owner(slot: string): string | undefined {
     return this.definitions.get(slot)?.owner;
   }
+  private contributionSlot(slot: string): string {
+    return this.definitions.has(slot)
+      ? slot
+      : (this.contributionAliases.get(slot) ?? slot);
+  }
   register(
     owner: string,
     kinds: readonly PluginKindDefinition[],
@@ -53,6 +59,7 @@ export class SlotRegistry {
       throw new Error("Host namespace is reserved");
     const undoKinds = this.kinds.register(owner, kinds);
     const addedSlots: string[] = [],
+      addedAliases: string[] = [],
       addedItems: (string | symbol)[] = [];
     try {
       for (const value of slots) {
@@ -69,6 +76,12 @@ export class SlotRegistry {
           definition: structuredClone(value),
         });
         addedSlots.push(value.id);
+        for (const alias of value.contributionAliases ?? []) {
+          if (alias === value.id || this.contributionAliases.has(alias))
+            throw new Error("Duplicate slot contribution alias: " + alias);
+          this.contributionAliases.set(alias, value.id);
+          addedAliases.push(alias);
+        }
       }
       for (const value of contributions) {
         assertId(owner, value.id);
@@ -106,7 +119,8 @@ export class SlotRegistry {
         const ref =
           "kind" in target
             ? { id: target.kind, version: target.version }
-            : this.definitions.get(target.slot)?.definition.kind;
+            : this.definitions.get(this.contributionSlot(target.slot))
+                ?.definition.kind;
         const kind = ref && this.kinds.resolve(ref);
         if (kind && (!kind.mode || !kind.content(item.contribution.content)))
           throw new Error(
@@ -115,6 +129,7 @@ export class SlotRegistry {
       }
     } catch (error) {
       for (const id of addedSlots) this.definitions.delete(id);
+      for (const id of addedAliases) this.contributionAliases.delete(id);
       for (const id of addedItems) this.contributions.delete(id);
       undoKinds();
       throw error;
@@ -129,7 +144,11 @@ export class SlotRegistry {
     );
     return () => {
       for (const [id, entry] of registeredSlots)
-        if (this.definitions.get(id) === entry) this.definitions.delete(id);
+        if (this.definitions.get(id) === entry) {
+          this.definitions.delete(id);
+          for (const alias of entry!.definition.contributionAliases ?? [])
+            this.contributionAliases.delete(alias);
+        }
       for (const [id, entry] of registeredItems)
         if (this.contributions.get(id) === entry) this.contributions.delete(id);
       undoKinds();
@@ -164,7 +183,9 @@ export class SlotRegistry {
         if (!this.available(item.owner, projectId)) return false;
         const target = item.contribution.target;
         const slot =
-          "slot" in target ? this.definitions.get(target.slot) : undefined;
+          "slot" in target
+            ? this.definitions.get(this.contributionSlot(target.slot))
+            : undefined;
         if (
           "slot" in target &&
           (!slot ||
@@ -225,7 +246,7 @@ export class SlotRegistry {
         const target = item.contribution.target;
         const matching =
           "slot" in target
-            ? target.slot === slot &&
+            ? this.contributionSlot(target.slot) === slot &&
               target.version === entry.definition.version
             : kind.ancestors.has(`${target.kind}@${target.version}`);
         if (!matching || !this.available(item.owner, projectId)) return false;

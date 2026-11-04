@@ -14,6 +14,9 @@ import {
 } from "./workspace-storage";
 
 type RecordState = WorkspaceSnapshot & {
+  id: string;
+  scope: string;
+  adoptedFrom?: string;
   loaded: boolean;
   changed: boolean;
   timer?: ReturnType<typeof setTimeout>;
@@ -26,41 +29,70 @@ export function useWorkspacePanels(
   projectId: string,
   sessionId: string,
   account = "",
+  adoptedDraftSessionId?: string,
 ) {
   const key = JSON.stringify([account, projectId, sessionId]);
-  const records = useRef(new Map<string, RecordState>());
+  const byScope = useRef(new Map<string, RecordState>()).current;
+  const byId = useRef(new Map<string, RecordState>()).current;
   const [, render] = useReducer((value: number) => value + 1, 0);
-  let current = records.current.get(key);
+  let current = byScope.get(key);
   if (!current) {
-    current = {
-      version: 1,
-      tabs: [],
-      layout: initialDockLayout(),
-      loaded: false,
-      changed: false,
-    };
-    records.current.set(key, current);
+    const draftScope = JSON.stringify([account, projectId, ""]);
+    const draft =
+      sessionId && sessionId === adoptedDraftSessionId
+        ? byScope.get(draftScope)
+        : undefined;
+    if (
+      draft &&
+      (draft.tabs.length ||
+        draft.layout.visible.right ||
+        draft.layout.visible.bottom)
+    ) {
+      // Move the workspace without remounting its tabs or rebinding their requests.
+      byScope.delete(draftScope);
+      draft.scope = key;
+      draft.adoptedFrom = draftScope;
+      draft.loaded = true;
+      draft.changed = true;
+      current = draft;
+    } else {
+      current = {
+        id: crypto.randomUUID(),
+        scope: key,
+        version: 1,
+        tabs: [],
+        layout: initialDockLayout(),
+        loaded: false,
+        changed: false,
+      };
+      byId.set(current.id, current);
+    }
+    byScope.set(key, current);
   }
-  const flush = useCallback((scope: string, state: RecordState) => {
+  const flush = useCallback((state: RecordState) => {
     clearTimeout(state.timer);
     if (!state.loaded || !state.changed) return;
     state.changed = false;
-    void saveWorkspace(scope, state).catch((error) => {
+    const previousScope = state.adoptedFrom;
+    delete state.adoptedFrom;
+    void saveWorkspace(state.scope, state, previousScope).catch((error) => {
       state.changed = true;
+      if (previousScope) state.adoptedFrom = previousScope;
       console.error("Workspace checkpoint could not be saved", error);
     });
   }, []);
   const changed = useCallback(
-    (scope: string, state: RecordState) => {
+    (state: RecordState) => {
       state.changed = true;
       clearTimeout(state.timer);
-      state.timer = setTimeout(() => flush(scope, state), 200);
+      state.timer = setTimeout(() => flush(state), 200);
       render();
     },
     [flush],
   );
   useEffect(() => {
-    const state = records.current.get(key)!;
+    const state = current;
+    if (state.adoptedFrom) flush(state);
     if (state.loaded) return;
     let alive = true;
     void loadWorkspace(key)
@@ -70,7 +102,7 @@ export function useWorkspacePanels(
         if (saved && !state.changed) Object.assign(state, saved);
         state.loaded = true;
         render();
-        if (state.changed) changed(key, state);
+        if (state.changed) changed(state);
       })
       .catch((error) => {
         if (!alive) return;
@@ -80,12 +112,11 @@ export function useWorkspacePanels(
       });
     return () => {
       alive = false;
-      flush(key, state);
+      flush(state);
     };
-  }, [key, changed, flush]);
+  }, [current, key, changed, flush]);
   useEffect(() => {
-    const save = () =>
-      records.current.forEach((state, scope) => flush(scope, state));
+    const save = () => byId.forEach(flush);
     const hide = () => {
       if (document.visibilityState === "hidden") save();
     };
@@ -96,45 +127,44 @@ export function useWorkspacePanels(
       window.removeEventListener("pagehide", save);
       document.removeEventListener("visibilitychange", hide);
     };
-  }, [flush]);
+  }, [byId, flush]);
   const setTabs = useCallback(
     (next: SetStateAction<PanelTab[]>) => {
-      const state = records.current.get(key)!;
+      const state = current;
       const tabs = apply(next, state.tabs);
       if (tabs === state.tabs) return;
       state.tabs = tabs.map((tab) =>
         tab.instance ? tab : { ...tab, instance: crypto.randomUUID() },
       );
-      changed(key, state);
+      changed(state);
     },
-    [key, changed],
+    [current, changed],
   );
   const setLayout = useCallback(
     (next: SetStateAction<DockLayout>) => {
-      const state = records.current.get(key)!;
+      const state = current;
       const layout = apply(next, state.layout);
       if (layout === state.layout) return;
       state.layout = layout;
-      changed(key, state);
+      changed(state);
     },
-    [key, changed],
+    [current, changed],
   );
   return {
     instance(scope: string, tabKey: string) {
-      return records.current.get(scope)?.tabs.find((tab) => tab.key === tabKey)
-        ?.instance;
+      return byId.get(scope)?.tabs.find((tab) => tab.key === tabKey)?.instance;
     },
     checkpoint(scope: string, tabKey: string) {
-      return records.current.get(scope)?.tabs.find((tab) => tab.key === tabKey)
+      return byId.get(scope)?.tabs.find((tab) => tab.key === tabKey)
         ?.checkpoint;
     },
-    workspaceKey: key,
+    workspaceKey: current.id,
     tabs: current.tabs,
     setTabs,
     layout: current.layout,
     setLayout,
-    retained: [...records.current].flatMap(([workspaceKey, state]) =>
-      state.tabs.map((tab) => ({ workspaceKey, tab })),
+    retained: [...byId.values()].flatMap((state) =>
+      state.tabs.map((tab) => ({ workspaceKey: state.id, tab })),
     ),
     update(
       scope: string,
@@ -142,7 +172,7 @@ export function useWorkspacePanels(
       instance: string | undefined,
       next: (tab: PanelTab) => PanelTab,
     ) {
-      const state = records.current.get(scope);
+      const state = byId.get(scope);
       if (!state || !state.tabs.some((tab) => tab.key === tabKey)) return;
       let modified = false;
       state.tabs = state.tabs.map((tab) => {
@@ -151,7 +181,7 @@ export function useWorkspacePanels(
         modified ||= value !== tab;
         return value;
       });
-      if (modified) changed(scope, state);
+      if (modified) changed(state);
     },
   };
 }
