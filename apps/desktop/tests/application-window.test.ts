@@ -77,6 +77,62 @@ afterEach(async () => {
   electron.protocols.clear();
 });
 
+it.each([false, true])(
+  "reveals a hidden window without restoring its maximized=%s state, and restores only when minimized",
+  async (maximized) => {
+    const signal = new AbortController().signal;
+    const host = new PluginWindowHost({
+      select: () => ({
+        owner: "example.ui",
+        frontend: "main",
+        entry: "index.html",
+        signal,
+        read: async () => ({ body: new Uint8Array(), mime: "text/html" }),
+      }),
+      handle: async () => {
+        throw new Error("No service needed");
+      },
+      changed: () => () => {},
+    });
+    cleanups.push(() => host.dispose());
+    const sender = Object.assign(new EventEmitter(), {
+      id: 42,
+      mainFrame: {},
+      send: vi.fn(),
+      isDestroyed: () => false,
+    });
+    const window = Object.assign(new EventEmitter(), {
+      webContents: sender,
+      isDestroyed: () => false,
+      isMaximized: () => maximized,
+      isMinimized: vi.fn(() => false),
+      isFullScreen: () => false,
+      isFocused: () => false,
+      isVisible: () => false,
+      restore: vi.fn(),
+      show: vi.fn(),
+      focus: vi.fn(),
+      loadURL: vi.fn(async () => {}),
+    });
+    host.attach(window as never, PLATFORM_MAIN_WINDOW_SLOT);
+    const invoke = electron.handlers.get("pal.application.window")!;
+    const event = { sender, senderFrame: sender.mainFrame };
+    await invoke(event, { operation: "show" });
+    expect(window.restore).not.toHaveBeenCalled();
+    expect(window.show).toHaveBeenCalledTimes(1);
+    expect(window.focus).toHaveBeenCalledTimes(1);
+
+    window.isMinimized.mockReturnValue(true);
+    await invoke(event, { operation: "show" });
+    expect(window.restore).toHaveBeenCalledTimes(1);
+    expect(window.show).toHaveBeenCalledTimes(2);
+    expect(window.focus).toHaveBeenCalledTimes(2);
+    expect(window.restore.mock.invocationCallOrder[0]).toBeLessThan(
+      window.show.mock.invocationCallOrder[1]!,
+    );
+  },
+);
+
 it("loads a declared root frontend, uses its ordinary data services and releases them with its window", async () => {
   const runtime = new PluginRuntime(
     [],

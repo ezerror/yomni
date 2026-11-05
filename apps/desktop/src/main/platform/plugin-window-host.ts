@@ -221,6 +221,12 @@ export class PluginWindowHost {
         .strict()
         .parse(input);
       if (operation === "state") return this.state(window);
+      if (operation === "show") {
+        if (window.isMinimized()) window.restore();
+        window.show();
+        window.focus();
+        return;
+      }
       window[operation]();
     });
     ipcMain.handle("pal.application.close-listen", (event, raw) => {

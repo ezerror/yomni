@@ -33,6 +33,7 @@ export interface PlatformWindowApi {
   maximize(): Promise<void>;
   restore(): Promise<void>;
   close(): Promise<void>;
+  /** Reveal and focus this window, restoring only if minimized and retaining its size/maximized state. */
   show(): Promise<void>;
   hide(): Promise<void>;
   onCloseRequested(listener: () => void): () => void;

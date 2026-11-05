@@ -166,7 +166,7 @@ it("keeps tray activation, new/open conversation, close preferences and quit act
   await flush();
   hooks.listeners.get("action")!({ id: "conversation:chat" });
   await flush();
-  expect(hooks.platform.window.restore).toHaveBeenCalledTimes(4);
+  expect(hooks.platform.window.restore).not.toHaveBeenCalled();
   expect(hooks.platform.window.show).toHaveBeenCalledTimes(4);
   expect(newConversation).toHaveBeenCalledTimes(1);
   expect(openConversation).toHaveBeenCalledWith({ sessionId: "chat" });

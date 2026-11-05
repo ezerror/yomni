@@ -29,7 +29,6 @@ export function CloseApplicationDialog() {
     const platform = applicationPlatform();
     const services = applicationServices();
     const show = async () => {
-      await platform.window.restore();
       await platform.window.show();
     };
     const refresh = async () => {
