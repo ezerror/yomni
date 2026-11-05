@@ -134,6 +134,19 @@
   left: 100%;
   transform: none;
 }
+.panel-workspace-layout[data-right-expanded="true"]
+  .panel-region-resize:not(.panel-region-resize-bottom) {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 8px;
+  z-index: 20;
+}
+.panel-workspace-layout[data-right-expanded="true"]
+  .panel-region-resize:not(.panel-region-resize-bottom)::before {
+  left: 0;
+}
 .panel-workspace-layout[data-resize-region="right"]
   .panel-region-resize:not(.panel-region-resize-bottom)::before,
 .panel-workspace-layout[data-resize-region="bottom"]

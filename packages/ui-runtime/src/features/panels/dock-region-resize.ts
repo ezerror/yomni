@@ -46,19 +46,17 @@ export function rightRegionDragAction(requested: number, width: number) {
 export function rightRegionDragWidth(requested: number, width: number) {
   const action = rightRegionDragAction(requested, width);
   if (action === "hide") return 0;
-  if (action === "expand") return Math.max(0, width - 8);
+  if (action === "expand") return Math.max(0, width);
   const { minimum, maximum } = rightRegionBounds(width);
   return Math.max(minimum, Math.min(maximum, requested));
 }
-import { paneIds, type DockLayout, type DockRegion } from "./dock-layout";
+import type { DockLayout, DockRegion } from "./dock-layout";
 
 export function visibleExpandedRegion(
   layout: DockLayout,
   expanded: DockRegion | null,
 ): DockRegion | null {
-  return expanded &&
-    layout.visible[expanded] &&
-    paneIds(layout.regions[expanded]).some((id) => layout.paneTabs[id]?.length)
+  return expanded && layout.visible[expanded] && layout.regions[expanded]
     ? expanded
     : null;
 }

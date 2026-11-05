@@ -134,7 +134,17 @@ function withTabRemoved(layout: DockLayout, key: string): DockLayout {
   const paneTabs = { ...layout.paneTabs, [pane]: remaining };
   const activeTabs = { ...layout.activeTabs };
   if (activeTabs[pane] === key) activeTabs[pane] = remaining.at(-1) ?? "";
-  return { ...layout, paneTabs, activeTabs };
+  const region = regionForPane(layout, pane);
+  const emptiedExpandedRegion =
+    region &&
+    region === layout.expandedRegion &&
+    paneIds(layout.regions[region]).every((id) => !paneTabs[id]?.length);
+  return {
+    ...layout,
+    paneTabs,
+    activeTabs,
+    ...(emptiedExpandedRegion ? { expandedRegion: null } : {}),
+  };
 }
 
 function collapseEmpty(layout: DockLayout, pane: string): DockLayout {

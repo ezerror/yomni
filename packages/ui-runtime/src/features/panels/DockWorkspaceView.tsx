@@ -65,6 +65,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
   }, [requestedExpanded, expanded, panels.rightAutoHidden]);
   const [resizing, setResizing] = useState<DockRegion | null>(null);
   const [rightDragWidth, setRightDragWidth] = useState<number | null>(null);
+  const [rightDragExpanded, setRightDragExpanded] = useState(false);
   const upperRef = useRef<HTMLDivElement>(null);
   const layoutRef = useRef<HTMLDivElement>(null);
   const stopDrag = useRef<(() => void) | null>(null);
@@ -77,6 +78,9 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     panels.layout.visible.bottom &&
     !!panels.layout.regions.bottom &&
     (expanded === null || expanded === "bottom");
+  const rightExpanded =
+    rightVisible &&
+    (rightDragWidth !== null ? rightDragExpanded : expanded === "right");
   const resizeRegion = (
     region: DockRegion,
     event: ReactPointerEvent<HTMLDivElement>,
@@ -99,9 +103,12 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
     let requestedSize = nextSize;
     let moved = false;
     const draw = () => {
-      if (region === "right")
+      if (region === "right") {
         setRightDragWidth(rightRegionDragWidth(requestedSize, upperRect.width));
-      else setBottomRatio(nextSize / layoutRect.height);
+        setRightDragExpanded(
+          rightRegionDragAction(requestedSize, upperRect.width) === "expand",
+        );
+      } else setBottomRatio(nextSize / layoutRect.height);
     };
     setResizing(region);
     const update = (move: PointerEvent) => {
@@ -140,6 +147,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       } else setBottomRatio(nextSize / layoutRect.height);
       setResizing(null);
       setRightDragWidth(null);
+      setRightDragExpanded(false);
       window.removeEventListener("pointermove", update);
       window.removeEventListener("pointerup", done);
       window.removeEventListener("pointercancel", done);
@@ -158,6 +166,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
       className="panel-workspace-layout panel-layout"
       data-resize-region={resizing ?? undefined}
       data-right-visible={rightVisible || undefined}
+      data-right-expanded={rightExpanded || undefined}
       data-expanded-pane={!!expandedPane || undefined}
     >
       <div ref={upperRef} className="panel-upper">
@@ -228,10 +237,6 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
               aria-label={zh ? "调整面板宽度" : "Resize panel"}
               aria-orientation="vertical"
               style={{
-                display:
-                  expanded === "right" && rightDragWidth === null
-                    ? "none"
-                    : undefined,
                 flexBasis: rightVisible ? 8 : 0,
                 overflow: rightVisible ? "visible" : "hidden",
               }}
@@ -252,6 +257,7 @@ export function DockWorkspaceView({ children }: { children: React.ReactNode }) {
                       ),
                     ),
                   );
+                  setExpanded(null);
                 }
               }}
             />
