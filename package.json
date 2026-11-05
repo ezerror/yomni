@@ -21,6 +21,7 @@
     "package:plugins": "node tools/workspace.mjs package:plugins",
     "package:desktop": "node tools/workspace.mjs package:desktop",
     "test:plugins": "node tools/plugins.mjs test",
+    "test:tools": "npm --workspace @anypal/desktop run test:all-tools",
     "dev:bridge": "node tools/dev-session.mjs",
     "release:app": "node tools/app-release.mjs",
     "check:release": "npm --prefix apps/desktop run boundary && npm --prefix apps/desktop run typecheck && npm --prefix apps/desktop test",
