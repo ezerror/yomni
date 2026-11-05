@@ -1870,6 +1870,7 @@ export class PluginService {
             : {}),
           dependents: this.dependents(id),
           removable:
+            this.prefs.installed.some((record) => record.id === id) ||
             this.origins.get(id) === "installed" ||
             !!(
               source?.resourcePath &&
@@ -2667,6 +2668,20 @@ export class PluginService {
       // rewriting the intent or changing the original config-retention rule.
       if (this.uninstallAwaitingRuntimeRemoval(id)) {
         await this.finishUninstallWithFeedback(id);
+        return;
+      }
+      if (
+        this.origins.get(id) === "bundled" &&
+        this.prefs.installed.some((record) => record.id === id)
+      ) {
+        // An invalid installed selection left the shipped source running.
+        // Remove that selection, not the fallback or its live dependents.
+        await this.savePreferences({
+          ...this.prefs,
+          installed: this.prefs.installed.filter((record) => record.id !== id),
+        });
+        this.discoveryErrors.delete(id);
+        this.notify({ owner: id });
         return;
       }
       const dependents = this.dependents(id);

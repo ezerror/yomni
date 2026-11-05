@@ -127,7 +127,17 @@ function InstalledPluginsPage({
   const configurationScope = { projectId: null };
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
-  const [uninstallId, setUninstallId] = useState<string>();
+  const [uninstallTarget, setUninstallTarget] = useState<{
+    id: string;
+    kind: "plugin" | "failed";
+  }>();
+  const uninstallId = uninstallTarget?.id;
+  const failedInstallation = uninstallTarget?.kind === "failed";
+  const bundledFallback =
+    failedInstallation &&
+    snapshot.plugins.some(
+      (item) => item.manifest.id === uninstallId && item.origin === "bundled",
+    );
   const [localInstallPlan, setLocalInstallPlan] = useState<PluginInstallPlan>();
   const packagePreparation = usePluginPackagePreparation();
   const [uninstallError, setUninstallError] = useState("");
@@ -180,9 +190,9 @@ function InstalledPluginsPage({
         ),
       );
     });
-  const remove = (id: string) => {
+  const remove = (id: string, kind: "plugin" | "failed" = "plugin") => {
     setUninstallError("");
-    setUninstallId(id);
+    setUninstallTarget({ id, kind });
   };
   const detail =
     selected?.kind === "plugin"
@@ -322,7 +332,9 @@ function InstalledPluginsPage({
         />
       )}
       {snapshot.plugins
-        .filter((item) => item.manifest.id === uninstallId)
+        .filter(
+          (item) => !failedInstallation && item.manifest.id === uninstallId,
+        )
         .map((item) => (
           <PluginUninstallDialog
             key={item.manifest.id}
@@ -330,14 +342,14 @@ function InstalledPluginsPage({
             busy={busy}
             error={uninstallError}
             onCancel={() => {
-              setUninstallId(undefined);
+              setUninstallTarget(undefined);
               setUninstallError("");
             }}
             onConfirm={() =>
               void perform(
                 async () => {
                   await pluginApi.remove(item.manifest.id);
-                  setUninstallId(undefined);
+                  setUninstallTarget(undefined);
                   setSelected(null);
                 },
                 (cause) => setUninstallError(String(cause)),
@@ -346,36 +358,51 @@ function InstalledPluginsPage({
           />
         ))}
       {uninstallId &&
-        !snapshot.plugins.some((item) => item.manifest.id === uninstallId) && (
+        (failedInstallation ||
+          !snapshot.plugins.some(
+            (item) => item.manifest.id === uninstallId,
+          )) && (
           <Dialog
             open
             onOpenChange={(open) => {
               if (!open && !busy) {
-                setUninstallId(undefined);
+                setUninstallTarget(undefined);
                 setUninstallError("");
               }
             }}
             title={
-              snapshot.errors.some(
-                (item) =>
-                  item.id === uninstallId &&
-                  item.message.includes("Plugin ID changed"),
-              )
+              failedInstallation
                 ? i18n.language.startsWith("zh")
-                  ? `移除“${uninstallId}”的旧安装记录？`
-                  : `Remove the old installation record for “${uninstallId}”?`
-                : t("plugins.remove") + ` ${uninstallId}？`
+                  ? "移除失败的安装记录？"
+                  : "Remove failed installation?"
+                : snapshot.errors.some(
+                      (item) =>
+                        item.id === uninstallId &&
+                        item.message.includes("Plugin ID changed"),
+                    )
+                  ? i18n.language.startsWith("zh")
+                    ? `移除“${uninstallId}”的旧安装记录？`
+                    : `Remove the old installation record for “${uninstallId}”?`
+                  : t("plugins.remove") + ` ${uninstallId}？`
             }
             description={
-              snapshot.errors.some(
-                (item) =>
-                  item.id === uninstallId &&
-                  item.message.includes("Plugin ID changed"),
-              )
-                ? i18n.language.startsWith("zh")
-                  ? "移除旧 ID 的注册和配置。原目录中的插件文件与存储数据会保留。"
-                  : "Remove the old ID and its settings. Files in the original directory and stored data are kept."
-                : t("plugins.removeConfirm")
+              failedInstallation
+                ? bundledFallback
+                  ? i18n.language.startsWith("zh")
+                    ? "只移除失败的外部安装记录。程序自带版本及其当前运行状态不变，插件存储数据保留。"
+                    : "Only the failed external installation record is removed. The bundled version keeps its current state, and stored plugin data is kept."
+                  : i18n.language.startsWith("zh")
+                    ? "从此应用中移除失败的安装记录，插件存储数据保留。"
+                    : "Remove the failed installation record from this app. Stored plugin data is kept."
+                : snapshot.errors.some(
+                      (item) =>
+                        item.id === uninstallId &&
+                        item.message.includes("Plugin ID changed"),
+                    )
+                  ? i18n.language.startsWith("zh")
+                    ? "移除旧 ID 的注册和配置。原目录中的插件文件与存储数据会保留。"
+                    : "Remove the old ID and its settings. Files in the original directory and stored data are kept."
+                  : t("plugins.removeConfirm")
             }
             footer={
               <>
@@ -383,7 +410,7 @@ function InstalledPluginsPage({
                   variant="quiet"
                   disabled={busy}
                   onClick={() => {
-                    setUninstallId(undefined);
+                    setUninstallTarget(undefined);
                     setUninstallError("");
                   }}
                 >
@@ -397,7 +424,7 @@ function InstalledPluginsPage({
                     void perform(
                       async () => {
                         await pluginApi.remove(uninstallId);
-                        setUninstallId(undefined);
+                        setUninstallTarget(undefined);
                       },
                       (cause) => setUninstallError(String(cause)),
                     )
@@ -631,7 +658,7 @@ function InstalledPluginsPage({
                     variant="outline"
                     size="small"
                     disabled={busy}
-                    onClick={() => remove(item.id)}
+                    onClick={() => remove(item.id, "failed")}
                   >
                     {item.message.includes("Plugin ID changed")
                       ? i18n.language.startsWith("zh")

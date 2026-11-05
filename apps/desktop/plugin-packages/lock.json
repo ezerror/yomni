@@ -110,16 +110,16 @@
       }
     },
     {
-      "sha256": "118200472e7dac0a1ae0463efd2e3a0db822c1235e543b000e9facf16f768d44",
-      "generation": "164b6705c314da63c8ee81fe36a391b158233dcf374c5f748620586968da7bd2",
       "id": "pal.app-shell",
       "version": "1.0.0",
+      "directory": "app-shell",
       "package": "pal.app-shell-1.0.0-win32-x64-149-164b6705c314.pal.tgz",
       "packageName": "@anypal/plugin-workbench",
+      "sha256": "118200472e7dac0a1ae0463efd2e3a0db822c1235e543b000e9facf16f768d44",
+      "generation": "164b6705c314da63c8ee81fe36a391b158233dcf374c5f748620586968da7bd2",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-shell",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
@@ -686,20 +686,20 @@
       }
     },
     {
+      "sha256": "cd67230adcbb194f45df001e061e41b65ad95f3b6ee8f87d6927ff5e7847984b",
+      "generation": "7b9c960930cadbf0ae542afc1da9ba94662d8bf8d3ad6a8c759c57b1775365f0",
       "id": "pal.plugin-manager",
       "version": "1.0.0",
-      "directory": "plugin-manager",
-      "package": "pal.plugin-manager-1.0.0-win32-x64-149-294592a35b69.pal.tgz",
+      "package": "pal.plugin-manager-1.0.0-win32-x64-149-7b9c960930ca.pal.tgz",
       "packageName": "@anypal/plugin-plugin-manager",
-      "sha256": "477847028e5dd86c3d087fd83da79ea2ed81ca6a6a553422a9c80166a392be74",
-      "generation": "294592a35b69f79122d5f7625653c5e20c8f71525e08fc5bd7bac1a15ce6b3c6",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "plugin-manager",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/plugin-manager",
-        "commit": "1fb800dc282924cde1885b7bcc92b2702f00fdba",
+        "commit": "2c85beba9aefe81d3dca393c0e0580e25ea72a58",
         "dirty": true
       }
     },

@@ -21,12 +21,12 @@ export function PluginUninstallDialog({
   const zh = i18n.language.startsWith("zh");
   const warning = item.bundledVersion
     ? zh
-      ? `移除独立更新，恢复内置版本 ${item.bundledVersion}，并在所有项目中停用。配置和存储数据保留。`
-      : `Remove the update, restore bundled version ${item.bundledVersion}, and disable it in all projects. Settings and data are kept.`
+      ? `移除独立更新，保留程序自带版本 ${item.bundledVersion}，并在此应用中停用。配置和存储数据保留。`
+      : `Remove the installed update. Bundled version ${item.bundledVersion} is kept and disabled in this app. Settings and data are kept.`
     : item.package || item.origin === "bundled"
       ? zh
-        ? "保留配置、存储数据和本地文件，重新安装后可继续使用。再次启用需要重新确认权限。"
-        : "Settings, stored data and local files are kept for reinstalling. Enabling again requires permission review."
+        ? "保留配置和存储数据，重新安装后可继续使用。再次启用需要重新确认权限。"
+        : "Settings and stored data are kept for reinstalling. Enabling again requires permission review."
       : zh
         ? "移除本地注册并清除插件配置，源文件和存储数据保留。之后可重新导入。"
         : "Local registration and settings are removed. Source files and stored data are kept; you can import it again.";
@@ -67,8 +67,8 @@ export function PluginUninstallDialog({
     >
       <p>
         {zh
-          ? "卸载后，所有项目将停止使用这个插件。"
-          : "This plugin will stop being available in all projects."}
+          ? "从此应用中移除所选的插件安装。"
+          : "Remove the selected plugin installation from this app."}
       </p>
       <DialogNotice tone="warning">{warning}</DialogNotice>
       {!!item.dependents?.length && (
