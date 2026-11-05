@@ -1,8 +1,16 @@
-import { afterEach, expect, it } from "vitest";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { stringify } from "yaml";
+import { parse, stringify } from "yaml";
+import { userScopeConfigurationPath } from "../src/main/plugins/plugin-config-store";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import {
   readPluginManifest,
@@ -23,10 +31,12 @@ async function fixture({
   override = "invalid",
   bundled = true,
   consumer = false,
+  clearLocalData,
 }: {
   override?: "invalid" | "valid" | "none";
   bundled?: boolean;
   consumer?: boolean;
+  clearLocalData?: (owner: string) => Promise<void>;
 } = {}) {
   const root = await mkdtemp(join(tmpdir(), "pal-uninstall-fallback-"));
   roots.push(root);
@@ -44,6 +54,7 @@ async function fixture({
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
+    config: { note: { type: "string", title: "Note", default: "" } },
     declarations: {},
     provides: {
       [`${CORE}.value`]: { contract: "example.value", apiVersion: 1 },
@@ -128,6 +139,7 @@ async function fixture({
       ...(bundled ? { pluginDirectories: [plugins] } : {}),
       globalComposition,
       grantsFile: grants,
+      ...(clearLocalData ? { clearLocalData } : {}),
       trustedBundled: {
         ...(bundled ? { [CORE]: core } : {}),
         ...(consumer ? { [CONSUMER]: caller } : {}),
@@ -267,4 +279,157 @@ it("still protects a pure shipped core when there is no installed override to re
     f.service.list().plugins.find((item) => item.manifest.id === CORE)
       ?.effectiveEnabled,
   ).toBe(true);
+});
+
+async function seedData(f: Awaited<ReturnType<typeof fixture>>) {
+  const storage = join(f.root, "storage", CORE);
+  const neighbor = join(f.root, "storage", "another.plugin");
+  for (const path of [storage, neighbor]) {
+    await mkdir(path, { recursive: true });
+    await writeFile(join(path, "data.json"), "retained data");
+  }
+  const scopes = [
+    f.globalComposition,
+    userScopeConfigurationPath(f.globalComposition, "unopened-project"),
+    userScopeConfigurationPath(
+      f.globalComposition,
+      "independent",
+      "unopened-chat",
+    ),
+  ];
+  for (const path of scopes) {
+    await mkdir(join(path, ".."), { recursive: true });
+    const document = await readFile(path, "utf8").then(parse, () => ({
+      version: 1,
+    }));
+    document.profiles ??= {};
+    document.profiles.default ??= {};
+    document.profiles.default.plugins ??= {};
+    for (const id of [CORE, "another.plugin"]) {
+      document.profiles.default.plugins[id] ??= {};
+      document.profiles.default.plugins[id].config = { note: id };
+    }
+    await writeFile(path, stringify(document));
+  }
+  return { storage, neighbor, scopes };
+}
+
+it("preserves settings and data by default for a local directory install", async () => {
+  const clear = vi.fn(async () => {});
+  const f = await fixture({
+    override: "valid",
+    bundled: false,
+    clearLocalData: clear,
+  });
+  const data = await seedData(f);
+  await f.service.uninstall(CORE);
+  expect(await readFile(join(data.storage, "data.json"), "utf8")).toBe(
+    "retained data",
+  );
+  for (const path of data.scopes)
+    expect(
+      parse(await readFile(path, "utf8")).profiles.default.plugins[CORE].config,
+    ).toEqual({ note: CORE });
+  expect(clear).not.toHaveBeenCalled();
+  await f.service.importDirectory(f.other);
+  expect(
+    parse(await readFile(f.globalComposition, "utf8")).profiles.default.plugins[
+      CORE
+    ].config,
+  ).toEqual({ note: CORE });
+});
+
+it("clears only the selected owner's data after its lifetime ends, including unopened settings", async () => {
+  let f: Awaited<ReturnType<typeof fixture>>;
+  const clear = vi.fn(async () => {
+    expect(
+      await readFile(join(f.root, "storage", CORE, "lifecycle.log"), "utf8"),
+    ).toBe("start\nstop\n");
+  });
+  f = await fixture({
+    override: "valid",
+    bundled: false,
+    clearLocalData: clear,
+  });
+  const data = await seedData(f);
+  await f.service.setEnabled(CORE, true);
+  await f.service["runtime"].demand(CORE);
+  await f.service.uninstall(CORE, { clearData: true });
+  expect(clear).toHaveBeenCalledExactlyOnceWith(CORE);
+  await expect(stat(data.storage)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readFile(join(data.neighbor, "data.json"), "utf8")).toBe(
+    "retained data",
+  );
+  for (const path of data.scopes) {
+    const plugins = parse(await readFile(path, "utf8")).profiles.default
+      .plugins;
+    expect(plugins[CORE].config).toBeUndefined();
+    expect(plugins["another.plugin"].config).toEqual({
+      note: "another.plugin",
+    });
+  }
+  expect((await stat(f.other)).isDirectory()).toBe(true);
+  await f.service.importDirectory(f.other);
+  await f.service.setEnabled(CORE, true);
+  await expect(stat(join(data.storage, "data.json"))).rejects.toMatchObject({
+    code: "ENOENT",
+  });
+});
+
+it("requires an active shipped fallback to be disabled before deleting its shared data", async () => {
+  const clear = vi.fn(async () => {});
+  const f = await fixture({ clearLocalData: clear });
+  const data = await seedData(f);
+  await expect(
+    f.service.uninstall(CORE, { clearData: true }),
+  ).rejects.toMatchObject({ code: "CONFLICT" });
+  expect(clear).not.toHaveBeenCalled();
+  expect(JSON.parse(await readFile(f.prefs, "utf8")).installed).toHaveLength(1);
+  await f.service.setEnabled(CORE, false);
+  await f.service.uninstall(CORE, { clearData: true });
+  expect(clear).toHaveBeenCalledExactlyOnceWith(CORE);
+  await expect(stat(data.storage)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(
+    f.service.list().plugins.find((item) => item.manifest.id === CORE),
+  ).toMatchObject({ origin: "bundled", effectiveEnabled: false });
+});
+
+it("also deletes managed data for a broken install without executing its code", async () => {
+  const f = await fixture({ bundled: false });
+  const data = await seedData(f);
+  await f.service.uninstall(CORE, { clearData: true });
+  await expect(stat(data.storage)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(f.service.list().errors).toEqual([]);
+  expect((await stat(f.other)).isDirectory()).toBe(true);
+});
+
+it("remembers opted-in data cleanup and retries it on restart before reinstallation", async () => {
+  const clear = vi
+    .fn(async () => {})
+    .mockRejectedValueOnce(new Error("cleanup unavailable"));
+  const f = await fixture({
+    override: "valid",
+    bundled: false,
+    clearLocalData: clear,
+  });
+  const data = await seedData(f);
+  const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  try {
+    await expect(
+      f.service.uninstall(CORE, { clearData: true }),
+    ).rejects.toMatchObject({ code: "INVALID_STATE" });
+    expect(
+      JSON.parse(await readFile(f.prefs, "utf8")).pendingDataCleanup,
+    ).toEqual([CORE]);
+    await f.service.close();
+    services.splice(services.indexOf(f.service), 1);
+    const reopened = await f.open();
+    await expect(stat(data.storage)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(
+      JSON.parse(await readFile(f.prefs, "utf8")).pendingDataCleanup,
+    ).toEqual([]);
+    await reopened.importDirectory(f.other);
+  } finally {
+    logged.mockRestore();
+  }
 });

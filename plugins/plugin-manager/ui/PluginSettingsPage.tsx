@@ -25,6 +25,7 @@ import { PluginTrustDialog } from "./PluginTrustDialog";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
+import { PluginDataRemovalOption } from "./PluginDataRemovalOption";
 import { PluginOperationNotice } from "./PluginOperationNotice";
 import { SettingsPage } from "@anypal/ui/settings";
 import { newlyInstalledPlugins } from "./plugin-install-result";
@@ -132,6 +133,7 @@ function InstalledPluginsPage({
     kind: "plugin" | "failed";
   }>();
   const uninstallId = uninstallTarget?.id;
+  const [clearUninstallData, setClearUninstallData] = useState(false);
   const failedInstallation = uninstallTarget?.kind === "failed";
   const bundledFallback =
     failedInstallation &&
@@ -191,6 +193,7 @@ function InstalledPluginsPage({
       );
     });
   const remove = (id: string, kind: "plugin" | "failed" = "plugin") => {
+    setClearUninstallData(false);
     setUninstallError("");
     setUninstallTarget({ id, kind });
   };
@@ -345,10 +348,10 @@ function InstalledPluginsPage({
               setUninstallTarget(undefined);
               setUninstallError("");
             }}
-            onConfirm={() =>
+            onConfirm={(clearData) =>
               void perform(
                 async () => {
-                  await pluginApi.remove(item.manifest.id);
+                  await pluginApi.remove(item.manifest.id, clearData);
                   setUninstallTarget(undefined);
                   setSelected(null);
                 },
@@ -389,19 +392,19 @@ function InstalledPluginsPage({
               failedInstallation
                 ? bundledFallback
                   ? i18n.language.startsWith("zh")
-                    ? "只移除失败的外部安装记录。程序自带版本及其当前运行状态不变，插件存储数据保留。"
-                    : "Only the failed external installation record is removed. The bundled version keeps its current state, and stored plugin data is kept."
+                    ? "只移除失败的外部安装记录。程序自带版本及其当前运行状态不变。"
+                    : "Only the failed external installation record is removed. The bundled version keeps its current state."
                   : i18n.language.startsWith("zh")
-                    ? "从此应用中移除失败的安装记录，插件存储数据保留。"
-                    : "Remove the failed installation record from this app. Stored plugin data is kept."
+                    ? "从此应用中移除失败的安装记录。"
+                    : "Remove the failed installation record from this app."
                 : snapshot.errors.some(
                       (item) =>
                         item.id === uninstallId &&
                         item.message.includes("Plugin ID changed"),
                     )
                   ? i18n.language.startsWith("zh")
-                    ? "移除旧 ID 的注册和配置。原目录中的插件文件与存储数据会保留。"
-                    : "Remove the old ID and its settings. Files in the original directory and stored data are kept."
+                    ? "移除旧 ID 的安装记录，原目录中的插件文件保留。"
+                    : "Remove the old installation record. Files in the original directory are kept."
                   : t("plugins.removeConfirm")
             }
             footer={
@@ -423,7 +426,7 @@ function InstalledPluginsPage({
                   onClick={() =>
                     void perform(
                       async () => {
-                        await pluginApi.remove(uninstallId);
+                        await pluginApi.remove(uninstallId, clearUninstallData);
                         setUninstallTarget(undefined);
                       },
                       (cause) => setUninstallError(String(cause)),
@@ -439,6 +442,18 @@ function InstalledPluginsPage({
               </>
             }
           >
+            <PluginDataRemovalOption
+              checked={clearUninstallData}
+              onChange={setClearUninstallData}
+              busy={busy}
+              sharedActive={
+                !!bundledFallback &&
+                snapshot.plugins.some(
+                  (item) =>
+                    item.manifest.id === uninstallId && item.effectiveEnabled,
+                )
+              }
+            />
             {uninstallError && (
               <DialogNotice tone="error">
                 {i18n.language.startsWith("zh")

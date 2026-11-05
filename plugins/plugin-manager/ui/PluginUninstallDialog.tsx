@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import type { PluginStatus } from "@anypal/contracts";
 import { Button } from "@anypal/ui/primitives";
 import { Dialog, DialogNotice } from "@anypal/ui/dialog";
+import { useState } from "react";
+import { PluginDataRemovalOption } from "./PluginDataRemovalOption";
 
 export function PluginUninstallDialog({
   item,
@@ -15,21 +17,29 @@ export function PluginUninstallDialog({
   busy: boolean;
   error: string;
   onCancel(): void;
-  onConfirm(): void;
+  onConfirm(clearData: boolean): void;
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
+  const [clearData, setClearData] = useState(false);
+  const retention = clearData
+    ? zh
+      ? "配置和存储数据将被清除。"
+      : "Settings and stored data will be deleted."
+    : zh
+      ? "配置和存储数据保留，重新安装后可继续使用。"
+      : "Settings and stored data are kept for reinstalling.";
   const warning = item.bundledVersion
     ? zh
-      ? `移除独立更新，保留程序自带版本 ${item.bundledVersion}，并在此应用中停用。配置和存储数据保留。`
-      : `Remove the installed update. Bundled version ${item.bundledVersion} is kept and disabled in this app. Settings and data are kept.`
+      ? `移除独立更新，保留程序自带版本 ${item.bundledVersion}，并在此应用中停用。${retention}`
+      : `Remove the installed update. Bundled version ${item.bundledVersion} is kept and disabled in this app. ${retention}`
     : item.package || item.origin === "bundled"
       ? zh
-        ? "保留配置和存储数据，重新安装后可继续使用。再次启用需要重新确认权限。"
-        : "Settings and stored data are kept for reinstalling. Enabling again requires permission review."
+        ? `${retention}再次启用需要重新确认权限。`
+        : `${retention} Enabling again requires permission review.`
       : zh
-        ? "移除本地注册并清除插件配置，源文件和存储数据保留。之后可重新导入。"
-        : "Local registration and settings are removed. Source files and stored data are kept; you can import it again.";
+        ? `移除本地注册，源代码目录保留。${retention}`
+        : `Local registration is removed. The source directory is kept. ${retention}`;
   return (
     <Dialog
       open
@@ -52,7 +62,7 @@ export function PluginUninstallDialog({
             variant="primary"
             data-tone="danger"
             disabled={busy || !!item.dependents?.length}
-            onClick={onConfirm}
+            onClick={() => onConfirm(clearData)}
           >
             {busy
               ? zh
@@ -71,6 +81,11 @@ export function PluginUninstallDialog({
           : "Remove the selected plugin installation from this app."}
       </p>
       <DialogNotice tone="warning">{warning}</DialogNotice>
+      <PluginDataRemovalOption
+        checked={clearData}
+        onChange={setClearData}
+        busy={busy}
+      />
       {!!item.dependents?.length && (
         <DialogNotice tone="warning">
           {zh

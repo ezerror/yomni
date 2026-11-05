@@ -2,6 +2,22 @@ import { profilePathsFromElectron } from "../infrastructure/profile-paths";
 import type { DesktopPluginCapabilities } from "@anypal/contracts/desktop-entry";
 import { join } from "node:path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
+import { rm } from "node:fs/promises";
+
+/** Called by the generic uninstall flow after the owner's lifetime ends. */
+export async function clearPluginLocalData(owner: string): Promise<void> {
+  const { app, session } = await import("electron");
+  const file = join(
+    profilePathsFromElectron(app.getPath("userData")).pluginSecrets,
+    encodeURIComponent(owner) + ".json",
+  );
+  await (secretWrites.get(file) ?? Promise.resolve()).catch(() => {});
+  await rm(file, { force: true });
+  const partition = session.fromPartition(`persist:plugin-web-${owner}`);
+  await partition.clearStorageData();
+  await partition.clearCache();
+  await partition.clearAuthCache();
+}
 export function localData(
   owner: string,
   allowed: () => boolean,

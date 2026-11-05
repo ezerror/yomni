@@ -47,7 +47,8 @@ function createPluginActions(platform: ApplicationPlatform) {
         ...(token ? { token } : {}),
       }),
     importDirectory: () => services.plugins.importDirectory(),
-    remove: (id: string) => services.plugins.remove({ id }),
+    remove: (id: string, clearData = false) =>
+      services.plugins.remove({ id, clearData }),
     reimportChangedId: (id: string) =>
       services.plugins.reimportChangedId({ id }),
   };

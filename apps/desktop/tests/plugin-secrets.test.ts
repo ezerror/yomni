@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   directory: "",
   secure: true,
   decrypt: true,
+  cleared: [] as string[],
 }));
 vi.mock("electron", () => ({
   app: { getPath: () => state.directory },
@@ -21,8 +22,24 @@ vi.mock("electron", () => ({
     },
   },
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => false }) },
+  session: {
+    fromPartition: (name: string) => ({
+      clearStorageData: async () => {
+        state.cleared.push(`${name}:storage`);
+      },
+      clearCache: async () => {
+        state.cleared.push(`${name}:cache`);
+      },
+      clearAuthCache: async () => {
+        state.cleared.push(`${name}:auth`);
+      },
+    }),
+  },
 }));
-import { localData } from "../src/main/plugins/local-data";
+import {
+  clearPluginLocalData,
+  localData,
+} from "../src/main/plugins/local-data";
 import { profilePaths } from "../src/main/infrastructure/profile-paths";
 beforeEach(async () => {
   state.root = await mkdtemp(join(tmpdir(), "pal-plugin-secrets-"));
@@ -30,6 +47,7 @@ beforeEach(async () => {
   await mkdir(state.directory, { recursive: true });
   state.secure = true;
   state.decrypt = true;
+  state.cleared = [];
 });
 afterEach(async () => {
   await rm(state.root, { recursive: true, force: true });
@@ -39,6 +57,18 @@ const api = (
   allowed = () => true,
   permission = (_permission: string) => true,
 ) => localData(owner, allowed, () => false, permission);
+it("clears only one owner's credentials and persistent browser partition", async () => {
+  await api().setSecret("key", "delete this");
+  await api("another.plugin").setSecret("key", "keep this");
+  await clearPluginLocalData("example.plugin");
+  expect(await api().getSecret("key")).toBeUndefined();
+  expect(await api("another.plugin").getSecret("key")).toBe("keep this");
+  expect(state.cleared).toEqual([
+    "persist:plugin-web-example.plugin:storage",
+    "persist:plugin-web-example.plugin:cache",
+    "persist:plugin-web-example.plugin:auth",
+  ]);
+});
 it("isolates encrypted secrets by owner and supports concurrent writes and clear", async () => {
   const first = api();
   expect(await first.getSecret("key")).toBeUndefined();

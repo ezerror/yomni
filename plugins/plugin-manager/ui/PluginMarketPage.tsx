@@ -418,9 +418,9 @@ export function PluginMarketPage({
             busy={busy}
             error=""
             onCancel={() => setUninstallId(undefined)}
-            onConfirm={() =>
+            onConfirm={(clearData) =>
               void perform(async () => {
-                await pluginApi.remove(item.manifest.id);
+                await pluginApi.remove(item.manifest.id, clearData);
                 setUninstallId(undefined);
                 setNotice(zh ? "插件已卸载。" : "Plugin uninstalled.");
               })

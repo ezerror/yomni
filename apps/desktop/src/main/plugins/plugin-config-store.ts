@@ -1,4 +1,4 @@
-import { rm } from "node:fs/promises";
+import { readdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { dirname, join } from "@anypal/plugin-sdk/workspace-path";
@@ -327,6 +327,19 @@ export class PluginConfigStore {
         return;
       }
       const paths = [this.file, ...this.paths.values()];
+      // Include saved scopes that have not been opened during this process.
+      for (const kind of ["projects", "sessions"]) {
+        const directory = join(dirname(this.file), "configuration", kind);
+        const scopes = await readdir(directory, { withFileTypes: true }).catch(
+          (error) => {
+            if (error.code !== "ENOENT") throw error;
+            return [];
+          },
+        );
+        for (const scope of scopes)
+          if (scope.isDirectory() && scope.name.startsWith("scope-"))
+            paths.push(join(directory, scope.name, "config.yml"));
+      }
       for (const path of new Set(paths))
         await editCompositionLayer(path, (document) => {
           const plugins = document.getIn(

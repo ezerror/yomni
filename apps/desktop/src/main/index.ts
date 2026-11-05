@@ -77,6 +77,7 @@ import { nativeWorkspaceSource } from "./platform/native-workspace-source";
 import { nativeBrowserSource } from "./platform/native-browser-source";
 import { DesktopWindowService } from "./desktop-windows/desktop-window-service";
 import { PluginService } from "./plugins/plugin-service";
+import { clearPluginLocalData } from "./plugins/local-data";
 import { registerPluginUiIpc } from "./ipc/register-plugin-ui-ipc";
 import {
   distributionPaths,
@@ -315,6 +316,7 @@ app.whenReady().then(async () => {
     [],
     {
       profileRoot: paths.root,
+      clearLocalData: clearPluginLocalData,
       directoryGrants,
       embeddedSources: [
         ...desktopDataSources,

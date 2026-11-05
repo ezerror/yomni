@@ -628,9 +628,14 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                     );
                   }),
                   slotCatalog: read((raw, context) => {
-                    const { kind } = z.object({
-                      kind: z.object({ id, version: z.number().int().positive() }).strict(),
-                    }).strict().parse(raw);
+                    const { kind } = z
+                      .object({
+                        kind: z
+                          .object({ id, version: z.number().int().positive() })
+                          .strict(),
+                      })
+                      .strict()
+                      .parse(raw);
                     return plugins.slotCatalog(kind, context.projectId);
                   }),
                   ui: read((raw, context) => {
@@ -835,8 +840,13 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                       );
                   }),
                   remove: method(MANAGE, async (raw) => {
-                    const { id } = identified.parse(raw);
-                    await plugins.uninstall(id);
+                    const { id, clearData } = identified
+                      .extend({ clearData: z.boolean().optional() })
+                      .strict()
+                      .parse(raw);
+                    await plugins.uninstall(id, {
+                      clearData: clearData ?? false,
+                    });
                     await ports.market?.forgetPackage(id);
                   }),
                   reimportChangedId: method(MANAGE, (raw) =>

@@ -175,7 +175,7 @@ export interface PluginManagementOperations {
   };
   setEnabled: { input: PluginEnableRequest; output: void };
   importDirectory: { input: { path?: string }; output: void };
-  remove: { input: { id: string }; output: void };
+  remove: { input: { id: string; clearData?: boolean }; output: void };
   reimportChangedId: { input: { id: string }; output: string };
   marketSnapshot: {
     input: { refresh?: boolean };

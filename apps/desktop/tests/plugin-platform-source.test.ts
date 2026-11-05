@@ -57,6 +57,7 @@ async function fixture() {
   let revision = 0;
   let overrides: Record<string, string | boolean | number> = {};
   const setEnabled = vi.fn(async (_id: string, _enabled: boolean) => {});
+  const uninstall = vi.fn(async () => {});
   const readFrontend = vi.fn(async () => ({
     mime: "text/javascript",
     body: new TextEncoder().encode("export const example=1;"),
@@ -130,7 +131,7 @@ async function fixture() {
     hostInjection: async () => ({}),
     setEnabled,
     importDirectory: async () => {},
-    uninstall: async () => {},
+    uninstall,
     reimportChangedId: async () => "example.package",
     taskSnapshots: () => runtime.tasks.list(),
     taskResult: (id: string) => runtime.tasks.result(id),
@@ -210,6 +211,7 @@ async function fixture() {
     publicListeners,
     interactions,
     setEnabled,
+    uninstall,
     providerCatalog,
     selectProvider,
     revokeProviderApproval,
@@ -217,6 +219,15 @@ async function fixture() {
     fileAccessRemove,
   };
 }
+it("carries the optional data choice through the ordinary management service", async () => {
+  const f = await fixture();
+  await f.client.remove({ id: "example.package" });
+  await f.client.remove({ id: "example.package", clearData: true });
+  expect(f.uninstall.mock.calls).toEqual([
+    ["example.package", { clearData: false }],
+    ["example.package", { clearData: true }],
+  ]);
+});
 it("reads catalog and module DTOs and observes configuration changes through ordinary handles", async () => {
   const f = await fixture();
   expect((await f.client.list()).plugins[0]?.manifest.id).toBe(

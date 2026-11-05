@@ -747,7 +747,9 @@ describe("local plugin service", () => {
       .mockRejectedValueOnce(failed);
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      await expect(service.uninstall("example.local")).rejects.toMatchObject({
+      await expect(
+        service.uninstall("example.local", { clearData: true }),
+      ).rejects.toMatchObject({
         code: "INVALID_STATE",
         source: "plugin-lifecycle",
         retryable: true,

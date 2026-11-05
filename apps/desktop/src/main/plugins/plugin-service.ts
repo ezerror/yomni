@@ -89,12 +89,15 @@ interface ImportRecord {
 interface Preferences {
   removedBundled?: string[];
   pendingConfigCleanup?: string[];
+  pendingDataCleanup?: string[];
   pendingGrantRevocation?: string[];
   pendingCompositionDisable?: string[];
   installed: ImportRecord[];
 }
 
 export interface PluginServiceOptions {
+  /** Electron-owned credentials and persistent browser data for this owner. */
+  readonly clearLocalData?: (owner: string) => Promise<void>;
   readonly profileRoot?: string;
   readonly directoryGrants?: import("../platform/directory-grants-source").DirectoryGrantRegistry;
   /** Product-owned features use the same manifest and runtime as installed plugins. */
@@ -1050,7 +1053,7 @@ export class PluginService {
   }>();
   constructor(
     private readonly file: string,
-    storageRoot: string,
+    private readonly storageRoot: string,
     /**
      * Sources supplied directly instead of discovered on disk. The product
      * passes none; tests and embedding use it. They receive no special
@@ -1447,6 +1450,17 @@ export class PluginService {
         );
       }
     }
+    for (const id of this.prefs.pendingDataCleanup ?? []) {
+      try {
+        await this.settleDataCleanup(id);
+      } catch (cause) {
+        console.error(
+          "[PluginService] deferred data cleanup failed",
+          id,
+          cause,
+        );
+      }
+    }
     for (const source of this.supplied) this.register(source, "installed");
     for (const source of this.options.embeddedSources ?? []) {
       if (this.sources.has(source.manifest.id))
@@ -1560,6 +1574,21 @@ export class PluginService {
     await writeJson(this.file, next);
     this.prefs = next;
   }
+  private async settleDataCleanup(id: string): Promise<void> {
+    if (!this.prefs.pendingDataCleanup?.includes(id)) return;
+    const root = resolve(this.storageRoot);
+    const directory = resolve(root, id);
+    if (dirname(directory) !== root)
+      throw new Error("Invalid plugin storage directory");
+    await this.options.clearLocalData?.(id);
+    await rm(directory, { recursive: true, force: true });
+    await this.savePreferences({
+      ...this.prefs,
+      pendingDataCleanup: this.prefs.pendingDataCleanup.filter(
+        (pending) => pending !== id,
+      ),
+    });
+  }
   private async settleCompositionDisable(id: string): Promise<void> {
     if (!this.prefs.pendingCompositionDisable?.includes(id)) return;
     await this.writeLayer(this.globalCompositionPath, id, false);
@@ -1617,7 +1646,8 @@ export class PluginService {
     if (
       this.prefs.pendingCompositionDisable?.includes(id) ||
       this.prefs.pendingGrantRevocation?.includes(id) ||
-      this.prefs.pendingConfigCleanup?.includes(id)
+      this.prefs.pendingConfigCleanup?.includes(id) ||
+      this.prefs.pendingDataCleanup?.includes(id)
     )
       return false;
     return (
@@ -1960,6 +1990,7 @@ export class PluginService {
           this.pendingUninstallRefresh.has(id) ||
           this.uninstallAwaitingRuntimeRemoval(id) ||
           this.prefs.pendingConfigCleanup?.includes(id) ||
+          this.prefs.pendingDataCleanup?.includes(id) ||
           this.prefs.pendingGrantRevocation?.includes(id) ||
           this.prefs.pendingCompositionDisable?.includes(id)
         )
@@ -2088,6 +2119,7 @@ export class PluginService {
       await this.settleCompositionDisable(id);
       await this.settleGrantRevocation(id);
       await this.settleConfigCleanup(id);
+      await this.settleDataCleanup(id);
       const next: Preferences = {
         ...this.prefs,
         installed: [
@@ -2407,6 +2439,7 @@ export class PluginService {
     await this.settleCompositionDisable(id);
     await this.settleGrantRevocation(id);
     await this.settleConfigCleanup(id);
+    await this.settleDataCleanup(id);
     const previous = this.prefs.installed.find((item) => item.id === id);
     const previousSource = this.sources.get(id);
     const previousOrigin = this.origins.get(id) ?? "installed";
@@ -2643,7 +2676,7 @@ export class PluginService {
    * for it. A plugin shipped with the application keeps its directory; because
    * it is no longer selected, it stays gone across restarts.
    */
-  uninstall(id: string): Promise<void> {
+  uninstall(id: string, options: { clearData?: boolean } = {}): Promise<void> {
     return this.serialize(async () => {
       if (this.development.has(id))
         throw new Error(
@@ -2654,8 +2687,21 @@ export class PluginService {
         return;
       }
       if (
+        !this.prefs.pendingCompositionDisable?.includes(id) &&
+        !this.prefs.pendingGrantRevocation?.includes(id) &&
+        (this.prefs.pendingConfigCleanup?.includes(id) ||
+          this.prefs.pendingDataCleanup?.includes(id))
+      ) {
+        await this.settleConfigCleanup(id);
+        await this.settleDataCleanup(id);
+        await this.refresh();
+        await this.reconcile();
+        return;
+      }
+      if (
         !this.sources.has(id) &&
-        !this.prefs.installed.some((item) => item.id === id)
+        !this.prefs.installed.some((item) => item.id === id) &&
+        !this.prefs.pendingDataCleanup?.includes(id)
       )
         throw new HostError(
           "NOT_FOUND",
@@ -2676,10 +2722,29 @@ export class PluginService {
       ) {
         // An invalid installed selection left the shipped source running.
         // Remove that selection, not the fallback or its live dependents.
+        if (options.clearData && this.pluginEnabled(id))
+          throw new HostError(
+            "CONFLICT",
+            "plugin-lifecycle",
+            "Disable the bundled version before clearing its shared settings and data.",
+            false,
+          );
         await this.savePreferences({
           ...this.prefs,
           installed: this.prefs.installed.filter((record) => record.id !== id),
+          ...(options.clearData
+            ? {
+                pendingConfigCleanup: [
+                  ...new Set([...(this.prefs.pendingConfigCleanup ?? []), id]),
+                ],
+                pendingDataCleanup: [
+                  ...new Set([...(this.prefs.pendingDataCleanup ?? []), id]),
+                ],
+              }
+            : {}),
         });
+        await this.settleConfigCleanup(id);
+        await this.settleDataCleanup(id);
         this.discoveryErrors.delete(id);
         this.notify({ owner: id });
         return;
@@ -2705,8 +2770,6 @@ export class PluginService {
           "Core plugins cannot be uninstalled; disable them instead",
           false,
         );
-      const packaged = !!this.prefs.installed.find((item) => item.id === id)
-        ?.package;
       const next: Preferences = {
         ...this.prefs,
         ...(shipped
@@ -2723,10 +2786,13 @@ export class PluginService {
         pendingGrantRevocation: [
           ...new Set([...(this.prefs.pendingGrantRevocation ?? []), id]),
         ],
-        ...(!packaged && !shipped
+        ...(options.clearData
           ? {
               pendingConfigCleanup: [
                 ...new Set([...(this.prefs.pendingConfigCleanup ?? []), id]),
+              ],
+              pendingDataCleanup: [
+                ...new Set([...(this.prefs.pendingDataCleanup ?? []), id]),
               ],
             }
           : {}),
@@ -2853,7 +2919,7 @@ export class PluginService {
     }
     await this.refresh();
     await this.reconcile();
-    // Package uninstall preserves configuration and plugin storage for a later reinstall.
+    // Data removal is opt-in and only runs after the owner has been stopped.
     if (this.prefs.pendingConfigCleanup?.includes(id)) {
       try {
         await this.settleConfigCleanup(id);
@@ -2865,10 +2931,12 @@ export class PluginService {
         );
       }
     }
+    await this.settleDataCleanup(id);
     if (
       this.prefs.pendingCompositionDisable?.includes(id) ||
       this.prefs.pendingGrantRevocation?.includes(id) ||
-      this.prefs.pendingConfigCleanup?.includes(id)
+      this.prefs.pendingConfigCleanup?.includes(id) ||
+      this.prefs.pendingDataCleanup?.includes(id)
     )
       throw new Error("Plugin uninstall cleanup remains pending");
     this.pendingUninstallRefresh.delete(id);
