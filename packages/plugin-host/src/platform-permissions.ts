@@ -21,7 +21,6 @@ export const platformPermissions = new Set([
   "pal.audio.record",
   "pal.process.spawn",
   "pal.network.fetch",
-  "pal.browser.control",
   "pal.storage.read",
   "pal.storage.write",
 ]);

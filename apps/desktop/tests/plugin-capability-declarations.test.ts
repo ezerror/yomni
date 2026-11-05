@@ -43,14 +43,16 @@ it("derives permissions from provided and consumed commands without a second man
   expect(parsePluginManifest(manifest).permissions).toEqual(
     manifest.permissions,
   );
-  expect(() =>
+  expect(
     parsePluginManifest({
       ...base,
       declarations: {
-        provides: { permissions: [{ ...permission, id: "pal.fs.read" }] },
+        provides: {
+          permissions: [{ ...permission, id: "example.shared.read" }],
+        },
       },
-    }),
-  ).toThrow("namespace");
+    }).declarations?.provides?.permissions,
+  ).toEqual([{ ...permission, id: "example.shared.read" }]);
 });
 it("registers one static permission/command definition and rejects changed metadata", async () => {
   const manifest = parsePluginManifest({
@@ -73,6 +75,12 @@ it("registers one static permission/command definition and rejects changed metad
   ).toThrow("commands");
   expect(() =>
     validateDeclarations(manifest, { commands: contribution!.commands! }),
+  ).toThrow("permissions");
+  expect(() =>
+    validateDeclarations(manifest, {
+      ...contribution,
+      permissions: [{ ...permission, title: "Changed permission" }],
+    }),
   ).toThrow("permissions");
 });
 it("consumes admission is enforced by the same dispatcher and private commands stay private", async () => {
@@ -124,9 +132,10 @@ it("permission definitions have an owner and activation cleanup cannot delete a 
   expect(registry.get(permission.id)?.title).toBe(permission.title);
   expect(() => registry.define("example.other", [permission])).toThrow();
   stop();
-  registry.define("example.notes", [{ ...permission, title: "New" }]);
+  registry.define("example.other", [{ ...permission, title: "New" }]);
   stop();
   expect(registry.get(permission.id)?.title).toBe("New");
+  expect(registry.owner(permission.id)).toBe("example.other");
 });
 it("a lightweight panel can consume host file commands without duplicate permission declarations", async () => {
   const manifest = parsePluginManifest({

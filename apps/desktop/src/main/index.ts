@@ -74,6 +74,7 @@ import {
 import { electronPlatformSource } from "./platform/electron-platform-source";
 import { nativeNotificationsSource } from "./platform/native-notifications-source";
 import { nativeWorkspaceSource } from "./platform/native-workspace-source";
+import { nativeBrowserSource } from "./platform/native-browser-source";
 import { DesktopWindowService } from "./desktop-windows/desktop-window-service";
 import { PluginService } from "./plugins/plugin-service";
 import { registerPluginUiIpc } from "./ipc/register-plugin-ui-ipc";
@@ -418,6 +419,7 @@ app.whenReady().then(async () => {
         }),
         nativeNotificationsSource(),
         nativeWorkspaceSource(),
+        nativeBrowserSource(),
         electronPlatformSource({
           windowDelivery: {
             deliver: (topic, payload, source, signal) =>

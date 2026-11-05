@@ -1,6 +1,6 @@
 import type { PluginPermissionDefinition } from "@anypal/contracts";
 
-/** Same activation-owned registry for built-ins and plugin-defined permissions. */
+/** Activation-owned permissions keep their IDs when provider implementations change. */
 export class PermissionRegistry {
   private readonly definitions = new Map<
     string,
@@ -12,12 +12,7 @@ export class PermissionRegistry {
   ): () => void {
     const values = structuredClone(definitions);
     for (const d of values) {
-      if (
-        !d.id.startsWith(owner + ".") ||
-        this.definitions.has(d.id) ||
-        !d.title ||
-        !d.description
-      )
+      if (this.definitions.has(d.id) || !d.title || !d.description)
         throw new Error("Invalid or duplicate permission: " + d.id);
     }
     if (new Set(values.map((d) => d.id)).size !== values.length)

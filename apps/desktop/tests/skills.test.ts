@@ -6,6 +6,8 @@ import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
 import { SkillsClient } from "@anypal/plugin-sdk/skills";
 import type { PluginSource } from "@anypal/plugin-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
+import { desktopDataSource } from "../src/main/plugins/embedded/desktop-data";
+import { nativeBrowserSource } from "../src/main/platform/native-browser-source";
 import {
   DirectoryGrantRegistry,
   directoryGrantsSource,
@@ -107,6 +109,8 @@ it("activates the shipped visualization source and revokes its public tools, ski
   const sources = [
     directoryGrantsSource(directoryGrants),
     ...(await conversationOwnerSources({ history: true })),
+    desktopDataSource,
+    nativeBrowserSource(),
     conversationClientSource((client) => {
       conversations = client;
     }),
@@ -169,13 +173,11 @@ it("activates the shipped visualization source and revokes its public tools, ski
       .list("one")
       .plugins.find((item) => item.manifest.id === "pal.visualize"),
     JSON.stringify(
-      service
-        .list("one")
-        .plugins.map((item) => ({
-          id: item.manifest.id,
-          state: item.state,
-          error: item.error,
-        })),
+      service.list("one").plugins.map((item) => ({
+        id: item.manifest.id,
+        state: item.state,
+        error: item.error,
+      })),
     ),
   ).toMatchObject({ state: "active", effectiveEnabled: true });
   expect(

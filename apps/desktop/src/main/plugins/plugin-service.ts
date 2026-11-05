@@ -48,6 +48,8 @@ import {
   cancellable,
   requestedPlugins,
   startupPlugins,
+  resolvePluginDependencyPlan,
+  dependencyImpact,
   resolveComposition,
   dumpComposition,
   type CompositionLayer,
@@ -912,6 +914,9 @@ export class PluginService {
     );
   }
   private prefs: Preferences = { installed: [] };
+  private dependentCatalog:
+    | ReadonlyMap<string, readonly { id: string; name: string }[]>
+    | undefined;
   private readonly runtime: PluginRuntime;
   private readonly operations = new AsyncLocalStorage<
     import("@anypal/contracts").ToolContext
@@ -1690,6 +1695,7 @@ export class PluginService {
         await this.resolveScope("independent", sessionId),
       );
     this.snapshot = next;
+    this.dependentCatalog = undefined;
     this.config.retainScopes(
       new Set([...next.keys()].map((key) => key ?? "global")),
     );
@@ -2168,25 +2174,35 @@ export class PluginService {
     ];
   }
   dependents(id: string) {
-    return [...this.sources.values()]
-      .filter(
-        (source) =>
-          source.manifest.id !== id &&
-          (source.manifest.dependencies?.some(
-            (dep) => dep.id === id && !dep.optional,
-          ) ||
-            Object.entries(source.manifest.consumes ?? {}).some(
-              ([alias, requirement]) =>
-                !!requirement.contract &&
-                !requirement.optional &&
-                this.resolved()?.serviceBindings?.[source.manifest.id]?.[alias]
-                  ?.provider === id,
-            )),
-      )
-      .map((source) => ({
-        id: source.manifest.id,
-        name: source.manifest.name,
-      }));
+    if (!this.dependentCatalog) {
+      // Include stopped consumers in management previews, using the same
+      // permission, dependency and service edges as runtime activation.
+      const current = this.runtime.dependencyPlan();
+      const bindings = { ...current.bindings };
+      for (const [owner, values] of Object.entries(
+        this.resolved()?.serviceBindings ?? {},
+      ))
+        bindings[owner] = { ...bindings[owner], ...values };
+      const plan = resolvePluginDependencyPlan(
+        [...this.sources.values()].map((source) => source.manifest),
+        new Set(this.sources.keys()),
+        bindings,
+      );
+      this.dependentCatalog = new Map(
+        [...this.sources.keys()].map((provider) => [
+          provider,
+          dependencyImpact(plan, [provider])
+            .affected.filter((consumer) => consumer !== provider)
+            .flatMap((consumer) => {
+              const source = this.sources.get(consumer);
+              return source
+                ? [{ id: consumer, name: source.manifest.name }]
+                : [];
+            }),
+        ]),
+      );
+    }
+    return this.dependentCatalog.get(id) ?? [];
   }
   /** All targets remain stopped until the complete package set is committed. */
   installPackages(
@@ -2912,6 +2928,7 @@ export class PluginService {
       this.resolved()?.serviceBindings ?? {},
       application ? startupPlugins(application) : new Set(),
     );
+    this.dependentCatalog = undefined;
     await this.configurationReady?.();
     if (notify) this.notify();
   }

@@ -26,6 +26,10 @@ let plugins =
   process.env.PAL_E2E_PLUGINS && resolve(process.env.PAL_E2E_PLUGINS);
 const hostOut = resolve(process.env.PAL_E2E_HOST_OUT || join(desktop, "out"));
 const timeout = Number(process.env.PAL_ALL_TOOLS_TIMEOUT_MS || 45000);
+const focusedBrowser = process.env.PAL_ALL_TOOLS_FOCUSED_BROWSER === "1";
+const requestedCases = process.env.PAL_ALL_TOOLS_CASES?.split(",")
+  .map((value) => value.trim())
+  .filter(Boolean);
 if (!plugins) {
   const lock = JSON.parse(
     await readFile(join(desktop, "plugin-packages/lock.json"), "utf8"),
@@ -42,8 +46,9 @@ if (!plugins) {
     throw new Error(
       `Bundled archives are missing; first run npm run build:plugins. Missing: ${missing.join(", ")}`,
     );
-  const { prepareBundledPlugins } =
-    await import("../../../../tools/bundled-plugins.mjs");
+  const { prepareBundledPlugins } = await import(
+    "../../../../tools/bundled-plugins.mjs"
+  );
   plugins = await prepareBundledPlugins();
 }
 if (!Number.isSafeInteger(timeout) || timeout < 1000)
@@ -68,8 +73,12 @@ const result = {
   coverage: [],
   pageErrors: [],
   consoleErrors: [],
+  consoleDetails: [],
   screenshots: [],
   passed: false,
+  executionEntry: focusedBrowser
+    ? "Real composer input and Send click; no pre-created conversation or model ready gate"
+    : "Public run API with the existing visible-conversation fixture gate",
 };
 const logs = [];
 const runFile = promisify(execFile);
@@ -116,7 +125,29 @@ function artifactSummary(value) {
     "# 工具验收结果",
     "",
     `范围：${value.scopeLimited ? `局部筛选（${(value.filter || []).join("、")}）；未选择的工具不算通过。` : "全量清单；缺条件的工具仍列为未验证。"}`,
+    ...(value.browserAccess
+      ? [
+          "执行入口：真实输入框填写并点击发送；不预建会话，不人为等待模型首个工具调用。",
+          ...value.browserAccess.snapshots.map(
+            (snapshot) =>
+              `浏览器依赖${snapshot.dependencyEnabled ? "恢复" : "关闭"}：${snapshot.plugins
+                .filter((plugin) => plugin.id !== "pal.desktop-data-client")
+                .map(
+                  (plugin) =>
+                    `${plugin.id} ${plugin.effectiveEnabled ? "实际可用" : "实际不可用"}`,
+                )
+                .join(
+                  "，",
+                )}；原因：${cell(snapshot.diagnostics.join("；") || "无阻断诊断")}。工具 enabled 仅记录用户偏好。`,
+          ),
+        ]
+      : []),
     `运行检查：${value.passed ? "通过" : "未全部通过，见下表与原始日志"}。allToolsPassed：${Boolean(value.allToolsPassed)}（有效执行与卡片检查全部通过才为 true）。`,
+    ...(value.browserAccess
+      ? [
+          `局部浏览器验收：${value.passed ? "通过" : "未通过"}；此结果不代表 ${value.coverage.length} 项工具全部通过，未选择的工具仍为未验证。`,
+        ]
+      : []),
     `工具共 ${value.coverage.length} 项：${
       Object.entries(counts)
         .map(([name, count]) => `${status(name)} ${count}`)
@@ -186,6 +217,10 @@ async function modelRequest(request, response) {
   }
   if (!request.url?.includes("/chat/completions")) {
     if (context?.serve && (await context.serve(request, response))) return;
+    if (request.url?.split("?")[0] === "/favicon.ico") {
+      response.writeHead(204);
+      return response.end();
+    }
     if (
       ["/browser-a", "/browser-b", "/web-fixture"].includes(
         request.url?.split("?")[0],
@@ -235,7 +270,7 @@ async function modelRequest(request, response) {
   result.requests.push({ case: active.spec.id, ...row });
   // Start persists the user message before the visible conversation is attached.
   // Hold the first reply until that real UI has completed its normal navigation.
-  await active.ready;
+  if (!focusedBrowser) await active.ready;
   if (active.pending) {
     const message = body.messages.findLast(
       (item) =>
@@ -862,7 +897,13 @@ try {
   page = await workbenchPage(app);
   page.on("pageerror", (error) => result.pageErrors.push(errorText(error)));
   page.on("console", (message) => {
-    if (message.type() === "error") result.consoleErrors.push(message.text());
+    if (message.type() === "error") {
+      result.consoleErrors.push(message.text());
+      result.consoleDetails.push({
+        text: message.text(),
+        location: message.location(),
+      });
+    }
   });
   page.setDefaultTimeout(10000);
   await prepareAccount(page, {
@@ -958,6 +999,9 @@ try {
     call,
     projectId: project.id,
     artifacts,
+    browserFirst:
+      focusedBrowser ||
+      requestedCases?.includes("browser-create-first") === true,
     state: {},
     readFile,
     writeFile,
@@ -1083,6 +1127,80 @@ try {
     throw new Error("createCases must return cases or {cases, serve?, close?}");
   context.serve = prepared.serve;
   context.close = prepared.close;
+  if (focusedBrowser) {
+    result.browserAccess = {
+      dependency: "pal.desktop-data-client",
+      snapshots: [],
+    };
+    for (const enabled of [false, true]) {
+      const input = { id: "pal.desktop-data-client", enabled };
+      const approval = enabled
+        ? await call("pluginManagement", "prepareEnable", input)
+        : undefined;
+      await call("pluginManagement", "setEnabled", {
+        ...input,
+        ...(approval ? { token: approval.token } : {}),
+      });
+      const inventory = await call("pluginCatalog", "list");
+      const tools = await call("toolsCatalog", "settings", {
+        scope: { projectId: project.id },
+      });
+      const plugins = inventory.plugins
+        .filter((item) =>
+          [
+            "pal.browser",
+            "pal.native-browser",
+            "pal.desktop-data-client",
+          ].includes(item.manifest.id),
+        )
+        .map((item) => ({
+          id: item.manifest.id,
+          enabled: item.enabled,
+          effectiveEnabled: item.effectiveEnabled,
+          state: item.state,
+          error: item.error,
+          issues: item.issues,
+        }));
+      const toolPreferences = tools.tools
+        .filter((item) => item.owner === "pal.browser")
+        .map((item) => ({ id: item.definition.id, enabled: item.enabled }));
+      const diagnostics = plugins
+        .filter((item) => item.id !== "pal.desktop-data-client")
+        .flatMap((item) =>
+          [
+            item.error,
+            ...(item.issues || []).map((issue) =>
+              typeof issue === "string" ? issue : issue.message || issue.code,
+            ),
+          ].filter(Boolean),
+        );
+      result.browserAccess.snapshots.push({
+        dependencyEnabled: enabled,
+        plugins,
+        toolPreferences,
+        diagnostics,
+        catalogIssues: tools.issues,
+      });
+      const browserProviders = plugins.filter(
+        (item) => item.id !== "pal.desktop-data-client",
+      );
+      assert.equal(
+        browserProviders.length,
+        2,
+        "The frozen host must expose the browser and its declared native provider",
+      );
+      assert(
+        browserProviders.every((item) => item.effectiveEnabled === enabled),
+        "Public plugin effective availability must follow the declared data dependency",
+      );
+      if (!enabled) {
+        assert(
+          diagnostics.length,
+          "Unavailable browser must expose a public dependency diagnostic",
+        );
+      }
+    }
+  }
   const inventory = await call("pluginCatalog", "list");
   result.pluginsInventory = inventory;
   const catalog = await call("toolsCatalog", "settings", {
@@ -1133,9 +1251,9 @@ try {
         state: plugin.state,
       })),
   );
-  const selectedCases = process.env.PAL_ALL_TOOLS_CASES?.split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
+  const selectedCases = focusedBrowser
+    ? ["browser-create-first"]
+    : requestedCases;
   result.filter = selectedCases || null;
   result.scopeLimited = Boolean(selectedCases?.length);
   if (
@@ -1225,59 +1343,132 @@ try {
     console.log(`[all-tools] starting ${spec.id}`);
     try {
       serviceScope = { projectId: project.id };
-      let conversation = await call("workflowWrite", "create", {
-        args: [project.id],
-      });
-      row.sessionId = conversation.id;
-      context.sessionId = conversation.id;
-      serviceScope = { projectId: project.id, sessionId: conversation.id };
-      await spec.prepare?.({ ...context, state });
-      if (state.sessionId && state.sessionId !== conversation.id) {
-        serviceScope = { projectId: project.id, sessionId: state.sessionId };
-        conversation = await call("workflowQuery", "get", {
-          args: [state.sessionId],
+      let conversation, run;
+      if (focusedBrowser) {
+        row.entry = "ui-send";
+        row.modelReadyGate = false;
+        delete context.sessionId;
+        const projectPicker = page
+          .locator(".composer-project-picker:visible > button")
+          .first();
+        await projectPicker.click();
+        await page
+          .locator(".composer-project-options:visible")
+          .getByRole("button", { name: project.name, exact: true })
+          .click();
+        await expect(projectPicker).toContainText(project.name);
+        const selectedProject = (await call("projects", "snapshot")).snapshot;
+        row.uiSelectedProjectId = selectedProject.activeId;
+        assert.equal(
+          selectedProject.activeId,
+          project.id,
+          "The normal UI project selection must activate the isolated fixture project",
+        );
+        await page
+          .getByRole("button", { name: /^(新对话|New conversation)$/ })
+          .first()
+          .click();
+        await expect(projectPicker).toContainText(project.name);
+        const editor = page.locator(".composer textarea");
+        await expect(editor).toBeEditable();
+        await editor.fill(
+          `PAL_ALL_TOOLS_CASE:${spec.id}\nCreate a browser tab for the local fixture and take a screenshot.`,
+        );
+        const send = page.getByRole("button", { name: /^(发送|Send)$/ });
+        await send.evaluate((button) =>
+          button.addEventListener(
+            "click",
+            () => {
+              globalThis.__allToolsUiSendAt = Date.now();
+            },
+            { once: true, capture: true },
+          ),
+        );
+        const since = Date.now();
+        await send.click();
+        await page.waitForFunction(
+          (since) =>
+            globalThis.__allTools.events.some(
+              ({ at, event }) => at >= since && event.type === "run.started",
+            ),
+          since,
+          { timeout, polling: 20 },
+        );
+        const started = await page.evaluate(
+          (since) => ({
+            ...globalThis.__allTools.events.find(
+              ({ at, event }) => at >= since && event.type === "run.started",
+            ),
+            uiSendAt: globalThis.__allToolsUiSendAt,
+          }),
+          since,
+        );
+        row.uiSendAt = started.uiSendAt;
+        conversation = { id: started.event.sessionId };
+        row.runStartedProjectId = started.event.projectId ?? null;
+        run = { runId: started.event.runId };
+        row.sessionId = conversation.id;
+        row.runId = run.runId;
+        context.sessionId = conversation.id;
+        serviceScope = { sessionId: conversation.id };
+      } else {
+        row.entry = "public-run-api";
+        conversation = await call("workflowWrite", "create", {
+          args: [project.id],
         });
-        assert.equal(conversation.projectId, project.id);
         row.sessionId = conversation.id;
         context.sessionId = conversation.id;
         serviceScope = { projectId: project.id, sessionId: conversation.id };
+        await spec.prepare?.({ ...context, state });
+        if (state.sessionId && state.sessionId !== conversation.id) {
+          serviceScope = { projectId: project.id, sessionId: state.sessionId };
+          conversation = await call("workflowQuery", "get", {
+            args: [state.sessionId],
+          });
+          assert.equal(conversation.projectId, project.id);
+          row.sessionId = conversation.id;
+          context.sessionId = conversation.id;
+          serviceScope = { projectId: project.id, sessionId: conversation.id };
+        }
+        run = await call("runsCommands", "start", {
+          args: [
+            {
+              projectId: project.id,
+              sessionId: conversation.id,
+              content: `PAL_ALL_TOOLS_CASE:${spec.id}\nExecute the deterministic local acceptance steps.`,
+              selection,
+              ...(state.executor ? { executor: state.executor } : {}),
+              ...(state.attachmentIds
+                ? { attachmentIds: state.attachmentIds }
+                : {}),
+            },
+          ],
+        });
+        row.runId = run.runId;
+        // Empty drafts are intentionally absent from the sidebar. The ordinary
+        // start writes the user message first; only then navigate to its real row.
+        if (!state.sessionId)
+          await page
+            .locator(
+              `[data-sidebar-session=${JSON.stringify(conversation.id)}]`,
+            )
+            .first()
+            .click();
+        await expect(
+          page
+            .locator('[data-message-role="user"]')
+            .filter({ hasText: `PAL_ALL_TOOLS_CASE:${spec.id}` }),
+        ).toBeVisible();
+        await expect(page.locator(".composer textarea")).toBeEditable();
+        await page.evaluate(
+          () =>
+            new Promise((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(done)),
+            ),
+        );
+        row.conversationReadyAt = Date.now();
+        release();
       }
-      const run = await call("runsCommands", "start", {
-        args: [
-          {
-            projectId: project.id,
-            sessionId: conversation.id,
-            content: `PAL_ALL_TOOLS_CASE:${spec.id}\nExecute the deterministic local acceptance steps.`,
-            selection,
-            ...(state.executor ? { executor: state.executor } : {}),
-            ...(state.attachmentIds
-              ? { attachmentIds: state.attachmentIds }
-              : {}),
-          },
-        ],
-      });
-      row.runId = run.runId;
-      // Empty drafts are intentionally absent from the sidebar. The ordinary
-      // start writes the user message first; only then navigate to its real row.
-      if (!state.sessionId)
-        await page
-          .locator(`[data-sidebar-session=${JSON.stringify(conversation.id)}]`)
-          .first()
-          .click();
-      await expect(
-        page
-          .locator('[data-message-role="user"]')
-          .filter({ hasText: `PAL_ALL_TOOLS_CASE:${spec.id}` }),
-      ).toBeVisible();
-      await expect(page.locator(".composer textarea")).toBeEditable();
-      await page.evaluate(
-        () =>
-          new Promise((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(done)),
-          ),
-      );
-      row.conversationReadyAt = Date.now();
-      release();
       const interaction = Promise.resolve()
         .then(() => spec.interact?.({ ...context, state }))
         .catch((error) => {
@@ -1304,6 +1495,18 @@ try {
           ),
         run.runId,
       );
+      if (focusedBrowser) {
+        const first = row.events.find(
+          ({ event }) =>
+            event.type === "tool.started" && event.name.startsWith("browser_"),
+        );
+        result.browserAccess.firstBrowserTool = first?.event.name;
+        assert.equal(
+          first?.event.name,
+          "browser_create",
+          "The fresh UI run must create its first browser tab without an earlier browser operation",
+        );
+      }
       row.terminal = row.events.find(({ event }) =>
         ["run.completed", "run.failed", "run.cancelled"].includes(event.type),
       )?.event;
@@ -1325,6 +1528,15 @@ try {
       const history = await call("workflowQuery", "get", {
         args: [conversation.id],
       });
+      if (focusedBrowser) {
+        row.recordedProjectId = history.projectId;
+        assert.equal(
+          history.projectId,
+          project.id,
+          "The actual conversation record must belong to the isolated project selected in the UI",
+        );
+        serviceScope = { projectId: history.projectId, sessionId: history.id };
+      }
       await writeFile(
         join(artifacts, `${spec.id}-conversation.json`),
         JSON.stringify(history, null, 2),
@@ -1605,6 +1817,9 @@ try {
     JSON.stringify({
       artifacts,
       passed: result.passed,
+      scopeLimited: result.scopeLimited,
+      filter: result.filter,
+      allToolsPassed: result.allToolsPassed,
       cases: result.cases.map(({ id, status, renderingStatus, reason }) => ({
         id,
         status,

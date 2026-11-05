@@ -85,7 +85,12 @@ const tab = (ctx) => {
 };
 
 /** Deterministic business cases. Definitions alone are never execution evidence. */
-export async function createCases({ workspace, baseUrl, platform }) {
+export async function createCases({
+  workspace,
+  baseUrl,
+  platform,
+  browserFirst = false,
+}) {
   const directory = join(workspace, "all-tools");
   await mkdir(directory, { recursive: true });
   await writeFile(join(directory, "upload.txt"), "ALL_TOOLS_UPLOAD_OK\n");
@@ -118,6 +123,34 @@ export async function createCases({ workspace, baseUrl, platform }) {
   );
   const url = (path) => new URL(path, baseUrl).href;
   const cases = [
+    ...(browserFirst
+      ? [
+          group("browser-create-first", [
+            step("browser_create", { url: url("/browser-a") }, (value) => {
+              assert.equal(typeof value.instanceId, "string");
+              assert.equal(value.url, url("/browser-a"));
+            }),
+            step(
+              "browser_screenshot",
+              (ctx) => tab(ctx),
+              (value) => {
+                assert.ok(
+                  value.images?.some(
+                    (image) =>
+                      image.data?.length > 100 &&
+                      image.mimeType.startsWith("image/"),
+                  ),
+                );
+              },
+            ),
+            step(
+              "browser_close",
+              (ctx) => tab(ctx),
+              (value, ctx) => assert.equal(value.closed, tab(ctx).instanceId),
+            ),
+          ]),
+        ]
+      : []),
     group("browser-list-independent", [
       step("browser_list", {}, (value) => assert.ok(Array.isArray(value))),
     ]),

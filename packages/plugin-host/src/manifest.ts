@@ -14,8 +14,8 @@ import {
 import { configSchema } from "./config";
 import { PLUGIN_API_VERSION, type PluginManifest } from "@anypal/contracts";
 
-// The provider is resolved by the runtime; consumers may request another
-// plugin's declared permission without claiming ownership of its namespace.
+// Permission IDs are stable across provider implementations; the runtime
+// resolves the one declared owner independently from its plugin ID.
 const permissionSchema = z.string().regex(/^[a-z][a-z0-9.-]*$/);
 
 const locales = z.record(
@@ -542,9 +542,6 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     const ids = new Set((own?.permissions ?? []).map((p) => p.id));
     if (ids.size !== (own?.permissions?.length ?? 0))
       throw new Error("Duplicate permission declaration");
-    for (const id of ids)
-      if (!id.startsWith(parsed.id + "."))
-        throw new Error("Permission namespace is not owned by plugin");
     const requested = (own?.commands ?? []).flatMap(
       (c) => c.requiredPermissions ?? [],
     );
