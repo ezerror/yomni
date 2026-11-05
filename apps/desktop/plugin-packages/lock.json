@@ -110,11 +110,11 @@
       }
     },
     {
-      "sha256": "89b2337ca242c078f4870575cff81142dcef74a8c1ba8412115b478a71311af5",
-      "generation": "f8b577d26c539c93ec3ab1e5a2dce1d3b61b12781821eb3ffed7f0262db998af",
+      "sha256": "118200472e7dac0a1ae0463efd2e3a0db822c1235e543b000e9facf16f768d44",
+      "generation": "164b6705c314da63c8ee81fe36a391b158233dcf374c5f748620586968da7bd2",
       "id": "pal.app-shell",
       "version": "1.0.0",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-f8b577d26c53.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-164b6705c314.pal.tgz",
       "packageName": "@anypal/plugin-workbench",
       "platform": "win32",
       "arch": "x64",
@@ -123,7 +123,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "1fb800dc282924cde1885b7bcc92b2702f00fdba",
+        "commit": "2cfa55319bd2ad1d65ac5d1e43a53b81b5338589",
         "dirty": true
       }
     },

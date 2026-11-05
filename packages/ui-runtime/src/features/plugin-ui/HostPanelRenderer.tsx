@@ -24,7 +24,11 @@ import {
   loadContributionComponent,
 } from "../../contribution-platform";
 import { createHostPanelOverlay } from "./host-panel-overlay";
-import { browserPanelLayout } from "./browser-panel-layout";
+import {
+  browserPanelAncestors,
+  browserPanelClip,
+  browserPanelLayout,
+} from "./browser-panel-layout";
 import scrollbarCss from "@anypal/ui/scroll-area.css?inline";
 import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
 import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
@@ -648,6 +652,7 @@ function HostPanelInstance({
   const lastWebBounds = React.useRef<
     Parameters<PluginFrontendApi["webPreview"]["layout"]>[0] | undefined
   >(undefined);
+  const [hasWebBounds, setHasWebBounds] = React.useState(false);
 
   const api = React.useMemo(
     () => ({
@@ -658,13 +663,18 @@ function HostPanelInstance({
         layout: async (
           bounds: Parameters<PluginFrontendApi["webPreview"]["layout"]>[0],
         ) => {
+          if (!lastWebBounds.current) setHasWebBounds(true);
           lastWebBounds.current = bounds;
-          if (!root || !presented) return;
+          if (!root) return;
           const frame = root.host.getBoundingClientRect();
           await platform.ui.hostPanelCall(
             entry.token,
             "web-layout",
-            browserPanelLayout(bounds, frame),
+            browserPanelLayout(
+              { ...bounds, visible: bounds.visible && presented },
+              frame,
+              browserPanelClip(root.host as HTMLElement),
+            ),
           );
         },
       },
@@ -675,6 +685,37 @@ function HostPanelInstance({
     if (lastWebBounds.current)
       void api.webPreview.layout(lastWebBounds.current).catch(() => {});
   }, [api]);
+  React.useLayoutEffect(() => {
+    if (!root || !hasWebBounds) return;
+    const element = root.host as HTMLElement;
+    const view = element.ownerDocument.defaultView!;
+    const ancestors = browserPanelAncestors(element);
+    let frame = 0;
+    const update = () => {
+      if (lastWebBounds.current)
+        void api.webPreview.layout(lastWebBounds.current).catch(() => {});
+    };
+    const schedule = () => {
+      if (!frame)
+        frame = view.requestAnimationFrame(() => {
+          frame = 0;
+          update();
+        });
+    };
+    const resize = new ResizeObserver(update);
+    for (const ancestor of [element, ...ancestors]) {
+      resize.observe(ancestor);
+      ancestor.addEventListener("scroll", schedule, { passive: true });
+    }
+    view.addEventListener("resize", schedule);
+    return () => {
+      resize.disconnect();
+      view.cancelAnimationFrame(frame);
+      view.removeEventListener("resize", schedule);
+      for (const ancestor of [element, ...ancestors])
+        ancestor.removeEventListener("scroll", schedule);
+    };
+  }, [root, hasWebBounds, api]);
   React.useEffect(() => {
     if (!overlay || !active || entry.closed) return;
     const call = (operation: string, input: unknown) =>
