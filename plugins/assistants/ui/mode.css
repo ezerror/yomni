@@ -3,33 +3,7 @@
   height: 100%;
   min-width: 0;
   min-height: 0;
-  background: var(--app-bg, var(--mu-bg));
-}
-.assistant-plugin-layout > .assistant-plugin-shell {
-  flex: 1;
-  height: 100%;
-  min-height: 0;
-  min-width: 0;
-  padding-left: 0;
-  background: transparent;
-}
-.assistant-plugin-shell > .mu-chat-app-sidebar {
-  background: var(--mu-chrome-sidebar, var(--mu-page));
-}
-.assistant-plugin-sidebar {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  padding: 8px 6px;
-}
-.assistant-plugin-mode-switch {
-  padding: 2px 6px 12px;
-}
-.assistant-plugin-contacts {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+  background: var(--mu-chrome-under, var(--app-bg, var(--mu-page)));
 }
 .assistant-plugin-content {
   display: flex;

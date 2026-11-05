@@ -28,6 +28,7 @@ for (const file of [
   "tokens.css",
   "styles.css",
   "chat.css",
+  "workspace-shell.css",
   "agent-results.css",
   "tool-presentation.css",
   "tooltip.css",

@@ -1,29 +1,5 @@
 .app-sidebar {
-  --font-sidebar: var(--font-ui, 14px);
-  font-family: var(--font-ui-family);
-  font-size: var(--font-sidebar);
-  font-weight: var(--font-ui-weight, 430);
-  line-height: 20px;
-  --conversation-hover-surface: color-mix(
-    in srgb,
-    var(--mu-ink) 8%,
-    transparent
-  );
-  --conversation-selected-surface: var(--conversation-hover-surface);
-}
-.mu-chat-app .app-sidebar .mu-animated-sidebar-content {
-  box-sizing: border-box;
-  overflow: hidden;
-  gap: 0;
-  padding: 0 8px;
-}
-.mu-chat-app .app-sidebar .mu-animated-sidebar-header {
-  flex: none;
-  margin: 0;
-  height: 52px;
-  min-height: 52px;
-  padding: 0 4px 0 8px;
-  gap: 6px;
+  --font-sidebar: var(--mu-sidebar-font-size, var(--font-ui, 14px));
 }
 .app-sidebar .app-sidebar-brand {
   display: flex;
@@ -63,12 +39,12 @@
   justify-content: flex-start;
   gap: 8px;
   flex: none;
-  min-height: 30px;
-  height: 30px;
+  min-height: var(--mu-sidebar-row-height, 30px);
+  height: var(--mu-sidebar-row-height, 30px);
   width: 100%;
   padding: 4.5px 8px;
   border: 0;
-  border-radius: 12.5px;
+  border-radius: var(--mu-sidebar-row-radius, 12.5px);
   background: transparent;
   color: var(--mu-ink);
   font: inherit;
@@ -333,11 +309,11 @@
 .app-sidebar .conversation-row {
   margin: 0;
   border: 0;
-  border-radius: 12.5px;
+  border-radius: var(--mu-sidebar-row-radius, 12.5px);
 }
 .app-sidebar .conversation {
-  height: 30px;
-  min-height: 30px;
+  height: var(--mu-sidebar-row-height, 30px);
+  min-height: var(--mu-sidebar-row-height, 30px);
   box-sizing: border-box;
   padding: 5px 30px 5px 8px;
   font-family: var(--font-ui-family);
@@ -377,7 +353,7 @@
   box-shadow: none;
 }
 .app-sidebar .conversation-row.active .conversation {
-  color: color-mix(in oklab, var(--mu-ink) 85%, transparent);
+  color: var(--mu-sidebar-selected-color);
 }
 .app-sidebar .conversation-list-empty,
 .app-sidebar .conversation-empty {
@@ -386,10 +362,10 @@
   color: var(--mu-muted);
 }
 .app-sidebar .project-row {
-  min-height: 30px;
+  min-height: var(--mu-sidebar-row-height, 30px);
   padding-right: 32px;
   margin: 0;
-  border-radius: 12.5px;
+  border-radius: var(--mu-sidebar-row-radius, 12.5px);
 }
 .app-sidebar .project-row.active {
   background: transparent;
@@ -402,7 +378,7 @@
   font: inherit;
   font-size: var(--font-sidebar);
   line-height: 20px;
-  height: 30px;
+  height: var(--mu-sidebar-row-height, 30px);
   box-sizing: border-box;
 }
 .app-sidebar .project-select svg {
@@ -459,24 +435,9 @@
   color: var(--mu-ink);
   background: var(--mu-soft);
 }
-.mu-chat-app .app-sidebar .mu-animated-sidebar-footer {
-  flex: none;
-  padding-top: 5px;
-  border-top: 0;
-}
 .app-sidebar .mu-animated-sidebar-footer .mu-animated-sidebar-item {
   min-height: 30px;
   font-size: 12px;
-}
-@media (max-height: 700px) {
-  .mu-chat-app .app-sidebar .mu-animated-sidebar-content {
-    padding-top: 8px;
-  }
-  .mu-chat-app .app-sidebar .mu-animated-sidebar-header {
-    margin-bottom: 5px;
-    min-height: 30px;
-    height: 30px;
-  }
 }
 @media (pointer: coarse) {
   .app-sidebar .project-row > .mu-menu-trigger,

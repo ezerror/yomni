@@ -27,7 +27,11 @@ import {
   Square,
   X,
 } from "./icons.js";
-import { AnimatedSidebarProvider } from "./animated-sidebar.js";
+import {
+  AnimatedSidebar,
+  AnimatedSidebarContent,
+  AnimatedSidebarProvider,
+} from "./animated-sidebar.js";
 import { Menu, type MenuItem } from "./menu.js";
 import { cx, useUi } from "./provider.js";
 
@@ -88,11 +92,13 @@ export interface ChatAppProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode;
   sidebarWidth?: number;
   sidePanel?: ReactNode;
+  variant?: "default" | "workspace";
 }
 export function ChatApp({
   sidebar,
   sidebarWidth,
   sidePanel,
+  variant = "default",
   children,
   className,
   style,
@@ -116,6 +122,7 @@ export function ChatApp({
       }}
     >
       <AnimatedSidebarProvider
+        data-variant={variant}
         data-navigation-open={navigationOpen || undefined}
         onKeyDown={(event) => {
           if (event.key === "Escape" && navigationOpen) closeNavigation();
@@ -148,6 +155,20 @@ export function ChatApp({
         {sidePanel && <aside className="mu-chat-side-panel">{sidePanel}</aside>}
       </AnimatedSidebarProvider>
     </ChatNavigation.Provider>
+  );
+}
+/** Shared desktop sidebar geometry; domain navigation remains with its owner. */
+export function ChatSidebar({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <AnimatedSidebar className={cx("mu-workspace-sidebar", className)}>
+      <AnimatedSidebarContent>{children}</AnimatedSidebarContent>
+    </AnimatedSidebar>
   );
 }
 export interface ChatTopbarProps extends HTMLAttributes<HTMLElement> {

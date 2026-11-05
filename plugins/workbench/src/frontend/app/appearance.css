@@ -128,36 +128,12 @@
   background: transparent;
 }
 
-/* Host lifecycle containers fill the shared ChatApp surface. */
-.desktop-appearance .shell.mu-chat-app {
-  display: flex;
-  min-height: 0;
-}
-.desktop-appearance .shell.sidebar-collapsed > .mu-chat-app-sidebar {
-  width: 0;
-  border-width: 0;
-  pointer-events: none;
-  visibility: hidden;
-  transition:
-    width 500ms cubic-bezier(0.22, 1.12, 0.28, 1),
-    visibility 0s 500ms;
-}
-.desktop-appearance .shell > .mu-chat-app-sidebar {
-  display: block;
-  transition: width 500ms cubic-bezier(0.22, 1.12, 0.28, 1);
-}
 .desktop-appearance .shell .mu-chat-navigation-toggle,
 .desktop-appearance .shell .mu-chat-navigation-close {
   display: none;
 }
 .desktop-appearance:not(.theme-plugin-active) {
   --navigation-sidebar-surface: var(--mu-chrome-sidebar);
-}
-.desktop-appearance:not(.theme-plugin-active) .shell > .mu-chat-app-sidebar {
-  background: var(--navigation-sidebar-surface);
-}
-.desktop-appearance:not(.theme-plugin-active) .app-sidebar {
-  background: transparent;
 }
 .desktop-appearance .shell.sidebar-dragging > .mu-chat-app-sidebar {
   transition-duration: 80ms;
@@ -207,13 +183,6 @@
   justify-content: center;
   color: var(--mu-ink);
 }
-.desktop-appearance[data-layout="connected"] .shell.mu-chat-app {
-  padding: 0;
-  gap: 0;
-  background: var(--mu-page);
-  border-top-left-radius: 12px;
-  overflow: hidden;
-}
 
 .desktop-appearance .panel-pane > .mu-panel-dock-header {
   box-sizing: border-box;
@@ -246,18 +215,6 @@
   min-width: 26px;
   height: 26px;
   padding: 5px;
-}
-.desktop-appearance[data-layout="connected"] .shell > .mu-chat-app-sidebar {
-  border-right: 0;
-  box-shadow: inset -1px 0 var(--mu-line);
-  border-radius: 0;
-  border-top: 0;
-  border-bottom: 0;
-  border-left: 0;
-}
-.desktop-appearance[data-layout="connected"] .shell > .mu-chat-app-main {
-  border: 0;
-  border-radius: 0;
 }
 
 .workspace {

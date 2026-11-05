@@ -2210,7 +2210,18 @@ function ProjectApp({
               surface={navigation.route?.surface}
             />
           )}
-        <div ref={shellRef} className="workspace-mode-viewport">
+        <div
+          ref={shellRef}
+          className="workspace-mode-viewport"
+          data-workspace-sidebar-collapsed={
+            sidebarCollapsed && sidebarDragWidth === null
+          }
+          style={
+            {
+              "--mu-chat-sidebar-width": `${sidebarDragWidth ?? visibleSidebarWidth}px`,
+            } as React.CSSProperties
+          }
+        >
           <WorkspaceModeRenderer
             entry={modes.active}
             props={modeProps(defaultLayout, renderNativeConversation)}

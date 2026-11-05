@@ -4,7 +4,13 @@ import {
   type PluginWorkspaceModeProps,
   type SessionId,
 } from "@anypal/contracts";
-import { Button, ChatApp, DialogNotice } from "@anypal/ui";
+import {
+  AnimatedSidebarHeader,
+  Button,
+  ChatApp,
+  ChatSidebar,
+  DialogNotice,
+} from "@anypal/ui";
 import { Bot } from "@anypal/ui/icons";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { AssistantList } from "./assistant-components";
@@ -257,8 +263,8 @@ function AssistantWorkspace({
   }, [openAssistant]);
   const unownedConversation = Boolean(
     snapshot.sessionId &&
-    ownership?.identity === null &&
-    conversationLocationKey(ownership.location) === locationKey,
+      ownership?.identity === null &&
+      conversationLocationKey(ownership.location) === locationKey,
   );
   const contextAssistant =
     unownedConversation && !navigation.current.opening ? undefined : active;
@@ -359,17 +365,16 @@ function AssistantWorkspace({
   return (
     <div className="assistant-plugin-layout">
       <ChatApp
-        sidebarWidth={260}
+        variant="workspace"
         className="assistant-plugin-shell"
         sidebar={
-          <aside className="assistant-plugin-sidebar">
-            <div className="assistant-plugin-mode-switch">{modeSwitcher}</div>
-            <div className="assistant-plugin-contacts">
+          <ChatSidebar>
+            <AnimatedSidebarHeader>{modeSwitcher}</AnimatedSidebarHeader>
+            <div className="mu-workspace-sidebar-scroll">
               <AssistantList
                 items={assistants.items.map((item) => ({
                   id: item.id,
                   name: item.name,
-                  description: item.prompt.trim().split(/\r?\n/)[0] ?? "",
                 }))}
                 activeId={active?.id}
                 onSelect={(id) => {
@@ -427,7 +432,7 @@ function AssistantWorkspace({
               />
             </div>
             {accountFooter}
-          </aside>
+          </ChatSidebar>
         }
       >
         <div className="assistant-plugin-content">

@@ -25,6 +25,7 @@ export function Layout({
     >
       {navigation}
       <ChatApp
+        variant="workspace"
         sidebar={<Sidebar>{sidebar}</Sidebar>}
         {...(sidebarWidth === undefined ? {} : { sidebarWidth })}
         sidePanel={right}

@@ -1896,7 +1896,6 @@ export function ChatWorkspace({
   );
   const showWelcome = !optimisticMessages.length && !running && !pending;
   const centered =
-    !presentation.title &&
     !activeConversationView &&
     showWelcome &&
     !stageActive &&
