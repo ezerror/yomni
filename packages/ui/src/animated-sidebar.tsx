@@ -1,4 +1,5 @@
 import { Tooltip } from "./tooltip.js";
+import { Input } from "./primitives.js";
 ("use client");
 import {
   createContext,
@@ -146,6 +147,7 @@ export function AnimatedSidebarFooter({
 }
 export function AnimatedSidebarGroup({
   label,
+  labelContent,
   actions,
   collapsible = false,
   defaultOpen = true,
@@ -155,6 +157,7 @@ export function AnimatedSidebarGroup({
 }: {
   unread?: boolean;
   label: string;
+  labelContent?: ReactNode;
   actions?: ReactNode;
   collapsible?: boolean;
   defaultOpen?: boolean;
@@ -182,7 +185,9 @@ export function AnimatedSidebarGroup({
               <span aria-hidden="true">{expanded ? "⌄" : "›"}</span>
             </button>
           ) : (
-            <span className="mu-animated-sidebar-group-label">{label}</span>
+            <div className="mu-animated-sidebar-group-label">
+              {labelContent ?? label}
+            </div>
           )}
           {actions && (
             <div className="mu-animated-sidebar-group-actions">{actions}</div>
@@ -212,6 +217,90 @@ export interface ReorderableSidebarItem {
   label: string;
   icon: ReactNode;
 }
+
+/** Inline naming shared by sidebar owners; persistence belongs to the caller. */
+export function SidebarNameEditor({
+  label,
+  value,
+  onChange,
+  onSubmit,
+  onCancel,
+}: {
+  label: string;
+  value: string;
+  onChange(value: string): void;
+  onSubmit(): void;
+  onCancel(): void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const finished = useRef(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      input.current?.scrollIntoView({ block: "nearest" });
+      input.current?.focus({ preventScroll: true });
+      input.current?.select();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  useEffect(() => {
+    // Dialog libraries handle Escape in document capture. Consume it at the
+    // owning window first so canceling an inline edit keeps its dialog open.
+    const view = input.current?.ownerDocument.defaultView;
+    const cancel = (event: KeyboardEvent) => {
+      if (
+        event.key !== "Escape" ||
+        event.isComposing ||
+        !input.current ||
+        !event.composedPath().includes(input.current)
+      )
+        return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!finished.current) {
+        finished.current = true;
+        onCancel();
+      }
+    };
+    view?.addEventListener("keydown", cancel, true);
+    return () => view?.removeEventListener("keydown", cancel, true);
+  }, [onCancel]);
+  const finish = (cancel: boolean) => {
+    if (finished.current) return;
+    finished.current = true;
+    if (cancel) onCancel();
+    else onSubmit();
+  };
+  return (
+    <>
+      <style>{`
+      .mu-sidebar-name-editor.mu-field { width:100%; min-width:0; gap:0; }
+      .mu-sidebar-name-editor .mu-input { min-height:26px; height:26px; padding:3px 6px; font-size:12px; letter-spacing:normal; text-transform:none; }
+      .mu-animated-sidebar-group-label:has(.mu-sidebar-name-editor) { padding-block:0; }
+    `}</style>
+      <Input
+        ref={input}
+        className="mu-sidebar-name-editor"
+        label={label}
+        hideLabel
+        value={value}
+        onChange={onChange}
+        onBlur={() => finish(!value.trim())}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            finish(true);
+          } else if (event.key === "Enter") {
+            event.preventDefault();
+            event.stopPropagation();
+            if (value.trim()) finish(false);
+          }
+        }}
+      />
+    </>
+  );
+}
 export interface ReorderableSidebarGroup {
   id: string;
   label: string;
@@ -225,12 +314,14 @@ export function ReorderableSidebarGroups({
   onSelect,
   onMove,
   groupActions,
+  groupLabel,
 }: {
   groups: readonly ReorderableSidebarGroup[];
   activeId?: string | undefined;
   onSelect(id: string): void;
   onMove(id: string, groupId: string, beforeId?: string): void;
   groupActions?: ((group: ReorderableSidebarGroup) => ReactNode) | undefined;
+  groupLabel?: ((group: ReorderableSidebarGroup) => ReactNode) | undefined;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const dragged = useRef<string | null>(null);
@@ -291,6 +382,7 @@ export function ReorderableSidebarGroups({
         >
           <AnimatedSidebarGroup
             label={group.label}
+            labelContent={groupLabel?.(group)}
             actions={groupActions?.(group)}
           >
             <div className="mu-reorderable-sidebar-items">

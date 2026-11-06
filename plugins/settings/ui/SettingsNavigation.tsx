@@ -1,10 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   AnimatedSidebar,
   AnimatedSidebarContent,
+  AnimatedSidebarFooter,
+  AnimatedSidebarGroup,
   ReorderableSidebarGroups,
+  SidebarNameEditor,
 } from "@anypal/ui/animated-sidebar";
-import { Button, Input } from "@anypal/ui/primitives";
+import { Button } from "@anypal/ui/primitives";
+import { Plus } from "@anypal/ui/icons";
 import { Menu } from "@anypal/ui/menu";
 import { Dialog } from "@anypal/ui/dialog";
 import { Tooltip } from "@anypal/ui/tooltip";
@@ -83,11 +87,13 @@ export function SettingsNavigation({
   const [editor, setEditor] = useState<Editor | null>(null);
   const [name, setName] = useState("");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
   const groups = layout.groups.map((group) => ({
     id: group.id,
     label:
-      group.id === APPLICATION_GROUP
+      group.name ??
+      (group.id === APPLICATION_GROUP
         ? labels.application
         : group.id === MODELS_GROUP
           ? labels.models
@@ -95,27 +101,44 @@ export function SettingsNavigation({
             ? labels.plugins
             : group.id === OTHER_GROUP
               ? labels.other
-              : (group.name ?? ""),
+              : ""),
     items: group.items.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
   }));
   const openName = (kind: "create" | "rename", groupId?: string) => {
-    setName(layout.groups.find((group) => group.id === groupId)?.name ?? "");
+    setName(groups.find((group) => group.id === groupId)?.label ?? "");
     setEditor({ kind, ...(groupId ? { groupId } : {}) });
+  };
+  const closeEditor = (groupId = editor?.groupId) => {
+    setEditor(null);
+    requestAnimationFrame(() => {
+      const group = Array.from(
+        createButton.current
+          ?.closest("aside")
+          ?.querySelectorAll<HTMLElement>("[data-sidebar-group]") ?? [],
+      ).find((node) => node.dataset.sidebarGroup === groupId);
+      (
+        group?.querySelector<HTMLButtonElement>(
+          ".mu-animated-sidebar-group-actions button",
+        ) ?? createButton.current
+      )?.focus({ preventScroll: true });
+    });
   };
   const commit = () => {
     if (!editor) return;
+    let groupId = editor.groupId;
     if (editor.kind === "reset") save(null);
     else if (editor.kind === "remove")
       save(removeSettingsNavigationGroup(layout, editor.groupId!));
     else {
       if (!name.trim()) return;
+      if (editor.kind === "create") groupId = `custom:${crypto.randomUUID()}`;
       save({
         groups:
           editor.kind === "create"
             ? [
                 ...layout.groups,
                 {
-                  id: `custom:${crypto.randomUUID()}`,
+                  id: groupId!,
                   name: name.trim(),
                   items: [],
                 },
@@ -127,42 +150,14 @@ export function SettingsNavigation({
               ),
       });
     }
-    setEditor(null);
+    closeEditor(groupId);
   };
   const naming = editor?.kind === "create" || editor?.kind === "rename";
   return (
     <>
       <AnimatedSidebar className="settings-nav" aria-label={labels.settings}>
         <AnimatedSidebarContent>
-          <div className="settings-nav-heading">
-            <div className="settings-nav-title">{labels.settings}</div>
-            <Tooltip
-              content={labels.organize}
-              open={openMenu === "navigation" || !!editor ? false : undefined}
-            >
-              <span>
-                <Menu
-                  onOpenChange={(open) =>
-                    setOpenMenu(open ? "navigation" : null)
-                  }
-                  label={labels.organize}
-                  size="compact"
-                  popupAlign="end"
-                  items={[
-                    {
-                      label: labels.create,
-                      onSelect: () => openName("create"),
-                    },
-                    {
-                      label: labels.reset,
-                      separatorBefore: true,
-                      onSelect: () => setEditor({ kind: "reset" }),
-                    },
-                  ]}
-                />
-              </span>
-            </Tooltip>
-          </div>
+          <div className="settings-nav-title">{labels.settings}</div>
           <ReorderableSidebarGroups
             groups={groups}
             activeId={entries.find((entry) => entry.section === section)?.id}
@@ -173,8 +168,22 @@ export function SettingsNavigation({
             onMove={(id, group, before) =>
               save(moveSettingsNavigation(layout, id, group, before))
             }
+            groupLabel={(group) =>
+              editor?.kind === "rename" && editor.groupId === group.id ? (
+                <SidebarNameEditor
+                  label={labels.name}
+                  value={name}
+                  onChange={setName}
+                  onSubmit={commit}
+                  onCancel={() => closeEditor()}
+                />
+              ) : (
+                group.label
+              )
+            }
             groupActions={(group) =>
-              isDefaultSettingsGroup(group.id) ? null : (
+              editor?.kind === "rename" &&
+              editor.groupId === group.id ? null : (
                 <Tooltip
                   content={labels.actions}
                   open={openMenu === group.id || !!editor ? false : undefined}
@@ -191,11 +200,18 @@ export function SettingsNavigation({
                           label: labels.rename,
                           onSelect: () => openName("rename", group.id),
                         },
-                        {
-                          label: labels.remove,
-                          onSelect: () =>
-                            setEditor({ kind: "remove", groupId: group.id }),
-                        },
+                        ...(!isDefaultSettingsGroup(group.id)
+                          ? [
+                              {
+                                label: labels.remove,
+                                onSelect: () =>
+                                  setEditor({
+                                    kind: "remove",
+                                    groupId: group.id,
+                                  }),
+                              },
+                            ]
+                          : []),
                       ]}
                     />
                   </span>
@@ -203,10 +219,57 @@ export function SettingsNavigation({
               )
             }
           />
+          {editor?.kind === "create" && (
+            <AnimatedSidebarGroup
+              label={labels.create}
+              labelContent={
+                <SidebarNameEditor
+                  label={labels.name}
+                  value={name}
+                  onChange={setName}
+                  onSubmit={commit}
+                  onCancel={() => closeEditor()}
+                />
+              }
+            >
+              {null}
+            </AnimatedSidebarGroup>
+          )}
         </AnimatedSidebarContent>
+        <AnimatedSidebarFooter className="settings-nav-footer">
+          <Button
+            ref={createButton}
+            variant="quiet"
+            size="small"
+            className="settings-nav-create"
+            onClick={() => openName("create")}
+          >
+            <Plus size={14} aria-hidden />
+            {labels.create}
+          </Button>
+          <Tooltip
+            content={labels.organize}
+            open={openMenu === "navigation" || !!editor ? false : undefined}
+          >
+            <span>
+              <Menu
+                label={labels.organize}
+                size="compact"
+                popupAlign="end"
+                onOpenChange={(open) => setOpenMenu(open ? "navigation" : null)}
+                items={[
+                  {
+                    label: labels.reset,
+                    onSelect: () => setEditor({ kind: "reset" }),
+                  },
+                ]}
+              />
+            </span>
+          </Tooltip>
+        </AnimatedSidebarFooter>
       </AnimatedSidebar>
       <Dialog
-        open={!!editor}
+        open={!!editor && !naming}
         onOpenChange={(open) => {
           if (!open) setEditor(null);
         }}
@@ -221,7 +284,7 @@ export function SettingsNavigation({
             <Button variant="quiet" onClick={() => setEditor(null)}>
               {labels.cancel}
             </Button>
-            <Button disabled={naming && !name.trim()} onClick={commit}>
+            <Button onClick={commit}>
               {editor?.kind === "reset"
                 ? labels.reset
                 : editor?.kind === "remove"
@@ -231,21 +294,7 @@ export function SettingsNavigation({
           </>
         }
       >
-        {naming ? (
-          <>
-            <Input
-              label={labels.name}
-              value={name}
-              onChange={setName}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  commit();
-                }
-              }}
-            />
-          </>
-        ) : (
+        {!naming && (
           <p>
             {editor?.kind === "reset"
               ? labels.resetNotice

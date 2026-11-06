@@ -113,17 +113,17 @@
       "id": "pal.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-8de52017dd8a.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-2ef18e265646.pal.tgz",
       "packageName": "@anypal/plugin-workbench",
-      "sha256": "c4d17a6cb608cc371ee3e36976424f4a89d47c162afd58691586e45256f73637",
-      "generation": "8de52017dd8a4c9314721a7717492c0037a75b30e9d6a00358834d8e03f1d265",
+      "sha256": "c55d8ecfd5793f1fdde8278ffc6bc9b50ec05dd2b8e3bff896d735a557a9627f",
+      "generation": "2ef18e26564615dfbf7620d22ff951b103722ac42e2c6d2d853e56345629836c",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "2920f5a6816baa7ab8713fa4db1f979599afeda1",
+        "commit": "9357b90225f75954daf12499b3af3a737e992cc7",
         "dirty": true
       }
     },
@@ -815,17 +815,17 @@
       "id": "pal.settings",
       "version": "1.0.0",
       "directory": "settings",
-      "package": "pal.settings-1.0.0-win32-x64-149-fd0ef2b0fdae.pal.tgz",
+      "package": "pal.settings-1.0.0-win32-x64-149-94cd975b37b8.pal.tgz",
       "packageName": "@anypal/plugin-settings",
-      "sha256": "4bb9b80033d0d51f66648d3d45735da207cab8ac62dabed8d08ba2cf44669e80",
-      "generation": "fd0ef2b0fdaee380bc1c81e1f9d016e95cc6b269e4ef71ddcc519de77675972e",
+      "sha256": "135d9b1237ac1af72c7a4b53f3e22f3271556a886217e808fbbe8d139dc5dc10",
+      "generation": "94cd975b37b8214a3a6e1e75932623a821c6a1b8311bbcc338f4a83970f1537c",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/settings",
-        "commit": "1fb800dc282924cde1885b7bcc92b2702f00fdba",
+        "commit": "9357b90225f75954daf12499b3af3a737e992cc7",
         "dirty": true
       }
     },

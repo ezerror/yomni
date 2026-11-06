@@ -41,12 +41,7 @@ async function drag(
     .dragTo(target, { targetPosition: { x: 40, y: 3 } });
 }
 async function create(page: Page, name: string) {
-  await page
-    .getByRole("button", { name: "Organize settings", exact: true })
-    .click();
-  await page
-    .getByRole("menuitem", { name: "New category", exact: true })
-    .click();
+  await page.getByRole("button", { name: "New category", exact: true }).click();
   await page.getByRole("textbox", { name: "Category name" }).fill(name);
   await page.getByRole("textbox", { name: "Category name" }).press("Enter");
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -129,12 +124,9 @@ test("custom categories survive rename, disabled plugins and new pages; reset pr
     .click();
   await page.getByRole("textbox", { name: "Category name" }).fill("Daily");
   await page.screenshot({
-    path: testInfo.outputPath("rename-category-dialog.png"),
+    path: testInfo.outputPath("rename-category-inline.png"),
   });
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
+  await page.getByRole("textbox", { name: "Category name" }).press("Enter");
   await page.getByRole("button", { name: "Toggle terminal" }).click();
   await expect(custom.locator("[data-sidebar-item]")).toHaveCount(0);
   await page.getByRole("button", { name: "Install extra" }).click();
@@ -218,12 +210,7 @@ test("supports keyboard movement, cancel, Chinese labels and synchronization bet
   await expect
     .poll(() => ids(page, "other"))
     .toEqual(["plugin:terminal", "general", "plugin:browser"]);
-  await page
-    .getByRole("button", { name: "Organize settings", exact: true })
-    .click();
-  await page
-    .getByRole("menuitem", { name: "New category", exact: true })
-    .click();
+  await page.getByRole("button", { name: "New category", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Language", exact: true }).click();
@@ -234,4 +221,128 @@ test("supports keyboard movement, cancel, Chinese labels and synchronization bet
     page.getByRole("button", { name: "整理设置", exact: true }),
   ).toBeVisible();
   await second.close();
+});
+
+test("default category names persist across windows and languages; inline editing cancels and reset restores defaults", async ({
+  page,
+  context,
+}, testInfo) => {
+  await open(page);
+  const second = await context.newPage();
+  await open(second);
+  const category = group(page, "application");
+  await category.hover();
+  await category
+    .getByRole("button", {
+      name: "Category actions: General settings",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Delete category", exact: true }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("menuitem", { name: "Rename category", exact: true })
+    .click();
+  const input = page.getByRole("textbox", { name: "Category name" });
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("General settings");
+  await input.fill("My preferences");
+  await input.press("Escape");
+  await expect(
+    category.getByText("General settings", { exact: true }),
+  ).toBeVisible();
+  await category
+    .getByRole("button", {
+      name: "Category actions: General settings",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Rename category", exact: true })
+    .click();
+  await input.fill("My preferences");
+  await input.press("Enter");
+  await expect(
+    group(second, "application").getByText("My preferences", { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Language", exact: true }).click();
+  await expect(
+    category.getByText("My preferences", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    group(page, "models").getByText("模型与连接", { exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "新建分类", exact: true }).click();
+  await page.getByRole("textbox", { name: "分类名称" }).fill(" ");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("textbox", { name: "分类名称" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-sidebar-group^="custom:"]')).toHaveCount(0);
+  await page.screenshot({
+    path: testInfo.outputPath("renamed-default-and-footer.png"),
+  });
+  await page.getByRole("button", { name: "整理设置", exact: true }).click();
+  await page
+    .getByRole("menuitem", { name: "恢复默认布局", exact: true })
+    .click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "恢复默认布局", exact: true })
+    .click();
+  await expect(category.getByText("通用设置", { exact: true })).toBeVisible();
+  await expect(
+    group(second, "application").getByText("General settings", { exact: true }),
+  ).toBeVisible();
+  await second.close();
+});
+
+test("inline Escape preserves the real settings dialog and its fixed footer", async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 800, height: 680 });
+  await page.goto(
+    "/tests/fixtures/settings-navigation.html?modal=1&theme=dark",
+  );
+  const dialog = page.getByRole("dialog", { name: "Settings", exact: true });
+  await dialog
+    .getByRole("button", { name: "New category", exact: true })
+    .click();
+  const input = dialog.getByRole("textbox", { name: "Category name" });
+  await expect(input).toBeFocused();
+  await input.fill("Canceled");
+  await input.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(input).toHaveCount(0);
+  await expect(
+    dialog.getByRole("button", { name: "New category", exact: true }),
+  ).toBeFocused();
+  await dialog
+    .getByRole("button", {
+      name: "Category actions: General settings",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Rename category", exact: true })
+    .click();
+  await input.fill("Local name");
+  await input.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(
+    group(page, "application").getByText("General settings", { exact: true }),
+  ).toBeVisible();
+  await dialog
+    .getByRole("button", { name: "Organize settings", exact: true })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Restore default layout", exact: true }),
+  ).toBeInViewport();
+  await page.screenshot({
+    path: testInfo.outputPath("modal-dark-footer-menu.png"),
+  });
+  await page.keyboard.press("Escape");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 });

@@ -1,9 +1,10 @@
-import React, { StrictMode, useState } from "react";
+import React, { StrictMode, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { UiProvider } from "@anypal/ui/provider";
 import { SettingsWorkspace } from "@anypal/ui/settings-workspace";
 import { Box } from "@anypal/ui/icons";
 import { Button } from "@anypal/ui/primitives";
+import { Dialog } from "@anypal/ui/dialog";
 import "@anypal/ui/styles.css";
 import { SettingsNavigation } from "../../../../plugins/settings/ui/SettingsNavigation";
 import "../../../../plugins/settings/ui/settings.css";
@@ -17,6 +18,21 @@ const pages = [
   ["plugin:terminal", "Terminal"],
   ["plugin:browser", "Browser"],
 ];
+function Surface({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(true);
+  return new URLSearchParams(location.search).has("modal") ? (
+    <Dialog
+      title="Settings"
+      open={open}
+      onOpenChange={setOpen}
+      className="settings-dialog"
+    >
+      {children}
+    </Dialog>
+  ) : (
+    children
+  );
+}
 function Fixture() {
   const [theme, setTheme] = useState<"light" | "dark">(
     new URLSearchParams(location.search).get("theme") === "dark"
@@ -68,36 +84,38 @@ function Fixture() {
             Open from message center
           </Button>
         </div>
-        <UiProvider
-          className="desktop-settings-ui mu-settings-codex"
-          theme={theme}
-          locale={locale === "en" ? "en" : "zh-CN"}
-          density="compact"
-        >
-          <SettingsWorkspace
-            title="Settings"
-            showHeader={false}
-            sidebar={
-              <SettingsNavigation
-                entries={entries}
-                section={section}
-                locale={locale}
-                onSelect={setSection}
-              />
-            }
+        <Surface>
+          <UiProvider
+            className="desktop-settings-ui mu-settings-codex"
+            theme={theme}
+            locale={locale === "en" ? "en" : "zh-CN"}
+            density="compact"
           >
-            <div className="fixture-content">
-              <h2 data-current>
-                {pages.find(([id]) => id === section)?.[1] ?? "Extra plugin"}
-              </h2>
-              <input
-                aria-label="Page setting"
-                defaultValue="Keep this value"
-                key={section}
-              />
-            </div>
-          </SettingsWorkspace>
-        </UiProvider>
+            <SettingsWorkspace
+              title="Settings"
+              showHeader={false}
+              sidebar={
+                <SettingsNavigation
+                  entries={entries}
+                  section={section}
+                  locale={locale}
+                  onSelect={setSection}
+                />
+              }
+            >
+              <div className="fixture-content">
+                <h2 data-current>
+                  {pages.find(([id]) => id === section)?.[1] ?? "Extra plugin"}
+                </h2>
+                <input
+                  aria-label="Page setting"
+                  defaultValue="Keep this value"
+                  key={section}
+                />
+              </div>
+            </SettingsWorkspace>
+          </UiProvider>
+        </Surface>
       </div>
     </UiProvider>
   );

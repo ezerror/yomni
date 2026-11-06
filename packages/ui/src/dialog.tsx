@@ -104,7 +104,13 @@ export function Dialog({
               pointerEvents: "none",
               outline: "none",
             }}
-            onEscapeKeyDown={onEscapeKeyDown}
+            onEscapeKeyDown={(event) => {
+              onEscapeKeyDown?.(event);
+              // Let an open public popup consume Escape before dismissing the
+              // dialog that contains it. Its ordinary key handler closes it.
+              if (layer?.querySelector(".mu-popover-morph:popover-open"))
+                event.preventDefault();
+            }}
             onOpenAutoFocus={(event) => {
               event.preventDefault();
               (event.currentTarget as HTMLElement).focus({
