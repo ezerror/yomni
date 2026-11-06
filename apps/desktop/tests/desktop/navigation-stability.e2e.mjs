@@ -88,6 +88,15 @@ async function observe(name, action) {
         !!node &&
         getComputedStyle(node).visibility !== "hidden" &&
         node.getBoundingClientRect().width > 1;
+      const newChat = layout.querySelector(
+        ".app-sidebar-new:not([data-workbench-id])",
+      );
+      const controls = [
+        newChat,
+        ...layout.querySelectorAll(
+          ".activity-bar-footer button, .app-sidebar-navigation-footer button",
+        ),
+      ].filter(Boolean);
       return {
         merged: layout.classList.contains("navigation-merged"),
         docked: layout.classList.contains("navigation-docked"),
@@ -95,6 +104,26 @@ async function observe(name, action) {
         railWidth: rail?.getBoundingClientRect().width ?? 0,
         sidebar: visible(sidebar),
         sidebarWidth: sidebar?.getBoundingClientRect().width ?? 0,
+        controls: controls.map((node) => {
+          const css = getComputedStyle(node);
+          const bounds = node.getBoundingClientRect();
+          return {
+            label:
+              node === newChat
+                ? "new-chat"
+                : node.getAttribute("aria-label") || node.textContent.trim(),
+            visible: visible(node),
+            opacity: css.opacity,
+            color: css.color,
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+            icon: [...node.querySelectorAll("svg")].map(
+              (icon) => icon.innerHTML,
+            ),
+          };
+        }),
         entries: [...layout.querySelectorAll("[data-workbench-id]")]
           .map((node) => ({
             id: node.dataset.workbenchId,
@@ -109,11 +138,20 @@ async function observe(name, action) {
       baseline,
       frames: 0,
       mutations: 0,
+      busyActivations: 0,
       changes: [],
       running: true,
     };
     globalThis.__navigationProbe = probe;
     const sample = () => {
+      const pendingNewChat = document.querySelector(
+        '.app-sidebar-new[aria-disabled="true"]',
+      );
+      if (pendingNewChat && probe.busyActivations === 0) {
+        probe.busyActivations++;
+        pendingNewChat.focus();
+        pendingNewChat.click();
+      }
       const value = read();
       if (
         JSON.stringify(value) !== JSON.stringify(baseline) &&
@@ -129,7 +167,7 @@ async function observe(name, action) {
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ["class", "style"],
+      attributeFilter: ["class", "style", "aria-disabled"],
     });
     probe.stop = () => {
       probe.running = false;
@@ -154,11 +192,12 @@ async function observe(name, action) {
   result.cases.push({ name, ...observation });
   if (observation.changes.length) await capture(`${name}-failure`);
   assert.ok(observation.frames > 0, `${name}: observed painted frames`);
-  assert.deepEqual(
-    observation.changes,
-    [],
-    `${name}: navigation changed during conversation navigation`,
-  );
+  if (!process.env.PAL_NAV_RECORD_CONTROLS)
+    assert.deepEqual(
+      observation.changes,
+      [],
+      `${name}: navigation changed during conversation navigation`,
+    );
 }
 try {
   const env = {
@@ -324,6 +363,11 @@ try {
       }
     }
   }
+  if (process.env.PAL_NAV_RECORD_CONTROLS)
+    assert.ok(
+      result.cases.every((item) => item.changes.length === 0),
+      "Baseline controls changed during chat navigation",
+    );
   const entryId = "pal.knowledge.workbench";
   assert.ok(ids.includes(entryId), "The real knowledge workbench is available");
   for (const enabled of [false, true]) {

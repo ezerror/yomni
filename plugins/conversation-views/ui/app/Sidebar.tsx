@@ -5,6 +5,7 @@ import {
 import { useSidebarLayout } from "./sidebar-preferences";
 import { domainProjectId } from "./project-scope";
 import { AnimatedSidebarHeader } from "@anypal/ui/animated-sidebar";
+import { Button } from "@anypal/ui/primitives";
 import { Tooltip } from "@anypal/ui/tooltip";
 import { MessageSquarePlus, Search } from "@anypal/ui/icons";
 import { useTranslation } from "react-i18next";
@@ -131,15 +132,18 @@ export function Sidebar({
             : t("conversation.new")
         }
       >
-        <button
+        <Button
           type="button"
+          variant="quiet"
           className="app-sidebar-new"
-          disabled={busy}
-          onClick={onNew}
+          aria-disabled={busy || undefined}
+          onClick={() => {
+            if (!busy) onNew();
+          }}
         >
           <MessageSquarePlus size={15} />
           {t("conversation.new")}
-        </button>
+        </Button>
       </Tooltip>
       {navigation}
       <div className="app-sidebar-work-scroll">

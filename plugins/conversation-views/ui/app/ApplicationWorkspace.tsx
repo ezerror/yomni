@@ -93,26 +93,34 @@ import { readSettingsPresentation } from "./settings-presentation";
 import { WorkbenchPages, workbenchPageTarget } from "./workbench-pages";
 
 type SettingsSection = string;
-const region = (name: string) => (props: Record<string, any>) => (
-  <ApplicationContribution
-    slot={`pal.app-conversations.${name}`}
-    context={{
-      ...(domainProjectId(props.projectId)
-        ? { projectId: domainProjectId(props.projectId) }
-        : {}),
-      ...(props.sessionId ? { sessionId: props.sessionId } : {}),
-    }}
-    ownerProps={props}
-  />
-);
+const region =
+  (name: string, scope: "conversation" | "application" = "conversation") =>
+  (props: Record<string, any>) => (
+    <ApplicationContribution
+      slot={`pal.app-conversations.${name}`}
+      context={
+        scope === "application"
+          ? {}
+          : {
+              ...(domainProjectId(props.projectId)
+                ? { projectId: domainProjectId(props.projectId) }
+                : {}),
+              ...(props.sessionId ? { sessionId: props.sessionId } : {}),
+            }
+      }
+      ownerProps={props}
+    />
+  );
 
 const ConnectorWorkbench = region("connectors");
 const PluginSettingsPage = region("plugins");
 const SettingsPage = region("settings");
-const AccountMenu = region("account-menu");
-const PublicTasks = region("tasks-entry");
-const AppUpdateEntry = region("updates-entry");
-const NotificationEntry = region("notification-entry");
+// Persistent chrome receives the current location through props without
+// replacing its application-scoped contribution mount on each navigation.
+const AccountMenu = region("account-menu", "application");
+const PublicTasks = region("tasks-entry", "application");
+const AppUpdateEntry = region("updates-entry", "application");
+const NotificationEntry = region("notification-entry", "application");
 export interface ApplicationWorkspaceProps {
   readonly accountKey?: string;
   readonly notificationClientId: string;

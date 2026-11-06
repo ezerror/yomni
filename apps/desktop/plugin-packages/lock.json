@@ -74,11 +74,11 @@
       }
     },
     {
-      "sha256": "6b8a6a4950e840fcb5b7694b7df70072b142ce645c4b7280fdd4ab779602ad90",
-      "generation": "684566cb9400e0d9950137b4075c23171b653ca79ded88355ed9103f83e29f9b",
+      "sha256": "af4b9ef58a23996a7f175af4aac043d9a5b51e87aab40f920b13cd51ec2d848a",
+      "generation": "4c3365a33074dedecc453ea1dea05e2a64c7751ec0967c544051cf3b2fe19973",
       "id": "pal.app-conversations",
       "version": "1.0.0",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-684566cb9400.pal.tgz",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-4c3365a33074.pal.tgz",
       "packageName": "@anypal/plugin-conversation-views",
       "platform": "win32",
       "arch": "x64",
@@ -87,7 +87,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
-        "commit": "c2f41872bfa65e5cf2b71330856f4737b6c9d36c",
+        "commit": "dd43d4e7c07da9c3692f585c9baf94dc49e6ac4d",
         "dirty": true
       }
     },
