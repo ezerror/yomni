@@ -623,6 +623,13 @@ async function pruneInto(directory, prefix, wanted) {
 export async function buildPlugin(directory) {
   const root = resolve(directory);
   const description = await readPluginDescription(root);
+  if (description.manifest.bundle) {
+    const required = description.rawDeclaration.requiresHost ??= {};
+    if ((required["pal.plugins.bundle"] ?? 0) < 1) {
+      required["pal.plugins.bundle"] = 1;
+      description.metadataChanged = true;
+    }
+  }
   if (Object.keys(description.manifest.hostRenderers ?? {}).length) {
     const required = description.rawDeclaration.requiresHost ??= {};
     if ((required["pal.ui.workbench.hostRenderer"] ?? 0) < 2) {

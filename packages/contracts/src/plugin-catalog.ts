@@ -72,6 +72,8 @@ export interface PluginEnableRequest {
 export interface PluginEnableConfirmation {
   readonly token: string;
   readonly manifest: PluginManifest;
+  readonly members?: readonly PluginManifest[];
+  readonly reviewRequired?: boolean;
 }
 /** Packaged module bytes only. No filesystem reader or executable callback crosses the service. */
 export interface PluginModuleAsset {

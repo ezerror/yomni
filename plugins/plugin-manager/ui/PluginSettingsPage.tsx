@@ -22,6 +22,8 @@ import {
   usePluginPackagePreparation,
 } from "./PluginPackagePreparation";
 import { PluginTrustDialog } from "./PluginTrustDialog";
+import { bundleMembers, bundleEnabled } from "./plugin-bundles";
+import { ExtensionCatalogGroup } from "@anypal/ui/extension-presentation";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
@@ -126,7 +128,7 @@ function InstalledPluginsPage({
   const { snapshot, busy, pendingPluginIds, errorCause, clearError, perform } =
     usePluginSettings(projectId, sessionId);
   const configurationScope = { projectId: null };
-  const [tab, setTab] = useState<Tab>("all");
+  const [tab, setTab] = useState<Tab | "bundle">("bundle");
   const [query, setQuery] = useState("");
   const [uninstallTarget, setUninstallTarget] = useState<{
     id: string;
@@ -149,17 +151,28 @@ function InstalledPluginsPage({
   const [trust, setTrust] = useState<{
     token: string;
     manifest: PluginManifest;
+    members?: readonly PluginManifest[];
     enabled: boolean;
   } | null>(null);
   const change = (item: (typeof snapshot.plugins)[number], next: boolean) =>
     void perform(
       async () => {
-        if (next && item.manifest.kind !== "skill" && !item.granted) {
+        if (
+          next &&
+          item.manifest.kind !== "skill" &&
+          (!item.granted || item.manifest.bundle)
+        ) {
           const confirmation = await pluginApi.prepareEnable(
             item.manifest.id,
             next,
           );
-          setTrust({ ...confirmation, enabled: next });
+          if (confirmation.reviewRequired === false)
+            await pluginApi.setEnabled(
+              item.manifest.id,
+              next,
+              confirmation.token,
+            );
+          else setTrust({ ...confirmation, enabled: next });
         } else await pluginApi.setEnabled(item.manifest.id, next, undefined);
       },
       undefined,
@@ -169,8 +182,9 @@ function InstalledPluginsPage({
     kind: "plugin";
     id: string;
   } | null>(initialId ? { kind: "plugin", id: initialId } : null);
+  const [bundleParent, setBundleParent] = useState<string>();
   const enabled = (item: (typeof snapshot.plugins)[number]) =>
-    item.enabled && item.granted;
+    bundleEnabled(item, snapshot.plugins);
   const toggle = (item: (typeof snapshot.plugins)[number]) =>
     change(item, !enabled(item));
   const installPromptItem = snapshot.plugins.find((item) =>
@@ -203,8 +217,9 @@ function InstalledPluginsPage({
       : undefined;
   const counts = {
     all: snapshot.plugins.length,
-    plugin: snapshot.plugins.filter((item) => item.manifest.kind !== "skill")
-      .length,
+    plugin: snapshot.plugins.filter(
+      (item) => item.manifest.kind !== "skill" && !item.manifest.bundle,
+    ).length,
     skill: snapshot.plugins.filter((item) => item.manifest.kind === "skill")
       .length,
   };
@@ -219,8 +234,45 @@ function InstalledPluginsPage({
       .includes(query.trim().toLowerCase());
   const plugins = snapshot.plugins.filter(
     (item) =>
-      (tab === "all" || (item.manifest.kind ?? "plugin") === tab) &&
-      matches(item.manifest.id, item.manifest.name, item.manifest.description),
+      (tab === "all" ||
+        (tab === "bundle"
+          ? Boolean(item.manifest.bundle)
+          : !item.manifest.bundle &&
+            (item.manifest.kind ?? "plugin") === tab)) &&
+      (matches(
+        item.manifest.id,
+        item.manifest.name,
+        item.manifest.description,
+      ) ||
+        bundleMembers(item, snapshot.plugins).some((member) =>
+          matches(
+            member.manifest.id,
+            member.manifest.name,
+            member.manifest.description,
+          ),
+        )),
+  );
+  const groupedIds = new Set(
+    snapshot.plugins.flatMap((item) =>
+      item.manifest.bundle
+        ? bundleMembers(item, snapshot.plugins).map(
+            (member) => member.manifest.id,
+          )
+        : [],
+    ),
+  );
+  const ungroupedPlugins = snapshot.plugins.filter(
+    (item) =>
+      !item.manifest.bundle &&
+      item.manifest.kind !== "skill" &&
+      !groupedIds.has(item.manifest.id) &&
+      matches(item.manifest.name, item.manifest.description, item.manifest.id),
+  );
+  const systemComponents = ungroupedPlugins.filter(
+    (item) => item.origin === "bundled" && item.removable === false,
+  );
+  const individualPlugins = ungroupedPlugins.filter(
+    (item) => !systemComponents.includes(item),
   );
   return (
     <SettingsPage
@@ -538,6 +590,7 @@ function InstalledPluginsPage({
       {trust && (
         <PluginTrustDialog
           manifest={trust.manifest}
+          members={trust.members}
           busy={busy || pendingPluginIds.has(trust.manifest.id)}
           onCancel={() => setTrust(null)}
           onConfirm={() =>
@@ -563,9 +616,19 @@ function InstalledPluginsPage({
           installed={snapshot.plugins}
           sessionId={sessionId}
           item={detail}
+          onSelectMember={(item) => {
+            setBundleParent(detail.manifest.id);
+            setSelected(item);
+          }}
+          onToggleMember={toggle}
           enabled={enabled(detail)}
           busy={busy || pendingPluginIds.has(detail.manifest.id)}
-          onBack={() => setSelected(null)}
+          onBack={() => {
+            setSelected(
+              bundleParent ? { kind: "plugin", id: bundleParent } : null,
+            );
+            setBundleParent(undefined);
+          }}
           onToggle={() => toggle(detail)}
           onRemove={() => remove(detail.manifest.id)}
           onRestorePackage={(digest) => {
@@ -589,15 +652,23 @@ function InstalledPluginsPage({
                 onValueChange={(value) => setTab(value as Tab)}
               >
                 <TabsList aria-label={t("extensions.tab.all")}>
-                  {(["all", "plugin", "skill"] as const).map((value) => (
-                    <TabsTrigger
-                      key={value}
-                      value={value}
-                      count={counts[value]}
-                    >
-                      {t(`extensions.tab.${value}`)}
-                    </TabsTrigger>
-                  ))}
+                  {(["bundle", "all", "plugin", "skill"] as const).map(
+                    (value) => (
+                      <TabsTrigger
+                        key={value}
+                        value={value}
+                        count={
+                          value === "bundle"
+                            ? snapshot.plugins.filter(
+                                (item) => item.manifest.bundle,
+                              ).length
+                            : counts[value]
+                        }
+                      >
+                        {t(`extensions.tab.${value}`)}
+                      </TabsTrigger>
+                    ),
+                  )}
                 </TabsList>
               </Tabs>
             }
@@ -687,12 +758,47 @@ function InstalledPluginsPage({
           ))}
           <ExtensionList
             plugins={plugins}
+            catalog={snapshot.plugins}
             busy={busy}
             pendingPluginIds={pendingPluginIds}
             enabled={enabled}
             onSelect={setSelected}
             onTogglePlugin={toggle}
           />
+          {tab === "bundle" && (
+            <>
+              <ExtensionCatalogGroup
+                label={t("extensions.individualPlugins")}
+                count={individualPlugins.length}
+                expanded={Boolean(query.trim())}
+              >
+                <ExtensionList
+                  plugins={individualPlugins}
+                  catalog={snapshot.plugins}
+                  busy={busy}
+                  pendingPluginIds={pendingPluginIds}
+                  enabled={enabled}
+                  onSelect={setSelected}
+                  onTogglePlugin={toggle}
+                />
+              </ExtensionCatalogGroup>
+              <ExtensionCatalogGroup
+                label={t("extensions.systemComponents")}
+                count={systemComponents.length}
+                expanded={Boolean(query.trim())}
+              >
+                <ExtensionList
+                  plugins={systemComponents}
+                  catalog={snapshot.plugins}
+                  busy={busy}
+                  pendingPluginIds={pendingPluginIds}
+                  enabled={enabled}
+                  onSelect={setSelected}
+                  onTogglePlugin={toggle}
+                />
+              </ExtensionCatalogGroup>
+            </>
+          )}
           {!plugins.length && (
             <DialogNotice>{t("extensions.empty")}</DialogNotice>
           )}

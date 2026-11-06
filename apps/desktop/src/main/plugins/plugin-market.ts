@@ -48,6 +48,8 @@ import {
 import { packageDigest } from "./packages/package-digest";
 import { prepareRevisionPackage } from "./packages/revision-package";
 import { pruneInstallationCache } from "./packages/installation-cache";
+import { inspectBundleMembers } from "./packages/bundle-members";
+import { inspectPluginPackage } from "./packages/inspect-package";
 export { marketSourceSchema };
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const idSchema = z
@@ -67,6 +69,7 @@ const recordSchema = z
     source: z.enum(["npm", "local"]),
     packageName: z.string().min(1).max(214),
     registry: z.string().url().optional(),
+    bundleId: idSchema.optional(),
   })
   .strict();
 const entrySchema = z
@@ -411,18 +414,71 @@ export class PluginMarket {
   private async createPlan(
     root: PluginMarketEntry,
     signal = this.signal(),
+    preparedRoot?: Prepared,
   ): Promise<PluginInstallPlan> {
+    const prepared = new Map<string, Prepared>();
+    const builds = new Map<string, string[]>();
+    const embeddedEntries: PluginMarketEntry[] = [];
+    if (root.manifest.bundle) {
+      const blocked: string[] = [];
+      const parent =
+        preparedRoot ?? (await this.prepare(root, signal, [], blocked));
+      prepared.set(root.manifest.id, parent);
+      if (blocked.length) builds.set(root.manifest.id, blocked);
+      const members = await inspectBundleMembers(
+        parent.folder,
+        join(this.root, "installations", parent.record.digest),
+        parent.manifest,
+      );
+      for (const member of members) {
+        const current = this.plugins
+          .packageCandidates()
+          .find((item) => item.manifest.id === member.manifest.id);
+        if (
+          current?.manifest.version === member.manifest.version &&
+          current.bundleId !== root.manifest.id
+        )
+          continue;
+        prepared.set(member.manifest.id, {
+          folder: member.folder,
+          manifest: member.manifest,
+          record: {
+            ...parent.record,
+            packageName: member.packageName,
+            version: member.manifest.version,
+            bundleId: root.manifest.id,
+          },
+        });
+        embeddedEntries.push({
+          ...root,
+          packageName: member.packageName,
+          manifest: member.manifest,
+          url: "pal-bundle:" + root.manifest.id,
+          bytes: 0,
+        });
+      }
+    }
     const account = this.plugins.publicCapabilities.accountSignal,
       entries = [
         root,
-        ...this.entries.filter((item) => item.manifest.id !== root.manifest.id),
+        ...embeddedEntries,
+        ...this.entries.filter(
+          (item) =>
+            item.manifest.id !== root.manifest.id &&
+            !embeddedEntries.some(
+              (entry) => entry.manifest.id === item.manifest.id,
+            ),
+        ),
       ],
       visiting = new Set<string>();
     const discover = async (manifest: PluginManifest) => {
       if (visiting.has(manifest.id)) return;
       visiting.add(manifest.id);
-      for (const dependency of manifest.dependencies ?? []) {
-        if (dependency.optional) continue;
+      for (const dependency of [
+        ...(manifest.dependencies ?? []),
+        ...(manifest.bundle?.members ?? []),
+      ]) {
+        if ("optional" in dependency && dependency.optional) continue;
         const installed = this.plugins
           .packageCandidates()
           .find(
@@ -471,9 +527,8 @@ export class PluginMarket {
         ),
       this.plugins.installationBindings(),
     );
-    const prepared = new Map<string, Prepared>();
-    const builds = new Map<string, string[]>();
     for (const item of items.filter((item) => item.action !== "reuse")) {
+      if (prepared.has(item.manifest.id)) continue;
       const blocked: string[] = [];
       prepared.set(
         item.manifest.id,
@@ -564,7 +619,7 @@ export class PluginMarket {
       },
     };
   }
-  confirmInstall(token: string) {
+  confirmInstall(token: string, grantReviewed = true) {
     return this.exclusive(async () => {
       const saved = this.plans.get(token);
       this.plans.delete(token);
@@ -591,6 +646,36 @@ export class PluginMarket {
         prepared: Prepared[] = [];
       this.installations.clear();
       try {
+        const bundleRoot = saved.plan.items.find(
+          (item) => item.manifest.id === saved.plan.rootId,
+        );
+        const rootBuilds = saved.builds.get(saved.plan.rootId);
+        if (bundleRoot?.manifest.bundle && rootBuilds?.length) {
+          const ready = await this.prepare(
+            bundleRoot.entry!,
+            signal,
+            rootBuilds,
+          );
+          saved.prepared.set(saved.plan.rootId, ready);
+          saved.builds.delete(saved.plan.rootId);
+          for (const member of await inspectBundleMembers(
+            ready.folder,
+            join(this.root, "installations", ready.record.digest),
+            ready.manifest,
+          )) {
+            if (!saved.prepared.has(member.manifest.id)) continue;
+            saved.prepared.set(member.manifest.id, {
+              folder: member.folder,
+              manifest: member.manifest,
+              record: {
+                ...ready.record,
+                packageName: member.packageName,
+                version: member.manifest.version,
+                bundleId: ready.manifest.id,
+              },
+            });
+          }
+        }
         for (const item of saved.plan.items.filter(
           (item) => item.action !== "reuse",
         )) {
@@ -613,7 +698,10 @@ export class PluginMarket {
             );
             if (
               !verified.ready ||
-              !isDeepStrictEqual(verified.manifest, item.manifest)
+              !isDeepStrictEqual(
+                (await inspectPluginPackage(ready.folder)).manifest,
+                item.manifest,
+              )
             )
               throw new Error("Reviewed preparation changed");
             prepared.push(ready);
@@ -631,9 +719,11 @@ export class PluginMarket {
           entries = saved.plan.items.flatMap((item) =>
             item.entry ? [item.entry] : [],
           ),
-          approvals = saved.plan.items
-            .filter((item) => item.reviewRequired)
-            .map((item) => item.manifest);
+          approvals = grantReviewed
+            ? saved.plan.items
+                .filter((item) => item.reviewRequired)
+                .map((item) => item.manifest)
+            : [];
         resolveInstallPlan(
           root,
           entries,
@@ -703,19 +793,52 @@ export class PluginMarket {
         join(this.root, "installations", generation),
         generation,
       );
+      const rootFolder = await realpath(
+        join(verified.directory, "node_modules", verified.receipt.packageName),
+      );
+      const member = record.bundleId
+        ? (
+            await inspectBundleMembers(
+              rootFolder,
+              verified.directory,
+              verified.manifest,
+            )
+          ).find(
+            (item) =>
+              item.manifest.id === id &&
+              item.packageName === record.packageName,
+          )
+        : undefined;
+      const manifest = member?.manifest ?? verified.manifest;
+      const folder = member?.folder ?? rootFolder;
       if (
-        verified.receipt.id !== id ||
+        manifest.id !== id ||
+        manifest.version !== record.version ||
         !verified.ready ||
-        hostCompatibilityIssues(verified.manifest).length
+        hostCompatibilityIssues(manifest).length
       )
         throw new Error("Previous version is not usable");
-      await this.plugins.installPackage(
-        await realpath(
-          join(verified.directory, "node_modules", record.packageName),
-        ),
-        record,
-      );
-    });
+      if (manifest.bundle) {
+        const plan = await this.createPlan(
+          {
+            packageName: record.packageName,
+            registry: record.registry ?? this.source.registry,
+            integrity: "sha512-cached",
+            manifest,
+            url: "pal-local:" + record.archiveSha256,
+            sha256: record.archiveSha256,
+            bytes: 0,
+            minHostVersion: "0.0.0",
+            platforms: ["any"],
+            notes: "",
+          },
+          this.signal(),
+          { folder, manifest, record },
+        );
+        return plan.token;
+      }
+      await this.plugins.installPackage(folder, record);
+    }).then((token) => (token ? this.confirmInstall(token, false) : undefined));
   }
   async importFile(file: string) {
     if (this.packagePreparationState)
@@ -826,6 +949,27 @@ export class PluginMarket {
               packageName: installation.receipt.packageName,
             },
           };
+          if (item.manifest.bundle)
+            return await this.createPlan(
+              {
+                packageName: item.record.packageName,
+                registry: this.source.registry,
+                integrity:
+                  "sha512-" +
+                  createHash("sha512")
+                    .update(await readFile(file))
+                    .digest("base64"),
+                manifest: item.manifest,
+                url: "pal-local:" + item.record.archiveSha256,
+                sha256: item.record.archiveSha256,
+                bytes: metadata.size,
+                minHostVersion: "0.0.0",
+                platforms: ["any"],
+                notes: "",
+              },
+              signal,
+              item,
+            );
           await this.plugins.installPackage(item.folder, item.record, signal);
           await this.history(item).catch((cause) =>
             console.warn("[Plugin history]", cause),
@@ -1015,12 +1159,32 @@ export class PluginMarket {
             throw new Error(
               "Pending installation requires dependency preparation",
             );
-          if (!isDeepStrictEqual(verified.manifest, item.manifest))
-            throw new Error("Pending installation declaration changed");
           if (
-            (await realpath(
-              join(directory, "node_modules", item.record.packageName),
-            )) !== (await realpath(item.folder))
+            !isDeepStrictEqual(
+              (await inspectPluginPackage(item.folder)).manifest,
+              item.manifest,
+            )
+          )
+            throw new Error("Pending installation declaration changed");
+          const packageRoot = await realpath(
+            join(directory, "node_modules", verified.receipt.packageName),
+          );
+          const expectedFolder = item.record.bundleId
+            ? (
+                await inspectBundleMembers(
+                  packageRoot,
+                  directory,
+                  verified.manifest,
+                )
+              ).find(
+                (member) =>
+                  member.manifest.id === item.manifest.id &&
+                  member.packageName === item.record.packageName,
+              )?.folder
+            : packageRoot;
+          if (
+            !expectedFolder ||
+            expectedFolder !== (await realpath(item.folder))
           )
             throw new Error("Pending installation path changed");
           if (batch.automatic) {
@@ -1072,6 +1236,7 @@ export class PluginMarket {
           !current.digest ||
           !current.granted ||
           !current.packageName ||
+          current.bundleId ||
           current.source !== "npm" ||
           current.registry !== this.source.registry
         )
@@ -1099,6 +1264,51 @@ export class PluginMarket {
             )
           )
             continue;
+          if (entry.manifest.bundle) {
+            const review = await this.createPlan(entry);
+            const saved = this.plans.get(review.token)!;
+            this.plans.delete(review.token);
+            if (
+              review.dependencyBuilds?.length ||
+              review.items.some((item) => {
+                const previous = this.plugins
+                  .packageCandidates()
+                  .find(
+                    (candidate) => candidate.manifest.id === item.manifest.id,
+                  );
+                return (
+                  !previous?.granted ||
+                  !samePluginApproval(previous.manifest, item.manifest)
+                );
+              })
+            )
+              continue;
+            const prepared = review.items
+              .filter((item) => item.action !== "reuse")
+              .map((item) => saved.prepared.get(item.manifest.id)!);
+            const ids = review.items.map((item) => item.manifest.id);
+            await this.saveReviewedPending(
+              [
+                ...pending,
+                {
+                  id: randomUUID(),
+                  root: entry,
+                  entries: review.items.flatMap((item) =>
+                    item.entry ? [item.entry] : [],
+                  ),
+                  prepared,
+                  approvals: [],
+                  baseline: this.baseline(new Set(ids)),
+                  ids,
+                  automatic: true,
+                },
+              ],
+              pending,
+              this.signal(),
+            );
+            for (const item of prepared) await this.history(item);
+            continue;
+          }
           const plan = resolveInstallPlan(
             entry,
             this.entries,

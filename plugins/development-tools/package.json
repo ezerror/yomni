@@ -1,0 +1,24 @@
+{
+  "name": "@anypal/plugin-development-tools",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Files, terminal, Git and remote development tools.",
+  "license": "GPL-3.0-only",
+  "files": [
+    "pal-manifest.json"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@anypal/plugin-build": "0.1.0"
+  },
+  "pal": {
+    "id": "pal.development-tools",
+    "apiVersion": 1,
+    "runtime": "bundle",
+    "manifest": "./pal-manifest.json"
+  }
+}

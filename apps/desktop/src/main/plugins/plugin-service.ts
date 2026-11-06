@@ -52,6 +52,8 @@ import {
   dependencyImpact,
   resolveComposition,
   dumpComposition,
+  resolveBundleMembers,
+  planBundleSelection,
   type CompositionLayer,
   type PluginSource,
   type ResolvedComposition,
@@ -70,7 +72,11 @@ import { GrantLedger, manifestFingerprint } from "./grant-ledger";
 import { FileCommandService } from "./files/file-command-service";
 import { ProcessCommandService } from "../processes/process-command-service";
 import { backendCommandClient } from "@anypal/plugin-host";
-import { COMPOSITION_FILE, setLayerEnabled } from "./composition-store";
+import {
+  COMPOSITION_FILE,
+  setLayerEnabled,
+  loadCompositionLayers,
+} from "./composition-store";
 import {
   isWorkspaceDisconnected,
   withOptionalRemoteOperations,
@@ -87,6 +93,7 @@ interface ImportRecord {
 
 /** Installed package registry; enablement belongs exclusively to composition layers. */
 interface Preferences {
+  bundleSelections?: import("@anypal/plugin-host").BundleSelections;
   removedBundled?: string[];
   pendingConfigCleanup?: string[];
   pendingDataCleanup?: string[];
@@ -1524,6 +1531,7 @@ export class PluginService {
         this.trustedBundled.add(id);
     }
     await profileStartup("plugins.composition", () => this.refresh());
+    await this.adoptBundleSelections();
     await profileStartup("plugins.before-activate", () => beforeActivate?.());
     await profileStartup("plugins.activation", () => this.reconcile());
     this.activationReady = true;
@@ -2195,6 +2203,9 @@ export class PluginService {
       source: this.prefs.installed.find(
         (item) => item.id === source.manifest.id,
       )?.package?.source,
+      bundleId: this.prefs.installed.find(
+        (item) => item.id === source.manifest.id,
+      )?.package?.bundleId,
     }));
   }
   /** Internal cache references include broken installs as well as loaded sources. */
@@ -2235,7 +2246,23 @@ export class PluginService {
         ]),
       );
     }
-    return this.dependentCatalog.get(id) ?? [];
+    return [
+      ...new Map(
+        [
+          ...(this.dependentCatalog.get(id) ?? []),
+          ...[...this.sources.values()]
+            .filter((source) =>
+              source.manifest.bundle?.members.some(
+                (member) => member.id === id,
+              ),
+            )
+            .map((source) => ({
+              id: source.manifest.id,
+              name: source.manifest.name,
+            })),
+        ].map((item) => [item.id, item]),
+      ).values(),
+    ];
   }
   /** All targets remain stopped until the complete package set is committed. */
   installPackages(
@@ -2292,6 +2319,15 @@ export class PluginService {
         affected.add(source.manifest.id);
       }
       for (const manifest of future.values())
+        for (const member of manifest.bundle?.members ?? [])
+          if (
+            (affected.has(manifest.id) || affected.has(member.id)) &&
+            future.get(member.id)?.version !== member.version
+          )
+            throw new Error(
+              `Bundle member version conflict: ${manifest.name} requires ${member.id}@${member.version}`,
+            );
+      for (const manifest of future.values())
         for (const [alias, requirement] of Object.entries(
           manifest.consumes ?? {},
         )) {
@@ -2337,6 +2373,16 @@ export class PluginService {
         for (const id of affected) {
           const source = this.sources.get(id);
           if (!sources.has(id) || !source) continue;
+          if (
+            source.manifest.bundle &&
+            requested.get(null)?.plugins[id]?.enabled &&
+            this.enableManifests(id).every((manifest) =>
+              this.isGranted(manifest.id, this.sources.get(manifest.id)!),
+            )
+          ) {
+            await this.setBundleEnabled(source, true, signal);
+            continue;
+          }
           if (requested.get(null)?.plugins[id]?.enabled)
             await this.enableDependencies(source);
         }
@@ -2409,8 +2455,11 @@ export class PluginService {
       throw new Error("Verified installation required");
     const prepared = await boundary.check();
     if (
-      prepared.receipt.packageName !== record.packageName ||
-      prepared.receipt.version !== record.version ||
+      (prepared.member?.packageName ?? prepared.receipt.packageName) !==
+        record.packageName ||
+      (prepared.member?.manifest.version ?? prepared.receipt.version) !==
+        record.version ||
+      (prepared.member && prepared.receipt.id !== record.bundleId) ||
       prepared.receipt.npmSha256 !== record.archiveSha256
     )
       throw new Error("Plugin installation record mismatch");
@@ -2576,7 +2625,10 @@ export class PluginService {
       this.notify();
     });
   }
-  private requiredDependencies(source: PluginSource): PluginSource[] {
+  private requiredDependencies(
+    source: PluginSource,
+    requireGranted = true,
+  ): PluginSource[] {
     const required: PluginSource[] = [];
     const visiting = new Set<string>();
     const visited = new Set<string>();
@@ -2592,7 +2644,7 @@ export class PluginService {
           throw new Error(
             `Install compatible dependency first: ${dep.id}@${dep.version}`,
           );
-        if (!this.isGranted(dep.id, target))
+        if (requireGranted && !this.isGranted(dep.id, target))
           throw new Error(
             `Review dependency permissions first: ${dep.id}; use the market installation plan`,
           );
@@ -2609,6 +2661,139 @@ export class PluginService {
   private async enableDependencies(source: PluginSource) {
     for (const dependency of this.requiredDependencies(source)) {
       await this.writeEnabled(dependency.manifest.id, true);
+    }
+  }
+  /** Every manifest reviewed for a bundle uses the ordinary per-owner grant. */
+  private async adoptBundleSelections() {
+    const state = structuredClone(
+      this.prefs.bundleSelections ?? { claims: {}, baselines: {} },
+    );
+    const [layer] = await loadCompositionLayers({
+      global: this.globalCompositionPath,
+    });
+    const overrides = layer?.document?.profiles?.[this.profile]?.plugins ?? {};
+    let changed = false;
+    for (const source of this.sources.values()) {
+      const id = source.manifest.id;
+      if (
+        !source.manifest.bundle ||
+        !this.pluginEnabled(id) ||
+        Object.hasOwn(state.claims, id)
+      )
+        continue;
+      try {
+        const members = resolveBundleMembers(
+          source.manifest,
+          [...this.sources.values()].map((item) => item.manifest),
+        );
+        state.claims[id] = members.map((member) => member.id);
+        for (const member of members)
+          state.baselines[member.id] ??= overrides[member.id]?.enabled === true;
+        changed = true;
+      } catch {
+        /* Missing members remain visible and manageable in the catalog. */
+      }
+    }
+    if (changed)
+      await this.savePreferences({ ...this.prefs, bundleSelections: state });
+  }
+  enableManifests(id: string): import("@anypal/contracts").PluginManifest[] {
+    const source = this.sources.get(id);
+    if (!source) throw new Error("Plugin not found");
+    if (!source.manifest.bundle) return [source.manifest];
+    const members = resolveBundleMembers(
+      source.manifest,
+      [...this.sources.values()].map((item) => item.manifest),
+    );
+    const targets = members.flatMap((member) => {
+      const target = this.sources.get(member.id)!;
+      return [
+        ...this.requiredDependencies(target, false).map(
+          (item) => item.manifest,
+        ),
+        member,
+      ];
+    });
+    return [
+      ...new Map(
+        [...targets, source.manifest].map((item) => [item.id, item]),
+      ).values(),
+    ];
+  }
+  private async setBundleEnabled(
+    source: PluginSource,
+    enabled: boolean,
+    signal?: AbortSignal,
+  ) {
+    const id = source.manifest.id;
+    const manifests = enabled ? this.enableManifests(id) : [source.manifest];
+    const selected = this.prefs.bundleSelections ?? {
+      claims: {},
+      baselines: {},
+    };
+    const plan = planBundleSelection(
+      selected,
+      id,
+      manifests.filter((item) => item.id !== id).map((item) => item.id),
+      enabled,
+      (member) => this.snapshot.get(null)?.plugins[member]?.enabled === true,
+    );
+    const before = structuredClone(this.prefs);
+    const bytes = await readFile(this.globalCompositionPath).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return undefined;
+      },
+    );
+    const grants = new Map(
+      manifests.map((manifest) => [
+        manifest.id,
+        this.isGranted(manifest.id, this.sources.get(manifest.id)!),
+      ]),
+    );
+    try {
+      for (const manifest of manifests) {
+        signal?.throwIfAborted();
+        await this.sources.get(manifest.id)?.verify?.();
+      }
+      if (enabled)
+        for (const manifest of manifests) {
+          await this.settleCompositionDisable(manifest.id);
+          await this.settleGrantRevocation(manifest.id);
+          await this.settleConfigCleanup(manifest.id);
+          await this.grants.grant(manifest.id, manifest);
+        }
+      for (const [member, value] of plan.changes) {
+        signal?.throwIfAborted();
+        if (
+          !value &&
+          this.dependents(member).some(
+            (consumer) =>
+              consumer.id !== id &&
+              !plan.changes.has(consumer.id) &&
+              this.pluginEnabled(consumer.id),
+          )
+        )
+          continue;
+        await this.writeEnabled(member, value);
+      }
+      await this.writeEnabled(id, enabled);
+      await this.savePreferences({
+        ...this.prefs,
+        bundleSelections: plan.state,
+      });
+      await this.refresh();
+      await this.reconcile();
+      signal?.throwIfAborted();
+    } catch (error) {
+      if (bytes) await writeFile(this.globalCompositionPath, bytes);
+      else await rm(this.globalCompositionPath, { force: true });
+      await this.savePreferences(before);
+      for (const [member, granted] of grants)
+        if (!granted) await this.grants.revoke(member);
+      await this.refresh();
+      await this.reconcile();
+      throw error;
     }
   }
   /**
@@ -2647,6 +2832,8 @@ export class PluginService {
           "Plugin uninstall must be retried before enabling",
           false,
         );
+      if (source.manifest.bundle)
+        return this.setBundleEnabled(source, enabled === true, signal);
       const required =
         enabled === true ? this.requiredDependencies(source) : [];
       if (enabled === true) {
@@ -2657,6 +2844,17 @@ export class PluginService {
       }
       if (required.length) await this.enableDependencies(source);
       await this.writeEnabled(id, enabled);
+      if (Object.hasOwn(this.prefs.bundleSelections?.baselines ?? {}, id))
+        await this.savePreferences({
+          ...this.prefs,
+          bundleSelections: {
+            ...this.prefs.bundleSelections!,
+            baselines: {
+              ...this.prefs.bundleSelections!.baselines,
+              [id]: enabled === true,
+            },
+          },
+        });
       if (enabled === true) await this.grants.grant(id, source.manifest);
       await this.refresh();
       await this.reconcile();
@@ -2678,114 +2876,102 @@ export class PluginService {
    */
   uninstall(id: string, options: { clearData?: boolean } = {}): Promise<void> {
     return this.serialize(async () => {
-      if (this.development.has(id))
-        throw new Error(
-          "Disconnect the development plugin before uninstalling",
-        );
-      if (this.pendingUninstallRefresh.has(id)) {
-        await this.finishUninstallWithFeedback(id);
-        return;
-      }
+      const source = this.sources.get(id);
       if (
-        !this.prefs.pendingCompositionDisable?.includes(id) &&
-        !this.prefs.pendingGrantRevocation?.includes(id) &&
-        (this.prefs.pendingConfigCleanup?.includes(id) ||
-          this.prefs.pendingDataCleanup?.includes(id))
+        source?.manifest.bundle &&
+        !(
+          this.origins.get(id) === "bundled" &&
+          this.prefs.installed.some((record) => record.id === id)
+        )
       ) {
-        await this.settleConfigCleanup(id);
-        await this.settleDataCleanup(id);
-        await this.refresh();
-        await this.reconcile();
-        return;
-      }
-      if (
-        !this.sources.has(id) &&
-        !this.prefs.installed.some((item) => item.id === id) &&
-        !this.prefs.pendingDataCleanup?.includes(id)
-      )
-        throw new HostError(
-          "NOT_FOUND",
-          "plugin-catalog",
-          "Plugin not found",
-          false,
-        );
-      // A previous attempt may have committed the uninstall intent while an
-      // adapter's in-memory removal failed. Retry that removal without
-      // rewriting the intent or changing the original config-retention rule.
-      if (this.uninstallAwaitingRuntimeRemoval(id)) {
-        await this.finishUninstallWithFeedback(id);
-        return;
-      }
-      if (
-        this.origins.get(id) === "bundled" &&
-        this.prefs.installed.some((record) => record.id === id)
-      ) {
-        // An invalid installed selection left the shipped source running.
-        // Remove that selection, not the fallback or its live dependents.
-        if (options.clearData && this.pluginEnabled(id))
-          throw new HostError(
-            "CONFLICT",
-            "plugin-lifecycle",
-            "Disable the bundled version before clearing its shared settings and data.",
-            false,
+        if (this.development.has(id))
+          throw new Error(
+            "Disconnect the development plugin before uninstalling",
           );
-        await this.savePreferences({
-          ...this.prefs,
-          installed: this.prefs.installed.filter((record) => record.id !== id),
-          ...(options.clearData
-            ? {
-                pendingConfigCleanup: [
-                  ...new Set([...(this.prefs.pendingConfigCleanup ?? []), id]),
-                ],
-                pendingDataCleanup: [
-                  ...new Set([...(this.prefs.pendingDataCleanup ?? []), id]),
-                ],
-              }
-            : {}),
-        });
-        await this.settleConfigCleanup(id);
-        await this.settleDataCleanup(id);
-        this.discoveryErrors.delete(id);
-        this.notify({ owner: id });
+        this.assertRemovable(id);
+        await this.setBundleEnabled(source, false);
+        const owned = this.prefs.installed.filter(
+          (record) =>
+            record.package?.bundleId &&
+            (record.package.bundleId === id ||
+              source.manifest.bundle!.members.some(
+                (member) => member.id === record.id,
+              )) &&
+            this.snapshot.get(null)?.plugins[record.id]?.enabled !== true,
+        );
+        await this.uninstallSingle(id, options);
+        const remaining = new Set(owned.map((record) => record.id));
+        for (;;) {
+          const ready = [...remaining].filter(
+            (member) => this.dependents(member).length === 0,
+          );
+          if (!ready.length) break;
+          for (const member of ready) {
+            await this.uninstallSingle(member, options);
+            remaining.delete(member);
+          }
+        }
         return;
       }
-      const dependents = this.dependents(id);
-      if (dependents.length)
+      await this.uninstallSingle(id, options);
+    });
+  }
+  private async uninstallSingle(
+    id: string,
+    options: { clearData?: boolean },
+  ): Promise<void> {
+    if (this.development.has(id))
+      throw new Error("Disconnect the development plugin before uninstalling");
+    if (this.pendingUninstallRefresh.has(id)) {
+      await this.finishUninstallWithFeedback(id);
+      return;
+    }
+    if (
+      !this.prefs.pendingCompositionDisable?.includes(id) &&
+      !this.prefs.pendingGrantRevocation?.includes(id) &&
+      (this.prefs.pendingConfigCleanup?.includes(id) ||
+        this.prefs.pendingDataCleanup?.includes(id))
+    ) {
+      await this.settleConfigCleanup(id);
+      await this.settleDataCleanup(id);
+      await this.refresh();
+      await this.reconcile();
+      return;
+    }
+    if (
+      !this.sources.has(id) &&
+      !this.prefs.installed.some((item) => item.id === id) &&
+      !this.prefs.pendingDataCleanup?.includes(id)
+    )
+      throw new HostError(
+        "NOT_FOUND",
+        "plugin-catalog",
+        "Plugin not found",
+        false,
+      );
+    // A previous attempt may have committed the uninstall intent while an
+    // adapter's in-memory removal failed. Retry that removal without
+    // rewriting the intent or changing the original config-retention rule.
+    if (this.uninstallAwaitingRuntimeRemoval(id)) {
+      await this.finishUninstallWithFeedback(id);
+      return;
+    }
+    if (
+      this.origins.get(id) === "bundled" &&
+      this.prefs.installed.some((record) => record.id === id)
+    ) {
+      // An invalid installed selection left the shipped source running.
+      // Remove that selection, not the fallback or its live dependents.
+      if (options.clearData && this.pluginEnabled(id))
         throw new HostError(
           "CONFLICT",
-          "plugin-dependency",
-          `Cannot uninstall ${id}; required by: ${dependents.map((item) => item.name + " (" + item.id + ")").join(", ")}. Uninstall those plugins first.`,
-          false,
-        );
-      const shipped = this.origins.get(id) === "bundled";
-      const directory = this.sources.get(id)?.resourcePath;
-      if (
-        shipped &&
-        (!directory ||
-          !this.options.removableDirectories?.includes(basename(directory)))
-      )
-        throw new HostError(
-          "INVALID_STATE",
           "plugin-lifecycle",
-          "Core plugins cannot be uninstalled; disable them instead",
+          "Disable the bundled version before clearing its shared settings and data.",
           false,
         );
-      const next: Preferences = {
+      await this.savePreferences({
         ...this.prefs,
-        ...(shipped
-          ? {
-              removedBundled: [
-                ...new Set([...(this.prefs.removedBundled ?? []), id]),
-              ],
-            }
-          : {}),
-        installed: this.prefs.installed.filter((item) => item.id !== id),
-        pendingCompositionDisable: [
-          ...new Set([...(this.prefs.pendingCompositionDisable ?? []), id]),
-        ],
-        pendingGrantRevocation: [
-          ...new Set([...(this.prefs.pendingGrantRevocation ?? []), id]),
-        ],
+        installed: this.prefs.installed.filter((record) => record.id !== id),
         ...(options.clearData
           ? {
               pendingConfigCleanup: [
@@ -2796,10 +2982,67 @@ export class PluginService {
               ],
             }
           : {}),
-      };
-      await this.savePreferences(next);
-      await this.finishUninstallWithFeedback(id);
-    });
+      });
+      await this.settleConfigCleanup(id);
+      await this.settleDataCleanup(id);
+      this.discoveryErrors.delete(id);
+      this.notify({ owner: id });
+      return;
+    }
+    this.assertRemovable(id);
+    const shipped = this.origins.get(id) === "bundled";
+    const next: Preferences = {
+      ...this.prefs,
+      ...(shipped
+        ? {
+            removedBundled: [
+              ...new Set([...(this.prefs.removedBundled ?? []), id]),
+            ],
+          }
+        : {}),
+      installed: this.prefs.installed.filter((item) => item.id !== id),
+      pendingCompositionDisable: [
+        ...new Set([...(this.prefs.pendingCompositionDisable ?? []), id]),
+      ],
+      pendingGrantRevocation: [
+        ...new Set([...(this.prefs.pendingGrantRevocation ?? []), id]),
+      ],
+      ...(options.clearData
+        ? {
+            pendingConfigCleanup: [
+              ...new Set([...(this.prefs.pendingConfigCleanup ?? []), id]),
+            ],
+            pendingDataCleanup: [
+              ...new Set([...(this.prefs.pendingDataCleanup ?? []), id]),
+            ],
+          }
+        : {}),
+    };
+    await this.savePreferences(next);
+    await this.finishUninstallWithFeedback(id);
+  }
+  private assertRemovable(id: string): void {
+    const dependents = this.dependents(id);
+    if (dependents.length)
+      throw new HostError(
+        "CONFLICT",
+        "plugin-dependency",
+        `Cannot uninstall ${id}; required by: ${dependents.map((item) => item.name + " (" + item.id + ")").join(", ")}. Uninstall those plugins first.`,
+        false,
+      );
+    const shipped = this.origins.get(id) === "bundled";
+    const directory = this.sources.get(id)?.resourcePath;
+    if (
+      shipped &&
+      (!directory ||
+        !this.options.removableDirectories?.includes(basename(directory)))
+    )
+      throw new HostError(
+        "INVALID_STATE",
+        "plugin-lifecycle",
+        "Core plugins cannot be uninstalled; disable them instead",
+        false,
+      );
   }
   /** Re-register a local directory whose manifest now declares a different ID. */
   reimportChangedId(oldId: string): Promise<string> {

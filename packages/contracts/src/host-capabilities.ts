@@ -4,6 +4,7 @@ import { FRONTEND_COMMAND_DEFINITIONS } from "./frontend-commands";
 import { WORKSPACE_MODE_KIND, WORKSPACE_MODE_SLOT } from "./workspace-mode";
 /** Versions belong to individual contracts, not to the plugin release date. */
 export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
+  "pal.plugins.bundle": 1,
   "pal.host.attachments.extract-document": 1,
   "pal.host.attachments.transcribe-audio": 1,
   "pal.ui.workbench.hostRenderer": 2,
@@ -321,6 +322,7 @@ export function samePluginApproval(
   b: PluginManifest,
 ): boolean {
   const fields = [
+    "bundle",
     "connectors",
     "lightweight",
     "config",

@@ -5,7 +5,7 @@ export interface PluginPackageMetadata {
   readonly id: string;
   readonly apiVersion: 1;
   /** Describes execution, not a security or isolation guarantee. */
-  readonly runtime: "node" | "frontend";
+  readonly runtime: "node" | "frontend" | "bundle";
   readonly manifest: string;
 }
 

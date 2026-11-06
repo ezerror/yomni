@@ -83,6 +83,7 @@ export * from "./model-capabilities.js";
 export {
   ExtensionCatalogItem,
   ExtensionCatalogList,
+  ExtensionCatalogGroup,
   ExtensionDetailHeader,
 } from "./extension-presentation.js";
 export * from "./extension-access-catalog.js";

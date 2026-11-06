@@ -17,6 +17,8 @@ export interface InstalledCandidate {
   active: boolean;
   granted: boolean;
   bundled: boolean;
+  source?: "npm" | "local" | undefined;
+  bundleId?: string | undefined;
 }
 /** Resolve metadata only; never load plugin code or grant permissions here. */
 export function resolveInstallPlan(
@@ -76,7 +78,13 @@ export function resolveInstallPlan(
       entry &&
       current?.digest &&
       (current.packageName !== entry.packageName ||
-        current.registry !== entry.registry)
+        (current.registry !== entry.registry &&
+          !(
+            current.source === "local" &&
+            (entry.url.startsWith("pal-local:") ||
+              (entry.url.startsWith("pal-bundle:") &&
+                current.bundleId === root.manifest.id))
+          )))
     )
       throw new Error(`Dependency publisher changed: ${id}`);
     if (entry && current && !current.bundled && !current.digest)
@@ -109,6 +117,17 @@ export function resolveInstallPlan(
     visiting.add(id);
     for (const dependency of manifest.dependencies ?? [])
       if (!dependency.optional) visit(dependency.id, dependency.version);
+    for (const member of manifest.bundle?.members ?? [])
+      visit(
+        member.id,
+        member.version,
+        entries.find(
+          (entry) =>
+            entry.manifest.id === member.id &&
+            entry.manifest.version === member.version &&
+            entry.url.startsWith("pal-bundle:"),
+        ),
+      );
     visiting.delete(id);
     order.push(item);
   };
@@ -119,6 +138,14 @@ export function resolveInstallPlan(
   for (const item of order) final.set(item.manifest.id, item.manifest);
   // Prevent an update from breaking already installed consumers, even if disabled.
   for (const manifest of final.values()) {
+    for (const member of manifest.bundle?.members ?? [])
+      if (
+        (selected.has(manifest.id) || selected.has(member.id)) &&
+        final.get(member.id)?.version !== member.version
+      )
+        throw new Error(
+          `Update would break bundle ${manifest.id}: ${member.id}@${member.version} required`,
+        );
     for (const dependency of manifest.dependencies ?? []) {
       if (dependency.optional || !selected.has(dependency.id)) continue;
       if (final.get(dependency.id)?.version !== dependency.version)

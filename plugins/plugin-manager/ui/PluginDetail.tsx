@@ -8,6 +8,8 @@ import { PluginPackageHistory } from "./PluginPackageHistory";
 import { Button } from "@anypal/ui/primitives";
 import { DialogNotice } from "@anypal/ui/dialog";
 import { PluginFileAccess } from "./PluginFileAccess";
+import { ExtensionList } from "./ExtensionList";
+import { bundleMembers, bundleEnabled, bundleComplete } from "./plugin-bundles";
 
 interface Props {
   projectId: string;
@@ -21,6 +23,8 @@ interface Props {
   onRemove(): void;
   onReplaceRevision(id: string): void;
   onRestorePackage(digest: string): void;
+  onSelectMember?(item: { kind: "plugin"; id: string }): void;
+  onToggleMember?(item: PluginStatus): void;
 }
 export function PluginDetail({
   projectId,
@@ -34,6 +38,8 @@ export function PluginDetail({
   onRemove,
   onReplaceRevision,
   onRestorePackage,
+  onSelectMember,
+  onToggleMember,
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
   return (
@@ -65,6 +71,11 @@ export function PluginDetail({
         }
       />
       {item.error && <DialogNotice tone="error">{item.error}</DialogNotice>}
+      {item.manifest.bundle && !bundleComplete(item, installed) && (
+        <DialogNotice tone="warning">
+          {t("extensions.bundleIncomplete")}
+        </DialogNotice>
+      )}
       {item.package && (
         <PluginPackageHistory
           item={item}
@@ -82,12 +93,23 @@ export function PluginDetail({
       {item.manifest.config && !item.manifest.settings && (
         <PluginConfigForm manifest={item.manifest} />
       )}
-      <PluginInformation
-        manifest={item.manifest}
-        tools={item.toolDefinitions}
-        skills={item.skills}
-        source={t(`plugins.${item.origin}`)}
-      />
+      {item.manifest.bundle && onSelectMember && onToggleMember ? (
+        <ExtensionList
+          plugins={bundleMembers(item, installed)}
+          catalog={installed}
+          busy={busy}
+          enabled={(member) => bundleEnabled(member, installed)}
+          onSelect={onSelectMember}
+          onTogglePlugin={onToggleMember}
+        />
+      ) : (
+        <PluginInformation
+          manifest={item.manifest}
+          tools={item.toolDefinitions}
+          skills={item.skills}
+          source={t(`plugins.${item.origin}`)}
+        />
+      )}
       {projectId &&
         projectId !== "independent" &&
         item.manifest.permissions.includes("pal.fs.read") && (

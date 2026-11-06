@@ -3,6 +3,7 @@ export function offlineFixture(
   assets?: Record<string, string | Buffer>,
 ): Promise<{
   bytes: Buffer;
+  sourceBytes: Buffer;
   entry: {
     id: string;
     version: string;

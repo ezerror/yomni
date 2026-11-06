@@ -62,7 +62,8 @@ export interface PluginPlatformPorts {
     | "taskResult"
     | "cancelTask"
     | "dismissTask"
-  >;
+  > &
+    Partial<Pick<DesktopPluginService, "enableManifests">>;
   readonly market?: PluginMarket;
   readonly revisions?: PluginRevisionService;
   readonly pickDirectory?: () => Promise<string | null>;
@@ -529,7 +530,24 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
       value.enabled,
       item.manifest,
       item.package?.digest,
+      item.manifest.bundle
+        ? reviewMembers(item).map((manifest) => [
+            manifest,
+            plugins
+              .list(null)
+              .plugins.find((entry) => entry.manifest.id === manifest.id)
+              ?.package?.digest,
+          ])
+        : null,
     ]);
+  const reviewMembers = (
+    item: ReturnType<typeof plugins.list>["plugins"][number],
+  ) => {
+    if (!item.manifest.bundle) return [item.manifest];
+    if (!plugins.enableManifests)
+      throw new Error("Bundle management unavailable");
+    return plugins.enableManifests(item.manifest.id);
+  };
   const resolveChange = (raw: unknown) => {
     const value = change.parse(raw);
     const item = plugins
@@ -806,6 +824,20 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                       return {
                         token: tickets.issue(binding(value, context, item)),
                         manifest: item.manifest,
+                        ...(item.manifest.bundle
+                          ? {
+                              members: reviewMembers(item),
+                              reviewRequired: reviewMembers(item).some(
+                                (manifest) =>
+                                  !plugins
+                                    .list(null)
+                                    .plugins.find(
+                                      (entry) =>
+                                        entry.manifest.id === manifest.id,
+                                    )?.granted,
+                              ),
+                            }
+                          : {}),
                       };
                     },
                     true,
@@ -815,7 +847,14 @@ export function pluginPlatformSource(ports: PluginPlatformPorts): PluginSource {
                     if (
                       value.enabled &&
                       item.manifest.kind !== "skill" &&
-                      !item.granted
+                      reviewMembers(item).some(
+                        (manifest) =>
+                          !plugins
+                            .list(null)
+                            .plugins.find(
+                              (entry) => entry.manifest.id === manifest.id,
+                            )?.granted,
+                      )
                     )
                       tickets.consume(
                         value.token,

@@ -81,6 +81,7 @@ export async function offlineFixture(patch = {}, assets = {}) {
     );
     return {
       bytes: await readFile(file),
+      sourceBytes: await readFile(source),
       entry: {
         id,
         version,

@@ -30,3 +30,4 @@ export type {
   ProviderApprovalLease,
   ProviderDelegationRequest,
 } from "./provider-registry";
+export * from "./bundles";

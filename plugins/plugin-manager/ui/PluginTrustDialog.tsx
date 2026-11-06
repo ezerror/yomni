@@ -7,11 +7,13 @@ import { Dialog, DialogNotice, DialogSection } from "@anypal/ui/dialog";
 
 export function PluginTrustDialog({
   manifest,
+  members,
   busy,
   onCancel,
   onConfirm,
 }: {
   manifest: PluginManifest;
+  members?: readonly PluginManifest[] | undefined;
   busy: boolean;
   onCancel(): void;
   onConfirm(): void;
@@ -42,6 +44,25 @@ export function PluginTrustDialog({
     >
       {item.description && <p>{item.description}</p>}
       <ExtensionPoints manifest={item} />
+      {members
+        ?.filter((member) => member.id !== manifest.id)
+        .map((member) => {
+          const localized = localizeMetadata(member, i18n.language);
+          return (
+            <DialogSection key={member.id} title={localized.name}>
+              <ExtensionPoints manifest={localized} />
+              <ul className="plugin-trust-permissions">
+                {localized.permissions.length ? (
+                  localized.permissions.map((permission) => (
+                    <li key={permission}>{t(`trust.${permission}`)}</li>
+                  ))
+                ) : (
+                  <li>{t("trust.none")}</li>
+                )}
+              </ul>
+            </DialogSection>
+          );
+        })}
       <DialogSection title={t("trust.permissions")}>
         <ul className="plugin-trust-permissions">
           {item.permissions.length ? (

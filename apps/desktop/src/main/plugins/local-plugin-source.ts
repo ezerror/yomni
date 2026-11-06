@@ -73,6 +73,16 @@ export async function localPluginSource(
     throw new Error(
       "Skill packages must be imported as SKILL.md, not executable plugins",
     );
+  if (manifest.bundle)
+    return {
+      manifest,
+      resourcePath: root,
+      verify: validate,
+      load: async () => {
+        await validate();
+        return { activate: async () => ({}) };
+      },
+    };
   if (manifest.lightweight)
     return {
       manifest,

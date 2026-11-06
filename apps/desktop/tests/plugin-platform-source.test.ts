@@ -205,6 +205,8 @@ async function fixture() {
   });
   return {
     runtime,
+    ports,
+    status,
     client,
     presentation,
     listeners,
@@ -227,6 +229,67 @@ it("carries the optional data choice through the ordinary management service", a
     ["example.package", { clearData: false }],
     ["example.package", { clearData: true }],
   ]);
+});
+
+it("reviews bundle member authority even when the bundle itself is already granted, and rejects stale member tickets", async () => {
+  const f = await fixture();
+  const root = {
+    ...f.status,
+    granted: true,
+    manifest: parsePluginManifest({
+      id: "example.package",
+      name: "Package",
+      version: "1.0.0",
+      apiVersion: 1,
+      bundle: { members: [{ id: "example.member", version: "1.0.0" }] },
+    }),
+  };
+  const member = {
+    ...f.status,
+    granted: false,
+    manifest: parsePluginManifest({
+      id: "example.member",
+      name: "Member",
+      version: "1.0.0",
+      apiVersion: 1,
+      main: "embedded",
+      declarations: {},
+      permissions: [],
+    }),
+  };
+  f.ports.list = () => ({
+    plugins: [root, member],
+    errors: [],
+    configurationDiagnostics: [],
+  });
+  f.ports.enableManifests = () => [member.manifest, root.manifest];
+  const first = await f.client.prepareEnable({
+    id: "example.package",
+    enabled: true,
+  });
+  expect(first.reviewRequired).toBe(true);
+  expect(first.members?.map((item) => item.id)).toContain("example.member");
+  await expect(
+    f.client.setEnabled({ id: "example.package", enabled: true }),
+  ).rejects.toThrow();
+  member.manifest = { ...member.manifest, permissions: ["pal.fs.read"] };
+  await expect(
+    f.client.setEnabled({
+      id: "example.package",
+      enabled: true,
+      token: first.token,
+    }),
+  ).rejects.toThrow();
+  const second = await f.client.prepareEnable({
+    id: "example.package",
+    enabled: true,
+  });
+  await f.client.setEnabled({
+    id: "example.package",
+    enabled: true,
+    token: second.token,
+  });
+  expect(f.setEnabled).toHaveBeenCalledTimes(1);
 });
 it("reads catalog and module DTOs and observes configuration changes through ordinary handles", async () => {
   const f = await fixture();

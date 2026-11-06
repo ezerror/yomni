@@ -5,9 +5,11 @@ import {
 } from "@anypal/ui/extension-presentation";
 import type { PluginStatus } from "@anypal/contracts";
 import { ExtensionIcon } from "./ExtensionVisuals";
+import { bundleMembers } from "./plugin-bundles";
 
 interface Props {
   plugins: readonly PluginStatus[];
+  catalog?: readonly PluginStatus[];
   busy: boolean;
   pendingPluginIds?: ReadonlySet<string>;
   enabled(item: PluginStatus): boolean;
@@ -17,6 +19,7 @@ interface Props {
 
 export function ExtensionList({
   plugins,
+  catalog = plugins,
   busy,
   pendingPluginIds,
   enabled,
@@ -49,13 +52,17 @@ export function ExtensionList({
                   ? "内置 · "
                   : "Built-in · "
                 : ""}
-              {item.manifest.kind === "skill"
-                ? zh
-                  ? "技能"
-                  : "Skill"
-                : zh
-                  ? "插件"
-                  : "Plugin"}
+              {item.manifest.bundle
+                ? t("extensions.bundleMembers", {
+                    count: bundleMembers(item, catalog).length,
+                  })
+                : item.manifest.kind === "skill"
+                  ? zh
+                    ? "技能"
+                    : "Skill"
+                  : zh
+                    ? "插件"
+                    : "Plugin"}
             </>
           }
           status={
@@ -67,13 +74,19 @@ export function ExtensionList({
                 ? zh
                   ? "待授权"
                   : "Needs approval"
-                : enabled(item)
-                  ? zh
-                    ? "已启用"
-                    : "Enabled"
-                  : zh
-                    ? "已停用"
-                    : "Disabled"
+                : item.manifest.bundle &&
+                    !enabled(item) &&
+                    bundleMembers(item, catalog).some(
+                      (member) => member.enabled && member.granted,
+                    )
+                  ? t("extensions.partiallyEnabled")
+                  : enabled(item)
+                    ? zh
+                      ? "已启用"
+                      : "Enabled"
+                    : zh
+                      ? "已停用"
+                      : "Disabled"
           }
           description={item.manifest.description ?? ""}
           enabled={enabled(item)}

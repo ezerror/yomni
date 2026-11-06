@@ -37,6 +37,15 @@ export interface PluginDependency {
 }
 
 export interface PluginManifest {
+  /** Declarative package composition; members retain their own runtime identities. */
+  readonly bundle?: {
+    readonly members: readonly {
+      readonly id: string;
+      readonly version: string;
+      /** A production dependency shipped in this bundle's npm/offline tree. */
+      readonly packageName?: string;
+    }[];
+  };
   /** Declarative service catalog, managed by the host independently of plugin packaging. */
   readonly connectors?: readonly import("./connectors").ConnectorDefinition[];
   readonly declarations?: import("./plugin-declarations").PluginDeclarations;

@@ -49,6 +49,8 @@ export interface PluginMarketSnapshot {
   pendingUpdates?: { id: string; version: string }[];
 }
 export interface PluginPackageRecord {
+  /** Member bytes are owned by this bundle installation generation. */
+  bundleId?: string | undefined;
   digest: string;
   archiveSha256: string;
   version: string;

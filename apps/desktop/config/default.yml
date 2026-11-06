@@ -9,6 +9,7 @@ profiles:
         agent:
           { provider: pal.default-agent, service: pal.default-agent.runtime }
     plugins:
+      pal.development-tools: { enabled: true }
       pal.user-accounts: { enabled: true }
       pal.app-shell: { enabled: true }
       pal.settings: { enabled: true }

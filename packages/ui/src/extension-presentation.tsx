@@ -1,6 +1,6 @@
 "use client";
-import type { ReactNode, HTMLAttributes } from "react";
-import { ArrowLeft } from "lucide-react";
+import { useState, type ReactNode, type HTMLAttributes } from "react";
+import { ArrowLeft, ChevronDown } from "lucide-react";
 import { Button } from "./primitives.js";
 import { ManageItem, ManageList, type ManageItemProps } from "./manage-item.js";
 import { cx } from "./provider.js";
@@ -64,5 +64,40 @@ export function ExtensionCatalogList({
 }: HTMLAttributes<HTMLDivElement>) {
   return (
     <ManageList {...props} className={cx("mu-extension-catalog", className)} />
+  );
+}
+
+/** Compact disclosure for a secondary group in an extension catalog. */
+export function ExtensionCatalogGroup({
+  label,
+  count,
+  expanded = false,
+  children,
+}: {
+  label: string;
+  count: number;
+  expanded?: boolean;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const shown = expanded || open;
+  return (
+    <section className="mu-extension-catalog-group">
+      <Button
+        variant="quiet"
+        className="mu-extension-group-toggle"
+        aria-expanded={shown}
+        onClick={() => setOpen(!open)}
+      >
+        <ChevronDown
+          size={14}
+          style={{ transform: shown ? undefined : "rotate(-90deg)" }}
+          aria-hidden
+        />
+        {label}
+        <span>{count}</span>
+      </Button>
+      {shown && children}
+    </section>
   );
 }

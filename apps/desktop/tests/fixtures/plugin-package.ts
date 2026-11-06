@@ -27,7 +27,7 @@ export function pluginPackageFiles(
     pal: {
       id,
       apiVersion,
-      runtime: lightweight ? "frontend" : "node",
+      runtime: model.bundle ? "bundle" : lightweight ? "frontend" : "node",
       manifest: "./pal-manifest.json",
     },
   };

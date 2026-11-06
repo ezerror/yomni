@@ -61,18 +61,22 @@ export function PluginPresentation({
           alt={manifest.name}
         />
       )}
-      <ExtensionPoints manifest={manifest} />
-      <PluginAccessCatalog
-        manifest={manifest}
-        installed={installed}
-        status={status}
-      />
-      <details className="plugin-technical-declarations">
-        <summary>
-          {t("plugins.technicalDeclarations", { defaultValue: "技术声明" })}
-        </summary>
-        <PluginCapabilities manifest={manifest} />
-      </details>
+      {!manifest.bundle && (
+        <>
+          <ExtensionPoints manifest={manifest} />
+          <PluginAccessCatalog
+            manifest={manifest}
+            installed={installed}
+            status={status}
+          />
+          <details className="plugin-technical-declarations">
+            <summary>
+              {t("plugins.technicalDeclarations", { defaultValue: "技术声明" })}
+            </summary>
+            <PluginCapabilities manifest={manifest} />
+          </details>
+        </>
+      )}
     </>
   );
 }

@@ -48,7 +48,7 @@ const packageSchema = z
       .object({
         id: z.string().min(1).max(120),
         apiVersion: z.literal(1),
-        runtime: z.enum(["node", "frontend"]),
+        runtime: z.enum(["node", "frontend", "bundle"]),
         manifest: z.string().refine((path) => {
           try {
             return parsePluginPackagePath(path).endsWith(".json");
@@ -110,6 +110,17 @@ export function parsePluginPackage(
     throw new Error("Node plugin cannot declare a frontend-only entry");
   if (pkg.pal.runtime === "frontend" && !declaration.frontend)
     throw new Error("Frontend plugin requires a named frontend");
+  if ((pkg.pal.runtime === "bundle") !== Boolean(declaration.bundle))
+    throw new Error("Bundle declarations require the bundle runtime");
+  for (const member of declaration.bundle?.members ?? [])
+    if (
+      member.packageName &&
+      pkg.dependencies?.[member.packageName] !== member.version
+    )
+      throw new Error(
+        "Bundled member must be an exact production dependency: " +
+          member.packageName,
+      );
   const { title, frontend, ...contributions } = declaration;
   const manifest = parsePluginManifest({
     ...contributions,

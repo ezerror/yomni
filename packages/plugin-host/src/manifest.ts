@@ -49,6 +49,27 @@ const themePalette = z
   })
   .strict();
 const manifestSchema = z.object({
+  bundle: z
+    .object({
+      members: z
+        .array(
+          z
+            .object({
+              id: z.string().regex(/^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$/),
+              version: z
+                .string()
+                .regex(/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/),
+              packageName: z
+                .string()
+                .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/)
+                .optional(),
+            })
+            .strict(),
+        )
+        .min(1),
+    })
+    .strict()
+    .optional(),
   connectors: z.array(connectorDefinitionSchema).optional(),
   declarations: declarationsSchema.optional(),
   workspaceTargets: z
@@ -475,6 +496,42 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     );
   }
   let parsed = result.data as PluginManifest;
+  if (parsed.bundle) {
+    const members = parsed.bundle.members;
+    if (
+      new Set(members.map((member) => member.id)).size !== members.length ||
+      members.some((member) => member.id === parsed.id)
+    )
+      throw new Error(
+        "Bundle members must have distinct identities other than the bundle itself",
+      );
+    if (
+      parsed.main ||
+      parsed.lightweight ||
+      parsed.permissions.length ||
+      parsed.dependencies?.length ||
+      parsed.tools?.length ||
+      parsed.skills?.length ||
+      parsed.connectors?.length ||
+      (parsed.declarations && Object.keys(parsed.declarations).length > 0) ||
+      parsed.provides ||
+      parsed.consumes ||
+      parsed.contributions?.length ||
+      parsed.extensions?.length ||
+      parsed.frontends ||
+      parsed.hostInjection ||
+      parsed.hostRenderers ||
+      parsed.theme ||
+      parsed.settings ||
+      parsed.config ||
+      parsed.httpRoutes?.length ||
+      parsed.promptSections?.length
+    )
+      throw new Error(
+        "A bundle declares composition only; executable contributions belong to its members",
+      );
+    return { ...parsed, declarations: {} };
+  }
   if (
     (parsed.optionalPermissions ?? []).some(
       (permission) => !parsed.permissions.includes(permission),
