@@ -813,9 +813,11 @@ function ProjectApp({
   }, [modeId]);
   const [workbenchResource, setWorkbenchResource] = useState<string>();
   const [workbenchError, setWorkbenchError] = useState("");
+  // Navigation lists application contributions. The opened workbench receives
+  // the current project/session separately; changing chats must not clear it.
   const publishedWorkbenches = useUiPosition("pal.ui.workbench", {
-    projectId: domainProjectId(projectId) ?? null,
-    sessionId: uiSessionId,
+    projectId: null,
+    sessionId: "",
   });
   const [workbenches, setWorkbenches] = useState<readonly PluginUiDescriptor[]>(
     [],

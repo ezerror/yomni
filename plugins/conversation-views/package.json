@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.backend.json && tsc --noEmit",
     "build": "pal-plugin-build .",
     "test": "vitest run",
+    "test:navigation": "node ../../apps/desktop/tests/desktop/navigation-stability.e2e.mjs",
     "pack": "pal-plugin pack ."
   },
   "dependencies": {
