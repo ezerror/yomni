@@ -10,6 +10,12 @@ profiles:
           { provider: pal.default-agent, service: pal.default-agent.runtime }
     plugins:
       pal.development-tools: { enabled: true }
+      pal.web-computer-tools: { enabled: true }
+      pal.knowledge-tools: { enabled: true }
+      pal.assistant-tools: { enabled: true }
+      pal.model-connections: { enabled: true }
+      pal.automation-tools: { enabled: true }
+      pal.creative-tools: { enabled: true }
       pal.user-accounts: { enabled: true }
       pal.app-shell: { enabled: true }
       pal.settings: { enabled: true }

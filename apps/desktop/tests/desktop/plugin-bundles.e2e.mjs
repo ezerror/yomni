@@ -73,6 +73,68 @@ async function capture(name) {
   await page.screenshot({ path: join(artifacts, `${name}.png`) });
 }
 const catalog = () => call("pluginCatalog", "list");
+const bundleGroups = [
+  ["开发工具包", "Development tools", 8],
+  ["浏览与电脑操作", "Web and computer tools", 3],
+  ["知识与记忆", "Knowledge and memory", 3],
+  ["智能体与助理", "Agents and assistants", 6],
+  ["模型与连接", "Models and connections", 8],
+  ["自动化与消息", "Automation and messaging", 6],
+  ["创作与个性化", "Creation and personalization", 4],
+];
+const memberIds = (state) =>
+  new Set(
+    state.plugins.flatMap(
+      (item) => item.manifest.bundle?.members.map((member) => member.id) ?? [],
+    ),
+  );
+async function checkStandaloneTab(english = false) {
+  const state = await catalog();
+  const members = memberIds(state);
+  const standalone = state.plugins.filter(
+    (item) =>
+      !item.manifest.bundle &&
+      item.manifest.kind !== "skill" &&
+      !members.has(item.manifest.id),
+  );
+  const tab = page.getByRole("tab", {
+    name: english ? /^Plugins \d/ : /^插件 \d/,
+  });
+  await expect(tab).toContainText(String(standalone.length));
+  await tab.click();
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
+    standalone.length,
+  );
+  if (!result.standaloneScreenshot) {
+    await capture("standalone-plugins-tab");
+    result.standaloneScreenshot = true;
+  }
+  const search = page.getByRole("textbox");
+  await search.fill("pal.git");
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(0);
+  await page
+    .getByRole("tab", { name: english ? /^Bundles/ : /^插件包/ })
+    .click();
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
+  await expect(
+    card(english ? "Development tools" : "开发工具包"),
+  ).toBeVisible();
+  await page
+    .getByRole("tab", { name: english ? /^All \d/ : /^全部 \d/ })
+    .click();
+  await expect(card(english ? "Change Review" : "变更审查")).toBeVisible();
+  await search.fill("");
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
+    state.plugins.length,
+  );
+  await page
+    .getByRole("tab", { name: english ? /^Bundles/ : /^插件包/ })
+    .click();
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
+    bundleGroups.length,
+  );
+  return standalone.length;
+}
 async function theme(dark) {
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
@@ -92,7 +154,15 @@ try {
   await page.locator('[data-workbench-id="plugins"]').click();
   await expect(page.getByRole("tab", { name: /^插件包/ })).toBeVisible();
   await expect(card("开发工具包")).toBeVisible();
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(7);
+  const initial = await catalog();
+  assert.equal(memberIds(initial).size, 38);
+  assert.equal(
+    initial.plugins.find((item) => item.manifest.id === "pal.computer-use")
+      .enabled,
+    false,
+  );
+  result.preservedDisabledMember = true;
   await capture("bundles-initial");
   for (const dark of [false, true]) {
     await theme(dark);
@@ -102,13 +172,24 @@ try {
         width,
       );
       const prefix = `${dark ? "dark" : "light"}-${width}`;
+      const standaloneCount = await checkStandaloneTab();
+      await capture(`${prefix}-overview`);
+      if (width === 1280) {
+        await page
+          .getByRole("button", { name: "添加", exact: true })
+          .press("Enter");
+        await expect(page.getByRole("menu")).toBeVisible();
+        await capture(`${prefix}-add-menu`);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+      }
       await card("开发工具包").getByText("开发工具包", { exact: true }).click();
       const rootSwitch = page
         .locator(".mu-extension-identity-actions")
         .getByRole("switch");
       await expect(
         page.locator(".extension-list .mu-extension-catalog-item"),
-      ).toHaveCount(7);
+      ).toHaveCount(8);
       if ((await rootSwitch.getAttribute("aria-checked")) !== "true")
         await rootSwitch.click();
       await expect(rootSwitch).toHaveAttribute("aria-checked", "true");
@@ -144,20 +225,16 @@ try {
       await page.locator(".mu-extension-back").click();
       await expect(card("开发工具包")).toBeVisible();
       await page.getByRole("button", { name: /^独立插件/ }).click();
-      const memberIds = new Set(
-        state.plugins
-          .find((item) => item.manifest.bundle)
-          .manifest.bundle.members.map((item) => item.id),
-      );
+      const grouped = memberIds(state);
       const individual = state.plugins.filter(
         (item) =>
           !item.manifest.bundle &&
           item.manifest.kind !== "skill" &&
-          !memberIds.has(item.manifest.id) &&
+          !grouped.has(item.manifest.id) &&
           !(item.origin === "bundled" && item.removable === false),
       );
       await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
-        1 + individual.length,
+        7 + individual.length,
       );
       assert.equal(
         await page.evaluate(
@@ -170,12 +247,26 @@ try {
       result.cases.push({
         dark,
         width,
-        memberCount: 7,
+        memberCount: 8,
+        bundleCount: 7,
+        standaloneCount,
         partial: true,
         memberBack: true,
       });
     }
   }
+  for (const [name, , count] of bundleGroups.slice(1)) {
+    await card(name).getByText(name, { exact: true }).click();
+    await expect(page.locator(".mu-extension-identity-copy h1")).toHaveText(
+      name,
+    );
+    await expect(
+      page.locator(".extension-list .mu-extension-catalog-item"),
+    ).toHaveCount(count);
+    await capture(`detail-${count}-${name}`);
+    await page.locator(".mu-extension-back").click();
+  }
+  result.otherBundleDetails = 6;
   // The global package and each member still use the ordinary management transport.
   await card("开发工具包").getByText("开发工具包", { exact: true }).click();
   await page
@@ -214,6 +305,13 @@ try {
   );
   result.restartRestored = true;
   await page.locator(".mu-extension-back").click();
+  await checkStandaloneTab();
+  assert.equal(
+    (await catalog()).plugins.find(
+      (item) => item.manifest.id === "pal.computer-use",
+    ).enabled,
+    false,
+  );
   await page.getByRole("button", { name: "账户菜单", exact: true }).click();
   await page.getByRole("menuitem", { name: "外观", exact: true }).hover();
   await page.getByRole("menuitem", { name: "语言", exact: true }).hover();
@@ -222,6 +320,8 @@ try {
   await page.locator('[data-workbench-id="plugins"]').click();
   await expect(page.getByRole("tab", { name: /^Bundles/ })).toBeVisible();
   await expect(card("Development tools")).toBeVisible();
+  await checkStandaloneTab(true);
+  for (const [, name] of bundleGroups) await expect(card(name)).toBeVisible();
   await capture("english-bundles");
   result.english = true;
   assert.deepEqual(result.pageErrors, []);

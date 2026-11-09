@@ -1,0 +1,24 @@
+{
+  "name": "@anypal/plugin-model-connections",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Model providers, API and CLI connections, network and usage.",
+  "license": "GPL-3.0-only",
+  "files": [
+    "pal-manifest.json"
+  ],
+  "scripts": {
+    "build": "pal-plugin-build .",
+    "pack": "pal-plugin pack ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@anypal/plugin-build": "0.1.0"
+  },
+  "pal": {
+    "id": "pal.model-connections",
+    "apiVersion": 1,
+    "runtime": "bundle",
+    "manifest": "./pal-manifest.json"
+  }
+}

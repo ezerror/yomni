@@ -363,6 +363,7 @@ it("adopts shipped bundles while preserving explicit individual selections", asy
             "test.pack": { enabled: true },
             "test.a": { enabled: true },
             "test.b": { enabled: true },
+            "test.c": { enabled: false },
           },
         },
       },
@@ -372,13 +373,21 @@ it("adopts shipped bundles while preserving explicit individual selections", asy
     join(root, "config.yml"),
     JSON.stringify({
       version: 1,
-      profiles: { default: { plugins: { "test.b": { enabled: true } } } },
+      profiles: {
+        default: {
+          plugins: {
+            "test.a": { enabled: false },
+            "test.b": { enabled: true },
+          },
+        },
+      },
     }),
   );
   const sources = [
     manifest("test.a"),
     manifest("test.b"),
-    manifest("test.pack", ["test.a", "test.b"]),
+    manifest("test.c"),
+    manifest("test.pack", ["test.a", "test.b", "test.c"]),
   ].map((manifest) => ({
     manifest,
     load: async () => ({ activate: async () => ({}) }),
@@ -391,6 +400,16 @@ it("adopts shipped bundles while preserving explicit individual selections", asy
   );
   await service.initialize();
   close.push(() => service.close());
+  expect(
+    service
+      .list(null)
+      .plugins.filter((item) => item.manifest.id !== "test.pack")
+      .map((item) => [item.manifest.id, item.enabled]),
+  ).toEqual([
+    ["test.a", false],
+    ["test.b", true],
+    ["test.c", false],
+  ]);
   await service.setEnabled("test.pack", false);
   const catalog = service.list(null).plugins;
   expect(catalog.find((item) => item.manifest.id === "test.a")?.enabled).toBe(

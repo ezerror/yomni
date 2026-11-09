@@ -22,7 +22,11 @@ import {
   usePluginPackagePreparation,
 } from "./PluginPackagePreparation";
 import { PluginTrustDialog } from "./PluginTrustDialog";
-import { bundleMembers, bundleEnabled } from "./plugin-bundles";
+import {
+  bundleMembers,
+  bundleEnabled,
+  standalonePlugins,
+} from "./plugin-bundles";
 import { ExtensionCatalogGroup } from "@anypal/ui/extension-presentation";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
@@ -215,11 +219,11 @@ function InstalledPluginsPage({
     selected?.kind === "plugin"
       ? snapshot.plugins.find((item) => item.manifest.id === selected.id)
       : undefined;
+  const standalone = standalonePlugins(snapshot.plugins);
+  const standaloneIds = new Set(standalone.map((item) => item.manifest.id));
   const counts = {
     all: snapshot.plugins.length,
-    plugin: snapshot.plugins.filter(
-      (item) => item.manifest.kind !== "skill" && !item.manifest.bundle,
-    ).length,
+    plugin: standalone.length,
     skill: snapshot.plugins.filter((item) => item.manifest.kind === "skill")
       .length,
   };
@@ -237,8 +241,9 @@ function InstalledPluginsPage({
       (tab === "all" ||
         (tab === "bundle"
           ? Boolean(item.manifest.bundle)
-          : !item.manifest.bundle &&
-            (item.manifest.kind ?? "plugin") === tab)) &&
+          : tab === "plugin"
+            ? standaloneIds.has(item.manifest.id)
+            : item.manifest.kind === "skill")) &&
       (matches(
         item.manifest.id,
         item.manifest.name,
@@ -252,21 +257,8 @@ function InstalledPluginsPage({
           ),
         )),
   );
-  const groupedIds = new Set(
-    snapshot.plugins.flatMap((item) =>
-      item.manifest.bundle
-        ? bundleMembers(item, snapshot.plugins).map(
-            (member) => member.manifest.id,
-          )
-        : [],
-    ),
-  );
-  const ungroupedPlugins = snapshot.plugins.filter(
-    (item) =>
-      !item.manifest.bundle &&
-      item.manifest.kind !== "skill" &&
-      !groupedIds.has(item.manifest.id) &&
-      matches(item.manifest.name, item.manifest.description, item.manifest.id),
+  const ungroupedPlugins = standalone.filter((item) =>
+    matches(item.manifest.name, item.manifest.description, item.manifest.id),
   );
   const systemComponents = ungroupedPlugins.filter(
     (item) => item.origin === "bundled" && item.removable === false,

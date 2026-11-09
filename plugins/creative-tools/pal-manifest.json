@@ -1,0 +1,35 @@
+{
+  "title": "Creation and personalization",
+  "icon": "sparkles",
+  "category": "personalization",
+  "author": "PAL",
+  "requiresHost": {
+    "pal.plugins.bundle": 1
+  },
+  "locales": {
+    "zh": {
+      "name": "创作与个性化",
+      "description": "图片生成、交互可视化、语音输入与桌面宠物。"
+    }
+  },
+  "bundle": {
+    "members": [
+      {
+        "id": "pal.imagegen",
+        "version": "0.1.2"
+      },
+      {
+        "id": "pal.visualize",
+        "version": "0.1.0"
+      },
+      {
+        "id": "pal.voice-input",
+        "version": "0.1.1"
+      },
+      {
+        "id": "pal.pets",
+        "version": "0.3.6"
+      }
+    ]
+  }
+}

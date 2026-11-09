@@ -2,6 +2,42 @@
   "format": 1,
   "plugins": [
     {
+      "id": "pal.web-computer-tools",
+      "directory": "web-computer-tools",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/web-computer-tools"
+    },
+    {
+      "id": "pal.knowledge-tools",
+      "directory": "knowledge-tools",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/knowledge-tools"
+    },
+    {
+      "id": "pal.assistant-tools",
+      "directory": "assistant-tools",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/assistant-tools"
+    },
+    {
+      "id": "pal.model-connections",
+      "directory": "model-connections",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/model-connections"
+    },
+    {
+      "id": "pal.automation-tools",
+      "directory": "automation-tools",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/automation-tools"
+    },
+    {
+      "id": "pal.creative-tools",
+      "directory": "creative-tools",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/creative-tools"
+    },
+    {
       "id": "pal.development-tools",
       "directory": "development-tools",
       "repository": "ezerror/pal",

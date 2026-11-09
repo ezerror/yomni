@@ -2,7 +2,7 @@
   "name": "@anypal/plugin-development-tools",
   "version": "1.0.0",
   "type": "module",
-  "description": "Files, terminal, Git and remote development tools.",
+  "description": "Files, search, terminal, Git and remote development tools.",
   "license": "GPL-3.0-only",
   "files": [
     "pal-manifest.json"

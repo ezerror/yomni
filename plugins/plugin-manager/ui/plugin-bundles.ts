@@ -1,5 +1,22 @@
 import { resolveBundleMembers, type PluginStatus } from "@anypal/contracts";
 
+/** Catalog grouping follows membership even while a bundle or member is disabled. */
+export function standalonePlugins(
+  plugins: readonly PluginStatus[],
+): PluginStatus[] {
+  const groupedIds = new Set(
+    plugins.flatMap((item) =>
+      bundleMembers(item, plugins).map((member) => member.manifest.id),
+    ),
+  );
+  return plugins.filter(
+    (item) =>
+      !item.manifest.bundle &&
+      item.manifest.kind !== "skill" &&
+      !groupedIds.has(item.manifest.id),
+  );
+}
+
 export function bundleMembers(
   item: PluginStatus,
   plugins: readonly PluginStatus[],
