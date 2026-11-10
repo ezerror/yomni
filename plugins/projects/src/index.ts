@@ -13,6 +13,8 @@ import {
 import manifest from "../pal-manifest.json";
 import { JsonProjectRepository } from "./json-project-repository";
 import { ProjectService } from "./project-service";
+import { ProjectClones } from "./project-clones";
+import { validProjectDirectoryName } from "../shared/project-input";
 import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
 
 const OWNER = "pal.app-projects";
@@ -60,6 +62,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       await new ConfigurationLifecycleClient(handle).forget({ projectId });
     },
   });
+  const clones = new ProjectClones(host, projects);
   const calls = new Set<Promise<unknown>>();
   let closed = false;
   let closing: Promise<void> | undefined;
@@ -122,6 +125,9 @@ export const activate: PluginModule["activate"] = async (host) => {
         methods: {
           list: method(READ, async () => projects.snapshot()),
           snapshot: method(READ, async () => projection()),
+          cloneStatus: method(READ, async (input) =>
+            clones.status(target.parse(input).id),
+          ),
           get: method(READ, async (input, context) =>
             projects.get(projectId(input, context)),
           ),
@@ -153,6 +159,26 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${OWNER}.operations`]: {
         ...PROJECT_OPERATIONS_CONTRACT,
         methods: {
+          cloneRepository: method(WRITE, async (input) => {
+            const value = z
+              .object({
+                repository: z
+                  .string()
+                  .trim()
+                  .min(1)
+                  .max(4096)
+                  .refine((value) => !value.includes("\0")),
+                parent: path,
+                name: name.refine(validProjectDirectoryName),
+                locale: z.string().max(40).optional(),
+              })
+              .strict()
+              .parse(input);
+            return clones.start(value, value.locale);
+          }),
+          cancelClone: method(WRITE, async (input) =>
+            clones.cancel(target.parse(input).id),
+          ),
           importDirectory: method(WRITE, async (input, context) => {
             const value = z
               .object({ path, displayName: name.optional() })

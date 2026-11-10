@@ -15,12 +15,10 @@
     "pal.ssh.connect",
     "pal.conversation-workflow.read",
     "pal.ssh.manage",
-    "pal.conversation-workflow.write"
+    "pal.conversation-workflow.write",
+    "pal.fs.write"
   ],
-  "contributions": [
-    "permissions",
-    "slotContributions"
-  ],
+  "contributions": ["permissions", "slotContributions"],
   "declarations": {
     "provides": {
       "permissions": [
@@ -548,6 +546,87 @@
               "description": "确认本地项目文件夹仍然可用"
             }
           }
+        },
+        {
+          "id": "pal.app-projects.operations.clone-repository",
+          "group": {
+            "id": "pal.projects",
+            "title": "Projects",
+            "locales": {
+              "zh": {
+                "title": "项目"
+              }
+            }
+          },
+          "title": "Clone a Git repository",
+          "description": "Clone into a new local folder and add the project",
+          "locales": {
+            "zh": {
+              "title": "克隆 Git 仓库",
+              "description": "克隆到新的本地文件夹并添加项目"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.projects.operations",
+            "operation": "cloneRepository"
+          }
+        },
+        {
+          "id": "pal.app-projects.catalog.clone-status",
+          "group": {
+            "id": "pal.projects",
+            "title": "Projects",
+            "locales": {
+              "zh": {
+                "title": "项目"
+              }
+            }
+          },
+          "title": "Read clone progress",
+          "description": "Read a managed clone task status",
+          "locales": {
+            "zh": {
+              "title": "读取克隆进度",
+              "description": "读取受管理的克隆任务状态"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.projects.catalog",
+            "operation": "cloneStatus"
+          }
+        },
+        {
+          "id": "pal.app-projects.operations.cancel-clone",
+          "group": {
+            "id": "pal.projects",
+            "title": "Projects",
+            "locales": {
+              "zh": {
+                "title": "项目"
+              }
+            }
+          },
+          "title": "Cancel a clone",
+          "description": "Stop an active Git clone task",
+          "locales": {
+            "zh": {
+              "title": "取消克隆",
+              "description": "停止正在进行的 Git 克隆任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.projects.operations",
+            "operation": "cancelClone"
+          }
         }
       ]
     },
@@ -736,7 +815,8 @@
     "pal.ssh.connect",
     "pal.conversation-workflow.read",
     "pal.ssh.manage",
-    "pal.conversation-workflow.write"
+    "pal.conversation-workflow.write",
+    "pal.fs.write"
   ],
   "hostRenderers": {
     "projects": {

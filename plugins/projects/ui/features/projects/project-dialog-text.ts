@@ -1,10 +1,37 @@
 import { useTranslation } from "react-i18next";
 
 const en = {
-  title: "New project",
-  create: "New local project",
-  import: "Use an existing folder",
-  ssh: "SSH remote project",
+  title: "Choose how to add a project",
+  create: "Create project",
+  createDescription: "Create a new local project folder",
+  import: "Add local folder",
+  importDescription: "Choose an existing local folder",
+  clone: "Clone Git repository",
+  cloneDescription: "Clone a repository into a local folder",
+  ssh: "Add SSH remote folder",
+  sshDescription: "Connect to a folder on a remote server",
+  repository: "Repository URL",
+  folderName: "Folder name",
+  cloneAction: "Clone",
+  clonePermission:
+    "Allow file writes and process execution for Projects in Plugins, then retry.",
+  cloning: "Cloning repository",
+  cloneBackground: "Continue in background",
+  cloneCancel: "Stop clone",
+  cloneCancelled:
+    "Clone cancelled. If a partial folder remains, choose a different folder name to retry.",
+  cloneFailed:
+    "Clone failed. Check the repository address, access and save location, then try again.",
+  cloneStatusFailed:
+    "Cannot read clone progress. Check Background tasks or try again shortly.",
+  targetExists:
+    "This folder already exists. Change the folder name or add the existing folder.",
+  gitUnavailable:
+    "Git is unavailable. Install Git or check its PATH, then reopen PAL.",
+  authenticationFailed:
+    "Git could not authenticate. Check your saved Git credentials or SSH key, then retry.",
+  repositoryUnavailable:
+    "Cannot access this repository. Check the address, network and access permissions.",
   name: "Project name",
   location: "Save location",
   folder: "Project folder",
@@ -35,10 +62,30 @@ const en = {
     "Could not load connections. Reopen this dialog and try again.",
 };
 const zh: Record<keyof typeof en, string> = {
-  title: "新建项目",
-  create: "新建本地项目",
-  import: "使用现有文件夹",
-  ssh: "SSH 远程项目",
+  title: "选择添加方式",
+  create: "创建项目",
+  createDescription: "创建一个新的本地项目文件夹",
+  import: "添加本地目录",
+  importDescription: "选择已有的本地文件夹",
+  clone: "克隆 Git 仓库",
+  cloneDescription: "将远程仓库克隆到本地文件夹",
+  ssh: "添加 SSH 远程目录",
+  sshDescription: "连接并添加远程服务器目录",
+  repository: "仓库地址",
+  folderName: "文件夹名称",
+  cloneAction: "克隆",
+  clonePermission: "请在插件中允许项目插件写入文件和运行进程后重试。",
+  cloning: "正在克隆仓库",
+  cloneBackground: "在后台继续",
+  cloneCancel: "停止克隆",
+  cloneCancelled: "克隆已取消。若留下未完成的文件夹，请修改文件夹名称后重试。",
+  cloneFailed: "克隆失败，请检查仓库地址、访问权限和存放位置后重试。",
+  cloneStatusFailed: "暂时无法读取克隆进度，请查看后台任务或稍后重试。",
+  targetExists: "此文件夹已存在，请修改名称或添加已有文件夹。",
+  gitUnavailable: "Git 不可用，请安装 Git 或检查 PATH 后重新打开 PAL。",
+  authenticationFailed:
+    "Git 认证失败，请检查已保存的 Git 凭据或 SSH 密钥后重试。",
+  repositoryUnavailable: "无法访问此仓库，请检查地址、网络和访问权限。",
   name: "项目名称",
   location: "存放位置",
   folder: "项目文件夹",

@@ -1,6 +1,9 @@
 import { _electron as electron, expect } from "@playwright/test";
 import assert from "node:assert/strict";
-import { mkdir, writeFile, stat } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { createServer } from "node:http";
+import { mkdir, writeFile, stat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -22,6 +25,27 @@ const workspace = join(artifacts, "workspace");
 const importedFolder = join(workspace, "Existing folder");
 await mkdir(importedFolder, { recursive: true });
 await mkdir(join(workspace, "Already exists"));
+const exec = promisify(execFile);
+const repository = join(artifacts, "source-repository");
+await mkdir(repository);
+await exec("git", ["init", repository], { windowsHide: true });
+await writeFile(join(repository, "README.md"), "Project clone acceptance\n");
+await exec("git", ["-C", repository, "add", "."], { windowsHide: true });
+await exec(
+  "git",
+  [
+    "-C",
+    repository,
+    "-c",
+    "user.name=PAL fixture",
+    "-c",
+    "user.email=fixture@example.invalid",
+    "commit",
+    "-m",
+    "fixture",
+  ],
+  { windowsHide: true },
+);
 const plugins = await prepareBundledPlugins();
 const bootstrap = join(artifacts, "bootstrap.mjs");
 await writeFile(
@@ -45,8 +69,11 @@ const result = {
   checks: [],
   pageErrors: [],
   consoleErrors: [],
+  consoleWarnings: [],
+  backendLog: [],
 };
-let app, page;
+let app, page, cloneServer;
+let cloneRequests = 0;
 const capture = async (name) => {
   await page.waitForTimeout(450);
   const path = join(artifacts, `${name}.png`);
@@ -112,11 +139,16 @@ try {
     cwd: desktop,
     timeout: 60000,
   });
+  app
+    .process()
+    .stderr?.on("data", (chunk) => result.backendLog.push(String(chunk)));
   page = await workbenchPage(app);
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => result.pageErrors.push(error.message));
   page.on("console", (message) => {
     if (message.type() === "error") result.consoleErrors.push(message.text());
+    if (message.type() === "warning")
+      result.consoleWarnings.push(message.text());
   });
   await prepareAccount(page, {
     username: "project-preview",
@@ -131,11 +163,17 @@ try {
   await openCreate();
   const dialog = page.locator(".project-create-dialog");
   await expect(
-    dialog.getByRole("button", { name: "New local project", exact: true }),
+    dialog.getByRole("button", { name: "Create project", exact: true }),
   ).toBeVisible();
+  await expect(dialog.locator(".project-type-option")).toHaveCount(4);
+  await expect(dialog.locator(".mu-dialog-footer")).toHaveCount(0);
+  await expect(dialog.locator(".project-type-option").first()).toHaveCSS(
+    "border-top-width",
+    "0px",
+  );
   await capture("new-project-dark-en");
   await dialog
-    .getByRole("button", { name: "New local project", exact: true })
+    .getByRole("button", { name: "Create project", exact: true })
     .click();
   await dialog
     .getByRole("textbox", { name: "Project name", exact: true })
@@ -155,7 +193,7 @@ try {
   ).toHaveValue(workspace);
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await dialog
-    .getByRole("button", { name: "New local project", exact: true })
+    .getByRole("button", { name: "Create project", exact: true })
     .click();
   await expect(
     dialog.getByRole("textbox", { name: "Project name", exact: true }),
@@ -219,7 +257,7 @@ try {
   );
   await openCreate();
   await dialog
-    .getByRole("button", { name: "Use an existing folder", exact: true })
+    .getByRole("button", { name: "Add local folder", exact: true })
     .click();
   await picker(importedFolder);
   await dialog
@@ -238,7 +276,7 @@ try {
   const count = (await snapshot()).items.length;
   await openCreate();
   await dialog
-    .getByRole("button", { name: "Use an existing folder", exact: true })
+    .getByRole("button", { name: "Add local folder", exact: true })
     .click();
   await dialog
     .getByRole("button", { name: "Choose folder", exact: true })
@@ -253,14 +291,172 @@ try {
   );
   await openCreate();
   await dialog
-    .getByRole("button", { name: "SSH remote project", exact: true })
+    .getByRole("button", { name: "Clone Git repository", exact: true })
+    .click();
+  await dialog
+    .getByRole("textbox", { name: "Repository URL", exact: true })
+    .fill(repository);
+  await expect(
+    dialog.getByRole("textbox", { name: "Folder name", exact: true }),
+  ).toHaveValue("source-repository");
+  await dialog
+    .getByRole("textbox", { name: "Folder name", exact: true })
+    .fill("Cloned project");
+  await dialog
+    .getByRole("textbox", { name: "Save location", exact: true })
+    .fill(workspace);
+  await capture("clone-project-dark-en");
+  await dialog.getByRole("button", { name: "Clone", exact: true }).click();
+  await expect
+    .poll(
+      async () =>
+        (await dialog.count()) === 0 ||
+        (await dialog
+          .getByRole("alert")
+          .isVisible()
+          .catch(() => false)),
+      { timeout: 45000 },
+    )
+    .toBe(true);
+  if (await dialog.count())
+    throw new Error(
+      "Unexpected clone failure: " + result.consoleWarnings.join("\n"),
+    );
+  const cloneProject = (await snapshot()).items.find(
+    (project) => project.name === "Cloned project",
+  );
+  assert(cloneProject, "Successful clone must be registered as a real project");
+  assert.equal(
+    (await readFile(join(cloneProject.path, "README.md"), "utf8")).replace(
+      /\r\n/g,
+      "\n",
+    ),
+    "Project clone acceptance\n",
+  );
+  assert.equal(
+    (await exec("git", ["-C", cloneProject.path, "rev-parse", "HEAD"])).stdout,
+    (await exec("git", ["-C", repository, "rev-parse", "HEAD"])).stdout,
+  );
+  result.checks.push(
+    "Clones a real local Git repository and registers its actual folder",
+  );
+  await openCreate();
+  await dialog
+    .getByRole("button", { name: "Clone Git repository", exact: true })
+    .click();
+  await dialog
+    .getByRole("textbox", { name: "Repository URL", exact: true })
+    .fill(repository);
+  await dialog
+    .getByRole("textbox", { name: "Folder name", exact: true })
+    .fill("Cloned project");
+  await dialog
+    .getByRole("textbox", { name: "Save location", exact: true })
+    .fill(workspace);
+  await dialog.getByRole("button", { name: "Clone", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText("already exists", {
+    timeout: 30000,
+  });
+  await dialog
+    .getByRole("textbox", { name: "Repository URL", exact: true })
+    .fill(join(artifacts, "missing-repository.git"));
+  await dialog
+    .getByRole("textbox", { name: "Folder name", exact: true })
+    .fill("Failed clone");
+  await dialog.getByRole("button", { name: "Clone", exact: true }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Cannot access this repository",
+    { timeout: 30000 },
+  );
+  assert(
+    !(await snapshot()).items.some(
+      (project) => project.name === "Failed clone",
+    ),
+  );
+  await page.keyboard.press("Escape");
+  result.checks.push(
+    "Clone conflicts preserve existing files; failed clones do not add projects",
+  );
+  cloneServer = createServer(() => {
+    cloneRequests++;
+  });
+  await new Promise((done) => cloneServer.listen(0, "127.0.0.1", done));
+  const stalledRepository = `http://127.0.0.1:${cloneServer.address().port}/stalled.git`;
+  for (const background of [false, true]) {
+    const name = background ? "Background clone" : "Cancelled clone";
+    const before = cloneRequests;
+    await openCreate();
+    await dialog
+      .getByRole("button", { name: "Clone Git repository", exact: true })
+      .click();
+    await dialog
+      .getByRole("textbox", { name: "Repository URL", exact: true })
+      .fill(stalledRepository);
+    await dialog
+      .getByRole("textbox", { name: "Folder name", exact: true })
+      .fill(name);
+    await dialog
+      .getByRole("textbox", { name: "Save location", exact: true })
+      .fill(workspace);
+    await dialog.getByRole("button", { name: "Clone", exact: true }).click();
+    await expect
+      .poll(() => cloneRequests, { timeout: 30000 })
+      .toBeGreaterThan(before);
+    await expect(dialog.getByRole("progressbar")).not.toHaveAttribute("value");
+    if (background) {
+      await dialog
+        .getByRole("button", { name: "Continue in background", exact: true })
+        .click();
+      await expect(dialog).toHaveCount(0);
+      await page.locator(".pal-task-center-trigger").click();
+      const taskCard = page
+        .locator(".pal-task-card")
+        .filter({ hasText: "Clone Background clone" });
+      await expect(taskCard).toBeVisible();
+      await capture("clone-background-task-dark-en");
+      await taskCard
+        .getByRole("button", {
+          name: "取消Clone Background clone",
+          exact: true,
+        })
+        .click();
+      await expect(
+        page
+          .locator(".pal-task-running")
+          .filter({ hasText: "Clone Background clone" }),
+      ).toHaveCount(0, { timeout: 30000 });
+      await page.keyboard.press("Escape");
+    } else {
+      await capture("clone-progress-dark-en");
+      await dialog
+        .getByRole("button", { name: "Stop clone", exact: true })
+        .click();
+      await expect(dialog.getByRole("alert")).toContainText("Clone cancelled", {
+        timeout: 30000,
+      });
+      await expect(
+        dialog.getByRole("textbox", { name: "Folder name", exact: true }),
+      ).toHaveValue(name);
+      await page.keyboard.press("Escape");
+    }
+    assert(!(await snapshot()).items.some((project) => project.name === name));
+  }
+  result.checks.push(
+    "Real waiting Git process uses indeterminate progress, cancels in the dialog and global task center, and survives background dismissal without registering partial projects",
+  );
+  cloneServer.closeAllConnections();
+  await new Promise((done) => cloneServer.close(done));
+  cloneServer = undefined;
+  await openCreate();
+  await dialog
+    .getByRole("button", { name: "Add SSH remote folder", exact: true })
     .click();
   await dialog
     .getByRole("textbox", { name: "Host", exact: true })
     .fill("preview.example");
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await dialog
-    .getByRole("button", { name: "SSH remote project", exact: true })
+    .getByRole("button", { name: "Add SSH remote folder", exact: true })
     .click();
   await expect(
     dialog.getByRole("textbox", { name: "Host", exact: true }),
@@ -283,19 +479,17 @@ try {
     .getByRole("button", { name: "Add project…", exact: true })
     .click();
   await expect(
-    dialog.getByRole("button", { name: "SSH remote project", exact: true }),
+    dialog.getByRole("button", { name: "Add SSH remote folder", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  result.checks.push("Composer Add project opens the same three-option dialog");
+  result.checks.push("Composer Add project opens the same four-option dialog");
   await setAppearance("zh-CN", "light", 680);
   await openCreate();
   await expect(
-    dialog.getByRole("button", { name: "新建本地项目", exact: true }),
+    dialog.getByRole("button", { name: "创建项目", exact: true }),
   ).toBeVisible();
   await capture("new-project-light-zh-narrow");
-  await dialog
-    .getByRole("button", { name: "新建本地项目", exact: true })
-    .click();
+  await dialog.getByRole("button", { name: "创建项目", exact: true }).click();
   await dialog
     .getByRole("textbox", { name: "项目名称", exact: true })
     .fill("示例项目");
@@ -305,7 +499,7 @@ try {
   await page.keyboard.press("Escape");
   await openCreate();
   await dialog
-    .getByRole("button", { name: "SSH 远程项目", exact: true })
+    .getByRole("button", { name: "添加 SSH 远程目录", exact: true })
     .click();
   await capture("ssh-project-light-zh-narrow");
   const remoteBounds = await dialog.boundingBox();
@@ -377,5 +571,9 @@ try {
   console.error(JSON.stringify(result, null, 2));
   throw error;
 } finally {
+  if (cloneServer) {
+    cloneServer.closeAllConnections();
+    await new Promise((done) => cloneServer.close(done));
+  }
   if (app) await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
 }

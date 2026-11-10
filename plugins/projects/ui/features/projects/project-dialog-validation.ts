@@ -7,22 +7,10 @@ export type ProjectDialogErrorKey =
   | "importFailed"
   | "renameFailed";
 
-export function validProjectName(name: string): boolean {
-  return name.trim().length > 0 && name.trim().length <= 80;
-}
-
-/** Match the existing workspace resource provider's directory-name rules. */
-export function validProjectDirectoryName(name: string): boolean {
-  const segment = name.trim();
-  return (
-    validProjectName(segment) &&
-    !/[<>:"/\\|?*\u0000-\u001f]/.test(segment) &&
-    !/[. ]$/.test(segment) &&
-    segment !== "." &&
-    segment !== ".." &&
-    !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(segment)
-  );
-}
+export {
+  validProjectName,
+  validProjectDirectoryName,
+} from "../../../shared/project-input";
 
 export function projectDialogError(
   cause: unknown,

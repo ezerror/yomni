@@ -35,7 +35,7 @@ export function ProjectRenameDialog({
     <Dialog
       open
       size="form"
-      className="project-name-dialog"
+      className="project-name-dialog project-flow-dialog"
       title={text("rename")}
       icon={<Pencil size={16} />}
       onOpenChange={(open) => {

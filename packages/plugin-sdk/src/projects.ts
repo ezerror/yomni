@@ -1,5 +1,22 @@
 import type { Project, ProjectCatalogEvent } from "@anypal/contracts";
 import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { TaskSnapshot } from "@anypal/contracts";
+
+export interface ProjectCloneInput {
+  repository: string;
+  parent: string;
+  name: string;
+  locale?: string;
+}
+export interface ProjectCloneStatus extends Omit<TaskSnapshot, "error"> {
+  path?: string;
+  failure?:
+    | "targetExists"
+    | "gitUnavailable"
+    | "authenticationFailed"
+    | "repositoryUnavailable"
+    | "cloneFailed";
+}
 
 /** Frontend projection transport; the projects plugin owns persistence and directory policy. */
 export class ProjectsClient {
@@ -61,6 +78,29 @@ export class ProjectsClient {
     scope?: ServiceCallScope,
   ): Promise<void> {
     await this.operations.call("createDirectory", { parent, name }, scope);
+  }
+  cloneRepository(
+    input: ProjectCloneInput,
+    scope?: ServiceCallScope,
+  ): Promise<ProjectCloneStatus> {
+    return this.operations.call(
+      "cloneRepository",
+      input,
+      scope,
+    ) as Promise<ProjectCloneStatus>;
+  }
+  cloneStatus(
+    id: string,
+    scope?: ServiceCallScope,
+  ): Promise<ProjectCloneStatus> {
+    return this.catalog.call(
+      "cloneStatus",
+      { id },
+      scope,
+    ) as Promise<ProjectCloneStatus>;
+  }
+  async cancelClone(id: string, scope?: ServiceCallScope): Promise<void> {
+    await this.operations.call("cancelClone", { id }, scope);
   }
   async select(id: string, scope?: ServiceCallScope): Promise<void> {
     await this.operations.call("select", { id }, scope);

@@ -1,6 +1,6 @@
 .mu-dialog.project-create-dialog,
 .mu-dialog.project-name-dialog {
-  width: min(420px, calc(100vw - 32px));
+  width: min(480px, calc(100vw - 32px));
   min-width: 0;
 }
 .project-dialog-form {
@@ -14,24 +14,55 @@
   width: min(640px, calc(100vw - 32px));
 }
 .mu-dialog.project-name-dialog {
-  width: min(360px, calc(100vw - 32px));
+  width: min(380px, calc(100vw - 32px));
+}
+.mu-dialog.project-flow-dialog .mu-dialog-header {
+  border: 0;
+  padding: 22px 24px 12px;
+  gap: 0;
+}
+.mu-dialog.project-flow-dialog .mu-dialog-icon {
+  display: none;
+}
+.mu-dialog.project-flow-dialog .mu-dialog-heading h2 {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+.mu-dialog.project-flow-dialog .mu-dialog-body {
+  padding: 12px 24px 20px;
+}
+.mu-dialog.project-flow-dialog .mu-dialog-footer {
+  border: 0;
+  padding: 0 24px 20px;
+}
+.mu-dialog.project-method-dialog .mu-dialog-body {
+  padding: 6px 16px 16px;
 }
 .project-type-options {
   display: grid;
-  gap: 6px;
+  gap: 2px;
 }
-.project-type-options .project-type-option {
+.mu-dialog.project-method-dialog .project-type-options .project-type-option {
   width: 100%;
-  min-height: 42px;
+  min-height: 60px;
+  height: auto;
   justify-content: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 16px;
+  padding: 11px 16px;
   text-align: left;
   background: transparent;
-  border: 1px solid var(--mu-line);
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
   color: var(--mu-ink);
 }
-.project-type-option:hover {
+.mu-dialog.project-method-dialog
+  .project-type-options
+  .project-type-option:hover,
+.mu-dialog.project-method-dialog
+  .project-type-options
+  .project-type-option:focus-visible {
   background: var(--mu-soft);
 }
 .project-type-option > svg {
@@ -39,8 +70,24 @@
   color: var(--mu-muted);
   stroke-width: 1.5;
 }
-.project-type-option > span {
+.project-method-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
   flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.project-method-label strong {
+  font-size: 14px;
+  line-height: 19px;
+  font-weight: 500;
+}
+.project-method-label > span {
+  color: var(--mu-muted);
+  font-size: 12px;
+  line-height: 17px;
 }
 .project-folder-field {
   display: flex;

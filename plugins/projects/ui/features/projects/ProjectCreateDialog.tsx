@@ -5,7 +5,7 @@ import { Button, Input } from "@anypal/ui/primitives";
 import { Dialog, DialogNotice } from "@anypal/ui/dialog";
 import {
   ArrowLeft,
-  ChevronRight,
+  GitFork,
   FolderOpen,
   FolderPlus,
   Plus,
@@ -21,9 +21,11 @@ import {
   validProjectDirectoryName,
   validProjectName,
 } from "./project-dialog-validation";
+import { Progress } from "@anypal/ui/tasks";
+import { useProjectClone } from "./useProjectClone";
 import "./project-dialogs.css";
 
-type ProjectKind = "create" | "import" | "ssh";
+type ProjectKind = "create" | "import" | "clone" | "ssh";
 export function ProjectCreateDialog({
   close,
   added,
@@ -45,7 +47,7 @@ export function ProjectCreateDialog({
   const nameInput = useRef<HTMLInputElement>(null);
   const formId = useId();
   useLayoutEffect(() => {
-    if (kind !== "create" && kind !== "import") return;
+    if (!kind || kind === "ssh") return;
     const timer = requestAnimationFrame(() => nameInput.current?.focus());
     return () => cancelAnimationFrame(timer);
   }, [kind]);
@@ -53,6 +55,7 @@ export function ProjectCreateDialog({
     const next = await services.projects.list();
     added?.(next.activeId);
   };
+  const clone = useProjectClone(notifyAdded, close);
   const pick = async () => {
     if (pending.current) return;
     pending.current = true;
@@ -121,12 +124,17 @@ export function ProjectCreateDialog({
       setBusy(false);
     }
   };
-  const icons = { create: FolderPlus, import: FolderOpen, ssh: Server };
+  const icons = {
+    create: FolderPlus,
+    import: FolderOpen,
+    clone: GitFork,
+    ssh: Server,
+  };
   const Icon = kind ? icons[kind] : Plus;
   return (
     <SshProjectForm active={kind === "ssh"} close={close} added={notifyAdded}>
       {({ body, footer, busy: sshBusy }) => {
-        const working = busy || sshBusy;
+        const working = busy || sshBusy || clone.busy;
         return (
           <Dialog
             open
@@ -135,11 +143,11 @@ export function ProjectCreateDialog({
             icon={<Icon size={16} />}
             className={
               kind === "ssh"
-                ? "project-create-dialog ssh-connections-dialog"
-                : "project-create-dialog"
+                ? "project-create-dialog project-flow-dialog ssh-connections-dialog"
+                : `project-create-dialog project-flow-dialog${!kind ? " project-method-dialog" : ""}`
             }
             onOpenChange={(open) => {
-              if (!open && !working) close();
+              if (!open && (!working || clone.running)) close();
             }}
             footerStart={
               kind && (
@@ -158,57 +166,146 @@ export function ProjectCreateDialog({
               )
             }
             footer={
-              <>
-                <Button disabled={working} onClick={close}>
-                  {text("cancel")}
-                </Button>
-                {kind === "ssh"
-                  ? footer
-                  : kind && (
+              kind ? (
+                <>
+                  <Button
+                    disabled={working && !clone.running}
+                    onClick={
+                      clone.running
+                        ? () => {
+                            void clone.cancel();
+                          }
+                        : close
+                    }
+                  >
+                    {text(clone.running ? "cloneCancel" : "cancel")}
+                  </Button>
+                  {kind === "ssh" ? (
+                    footer
+                  ) : kind === "clone" ? (
+                    clone.running ? (
+                      <Button variant="primary" onClick={close}>
+                        {text("cloneBackground")}
+                      </Button>
+                    ) : (
                       <Button
                         variant="primary"
                         type="submit"
                         form={formId}
-                        loading={busy}
+                        loading={clone.busy}
                         disabled={
-                          working ||
-                          !validProjectName(
-                            kind === "create" ? createName : importName,
-                          ) ||
-                          !(kind === "create" ? parent : folder).trim()
+                          clone.busy ||
+                          !clone.repository.trim() ||
+                          !clone.parent.trim() ||
+                          !validProjectName(clone.name)
                         }
                       >
-                        {text(
-                          kind === "create" ? "createAction" : "importAction",
-                        )}
+                        {text("cloneAction")}
                       </Button>
-                    )}
-              </>
+                    )
+                  ) : (
+                    <Button
+                      variant="primary"
+                      type="submit"
+                      form={formId}
+                      loading={busy}
+                      disabled={
+                        working ||
+                        !validProjectName(
+                          kind === "create" ? createName : importName,
+                        ) ||
+                        !(kind === "create" ? parent : folder).trim()
+                      }
+                    >
+                      {text(
+                        kind === "create" ? "createAction" : "importAction",
+                      )}
+                    </Button>
+                  )}
+                </>
+              ) : undefined
             }
           >
             {!kind ? (
               <div className="project-type-options">
-                {(["create", "import", "ssh"] as const).map((value) => {
-                  const TypeIcon = icons[value];
-                  return (
-                    <Button
-                      key={value}
-                      className="project-type-option"
-                      variant="ghost"
-                      onClick={() => {
-                        setKind(value);
-                        setError("");
-                      }}
-                    >
-                      <TypeIcon size={16} />
-                      <span>{text(value)}</span>
-                      <ChevronRight size={14} />
-                    </Button>
-                  );
-                })}
+                {(["create", "import", "clone", "ssh"] as const).map(
+                  (value) => {
+                    const TypeIcon = icons[value];
+                    return (
+                      <Button
+                        key={value}
+                        aria-label={text(value)}
+                        className="project-type-option"
+                        variant="ghost"
+                        onClick={() => {
+                          setKind(value);
+                          setError("");
+                        }}
+                      >
+                        <TypeIcon size={19} />
+                        <span className="project-method-label">
+                          <strong>{text(value)}</strong>
+                          <span>{text(`${value}Description`)}</span>
+                        </span>
+                      </Button>
+                    );
+                  },
+                )}
               </div>
             ) : kind === "ssh" ? (
               body
+            ) : kind === "clone" ? (
+              <form
+                id={formId}
+                className="project-dialog-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void clone.start();
+                }}
+              >
+                <Input
+                  ref={nameInput}
+                  label={text("repository")}
+                  value={clone.repository}
+                  disabled={clone.busy}
+                  onChange={clone.changeRepository}
+                  placeholder="https://github.com/owner/repository.git"
+                />
+                <Input
+                  label={text("folderName")}
+                  value={clone.name}
+                  maxLength={80}
+                  disabled={clone.busy}
+                  onChange={clone.changeName}
+                />
+                <div className="project-folder-field">
+                  <Input
+                    label={text("location")}
+                    value={clone.parent}
+                    disabled={clone.busy}
+                    onChange={clone.changeParent}
+                  />
+                  <Button
+                    disabled={clone.busy}
+                    onClick={() => {
+                      void clone.pick();
+                    }}
+                  >
+                    <FolderOpen size={14} />
+                    {text("choose")}
+                  </Button>
+                </div>
+                {clone.running && (
+                  <Progress
+                    completed={clone.task?.progress?.completed ?? 0}
+                    total={clone.task?.progress?.total}
+                    message={clone.task?.progress?.message ?? text("cloning")}
+                  />
+                )}
+                {clone.error && (
+                  <DialogNotice tone="error">{text(clone.error)}</DialogNotice>
+                )}
+              </form>
             ) : (
               <form
                 id={formId}
