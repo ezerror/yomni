@@ -13,6 +13,10 @@ import {
   nativeServiceCall,
 } from "./native-services.mjs";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import {
+  expectNativeWorkbenchViewport,
+  resizeNativeWorkbench,
+} from "./native-window.mjs";
 
 const desktop = fileURLToPath(new URL("../../", import.meta.url));
 const artifacts = join(
@@ -99,7 +103,7 @@ const setAppearance = async (locale, mode, width = 1180) => {
     },
     { locale, mode },
   );
-  await page.setViewportSize({ width, height: 820 });
+  await resizeNativeWorkbench(app, page, width, 820);
   await page.reload();
   await page
     .locator(".composer-project-trigger")
@@ -505,7 +509,7 @@ try {
   const remoteBounds = await dialog.boundingBox();
   assert(remoteBounds.x >= 0 && remoteBounds.x + remoteBounds.width <= 681);
   await page.keyboard.press("Escape");
-  await page.setViewportSize({ width: 900, height: 820 });
+  await resizeNativeWorkbench(app, page, 900, 820);
   await page
     .locator(".project-row")
     .filter({ has: page.getByText("Renamed preview", { exact: true }) })
@@ -531,9 +535,7 @@ try {
       delete globalThis.__projectDialogOpenDialog;
     });
     await setAppearance("zh-CN", "dark", 1180);
-    const previewSession = await page.context().newCDPSession(page);
-    await previewSession.send("Emulation.clearDeviceMetricsOverride");
-    await previewSession.detach();
+    await expectNativeWorkbenchViewport(app, page);
     await openCreate();
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find((window) =>

@@ -4,6 +4,10 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
+  expectNativeWorkbenchViewport,
+  resizeNativeWorkbench,
+} from "./native-window.mjs";
+import {
   nativeServiceCall,
   prepareAccount,
   workbenchPage,
@@ -66,7 +70,7 @@ const appearance = async (locale, mode, width = 1180) => {
     },
     { locale, mode },
   );
-  await page.setViewportSize({ width, height: 820 });
+  await resizeNativeWorkbench(app, page, width, 820);
   await page.reload();
   await expect(switcher()).toBeVisible({ timeout: 45000 });
   await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
@@ -97,10 +101,13 @@ try {
 
   const general = switcher().getByRole("tab", { name: "通用", exact: true });
   await expect(general).toHaveText("");
-  await general.locator(".workspace-mode-option").first().hover();
-  await expect(
-    page.getByRole("tooltip", { name: "通用", exact: true }),
-  ).toBeVisible();
+  await expect(async () => {
+    await page.mouse.move(600, 20);
+    await general.locator(".workspace-mode-option").first().hover();
+    await expect(
+      page.getByRole("tooltip", { name: "通用", exact: true }),
+    ).toBeVisible({ timeout: 1200 });
+  }).toPass({ timeout: 10000, intervals: [500] });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await general.click();
@@ -152,14 +159,26 @@ try {
   result.checks.push(
     "Compact control and both workspaces fit a narrow window without horizontal page overflow",
   );
+  await resizeNativeWorkbench(app, page, 1400, 900);
+  await capture("native-window-expanded");
+  await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows().find((candidate) =>
+      candidate.webContents.getURL().endsWith("/index.html"),
+    );
+    window.maximize();
+  });
+  await expectNativeWorkbenchViewport(app, page);
+  await capture("native-window-maximized");
+  await resizeNativeWorkbench(app, page, 1180, 820);
+  result.checks.push(
+    "Native resizing, maximizing and restoring keep the renderer fitted to the full client area",
+  );
   expect(result.pageErrors).toEqual([]);
   expect(result.consoleErrors).toEqual([]);
   result.passed = true;
   if (process.argv.includes("--preview")) {
     await appearance("zh-CN", "dark");
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send("Emulation.clearDeviceMetricsOverride");
-    await cdp.detach();
+    await expectNativeWorkbenchViewport(app, page);
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find(
         (window) =>
