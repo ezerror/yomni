@@ -7,7 +7,7 @@ import {
 } from "react";
 import type { AccountSession } from "@anypal/contracts/user-accounts";
 import { useApplicationServices as useWorkbenchServices } from "@anypal/plugin-sdk/application-clients";
-import { accountError } from "./account-ui";
+import { useAccountError } from "./account-ui";
 import { LoginCard } from "./LoginCard";
 import { useTranslation } from "react-i18next";
 import { Button } from "@anypal/ui/primitives";
@@ -28,6 +28,7 @@ export function AccountGate({
   onAccountChange?: ((accountKey: string) => void) | undefined;
 }) {
   const { userAccounts } = useWorkbenchServices();
+  const accountError = useAccountError();
   const { t } = useTranslation("core");
   const [session, setSession] = useState<AccountSession>();
   const [error, setError] = useState("");

@@ -1,360 +1,309 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { afterEach, expect, it, vi } from "vitest";
+import { mkdir, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { afterEach, expect, it } from "vitest";
 import { UserAccountService } from "../src/account-service";
+import { AuthStorage } from "../src/auth-storage";
+import { authConfiguration } from "../src/auth-configuration";
+import { authBackend } from "./auth-fixture";
 
-const roots: string[] = [];
+const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
-  await Promise.all(
-    roots.splice(0).map((root) => rm(root, { recursive: true, force: true })),
-  );
+  for (const fn of cleanup.splice(0).reverse()) await fn();
 });
+const signal = () => new AbortController().signal;
+const codec = {
+  encrypt: async (value: string) =>
+    "sealed:" + Buffer.from(value).toString("base64"),
+  decrypt: async (value: string) =>
+    Buffer.from(value.slice(7), "base64").toString(),
+};
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-users-"));
-  roots.push(root);
-  const path = join(root, "users.json");
-  let now = Date.now();
-  const service = new UserAccountService(path, undefined, () => now);
+  const root = join(process.cwd(), ".tmp");
+  await mkdir(root, { recursive: true });
+  const directory = await mkdtemp(join(root, "pal-personal-auth-"));
+  cleanup.push(() => rm(directory, { recursive: true, force: true }));
+  const backend = authBackend();
+  const changes = vi.fn();
+  const ensureSecureStorage = vi.fn(async () => {});
+  const openExternal = vi.fn(async () => {});
+  const options = {
+    directory,
+    configuration: {
+      url: "http://127.0.0.1:54321",
+      publishableKey: "sb_publishable_fixture",
+      callbackPort: 0,
+    },
+    codec,
+    ensureSecureStorage,
+    openExternal,
+    signal: signal(),
+    changed: changes,
+    fetch: backend.fetch,
+  };
+  const service = new UserAccountService(options);
+  cleanup.push(() => service.close());
   await service.initialize();
   return {
+    directory,
+    backend,
     service,
-    path,
-    advance: (ms: number) => {
-      now += ms;
-    },
+    options,
+    changes,
+    ensureSecureStorage,
+    openExternal,
   };
 }
-const admin = {
-  username: "Owner",
-  displayName: "管理员",
-  password: "owner-password-123",
-};
-const member = {
-  username: "member",
-  displayName: "成员",
-  password: "member-password-123",
-  role: "user" as const,
-};
-
-it("bootstraps exactly one admin, hashes passwords and requires login after restart", async () => {
-  const { service, path } = await fixture();
-  expect(service.session()).toEqual({ setupRequired: true, user: null });
-  expect(() => service.list()).toThrow("登录");
-  const results = await Promise.allSettled([
-    service.setup(admin),
-    service.setup(admin),
-  ]);
+it("accepts public configuration, normalizes the pasted Data API URL, and rejects server secrets", () => {
   expect(
-    results.filter((result) => result.status === "fulfilled"),
+    authConfiguration({
+      supabaseUrl: "https://example.supabase.co/rest/v1/",
+      supabasePublishableKey: "sb_publishable_example",
+    })?.url,
+  ).toBe("https://example.supabase.co");
+  expect(authConfiguration({})).toBeNull();
+  for (const [url, key] of [
+    ["https://example.supabase.co", "sb_secret_do-not-ship"],
+    ["https://example.supabase.co", "eyJhbGciOiJIUzI1NiJ9.service-role"],
+    ["http://public.example.com", "sb_publishable_example"],
+    ["https://user:pass@example.com", "sb_publishable_example"],
+  ])
+    expect(() =>
+      authConfiguration({ supabaseUrl: url, supabasePublishableKey: key }),
+    ).toThrow("account.invalidConfiguration");
+});
+it("uses Supabase for sign-in and returns only a personal profile", async () => {
+  const f = await fixture();
+  const result = await f.service.login(
+    "person@example.com",
+    "correct-password",
+    signal(),
+  );
+  expect(result.user?.email).toBe("person@example.com");
+  expect(result.user).not.toHaveProperty("role");
+  expect(result.user).not.toHaveProperty("disabled");
+  const encoded = JSON.stringify(result);
+  expect(encoded).not.toMatch(
+    /access_token|refresh_token|private-provider|password|app_metadata/,
+  );
+  expect(f.changes).toHaveBeenCalled();
+});
+it("stores only an OS-encrypted Supabase session and validates it with the server after restart", async () => {
+  const f = await fixture();
+  await f.service.login("person@example.com", "correct-password", signal());
+  const file = (await readdir(f.directory)).find((name) =>
+    name.endsWith(".json"),
+  )!;
+  const saved = await readFile(join(f.directory, file), "utf8");
+  expect(saved).toContain("sealed:");
+  expect(saved).not.toMatch(/private-refresh|person@example|access_token/);
+  const plain = await codec.decrypt(JSON.parse(saved).ciphertext);
+  expect(plain).not.toContain("private-provider-token");
+  await f.service.close();
+  const restarted = new UserAccountService(f.options);
+  cleanup.push(() => restarted.close());
+  await restarted.initialize();
+  expect(restarted.session().user?.email).toBe("person@example.com");
+  expect(f.backend.requests.some((r) => r.url.pathname.endsWith("/user"))).toBe(
+    true,
+  );
+});
+it("does not trust a revoked cached user on restart", async () => {
+  const f = await fixture();
+  await f.service.login("person@example.com", "correct-password", signal());
+  await f.service.close();
+  f.backend.revoke();
+  const restarted = new UserAccountService(f.options);
+  cleanup.push(() => restarted.close());
+  await restarted.initialize();
+  expect(restarted.session().user).toBeNull();
+});
+it("requires secure storage before sending a password or starting browser sign-in", async () => {
+  const f = await fixture();
+  f.ensureSecureStorage.mockRejectedValue(
+    new Error("account.secureStorageUnavailable"),
+  );
+  await expect(
+    f.service.login("person@example.com", "correct-password", signal()),
+  ).rejects.toThrow("account.secureStorageUnavailable");
+  expect(
+    f.backend.requests.filter((r) => r.url.pathname.endsWith("/token")),
+  ).toHaveLength(0);
+  expect(f.openExternal).not.toHaveBeenCalled();
+});
+it("requires email verification and does not save the registration password", async () => {
+  const f = await fixture();
+  expect(
+    (
+      await f.service.register(
+        {
+          email: "person@example.com",
+          displayName: "My name",
+          password: "correct-password",
+        },
+        signal(),
+      )
+    ).user,
+  ).toBeNull();
+  expect(
+    (await f.service.verifyEmail("person@example.com", "123456", signal())).user
+      ?.email,
+  ).toBe("person@example.com");
+  expect(
+    f.backend.requests.find((r) => r.url.pathname.endsWith("/verify"))?.body
+      .type,
+  ).toBe("email");
+});
+it("maps invalid credentials, expired codes and unexpected provider details to safe errors", async () => {
+  const f = await fixture();
+  await expect(
+    f.service.login("person@example.com", "wrong-password", signal()),
+  ).rejects.toThrow("account.invalidCredentials");
+  await expect(
+    f.service.verifyEmail("person@example.com", "654321", signal()),
+  ).rejects.toThrow("account.invalidCode");
+  f.backend.fail("unexpected_internal_error");
+  await expect(
+    f.service.login("person@example.com", "correct-password", signal()),
+  ).rejects.toThrow("account.failed");
+});
+it("updates only the signed-in person's display name and avatar", async () => {
+  const f = await fixture();
+  await expect(f.service.updateProfile("New name", signal())).rejects.toThrow(
+    "account.signInAgain",
+  );
+  await f.service.login("person@example.com", "correct-password", signal());
+  expect(
+    (await f.service.updateProfile("New name", signal())).displayName,
+  ).toBe("New name");
+  expect(
+    (await f.service.setAvatar("data:image/png;base64,aGVsbG8=", signal()))
+      .avatar,
+  ).toContain("data:image/png;");
+  expect((await f.service.setAvatar(null, signal())).avatar).toBeUndefined();
+});
+it("changes a password only after reauthenticating the current person", async () => {
+  const f = await fixture();
+  await f.service.login("person@example.com", "correct-password", signal());
+  await expect(
+    f.service.changePassword("wrong-password", "new-password-123", signal()),
+  ).rejects.toThrow("account.invalidCredentials");
+  expect(
+    f.backend.requests.filter((r) => r.body.password === "new-password-123"),
+  ).toHaveLength(0);
+  await f.service.changePassword(
+    "correct-password",
+    "new-password-123",
+    signal(),
+  );
+  expect(
+    f.backend.requests.filter((r) => r.body.password === "new-password-123"),
   ).toHaveLength(1);
-  expect(service.requireUser()).toMatchObject({
-    username: "owner",
-    role: "admin",
-  });
-  const contents = await readFile(path, "utf8");
-  expect(contents).not.toContain(admin.password);
-  expect(contents).toContain("scrypt$");
-  expect(service.list()[0]).not.toHaveProperty("passwordHash");
-  const restarted = new UserAccountService(path);
-  await restarted.initialize();
-  expect(restarted.session()).toEqual({ setupRequired: false, user: null });
-  expect((await restarted.login("OWNER", admin.password)).user?.role).toBe(
-    "admin",
+});
+it("resets a password using a recovery code and publishes sign-in after the update", async () => {
+  const f = await fixture();
+  await f.service.requestPasswordReset("person@example.com", signal());
+  f.changes.mockClear();
+  const result = await f.service.completePasswordReset(
+    "person@example.com",
+    "123456",
+    "new-password-123",
+    signal(),
   );
-});
-
-it("enforces admin authorization for account creation, updates and resets", async () => {
-  const { service } = await fixture();
-  await service.setup(admin);
-  const user = await service.create(member);
-  await service.logout();
-  await service.login(member.username, member.password);
-  expect(() => service.list()).toThrow("管理员");
-  await expect(
-    service.create({ ...member, username: "other" }),
-  ).rejects.toThrow("管理员");
-  await expect(
-    service.update(user.id, {
-      displayName: "Changed",
-      role: "admin",
-      disabled: false,
-    }),
-  ).rejects.toThrow("管理员");
-  await expect(
-    service.resetPassword(user.id, "another-password-123"),
-  ).rejects.toThrow("管理员");
-});
-
-it("preserves the last enabled admin and prevents self-disable", async () => {
-  const { service } = await fixture();
-  const session = await service.setup(admin);
-  const id = session.user!.id;
-  await expect(
-    service.update(id, { displayName: "Owner", role: "user", disabled: false }),
-  ).rejects.toThrow("至少一个");
-  await expect(
-    service.update(id, { displayName: "Owner", role: "admin", disabled: true }),
-  ).rejects.toThrow("当前账户");
-  await service.create({ ...member, role: "admin" });
-  await service.update(id, {
-    displayName: "Owner",
-    role: "user",
-    disabled: false,
-  });
-  expect(service.requireUser().role).toBe("user");
-  expect(() => service.list()).toThrow("管理员");
-});
-
-it("rejects duplicate usernames, invalid roles and short passwords", async () => {
-  const { service } = await fixture();
-  await service.setup(admin);
-  await expect(
-    service.create({ ...member, username: "OWNER" }),
-  ).rejects.toThrow("已存在");
-  await expect(
-    service.create({ ...member, password: "short" }),
-  ).rejects.toThrow();
-  await expect(
-    service.create({ ...member, username: "../escape" }),
-  ).rejects.toThrow();
-  await expect(
-    service.create({ ...member, role: "root" as "user" }),
-  ).rejects.toThrow();
-});
-
-it("disabled accounts cannot sign in until re-enabled", async () => {
-  const { service } = await fixture();
-  await service.setup(admin);
-  const user = await service.create(member);
-  await service.update(user.id, {
-    displayName: user.displayName,
-    role: "user",
-    disabled: true,
-  });
-  await service.logout();
-  await expect(service.login(member.username, member.password)).rejects.toThrow(
-    "用户名或密码",
-  );
-  await service.login(admin.username, admin.password);
-  await service.update(user.id, {
-    displayName: "新名称",
-    role: "user",
-    disabled: false,
-  });
-  await service.logout();
+  expect(result.user?.email).toBe("person@example.com");
+  expect(f.changes).toHaveBeenCalledTimes(1);
   expect(
-    (await service.login(member.username, member.password)).user?.displayName,
-  ).toBe("新名称");
+    f.backend.requests.find((r) => r.url.pathname.endsWith("/verify"))?.body
+      .type,
+  ).toBe("recovery");
 });
-
-it("locks failed logins persistently and permits login after the lock expires", async () => {
-  const { service, path, advance } = await fixture();
-  await service.setup(admin);
-  await service.logout();
-  for (let i = 0; i < 5; i++)
-    await expect(service.login(admin.username, "wrong")).rejects.toThrow();
-  await expect(service.login(admin.username, admin.password)).rejects.toThrow(
-    "5 分钟",
-  );
-  const restarted = new UserAccountService(path);
-  await restarted.initialize();
-  await expect(
-    restarted.login(admin.username, admin.password),
-  ).rejects.toThrow();
-  advance(300001);
+it("signs out on this device and clears persisted credentials even if revocation fails", async () => {
+  const f = await fixture();
+  await f.service.login("person@example.com", "correct-password", signal());
+  f.backend.fail("unexpected_internal_error");
+  await f.service.logout(signal());
+  expect(f.service.session().user).toBeNull();
+  const file = (await readdir(f.directory)).find((name) =>
+    name.endsWith(".json"),
+  )!;
   expect(
-    (await service.login(admin.username, admin.password)).user,
-  ).not.toBeNull();
+    JSON.parse(await readFile(join(f.directory, file), "utf8")).ciphertext,
+  ).toBeNull();
 });
-
-it("changes passwords with current-password proof and revokes the desktop session", async () => {
-  const { service } = await fixture();
-  await service.setup(admin);
-  await expect(
-    service.changePassword("wrong", "new-password-123"),
-  ).rejects.toThrow("当前密码");
-  await service.changePassword(admin.password, "new-password-123");
-  expect(service.session().user).toBeNull();
-  await expect(service.login(admin.username, admin.password)).rejects.toThrow();
-  await service.login(admin.username, "new-password-123");
-});
-
-it("admin password reset unlocks the target without enabling a disabled account", async () => {
-  const { service } = await fixture();
-  await service.setup(admin);
-  const user = await service.create(member);
-  await service.resetPassword(user.id, "reset-password-123");
-  await service.logout();
-  await expect(
-    service.login(member.username, member.password),
-  ).rejects.toThrow();
-  await service.login(member.username, "reset-password-123");
-  await service.logout();
-  await service.login(admin.username, admin.password);
-  await service.update(user.id, {
-    displayName: user.displayName,
-    role: "user",
-    disabled: true,
-  });
-  await service.resetPassword(user.id, "reset-password-456");
-  await service.logout();
-  await expect(
-    service.login(member.username, "reset-password-456"),
-  ).rejects.toThrow();
-});
-
-it("fails closed on corrupt account files instead of offering admin setup", async () => {
-  const { path } = await fixture();
-  await writeFile(path, "{broken");
-  await expect(new UserAccountService(path).initialize()).rejects.toThrow();
-  await writeFile(
-    path,
-    JSON.stringify({ version: 1, users: [{ username: "broken" }] }),
+it("keeps PKCE verifiers in memory, partitions sessions by backend, and never falls back to plaintext", async () => {
+  const f = await fixture();
+  const storage = new AuthStorage(
+    f.directory,
+    "https://one.example.com",
+    codec,
   );
-  await expect(new UserAccountService(path).initialize()).rejects.toThrow();
-});
-
-const receiptCodec = {
-  encrypt: (value: string) => `sealed:${Buffer.from(value).toString("base64")}`,
-  decrypt: (value: string) => {
-    if (!value.startsWith("sealed:")) throw new Error("Invalid receipt");
-    return Buffer.from(value.slice(7), "base64").toString();
-  },
-};
-it("persists avatars per account and restores the default", async () => {
-  const { service, path } = await fixture();
-  await service.setup(admin);
-  const memberAccount = await service.create(member);
-  const avatar = "data:image/png;base64,aGVsbG8=";
-  expect((await service.setAvatar(avatar)).avatar).toBe(avatar);
+  await storage.setItem(storage.key + "-code-verifier", "private-verifier");
+  expect(await storage.getItem(storage.key + "-code-verifier")).toBe(
+    "private-verifier",
+  );
+  expect((await readdir(f.directory)).length).toBe(0);
   expect(
-    service.list().find((user) => user.id === memberAccount.id)?.avatar,
-  ).toBeUndefined();
-  const restart = new UserAccountService(path);
-  await restart.initialize();
-  await restart.login(admin.username, admin.password);
-  expect(restart.requireUser().avatar).toBe(avatar);
-  await expect(
-    restart.setAvatar("data:image/svg+xml;base64,evil"),
-  ).rejects.toThrow();
-  expect((await restart.setAvatar(null)).avatar).toBeUndefined();
-  await restart.logout();
-  await expect(restart.setAvatar(avatar)).rejects.toThrow("登录");
-});
-it("restores a protected desktop session and persists explicit logout", async () => {
-  const { path } = await fixture();
-  const first = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
-  );
-  await first.initialize();
-  await first.setup(admin);
-  const restart = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
-  );
-  await restart.initialize();
-  expect(restart.requireUser().username).toBe("owner");
-  await restart.logout();
-  const signedOut = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
-  );
-  await signedOut.initialize();
-  expect(signedOut.session().user).toBeNull();
-  await signedOut.login(admin.username, admin.password);
-  const signedIn = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
-  );
-  await signedIn.initialize();
-  expect(signedIn.requireUser().username).toBe("owner");
-});
-it("revokes remembered sessions on password changes and rejects stale receipts", async () => {
-  const { path } = await fixture();
-  const first = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
-  );
-  await first.initialize();
-  await first.setup(admin);
-  const old = JSON.parse(await readFile(path, "utf8"));
-  await first.changePassword(admin.password, "changed-password-123");
-  const changed = JSON.parse(await readFile(path, "utf8"));
-  expect(changed.rememberedSession).toBeUndefined();
-  await writeFile(
-    path,
-    JSON.stringify({ ...changed, rememberedSession: old.rememberedSession }),
-  );
-  const restart = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
-  );
-  await restart.initialize();
-  expect(restart.session().user).toBeNull();
-});
-it("ignores corrupted or unavailable protected storage without losing accounts", async () => {
-  const { path } = await fixture();
-  const first = new UserAccountService(path, undefined, undefined, {
-    encrypt: () => {
-      throw Error("unavailable");
+    new AuthStorage(f.directory, "https://two.example.com", codec).key,
+  ).not.toBe(storage.key);
+  const bad = new AuthStorage(f.directory, "https://one.example.com", {
+    ...codec,
+    encrypt: async () => {
+      throw new Error("locked");
     },
-    decrypt: receiptCodec.decrypt,
   });
-  await first.initialize();
-  await first.setup(admin);
-  expect(first.session().user).not.toBeNull();
-  const snapshot = JSON.parse(await readFile(path, "utf8"));
-  expect(snapshot.rememberedSession).toBeUndefined();
-  await writeFile(
-    path,
-    JSON.stringify({ ...snapshot, rememberedSession: "corrupted" }),
-  );
-  const restart = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
-  );
-  await restart.initialize();
-  expect(restart.session().user).toBeNull();
-  await restart.login(admin.username, admin.password);
+  await expect(
+    bad.setItem(bad.key, '{"access_token":"private"}'),
+  ).rejects.toThrow("locked");
+  expect((await readdir(f.directory)).length).toBe(0);
+  await storage.close();
+  expect(await storage.getItem(storage.key + "-code-verifier")).toBeNull();
 });
-it("does not restore a remembered account after it is disabled", async () => {
-  const { path } = await fixture();
-  const first = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
+it("cancels browser sign-in and releases its callback listener without accepting a late result", async () => {
+  const f = await fixture();
+  let opened!: (url: string) => void;
+  const browser = new Promise<string>((resolve) => {
+    opened = resolve;
+  });
+  f.openExternal.mockImplementation(async (url?: string) => {
+    opened(url!);
+  });
+  const controller = new AbortController();
+  const pending = f.service.loginOAuth("google", controller.signal);
+  const failure = expect(pending).rejects.toThrow("account.cancelled");
+  const authorization = new URL(await browser);
+  expect(authorization.searchParams.get("code_challenge_method")).toBe("s256");
+  const redirect = authorization.searchParams.get("redirect_to")!;
+  controller.abort();
+  await failure;
+  expect(f.service.session().user).toBeNull();
+  expect(f.backend.requests.filter((r) => r.body.auth_code)).toHaveLength(0);
+  await expect(fetch(redirect + "?code=late")).rejects.toThrow();
+});
+
+it("exchanges the browser callback with the SDK's private PKCE verifier and removes it after sign-in", async () => {
+  const f = await fixture();
+  let authorization: URL | undefined;
+  f.openExternal.mockImplementation(async (value?: string) => {
+    authorization = new URL(value!);
+    const response = await fetch(
+      authorization.searchParams.get("redirect_to")! + "?code=one-time-code",
+    );
+    expect(response.status).toBe(200);
+  });
+  const result = await f.service.loginOAuth("github", signal());
+  expect(result.user?.email).toBe("person@example.com");
+  expect(authorization?.searchParams.get("provider")).toBe("github");
+  const exchange = f.backend.requests.find(
+    (request) => request.body.auth_code === "one-time-code",
+  )!;
+  expect(exchange.url.searchParams.get("grant_type")).toBe("pkce");
+  expect(typeof exchange.body.code_verifier).toBe("string");
+  const { createHash } = await import("node:crypto");
+  expect(
+    createHash("sha256")
+      .update(String(exchange.body.code_verifier))
+      .digest("base64url"),
+  ).toBe(authorization?.searchParams.get("code_challenge"));
+  expect(JSON.stringify(result)).not.toContain(
+    String(exchange.body.code_verifier),
   );
-  await first.initialize();
-  await first.setup(admin);
-  await first.create({ ...member, role: "admin" });
-  const snapshot = JSON.parse(await readFile(path, "utf8"));
-  snapshot.users = snapshot.users.map((user: { username: string }) =>
-    user.username === "owner" ? { ...user, disabled: true } : user,
-  );
-  await writeFile(path, JSON.stringify(snapshot));
-  const restart = new UserAccountService(
-    path,
-    undefined,
-    undefined,
-    receiptCodec,
-  );
-  await restart.initialize();
-  expect(restart.session().user).toBeNull();
 });

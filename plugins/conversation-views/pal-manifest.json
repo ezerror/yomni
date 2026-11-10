@@ -22,7 +22,6 @@
     "pal.plugins.presentation.respond",
     "pal.user-accounts.read",
     "pal.user-accounts.authenticate",
-    "pal.user-accounts.manage",
     "pal.app-projects.write",
     "pal.composer.read",
     "pal.composer.write",
@@ -75,7 +74,6 @@
     "pal.plugins.presentation.respond",
     "pal.user-accounts.read",
     "pal.user-accounts.authenticate",
-    "pal.user-accounts.manage",
     "pal.app-projects.write",
     "pal.composer.read",
     "pal.composer.write",
@@ -115,12 +113,7 @@
     "pal.ssh.connect",
     "pal.browser.control"
   ],
-  "contributions": [
-    "permissions",
-    "services",
-    "kinds",
-    "slots"
-  ],
+  "contributions": ["permissions", "services", "kinds", "slots"],
   "consumes": {
     "runQuery": {
       "contract": "pal.runs.query",
@@ -275,7 +268,7 @@
     },
     "userSession": {
       "contract": "pal.user-accounts.session",
-      "apiVersion": 1,
+      "apiVersion": 2,
       "transport": "clone",
       "autoBind": true,
       "optional": true,
@@ -283,15 +276,7 @@
     },
     "userAuthentication": {
       "contract": "pal.user-accounts.authentication",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "userManagement": {
-      "contract": "pal.user-accounts.management",
-      "apiVersion": 1,
+      "apiVersion": 2,
       "transport": "clone",
       "autoBind": true,
       "optional": true,
@@ -719,10 +704,7 @@
             }
           },
           "effect": "read",
-          "effects": [
-            "read",
-            "observe"
-          ],
+          "effects": ["read", "observe"],
           "scope": "global",
           "target": {
             "kind": "permission",
@@ -1313,20 +1295,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -1372,20 +1348,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -1431,20 +1401,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -1490,20 +1454,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         }
       ],
@@ -1695,11 +1653,7 @@
       "type": "enum",
       "title": "When closing the window",
       "default": "ask",
-      "options": [
-        "ask",
-        "hide",
-        "exit"
-      ],
+      "options": ["ask", "hide", "exit"],
       "locales": {
         "zh-CN": {
           "title": "关闭窗口时"

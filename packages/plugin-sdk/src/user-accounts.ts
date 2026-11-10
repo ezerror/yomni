@@ -1,29 +1,29 @@
 import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
 import type {
   AccountSession,
-  CreateUserAccount,
+  AccountLoginProvider,
+  RegisterUserAccount,
   UserAccount,
-  UserAccountPatch,
   UserAccountSessionSnapshot,
 } from "@anypal/contracts/user-accounts";
 export * from "@anypal/contracts/user-accounts";
 
-/** Public data operations only. Window decisions and file picking belong to the frontend application. */
+/** Personal account operations. Tokens belong to the provider, never its callers. */
 export class UserAccountsClient {
   constructor(
     private readonly handles: {
       readonly session: ServiceHandle;
       readonly authentication?: ServiceHandle;
-      readonly management?: ServiceHandle;
     },
   ) {}
-  private handle(alias: keyof UserAccountsClient["handles"]): ServiceHandle {
-    const handle = this.handles[alias];
-    if (!handle)
-      throw new Error(
-        "Enable the account provider and grant its required operation permissions before continuing",
-      );
-    return handle;
+  private call<T>(
+    method: string,
+    input: unknown,
+    scope?: ServiceCallScope,
+  ): Promise<T> {
+    const handle = this.handles.authentication;
+    if (!handle) throw new Error("account.unavailable");
+    return handle.call(method, input, scope) as Promise<T>;
   }
   session(scope?: ServiceCallScope): Promise<AccountSession> {
     return this.handles.session.call(
@@ -47,86 +47,70 @@ export class UserAccountsClient {
       scope,
     ) as AsyncIterableIterator<UserAccountSessionSnapshot>;
   }
-  setup(
-    input: Omit<CreateUserAccount, "role">,
+  register(
+    input: RegisterUserAccount,
     scope?: ServiceCallScope,
   ): Promise<AccountSession> {
-    return this.handle("authentication").call(
-      "setup",
-      input,
-      scope,
-    ) as Promise<AccountSession>;
+    return this.call("register", input, scope);
   }
   login(
-    username: string,
+    email: string,
     password: string,
     scope?: ServiceCallScope,
   ): Promise<AccountSession> {
-    return this.handle("authentication").call(
-      "login",
-      { username, password },
-      scope,
-    ) as Promise<AccountSession>;
+    return this.call("login", { email, password }, scope);
   }
-  async logout(scope?: ServiceCallScope): Promise<void> {
-    await this.handle("authentication").call("logout", {}, scope);
+  loginOAuth(
+    provider: AccountLoginProvider,
+    scope?: ServiceCallScope,
+  ): Promise<AccountSession> {
+    return this.call("loginOAuth", { provider }, scope);
+  }
+  verifyEmail(
+    email: string,
+    token: string,
+    scope?: ServiceCallScope,
+  ): Promise<AccountSession> {
+    return this.call("verifyEmail", { email, token }, scope);
+  }
+  resendVerification(email: string, scope?: ServiceCallScope): Promise<void> {
+    return this.call("resendVerification", { email }, scope);
+  }
+  requestPasswordReset(email: string, scope?: ServiceCallScope): Promise<void> {
+    return this.call("requestPasswordReset", { email }, scope);
+  }
+  completePasswordReset(
+    email: string,
+    token: string,
+    password: string,
+    scope?: ServiceCallScope,
+  ): Promise<AccountSession> {
+    return this.call(
+      "completePasswordReset",
+      { email, token, password },
+      scope,
+    );
+  }
+  logout(scope?: ServiceCallScope): Promise<void> {
+    return this.call("logout", {}, scope);
+  }
+  updateProfile(
+    displayName: string,
+    scope?: ServiceCallScope,
+  ): Promise<UserAccount> {
+    return this.call("updateProfile", { displayName }, scope);
   }
   setAvatar(
     bytes: Uint8Array | null,
     scope?: ServiceCallScope,
   ): Promise<UserAccount> {
-    return this.handle("authentication").call(
-      "setAvatar",
-      { bytes },
-      scope,
-    ) as Promise<UserAccount>;
+    return this.call("setAvatar", { bytes }, scope);
   }
-  async changePassword(
+  changePassword(
     currentPassword: string,
     newPassword: string,
     scope?: ServiceCallScope,
   ): Promise<void> {
-    await this.handle("authentication").call(
-      "changePassword",
-      { currentPassword, newPassword },
-      scope,
-    );
-  }
-  list(scope?: ServiceCallScope): Promise<readonly UserAccount[]> {
-    return this.handle("management").call("list", {}, scope) as Promise<
-      readonly UserAccount[]
-    >;
-  }
-  create(
-    input: CreateUserAccount,
-    scope?: ServiceCallScope,
-  ): Promise<UserAccount> {
-    return this.handle("management").call(
-      "create",
-      input,
-      scope,
-    ) as Promise<UserAccount>;
-  }
-  update(
-    id: string,
-    patch: UserAccountPatch,
-    scope?: ServiceCallScope,
-  ): Promise<UserAccount> {
-    return this.handle("management").call(
-      "update",
-      { id, patch },
-      scope,
-    ) as Promise<UserAccount>;
-  }
-  async resetPassword(
-    id: string,
-    password: string,
-    scope?: ServiceCallScope,
-  ): Promise<void> {
-    await this.handle("management").call(
-      "resetPassword",
-      { id, password },
-      scope,
-    );
+    return this.call("changePassword", { currentPassword, newPassword }, scope);
   }
 }

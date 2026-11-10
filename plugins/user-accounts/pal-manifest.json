@@ -2,7 +2,6 @@
   "permissions": [
     "pal.user-accounts.read",
     "pal.user-accounts.authenticate",
-    "pal.user-accounts.manage",
     "pal.storage.read",
     "pal.storage.write",
     "pal.fs.read",
@@ -10,7 +9,9 @@
     "pal.commands.read",
     "pal.commands.invoke",
     "pal.app-shell.appearance.read",
-    "pal.app-shell.appearance.write"
+    "pal.app-shell.appearance.write",
+    "pal.network.fetch",
+    "pal.process.spawn"
   ],
   "optionalPermissions": [
     "pal.commands.read",
@@ -24,10 +25,7 @@
     "pal.services.callerAuthority": 1,
     "pal.ui.workbench.hostRenderer": 2
   },
-  "contributions": [
-    "permissions",
-    "services"
-  ],
+  "contributions": ["permissions", "services"],
   "declarations": {
     "provides": {
       "permissions": [
@@ -40,13 +38,7 @@
         {
           "id": "pal.user-accounts.authenticate",
           "title": "Sign in and update your profile",
-          "description": "Set up the first administrator, sign in or out, and change your own password or avatar",
-          "scope": "global"
-        },
-        {
-          "id": "pal.user-accounts.manage",
-          "title": "Manage local accounts",
-          "description": "Create and update local accounts and reset passwords as an administrator",
+          "description": "Register, sign in or out, and update your own profile and password",
           "scope": "global"
         }
       ],
@@ -70,10 +62,10 @@
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
@@ -97,37 +89,10 @@
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
-              }
-            }
-          }
-        },
-        {
-          "id": "pal.user-accounts.authentication.setup",
-          "title": "Create the first administrator",
-          "description": "Create the first local administrator and sign in",
-          "effect": "write",
-          "scope": "global",
-          "target": {
-            "kind": "service-method",
-            "contract": "pal.user-accounts.authentication",
-            "operation": "setup"
-          },
-          "locales": {
-            "zh": {
-              "title": "创建首个管理员",
-              "description": "创建首个本地管理员并登录"
-            }
-          },
-          "group": {
-            "id": "pal.user-accounts",
-            "title": "Local accounts",
-            "locales": {
-              "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
@@ -135,7 +100,7 @@
         {
           "id": "pal.user-accounts.authentication.login",
           "title": "Sign in",
-          "description": "Sign in with a local account name and password",
+          "description": "Sign in with your email and password",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -146,15 +111,15 @@
           "locales": {
             "zh": {
               "title": "登录账户",
-              "description": "使用本地账户名和密码登录"
+              "description": "使用邮箱和密码登录"
             }
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
@@ -162,7 +127,7 @@
         {
           "id": "pal.user-accounts.authentication.logout",
           "title": "Sign out",
-          "description": "Sign out of the current local account",
+          "description": "Sign out on this device",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -173,15 +138,15 @@
           "locales": {
             "zh": {
               "title": "退出登录",
-              "description": "退出当前本地账户"
+              "description": "退出此设备的登录"
             }
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
@@ -205,10 +170,10 @@
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
@@ -232,118 +197,10 @@
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
-              }
-            }
-          }
-        },
-        {
-          "id": "pal.user-accounts.management.list",
-          "title": "List local accounts",
-          "description": "View local user accounts as an administrator",
-          "effect": "read",
-          "scope": "global",
-          "target": {
-            "kind": "service-method",
-            "contract": "pal.user-accounts.management",
-            "operation": "list"
-          },
-          "locales": {
-            "zh": {
-              "title": "查看本地账户列表",
-              "description": "以管理员身份查看本地用户账户"
-            }
-          },
-          "group": {
-            "id": "pal.user-accounts",
-            "title": "Local accounts",
-            "locales": {
-              "zh": {
-                "title": "本地账户"
-              }
-            }
-          }
-        },
-        {
-          "id": "pal.user-accounts.management.create",
-          "title": "Create a local account",
-          "description": "Add a local user or administrator account",
-          "effect": "write",
-          "scope": "global",
-          "target": {
-            "kind": "service-method",
-            "contract": "pal.user-accounts.management",
-            "operation": "create"
-          },
-          "locales": {
-            "zh": {
-              "title": "创建本地账户",
-              "description": "添加本地用户或管理员账户"
-            }
-          },
-          "group": {
-            "id": "pal.user-accounts",
-            "title": "Local accounts",
-            "locales": {
-              "zh": {
-                "title": "本地账户"
-              }
-            }
-          }
-        },
-        {
-          "id": "pal.user-accounts.management.update",
-          "title": "Update a local account",
-          "description": "Change an account display name, role or enabled state",
-          "effect": "write",
-          "scope": "global",
-          "target": {
-            "kind": "service-method",
-            "contract": "pal.user-accounts.management",
-            "operation": "update"
-          },
-          "locales": {
-            "zh": {
-              "title": "更新本地账户",
-              "description": "修改账户的显示名称、角色或启用状态"
-            }
-          },
-          "group": {
-            "id": "pal.user-accounts",
-            "title": "Local accounts",
-            "locales": {
-              "zh": {
-                "title": "本地账户"
-              }
-            }
-          }
-        },
-        {
-          "id": "pal.user-accounts.management.reset-password",
-          "title": "Reset an account password",
-          "description": "Set a new password for a local account as an administrator",
-          "effect": "write",
-          "scope": "global",
-          "target": {
-            "kind": "service-method",
-            "contract": "pal.user-accounts.management",
-            "operation": "resetPassword"
-          },
-          "locales": {
-            "zh": {
-              "title": "重置账户密码",
-              "description": "以管理员身份为本地账户设置新密码"
-            }
-          },
-          "group": {
-            "id": "pal.user-accounts",
-            "title": "Local accounts",
-            "locales": {
-              "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
@@ -367,37 +224,10 @@
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
-              }
-            }
-          }
-        },
-        {
-          "id": "pal.user-accounts.management.changed",
-          "title": "Observe account list changes",
-          "description": "Receive updates when local accounts are changed",
-          "effect": "read",
-          "scope": "global",
-          "target": {
-            "kind": "service-event",
-            "contract": "pal.user-accounts.management",
-            "operation": "changed"
-          },
-          "locales": {
-            "zh": {
-              "title": "订阅账户列表变化",
-              "description": "接收本地账户发生变化的通知"
-            }
-          },
-          "group": {
-            "id": "pal.user-accounts",
-            "title": "Local accounts",
-            "locales": {
-              "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
@@ -420,10 +250,10 @@
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
@@ -431,7 +261,7 @@
         {
           "id": "pal.user-accounts.authenticate",
           "title": "Sign in and update your profile",
-          "description": "Set up the first administrator, sign in or out, and change your own password or avatar",
+          "description": "Register, sign in or out, and update your own profile and password",
           "effect": "write",
           "scope": "global",
           "target": {
@@ -441,44 +271,200 @@
           "locales": {
             "zh": {
               "title": "登录与更新个人资料",
-              "description": "创建首个管理员、登录或退出，并修改自己的密码和头像"
+              "description": "注册、登录或退出，并更新自己的资料和密码"
             }
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
           }
         },
         {
-          "id": "pal.user-accounts.manage",
-          "title": "Manage local accounts",
-          "description": "Create and update local accounts and reset passwords as an administrator",
+          "id": "pal.user-accounts.authentication.register",
+          "title": "Create your account",
           "effect": "write",
           "scope": "global",
           "target": {
-            "kind": "permission",
-            "id": "pal.user-accounts.manage"
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "register"
           },
           "locales": {
             "zh": {
-              "title": "管理本地账户",
-              "description": "以管理员身份创建和更新本地账户、重置密码"
+              "title": "创建个人账户"
             }
           },
           "group": {
             "id": "pal.user-accounts",
-            "title": "Local accounts",
+            "title": "Personal account",
             "locales": {
               "zh": {
-                "title": "本地账户"
+                "title": "个人账户"
               }
             }
-          }
+          },
+          "description": "Create your account"
+        },
+        {
+          "id": "pal.user-accounts.authentication.login-o-auth",
+          "title": "Sign in with a provider",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "loginOAuth"
+          },
+          "locales": {
+            "zh": {
+              "title": "使用第三方账户登录"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Sign in with a provider"
+        },
+        {
+          "id": "pal.user-accounts.authentication.verify-email",
+          "title": "Verify your email",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "verifyEmail"
+          },
+          "locales": {
+            "zh": {
+              "title": "验证邮箱"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Verify your email"
+        },
+        {
+          "id": "pal.user-accounts.authentication.resend-verification",
+          "title": "Resend verification code",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "resendVerification"
+          },
+          "locales": {
+            "zh": {
+              "title": "重发验证码"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Resend verification code"
+        },
+        {
+          "id": "pal.user-accounts.authentication.request-password-reset",
+          "title": "Request a password reset",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "requestPasswordReset"
+          },
+          "locales": {
+            "zh": {
+              "title": "申请重置密码"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Request a password reset"
+        },
+        {
+          "id": "pal.user-accounts.authentication.complete-password-reset",
+          "title": "Reset your password",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "completePasswordReset"
+          },
+          "locales": {
+            "zh": {
+              "title": "重置自己的密码"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Reset your password"
+        },
+        {
+          "id": "pal.user-accounts.authentication.update-profile",
+          "title": "Update your profile",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.user-accounts.authentication",
+            "operation": "updateProfile"
+          },
+          "locales": {
+            "zh": {
+              "title": "更新个人资料"
+            }
+          },
+          "group": {
+            "id": "pal.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Update your profile"
         }
       ],
       "slots": [
@@ -501,12 +487,12 @@
             "version": 1
           },
           "content": {
-            "title": "User accounts",
+            "title": "Account",
             "icon": "users",
             "order": 100,
             "locales": {
               "zh-CN": {
-                "title": "用户账户"
+                "title": "个人账户"
               }
             },
             "component": {
@@ -555,15 +541,11 @@
   "provides": {
     "pal.user-accounts.session": {
       "contract": "pal.user-accounts.session",
-      "apiVersion": 1
+      "apiVersion": 2
     },
     "pal.user-accounts.authentication": {
       "contract": "pal.user-accounts.authentication",
-      "apiVersion": 1
-    },
-    "pal.user-accounts.management": {
-      "contract": "pal.user-accounts.management",
-      "apiVersion": 1
+      "apiVersion": 2
     }
   },
   "consumes": {
@@ -583,7 +565,7 @@
     },
     "userSession": {
       "contract": "pal.user-accounts.session",
-      "apiVersion": 1,
+      "apiVersion": 2,
       "transport": "clone",
       "autoBind": true,
       "optional": true,
@@ -591,15 +573,7 @@
     },
     "userAuthentication": {
       "contract": "pal.user-accounts.authentication",
-      "apiVersion": 1,
-      "transport": "clone",
-      "autoBind": true,
-      "optional": true,
-      "bindingMode": "dynamic"
-    },
-    "userManagement": {
-      "contract": "pal.user-accounts.management",
-      "apiVersion": 1,
+      "apiVersion": 2,
       "transport": "clone",
       "autoBind": true,
       "optional": true,
@@ -644,6 +618,13 @@
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"
+    },
+    "shell": {
+      "contract": "pal.platform.shell",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
     }
   },
   "title": "User accounts",
@@ -659,6 +640,42 @@
     "account-menu": {
       "root": "dist/ui",
       "entry": "AccountMenu.js"
+    }
+  },
+  "config": {
+    "supabaseUrl": {
+      "type": "string",
+      "title": "Supabase project URL",
+      "default": "https://zfrtpbnufuyxqrlghzhs.supabase.co",
+      "maxLength": 2000,
+      "locales": {
+        "zh-CN": {
+          "title": "Supabase 项目 URL"
+        }
+      }
+    },
+    "supabasePublishableKey": {
+      "type": "string",
+      "title": "Supabase publishable key",
+      "default": "sb_publishable_K1Nls6k08T99IBt3k2_VpQ_lVzLY03Z",
+      "maxLength": 1000,
+      "locales": {
+        "zh-CN": {
+          "title": "Supabase 公开密钥"
+        }
+      }
+    },
+    "callbackPort": {
+      "type": "number",
+      "title": "Sign-in callback port",
+      "default": 43183,
+      "minimum": 1024,
+      "maximum": 65535,
+      "locales": {
+        "zh-CN": {
+          "title": "登录回调端口"
+        }
+      }
     }
   }
 }

@@ -1,0 +1,534 @@
+import { _electron as electron, expect } from "@playwright/test";
+import { createServer } from "node:http";
+import { mkdir, writeFile, readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parse, stringify } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import {
+  workbenchPage,
+  nativeContributionCall,
+  nativeServiceCall,
+} from "./native-services.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
+
+const desktop = fileURLToPath(new URL("../../", import.meta.url));
+const artifacts = join(
+  desktop,
+  "artifacts/desktop",
+  `personal-accounts-${Date.now()}`,
+);
+const profile = join(artifacts, "profile");
+await mkdir(profile, { recursive: true });
+const hosted = process.argv.includes("--hosted");
+const report = {
+  hosted,
+  artifacts,
+  checks: [],
+  screenshots: [],
+  pageErrors: [],
+  consoleErrors: [],
+  requests: [],
+};
+let user = {
+  id: "c711ae1f-95c9-4d70-9f83-0ec81f755927",
+  aud: "authenticated",
+  role: "authenticated",
+  email: "personal@example.com",
+  email_confirmed_at: "2026-11-10T00:00:00Z",
+  created_at: "2026-11-10T00:00:00Z",
+  app_metadata: { provider: "email", providers: ["email"] },
+  user_metadata: { display_name: "Personal preview" },
+  identities: [],
+};
+let revoked = false;
+const session = () => ({
+  access_token: [
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+    Buffer.from(
+      JSON.stringify({
+        sub: user.id,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+        role: "authenticated",
+      }),
+    ).toString("base64url"),
+    "signature",
+  ].join("."),
+  refresh_token: "private-desktop-refresh",
+  expires_in: 3600,
+  token_type: "bearer",
+  user,
+});
+const backend = createServer(async (request, response) => {
+  const url = new URL(request.url, "http://127.0.0.1");
+  let body = "";
+  for await (const chunk of request) body += chunk;
+  const input = body ? JSON.parse(body) : {};
+  report.requests.push({
+    method: request.method,
+    path: url.pathname,
+    grant: url.searchParams.get("grant_type"),
+  });
+  response.setHeader("Content-Type", "application/json");
+  response.setHeader("X-Supabase-Api-Version", "2024-01-01");
+  let result = {},
+    status = 200;
+  if (url.pathname.endsWith("/settings"))
+    result = { external: { google: true, github: true, email: true } };
+  else if (url.pathname.endsWith("/signup")) result = { user, session: null };
+  else if (url.pathname.endsWith("/token")) {
+    if (
+      url.searchParams.get("grant_type") === "password" &&
+      input.password !== "preview-password-123"
+    ) {
+      status = 400;
+      result = { code: "invalid_credentials", msg: "INTERNAL provider error" };
+    } else {
+      revoked = false;
+      result = session();
+    }
+  } else if (url.pathname.endsWith("/verify")) {
+    if (input.token !== "123456") {
+      status = 403;
+      result = { code: "otp_expired", msg: "INTERNAL expired code" };
+    } else {
+      revoked = false;
+      result = session();
+    }
+  } else if (url.pathname.endsWith("/user")) {
+    if (revoked) {
+      status = 401;
+      result = { code: "session_not_found", msg: "Revoked" };
+    } else {
+      if (input.data)
+        user = {
+          ...user,
+          user_metadata: { ...user.user_metadata, ...input.data },
+        };
+      result = user;
+    }
+  } else if (url.pathname.endsWith("/logout")) revoked = true;
+  else if (
+    !url.pathname.endsWith("/recover") &&
+    !url.pathname.endsWith("/resend")
+  ) {
+    status = 404;
+  }
+  response.writeHead(status).end(JSON.stringify(result));
+});
+await new Promise((resolve) => backend.listen(0, "127.0.0.1", resolve));
+const config = parse(
+  await readFile(join(desktop, "config/default.yml"), "utf8"),
+);
+if (!hosted)
+  config.profiles.default.plugins["pal.user-accounts"].config = {
+    supabaseUrl: `http://127.0.0.1:${backend.address().port}`,
+    supabasePublishableKey: "sb_publishable_fixture",
+    callbackPort: 43183,
+  };
+const configFile = join(artifacts, "default.yml");
+await writeFile(configFile, stringify(config));
+const plugins = await prepareBundledPlugins();
+const bootstrap = join(artifacts, "bootstrap.mjs");
+await writeFile(
+  bootstrap,
+  `import {app} from "electron";\napp.setPath("userData", ${JSON.stringify(profile)});\nawait import(${JSON.stringify(pathToFileURL(join(desktop, "out/main/index.js")).href)});\n`,
+);
+const env = {
+  ...process.env,
+  PAL_DATA_DIR: profile,
+  PAL_TEST_DATA: profile,
+  PAL_DEFAULT_CONFIG: configFile,
+  PAL_PLUGINS_DIR: plugins,
+  PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  ELECTRON_RENDERER_URL: "",
+};
+delete env.ELECTRON_RUN_AS_NODE;
+delete env.PAL_DEV_BRIDGE_DIR;
+delete env.PAL_CONFIG;
+let application, page, nativePid;
+const launch = async () => {
+  application = await electron.launch({
+    args: [bootstrap],
+    cwd: desktop,
+    env,
+    timeout: 60000,
+  });
+  application.process().stderr?.on("data", (chunk) => {
+    const value = String(chunk);
+    if (
+      value.includes("Protected account session") ||
+      value.includes("[pal.shutdown]")
+    )
+      console.error(value);
+  });
+  nativePid = await application.evaluate(() => process.pid);
+  page = await workbenchPage(application);
+  page.setDefaultTimeout(15000);
+  page.on("pageerror", (error) => report.pageErrors.push(error.message));
+  page.on("console", (event) => {
+    if (event.type() === "error") report.consoleErrors.push(event.text());
+  });
+};
+const capture = async (name) => {
+  await page.waitForTimeout(450);
+  const path = join(artifacts, name + ".png");
+  await page.screenshot({ path, animations: "disabled" });
+  report.screenshots.push(path);
+};
+const appearance = async (locale, mode, width = 1100) => {
+  await nativeServiceCall(page, "appearance", "setMode", { mode });
+  await resizeNativeWorkbench(application, page, width, 800);
+  await page.evaluate(
+    ({ locale, mode }) => {
+      localStorage.setItem("pal.locale", locale);
+      const theme = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+      localStorage.setItem("pal.theme", JSON.stringify({ ...theme, mode }));
+    },
+    { locale, mode },
+  );
+  await page.reload();
+  await expect(page.locator(".account-login-card")).toBeVisible();
+  await expect
+    .poll(async () =>
+      page.locator(".account-login-card").evaluate((element) => {
+        const channels = getComputedStyle(element)
+          .backgroundColor.match(/[\d.]+/g)
+          .slice(0, 3)
+          .map(Number);
+        return channels.reduce((a, b) => a + b, 0) / 3 < 128;
+      }),
+    )
+    .toBe(mode === "dark");
+};
+const fillEmailPassword = async (password = "preview-password-123") => {
+  await page.getByLabel("Email", { exact: true }).fill("personal@example.com");
+  await page.getByLabel("Password", { exact: true }).fill(password);
+};
+const accountCall = (method, input = {}) =>
+  nativeContributionCall(
+    page,
+    ["pal.app-shell.account-gate"],
+    "userAuthentication",
+    method,
+    input,
+  );
+const readSession = () =>
+  nativeContributionCall(
+    page,
+    ["pal.app-shell.account-gate"],
+    "userSession",
+    "session",
+  );
+const openSettings = async () => {
+  await page.locator(".account-menu button[aria-haspopup]").first().click();
+  await page.getByRole("menuitem", { name: /^(Settings|设置)/ }).click();
+  await page
+    .getByRole("button", { name: /^(Account|个人账户)$/, exact: true })
+    .click();
+  await expect(page.locator(".account-settings")).toBeVisible();
+};
+try {
+  await launch();
+  await expect(page.locator(".account-login-card")).toBeVisible({
+    timeout: 45000,
+  });
+  await appearance("en", "light");
+  await expect(
+    page.getByRole("heading", { name: "Sign in", exact: true }),
+  ).toBeVisible();
+  expect((await readSession()).configured).toBe(true);
+  expect(await page.getByText(/administrator|manage accounts/i).count()).toBe(
+    0,
+  );
+  if (hosted) {
+    expect((await readSession()).providers).toEqual([]);
+    await capture("hosted-email-light-en");
+    await page
+      .getByLabel("Email", { exact: true })
+      .fill("pal-acceptance@example.invalid");
+    await page
+      .getByLabel("Password", { exact: true })
+      .fill("not-a-real-account-password");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      /email or password is incorrect/,
+    );
+    await capture("hosted-safe-auth-error");
+    report.checks.push(
+      "Hosted Supabase settings and real invalid-credentials response",
+    );
+    await appearance("zh-CN", "dark", 560);
+    await capture("hosted-email-dark-zh-narrow");
+    report.checks.push(
+      "Hosted sign-in, English/Chinese, light/dark and narrow layout",
+    );
+  } else {
+    await expect(
+      page.getByRole("button", { name: "Continue with Google" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Continue with GitHub" }),
+    ).toBeVisible();
+    await capture("sign-in-light-en");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByLabel("Email", { exact: true })).toBeFocused();
+    await fillEmailPassword("wrong-password");
+    await page
+      .getByRole("button", { name: "Show password", exact: true })
+      .click();
+    await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute(
+      "type",
+      "text",
+    );
+    await page
+      .getByRole("button", { name: "Hide password", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "email or password is incorrect",
+    );
+    expect(await page.getByText("INTERNAL").count()).toBe(0);
+    report.checks.push(
+      "Validation, password visibility, Escape, sanitized login failure",
+    );
+    await appearance("zh-CN", "dark", 560);
+    await capture("sign-in-dark-zh-narrow");
+    await appearance("en", "light");
+    await page
+      .getByRole("button", { name: "Create account", exact: true })
+      .click();
+    await fillEmailPassword();
+    await page
+      .getByLabel("Display name (optional)", { exact: true })
+      .fill("Personal preview");
+    await page
+      .getByLabel("Confirm password", { exact: true })
+      .fill("preview-password-123");
+    await page
+      .getByRole("button", { name: "Create account", exact: true })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Verify email" }),
+    ).toBeVisible();
+    await page.getByLabel("Verification code", { exact: true }).fill("654321");
+    await page.getByRole("button", { name: "Verify and continue" }).click();
+    await expect(page.getByRole("alert")).toContainText("invalid or expired");
+    await page.getByRole("button", { name: "Resend code" }).click();
+    await capture("email-verification");
+    await page.getByLabel("Verification code", { exact: true }).fill("123456");
+    await page.getByRole("button", { name: "Verify and continue" }).click();
+    await expect(page.locator(".account-login-card")).toHaveCount(0, {
+      timeout: 45000,
+    });
+    report.checks.push(
+      "Registration, verification, expired code, resend, enter workspace",
+    );
+    await openSettings();
+    await page
+      .getByLabel("Display name", { exact: true })
+      .fill("Updated personal name");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Saved" }),
+    ).toBeVisible();
+    await page
+      .getByLabel("Current password", { exact: true })
+      .fill("preview-password-123");
+    await page
+      .getByLabel("New password", { exact: true })
+      .fill("new-preview-password");
+    await page
+      .getByLabel("Confirm password", { exact: true })
+      .fill("new-preview-password");
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(
+      page.getByRole("status").filter({ hasText: "Saved" }),
+    ).toBeVisible();
+    const avatarPicker = page.waitForEvent("filechooser");
+    await page
+      .getByRole("button", { name: "Edit avatar", exact: true })
+      .click();
+    await (await avatarPicker).setFiles(report.screenshots[0]);
+    await expect(
+      page.locator(".account-avatar-editor .user-avatar img"),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Use default avatar", exact: true })
+      .click();
+    await expect(
+      page.locator(".account-avatar-editor .user-avatar img"),
+    ).toHaveCount(0);
+    report.checks.push("Avatar selection, native image conversion and removal");
+    await capture("personal-profile-light-en");
+    expect(await page.getByText(/administrator|manage accounts/i).count()).toBe(
+      0,
+    );
+    report.checks.push(
+      "Personal profile update, password change, no role or user-management UI",
+    );
+    if (process.argv.includes("--restart")) {
+      const exited = new Promise((resolve) =>
+        application.once("close", resolve),
+      );
+      await application.evaluate(({ app }) => {
+        setTimeout(() => {
+          app.quit();
+          setTimeout(() => app.exit(0), 2000);
+          setTimeout(() => process._debugEnd(), 100);
+        }, 100);
+      });
+      await Promise.race([
+        exited,
+        new Promise((_, reject) =>
+          setTimeout(
+            () => reject(new Error("Desktop acceptance shutdown timed out")),
+            45000,
+          ),
+        ),
+      ]);
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      await launch();
+      await expect(page.locator(".account-login-card")).toHaveCount(0);
+      await expect(page.locator(".account-menu").first()).toBeVisible({
+        timeout: 45000,
+      });
+      await openSettings();
+      await expect(
+        page.getByLabel("Display name", { exact: true }),
+      ).toHaveValue("Updated personal name");
+      report.checks.push(
+        "Encrypted session survives restart and server-validates identity",
+      );
+    } else {
+      await page.reload();
+      await expect(page.locator(".account-menu").first()).toBeVisible({
+        timeout: 45000,
+      });
+      await openSettings();
+      await expect(
+        page.getByLabel("Display name", { exact: true }),
+      ).toHaveValue("Updated personal name");
+      report.checks.push("Public session and profile survive renderer reload");
+    }
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(page.locator(".account-login-card")).toBeVisible();
+    await page.getByRole("button", { name: "Forgot password?" }).click();
+    await page
+      .getByLabel("Email", { exact: true })
+      .fill("personal@example.com");
+    await page.getByRole("button", { name: "Send code" }).click();
+    await page.getByLabel("Verification code", { exact: true }).fill("123456");
+    await page
+      .getByLabel("New password", { exact: true })
+      .fill("reset-preview-password");
+    await page
+      .getByLabel("Confirm password", { exact: true })
+      .fill("reset-preview-password");
+    await capture("password-reset");
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(page.locator(".account-login-card")).toHaveCount(0);
+    report.checks.push(
+      "Sign out, recovery code, reset password and return to workspace",
+    );
+    await openSettings();
+    await page.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(page.locator(".account-login-card")).toBeVisible();
+    await application.evaluate(({ shell }) => {
+      shell.openExternal = async (value) => {
+        const url = new URL(value);
+        await fetch(
+          url.searchParams.get("redirect_to") + "?code=desktop-oauth-code",
+        );
+      };
+    });
+    await page.getByRole("button", { name: "Continue with Google" }).click();
+    await expect(page.locator(".account-login-card")).toHaveCount(0);
+    expect(report.requests.some((request) => request.grant === "pkce")).toBe(
+      true,
+    );
+    report.checks.push(
+      "System browser capability, loopback callback and SDK PKCE code exchange (local provider fixture)",
+    );
+    await openSettings();
+    await page.locator(".account-menu button[aria-haspopup]").first().click();
+    await capture("account-menu-open");
+    await page.keyboard.press("Escape");
+    await resizeNativeWorkbench(application, page, 760, 800);
+    await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+    await page.evaluate(() => {
+      localStorage.setItem("pal.locale", "zh-CN");
+      const theme = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+      localStorage.setItem(
+        "pal.theme",
+        JSON.stringify({ ...theme, mode: "dark" }),
+      );
+    });
+    await page.reload();
+    await expect(page.locator(".account-menu").first()).toBeVisible();
+    await openSettings();
+    await expect
+      .poll(() =>
+        page
+          .locator(".account-settings")
+          .evaluate((element) =>
+            element.closest("[data-theme]")?.getAttribute("data-theme"),
+          ),
+      )
+      .toBe("dark");
+    await capture("personal-profile-dark-zh-narrow");
+    await resizeNativeWorkbench(application, page, 1100, 800);
+    await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
+    await page.evaluate(() => {
+      localStorage.setItem("pal.locale", "en");
+      const theme = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+      localStorage.setItem(
+        "pal.theme",
+        JSON.stringify({ ...theme, mode: "light" }),
+      );
+    });
+    await page.reload();
+    await expect(page.locator(".account-menu").first()).toBeVisible();
+    report.checks.push(
+      "Account menu, Escape, Chinese dark profile and narrow layout",
+    );
+  }
+  expect(report.pageErrors).toEqual([]);
+  await writeFile(
+    join(artifacts, "report.json"),
+    JSON.stringify(report, null, 2),
+  );
+  console.log(
+    JSON.stringify(
+      {
+        artifacts,
+        checks: report.checks,
+        pageErrors: report.pageErrors,
+        consoleErrors: report.consoleErrors,
+      },
+      null,
+      2,
+    ),
+  );
+} catch (error) {
+  if (page) {
+    await capture("failure").catch(() => {});
+    report.failure = String(error);
+    await writeFile(
+      join(artifacts, "report.json"),
+      JSON.stringify(report, null, 2),
+    );
+  }
+  throw error;
+} finally {
+  if (nativePid) {
+    try {
+      process.kill(nativePid, "SIGKILL");
+    } catch {}
+  }
+  backend.closeAllConnections();
+  await new Promise((resolve) => backend.close(resolve));
+}
+
+process.exit(0);

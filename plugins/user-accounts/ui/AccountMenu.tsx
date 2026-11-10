@@ -75,13 +75,14 @@ export function AccountMenu({
   const [menuRevision, setMenuRevision] = useState(0);
   useEffect(() => {
     let alive = true;
-    const update = (state: import("@anypal/contracts").AccountSession) =>
-      alive && setUser(state.user);
+    const update = (
+      state: import("@anypal/contracts/user-accounts").AccountSession,
+    ) => alive && setUser(state.user);
     const unsubscribe = observeAccountSession(update, platform);
     void services.userAccounts
       .session()
       .then(update)
-      .catch((error) => alive && setError(accountError(error)));
+      .catch((error) => alive && setError(accountError(error, i18n.language)));
     const changed = () => setPreferences(readThemePreferences());
     window.addEventListener(THEME_CHANGE_EVENT, changed);
     const zoom = Number(localStorage.getItem("pal.zoom") ?? "1");
@@ -109,7 +110,7 @@ export function AccountMenu({
           .catch((error) => {
             if (alive && version === generation && isCurrent()) {
               setCommands([]);
-              setError(accountError(error));
+              setError(accountError(error, i18n.language));
             }
           }),
         readPluginCatalog(platform, projectId)
@@ -124,7 +125,7 @@ export function AccountMenu({
           })
           .catch((error) => {
             if (alive && version === generation && isCurrent())
-              setError(accountError(error));
+              setError(accountError(error, i18n.language));
           }),
       ]);
     });
@@ -269,7 +270,7 @@ export function AccountMenu({
               localStorage.setItem("pal.zoom", String(factor));
               setZoom(factor);
             })
-            .catch((error) => setError(accountError(error)));
+            .catch((error) => setError(accountError(error, i18n.language)));
         },
       })),
     },
@@ -310,7 +311,7 @@ export function AccountMenu({
         void scopedCommands(projectId, sessionId, platform)
           .executeMenu({ id: command.id, locale: i18n.language })
           .then(() => setMenuRevision((current) => current + 1))
-          .catch((error) => setError(accountError(error)));
+          .catch((error) => setError(accountError(error, i18n.language)));
       },
     })),
     {
@@ -325,7 +326,7 @@ export function AccountMenu({
       onSelect: () => {
         void services.userAccounts
           .logout()
-          .catch((error) => setError(accountError(error)));
+          .catch((error) => setError(accountError(error, i18n.language)));
       },
     },
   ];
@@ -344,7 +345,7 @@ export function AccountMenu({
           <>
             <UserAvatar user={user} />
             {expanded && (
-              <span className="account-menu-name">{user?.username}</span>
+              <span className="account-menu-name">{user?.displayName}</span>
             )}
           </>
         }

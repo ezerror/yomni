@@ -168,7 +168,12 @@ it("keeps theme/command directories across content events and refreshes structur
 it("keeps account and theme-preference subscriptions live without rereading plugin directories", async () => {
   await mount();
   state.updates.mockClear();
-  const user = { id: "fixture-user", username: "Updated user" } as UserAccount;
+  const user: UserAccount = {
+    id: "fixture-user",
+    email: "updated@example.com",
+    displayName: "Updated user",
+    createdAt: "2026-11-10T00:00:00Z",
+  };
   for (const listener of state.accountListeners)
     listener({ user } as AccountSession);
   expect(state.updates).toHaveBeenCalledWith(user);

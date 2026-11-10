@@ -2,7 +2,7 @@
   "name": "@anypal/plugin-user-accounts",
   "version": "1.0.0",
   "type": "module",
-  "description": "Local user accounts, authentication and profile ownership",
+  "description": "Personal accounts with Supabase email and social sign-in",
   "license": "MIT",
   "files": [
     "pal-manifest.json",
@@ -16,24 +16,26 @@
     "test": "vitest run",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@supabase/auth-js": "^2.119.0"
+  },
   "devDependencies": {
     "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/plugin-host": "0.1.0",
     "@anypal/plugin-build": "0.1.0",
-    "@types/node": "^24.3.0",
-    "typescript": "^5.9.2",
-    "vitest": "^3.2.7",
-    "zod": "^3.24.1",
+    "@anypal/plugin-host": "0.1.0",
+    "@anypal/plugin-sdk": "0.1.0",
     "@anypal/ui": "0.1.0",
     "@anypal/ui-runtime": "0.1.0",
+    "@types/node": "^24.3.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
+    "i18next": "^26.4.2",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-i18next": "^17.0.13",
-    "i18next": "^26.4.2"
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.7",
+    "zod": "^3.24.1"
   },
   "pal": {
     "id": "pal.user-accounts",

@@ -1,6 +1,7 @@
 import { useState, type InputHTMLAttributes } from "react";
+import { Input, IconButton } from "@anypal/ui/primitives";
 import { Eye, EyeOff } from "@anypal/ui/icons";
-import { useAccountLabel } from "./account-ui";
+import { useAccountText } from "./account-ui";
 
 export function LoginField({
   id,
@@ -8,51 +9,41 @@ export function LoginField({
   password = false,
   error,
   hint,
+  type,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & {
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "onChange"> & {
   id: string;
   label: string;
   password?: boolean;
   error?: string | undefined;
   hint?: string | undefined;
+  onChange?: (value: string) => void;
 }) {
   const [visible, setVisible] = useState(false);
-  const text = useAccountLabel();
-  const messageId = `${id}-message`;
+  const text = useAccountText();
+  const toggleLabel = text(visible ? "hidePassword" : "showPassword");
   return (
-    <div className="account-login-field">
-      <label htmlFor={id}>{label}</label>
-      <div className="account-login-control">
-        <input
-          {...props}
-          id={id}
-          type={password ? (visible ? "text" : "password") : "text"}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={messageId}
-        />
-        {password && (
-          <button
-            type="button"
+    <Input
+      {...props}
+      className="account-login-field"
+      id={id}
+      label={label}
+      type={password ? (visible ? "text" : "password") : (type ?? "text")}
+      {...(error ? { error } : {})}
+      {...(hint ? { hint } : {})}
+      rightIcon={
+        password ? (
+          <IconButton
             className="account-password-toggle"
-            aria-label={
-              visible
-                ? text(`隐藏${label}`, `Hide ${label.toLowerCase()}`)
-                : text(`显示${label}`, `Show ${label.toLowerCase()}`)
-            }
+            aria-label={toggleLabel}
+            title={toggleLabel}
             aria-pressed={visible}
             onClick={() => setVisible(!visible)}
           >
             {visible ? <EyeOff size={14} /> : <Eye size={14} />}
-          </button>
-        )}
-      </div>
-      <p
-        id={messageId}
-        className={`account-login-field-message${error ? " account-error" : ""}`}
-        aria-live="polite"
-      >
-        {error || hint || "\u00a0"}
-      </p>
-    </div>
+          </IconButton>
+        ) : undefined
+      }
+    />
   );
 }

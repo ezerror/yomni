@@ -18,12 +18,11 @@ export async function chooseUserAvatar(platform: ApplicationPlatform) {
       input.click();
     });
     if (!file) return null;
-    if (file.size > 5 * 1024 * 1024)
-      throw new Error("Choose an avatar image smaller than 5 MB");
+    if (file.size > 5 * 1024 * 1024) throw new Error("account.avatarTooLarge");
     const bytes = new Uint8Array(await file.arrayBuffer());
     const current = await applicationServices(platform).userAccounts.snapshot();
     if (previous.revision !== current.revision)
-      throw new Error("The account changed. Choose the avatar again.");
+      throw new Error("account.signInAgain");
     return applicationServices(platform).userAccounts.setAvatar(bytes);
   } finally {
     input.remove();

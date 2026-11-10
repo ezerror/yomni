@@ -80,14 +80,8 @@ export function nativeContributionCall(
   );
 }
 
-export async function prepareAccount(
-  page,
-  credentials = {
-    username: "desktop-test",
-    password: "desktop-test-password",
-    displayName: "Desktop test",
-  },
-) {
+/** Personal-account acceptance signs in to an explicitly supplied test identity. Never create production users implicitly. */
+export async function prepareAccount(page, credentials = {}) {
   await page.waitForFunction(() => !!globalThis.palPlatform?.services);
   const call = (alias, method, input) =>
     nativeContributionCall(
@@ -98,15 +92,16 @@ export async function prepareAccount(
       input,
     );
   const session = await call("userSession", "session");
-  if (!session.user) {
-    await call(
-      "userAuthentication",
-      session.setupRequired ? "setup" : "login",
-      session.setupRequired
-        ? credentials
-        : { username: credentials.username, password: credentials.password },
+  if (session.user) return;
+  const email = credentials.email ?? process.env.PAL_TEST_ACCOUNT_EMAIL;
+  const password = credentials.email
+    ? credentials.password
+    : process.env.PAL_TEST_ACCOUNT_PASSWORD;
+  if (!email || !password)
+    throw new Error(
+      "Configure PAL_TEST_ACCOUNT_EMAIL and PAL_TEST_ACCOUNT_PASSWORD for a dedicated Supabase test account, or run personal-accounts.e2e.mjs with its isolated local Auth fixture.",
     );
-  }
+  await call("userAuthentication", "login", { email, password });
 }
 
 /** Collects the real clone subscription; no domain API object is installed on the page. */

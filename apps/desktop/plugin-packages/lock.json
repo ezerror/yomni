@@ -56,16 +56,16 @@
       }
     },
     {
-      "sha256": "033f7747e87d490b6d0dfbfade39fad76818e3794e7e9f1510c8733d1cd7b6db",
-      "generation": "9f55d33196cb4ee27dda7be38c615d8b81c340f20a98e4b2578b461bb9834603",
       "id": "pal.app-assistants",
       "version": "1.0.0",
+      "directory": "app-assistants",
       "package": "pal.app-assistants-1.0.0-win32-x64-149-9f55d33196cb.pal.tgz",
       "packageName": "@anypal/plugin-assistants",
+      "sha256": "033f7747e87d490b6d0dfbfade39fad76818e3794e7e9f1510c8733d1cd7b6db",
+      "generation": "9f55d33196cb4ee27dda7be38c615d8b81c340f20a98e4b2578b461bb9834603",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-assistants",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/assistants",
@@ -77,17 +77,17 @@
       "id": "pal.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-e9c952a61b6c.pal.tgz",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-7e4352e8b05f.pal.tgz",
       "packageName": "@anypal/plugin-conversation-views",
-      "sha256": "170a3f9df6fc9aed4f9a4d560286b1340ff213424e6ca5b072adf8e35aa26ff4",
-      "generation": "e9c952a61b6c5d6d6050c4c904a135a2b28dc993fa07d296b19c5da1a447c9e8",
+      "sha256": "30a036482b8907755b078b4674c27b7f4bd9f102ce35989957ec14915733596d",
+      "generation": "7e4352e8b05fcaddf1485d1efa415fe5734f342cb04cddf561e079e5e8b60d6d",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
-        "commit": "f12c5153f6463274fbb6dd8971d6fde39755e2a8",
+        "commit": "01fb49a0c3a4b5f983655ff3cd963240c8b09dca",
         "dirty": true
       }
     },
@@ -794,16 +794,16 @@
       }
     },
     {
-      "sha256": "1fa13042de52dc152fcbfd5f46c685cc02fa98859b228ee6bfbd61d05d0276cd",
-      "generation": "924aa13aeda5ca40cfd73e662cdf15f00d5fa0630f42e96a34fcaaf74edf6747",
       "id": "pal.plugin-manager",
       "version": "1.0.0",
+      "directory": "plugin-manager",
       "package": "pal.plugin-manager-1.0.0-win32-x64-149-924aa13aeda5.pal.tgz",
       "packageName": "@anypal/plugin-plugin-manager",
+      "sha256": "1fa13042de52dc152fcbfd5f46c685cc02fa98859b228ee6bfbd61d05d0276cd",
+      "generation": "924aa13aeda5ca40cfd73e662cdf15f00d5fa0630f42e96a34fcaaf74edf6747",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "plugin-manager",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/plugin-manager",
@@ -1064,20 +1064,20 @@
       }
     },
     {
+      "sha256": "536ac53db08946fda88d745285d0c19a0d4e43db0413f89efbca2eeb5ff6a9d3",
+      "generation": "22557fcff5367fb43100ebf8694d93b44a117049e6f6c587262a7417bd18a4aa",
       "id": "pal.user-accounts",
       "version": "1.0.0",
-      "directory": "user-accounts",
-      "package": "pal.user-accounts-1.0.0-win32-x64-149-f73ba0b37ddf.pal.tgz",
+      "package": "pal.user-accounts-1.0.0-win32-x64-149-22557fcff536.pal.tgz",
       "packageName": "@anypal/plugin-user-accounts",
-      "sha256": "3ec23bbf432082189bf72d538ff62cb97fcdfcf0bc31ae479c76df8b89752aad",
-      "generation": "f73ba0b37ddffe1de601822a8639680456791b4a1754b6863e7bcff5f5fec153",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "user-accounts",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/user-accounts",
-        "commit": "1fb800dc282924cde1885b7bcc92b2702f00fdba",
+        "commit": "01fb49a0c3a4b5f983655ff3cd963240c8b09dca",
         "dirty": true
       }
     },

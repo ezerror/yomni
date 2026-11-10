@@ -9,53 +9,47 @@ import type {
 import {
   USER_ACCOUNTS_SESSION_CONTRACT,
   USER_ACCOUNTS_AUTHENTICATION_CONTRACT,
-  USER_ACCOUNTS_MANAGEMENT_CONTRACT,
   type UserAccountSessionSnapshot,
 } from "@anypal/contracts/user-accounts";
 import type {
   SecureStorageCiphertext,
   SecureStoragePlaintext,
 } from "@anypal/contracts/secure-storage";
-import type {
-  ImageCodecTransformInput,
-  ImageCodecTransformResult,
-} from "@anypal/contracts/image-codec";
+import type { ImageCodecTransformResult } from "@anypal/contracts/image-codec";
 import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
-import { UserAccountService } from "./account-service";
+import { UserAccountService, accountFailure } from "./account-service";
+import { authConfiguration } from "./auth-configuration";
 import manifest from "../pal-manifest.json";
 
 const OWNER = "pal.user-accounts";
 const READ = `${OWNER}.read`;
 const AUTHENTICATE = `${OWNER}.authenticate`;
-const MANAGE = `${OWNER}.manage`;
 const empty = z.object({}).strict();
-const userInput = z
-  .object({
-    username: z.string(),
-    displayName: z.string(),
-    password: z.string(),
-  })
-  .strict();
 
-/** The activation constructs its store and session. Electron contributes only generic byte/codec operations. */
+/** Identity and sessions belong to this plugin; Electron only supplies generic OS capabilities. */
 export const activate: PluginModule["activate"] = async (host) => {
-  const sessionListeners = new Set<
-    (event: UserAccountSessionSnapshot) => void
-  >();
-  const catalogListeners = new Set<(event: { revision: number }) => void>();
-  let catalogRevision = 0;
-  const service = new UserAccountService(
-    join(host.storagePath, "users.json"),
-    () => {
-      const event = snapshot();
-      for (const emit of sessionListeners) emit(event);
-    },
-    Date.now,
-    {
+  const listeners = new Set<(event: UserAccountSessionSnapshot) => void>();
+  const pending = new Set<Promise<unknown>>();
+  const configuration = authConfiguration(
+    (await host.config?.read())?.values ??
+      Object.fromEntries(
+        Object.entries(manifest.config).map(([key, field]) => [
+          key,
+          field.default,
+        ]),
+      ),
+  );
+  const secureStorage = () => {
+    const handle = host.services?.secureStorage;
+    if (!handle) throw new Error("account.secureStorageUnavailable");
+    return handle;
+  };
+  const service = new UserAccountService({
+    configuration,
+    directory: host.storagePath,
+    codec: {
       async encrypt(value) {
-        const handle = host.services?.secureStorage;
-        if (!handle) throw new Error("Secure storage is unavailable");
-        const result = (await handle.call(
+        const result = (await secureStorage().call(
           "encrypt",
           { value },
           { signal: host.signal },
@@ -63,9 +57,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         return result.ciphertext;
       },
       async decrypt(ciphertext) {
-        const handle = host.services?.secureStorage;
-        if (!handle) throw new Error("Secure storage is unavailable");
-        const result = (await handle.call(
+        const result = (await secureStorage().call(
           "decrypt",
           { ciphertext },
           { signal: host.signal },
@@ -73,15 +65,36 @@ export const activate: PluginModule["activate"] = async (host) => {
         return result.value;
       },
     },
-  );
+    async ensureSecureStorage() {
+      const status = (await secureStorage().call(
+        "status",
+        {},
+        { signal: host.signal },
+      )) as { available: boolean };
+      if (!status.available)
+        throw new Error("account.secureStorageUnavailable");
+    },
+    async openExternal(url, signal) {
+      const shell = host.services?.shell;
+      if (!shell) throw new Error("account.browserUnavailable");
+      await shell.call("openExternal", { url }, { signal });
+    },
+    signal: host.signal,
+    changed() {
+      const event = snapshot();
+      for (const emit of listeners) emit(event);
+    },
+  });
   const snapshot = (): UserAccountSessionSnapshot => ({
     revision: service.authenticationEpoch,
     session: service.session(),
   });
-  host.lifetime.finalize(() => service.close());
+  host.lifetime.finalize(async () => {
+    await service.close();
+    await Promise.allSettled([...pending]);
+  });
   host.lifetime.defer(() => {
-    sessionListeners.clear();
-    catalogListeners.clear();
+    listeners.clear();
   });
   await service.initialize();
   host.signal.throwIfAborted();
@@ -90,36 +103,35 @@ export const activate: PluginModule["activate"] = async (host) => {
     permission: string,
     call: PluginServiceMethod["call"],
     readOnly = false,
+    timeoutMs = 35_000,
   ): PluginServiceMethod => ({
     requiredPermissions: [permission],
-    timeoutMs: 35000,
+    timeoutMs,
     async call(input, context) {
       assertServiceCallPermissions(context, [permission], { readOnly });
       host.signal.throwIfAborted();
-      const result = await call(input, context);
-      if (!readOnly) {
-        const event = { revision: ++catalogRevision };
-        for (const emit of catalogListeners) emit(event);
+      const operation = Promise.resolve().then(() => call(input, context));
+      pending.add(operation);
+      try {
+        return await operation;
+      } catch (error) {
+        throw accountFailure(error);
+      } finally {
+        pending.delete(operation);
       }
-      return result;
     },
   });
-  const subscribe = <T>(
-    permission: string,
-    listeners: Set<(event: T) => void>,
-  ) => ({
-    requiredPermissions: [permission],
-    subscribe(emit: (event: T) => void, context: ServiceCallContext) {
-      assertServiceCallPermissions(context, [permission], { readOnly: true });
-      listeners.add(emit);
-      return () => {
-        listeners.delete(emit);
-      };
-    },
-  });
+  const scope = (context: ServiceCallContext) =>
+    AbortSignal.any([
+      host.signal,
+      context.signal,
+      ...(context.ownerSignal ? [context.ownerSignal] : []),
+      ...(context.authorizationSignal ? [context.authorizationSignal] : []),
+    ]);
   return {
     slots: manifest.declarations.provides.slots,
-    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes
+      .slots as import("@anypal/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
@@ -130,6 +142,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             READ,
             async (input) => {
               empty.parse(input);
+              await service.refreshProviders(true);
               return service.session();
             },
             true,
@@ -138,31 +151,118 @@ export const activate: PluginModule["activate"] = async (host) => {
             READ,
             async (input) => {
               empty.parse(input);
+              await service.refreshProviders();
               return snapshot();
             },
             true,
           ),
         },
-        events: { changed: subscribe(READ, sessionListeners) },
+        events: {
+          changed: {
+            requiredPermissions: [READ],
+            subscribe(
+              emit: (event: UserAccountSessionSnapshot) => void,
+              context: ServiceCallContext,
+            ) {
+              assertServiceCallPermissions(context, [READ], { readOnly: true });
+              listeners.add(emit);
+              return () => {
+                listeners.delete(emit);
+              };
+            },
+          },
+        },
       },
       [`${OWNER}.authentication`]: {
         ...USER_ACCOUNTS_AUTHENTICATION_CONTRACT,
         methods: {
-          setup: method(AUTHENTICATE, async (input) =>
-            service.setup(userInput.parse(input)),
+          register: method(AUTHENTICATE, async (input, context) =>
+            service.register(
+              z
+                .object({
+                  email: z.string(),
+                  displayName: z.string(),
+                  password: z.string(),
+                })
+                .strict()
+                .parse(input),
+              scope(context),
+            ),
           ),
-          login: method(AUTHENTICATE, async (input) => {
+          login: method(AUTHENTICATE, async (input, context) => {
             const value = z
-              .object({ username: z.string(), password: z.string() })
+              .object({ email: z.string(), password: z.string() })
               .strict()
               .parse(input);
-            return service.login(value.username, value.password);
+            return service.login(value.email, value.password, scope(context));
           }),
-          logout: method(AUTHENTICATE, async (input) => {
+          loginOAuth: method(
+            AUTHENTICATE,
+            async (input, context) =>
+              service.loginOAuth(
+                z
+                  .object({ provider: z.enum(["google", "github"]) })
+                  .strict()
+                  .parse(input).provider,
+                scope(context),
+              ),
+            false,
+            150_000,
+          ),
+          verifyEmail: method(AUTHENTICATE, async (input, context) => {
+            const value = z
+              .object({ email: z.string(), token: z.string() })
+              .strict()
+              .parse(input);
+            return service.verifyEmail(
+              value.email,
+              value.token,
+              scope(context),
+            );
+          }),
+          resendVerification: method(AUTHENTICATE, async (input, context) =>
+            service.resendVerification(
+              z.object({ email: z.string() }).strict().parse(input).email,
+              scope(context),
+            ),
+          ),
+          requestPasswordReset: method(AUTHENTICATE, async (input, context) =>
+            service.requestPasswordReset(
+              z.object({ email: z.string() }).strict().parse(input).email,
+              scope(context),
+            ),
+          ),
+          completePasswordReset: method(
+            AUTHENTICATE,
+            async (input, context) => {
+              const value = z
+                .object({
+                  email: z.string(),
+                  token: z.string(),
+                  password: z.string(),
+                })
+                .strict()
+                .parse(input);
+              return service.completePasswordReset(
+                value.email,
+                value.token,
+                value.password,
+                scope(context),
+              );
+            },
+          ),
+          logout: method(AUTHENTICATE, async (input, context) => {
             empty.parse(input);
-            await service.logout();
+            await service.logout(scope(context));
           }),
-          changePassword: method(AUTHENTICATE, async (input) => {
+          updateProfile: method(AUTHENTICATE, async (input, context) =>
+            service.updateProfile(
+              z.object({ displayName: z.string() }).strict().parse(input)
+                .displayName,
+              scope(context),
+            ),
+          ),
+          changePassword: method(AUTHENTICATE, async (input, context) => {
             const value = z
               .object({ currentPassword: z.string(), newPassword: z.string() })
               .strict()
@@ -170,6 +270,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             await service.changePassword(
               value.currentPassword,
               value.newPassword,
+              scope(context),
             );
           }),
           setAvatar: method(AUTHENTICATE, async (input, context) => {
@@ -179,83 +280,37 @@ export const activate: PluginModule["activate"] = async (host) => {
               .parse(input);
             const actor = service.requireUser();
             const epoch = service.authenticationEpoch;
-            if (value.bytes === null) return service.setAvatar(null);
+            const signal = scope(context);
+            if (value.bytes === null) return service.setAvatar(null, signal);
             if (value.bytes.byteLength > 5 * 1024 * 1024)
-              throw new Error("Choose an avatar image smaller than 5 MB");
+              throw new Error("account.avatarTooLarge");
             const images = host.services?.images;
-            if (!images)
-              throw new Error(
-                "Enable an image conversion provider before choosing an avatar",
-              );
-            const request: ImageCodecTransformInput = {
-              bytes: value.bytes,
-              width: 256,
-              height: 256,
-              fit: "cover",
-              format: "png",
-            };
-            const converted = (await images.call("transform", request, {
-              signal: context.signal,
-            })) as ImageCodecTransformResult;
-            context.signal.throwIfAborted();
+            if (!images) throw new Error("account.imageUnavailable");
+            const converted = (await images.call(
+              "transform",
+              {
+                bytes: value.bytes,
+                width: 256,
+                height: 256,
+                fit: "cover",
+                format: "png",
+              },
+              { signal },
+            )) as ImageCodecTransformResult;
+            signal.throwIfAborted();
             if (
               epoch !== service.authenticationEpoch ||
               actor.id !== service.requireUser().id
             )
-              throw new Error("The account changed. Choose the avatar again.");
+              throw new Error("account.signInAgain");
             if (converted.mime !== "image/png")
-              throw new Error(
-                "The image provider could not convert this avatar to PNG",
-              );
+              throw new Error("account.imageUnavailable");
             return service.setAvatar(
               `data:image/png;base64,${Buffer.from(converted.bytes).toString("base64")}`,
+              signal,
             );
           }),
         },
-      },
-      [`${OWNER}.management`]: {
-        ...USER_ACCOUNTS_MANAGEMENT_CONTRACT,
-        methods: {
-          list: method(
-            MANAGE,
-            async (input) => {
-              empty.parse(input);
-              return service.list();
-            },
-            true,
-          ),
-          create: method(MANAGE, async (input) =>
-            service.create(
-              userInput
-                .extend({ role: z.enum(["admin", "user"]) })
-                .parse(input),
-            ),
-          ),
-          update: method(MANAGE, async (input) => {
-            const value = z
-              .object({
-                id: z.string().uuid(),
-                patch: z
-                  .object({
-                    displayName: z.string(),
-                    role: z.enum(["admin", "user"]),
-                    disabled: z.boolean(),
-                  })
-                  .strict(),
-              })
-              .strict()
-              .parse(input);
-            return service.update(value.id, value.patch);
-          }),
-          resetPassword: method(MANAGE, async (input) => {
-            const value = z
-              .object({ id: z.string().uuid(), password: z.string() })
-              .strict()
-              .parse(input);
-            await service.resetPassword(value.id, value.password);
-          }),
-        },
-        events: { changed: subscribe(MANAGE, catalogListeners) },
       },
     },
   };

@@ -104,7 +104,6 @@ export function createApplicationClients(transport: FrontendServiceTransport) {
     userAccounts: new UserAccountsClient({
       session: handle("userSession"),
       authentication: handle("userAuthentication"),
-      management: handle("userManagement"),
     }),
     projects: new ProjectsClient(
       handle("projects"),

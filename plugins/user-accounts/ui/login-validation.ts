@@ -1,42 +1,41 @@
+export type LoginMode = "login" | "register" | "verify" | "forgot" | "reset";
 export type LoginFieldName =
-  | "username"
+  | "email"
   | "displayName"
   | "password"
-  | "confirmation";
+  | "confirmation"
+  | "token";
 export type LoginValues = Record<LoginFieldName, string>;
 export type LoginIssue =
-  | "usernameRequired"
-  | "usernameLength"
-  | "usernameFormat"
+  | "emailInvalid"
   | "displayNameLength"
   | "passwordRequired"
   | "passwordLength"
   | "passwordTooLong"
-  | "confirmationRequired"
-  | "passwordMismatch";
-
-/** Mirrors the local account constraints without invoking browser validation UI. */
+  | "passwordMismatch"
+  | "codeInvalid";
 export function validateLogin(
   values: LoginValues,
-  setup: boolean,
+  mode: LoginMode,
 ): Partial<Record<LoginFieldName, LoginIssue>> {
   const errors: Partial<Record<LoginFieldName, LoginIssue>> = {};
-  const username = values.username.trim();
-  if (!username) errors.username = "usernameRequired";
-  else if (username.length < 3 || username.length > 64)
-    errors.username = "usernameLength";
-  else if (!/^[a-zA-Z0-9_.-]+$/.test(username))
-    errors.username = "usernameFormat";
-  if (setup && values.displayName.trim().length > 80)
+  const email = values.email.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
+    errors.email = "emailInvalid";
+  if (mode === "register" && values.displayName.trim().length > 80)
     errors.displayName = "displayNameLength";
-  if (!values.password) errors.password = "passwordRequired";
-  else if (setup && values.password.length < 10)
-    errors.password = "passwordLength";
-  else if (values.password.length > 200) errors.password = "passwordTooLong";
-  if (setup) {
-    if (!values.confirmation) errors.confirmation = "confirmationRequired";
-    else if (values.confirmation !== values.password)
+  if (["login", "register", "reset"].includes(mode)) {
+    if (!values.password) errors.password = "passwordRequired";
+    else if (mode !== "login" && values.password.length < 10)
+      errors.password = "passwordLength";
+    else if (values.password.length > 200) errors.password = "passwordTooLong";
+    if (mode !== "login" && values.confirmation !== values.password)
       errors.confirmation = "passwordMismatch";
   }
+  if (
+    ["verify", "reset"].includes(mode) &&
+    !/^\d{6,10}$/.test(values.token.trim())
+  )
+    errors.token = "codeInvalid";
   return errors;
 }

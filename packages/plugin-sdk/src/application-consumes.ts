@@ -22,7 +22,6 @@ import {
 import {
   USER_ACCOUNTS_SESSION_CONTRACT,
   USER_ACCOUNTS_AUTHENTICATION_CONTRACT,
-  USER_ACCOUNTS_MANAGEMENT_CONTRACT,
 } from "@anypal/contracts/user-accounts";
 import { PLATFORM_APPLICATION_CONTRACT } from "@anypal/contracts/platform-window";
 import { COMPOSER_DRAFTS_CONTRACT } from "@anypal/contracts/composer-drafts";
@@ -113,7 +112,6 @@ export const APPLICATION_DOMAIN_CONSUMES = {
   platformTasks: consume(PLATFORM_TASKS_CONTRACT),
   userSession: consume(USER_ACCOUNTS_SESSION_CONTRACT),
   userAuthentication: consume(USER_ACCOUNTS_AUTHENTICATION_CONTRACT),
-  userManagement: consume(USER_ACCOUNTS_MANAGEMENT_CONTRACT),
   executors: consume(EXECUTOR_CATALOG_CONTRACT),
   projects: consume(PROJECT_CATALOG_CONTRACT),
   projectOperations: consume(PROJECT_OPERATIONS_CONTRACT),
