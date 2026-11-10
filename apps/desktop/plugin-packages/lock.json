@@ -56,56 +56,56 @@
       }
     },
     {
+      "sha256": "033f7747e87d490b6d0dfbfade39fad76818e3794e7e9f1510c8733d1cd7b6db",
+      "generation": "9f55d33196cb4ee27dda7be38c615d8b81c340f20a98e4b2578b461bb9834603",
       "id": "pal.app-assistants",
       "version": "1.0.0",
-      "directory": "app-assistants",
-      "package": "pal.app-assistants-1.0.0-win32-x64-149-2f0870c641c6.pal.tgz",
+      "package": "pal.app-assistants-1.0.0-win32-x64-149-9f55d33196cb.pal.tgz",
       "packageName": "@anypal/plugin-assistants",
-      "sha256": "6decbf56de4f71402dc171600e37a0aec4e8566e25862fa2eee7199b358d1883",
-      "generation": "2f0870c641c6830916548c37713fc6ff106ff604fa26a972c87118584952a06d",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-assistants",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/assistants",
-        "commit": "2920f5a6816baa7ab8713fa4db1f979599afeda1",
+        "commit": "f12c5153f6463274fbb6dd8971d6fde39755e2a8",
         "dirty": true
       }
     },
     {
-      "sha256": "af4b9ef58a23996a7f175af4aac043d9a5b51e87aab40f920b13cd51ec2d848a",
-      "generation": "4c3365a33074dedecc453ea1dea05e2a64c7751ec0967c544051cf3b2fe19973",
       "id": "pal.app-conversations",
       "version": "1.0.0",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-4c3365a33074.pal.tgz",
+      "directory": "app-conversations",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-e9c952a61b6c.pal.tgz",
       "packageName": "@anypal/plugin-conversation-views",
+      "sha256": "170a3f9df6fc9aed4f9a4d560286b1340ff213424e6ca5b072adf8e35aa26ff4",
+      "generation": "e9c952a61b6c5d6d6050c4c904a135a2b28dc993fa07d296b19c5da1a447c9e8",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
-        "commit": "dd43d4e7c07da9c3692f585c9baf94dc49e6ac4d",
+        "commit": "f12c5153f6463274fbb6dd8971d6fde39755e2a8",
         "dirty": true
       }
     },
     {
-      "sha256": "7e3cad32e6cd538c8852fd64ca2d1c182cea13804384ebab9557b7c77e0235b2",
-      "generation": "c40a65bcf2572a355b494d0b13287f9e025c7e6c02ae8dbd08ea9b8ed9f4ae77",
       "id": "pal.app-projects",
       "version": "1.0.0",
-      "package": "pal.app-projects-1.0.0-win32-x64-149-c40a65bcf257.pal.tgz",
+      "directory": "app-projects",
+      "package": "pal.app-projects-1.0.0-win32-x64-149-c11d3f34eadc.pal.tgz",
       "packageName": "@anypal/plugin-projects",
+      "sha256": "423c75167cc014a387d776f6b0e28479792b16e630a276feb43c5bd0d3dc3e06",
+      "generation": "c11d3f34eadcce86a7f6c8bafe5b53947056d046497599bba42a9c0ec316cb26",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-projects",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/projects",
-        "commit": "02383af5eb7f4345813856534b974028800272d4",
+        "commit": "f12c5153f6463274fbb6dd8971d6fde39755e2a8",
         "dirty": true
       }
     },
@@ -113,17 +113,17 @@
       "id": "pal.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-dbc14efaab90.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-24c6ad6d303d.pal.tgz",
       "packageName": "@anypal/plugin-workbench",
-      "sha256": "a0b6e1d1114e5e2e5103a4bb1010dd56651f06390b5434edf0e2fd31bb06c501",
-      "generation": "dbc14efaab9087930eb3f522c3673f20b59dcbd2aa48d07966c377b091af0712",
+      "sha256": "4c6d374ad6c88ee1993ab67e76d57f578d887ffee84a4364b0df396443663bbd",
+      "generation": "24c6ad6d303d843b73d29f7c467b417b54b5777afc32eb2dfa5a6b10254ff76f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "68a3a096a48046af69908b719fb436755064be14",
+        "commit": "f12c5153f6463274fbb6dd8971d6fde39755e2a8",
         "dirty": true
       }
     },

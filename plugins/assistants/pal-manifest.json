@@ -1127,12 +1127,12 @@
             "version": 1
           },
           "content": {
-            "title": "Assistants",
+            "title": "General",
             "icon": "bot",
             "order": 20,
             "locales": {
               "zh-CN": {
-                "title": "助理"
+                "title": "通用"
               }
             },
             "component": {

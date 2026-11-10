@@ -154,13 +154,16 @@ describe("workspace modes", () => {
     );
     expect(value.matches[0]?.contribution.content).toMatchObject({
       default: true,
-      title: "Projects",
+      title: "Coding",
+      icon: "terminal",
     });
     expect(value.matches[0]?.owner).toBe("pal.app-projects");
     const asset = await source.readFrontend!("mode", "projects-mode.js");
-    const objectUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue(
-      `data:text/javascript;base64,${Buffer.from(asset.body).toString("base64")}`,
-    );
+    const objectUrl = vi
+      .spyOn(URL, "createObjectURL")
+      .mockReturnValue(
+        `data:text/javascript;base64,${Buffer.from(asset.body).toString("base64")}`,
+      );
     try {
       const Component = (await loadPluginComponent(
         String(asset.body),

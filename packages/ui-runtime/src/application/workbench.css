@@ -28,14 +28,45 @@
   min-width: 0;
   overflow: hidden;
 }
-.workspace-mode-switch.mu-select-trigger {
+.workspace-mode-switch.mu-tabs {
+  width: fit-content;
   min-width: 0;
-  min-height: 28px;
   max-width: 100%;
-  padding: 4px 7px;
-  border-color: transparent;
-  background: transparent;
+}
+.workspace-mode-switch.mu-tabs .mu-tabs-list {
+  gap: 1px;
+  padding: 2px;
+  border: 0;
+  background: var(--mu-soft);
+}
+.workspace-mode-switch.mu-tabs .mu-tabs-trigger {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 5px 7px;
   font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.workspace-mode-switch .workspace-mode-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.workspace-mode-switch .workspace-mode-name {
+  max-width: 116px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace-mode-switch.mu-tabs .mu-tabs-indicator {
+  background: var(--mu-page);
+  border: 1px solid var(--mu-line);
+  box-shadow: none;
+}
+.workspace-mode-switch .mu-tabs-active-label {
+  pointer-events: none;
 }
 .workspace-mode-status {
   display: flex;

@@ -684,14 +684,14 @@
             "version": 1
           },
           "content": {
-            "title": "Projects",
-            "icon": "folder",
+            "title": "Coding",
+            "icon": "terminal",
             "order": 0,
             "default": true,
             "conversationSource": "project",
             "locales": {
               "zh-CN": {
-                "title": "项目"
+                "title": "编程"
               }
             },
             "component": {

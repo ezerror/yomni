@@ -1,12 +1,21 @@
 import * as React from "react";
-import type { PluginSlotItem, PluginSlotMount, PluginWorkspaceModeProps } from "@anypal/contracts";
-import { Button, Select } from "@anypal/ui/primitives";
+import type {
+  PluginSlotItem,
+  PluginSlotMount,
+  PluginWorkspaceModeProps,
+} from "@anypal/contracts";
+import { Button } from "@anypal/ui/primitives";
+import { Tabs, TabsList, TabsTrigger, Tooltip } from "@anypal/ui";
 import { DialogNotice } from "@anypal/ui/dialog";
 import { usePanels } from "./features/panels/PanelProvider";
 import { usePluginUi } from "./features/plugin-ui/PluginUiProvider";
 import { useStableEvent } from "./hooks/useStableEvent";
 import type { WorkspaceModeEntry } from "@anypal/contracts/application-ui";
-export type { WorkspaceModeEntry, WorkspaceModes } from "@anypal/contracts/application-ui";
+import { panelIcon } from "./features/panels/panel-icons";
+export type {
+  WorkspaceModeEntry,
+  WorkspaceModes,
+} from "@anypal/contracts/application-ui";
 
 export function workspaceModeEntries(
   mount: PluginSlotMount,
@@ -56,17 +65,38 @@ export function WorkspaceModePicker({
   locale: string;
 }) {
   return (
-    <Select
-      label={locale.startsWith("zh") ? "工作模式" : "Workspace mode"}
+    <Tabs
       value={active?.item.id ?? ""}
       onValueChange={onSelect}
-      width="compact"
+      variant="pill"
+      tone="neutral"
+      size="small"
       className="workspace-mode-switch"
-      options={entries.map((entry) => ({
-        value: entry.item.id,
-        label: entry.title,
-      }))}
-    />
+    >
+      <TabsList
+        aria-label={locale.startsWith("zh") ? "工作模式" : "Workspace mode"}
+      >
+        {entries.map((entry) => {
+          const Icon = panelIcon(String(entry.item.content.icon ?? ""));
+          return (
+            <TabsTrigger
+              key={entry.item.id}
+              value={entry.item.id}
+              aria-label={entry.title}
+            >
+              <Tooltip content={entry.title} side="bottom">
+                <span className="workspace-mode-option">
+                  <Icon size={16} aria-hidden="true" selected={false} />
+                  {entry.item.id === active?.item.id && (
+                    <span className="workspace-mode-name">{entry.title}</span>
+                  )}
+                </span>
+              </Tooltip>
+            </TabsTrigger>
+          );
+        })}
+      </TabsList>
+    </Tabs>
   );
 }
 
@@ -132,7 +162,9 @@ export function WorkspaceModeRenderer({
   }, [entry?.mount, entry?.item.handle, attempt]);
   if (!entry) return <>{props.defaultLayout}</>;
   const Component =
-    loaded && loaded.handle === entry.item.handle ? loaded.component : undefined;
+    loaded && loaded.handle === entry.item.handle
+      ? loaded.component
+      : undefined;
   const zh = props.snapshot.locale.startsWith("zh");
   const fallback = (
     <div className="workspace-mode-status">
