@@ -1,6 +1,4 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { importProjectDirectory } from "../../app/project-actions";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { ProjectCreateDialog } from "./ProjectCreateDialog";
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Folder, Plus, X, Search } from "@anypal/ui/icons";
 import { InlineChoiceTrigger } from "@anypal/ui/conversation-welcome";
@@ -16,7 +14,6 @@ export function ComposerProjectPicker({
   variant = "composer",
   snapshot,
   busy,
-  perform,
   onSelectProject,
   onProjectAdded,
 }: {
@@ -27,11 +24,9 @@ export function ComposerProjectPicker({
   onSelectProject: (id: string) => void;
   onProjectAdded?: ((id: string) => void) | undefined;
 }): React.JSX.Element {
-  const platform = useApplicationPlatform();
-  const services = useApplicationServices();
-
   const { t } = useTranslation("core");
   const [open, setOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [search, setSearch] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
   const active = snapshot.items.find(
@@ -129,15 +124,7 @@ export function ComposerProjectPicker({
             onClick={() => {
               setOpen(false);
               trigger.current?.focus();
-              void perform(async () => {
-                await importProjectDirectory(platform);
-                const next = await services.projects.list();
-                if (
-                  next.activeId !== snapshot.activeId ||
-                  next.items.length !== snapshot.items.length
-                )
-                  onProjectAdded?.(next.activeId);
-              });
+              setAdding(true);
             }}
           >
             <Plus size={16} />
@@ -158,6 +145,12 @@ export function ComposerProjectPicker({
           )}
         </MenuSurface>
       </PopoverMorph>
+      {adding && (
+        <ProjectCreateDialog
+          close={() => setAdding(false)}
+          added={onProjectAdded}
+        />
+      )}
     </div>
   );
 }

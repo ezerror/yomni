@@ -198,47 +198,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.project-row form {
-  margin: 0;
-  min-width: 0;
-  padding: 3px;
-}
-.project-picker select,
-.project-picker input {
-  width: 100%;
-  min-width: 0;
-  padding: 7px 8px;
-  border: 1px solid light-dark(#e0e6ef, var(--border-strong));
-  border-radius: 7px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 13px;
-}
-.project-picker form {
-  display: flex;
-  gap: 5px;
-  margin-top: 6px;
-}
-.project-picker form button {
-  flex-shrink: 0;
-  border: 1px solid light-dark(#e0e6ef, var(--border-strong));
-  border-radius: 6px;
-  background: transparent;
-  color: inherit;
-}
 .project-picker p {
   color: light-dark(#b42318, #e69089);
   font-size: 12px;
   overflow-wrap: anywhere;
-}
-
-:root[data-theme="dark"] .project-picker select,
-:root[data-theme="dark"] .project-picker input,
-:root[data-theme="dark"] .project-picker form button {
-  border-color: var(--border);
-  background: var(--surface);
-  color: var(--text);
 }
 
 .child-conversation-controls p {

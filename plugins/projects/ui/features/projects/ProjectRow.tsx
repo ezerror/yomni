@@ -20,6 +20,7 @@ import { Menu, type MenuItem } from "@anypal/ui/menu";
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@anypal/contracts";
 import { ProjectPreview } from "./ProjectPreview";
+import { ProjectRenameDialog } from "./ProjectRenameDialog";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
 import { projectApi } from "../../app/project-api";
 import { projectLabel } from "./project-label";
@@ -65,7 +66,6 @@ export function ProjectRow({
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
-  const [name, setName] = useState(project.name);
   const [openers, setOpeners] = useState<
     readonly { id: string; label: string }[]
   >([]);
@@ -105,7 +105,6 @@ export function ProjectRow({
       icon: Settings,
       disabled: busy,
       onSelect: () => {
-        setName(project.name);
         setEditing(true);
       },
     },
@@ -171,107 +170,82 @@ export function ProjectRow({
           onEnter={() => clearTimeout(hoverTimer.current)}
           onEdit={() => {
             setPreview(false);
-            setName(project.name);
             setEditing(true);
           }}
         />
       )}
-      {editing ? (
-        <div className={`project-row ${active ? "active" : ""}`}>
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (name.trim()) {
-                void perform(() =>
-                  projectApi(services).rename(project.id, name.trim()),
-                );
-                setEditing(false);
-              }
-            }}
-          >
-            <input
-              autoFocus
-              value={name}
-              maxLength={80}
-              aria-label={t("project.name")}
-              onFocus={(event) => event.target.select()}
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") setEditing(false);
-              }}
-            />
-            <button disabled={busy || !name.trim()}>
-              {t("project.confirm")}
-            </button>
-          </form>
-        </div>
-      ) : (
-        <Menu
-          className={`project-row ${active ? "active" : ""}`}
-          items={items}
-          label={t("project.actions")}
-          onOpenChange={(open) => {
-            setMenu(open);
-            if (open) {
-              clearTimeout(hoverTimer.current);
-              setPreview(false);
-            }
-          }}
+      <Menu
+        className={`project-row ${active ? "active" : ""}`}
+        items={items}
+        label={t("project.actions")}
+        onOpenChange={(open) => {
+          setMenu(open);
+          if (open) {
+            clearTimeout(hoverTimer.current);
+            setPreview(false);
+          }
+        }}
+      >
+        <button
+          className="project-select"
+          aria-current={active ? "true" : undefined}
+          disabled={busy}
+          aria-expanded={expanded}
+          onClick={() =>
+            onSelect
+              ? onSelect(project.id)
+              : void perform(() => projectApi(services).select(project.id))
+          }
         >
-          <button
-            className="project-select"
-            aria-current={active ? "true" : undefined}
-            disabled={busy}
-            aria-expanded={expanded}
-            onClick={() =>
-              onSelect
-                ? onSelect(project.id)
-                : void perform(() => projectApi(services).select(project.id))
-            }
-          >
-            {(expanded ?? active) ? (
-              project.source === "ssh" ? (
-                <Server size={16} />
-              ) : (
-                <FolderOpen size={16} />
-              )
-            ) : project.source === "ssh" ? (
+          {(expanded ?? active) ? (
+            project.source === "ssh" ? (
               <Server size={16} />
             ) : (
-              <Folder size={16} />
-            )}
-            <span>{projectLabel(project, t)}</span>
-          </button>
-          {unread && (
-            <SidebarRowStatus>
-              <span className="sidebar-status-unread">
-                <span
-                  className="conversation-unread-dot project-unread-marker"
-                  aria-label={t("conversations.unread")}
-                />
-              </span>
-            </SidebarRowStatus>
+              <FolderOpen size={16} />
+            )
+          ) : project.source === "ssh" ? (
+            <Server size={16} />
+          ) : (
+            <Folder size={16} />
           )}
-          {onNew && (
-            <Tooltip
-              content={t("navigation.newInProject", {
+          <span>{projectLabel(project, t)}</span>
+        </button>
+        {unread && (
+          <SidebarRowStatus>
+            <span className="sidebar-status-unread">
+              <span
+                className="conversation-unread-dot project-unread-marker"
+                aria-label={t("conversations.unread")}
+              />
+            </span>
+          </SidebarRowStatus>
+        )}
+        {onNew && (
+          <Tooltip
+            content={t("navigation.newInProject", {
+              project: projectLabel(project, t),
+            })}
+          >
+            <button
+              type="button"
+              className="project-new"
+              disabled={busy}
+              aria-label={t("navigation.newInProject", {
                 project: projectLabel(project, t),
               })}
+              onClick={() => onNew(project.id)}
             >
-              <button
-                type="button"
-                className="project-new"
-                disabled={busy}
-                aria-label={t("navigation.newInProject", {
-                  project: projectLabel(project, t),
-                })}
-                onClick={() => onNew(project.id)}
-              >
-                <SquarePen size={15} />
-              </button>
-            </Tooltip>
-          )}
-        </Menu>
+              <SquarePen size={15} />
+            </button>
+          </Tooltip>
+        )}
+      </Menu>
+      {editing && (
+        <ProjectRenameDialog
+          projectId={project.id}
+          initialName={project.name}
+          close={() => setEditing(false)}
+        />
       )}
       {removing && (
         <ProjectRemoveDialog

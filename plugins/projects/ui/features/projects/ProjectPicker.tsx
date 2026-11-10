@@ -1,10 +1,4 @@
 import { Tooltip } from "@anypal/ui/tooltip";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import {
-  importProjectDirectory,
-  createProjectDirectory,
-} from "../../app/project-actions";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
 import { SidebarSection } from "../../app/SidebarSection";
 import {
   createProjectSection,
@@ -14,12 +8,12 @@ import {
 } from "../../app/sidebar-organization";
 import { ProjectDragRow } from "./ProjectDragRow";
 import { SectionNameDialog } from "./SectionNameDialog";
-import { SshConnectionsDialog } from "./SshConnectionsDialog";
+import { ProjectCreateDialog } from "./ProjectCreateDialog";
+import { Button } from "@anypal/ui/primitives";
 import { SidebarReveal } from "@anypal/ui/animated-sidebar";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Plus,
-  FolderPlus,
   FolderOpen,
   PanelLeft,
   List,
@@ -30,8 +24,7 @@ import {
 import { useTranslation } from "react-i18next";
 import type { ProjectSnapshot } from "@anypal/contracts";
 import { AnimatedSidebarGroup } from "@anypal/ui/animated-sidebar";
-import { Menu, MenuAction, MenuPanel } from "@anypal/ui/menu";
-import { PopoverMorph } from "@anypal/ui/popover-morph";
+import { Menu } from "@anypal/ui/menu";
 import { ProjectRow } from "./ProjectRow";
 import "./projects.css";
 
@@ -70,9 +63,6 @@ export function ProjectPicker({
   perform,
   onProjectAdded,
 }: Props): React.JSX.Element {
-  const platform = useApplicationPlatform();
-  const services = useApplicationServices();
-
   const unreadProjects = new Set(
     conversations
       .filter(
@@ -94,9 +84,6 @@ export function ProjectPicker({
     window.addEventListener("pal.sidebar-project-sort", sync);
     return () => window.removeEventListener("pal.sidebar-project-sort", sync);
   }, []);
-  const [sshOpen, setSshOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
   const [adding, setAdding] = useState(false);
   const organization = useSidebarOrganization();
   const [sectionDialog, setSectionDialog] = useState<
@@ -110,22 +97,11 @@ export function ProjectPicker({
     if (selectedProject)
       setExpanded((value) => new Set([...value, selectedProject]));
   }, [selectedProject, revealKey]);
-  const anchor = useRef<HTMLButtonElement>(null);
   const projectIds = snapshot.items.map((project) => project.id);
   const visibleProjects = orderedProjects(
     projectIds,
     organization.projectOrder,
   ).map((id) => snapshot.items.find((project) => project.id === id)!);
-  const addProject = (action: () => Promise<void>) =>
-    perform(async () => {
-      await action();
-      const next = await services.projects.list();
-      if (
-        next.activeId !== snapshot.activeId ||
-        next.items.length !== snapshot.items.length
-      )
-        onProjectAdded?.(next.activeId);
-    });
   function moveToSection(project: string, section?: string): void {
     updateOrganization((state) => {
       const projectSections = { ...state.projectSections };
@@ -304,18 +280,18 @@ export function ProjectPicker({
                 <span />
               </Menu>
               <Tooltip content={t("project.add")}>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="icon"
                   className="mu-chat-toolbar-button"
                   disabled={busy}
-                  ref={anchor}
                   aria-label={t("project.add")}
-                  aria-haspopup="menu"
+                  aria-haspopup="dialog"
                   aria-expanded={adding}
                   onClick={() => setAdding(!adding)}
                 >
                   <Plus size={16} />
-                </button>
+                </Button>
               </Tooltip>
             </>
           }
@@ -325,79 +301,6 @@ export function ProjectPicker({
               .filter((project) => !organization.projectSections[project.id])
               .map(renderProject)}
           </div>
-          <PopoverMorph
-            open={adding}
-            onOpenChange={setAdding}
-            anchor={anchor.current}
-          >
-            <MenuPanel label={t("project.add")}>
-              <MenuAction
-                icon={<FolderPlus size={16} />}
-                disabled={busy}
-                onSelect={() => {
-                  setAdding(false);
-                  setCreating(true);
-                  setName("");
-                }}
-              >
-                {t("project.create")}
-              </MenuAction>
-              <MenuAction
-                icon={<FolderOpen size={16} />}
-                disabled={busy}
-                onSelect={() => {
-                  setAdding(false);
-                  void addProject(() => importProjectDirectory(platform));
-                }}
-              >
-                {t("project.import")}
-              </MenuAction>
-              <MenuAction
-                icon={<FolderOpen size={16} />}
-                disabled={busy}
-                onSelect={() => {
-                  setAdding(false);
-                  setSshOpen(true);
-                }}
-              >
-                {t("ssh.title")}
-              </MenuAction>
-            </MenuPanel>
-          </PopoverMorph>
-          {sshOpen && (
-            <SshConnectionsDialog
-              close={() => setSshOpen(false)}
-              added={() => addProject(async () => {})}
-            />
-          )}
-          {creating && (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (name.trim()) {
-                  void addProject(() =>
-                    createProjectDirectory(platform, name.trim()),
-                  );
-                  setCreating(false);
-                }
-              }}
-            >
-              <input
-                autoFocus
-                maxLength={80}
-                value={name}
-                aria-label={t("project.name")}
-                placeholder={t("project.name")}
-                onChange={(event) => setName(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Escape") setCreating(false);
-                }}
-              />
-              <button disabled={!name.trim() || busy}>
-                {t("project.confirm")}
-              </button>
-            </form>
-          )}
         </AnimatedSidebarGroup>
       </SidebarSection>
       {organization.sections.map((section) => (
@@ -456,6 +359,12 @@ export function ProjectPicker({
           </AnimatedSidebarGroup>
         </SidebarSection>
       ))}
+      {adding && (
+        <ProjectCreateDialog
+          close={() => setAdding(false)}
+          added={onProjectAdded}
+        />
+      )}
       {sectionDialog && (
         <SectionNameDialog
           initialName={"name" in sectionDialog ? sectionDialog.name : ""}

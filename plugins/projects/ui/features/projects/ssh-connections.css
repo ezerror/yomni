@@ -1,93 +1,91 @@
-.ssh-connections-dialog {
-  width: min(760px, 94vw);
-}
 .ssh-connections-layout {
   display: grid;
-  grid-template-columns: 190px minmax(0, 1fr);
+  grid-template-columns: 160px minmax(0, 1fr);
   gap: 20px;
 }
 .ssh-connections-layout aside {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
-.ssh-connections-layout aside > button {
+.ssh-connections-layout aside > .mu-button {
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px;
   text-align: left;
-  padding: 10px;
-  border: 1px solid var(--mu-line);
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
+  min-width: 0;
 }
 .ssh-connections-layout aside > button[aria-pressed="true"] {
   background: var(--mu-soft);
 }
-.ssh-connections-layout aside span {
-  display: block;
-  font-size: 11px;
+.ssh-profile-label {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
   overflow-wrap: anywhere;
-  opacity: 0.7;
-  margin-top: 4px;
 }
+.ssh-profile-label strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.ssh-profile-label small {
+  color: var(--mu-muted);
+  font-size: 11px;
+}
+.ssh-connections-layout form,
 .ssh-connections-layout fieldset {
-  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-width: 0;
-}
-.ssh-connections-layout label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
-}
-.ssh-connections-layout input:not([type="checkbox"]),
-.ssh-connections-layout select {
-  padding: 7px 9px;
-  min-width: 0;
-  border: 1px solid var(--mu-line);
-  border-radius: 6px;
-  background: var(--mu-control);
-  color: inherit;
+  border: 0;
 }
 .ssh-address-fields {
   display: grid;
-  grid-template-columns: 1fr 90px;
+  grid-template-columns: minmax(0, 1fr) 80px;
   gap: 10px;
 }
 .ssh-config-import {
   display: flex;
   align-items: flex-end;
-  gap: 10px;
+  gap: 8px;
 }
-.ssh-config-import label {
+.ssh-config-import > .mu-field {
   flex: 1;
-}
-.ssh-connections-layout .ssh-save-secret {
-  flex-direction: row;
-  align-items: center;
+  min-width: 0;
 }
 .ssh-actions {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
 }
-.ssh-requirement {
-  font-size: 11px;
-  opacity: 0.7;
-  margin: 0;
+.ssh-connections-layout .mu-select-trigger {
+  min-height: 28px;
+  height: 28px;
+  padding: 0 9px;
+  font-size: 12px;
 }
 .ssh-directory-browser {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  max-height: 180px;
+  overflow: auto;
   overflow-wrap: anywhere;
+}
+.ssh-directory-browser > .mu-button {
+  justify-content: flex-start;
+  gap: 6px;
 }
 @media (max-width: 600px) {
   .ssh-connections-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ssh-connections-layout aside {
+    max-height: 140px;
+    overflow-y: auto;
   }
 }
