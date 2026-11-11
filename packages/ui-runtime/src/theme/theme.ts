@@ -6,6 +6,7 @@ import {
 import { reportOperationError } from "../features/errors/operation-error-events";
 import { preferenceKey, readPreference } from "./preference-storage";
 import { codexThemeSeed, codexThemeColors } from "./codex-themes";
+import { nativeTitlebarColors } from "./native-titlebar";
 import {
   appearancePresets,
   appearancePresetAccents,
@@ -480,13 +481,20 @@ export function applyThemePreferences(
       ),
     );
   const native = pluginThemeSnapshot(preferences);
+  const pageColor = native.colors.page ?? (dark ? "#17181a" : "#ffffff");
+  // Update chrome before resolving its CSS colors, including during theme switches.
+  root.style.setProperty("--mu-chrome-page", pageColor);
+  root.style.setProperty(
+    "--mu-chrome-ink",
+    native.colors.ink ?? (dark ? "#ececec" : "#222222"),
+  );
   void platform?.window
     .setAppearance({
-      backgroundColor: native.colors.page ?? (dark ? "#17181a" : "#ffffff"),
-      titleBar: {
-        color: native.colors.page ?? (dark ? "#17181a" : "#ffffff"),
-        symbolColor: native.colors.ink ?? (dark ? "#ececec" : "#222222"),
-      },
+      backgroundColor: pageColor,
+      titleBar: nativeTitlebarColors(
+        pageColor,
+        native.colors.ink ?? (dark ? "#ececec" : "#222222"),
+      ),
     })
     .catch(console.warn);
   root.style.setProperty("--font-ui-family", uiFonts[typography.uiFont]);
@@ -560,6 +568,7 @@ export function mountAppearancePreferences(
 export function initializeTheme(platform: ApplicationPlatform): void {
   const apply = () => applyThemePreferences(readThemePreferences(), platform);
   apply();
+  window.addEventListener(THEME_PACK_CHANGE_EVENT, apply);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     apply();
     window.dispatchEvent(new Event(THEME_CHANGE_EVENT));

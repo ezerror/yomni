@@ -113,17 +113,17 @@
       "id": "pal.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-70976884cd45.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-da837b383b3b.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "b7d188763c1db084fd64a3354c23c9419407c9f6b175e65c0fcb5990b613d016",
-      "generation": "70976884cd45dba687a69c124fdfb967b39a4129272b07b5af017040a9dc388d",
+      "sha256": "d37b94f9d1f907aea09acdab18e415fa97c1d6a95df29369ee15360c2d4ec389",
+      "generation": "da837b383b3b62d00b9b13a7b338e39cdcf8b41e03f87bce6ca3111ce64d00b5",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "af3a9658dffd4c8d9090a26e37cf15df1b2f8f05",
         "dirty": true
       }
     },
@@ -933,7 +933,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/settings",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "af3a9658dffd4c8d9090a26e37cf15df1b2f8f05",
         "dirty": true
       }
     },
@@ -1077,7 +1077,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/user-accounts",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "af3a9658dffd4c8d9090a26e37cf15df1b2f8f05",
         "dirty": true
       }
     },

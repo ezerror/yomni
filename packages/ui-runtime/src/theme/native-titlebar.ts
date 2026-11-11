@@ -1,0 +1,27 @@
+/** Resolve CSS theme colors to opaque sRGB values accepted by native window controls. */
+export function nativeTitlebarColors(page: string, ink: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 1;
+  const context = canvas.getContext("2d");
+  if (!context) return { color: page, symbolColor: ink };
+  const probe = document.createElement("span");
+  probe.hidden = true;
+  document.documentElement.append(probe);
+  const paint = (value: string) => {
+    probe.style.color = value;
+    context.fillStyle = getComputedStyle(probe).color;
+    context.fillRect(0, 0, 1, 1);
+    return `#${Array.from(context.getImageData(0, 0, 1, 1).data)
+      .slice(0, 3)
+      .map((channel) => channel.toString(16).padStart(2, "0"))
+      .join("")}`;
+  };
+  try {
+    paint(page);
+    const color = paint(`var(--mu-chrome-under, ${page})`);
+    const symbolColor = paint(`var(--mu-chrome-muted, ${ink})`);
+    return { color, symbolColor };
+  } finally {
+    probe.remove();
+  }
+}
