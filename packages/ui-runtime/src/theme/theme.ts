@@ -8,6 +8,10 @@ import { preferenceKey, readPreference } from "./preference-storage";
 import { codexThemeSeed, codexThemeColors } from "./codex-themes";
 import { nativeTitlebarColors } from "./native-titlebar";
 import {
+  observeTitlebarBackdrops,
+  type TitlebarBackdrop,
+} from "./native-titlebar-backdrops";
+import {
   appearancePresets,
   appearancePresetAccents,
   appearanceVariables,
@@ -49,6 +53,7 @@ export interface ThemePreferences {
 export const THEME_STORAGE_KEY = preferenceKey("theme");
 export const THEME_CHANGE_EVENT = "pal.theme-change";
 export const THEME_PACK_CHANGE_EVENT = "pal.theme-pack-change";
+let titlebarBackdrops: readonly TitlebarBackdrop[] = [];
 export const builtinThemeIds: readonly AppearancePreset[] = ["pal", "warm-ink"];
 export function resolvedThemeMode(mode: ThemeMode): "light" | "dark" {
   return mode === "system"
@@ -494,6 +499,7 @@ export function applyThemePreferences(
       titleBar: nativeTitlebarColors(
         pageColor,
         native.colors.ink ?? (dark ? "#ececec" : "#222222"),
+        titlebarBackdrops,
       ),
     })
     .catch(console.warn);
@@ -568,6 +574,11 @@ export function mountAppearancePreferences(
 export function initializeTheme(platform: ApplicationPlatform): void {
   const apply = () => applyThemePreferences(readThemePreferences(), platform);
   apply();
+  const stopBackdrops = observeTitlebarBackdrops((backdrops) => {
+    titlebarBackdrops = backdrops;
+    apply();
+  });
+  window.addEventListener("pagehide", stopBackdrops, { once: true });
   window.addEventListener(THEME_PACK_CHANGE_EVENT, apply);
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     apply();

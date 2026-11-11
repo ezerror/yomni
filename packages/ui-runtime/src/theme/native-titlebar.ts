@@ -1,5 +1,11 @@
+import type { TitlebarBackdrop } from "./native-titlebar-backdrops";
+
 /** Resolve CSS theme colors to opaque sRGB values accepted by native window controls. */
-export function nativeTitlebarColors(page: string, ink: string) {
+export function nativeTitlebarColors(
+  page: string,
+  ink: string,
+  backdrops: readonly TitlebarBackdrop[] = [],
+) {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1;
   const context = canvas.getContext("2d");
@@ -20,7 +26,17 @@ export function nativeTitlebarColors(page: string, ink: string) {
     paint(page);
     const color = paint(`var(--mu-chrome-under, ${page})`);
     const symbolColor = paint(`var(--mu-chrome-muted, ${ink})`);
-    return { color, symbolColor };
+    const dim = (base: string) => {
+      paint(base);
+      let result = base;
+      for (const backdrop of backdrops) {
+        context.globalAlpha = backdrop.opacity;
+        result = paint(backdrop.color);
+      }
+      context.globalAlpha = 1;
+      return result;
+    };
+    return { color: dim(color), symbolColor: dim(symbolColor) };
   } finally {
     probe.remove();
   }
