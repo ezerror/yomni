@@ -118,6 +118,7 @@ export class UserAccountService {
   private current: UserAccount | null = null;
   private providers: AccountLoginProvider[] = [];
   private settingsAt = 0;
+  private providerRefresh: Promise<void> | undefined;
   private queue: Promise<unknown> = Promise.resolve();
   private ready = false;
   private mutating = false;
@@ -191,6 +192,15 @@ export class UserAccountService {
   async refreshProviders(force = false): Promise<void> {
     const config = this.options.configuration;
     if (!config || (!force && Date.now() - this.settingsAt < 30_000)) return;
+    if (this.providerRefresh) return this.providerRefresh;
+    this.providerRefresh = this.readProviders(config);
+    try {
+      await this.providerRefresh;
+    } finally {
+      this.providerRefresh = undefined;
+    }
+  }
+  private async readProviders(config: AuthConfiguration): Promise<void> {
     try {
       const response = await this.fetch(`${config.url}/auth/v1/settings`, {
         headers: { apikey: config.publishableKey },
@@ -199,10 +209,13 @@ export class UserAccountService {
       const settings = z
         .object({ external: z.record(z.boolean()) })
         .parse(await response.json());
-      this.providers = (["google", "github"] as const).filter(
+      const providers = (["google", "github"] as const).filter(
         (provider) => settings.external[provider],
       );
+      const changed = providers.join() !== this.providers.join();
+      this.providers = providers;
       this.settingsAt = Date.now();
+      if (changed && this.ready && !this.closed) this.notify();
     } catch {
       /* Email sign-in remains usable and the next session read can retry. */
     }
@@ -466,6 +479,7 @@ export class UserAccountService {
       this.controller.abort();
       this.unsubscribe?.();
       await this.queue;
+      await this.providerRefresh;
       await this.auth?.dispose();
       await this.storage?.close();
       this.current = null;

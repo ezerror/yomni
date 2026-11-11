@@ -169,6 +169,76 @@ it("does not grant authentication to a session-only consumer", async () => {
     ),
   ).toHaveLength(0);
 });
+it("reads fresh local snapshots without forcing OAuth discovery on every query", async () => {
+  const f = await fixture();
+  await f.client.login("person@example.com", "correct-password");
+  const settingsRequests = () =>
+    f.backend.requests.filter((request) =>
+      request.url.pathname.endsWith("/settings"),
+    );
+  expect(settingsRequests()).toHaveLength(1);
+  expect((await f.client.snapshot()).session.user?.email).toBe(
+    "person@example.com",
+  );
+  expect((await f.client.snapshot()).session.user?.email).toBe(
+    "person@example.com",
+  );
+  expect(settingsRequests()).toHaveLength(1);
+});
+
+it("returns identity while a single slow provider refresh runs and publishes its result", async () => {
+  const f = await fixture();
+  await f.client.login("person@example.com", "correct-password");
+  const now = Date.now();
+  const clock = vi.spyOn(Date, "now").mockReturnValue(now + 31_000);
+  let release!: () => void;
+  const pending = new Promise<Response>((resolve) => {
+    release = () =>
+      resolve(
+        new Response(
+          JSON.stringify({ external: { github: true, google: false } }),
+          {
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      );
+  });
+  const fetcher = vi.mocked(f.backend.fetch);
+  fetcher.mockImplementationOnce(() => pending);
+  const before = fetcher.mock.calls.length;
+  const controller = new AbortController();
+  const changes = f.client.changes({ signal: controller.signal });
+  const next = changes.next();
+  let result: Awaited<ReturnType<typeof f.client.session>>[] | undefined;
+  const refreshing = f.client.session();
+  const reads = Promise.all([
+    f.client.snapshot().then((value) => value.session),
+    f.client.snapshot().then((value) => value.session),
+    f.client.snapshot().then((value) => value.session),
+  ]).then((value) => {
+    result = value;
+  });
+  try {
+    await vi.waitFor(() => expect(result).toBeDefined(), { timeout: 500 });
+    expect(
+      result!.every((value) => value.user?.email === "person@example.com"),
+    ).toBe(true);
+    expect(result![0]!.providers).toEqual(["google", "github"]);
+    expect(fetcher.mock.calls.length - before).toBe(1);
+    release();
+    expect((await next).value).toMatchObject({
+      session: { providers: ["github"] },
+    });
+    expect((await refreshing).providers).toEqual(["github"]);
+    expect((await f.client.snapshot()).session.providers).toEqual(["github"]);
+    await reads;
+  } finally {
+    release();
+    controller.abort();
+    await changes.return?.();
+    clock.mockRestore();
+  }
+});
 it("rejects caller-supplied user IDs and role assignments instead of turning them into privileged updates", async () => {
   const f = await fixture();
   await f.client.login("person@example.com", "correct-password");

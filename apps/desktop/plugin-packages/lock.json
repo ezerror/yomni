@@ -74,20 +74,20 @@
       }
     },
     {
+      "sha256": "f819f92c233420b5028154b8c2767e3600e9e15a110cf02df3afabb32954430a",
+      "generation": "421715552d2284e32341aa73e0803abcbca64b36cfd7a83b56d3590d409bd7a0",
       "id": "pal.app-conversations",
       "version": "1.0.0",
-      "directory": "app-conversations",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-094bf7baf281.pal.tgz",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-421715552d22.pal.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "0c5a44db0095ed2f5d877260ded154a4905c3775ccf11610e35b5b3abee8dea9",
-      "generation": "094bf7baf28130f3b517edab0f51197f333affd59c4f5698da97be997d1ce5b7",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "eb00f7630d7b0208d97e1f513094632b57260a60",
         "dirty": true
       }
     },
@@ -1064,20 +1064,20 @@
       }
     },
     {
-      "sha256": "de9cefa678c05e9e05569a7ae1092b6a5975d1f50a026678a73768e1a798a789",
-      "generation": "2f6b095796fa8eaaf76b1bb3a2eaecc3e383d7dca7d1193b464edcb002d27114",
       "id": "pal.user-accounts",
       "version": "1.0.0",
-      "package": "pal.user-accounts-1.0.0-win32-x64-149-2f6b095796fa.pal.tgz",
+      "directory": "user-accounts",
+      "package": "pal.user-accounts-1.0.0-win32-x64-149-01aa83df884d.pal.tgz",
       "packageName": "@yomni/plugin-user-accounts",
+      "sha256": "07103fd4a6928194a588cc40c971139febfb6d66ea2e63efa220061d230ff59f",
+      "generation": "01aa83df884d91ad1ea38cd411b6ca603176409e0a122e352dd5bffee67e5d79",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "user-accounts",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/user-accounts",
-        "commit": "af3a9658dffd4c8d9090a26e37cf15df1b2f8f05",
+        "commit": "eb00f7630d7b0208d97e1f513094632b57260a60",
         "dirty": true
       }
     },

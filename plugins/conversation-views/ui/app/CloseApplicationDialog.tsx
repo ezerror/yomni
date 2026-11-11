@@ -33,7 +33,7 @@ export function CloseApplicationDialog() {
     };
     const refresh = async () => {
       const current = ++version;
-      const session = await services.userAccounts.session();
+      const { session } = await services.userAccounts.snapshot();
       const [conversations, behavior] = await Promise.all([
         session.user ? services.conversations.catalog().catch(() => []) : [],
         closeBehavior().catch(() => "ask" as const),
@@ -53,7 +53,7 @@ export function CloseApplicationDialog() {
     };
     const unsubscribe = platform.window.onCloseRequested(() => {
       void (async () => {
-        const session = await services.userAccounts.session();
+        const { session } = await services.userAccounts.snapshot();
         if (!active) return;
         if (!session.user) return platform.window.completeClose("close");
         const behavior = await closeBehavior().catch(() => "ask" as const);

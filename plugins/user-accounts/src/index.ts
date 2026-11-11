@@ -151,7 +151,8 @@ export const activate: PluginModule["activate"] = async (host) => {
             READ,
             async (input) => {
               empty.parse(input);
-              await service.refreshProviders();
+              // Local snapshots must not wait for optional OAuth discovery.
+              void service.refreshProviders();
               return snapshot();
             },
             true,

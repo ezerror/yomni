@@ -111,7 +111,13 @@ beforeEach(() => {
     },
   };
   hooks.services = {
-    userAccounts: { session: vi.fn(async () => ({ user: { id: "user" } })) },
+    userAccounts: {
+      session: vi.fn(async () => ({ user: { id: "user" } })),
+      snapshot: vi.fn(async () => ({
+        revision: 0,
+        session: { user: { id: "user" } },
+      })),
+    },
     conversations: {
       catalog: vi.fn(async () => [
         { id: "chat", title: "Chat", updatedAt: "now" },
@@ -200,9 +206,24 @@ it("preserves ask, hide, exit and signed-out close policies", async () => {
   hooks.listeners.get("close")!();
   await flush();
   expect(hooks.services.application.quit).toHaveBeenCalledTimes(1);
-  hooks.services.userAccounts.session.mockResolvedValue({ user: null });
+  hooks.services.userAccounts.snapshot.mockResolvedValue({
+    revision: 1,
+    session: { user: null },
+  });
   hooks.listeners.get("close")!();
   await flush();
   expect(hooks.platform.window.completeClose).toHaveBeenLastCalledWith("close");
   expect(console.warn).not.toHaveBeenCalled();
+});
+
+it("opens confirmation without waiting for refreshed OAuth login methods", async () => {
+  hooks.services.userAccounts.session.mockImplementation(
+    () => new Promise(() => {}),
+  );
+  render();
+  await flush();
+  hooks.listeners.get("close")!();
+  await flush();
+  expect(render().props.open).toBe(true);
+  expect(hooks.services.userAccounts.session).not.toHaveBeenCalled();
 });
