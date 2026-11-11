@@ -3,7 +3,10 @@ import { build } from "esbuild";
 import { createServer } from "node:http";
 
 const compiled = await build({
-  stdin: { resolveDir: process.cwd(), loader: "tsx", contents: `
+  stdin: {
+    resolveDir: process.cwd(),
+    loader: "tsx",
+    contents: `
     import * as React from "react";
     import { createRoot } from "react-dom/client";
     import { useSlots } from "../../packages/plugin-sdk/src/slot-react";
@@ -29,25 +32,51 @@ const compiled = await build({
     const root = createRoot(document.getElementById("root"));
     root.render(<React.StrictMode><App/></React.StrictMode>);
     window.unmount = () => root.unmount();
-  ` },
-  bundle: true, write: false, platform: "browser", format: "iife", jsx: "automatic",
+  `,
+  },
+  bundle: true,
+  write: false,
+  platform: "browser",
+  format: "iife",
+  jsx: "automatic",
   define: { "process.env.NODE_ENV": '"development"' },
 });
-const server = createServer((_request, response) => response.end(`<div id="root"></div><script>${compiled.outputFiles[0].text}</script>`));
-await new Promise(done => server.listen(0, "127.0.0.1", done));
-const browser = await chromium.launch({ channel: process.env.PAL_E2E_BROWSER_CHANNEL || "chrome" });
+const server = createServer((_request, response) =>
+  response.end(
+    `<div id="root"></div><script>${compiled.outputFiles[0].text}</script>`,
+  ),
+);
+await new Promise((done) => server.listen(0, "127.0.0.1", done));
+const browser = await chromium.launch({
+  channel:
+    (process.env.YOMNI_E2E_BROWSER_CHANNEL ??
+      process.env.PAL_E2E_BROWSER_CHANNEL) ||
+    "chrome",
+});
 try {
   const page = await browser.newPage();
   const errors = [];
-  page.on("pageerror", error => errors.push(error.message));
+  page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await expect(page.locator("output")).toHaveAttribute("data-aborted", "false");
-  expect(await page.evaluate(() => window.signals.every(signal => !signal.aborted))).toBe(true);
+  expect(
+    await page.evaluate(() =>
+      window.signals.every((signal) => !signal.aborted),
+    ),
+  ).toBe(true);
   await page.evaluate(() => window.unmount());
-  expect(await page.evaluate(() => window.signals.length > 0 && window.signals.every(signal => signal.aborted))).toBe(true);
+  expect(
+    await page.evaluate(
+      () =>
+        window.signals.length > 0 &&
+        window.signals.every((signal) => signal.aborted),
+    ),
+  ).toBe(true);
   expect(errors).toEqual([]);
-  console.log("Slot components retain live signals through StrictMode and release on unmount.");
+  console.log(
+    "Slot components retain live signals through StrictMode and release on unmount.",
+  );
 } finally {
   await browser.close();
-  await new Promise(done => server.close(done));
+  await new Promise((done) => server.close(done));
 }

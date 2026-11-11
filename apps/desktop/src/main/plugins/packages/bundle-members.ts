@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
-import type { PluginManifest } from "@anypal/contracts";
+import type { PluginManifest } from "@yomni/contracts";
 import { inspectPluginPackage } from "./inspect-package";
 
 /** Resolve declared package members using Node's production dependency lookup, without importing code. */

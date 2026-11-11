@@ -1,18 +1,18 @@
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import type {
   NativeNetworkConfiguration,
   NativeNetworkStatus,
-} from "@anypal/contracts/network-proxy";
+} from "@yomni/contracts/network-proxy";
 import {
   NATIVE_NETWORK_PROXY_CONTRACT,
   NATIVE_NETWORK_STATUS_CONTRACT,
   PROXY_ENV_KEYS,
-} from "@anypal/contracts/network-proxy";
+} from "@yomni/contracts/network-proxy";
 import {
   NATIVE_NETWORK_TRANSPORT_CONTRACT,
   type NetworkFetchRequest,
-} from "@anypal/contracts/network-transport";
-import { streamNetworkResponse } from "@anypal/plugin-sdk/network-transport";
+} from "@yomni/contracts/network-transport";
+import { streamNetworkResponse } from "@yomni/plugin-sdk/network-transport";
 import { z } from "zod";
 export const NATIVE_NETWORK_OWNER = "pal.native-network";
 export interface NativeNetworkPorts {

@@ -8,18 +8,18 @@ import {
   PluginRuntime,
   parsePluginPackage,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import {
   createExecutorSource,
   ExecutorCatalogClient,
   EXECUTOR_READ_PERMISSION,
-} from "@anypal/plugin-sdk/executors";
+} from "@yomni/plugin-sdk/executors";
 import type {
   ConversationExecutorDefinition,
   PluginContext,
   PluginModule,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const require = createRequire(import.meta.url),
   plugins = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -189,7 +189,7 @@ it("loads the real default-agent source only when its public catalog is requeste
   expect(catalog.items).toEqual([
     {
       id: "default",
-      name: "PAL",
+      name: "Yomni",
       description: "Start a conversation with the selected model",
       kind: "default",
       reference: { source: "pal.default-agent.executors", id: "default" },

@@ -1,7 +1,7 @@
-import { access } from "@anypal/plugin-sdk/workspace-fs";
+import { access } from "@yomni/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
-import { basename, dirname, join } from "@anypal/plugin-sdk/workspace-path";
-import { execFile } from "@anypal/plugin-sdk/workspace-process";
+import { basename, dirname, join } from "@yomni/plugin-sdk/workspace-path";
+import { execFile } from "@yomni/plugin-sdk/workspace-process";
 import { promisify } from "node:util";
 
 const execute = promisify(execFile);

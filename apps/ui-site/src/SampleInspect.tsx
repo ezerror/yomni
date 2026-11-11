@@ -1,6 +1,6 @@
 import { isValidElement, useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, RotateCcw } from "@anypal/ui/icons";
-import type { Locale } from "@anypal/ui";
+import { ChevronDown, ChevronRight, RotateCcw } from "@yomni/ui/icons";
+import type { Locale } from "@yomni/ui";
 import CodeView from "./CodeView";
 
 // Site-only React DevTools bridge. Sample components need no inspection hooks.

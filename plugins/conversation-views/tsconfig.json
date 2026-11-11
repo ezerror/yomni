@@ -14,7 +14,7 @@
     ],
     "baseUrl": ".",
     "paths": {
-      "@anypal/plugin-sdk/*": [
+      "@yomni/plugin-sdk/*": [
         "../../packages/plugin-sdk/src/*"
       ]
     },

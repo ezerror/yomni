@@ -10,7 +10,7 @@ import type {
   PluginContext,
   SessionId,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { Conversation } from "../shared/types";
 import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
 import { localTasks } from "../../../tools/test-fixtures/local-tasks";
@@ -20,7 +20,7 @@ import {
   PluginRuntime,
   parsePluginPackage,
   parsePluginManifest,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 
 const memoryState = vi.hoisted(() => ({
   instances: [] as Record<string, any>[],
@@ -778,7 +778,7 @@ it("activates its source with public owner services and owns data without a user
     load: async () => ({ activate, deactivate }),
   });
   wanted.add(parsed.id);
-  let handle!: import("@anypal/contracts").ServiceHandle;
+  let handle!: import("@yomni/contracts").ServiceHandle;
   runtime.add({
     manifest: parsePluginManifest({
       id: "test.assistant-consumer",

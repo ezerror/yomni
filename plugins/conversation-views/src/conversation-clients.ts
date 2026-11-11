@@ -1,11 +1,11 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   CONVERSATION_WORKFLOW_QUERY,
   CONVERSATION_WORKFLOW_WRITE,
   CONVERSATION_WORKFLOW_RUNS,
   CONVERSATION_WORKFLOW_QUEUE,
-} from "@anypal/contracts/conversation-workflow";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 
 export const workflowQueryRequirement = {
   ...CONVERSATION_WORKFLOW_QUERY,

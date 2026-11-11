@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
 import { conversationViewState } from "../ui/features/chat/conversation-view-state";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 import {
   conversationActor,
   displayMessageContent,
   displayModel,
-} from "@anypal/plugin-sdk/conversation-content";
+} from "@yomni/plugin-sdk/conversation-content";
 import { messageMarkdown } from "../ui/features/chat/message-export";
 
 const message = (

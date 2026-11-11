@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import { ArrowUp } from "@anypal/ui/icons";
-import type { PluginUiNode } from "@anypal/contracts";
+import { ArrowUp } from "@yomni/ui/icons";
+import type { PluginUiNode } from "@yomni/contracts";
 import "./choice-form.css";
 
 /** Generic data-only plugin form; no knowledge of question tools or plugin IDs. */

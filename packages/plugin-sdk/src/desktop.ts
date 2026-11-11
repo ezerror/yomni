@@ -3,7 +3,7 @@ export type {
   TerminalAttachment,
   TerminalOutputEvent,
   TerminalExitEvent,
-} from "@anypal/contracts/desktop-entry";
+} from "@yomni/contracts/desktop-entry";
 export type {
   PluginLocalDataApi,
   WebPreviewApi,
@@ -12,23 +12,23 @@ export type {
   PluginSurfaceSnapshot,
   PluginSurfaceTheme,
   PluginPanelsApi,
-} from "@anypal/contracts/desktop-entry";
+} from "@yomni/contracts/desktop-entry";
 export type {
   WebPagesApi,
   WebPageCommand,
   WebPageInfo,
-} from "@anypal/contracts/desktop-entry";
+} from "@yomni/contracts/desktop-entry";
 export type {
   PluginDesktopWindowOptions,
   PluginDesktopWindow,
   PluginDesktopWindowsApi,
-} from "@anypal/contracts/desktop-entry";
+} from "@yomni/contracts/desktop-entry";
 export type {
   ProcessSnapshot,
   ProcessReadResult,
-} from "@anypal/contracts/desktop-entry";
+} from "@yomni/contracts/desktop-entry";
 export type {
   DesktopPluginCapabilities,
   DesktopPluginContext,
   DesktopPluginModule,
-} from "@anypal/contracts/desktop-entry";
+} from "@yomni/contracts/desktop-entry";

@@ -48,7 +48,7 @@ const compiled = await build({
       import {createRoot} from "react-dom/client";
       import i18next from "i18next";
       import {initReactI18next,I18nextProvider} from "react-i18next";
-      import {ApplicationPlatformProvider} from "@anypal/plugin-sdk/application-react-context";
+      import {ApplicationPlatformProvider} from "@yomni/plugin-sdk/application-react-context";
       import {SettingsPage} from "./ui/SettingsPage";
       import {WorkbenchPages,workbenchPageTarget} from "../conversation-views/ui/app/workbench-pages";
       const i18n=i18next.createInstance();
@@ -141,19 +141,19 @@ const compiled = await build({
   define: { "process.env.NODE_ENV": '"development"' },
   loader: { ".css": "empty" },
   alias: {
-    "@anypal/plugin-sdk/application-react-context": join(
+    "@yomni/plugin-sdk/application-react-context": join(
       sdk,
       "application-react-context.tsx",
     ),
-    "@anypal/plugin-sdk/application-clients": join(
+    "@yomni/plugin-sdk/application-clients": join(
       sdk,
       "application-clients.ts",
     ),
-    "@anypal/ui-runtime/latest-refresh": join(
+    "@yomni/ui-runtime/latest-refresh": join(
       repo,
       "packages/ui-runtime/src/latest-refresh.ts",
     ),
-    "@anypal/ui-runtime/theme": join(repo, "packages/ui-runtime/src/theme.ts"),
+    "@yomni/ui-runtime/theme": join(repo, "packages/ui-runtime/src/theme.ts"),
   },
   plugins: [
     {
@@ -162,7 +162,7 @@ const compiled = await build({
         builder.onResolve(
           {
             filter:
-              /^(?:@anypal\/ui-runtime|@anypal\/ui\/(?:settings-workspace|provider|icons)|@anypal\/plugin-sdk\/react|\.\/(?:GeneralSettings|ThemeSettings|SettingsNavigation))$/,
+              /^(?:@yomni\/ui-runtime|@yomni\/ui\/(?:settings-workspace|provider|icons)|@yomni\/plugin-sdk\/react|\.\/(?:GeneralSettings|ThemeSettings|SettingsNavigation))$/,
           },
           () => ({ path: "settings-shell", namespace: "settings-shell" }),
         );
@@ -186,7 +186,7 @@ let browser;
 const result = { artifacts, passed: false, errors: [], checks: [] };
 try {
   browser = await chromium.launch({
-    channel: process.env.PAL_E2E_BROWSER_CHANNEL || "chrome",
+    channel: (process.env.YOMNI_E2E_BROWSER_CHANNEL ?? process.env.PAL_E2E_BROWSER_CHANNEL) || "chrome",
   });
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);

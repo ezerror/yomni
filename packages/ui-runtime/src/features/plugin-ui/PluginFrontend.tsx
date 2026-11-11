@@ -1,6 +1,6 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useRef, useState } from "react";
-import type { PluginUiRequest } from "@anypal/contracts";
+import type { PluginUiRequest } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import "./frontend.css";
 import { frontendBounds } from "./frontend-layout";
@@ -21,11 +21,11 @@ export function PluginFrontend({
   conversation,
   retainConversation = false,
 }: {
-  request: PluginUiRequest | import("@anypal/contracts").PluginSettingsRequest;
+  request: PluginUiRequest | import("@yomni/contracts").PluginSettingsRequest;
   panel?: boolean;
   prewarm?: boolean;
-  stage?: import("@anypal/contracts").ConversationStageState;
-  conversation?: import("@anypal/contracts").ConversationViewState;
+  stage?: import("@yomni/contracts").ConversationStageState;
+  conversation?: import("@yomni/contracts").ConversationViewState;
   retainConversation?: boolean;
 }): React.JSX.Element {
   const platform = useApplicationPlatform();

@@ -1,8 +1,8 @@
 {
-  "name": "@anypal/plugin-channels",
+  "name": "@yomni/plugin-channels",
   "version": "0.1.0",
   "type": "module",
-  "description": "Connect messaging channels to PAL conversations.",
+  "description": "Connect messaging channels to Yomni conversations.",
   "license": "MIT",
   "files": [
     "dist",
@@ -17,8 +17,8 @@
     "manifest": "./pal-manifest.json"
   },
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "test": "vitest run tests",
     "test:parity": "node tests/octop-parity/verify.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.ui.json",
@@ -35,10 +35,10 @@
     "ws": "^8.18.3"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@playwright/test": "^1.64.1",
     "@types/node": "^24.3.0",

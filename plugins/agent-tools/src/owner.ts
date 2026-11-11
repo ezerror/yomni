@@ -1,6 +1,6 @@
 import { toolView } from "./tool-view";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { preferenceScopeKey } from "@anypal/contracts/preference-scope";
+import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import type {
@@ -8,31 +8,31 @@ import type {
   ToolCall,
   ToolContext,
   ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   PluginContext,
   ServiceBinding,
   ServiceCallContext,
   ServiceCallerAuthority,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   AgentToolsExecutionOpen,
   AgentToolsExecutionSnapshot,
   AgentToolsExecutionResult,
   AgentToolsSettings,
-} from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts/agent-tools";
 import {
   ToolRegistry,
   ToolExecutor,
   ToolCatalogExecutor,
-} from "@anypal/tool-runtime";
+} from "@yomni/tool-runtime";
 import { ToolPreferences } from "./preferences";
 import { ToolApprovals } from "./approvals";
 import { ToolProviderDirectory, contextData } from "./provider-directory";
 import { ToolHookDirectory } from "./tool-hook-directory";
-import { AGENT_SUPPORT_CLEANUP_CATALOG_CONTRACT } from "@anypal/contracts/agent-support";
+import { AGENT_SUPPORT_CLEANUP_CATALOG_CONTRACT } from "@yomni/contracts/agent-support";
 import { ToolAuthorizations } from "./authorizations";
-import { isReadOnlyToolPermission } from "@anypal/plugin-sdk/tool-provider";
+import { isReadOnlyToolPermission } from "@yomni/plugin-sdk/tool-provider";
 import { executionSnapshot } from "./execution-snapshot";
 import { SettingsDefinitions } from "./settings-definitions";
 interface ToolScope {
@@ -500,7 +500,7 @@ export class AgentToolsOwner {
     return this.activation(() =>
       toolView(
         this.host,
-        input as import("@anypal/contracts/agent-tools").AgentToolViewInput,
+        input as import("@yomni/contracts/agent-tools").AgentToolViewInput,
         context,
         (projectId) => {
           const { projectId: _project, ...bound } = context;
@@ -516,7 +516,7 @@ export class AgentToolsOwner {
   presentation(
     input: unknown,
     context: ServiceCallContext,
-  ): import("@anypal/contracts/agent-tools").AgentToolsPresentation {
+  ): import("@yomni/contracts/agent-tools").AgentToolsPresentation {
     authority(context);
     const value = record(input);
     const sessionId = text(value.sessionId, "a conversation");

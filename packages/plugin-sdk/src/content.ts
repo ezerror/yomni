@@ -3,8 +3,8 @@ export type {
   AttachmentExtraction,
   AttachmentContentInput,
   AttachmentContentResult,
-} from "@anypal/contracts/content";
+} from "@yomni/contracts/content";
 export {
   ATTACHMENT_DOCUMENT_CAPABILITY,
   ATTACHMENT_AUDIO_CAPABILITY,
-} from "@anypal/contracts/content";
+} from "@yomni/contracts/content";

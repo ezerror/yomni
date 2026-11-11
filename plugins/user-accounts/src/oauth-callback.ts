@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
-/** A single-use, loopback-only receiver. Supabase owns provider OAuth state; PAL binds its redirect too. */
+/** A single-use, loopback-only receiver. Supabase owns provider OAuth state; Yomni binds its redirect too. */
 export async function oauthCallback(port: number, signal: AbortSignal) {
   signal.throwIfAborted();
   const path = `/auth/callback/${randomBytes(32).toString("hex")}`;
@@ -46,7 +46,7 @@ export async function oauthCallback(port: number, signal: AbortSignal) {
       consumed = true;
       response
         .writeHead(400)
-        .end("Sign-in was not completed. Return to PAL and try again.");
+        .end("Sign-in was not completed. Return to Yomni and try again.");
       reject(new Error("account.oauthFailed"));
       return;
     }
@@ -56,7 +56,7 @@ export async function oauthCallback(port: number, signal: AbortSignal) {
       return;
     }
     consumed = true;
-    response.end("Sign-in received. Return to PAL to finish.");
+    response.end("Sign-in received. Return to Yomni to finish.");
     accept(values[0]);
   });
   const abort = () => {

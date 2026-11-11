@@ -4,7 +4,7 @@ import type {
   ConversationExecutorResolutionResult,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 /** Reads the real catalog owner; it does not construct a second registry in its caller. */
 export class ExecutorCatalogClient {

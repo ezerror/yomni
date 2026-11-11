@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ChatMessage } from "@anypal/contracts";
-import { piReplay } from "@anypal/model-transport";
+import type { ChatMessage } from "@yomni/contracts";
+import { piReplay } from "@yomni/model-transport";
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import {
   anthropicMessages,

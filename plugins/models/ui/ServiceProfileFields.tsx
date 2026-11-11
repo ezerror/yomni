@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { Cpu, Eye, EyeOff } from "@anypal/ui/icons";
+import { Cpu, Eye, EyeOff } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   MODEL_PROVIDER_PRESETS,
   providerSupportsPurpose,
-} from "@anypal/model-catalog";
-import type { ModelProtocol } from "@anypal/contracts";
-import { Button, Input, Select, ToggleRow } from "@anypal/ui/primitives";
-import { DialogInset } from "@anypal/ui/dialog";
-import { Form, FormItem } from "@anypal/ui/settings";
+} from "@yomni/model-catalog";
+import type { ModelProtocol } from "@yomni/contracts";
+import { Button, Input, Select, ToggleRow } from "@yomni/ui/primitives";
+import { DialogInset } from "@yomni/ui/dialog";
+import { Form, FormItem } from "@yomni/ui/settings";
 import { ServiceHeadersEditor } from "./ServiceHeadersEditor";
-import { ModelBrandIcon } from "@anypal/ui/model-brand-icon";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import type { useServiceProfileForm } from "./useServiceProfileForm";
 
 export function ServiceProfileFields({

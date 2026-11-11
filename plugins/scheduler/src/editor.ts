@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type {
   RunExecutionTarget as ScheduledRunTarget,
   RunSchedulingOperations as PluginSchedulingApi,
-} from "@anypal/contracts/run-execution";
+} from "@yomni/contracts/run-execution";
 import { ScheduleStore } from "./store";
 import {
   nextOccurrence,

@@ -40,7 +40,7 @@ export function readManifest() {
         !existsSync(file) ||
         !test.file.endsWith(".test.ts")
       )
-        errors.push(`Invalid PAL test path ${id}`);
+        errors.push(`Invalid Yomni test path ${id}`);
       try {
         if (test.titlePattern.length < 12) throw new Error();
         new RegExp(test.titlePattern);
@@ -91,6 +91,6 @@ export function verifyResults(report) {
       `Missing or failed executed parity evidence:\n${errors.join("\n")}`,
     );
   if (report.numFailedTests || report.numFailedTestSuites)
-    throw new Error("PAL tests failed");
+    throw new Error("Yomni tests failed");
   return { ...manifest.summary, palTests: report.numPassedTests };
 }

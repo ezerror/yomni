@@ -1,12 +1,12 @@
-export { pal } from "./pal";
-/** Build-entry plumbing; plugin authors import pal, never invoke this binder. */
+export { yomni, yomni as pal } from "./pal";
+/** Build-entry plumbing; plugin authors import yomni, never invoke this binder. */
 export { bindPluginModule as __bindPluginModule } from "./pal-binding";
 export { definePlugin } from "./registration";
 export type { PluginRegistration, RegisteredCommand } from "./registration";
 export type {
   PluginCommandExecution,
   PluginFrontendContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 export type {
   ServiceContract,
   ServiceBinding,
@@ -40,7 +40,7 @@ export type {
   PluginModule,
   PluginPermission,
   TranslationContribution,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 export { webUrl } from "./net";
 export { abortable } from "./abort";
 export { assertServiceCallPermissions } from "./service-authority";
@@ -55,17 +55,17 @@ export type {
   PluginTasksApi,
   PluginTaskStart,
   PluginTaskContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 export type {
   PluginLifetime,
   PluginCallContext,
   PluginCallRequest,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 export type {
   ResourcePhase,
   ResourceDrainOptions,
   PluginFinalizationLease,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 
 export * from "./browser-annotations";
 

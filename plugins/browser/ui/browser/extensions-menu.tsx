@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
-import { Button, CapsuleButton, Menu, PopoverMorph, Tooltip } from "@anypal/ui";
+import { Button, CapsuleButton, Menu, PopoverMorph, Tooltip } from "@yomni/ui";
 import { Pin, PinOff, Puzzle, ExternalLink, Settings2 } from "lucide-react";
-import type { WebPreviewCommand, WebPreviewState } from "@anypal/contracts";
+import type { WebPreviewCommand, WebPreviewState } from "@yomni/contracts";
 import type { messages } from "./messages";
 
 export type BrowserExtension = NonNullable<

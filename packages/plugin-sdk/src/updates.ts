@@ -1,7 +1,7 @@
-import type { ServiceHandle } from "@anypal/contracts/plugin";
-import type { AppUpdateApi, AppUpdateState } from "@anypal/contracts/updates";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
+import type { AppUpdateApi, AppUpdateState } from "@yomni/contracts/updates";
 import { isServiceCancellation } from "./abort";
-export * from "@anypal/contracts/updates";
+export * from "@yomni/contracts/updates";
 
 export function applicationUpdatesClient(handles: {
   query: ServiceHandle;

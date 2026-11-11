@@ -1,5 +1,5 @@
-import type { SkillContribution, ToolContext } from "@anypal/contracts";
-import type { ToolRegistry } from "@anypal/tool-runtime";
+import type { SkillContribution, ToolContext } from "@yomni/contracts";
+import type { ToolRegistry } from "@yomni/tool-runtime";
 import { access, readdir } from "node:fs/promises";
 import { join } from "node:path";
 

@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID, createHash } from "node:crypto";
-import type { PluginLocalDataApi } from "@anypal/contracts";
+import type { PluginLocalDataApi } from "@yomni/contracts";
 import type { ChannelAccount, ChannelMessage } from "./types";
 import { definition, normalizeFields, validateAccount } from "./catalog";
 import { normalizeProxyCredentials, safeProxyUrl } from "./proxy-credentials";

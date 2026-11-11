@@ -1,8 +1,8 @@
-import type { PluginContext, ToolContext } from "@anypal/contracts";
+import type { PluginContext, ToolContext } from "@yomni/contracts";
 import {
   runDelegationClient,
   type RunExecutionContext,
-} from "@anypal/plugin-sdk/run-execution";
+} from "@yomni/plugin-sdk/run-execution";
 
 export function delegation(host: PluginContext, context: ToolContext) {
   const handle = host.services?.delegation;

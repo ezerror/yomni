@@ -3,7 +3,7 @@ import {
   installerFixture,
 } from "./fixtures/bundled-product.mjs";
 import { expect, it } from "vitest";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -11,6 +11,7 @@ import {
   releaseNotes,
   releaseApi,
   releaseDraft,
+  writeReleaseAssets,
 } from "../../../tools/app-release.mjs";
 it("extracts versioned Chinese notes and excludes internal commit bookkeeping", () => {
   expect(
@@ -44,6 +45,26 @@ it.runIf(process.platform === "win32")(
       expect(result.repository).toBe(api.APP_REPOSITORY);
       expect(result.assets[0].sha256).toHaveLength(64);
       expect(result.capabilities["pal.plugin.api"]).toBe(1);
+      const output = join(root, "release-assets");
+      const assets = await writeReleaseAssets(output, installer, result);
+      expect(assets).toHaveLength(4);
+      const legacy = JSON.parse(
+        await readFile(join(output, "app-release.json"), "utf8"),
+      );
+      const canonical = JSON.parse(
+        await readFile(join(output, "app-release-yomni.json"), "utf8"),
+      );
+      expect(api.parseAppRelease(legacy).assets[0].filename).toBe(
+        "PAL-Setup-0.1.0-x64.exe",
+      );
+      expect(api.parseAppRelease(canonical)).toEqual(result);
+      expect(legacy.assets[0].url.endsWith("/PAL-Setup-0.1.0-x64.exe")).toBe(
+        true,
+      );
+      expect(await readFile(join(output, legacy.assets[0].filename))).toEqual(
+        await readFile(installer),
+      );
+      expect(assets[0].sha256).toBe(assets[1].sha256);
       await writeFile(installer, "interrupted");
       await expect(
         createReleaseMetadata({

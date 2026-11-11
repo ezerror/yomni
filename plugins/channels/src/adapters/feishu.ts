@@ -303,7 +303,7 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
         verificationToken: field(account, "verification_token"),
       }).register({
         "im.message.receive_v1": async (event) => {
-          // ACK promptly; the PAL receive queue owns execution and durable deduplication.
+          // ACK promptly; the Yomni receive queue owns execution and durable deduplication.
           void (async () => {
             if (scope.signal.aborted) return;
             const message = parseFeishuMessage(event, botId, base());
@@ -422,7 +422,7 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
               : "accounts.feishu.cn",
           signal: AbortSignal.any([scope.signal, controller.signal]),
           createOnly: true,
-          appPreset: { name: "PAL", desc: "PAL conversation channel" },
+          appPreset: { name: "Yomni", desc: "Yomni conversation channel" },
           addons: {
             scopes: {
               tenant: [

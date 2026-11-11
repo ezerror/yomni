@@ -1,5 +1,5 @@
 import React from "react";
-import type { PluginSurfaceSnapshot } from "@anypal/contracts";
+import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 import { ReviewDiff } from "./diff/ReviewDiff";
 import type { ReviewDiffFile } from "./diff/diff-model";
 import { reviewTranslator } from "../src/i18n";

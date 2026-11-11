@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { ServiceError } from "@anypal/plugin-host";
-import type { AgentToolView } from "@anypal/contracts/agent-tools";
+import { ServiceError } from "@yomni/plugin-host";
+import type { AgentToolView } from "@yomni/contracts/agent-tools";
 import { ToolSlotService } from "../src/main/plugin-surfaces/tool-slot-service";
 import { hostIpcResult } from "../src/main/ipc/host-ipc-result";
 

@@ -6,8 +6,8 @@ import {
   ToolRegistry,
   TOOL_CALL_NAME,
   TOOL_SEARCH_NAME,
-} from "@anypal/tool-runtime";
-import type { ToolContext } from "@anypal/contracts";
+} from "@yomni/tool-runtime";
+import type { ToolContext } from "@yomni/contracts";
 import { PiToolCatalog } from "../src/pi-tool-catalog";
 
 const context: ToolContext = {

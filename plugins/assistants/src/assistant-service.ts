@@ -5,11 +5,11 @@ import type {
   ConversationPatch,
   SessionId,
   ConversationWorkspaceBinding,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   ConversationWorkflowSnapshot as NativeConversation,
   ConversationWorkflowSummary as NativeConversationSummary,
-} from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
 import type {
   AssistantInput,
   AssistantSummary,

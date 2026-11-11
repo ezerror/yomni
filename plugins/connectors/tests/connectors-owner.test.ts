@@ -5,11 +5,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { __bindPluginModule } from "@anypal/plugin-sdk";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { __bindPluginModule } from "@yomni/plugin-sdk";
 import {
   ConnectorsClient,
   CONNECTOR_CATALOG_CONTRACT,
@@ -17,13 +17,13 @@ import {
   CONNECTOR_OAUTH_CONTRACT,
   MCP_CONFIGURATIONS_CONTRACT,
   CONNECTOR_CONFIGURATION_READ_CONTRACT,
-} from "@anypal/plugin-sdk/connectors";
+} from "@yomni/plugin-sdk/connectors";
 import {
   TOOL_PROVIDER_CONTRACT,
   type ToolProviderCatalog,
-} from "@anypal/contracts/tool-provider";
-import type { PluginContext, ServiceHandle } from "@anypal/contracts/plugin";
-import type { ToolContext } from "@anypal/contracts";
+} from "@yomni/contracts/tool-provider";
+import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
+import type { ToolContext } from "@yomni/contracts";
 import { activate } from "../src/index";
 import pkg from "../package.json";
 import manifest from "../pal-manifest.json";

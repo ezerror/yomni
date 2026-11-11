@@ -1,4 +1,4 @@
-import type { ModelProfile } from "@anypal/contracts";
+import type { ModelProfile } from "@yomni/contracts";
 export const profile: ModelProfile = {
   id: "service",
   name: "DeepSeek",

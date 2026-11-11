@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { RotateCcw, X } from "@anypal/ui/icons";
-import { Tooltip } from "@anypal/ui/tooltip";
+import { RotateCcw, X } from "@yomni/ui/icons";
+import { Tooltip } from "@yomni/ui/tooltip";
 
 export function PluginAudioFeedback({
   anchor,

@@ -2,24 +2,24 @@ import { afterEach, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, isAbsolute } from "node:path";
-import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
+import { PluginRuntime, type PluginSource } from "@yomni/plugin-host";
 import {
   NotificationsClient,
   NotificationPublisherClient,
   NotificationPendingClient,
-} from "@anypal/plugin-sdk/notifications";
-import { createNotificationActions } from "@anypal/plugin-sdk/notification-actions";
+} from "@yomni/plugin-sdk/notifications";
+import { createNotificationActions } from "@yomni/plugin-sdk/notification-actions";
 import {
   NOTIFICATIONS_QUERY,
   NOTIFICATIONS_MANAGEMENT,
   NOTIFICATIONS_PUBLISHER,
   NOTIFICATIONS_PENDING,
   NOTIFICATION_ACTIONS,
-} from "@anypal/contracts/notifications-entry";
-import { PLATFORM_TASKS_CATALOG_CONTRACT } from "@anypal/contracts/plugin-catalog";
-import { AGENT_TOOLS_CATALOG_CONTRACT } from "@anypal/contracts/agent-tools";
-import { RUN_EXECUTION_QUERY } from "@anypal/contracts/run-execution";
-import { CONVERSATION_WORKFLOW_QUERY } from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/notifications-entry";
+import { PLATFORM_TASKS_CATALOG_CONTRACT } from "@yomni/contracts/plugin-catalog";
+import { AGENT_TOOLS_CATALOG_CONTRACT } from "@yomni/contracts/agent-tools";
+import { RUN_EXECUTION_QUERY } from "@yomni/contracts/run-execution";
+import { CONVERSATION_WORKFLOW_QUERY } from "@yomni/contracts/conversation-workflow";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -158,7 +158,7 @@ async function fixture() {
       query: runtime.serviceHandle("example.ui", "query")!,
       management: runtime.serviceHandle("example.ui", "management")!,
     });
-  const publisher = (scope?: import("@anypal/contracts").ServiceCallScope) =>
+  const publisher = (scope?: import("@yomni/contracts").ServiceCallScope) =>
     new NotificationPublisherClient(
       runtime.serviceHandle("example.publisher", "publish")!,
       scope,
@@ -474,7 +474,7 @@ test("ordinary approval and run directories drive reminders without main callbac
     contract: { contract: string; apiVersion: number },
     permission: string,
     methods: NonNullable<
-      import("@anypal/contracts/plugin").PluginService["methods"]
+      import("@yomni/contracts/plugin").PluginService["methods"]
     >,
     event?: { name: string; listeners: Set<(value: unknown) => void> },
   ): PluginSource {

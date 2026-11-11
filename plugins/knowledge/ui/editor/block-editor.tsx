@@ -41,7 +41,7 @@ import {
   EditorOutline,
   useUi,
   type EditorOutlineItem,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import { blocksToMarkdown, type KnowledgeBlock } from "../../src/blocks.ts";
 import {
   fromEditorBlocks,

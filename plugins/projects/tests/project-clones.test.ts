@@ -33,7 +33,7 @@ async function fixture() {
       "-C",
       repository,
       "-c",
-      "user.name=PAL fixture",
+      "user.name=Yomni fixture",
       "-c",
       "user.email=fixture@example.invalid",
       "commit",

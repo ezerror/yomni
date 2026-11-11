@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { StorageUsageService } from "../src/storage-usage";
-import type { NativeStorageUsage } from "@anypal/contracts/storage-usage";
+import type { NativeStorageUsage } from "@yomni/contracts/storage-usage";
 it("shares one in-flight scan across reads and refreshes, then publishes the owner aggregation", async () => {
   let complete!: (value: NativeStorageUsage) => void;
   const scan = vi.fn(

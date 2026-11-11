@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 
 // Isolated desktop acceptance server: no model calls, account access or tools.
-const log = process.env.PAL_TEST_CLI_REQUESTS;
+const log =
+  process.env.YOMNI_TEST_CLI_REQUESTS ?? process.env.PAL_TEST_CLI_REQUESTS;
 if (!log) throw new Error("Missing isolated CLI request log");
 const send = (value) => process.stdout.write(JSON.stringify(value) + "\n");
 const options = {

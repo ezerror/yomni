@@ -1,5 +1,5 @@
-import type { PluginService } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginService } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type { FileChange } from "./write-transaction";
 
 export interface AppliedFileChange {

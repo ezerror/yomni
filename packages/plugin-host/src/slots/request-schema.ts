@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PluginSlotRequest } from "@anypal/contracts";
+import type { PluginSlotRequest } from "@yomni/contracts";
 import {
   frontendServiceCallSchema,
   frontendServiceOpenSchema,

@@ -9,22 +9,22 @@ import type {
   PluginServiceMethod,
   ServiceCallContext,
   ServiceCallScope,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   NativeComposerDraftBinding,
   NativeConversationReceipt,
   SessionId,
-} from "@anypal/contracts";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { createComposerInputs } from "./inputs";
-import type { RunExecutionInput } from "@anypal/contracts/run-execution";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+import type { RunExecutionInput } from "@yomni/contracts/run-execution";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import {
   COMPOSER_DRAFTS_CONTRACT,
   COMPOSER_READ_PERMISSION as READ,
   COMPOSER_WRITE_PERMISSION as WRITE,
-} from "@anypal/contracts/composer-drafts";
-import type { PluginUiFrameSnapshot } from "@anypal/contracts/ui-frames";
+} from "@yomni/contracts/composer-drafts";
+import type { PluginUiFrameSnapshot } from "@yomni/contracts/ui-frames";
 import { ComposerStartJournal, type ComposerStartScope } from "./start-journal";
 import manifest from "../pal-manifest.json";
 const bindingSchema = z
@@ -212,8 +212,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
   });
   return {
-    slots: manifest.declarations.provides.slots as import("@anypal/contracts").PluginSlotDefinition[],
-    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    slots: manifest.declarations.provides.slots as import("@yomni/contracts").PluginSlotDefinition[],
+    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
@@ -293,7 +293,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                     sessionId,
                     signal: context.signal,
                   },
-                )) as import("@anypal/contracts").StartedRun;
+                )) as import("@yomni/contracts").StartedRun;
                 return receipt(
                   { sessionId, runId: started.runId },
                   identity.projectId,

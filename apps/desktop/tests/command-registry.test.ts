@@ -300,7 +300,7 @@ describe("plugin command registry", () => {
       title: "Read",
       visibility: "private" as "private" | "public",
       readOnly: true,
-      requiredPermissions: [] as import("@anypal/contracts").PluginPermission[],
+      requiredPermissions: [] as import("@yomni/contracts").PluginPermission[],
       inputSchema: {
         type: "object",
         properties: { value: { type: "string" } },
@@ -423,15 +423,23 @@ describe("plugin command registry", () => {
   it("resolves account menu text from any registered plugin without changing its declaration", () => {
     const registry = new CommandRegistry(() => true);
     let active = false;
-    registry.register("demo", [{
-      id: "demo.toggle",
-      title: "Toggle",
-      accountMenu: { title: "Enable" },
-      resolveAccountMenu: ({ projectId }) => ({ title: active ? `Disable ${projectId}` : "Enable" }),
-      run() {},
-      inputSchema: { type: "object" },
-      requiredPermissions: [],
-    }], new AbortController().signal);
+    registry.register(
+      "demo",
+      [
+        {
+          id: "demo.toggle",
+          title: "Toggle",
+          accountMenu: { title: "Enable" },
+          resolveAccountMenu: ({ projectId }) => ({
+            title: active ? `Disable ${projectId}` : "Enable",
+          }),
+          run() {},
+          inputSchema: { type: "object" },
+          requiredPermissions: [],
+        },
+      ],
+      new AbortController().signal,
+    );
     expect(registry.list("work")[0]?.accountMenu?.title).toBe("Enable");
     active = true;
     expect(registry.list("work")[0]?.accountMenu?.title).toBe("Disable work");

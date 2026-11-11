@@ -1,6 +1,6 @@
 import { stageRemoteAttachment } from "./local-attachments";
-import { physicalPath } from "@anypal/plugin-sdk/workspace-path";
-import type { ModelRequest } from "@anypal/contracts";
+import { physicalPath } from "@yomni/plugin-sdk/workspace-path";
+import type { ModelRequest } from "@yomni/contracts";
 import type { RuntimePorts, ThreadBinding } from "../adapter";
 
 const fileTypes = new Set([

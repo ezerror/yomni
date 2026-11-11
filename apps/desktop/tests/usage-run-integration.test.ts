@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import type { ModelAdapter } from "@anypal/contracts";
+import type { ModelAdapter } from "@yomni/contracts";
 import {
   builtSource,
   createRunOwnerFixture,

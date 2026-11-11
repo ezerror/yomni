@@ -6,14 +6,14 @@ import type {
   ModelAdapter,
   ModelProfile,
   ModelRequest,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   openAiMessages,
   anthropicMessages,
 } from "../../../tools/test-fixtures/model-wire";
 import { withUserImages } from "../src/user-image-adapter";
 import { modelOwnerFixture } from "../../../tools/test-fixtures/model-owner";
-import type { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+import type { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 
 async function createAttachmentClient(root: string) {

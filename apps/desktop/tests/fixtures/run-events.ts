@@ -1,5 +1,5 @@
-import type { RunEvent } from "@anypal/contracts";
-import type { PluginSource } from "@anypal/plugin-host";
+import type { RunEvent } from "@yomni/contracts";
+import type { PluginSource } from "@yomni/plugin-host";
 import { runProtocolSource } from "./run-protocol";
 
 /** Standard RunQuery event source for projection tests; it owns no execution. */

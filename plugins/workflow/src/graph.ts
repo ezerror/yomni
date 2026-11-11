@@ -1,7 +1,7 @@
 import type {
   ConversationExecutorRef,
   ModelSelection,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export const WORKFLOW_REASONING_EFFORTS: readonly ModelSelection["reasoningEffort"][] =
   ["none", "minimal", "low", "medium", "high", "xhigh", "max", "default"];

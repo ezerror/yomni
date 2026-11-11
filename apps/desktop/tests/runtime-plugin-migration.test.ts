@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
-import type { ToolContext } from "@anypal/contracts/agent";
+import type { ToolContext } from "@yomni/contracts/agent";
 
 it("activates migrated pets and voice with real declarations and command dispatch", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-runtime-plugins-"));

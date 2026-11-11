@@ -1,14 +1,14 @@
 import { EventEmitter } from "node:events";
 import { join } from "node:path";
-import { pal } from "@anypal/plugin-sdk";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { ToolContext } from "@anypal/contracts/agent";
-import { networkFetch } from "@anypal/plugin-sdk/network-transport";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import { yomni } from "@yomni/plugin-sdk";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { ToolContext } from "@yomni/contracts/agent";
+import { networkFetch } from "@yomni/plugin-sdk/network-transport";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 import type {
   BrowserExtensionNativePort,
   NativeBrowserExtension,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { BrowserExtensions } from "./browser-extensions";
 import { PageChromeStore } from "./store-document";
 
@@ -176,8 +176,8 @@ export class BrowserExtensionActions {
       if (input.source !== "store") {
         const picked =
           input.source === "directory"
-            ? await pal.picker.directory({})
-            : await pal.picker.files({ multiple: false });
+            ? await yomni.picker.directory({})
+            : await yomni.picker.files({ multiple: false });
         const path =
           typeof picked === "string"
             ? picked
@@ -190,7 +190,7 @@ export class BrowserExtensionActions {
       return this.manager.install(native, source, {
         signal,
         approve: async (manifest) =>
-          pal.dialog.confirm({
+          yomni.dialog.confirm({
             title: locale.startsWith("zh")
               ? "安装浏览器扩展"
               : "Install browser extension",

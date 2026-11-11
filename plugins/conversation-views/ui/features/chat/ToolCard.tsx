@@ -1,11 +1,11 @@
-import { ToolExecution } from "@anypal/ui/tool-execution";
-import { AlertCircle } from "@anypal/ui/icons";
+import { ToolExecution } from "@yomni/ui/tool-execution";
+import { AlertCircle } from "@yomni/ui/icons";
 import type {
   ChatMessage,
   ToolCall,
   ToolDefinition,
   ToolPresentation,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   parsedResult,
   toolMetric,

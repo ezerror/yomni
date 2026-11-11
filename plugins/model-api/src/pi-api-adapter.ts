@@ -1,8 +1,8 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import type { ModelAdapter } from "@anypal/model-transport";
-import type { ReasoningEffort } from "@anypal/contracts/model-profiles";
+import type { ModelAdapter } from "@yomni/model-transport";
+import type { ReasoningEffort } from "@yomni/contracts/model-profiles";
 import { completionEndpoint } from "./endpoint";
-import { PiModelAdapter, type PiStreamSource } from "@anypal/model-transport";
+import { PiModelAdapter, type PiStreamSource } from "@yomni/model-transport";
 
 export interface PiApiOptions {
   readonly protocol?: "openai-chat" | "anthropic-messages";
@@ -20,7 +20,7 @@ export interface PiApiOptions {
   readonly extraBody?: Readonly<Record<string, unknown>>;
 }
 
-/** Describe a configured API connection without replacing PAL's model catalog. */
+/** Describe a configured API connection without replacing Yomni's model catalog. */
 export function piApiModel(
   options: PiApiOptions,
   known?: Model<Api>,

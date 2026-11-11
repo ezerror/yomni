@@ -1,5 +1,5 @@
-import { UserRound } from "@anypal/ui/icons";
-import type { UserAccount } from "@anypal/contracts/user-accounts";
+import { UserRound } from "@yomni/ui/icons";
+import type { UserAccount } from "@yomni/contracts/user-accounts";
 export function UserAvatar({ user }: { user: UserAccount | null }) {
   return (
     <span className="user-avatar">

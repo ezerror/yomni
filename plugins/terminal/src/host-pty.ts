@@ -1,8 +1,8 @@
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
-import type { ProcessSnapshot } from "@anypal/plugin-sdk/desktop";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
+import type { ProcessSnapshot } from "@yomni/plugin-sdk/desktop";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 

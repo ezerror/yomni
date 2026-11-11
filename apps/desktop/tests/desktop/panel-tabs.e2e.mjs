@@ -23,8 +23,8 @@ const application = await electron.launch({
   args: [bootstrap],
   env: {
     ...process.env,
-    PAL_TEST_DATA: data,
-    PAL_TEST_OUTPUT: resolve("out"),
+    YOMNI_TEST_DATA: data,
+    YOMNI_TEST_OUTPUT: resolve("out"),
     ELECTRON_RENDERER_URL: "",
   },
 });
@@ -126,28 +126,44 @@ try {
   }
   await host.evaluate(() => {
     window.contextResult = undefined;
-    void window.pal.panelMenu.show({ x: 100, y: 100, items: [
-      { id: "move", label: "Move to bottom panel" },
-      { id: "horizontal", label: "Split right" },
-      { id: "vertical", label: "Split down" },
-      { id: "separator", label: "", separator: true },
-      { id: "close", label: "Close tab" },
-      { id: "left", label: "Close tabs to the left", disabled: true },
-      { id: "right", label: "Close tabs to the right", disabled: true },
-    ] }).then(value => { window.contextResult = value; });
+    void window.pal.panelMenu
+      .show({
+        x: 100,
+        y: 100,
+        items: [
+          { id: "move", label: "Move to bottom panel" },
+          { id: "horizontal", label: "Split right" },
+          { id: "vertical", label: "Split down" },
+          { id: "separator", label: "", separator: true },
+          { id: "close", label: "Close tab" },
+          { id: "left", label: "Close tabs to the left", disabled: true },
+          { id: "right", label: "Close tabs to the right", disabled: true },
+        ],
+      })
+      .then((value) => {
+        window.contextResult = value;
+      });
   });
-  const context = application.windows().find(page => page.url().includes("/menu.html"));
+  const context = application
+    .windows()
+    .find((page) => page.url().includes("/menu.html"));
   await expect(context.getByRole("menuitem")).toHaveCount(6);
   await expect(context.locator(".mu-menu-separator")).toHaveCount(1);
-  const rows = await context.getByRole("menuitem").evaluateAll(nodes => nodes.map(node => ({
-    icon: !!node.querySelector("svg"),
-    x: node.querySelector("span:last-child").getBoundingClientRect().left,
-  })));
-  assert.ok(rows.every(row => row.icon));
-  assert.ok(rows.every(row => Math.abs(row.x - rows[0].x) < 1));
+  const rows = await context.getByRole("menuitem").evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      icon: !!node.querySelector("svg"),
+      x: node.querySelector("span:last-child").getBoundingClientRect().left,
+    })),
+  );
+  assert.ok(rows.every((row) => row.icon));
+  assert.ok(rows.every((row) => Math.abs(row.x - rows[0].x) < 1));
   await context.screenshot({ path: join(artifacts, "tab-context.png") });
-  await context.getByRole("menuitem", { name: "Close tab", exact: true }).click();
-  await expect.poll(() => host.evaluate(() => window.contextResult)).toBe("close");
+  await context
+    .getByRole("menuitem", { name: "Close tab", exact: true })
+    .click();
+  await expect
+    .poll(() => host.evaluate(() => window.contextResult))
+    .toBe("close");
   console.log(`Panel tab native popup checks passed: ${artifacts}`);
 } finally {
   await application.close();

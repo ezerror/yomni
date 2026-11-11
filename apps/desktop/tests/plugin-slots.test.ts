@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   PluginSlotContribution,
   PluginSlotSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   KindRegistry,
   schema,

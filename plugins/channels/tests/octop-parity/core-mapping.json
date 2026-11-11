@@ -9,7 +9,7 @@
         "titlePattern": "^Octop runtime parity keeps stable distinct account identities and excludes unknown private fields from public views$"
       }
     ],
-    "reason": "PAL uses persistent native UUID accounts instead of ephemeral EchoChannel hex identifiers; identity remains distinct and stable after save."
+    "reason": "Yomni uses persistent native UUID accounts instead of ephemeral EchoChannel hex identifiers; identity remains distinct and stable after save."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -40,14 +40,14 @@
     "sourceTest": "TestBaseChannel.test_parse_inbound_string",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "The test exercises EchoChannel-specific Python string parsing. PAL requires a normalized ChannelMessage at the host callback; each actual platform parser has its own executable source mapping."
+    "reason": "The test exercises EchoChannel-specific Python string parsing. Yomni requires a normalized ChannelMessage at the host callback; each actual platform parser has its own executable source mapping."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_parse_inbound_message_passthrough",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "The Python overload returning the identical InboundMessage object is not exposed by PAL; transports always provide typed native envelopes rather than a Python model pass-through API."
+    "reason": "The Python overload returning the identical InboundMessage object is not exposed by Yomni; transports always provide typed native envelopes rather than a Python model pass-through API."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -83,7 +83,7 @@
         "titlePattern": "^Octop enterprise parity WeCom sends proactive markdown and keeps one stream identity through final output$"
       }
     ],
-    "reason": "An outbound adapter without a callback envelope sends to its explicit chat; PAL does not expose the Python manager method."
+    "reason": "An outbound adapter without a callback envelope sends to its explicit chat; Yomni does not expose the Python manager method."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -95,14 +95,14 @@
         "titlePattern": "^Octop framework parity never persists callback tokens or webhooks in durable native routes$"
       }
     ],
-    "reason": "PAL persists only stable route identity and never saves stale reply tokens/webhooks; transport routing metadata is explicit."
+    "reason": "Yomni persists only stable route identity and never saves stale reply tokens/webhooks; transport routing metadata is explicit."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_enqueue_without_callback_warns",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "A PAL adapter cannot be created without its mandatory host.receive capability, so there is no callback-less enqueue API or warning path to reproduce."
+    "reason": "A Yomni adapter cannot be created without its mandatory host.receive capability, so there is no callback-less enqueue API or warning path to reproduce."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -138,7 +138,7 @@
         "titlePattern": "^Octop runtime parity strips raw closed and unclosed reasoning blocks from native output"
       }
     ],
-    "reason": "An unfinished think block is withheld and PAL emits its localized completion acknowledgment."
+    "reason": "An unfinished think block is withheld and Yomni emits its localized completion acknowledgment."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -150,7 +150,7 @@
         "titlePattern": "^Octop framework parity relays cumulative native text without duplicating complete snapshots$"
       }
     ],
-    "reason": "The native host supplies cumulative snapshots, so PAL relays each snapshot once instead of accumulating Python DELTA events again."
+    "reason": "The native host supplies cumulative snapshots, so Yomni relays each snapshot once instead of accumulating Python DELTA events again."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -186,7 +186,7 @@
         "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=false$"
       }
     ],
-    "reason": "Disabled reasoning is excluded; PAL still acknowledges a completed empty run instead of silently producing no final status."
+    "reason": "Disabled reasoning is excluded; Yomni still acknowledges a completed empty run instead of silently producing no final status."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -306,7 +306,7 @@
         "titlePattern": "^Octop runtime parity uses WeCom reply defaults and accepts explicit overrides$"
       }
     ],
-    "reason": "The default account hides thinking on WeCom; PAL retains its explicit persisted display toggle rather than a private Python constructor override."
+    "reason": "The default account hides thinking on WeCom; Yomni retains its explicit persisted display toggle rather than a private Python constructor override."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -318,7 +318,7 @@
         "titlePattern": "^Octop runtime parity uses WeCom reply defaults and accepts explicit overrides$"
       }
     ],
-    "reason": "The default Weixin account hides thinking, while explicit PAL display configuration remains authoritative."
+    "reason": "The default Weixin account hides thinking, while explicit Yomni display configuration remains authoritative."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -342,14 +342,14 @@
         "titlePattern": "^Octop runtime parity prefers inbound bytes over URLs and forwards all native output media$"
       }
     ],
-    "reason": "Typed inline bytes take priority over a remote URL; arbitrary backend local_path access is not part of the PAL attachment contract."
+    "reason": "Typed inline bytes take priority over a remote URL; arbitrary backend local_path access is not part of the Yomni attachment contract."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestLoadMediaBytes.test_local_path_without_backend_raises",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL deliberately does not allow arbitrary plugin local_path reads. Host-owned attachment bytes replace the private Python MediaBackend API."
+    "reason": "Yomni deliberately does not allow arbitrary plugin local_path reads. Host-owned attachment bytes replace the private Python MediaBackend API."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -399,7 +399,7 @@
         "titlePattern": "^Octop runtime parity reserves one rate slot for the whole streamed reply$"
       }
     ],
-    "reason": "PAL quota belongs to the logical reply, not each low-level send; proactive transport routing is separately exercised."
+    "reason": "Yomni quota belongs to the logical reply, not each low-level send; proactive transport routing is separately exercised."
   },
   {
     "sourceFile": "tests/test_channel.py",
@@ -459,7 +459,7 @@
         "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
       }
     ],
-    "reason": "Known credential strings are normalized; PAL deliberately retains private adapter options while public snapshots whitelist declared fields."
+    "reason": "Known credential strings are normalized; Yomni deliberately retains private adapter options while public snapshots whitelist declared fields."
   },
   {
     "sourceFile": "tests/test_channel_config.py",
@@ -495,7 +495,7 @@
         "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
       }
     ],
-    "reason": "The reference app_key/app_secret names map to PAL canonical client_id/client_secret."
+    "reason": "The reference app_key/app_secret names map to Yomni canonical client_id/client_secret."
   },
   {
     "sourceFile": "tests/test_channel_config.py",
@@ -507,14 +507,14 @@
         "titlePattern": "^Octop runtime parity validates configured credentials while allowing disabled drafts$"
       }
     ],
-    "reason": "PAL validates missing required credentials with actionable generic errors; field-list exposure is not the public error format."
+    "reason": "Yomni validates missing required credentials with actionable generic errors; field-list exposure is not the public error format."
   },
   {
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_base_missing_credentials_default_empty",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python abstract ChannelConfig construction has no PAL equivalent; every persisted native account has an actual channel kind and its declared required credential schema."
+    "reason": "Python abstract ChannelConfig construction has no Yomni equivalent; every persisted native account has an actual channel kind and its declared required credential schema."
   },
   {
     "sourceFile": "tests/test_channel_config.py",
@@ -526,7 +526,7 @@
         "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
       }
     ],
-    "reason": "PAL supports its flat token DTO and a validated accounts array; the adapter resolves the token without synthesizing a Python config class."
+    "reason": "Yomni supports its flat token DTO and a validated accounts array; the adapter resolves the token without synthesizing a Python config class."
   },
   {
     "sourceFile": "tests/test_channel_config.py",
@@ -569,7 +569,7 @@
     "sourceTest": "test_channel_credentials_error_carries_structured_data",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL public actions use an actionable generic credential error without returning Python exception attributes; required-field rejection is covered separately."
+    "reason": "Yomni public actions use an actionable generic credential error without returning Python exception attributes; required-field rejection is covered separately."
   },
   {
     "sourceFile": "tests/test_group_context.py",

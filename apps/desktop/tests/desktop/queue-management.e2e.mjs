@@ -45,7 +45,7 @@ let app;
 async function launch() {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
   await page.getByText(initial.title, { exact: true }).click();
@@ -304,7 +304,7 @@ try {
   app = undefined;
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   page = await app.firstWindow();
   await page.getByText(clearFixture.title, { exact: true }).click();
@@ -333,7 +333,7 @@ try {
   app = undefined;
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   page = await app.firstWindow();
   await page.getByText(moveFixture.title, { exact: true }).click();

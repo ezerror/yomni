@@ -7,8 +7,8 @@ import React, {
 import { createRoot } from "react-dom/client";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
-import { UiProvider } from "@anypal/ui";
-import "@anypal/ui/styles.css";
+import { UiProvider } from "@yomni/ui";
+import "@yomni/ui/styles.css";
 import {
   PageTransition,
   usePagePreparation,

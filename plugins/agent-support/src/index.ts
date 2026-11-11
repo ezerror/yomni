@@ -3,8 +3,8 @@ import type {
   PluginModule,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
-import type { PluginPermissionDefinition } from "@anypal/contracts";
+} from "@yomni/contracts/plugin";
+import type { PluginPermissionDefinition } from "@yomni/contracts";
 import {
   AGENT_SUPPORT_CONTEXT_CONTRACT,
   AGENT_SUPPORT_PROMPTS_CONTRACT,
@@ -16,9 +16,9 @@ import {
   AGENT_SUPPORT_OBSERVATIONS_CONTRACT,
   AGENT_SUPPORT_WORKSPACE_CONTRACT,
   AGENT_SUPPORT_PERMISSIONS as permissions,
-} from "@anypal/contracts/agent-support";
+} from "@yomni/contracts/agent-support";
 import { AgentSupportOwner } from "./owner";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 
 export const activate: PluginModule["activate"] = async (host) => {
   const owner = new AgentSupportOwner(host);

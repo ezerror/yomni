@@ -1,7 +1,7 @@
 import Ajv from "ajv";
 import Ajv2019 from "ajv/dist/2019.js";
 import Ajv2020 from "ajv/dist/2020.js";
-import type { ToolDefinition } from "@anypal/contracts";
+import type { ToolDefinition } from "@yomni/contracts";
 /** Validates executable metadata before a dynamically discovered tool enters the catalog. */
 export function validateToolDefinition(input: unknown): ToolDefinition {
   const value = structuredClone(input) as ToolDefinition;

@@ -9,7 +9,7 @@ const output = resolve("artifacts/desktop/brand-logo");
 await mkdir(output, { recursive: true });
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
+  YOMNI_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -51,7 +51,7 @@ try {
     const logo = page.locator(".app-sidebar-logo");
     await expect(logo).toBeVisible();
     await expect(
-      page.getByRole("img", { name: "AnyPal", exact: true }),
+      page.getByRole("img", { name: "Yomni", exact: true }),
     ).toBeVisible();
     await expect(logo).toHaveCSS("width", "132px");
     await expect(logo).toHaveAttribute("viewBox", "0 0 1320 365");

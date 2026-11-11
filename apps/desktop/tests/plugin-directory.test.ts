@@ -98,7 +98,9 @@ describe("plugin directory scanning", () => {
     expect(scan).toEqual({ sources: [], errors: [] });
   });
 
-  it.runIf(process.env.PAL_INTEGRATION === "1")(
+  it.runIf(
+    (process.env.YOMNI_INTEGRATION ?? process.env.PAL_INTEGRATION) === "1",
+  )(
     "scans the repository plugins root and every shipped plugin loads",
     async () => {
       const repositoryPluginsRoot = pluginPath();

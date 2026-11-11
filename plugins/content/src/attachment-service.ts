@@ -6,7 +6,7 @@ import type {
   AttachmentExtraction,
   BrowserAnnotationMetadata,
   ToolImage,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   attachmentTextRevision,
   extractAttachmentText,
@@ -14,7 +14,7 @@ import {
 import { readJson, writeJson } from "./atomic-json";
 import { readExactFile } from "./read-exact-file";
 import { detectAttachmentMime } from "./attachment-format";
-import { type AttachmentTextPage } from "@anypal/contracts/attachments";
+import { type AttachmentTextPage } from "@yomni/contracts/attachments";
 import { attachmentSchema } from "./attachment-schema";
 
 export type AttachmentExtractor = (
@@ -276,7 +276,7 @@ export class AttachmentService {
   }
   async bytes(
     id: string,
-  ): Promise<import("@anypal/contracts/attachments").AttachmentBytes> {
+  ): Promise<import("@yomni/contracts/attachments").AttachmentBytes> {
     const file = await this.get(id);
     const handle = await open(file.path, "r");
     try {

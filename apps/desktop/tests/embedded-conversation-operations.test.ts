@@ -2,7 +2,7 @@ import { configurationLifecycleSource } from "../src/main/platform/configuration
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 
 import { expect, it, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import { mkdtemp, mkdir, stat, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -13,7 +13,7 @@ import {
   type ConversationCatalogEvent,
   type PluginContext,
   type SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 const CONVERSATION_OWNER = "pal.app-conversations",
   CONVERSATION_READ = "pal.app-conversations.read";
@@ -25,13 +25,13 @@ import { isolatedProjectOwner } from "./fixtures/project-owner";
 import {
   PROJECT_CATALOG_CONTRACT,
   PROJECT_OPERATIONS_CONTRACT,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { ConversationService } from "../src/main/services/conversation-service";
 import {
   conversationOwnerSources,
   connectConversationClient,
 } from "./fixtures/conversation-bridge";
-import { CONVERSATION_RECORDS_WRITE } from "@anypal/contracts/conversation-records";
+import { CONVERSATION_RECORDS_WRITE } from "@yomni/contracts/conversation-records";
 
 it("routes workspace and external conversation observers through declared project and conversation providers", async () => {
   const directory = await mkdtemp(

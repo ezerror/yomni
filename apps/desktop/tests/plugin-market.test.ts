@@ -11,8 +11,8 @@ import {
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { x } from "tar";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { GrantLedger } from "../src/main/plugins/grant-ledger";
 import {

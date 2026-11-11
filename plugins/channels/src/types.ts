@@ -1,7 +1,7 @@
 import type {
   ConversationExecutorRef,
   ModelSelection,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export const CHANNEL_KINDS = [
   "weixin",

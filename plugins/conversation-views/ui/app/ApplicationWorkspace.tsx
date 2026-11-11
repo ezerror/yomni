@@ -1,35 +1,35 @@
 import { useProjectScopeRestore } from "./use-project-scope-restore";
-import { useApplicationContributions } from "@anypal/ui-runtime";
-import { useComposerDrafts } from "@anypal/plugin-sdk/composer-ui";
-import type { NotificationNavigation } from "@anypal/contracts/notifications-entry";
-import { Blocks, Plug } from "@anypal/ui/icons";
+import { useApplicationContributions } from "@yomni/ui-runtime";
+import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
+import type { NotificationNavigation } from "@yomni/contracts/notifications-entry";
+import { Blocks, Plug } from "@yomni/ui/icons";
 import type {
   ApplicationLayoutRegions,
   WorkspaceModes,
-} from "@anypal/contracts/application-ui";
-import { PluginWorkbench } from "@anypal/ui-runtime";
-import { useUiPosition } from "@anypal/ui-runtime";
-import type { PluginUiActions } from "@anypal/ui-runtime";
+} from "@yomni/contracts/application-ui";
+import { PluginWorkbench } from "@yomni/ui-runtime";
+import { useUiPosition } from "@yomni/ui-runtime";
+import type { PluginUiActions } from "@yomni/ui-runtime";
 import { runApi } from "./run-api";
 import { ChildConversationPanel } from "../features/chat/ChildConversationPanel";
-import { ApplicationContribution } from "@anypal/ui-runtime";
+import { ApplicationContribution } from "@yomni/ui-runtime";
 import {
   ApplicationPlatformProvider,
   useApplicationPlatform,
-} from "@anypal/plugin-sdk/application-react-context";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-react-context";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { conversationWorkspace } from "./conversation-workspace";
-import { scopedCommands } from "@anypal/plugin-sdk/application-clients";
+import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId, domainUiRequest } from "./project-scope";
 import { WORKBENCH_OPEN_CONVERSATION } from "./workbench-tray";
-import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import {
   useConversationReadTracking,
   useConversationUnread,
 } from "../features/conversations/conversation-read-state";
-import { Button } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
 import {
   ConversationNavigation,
   ConversationRoutingError,
@@ -43,15 +43,15 @@ import type {
   NativeConversationPresentation,
   WorkspaceModeContext,
   PluginWorkspaceModeProps,
-} from "@anypal/contracts";
-import { WorkspaceModePicker, WorkspaceModeRenderer } from "@anypal/ui-runtime";
+} from "@yomni/contracts";
+import { WorkspaceModePicker, WorkspaceModeRenderer } from "@yomni/ui-runtime";
 import { reportOperationError } from "../features/errors/operation-error-events";
-import { ActivityBar } from "@anypal/ui-runtime";
+import { ActivityBar } from "@yomni/ui-runtime";
 import type { SidebarDropEdge } from "./sidebar-drag";
-import { useWorkbenchPlacement } from "@anypal/ui-runtime";
-import { WorkbenchEntry, WorkbenchDropZone } from "@anypal/ui-runtime";
-import type { PluginUiDescriptor } from "@anypal/contracts";
-import "@anypal/ui-runtime/styles.css";
+import { useWorkbenchPlacement } from "@yomni/ui-runtime";
+import { WorkbenchEntry, WorkbenchDropZone } from "@yomni/ui-runtime";
+import type { PluginUiDescriptor } from "@yomni/contracts";
+import "@yomni/ui-runtime/styles.css";
 import {
   useRunStreamStore,
   useRunningSessions,
@@ -62,21 +62,21 @@ import { useGlobalModel } from "./useGlobalModel";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import { projectLabel } from "./project-label";
 import { I18nextProvider, useTranslation } from "react-i18next";
-import { PanelProvider } from "@anypal/ui-runtime";
+import { PanelProvider } from "@yomni/ui-runtime";
 import { useStableEvent } from "../features/chat/useStableEvent";
 import {
   SIDEBAR_COLLAPSE_WIDTH,
   useResponsivePanelVisibility,
-} from "@anypal/ui-runtime";
-import { PanelDock } from "@anypal/ui-runtime";
+} from "@yomni/ui-runtime";
+import { PanelDock } from "@yomni/ui-runtime";
 import {
   LEFT_SIDEBAR_MIN_WIDTH,
   LEFT_SIDEBAR_DEFAULT_WIDTH,
   leftSidebarWidth,
   leftSidebarDragWidth,
-} from "@anypal/ui-runtime";
-import { PluginUiProvider } from "@anypal/ui-runtime";
-import { scopedUiSession } from "@anypal/ui-runtime";
+} from "@yomni/ui-runtime";
+import { PluginUiProvider } from "@yomni/ui-runtime";
+import { scopedUiSession } from "@yomni/ui-runtime";
 import {
   OperationErrorCard,
   OperationErrorOverlay,
@@ -149,7 +149,7 @@ function ProjectProjection({
 }: {
   locale: string;
   onSnapshot: (value: {
-    snapshot: import("@anypal/contracts").ProjectSnapshot | null;
+    snapshot: import("@yomni/contracts").ProjectSnapshot | null;
     busy: boolean;
     error: string;
   }) => void;
@@ -171,7 +171,7 @@ function ProjectProjection({
   return <ProjectFallback onSnapshot={onSnapshot} />;
 }
 interface ProjectUiState {
-  snapshot: import("@anypal/contracts").ProjectSnapshot;
+  snapshot: import("@yomni/contracts").ProjectSnapshot;
   error: string;
   busy: boolean;
 }
@@ -193,7 +193,7 @@ function StreamingChatWorkspace({
 
 interface ApplicationNavigation {
   readonly projectId?: string | undefined;
-  readonly target: import("@anypal/contracts").NotificationTarget;
+  readonly target: import("@yomni/contracts").NotificationTarget;
   readonly key: number;
   readonly attention?: boolean | undefined;
   readonly messageId?: string | undefined;
@@ -218,7 +218,7 @@ export function ApplicationWorkspace({
   });
   const receiveProjects = useStableEvent(
     (value: {
-      snapshot: import("@anypal/contracts").ProjectSnapshot | null;
+      snapshot: import("@yomni/contracts").ProjectSnapshot | null;
       busy: boolean;
       error: string;
     }) => {
@@ -258,7 +258,7 @@ export function ApplicationWorkspace({
   const [routingFailure, setRoutingFailure] = useState<{
     sessionId: string;
     code: "unavailable" | "conflict";
-    target?: import("@anypal/contracts").NotificationTarget | undefined;
+    target?: import("@yomni/contracts").NotificationTarget | undefined;
     attention?: boolean | undefined;
     messageId?: string | undefined;
     expectedProjectId?: string | undefined;
@@ -330,7 +330,7 @@ export function ApplicationWorkspace({
     async (
       sessionId: string,
       options: {
-        target?: import("@anypal/contracts").NotificationTarget | undefined;
+        target?: import("@yomni/contracts").NotificationTarget | undefined;
         attention?: boolean | undefined;
         messageId?: string | undefined;
         expectedProjectId?: string | undefined;
@@ -349,7 +349,7 @@ export function ApplicationWorkspace({
       });
       try {
         let conversation = await conversationApi.get(
-          sessionId as import("@anypal/contracts").SessionId,
+          sessionId as import("@yomni/contracts").SessionId,
         );
         request.signal.throwIfAborted();
         if (!conversation || conversation.deletedAt)
@@ -679,11 +679,11 @@ function ProjectApp({
   modes: WorkspaceModes;
   onModeChange: (id: string) => void;
   scope: string;
-  projectItems: import("@anypal/contracts").ProjectSnapshot["items"];
+  projectItems: import("@yomni/contracts").ProjectSnapshot["items"];
   onScopeChange: (value: string) => Promise<boolean>;
   onOpenConversation: (
     item: Pick<
-      import("@anypal/contracts/conversation-workflow").ConversationWorkflowSummary,
+      import("@yomni/contracts/conversation-workflow").ConversationWorkflowSummary,
       "id"
     >,
     attention?: boolean,
@@ -702,7 +702,7 @@ function ProjectApp({
       request?: { action: "archive" | "hidden" | "select"; key: number },
     ) => React.ReactNode,
     onNew: (id: string) => void,
-    items: readonly import("@anypal/contracts/conversation-workflow").ConversationWorkflowSummary[],
+    items: readonly import("@yomni/contracts/conversation-workflow").ConversationWorkflowSummary[],
     statusIds?: readonly string[],
     presentation?: SidebarProjectPresentation,
   ) => React.ReactNode;
@@ -936,7 +936,7 @@ function ProjectApp({
       if (target.sessionId) {
         if (
           !(await onOpenConversation({
-            id: target.sessionId as import("@anypal/contracts").SessionId,
+            id: target.sessionId as import("@yomni/contracts").SessionId,
           }))
         )
           return;
@@ -985,7 +985,7 @@ function ProjectApp({
         if (target.sessionId) {
           if (
             !(await onOpenConversation({
-              id: target.sessionId as import("@anypal/contracts").SessionId,
+              id: target.sessionId as import("@yomni/contracts").SessionId,
             }))
           )
             throw new Error("Conversation source unavailable");
@@ -1136,7 +1136,7 @@ function ProjectApp({
     );
     void conversations
       .select(
-        target.sessionId as import("@anypal/contracts").SessionId,
+        target.sessionId as import("@yomni/contracts").SessionId,
         navigation.signal,
       )
       .then(() => {
@@ -1225,7 +1225,7 @@ function ProjectApp({
     modeController.signal.throwIfAborted();
     if (
       !(await onOpenConversation({
-        id: id as import("@anypal/contracts").SessionId,
+        id: id as import("@yomni/contracts").SessionId,
       }))
     )
       throw new Error(
@@ -1692,7 +1692,7 @@ function ProjectApp({
                 onOpenConversation={async (id) => {
                   if (
                     !(await onOpenConversation({
-                      id: id as import("@anypal/contracts").SessionId,
+                      id: id as import("@yomni/contracts").SessionId,
                     }))
                   )
                     throw new Error("Couldn't open the conversation source");
@@ -1803,7 +1803,7 @@ function ProjectApp({
                   )
                     void conversations.select(
                       navigation.target
-                        .sessionId as import("@anypal/contracts").SessionId,
+                        .sessionId as import("@yomni/contracts").SessionId,
                     );
                   else void conversations.retryRefresh();
                 }}
@@ -1826,7 +1826,7 @@ function ProjectApp({
         drafts.requestComposerSubmit(projectId, sessionId),
       resolveChildPanel: async (id, parentSessionId) => {
         const child = await services.conversations.get(
-          id as import("@anypal/contracts").SessionId,
+          id as import("@yomni/contracts").SessionId,
         );
         if (
           !child ||
@@ -2178,7 +2178,7 @@ function ProjectApp({
       actions={pluginUiActions}
       openConversation={async (id, messageId) => {
         return onOpenConversation(
-          { id: id as import("@anypal/contracts").SessionId },
+          { id: id as import("@yomni/contracts").SessionId },
           undefined,
           messageId,
           projectId,

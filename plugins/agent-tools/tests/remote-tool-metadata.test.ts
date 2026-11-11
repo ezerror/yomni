@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { ToolContext } from "@anypal/contracts";
-import type { ServiceHandle } from "@anypal/contracts/plugin";
-import type { AgentToolsExecutionSnapshot } from "@anypal/contracts/agent-tools";
+import type { ToolContext } from "@yomni/contracts";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
+import type { AgentToolsExecutionSnapshot } from "@yomni/contracts/agent-tools";
 import { RemoteToolExecutor } from "../../../packages/plugin-sdk/src/agent-tools";
 
 describe("Remote tool metadata", () => {

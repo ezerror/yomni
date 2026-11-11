@@ -20,19 +20,19 @@
     "resolveJsonModule": true,
     "esModuleInterop": true,
     "paths": {
-      "@anypal/contracts/*": [
+      "@yomni/contracts/*": [
         "../../packages/contracts/src/*"
       ],
-      "@anypal/plugin-sdk/user-accounts": [
+      "@yomni/plugin-sdk/user-accounts": [
         "../../packages/plugin-sdk/src/user-accounts.ts"
       ],
-      "@anypal/ui-runtime": [
+      "@yomni/ui-runtime": [
         "../../packages/ui-runtime/src/index.ts"
       ],
-      "@anypal/ui-runtime/*": [
+      "@yomni/ui-runtime/*": [
         "../../packages/ui-runtime/src/*"
       ],
-      "@anypal/plugin-sdk/*": [
+      "@yomni/plugin-sdk/*": [
         "../../packages/plugin-sdk/src/*"
       ]
     },

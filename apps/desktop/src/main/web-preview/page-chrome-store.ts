@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
-import type { WebPreviewState } from "@anypal/contracts";
+import type { WebPreviewState } from "@yomni/contracts";
 export function isChromeStoreUrl(value: string): boolean {
   try {
     return new URL(value).origin === "https://chromewebstore.google.com";

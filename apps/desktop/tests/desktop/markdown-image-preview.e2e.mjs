@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
-const png = (await readFile("assets/pal.png")).toString("base64");
+const png = (await readFile("assets/yomni.png")).toString("base64");
 const markdown =
   "图片已经就位（`assets/inline.png`），接下来创建展示页。\n\n![本地图片](assets/example.png)\n\n| 文件 |\n| --- |\n| `assets/table.png` |\n\n![用户文件](file:///C:/data/output.png)\n\n普通路径 assets/plain.png\n\n[展示页](<C:/My Project/gallery.html>)，`npm run build`";
 const source = `data:image/png;base64,${png}`;
@@ -17,8 +17,8 @@ const bundle = await build({
     contents: `import React from 'react'; import {createRoot} from 'react-dom/client';
     import {MessageMarkdown} from './src/renderer/src/features/chat/MessageMarkdown';
     import {PluginUiProvider} from './src/renderer/src/features/plugin-ui/PluginUiProvider';
-    import {FileReference} from '@anypal/ui/files';
-    import {UiProvider} from '@anypal/ui/provider';
+    import {FileReference} from '@yomni/ui/files';
+    import {UiProvider} from '@yomni/ui/provider';
     window.localRequests=[];
     window.pal={attachments:{localImage:async (...args)=>{window.localRequests.push(args);return '${source}';}}, plugins:{uiList:async()=>[],list:async()=>({plugins:[]}),onUiChanged:()=>()=>{}},runs:{onEvent:()=>()=>{}}};
     createRoot(document.getElementById('root')).render(React.createElement(React.StrictMode,null,React.createElement(PluginUiProvider,{projectId:'project',sessionId:'00000000-0000-0000-0000-000000000001',openConversation:async()=>false},React.createElement(MessageMarkdown,{content:${JSON.stringify(markdown)}}))));
@@ -61,10 +61,7 @@ const bundle = await build({
 });
 const css =
   (await readFile("../../packages/ui/src/file-reference.css", "utf8")) +
-  (await readFile(
-    "src/renderer/src/features/chat/tool-cards.css",
-    "utf8",
-  ));
+  (await readFile("src/renderer/src/features/chat/tool-cards.css", "utf8"));
 const server = createServer(async (req, res) => {
   try {
     if (req.url === "/chat.js") {
@@ -89,7 +86,8 @@ const server = createServer(async (req, res) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({
   headless: true,
-  channel: process.env.PAL_TEST_BROWSER ?? "chrome",
+  channel:
+    process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER ?? "chrome",
 });
 try {
   const page = await browser.newPage({
@@ -139,11 +137,20 @@ try {
   await page.getByRole("button", { name: "关闭 / Close", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   assert.deepEqual(errors, []);
-  await page.addStyleTag({content: "body{font:14px/1.7 system-ui;margin:24px;color:#242831;background:#fafafa}a.mu-file-reference{color:inherit}"});
-  await mkdir("artifacts/desktop/file-references", {recursive:true});
-  await page.screenshot({path:resolve("artifacts/desktop/file-references/light.png")});
-  await page.addStyleTag({content:"body{color:#e7e8eb;background:#17191d;color-scheme:dark}"});
-  await page.screenshot({path:resolve("artifacts/desktop/file-references/dark.png")});
+  await page.addStyleTag({
+    content:
+      "body{font:14px/1.7 system-ui;margin:24px;color:#242831;background:#fafafa}a.mu-file-reference{color:inherit}",
+  });
+  await mkdir("artifacts/desktop/file-references", { recursive: true });
+  await page.screenshot({
+    path: resolve("artifacts/desktop/file-references/light.png"),
+  });
+  await page.addStyleTag({
+    content: "body{color:#e7e8eb;background:#17191d;color-scheme:dark}",
+  });
+  await page.screenshot({
+    path: resolve("artifacts/desktop/file-references/dark.png"),
+  });
   console.log(
     "Markdown image preview opens in StrictMode and closes with Escape.",
   );

@@ -1,4 +1,4 @@
-import type { NativeComposerDraftBinding } from "@anypal/contracts";
+import type { NativeComposerDraftBinding } from "@yomni/contracts";
 import { z } from "zod";
 
 type Scope = Pick<

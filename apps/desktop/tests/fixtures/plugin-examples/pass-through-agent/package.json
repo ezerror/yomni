@@ -7,13 +7,13 @@
     "dist"
   ],
   "scripts": {
-    "build": "pal-plugin-build ."
+    "build": "yomni-plugin-build ."
   },
   "dependencies": {
-    "@anypal/contracts": "0.1.0"
+    "@yomni/contracts": "0.1.0"
   },
   "devDependencies": {
-    "@anypal/plugin-build": "0.1.0"
+    "@yomni/plugin-build": "0.1.0"
   },
   "pal": {
     "id": "example.pass-through-agent",

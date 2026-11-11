@@ -6,7 +6,7 @@ import {
   type PluginManifest,
   type PluginStatus,
   type PluginServiceConnection,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export type AccessEffect = PluginAccessDefinition["effect"] | "unspecified";
 export type AccessState =

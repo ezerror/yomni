@@ -2,13 +2,13 @@ import * as React from "react";
 import { client } from "./client";
 import { useMemo, useRef } from "react";
 import "./assistant-memory-i18n";
-import { modelEfforts } from "@anypal/model-catalog";
+import { modelEfforts } from "@yomni/model-catalog";
 import { useTranslation } from "react-i18next";
 import {
   unwrapHostResult,
   type ModelProfile,
   type SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   type AssistantSummary,
   type ConversationSummary,

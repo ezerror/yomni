@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { access, cp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import type { AppRelease } from "@anypal/contracts/updates";
+import type { AppRelease } from "@yomni/contracts/updates";
 export async function installedWindowsApplication(
   packaged: boolean,
   exe = process.execPath,
@@ -11,8 +11,10 @@ export async function installedWindowsApplication(
   if (!packaged || process.platform !== "win32" || process.arch !== "x64")
     return false;
   try {
-    await access(join(dirname(exe), "Uninstall PAL.exe"));
-    await access(join(dirname(exe), "resources/update-helper/PalUpdate.exe"));
+    await access(join(dirname(exe), "Uninstall Yomni.exe")).catch(() =>
+      access(join(dirname(exe), "Uninstall PAL.exe")),
+    );
+    await access(join(dirname(exe), "resources/update-helper/YomniUpdate.exe"));
     return true;
   } catch {
     return false;
@@ -30,14 +32,14 @@ export async function prepareWindowsUpdate(
   const root = resolve(directory);
   if (
     dirname(resolve(installer)) !== root ||
-    !exe.toLowerCase().endsWith("\\pal.exe")
+    !["yomni.exe", "pal.exe"].includes(exe.split(/[\\/]/).pop()!.toLowerCase())
   )
     throw new Error("Invalid update handoff path");
   await mkdir(root, { recursive: true });
-  const helper = join(root, `PalUpdate-${randomUUID()}.exe`),
+  const helper = join(root, `YomniUpdate-${randomUUID()}.exe`),
     plan = join(root, "install-plan.json"),
     ready = join(root, "helper-ready");
-  await cp(join(dirname(exe), "resources/update-helper/PalUpdate.exe"), helper);
+  await cp(join(dirname(exe), "resources/update-helper/YomniUpdate.exe"), helper);
   await rm(ready, { force: true });
   await rm(join(root, "install-result.json"), { force: true });
   await writeFile(

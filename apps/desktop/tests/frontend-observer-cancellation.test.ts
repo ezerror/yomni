@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { ServiceHandle } from "@anypal/contracts/plugin";
-import type { FrontendServiceTransport } from "@anypal/contracts/frontend-services";
-import { RemoteHostError } from "@anypal/contracts";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
+import type { FrontendServiceTransport } from "@yomni/contracts/frontend-services";
+import { RemoteHostError } from "@yomni/contracts";
 import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/frontend-services";
 import { observeServiceEvents } from "../../../packages/plugin-sdk/src/application-clients";
 import { conversationWorkflowClient } from "../../../packages/plugin-sdk/src/conversation-workflow";

@@ -52,13 +52,13 @@ from fastembed import TextEmbedding
 payload = json.load(sys.stdin)
 model = TextEmbedding(model_name=payload['model'], cache_dir=payload.get('cache'))
 vectors = [[float(x) for x in row] for row in model.embed(payload['texts'])]
-print('PAL_EVAL:' + json.dumps(vectors, separators=(',', ':')))
+print('YOMNI_EVAL:' + json.dumps(vectors, separators=(',', ':')))
 `;
   const stdout = execFileSync("uv", ["run", "--no-project", "--python", "3.12", "--with", "fastembed==0.7.4", "python", "-c", python], {
     input: JSON.stringify({ model, ...(cache ? { cache } : {}), texts }), encoding: "utf8", maxBuffer: 16 * 1024 * 1024,
     timeout: 900_000, windowsHide: true, env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" },
   });
-  const line = stdout.split(/\r?\n/u).find((item) => item.startsWith("PAL_EVAL:"));
+  const line = stdout.split(/\r?\n/u).find((item) => item.startsWith("YOMNI_EVAL:"));
   if (!line) throw new Error("本地模型未返回向量");
   const vectors = JSON.parse(line.slice(9));
   assert.equal(vectors.length, texts.length);

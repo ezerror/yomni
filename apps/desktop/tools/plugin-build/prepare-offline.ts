@@ -38,7 +38,8 @@ async function main(signal: AbortSignal) {
     undefined,
     approvedBuilds,
     {
-      ...(process.env.PAL_PLUGIN_PREPARE_OFFLINE === "1"
+      ...((process.env.YOMNI_PLUGIN_PREPARE_OFFLINE ??
+        process.env.PAL_PLUGIN_PREPARE_OFFLINE) === "1"
         ? { offline: true }
         : {}),
       network: Object.fromEntries(

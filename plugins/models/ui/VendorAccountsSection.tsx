@@ -1,4 +1,4 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -7,17 +7,17 @@ import {
   RefreshCw,
   Trash2,
   UserRound,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { VendorAccountProvider, VendorAccount } from "@anypal/contracts";
-import { ModelBrandIcon } from "@anypal/ui/model-brand-icon";
+import type { VendorAccountProvider, VendorAccount } from "@yomni/contracts";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { VendorLoginDialog } from "./VendorLoginDialog";
-import { ActionTile } from "@anypal/ui/action-tile";
-import { Button, IconButton } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
-import { ManageItem } from "@anypal/ui/manage-item";
+import { ActionTile } from "@yomni/ui/action-tile";
+import { Button, IconButton } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { ManageItem } from "@yomni/ui/manage-item";
 import "./vendor-accounts.css";
-import { SettingsEmptyState } from "@anypal/ui/settings";
+import { SettingsEmptyState } from "@yomni/ui/settings";
 
 export function VendorAccountsSection({
   onChanged,
@@ -101,8 +101,8 @@ export function VendorAccountsSection({
           title={zh ? "尚未连接厂商账户" : "No provider accounts connected"}
           description={
             zh
-              ? "连接账户后，选择 PAL 可用的模型。"
-              : "Connect an account, then choose models available to PAL."
+              ? "连接账户后，选择 Yomni 可用的模型。"
+              : "Connect an account, then choose models available to Yomni."
           }
           actions={
             <Button variant="outline" onClick={() => setPicker(true)}>

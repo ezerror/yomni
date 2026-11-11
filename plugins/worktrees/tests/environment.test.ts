@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { simpleGit } from "simple-git";
-import type { PluginUiRequest, ToolContext } from "@anypal/contracts";
+import type { PluginUiRequest, ToolContext } from "@yomni/contracts";
 import { ComposerSettingsStore } from "../src/composer-settings";
 import { worktreeEnvironment } from "../src/environment";
 import { WorktreeManager } from "../src/worktrees";

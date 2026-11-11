@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ToggleRow, useUi } from "@anypal/ui";
+import { ToggleRow, useUi } from "@yomni/ui";
 
 export default function ToggleRowPreview() {
   const en = useUi().locale === "en";

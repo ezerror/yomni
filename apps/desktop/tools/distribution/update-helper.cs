@@ -20,7 +20,7 @@ using System.Text.RegularExpressions;
   [DataMember] public string version;
   [DataMember] public string error;
 }
-public class PalUpdate {
+public class YomniUpdate {
   public static int Main(string[] args) {
     if (args.Length != 1) return 2;
     UpdatePlan plan;
@@ -30,7 +30,8 @@ public class PalUpdate {
     var result = new UpdateResult { version = plan.version, success = false };
     bool hostExited = false;
     try {
-      if (!installer.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || Path.GetFileName(exe) != "PAL.exe" || !Regex.IsMatch(plan.version, @"^\d+\.\d+\.\d+$")) throw new Exception("Invalid update installation path");
+      string name = Path.GetFileName(exe);
+      if (!installer.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || (!String.Equals(name, "Yomni.exe", StringComparison.OrdinalIgnoreCase) && !String.Equals(name, "PAL.exe", StringComparison.OrdinalIgnoreCase)) || !Regex.IsMatch(plan.version, @"^\d+\.\d+\.\d+$")) throw new Exception("Invalid update installation path");
       if (new FileInfo(installer).Length != plan.bytes) throw new Exception("Installer size changed");
       string digest;
       using (var algorithm = SHA256.Create()) using (var input = File.OpenRead(installer)) digest = BitConverter.ToString(algorithm.ComputeHash(input)).Replace("-", "").ToLowerInvariant();
@@ -50,7 +51,9 @@ public class PalUpdate {
       result.success = true;
     } catch (Exception error) { result.error = error.Message; }
     using (var output = File.Create(Path.Combine(root, "install-result.json"))) new DataContractJsonSerializer(typeof(UpdateResult)).WriteObject(output, result);
-    if (hostExited && File.Exists(exe)) { try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(exe) }); } catch {} }
+    string restart = Path.Combine(Path.GetDirectoryName(exe), "Yomni.exe");
+    if (!File.Exists(restart)) restart = exe;
+    if (hostExited && File.Exists(restart)) { try { Process.Start(new ProcessStartInfo(restart) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(restart) }); } catch {} }
     return result.success ? 0 : 1;
   }
 }

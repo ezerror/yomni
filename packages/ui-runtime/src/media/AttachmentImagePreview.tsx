@@ -1,9 +1,9 @@
 import "./media.css";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { attachmentImage } from "./attachment-images";
 import { useEffect, useRef, useState } from "react";
-import { X } from "@anypal/ui/icons";
-import type { Attachment } from "@anypal/contracts";
+import { X } from "@yomni/ui/icons";
+import type { Attachment } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 
 export function AttachmentImagePreview({

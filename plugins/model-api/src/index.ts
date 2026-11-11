@@ -1,22 +1,22 @@
-import { modelInferenceService } from "@anypal/model-transport";
+import { modelInferenceService } from "@yomni/model-transport";
 import type {
   PluginModule,
   PluginPermissionDefinition,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   MODEL_INFERENCE_CONTRACT,
   type ModelInferenceResult,
   type ModelInferenceOutputEvent,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import manifest from "../pal-manifest.json";
 import { inference } from "./inference";
-import { MODEL_ENDPOINT_CONTRACT } from "@anypal/contracts/model-endpoint";
+import { MODEL_ENDPOINT_CONTRACT } from "@yomni/contracts/model-endpoint";
 import { discover, test } from "./configuration";
 import { ApiBackgroundTransport } from "./background-transport";
 import {
   MODEL_EMBEDDINGS_CONTRACT,
   MODEL_WORKER_TRANSPORT_CONTRACT,
-} from "@anypal/contracts/model-background-transport";
+} from "@yomni/contracts/model-background-transport";
 
 export const activate: PluginModule["activate"] = async (host) => {
   const background = new ApiBackgroundTransport(host);

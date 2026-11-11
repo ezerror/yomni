@@ -1,4 +1,4 @@
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type {
@@ -6,7 +6,7 @@ import type {
   ConnectionAdapterDescriptor,
   ConnectionInspection,
   StartRunInput,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
 import { StdioRpc, type AgentRpc } from "../transport/stdio-rpc";
 import {

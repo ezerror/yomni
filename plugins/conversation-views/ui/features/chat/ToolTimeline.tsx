@@ -1,7 +1,7 @@
 import { delegationResultId } from "./delegation-result";
 import { VirtualTurn } from "./VirtualTurn";
-import { ChevronRight } from "@anypal/ui/icons";
-import { AgentDisclosure } from "@anypal/ui/agent-disclosure";
+import { ChevronRight } from "@yomni/ui/icons";
+import { AgentDisclosure } from "@yomni/ui/agent-disclosure";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import type {
@@ -9,13 +9,13 @@ import type {
   ToolCall,
   ToolDefinition,
   ToolInputPreview,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { toolResult } from "./toolPresentation";
 import "./tools.css";
 import "./tool-cards.css";
-import { ToolPresentationSlot } from "@anypal/ui-runtime";
-import { usePluginUi } from "@anypal/ui-runtime";
-import { localizeMetadata } from "@anypal/contracts";
+import { ToolPresentationSlot } from "@yomni/ui-runtime";
+import { usePluginUi } from "@yomni/ui-runtime";
+import { localizeMetadata } from "@yomni/contracts";
 import { ToolCard } from "./ToolCard";
 import { cliToolPresentation } from "./cliToolPresentation";
 import { DelegationToolCard } from "./DelegationToolCard";

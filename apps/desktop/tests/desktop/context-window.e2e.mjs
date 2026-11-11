@@ -37,7 +37,7 @@ await build({
 });
 await writeFile(
   resolve(directory, "bootstrap.cjs"),
-  `const {app,BrowserWindow}=require('electron');app.whenReady().then(()=>{globalThis.previewWindow=new BrowserWindow({width:760,height:640,show:false,webPreferences:{contextIsolation:true}});previewWindow.loadURL(process.env.PAL_PREVIEW_URL)});app.on('window-all-closed',()=>app.quit());`,
+  `const {app,BrowserWindow}=require('electron');app.whenReady().then(()=>{globalThis.previewWindow=new BrowserWindow({width:760,height:640,show:false,webPreferences:{contextIsolation:true}});previewWindow.loadURL(process.env.YOMNI_PREVIEW_URL)});app.on('window-all-closed',()=>app.quit());`,
 );
 const server = createServer(async (request, response) => {
   const name =
@@ -64,7 +64,7 @@ try {
     args: [resolve(directory, "bootstrap.cjs")],
     env: {
       ...process.env,
-      PAL_PREVIEW_URL: `http://127.0.0.1:${server.address().port}/fixture.html`,
+      YOMNI_PREVIEW_URL: `http://127.0.0.1:${server.address().port}/fixture.html`,
     },
   });
   const page = await application.firstWindow();

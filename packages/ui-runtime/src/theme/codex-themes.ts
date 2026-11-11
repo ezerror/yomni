@@ -20,7 +20,7 @@ export function codexThemeSeed(id: string, mode: "light" | "dark") {
     : undefined;
 }
 
-/** Derived PAL surfaces; the three base colors remain the extracted values. */
+/** Derived Yomni surfaces; the three base colors remain the extracted values. */
 export function codexThemeColors(seed: CodexThemeSeed) {
   const mix = (weight: number) => {
     const channel = (offset: number) =>

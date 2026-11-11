@@ -9,7 +9,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_reply_timeout_default$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -21,7 +21,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_send_rate_limit_default_none$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -33,7 +33,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_typing_keepalive_interval_default$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -45,7 +45,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_timeout_strategy_default$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -57,7 +57,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_placeholder_texts_default_is_list_of_three$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -69,7 +69,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_tool_hint_throttle_default$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -81,7 +81,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_show_tool_hints_default_true$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -93,7 +93,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_tool_hint_template_default$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -105,7 +105,7 @@
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_show_thinking_default_false$"
       }
     ],
-    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；PAL标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
+    "reason": "真实defaultConstraints返回值验证默认数值、开关和独立列表；Yomni标准文案使用英文源并跟随宿主中文，不照搬参考的固定中文和emoji。"
   },
   {
     "sourceFile": "tests/test_constraints.py",
@@ -261,7 +261,7 @@
         "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_empty_list_returns_fallback$"
       }
     ],
-    "reason": "空列表保留明确非空占位；PAL采用语言中性的省略号，替代参考固定沙漏文本，不注入内部错误。"
+    "reason": "空列表保留明确非空占位；Yomni采用语言中性的省略号，替代参考固定沙漏文本，不注入内部错误。"
   },
   {
     "sourceFile": "tests/test_constraints.py",

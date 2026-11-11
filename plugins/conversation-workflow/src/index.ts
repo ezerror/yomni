@@ -1,15 +1,15 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { join } from "node:path";
 import { z } from "zod";
-import type { Attachment } from "@anypal/contracts";
+import type { Attachment } from "@yomni/contracts";
 import type {
   PluginModule,
   PluginPermissionDefinition,
   PluginServiceMethod,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   CONVERSATION_WORKFLOW_OWNER as OWNER,
   CONVERSATION_WORKFLOW_QUERY,
@@ -21,13 +21,13 @@ import {
   CONVERSATION_WORKFLOW_WRITE_METHODS,
   CONVERSATION_WORKFLOW_EXECUTION_METHODS,
   CONVERSATION_WORKFLOW_QUEUE_METHODS,
-} from "@anypal/contracts/conversation-workflow";
-import { conversationRecordsClient } from "@anypal/plugin-sdk/conversation-records";
-import { runStateClient } from "@anypal/plugin-sdk/run-state";
+} from "@yomni/contracts/conversation-workflow";
+import { conversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
+import { runStateClient } from "@yomni/plugin-sdk/run-state";
 import manifest from "../pal-manifest.json";
 import { ConversationWorkflow } from "./conversation-workflow";
 import { WorkflowCleanupStore } from "./cleanup-store";
-import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@anypal/contracts/agent-support";
+import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support";
 
 const argumentsInput = z.object({ args: z.array(z.unknown()) }).strict();
 
@@ -205,7 +205,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           workflow.notifyChange({
             sessionId: ("id" in change
               ? change.id
-              : change.sessionId) as import("@anypal/contracts").SessionId,
+              : change.sessionId) as import("@yomni/contracts").SessionId,
             ...(kind === "record" && change.kind === "deleted"
               ? { deleted: true }
               : {}),
@@ -308,7 +308,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                   "Cleanup receipt belongs to another operation scope",
                 );
               await workflow.acknowledgePluginCleanup(
-                value.sessionId as import("@anypal/contracts").SessionId,
+                value.sessionId as import("@yomni/contracts").SessionId,
                 value.owner,
               );
             },

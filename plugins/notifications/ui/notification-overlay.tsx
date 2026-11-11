@@ -4,18 +4,18 @@ import {
   NotificationCard,
   NotificationStack,
   NotificationForm,
-} from "@anypal/ui/notifications";
-import { UiProvider } from "@anypal/ui/provider";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { CheckCheck, Settings, X, BellOff } from "@anypal/ui/icons";
-import { Button } from "@anypal/ui";
+} from "@yomni/ui/notifications";
+import { UiProvider } from "@yomni/ui/provider";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { CheckCheck, Settings, X, BellOff } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui";
 import {
   notifications,
   readOverlayInput,
   onOverlayInput,
   type NotificationOverlayState,
 } from "./client";
-import type { NotificationRecord } from "@anypal/contracts";
+import type { NotificationRecord } from "@yomni/contracts";
 import "./notifications.css";
 
 export function NotificationOverlay() {

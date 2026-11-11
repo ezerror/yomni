@@ -56,7 +56,7 @@ try {
     env: {
       ...process.env,
       LOCALAPPDATA: local,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
     },
   });

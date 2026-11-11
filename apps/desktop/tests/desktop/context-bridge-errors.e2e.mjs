@@ -7,7 +7,7 @@ import { once } from "node:events";
 import { build } from "esbuild";
 import { _electron as electron } from "@playwright/test";
 
-// A real sandboxed Electron bridge; no PAL installation, plugin or model needed.
+// A real sandboxed Electron bridge; no Yomni installation, plugin or model needed.
 const desktop = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
@@ -26,7 +26,7 @@ const source = (file) => path.join(repo, file).replaceAll("\\", "/");
 const contractsSource = {
   name: "current-host-result-contract",
   setup(builder) {
-    builder.onResolve({ filter: /^@anypal\/contracts$/ }, () => ({
+    builder.onResolve({ filter: /^@yomni\/contracts$/ }, () => ({
       path: source("packages/contracts/src/index.ts"),
     }));
   },
@@ -35,7 +35,7 @@ await build({
   stdin: {
     contents: `
 import {contextBridge} from 'electron';
-import {RemoteHostError} from '@anypal/contracts';
+import {RemoteHostError} from '@yomni/contracts';
 import {encodeBridgeApi} from ${JSON.stringify(source("apps/desktop/src/preload/bridge-errors.ts"))};
 let listener,offCalls=0;
 const cancelled=()=>Promise.reject(new RemoteHostError('CANCELLED','plugin-service','Owner stopped',false));
@@ -77,7 +77,7 @@ import {applicationPlatform} from ${JSON.stringify(source("packages/plugin-sdk/s
 import {pal} from ${JSON.stringify(source("packages/plugin-sdk/src/frontend-pal.ts"))};
 import {bridgeErrorApi} from ${JSON.stringify(source("packages/plugin-sdk/src/bridge-errors.ts"))};
 import {observeServiceEvents} from ${JSON.stringify(source("packages/plugin-sdk/src/application-clients.ts"))};
-import {RemoteHostError,reviveHostBridgeError} from '@anypal/contracts';
+import {RemoteHostError,reviveHostBridgeError} from '@yomni/contracts';
 const check=(condition,message)=>{if(!condition)throw new Error(message);};
 const failure=async(action,expected)=>{try{await action();throw new Error('Expected rejection');}catch(error){check(error instanceof Error,'Not a renderer Error');check(error instanceof RemoteHostError,'Not a renderer RemoteHostError');for(const [key,value]of Object.entries(expected))check(error[key]===value,'Wrong '+key);return {name:error.name,code:error.code,source:error.source,message:error.message,retryable:error.retryable};}};
 globalThis.runBridgeChecks=async()=>{

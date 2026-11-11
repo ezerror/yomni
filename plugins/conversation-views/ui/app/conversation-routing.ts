@@ -1,9 +1,9 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import type {
   PluginUiDescriptor,
   WorkspaceConversationResolutionResult,
-} from "@anypal/contracts";
-import type { WorkspaceModeEntry } from "@anypal/contracts/application-ui";
+} from "@yomni/contracts";
+import type { WorkspaceModeEntry } from "@yomni/contracts/application-ui";
 
 export interface ConversationRoute {
   readonly modeId: string;

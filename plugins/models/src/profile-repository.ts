@@ -3,11 +3,11 @@ import {
   validateModelBudget,
   validateModelHeaders,
   REASONING_EFFORTS,
-} from "@anypal/model-catalog";
+} from "@yomni/model-catalog";
 import type {
   ModelProfile,
   SaveModelProfileInput,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import { readJson, writeJson } from "./atomic-json";
 
 interface StoredModelProfile extends Omit<ModelProfile, "hasApiKey"> {

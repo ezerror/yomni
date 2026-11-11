@@ -1,8 +1,8 @@
-import type { PluginCommandExecution } from "@anypal/plugin-sdk";
+import type { PluginCommandExecution } from "@yomni/plugin-sdk";
 import type {
   ProcessSnapshot,
   ProcessReadResult,
-} from "@anypal/plugin-sdk/desktop";
+} from "@yomni/plugin-sdk/desktop";
 
 export type Commands = PluginCommandExecution["command"];
 export class ActionError extends Error {}

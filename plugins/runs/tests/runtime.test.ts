@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import type { RunId, SessionId } from "@anypal/contracts";
+import type { RunId, SessionId } from "@yomni/contracts";
 import {
   builtSource,
   runOwnerFixture as fixture,
 } from "../../../tools/test-fixtures/run-owner-vitest";
-import { createExecutorSource } from "@anypal/plugin-sdk/executors";
+import { createExecutorSource } from "@yomni/plugin-sdk/executors";
 const selection = {
   profileId: "test-profile",
   model: "example",
@@ -418,7 +418,7 @@ it("prepares an unbound task through standard scheduling without a project or Gi
     workbenchId: "board",
   });
   const saved = await h.workflow.get(
-    prepared.sessionId as import("@anypal/contracts").SessionId,
+    prepared.sessionId as import("@yomni/contracts").SessionId,
   );
   expect(saved?.projectId).toBeUndefined();
   expect(saved?.scheduledSource?.owner).toBe("test.consumer");
@@ -551,7 +551,7 @@ it("rejects task workspace changes while another conversation in the task is run
       async () =>
         (
           await h.workflow.get(
-            first.sessionId as import("@anypal/contracts").SessionId,
+            first.sessionId as import("@yomni/contracts").SessionId,
           )
         )?.run?.status,
     )

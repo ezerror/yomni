@@ -126,7 +126,7 @@ try {
       `install-${id}`,
     );
     const from = createRequire(join(target, "package.json"));
-    const scope = "@pal";
+    const scope = "@yomni";
     for (const name of [`${scope}/plugin-sdk`, `${scope}/plugin-build`]) {
       const resolved = from.resolve(name);
       const inside = relative(target, resolved);

@@ -3,7 +3,7 @@ import type {
   Attachment,
   ChatMessage,
   ComposerContextReference,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { composerScopedDraftKey, restoreFailedDraft, type ComposerDraftController, type ComposerDraft, type ComposerSkill, type ComposerWorkspaceDraftScope } from "./composer-ui";
 
 /** Callbacks retain their original key so late uploads cannot overwrite another chat. */

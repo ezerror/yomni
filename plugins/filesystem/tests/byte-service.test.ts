@@ -13,12 +13,12 @@ import {
   PluginRuntime,
   parsePluginManifest,
   backendCommandClient,
-} from "@anypal/plugin-host";
-import type { PluginContext } from "@anypal/contracts/plugin";
+} from "@yomni/plugin-host";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   FilesystemClient,
   FILESYSTEM_BYTES_CONTRACT,
-} from "@anypal/plugin-sdk/filesystem";
+} from "@yomni/plugin-sdk/filesystem";
 import { createFilesystemByteService } from "../src/byte-service";
 
 it("reads workspace bytes through a normal scoped service and the existing file primitives", async () => {

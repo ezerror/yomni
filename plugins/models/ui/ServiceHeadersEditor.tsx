@@ -1,11 +1,11 @@
-import { RequestHeadersEditor } from "@anypal/ui/request-headers";
+import { RequestHeadersEditor } from "@yomni/ui/request-headers";
 import { useTranslation } from "react-i18next";
 
 const PRESETS = Object.entries({
-  "User-Agent": "PAL",
-  "X-Client-Name": "PAL",
-  "X-Title": "PAL",
-  "X-Request-ID": "PAL-{{session_id}}",
+  "User-Agent": "Yomni",
+  "X-Client-Name": "Yomni",
+  "X-Title": "Yomni",
+  "X-Request-ID": "Yomni-{{session_id}}",
 }).map(([name, value]) => ({ name, value }));
 
 export function ServiceHeadersEditor({

@@ -17,8 +17,10 @@ export function distributionPaths(
   resources: string,
   mainDirectory: string,
   pluginsDirectory = pluginDirectoryArgument(process.argv) ??
+    process.env.YOMNI_PLUGINS_DIR ??
     process.env.PAL_PLUGINS_DIR,
-  defaultConfig = process.env.PAL_DEFAULT_CONFIG,
+  defaultConfig = process.env.YOMNI_DEFAULT_CONFIG ??
+    process.env.PAL_DEFAULT_CONFIG,
   bundledDirectory?: string,
 ) {
   return {

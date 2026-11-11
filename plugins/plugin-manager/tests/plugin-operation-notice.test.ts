@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { RemoteHostError } from "@anypal/contracts";
+import { RemoteHostError } from "@yomni/contracts";
 import { pluginOperationNotice } from "../ui/PluginOperationNotice";
 
 it("explains a folder import conflict without showing the IPC error", () => {

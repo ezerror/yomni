@@ -1,11 +1,11 @@
-import type { PluginManifest } from "@anypal/contracts";
+import type { PluginManifest } from "@yomni/contracts";
 import {
   PanelRight,
   PanelTop,
   LayoutTemplate,
   ShieldCheck,
   Settings,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 
 export function ExtensionPoints({ manifest }: { manifest: PluginManifest }) {

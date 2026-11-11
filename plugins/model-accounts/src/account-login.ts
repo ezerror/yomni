@@ -11,7 +11,7 @@ import type {
   VendorLoginEvent,
   VendorModel,
   VendorLoginStatus,
-} from "@anypal/contracts/model-accounts";
+} from "@yomni/contracts/model-accounts";
 import { AccountStore } from "./account-store";
 
 type Login = {

@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { activate } from "../src/index";
 import { TerminalControl } from "../src/control";
 import { ResourceLifetime } from "../../../packages/plugin-host/src/resource-lifetime";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 it("returns a terminal view on PTY startup failure and permits retry before a tab exists", async () => {
   const controller = new AbortController();
   const host = {

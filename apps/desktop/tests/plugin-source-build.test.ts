@@ -34,7 +34,7 @@ async function fixture(build: string) {
   return root;
 }
 it("builds ordinary plugin sources with the distributed compiler", async () => {
-  const root = await fixture("pal-plugin-build .");
+  const root = await fixture("yomni-plugin-build .");
   vi.stubEnv("npm_execpath", "");
   await buildSourcePlugin(root);
   expect(await readFile(join(root, "dist/index.cjs"), "utf8")).toContain(
@@ -43,7 +43,7 @@ it("builds ordinary plugin sources with the distributed compiler", async () => {
 });
 it("dispatches a plugin-owned build through npm with its directory and frontend steps intact", async () => {
   const root = await fixture(
-    "npm --prefix upstream run build && pal-plugin-build .",
+    "npm --prefix upstream run build && yomni-plugin-build .",
   );
   const npm = join(root, "fixture-npm.mjs");
   await writeFile(

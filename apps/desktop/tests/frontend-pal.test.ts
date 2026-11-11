@@ -1,19 +1,19 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { settingsAction } from "../../../packages/plugin-sdk/src/settings";
-import { pal } from "../../../packages/plugin-sdk/src/frontend-pal";
+import { yomni } from "../../../packages/plugin-sdk/src/frontend-pal";
 
 afterEach(() => vi.unstubAllGlobals());
 
 it("resolves the actual page bridge lazily without a client or chosen identity", async () => {
-  expect(() => pal.toast).toThrow("not ready");
+  expect(() => yomni.toast).toThrow("not ready");
   const show = vi.fn().mockResolvedValue({ close: vi.fn() });
   vi.stubGlobal("palPlugin", {
     toast: { show },
     command: { execute: vi.fn() },
   });
-  await pal.toast.show({ text: "ready" });
+  await yomni.toast.show({ text: "ready" });
   expect(show).toHaveBeenCalledWith({ text: "ready" });
-  expect(Reflect.get(pal, "localData")).toBeUndefined();
+  expect(Reflect.get(yomni, "localData")).toBeUndefined();
 });
 
 it("does not retain another page bridge or permit replacing the API", async () => {
@@ -21,11 +21,11 @@ it("does not retain another page bridge or permit replacing the API", async () =
   vi.stubGlobal("palPlugin", { command: { execute: old } });
   const current = vi.fn().mockResolvedValue("current");
   vi.stubGlobal("palPlugin", { command: { execute: current } });
-  await expect(pal.command.execute("example.command", {})).resolves.toBe(
+  await expect(yomni.command.execute("example.command", {})).resolves.toBe(
     "current",
   );
   expect(old).not.toHaveBeenCalled();
-  expect(() => Reflect.set(pal, "command", {})).toThrow("read-only");
+  expect(() => Reflect.set(yomni, "command", {})).toThrow("read-only");
 });
 
 it("serializes settings commands with structured inputs through the current command bridge", async () => {

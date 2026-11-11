@@ -1,4 +1,4 @@
-import type { PluginManifest } from "@anypal/contracts";
+import type { PluginManifest } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 
 /** Installation declarations, not a claim about current grants or live registrations. */

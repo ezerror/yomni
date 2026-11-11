@@ -1,11 +1,11 @@
 import { open, realpath, readdir, lstat } from "./workspace-fs";
 import { isAbsolute, join, relative, resolve } from "./workspace-path";
-import type { ServiceCallContext } from "@anypal/contracts/plugin";
+import type { ServiceCallContext } from "@yomni/contracts/plugin";
 import type {
   SkillResourceTree,
   SkillResourcePage,
   SkillExecutionContext,
-} from "@anypal/contracts/skills";
+} from "@yomni/contracts/skills";
 
 /** File access stays with the source owner; consumers receive only relative paths and text pages. */
 export function createDirectorySkillResources(

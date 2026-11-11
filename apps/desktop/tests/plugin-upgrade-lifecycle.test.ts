@@ -3,8 +3,8 @@ import {
   PluginRuntime,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
-import type { PluginContext, ServiceHandle } from "@anypal/contracts";
+} from "@yomni/plugin-host";
+import type { PluginContext, ServiceHandle } from "@yomni/contracts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

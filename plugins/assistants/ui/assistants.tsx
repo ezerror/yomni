@@ -22,8 +22,8 @@ import {
   Plus,
   Settings,
   Trash2,
-} from "@anypal/ui/icons";
-import { Dialog, DialogNotice } from "@anypal/ui";
+} from "@yomni/ui/icons";
+import { Dialog, DialogNotice } from "@yomni/ui";
 import {
   Button,
   IconButton,
@@ -31,9 +31,9 @@ import {
   Select,
   Textarea,
   ToggleRow,
-} from "@anypal/ui";
-import { Tooltip } from "@anypal/ui";
-import { cx, useUi } from "@anypal/ui";
+} from "@yomni/ui";
+import { Tooltip } from "@yomni/ui";
+import { cx, useUi } from "@yomni/ui";
 
 export type AssistantMode = "project" | "assistant";
 

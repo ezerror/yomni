@@ -24,9 +24,12 @@ let content = Array.from(
   (_, i) =>
     `Paragraph ${i}. Examine rendering performance, preserving **formatting**, $x^2$, and [links](https://example.com).\n\n\`\`\`typescript\nconst result${i} = ${i};\n\`\`\`\n\n`,
 ).join("");
-if (process.env.PAL_PERF_CONVERSATION) {
+if (process.env.YOMNI_PERF_CONVERSATION ?? process.env.PAL_PERF_CONVERSATION) {
   const conversation = JSON.parse(
-    await readFile(process.env.PAL_PERF_CONVERSATION, "utf8"),
+    await readFile(
+      process.env.YOMNI_PERF_CONVERSATION ?? process.env.PAL_PERF_CONVERSATION,
+      "utf8",
+    ),
   );
   content = conversation.messages.reduce(
     (longest, message) =>
@@ -40,8 +43,8 @@ await writeFile(join(temporary, "fixture.json"), JSON.stringify(content));
 const testPlugin = {
   name: "performance-fixture",
   setup(b) {
-    b.onResolve({ filter: /^@anypal\/ui(?:\/|$)/ }, ({ path }) => {
-      const suffix = path.slice("@anypal/ui".length);
+    b.onResolve({ filter: /^@yomni\/ui(?:\/|$)/ }, ({ path }) => {
+      const suffix = path.slice("@yomni/ui".length);
       if (suffix.endsWith(".css"))
         return {
           path: resolve(root, "../../packages/ui/dist", suffix.slice(1)),
@@ -53,7 +56,9 @@ const testPlugin = {
       );
       return { path: existsSync(base + ".tsx") ? base + ".tsx" : base + ".ts" };
     });
-    if (process.env.PAL_PERF_BASELINE === "1")
+    if (
+      (process.env.YOMNI_PERF_BASELINE ?? process.env.PAL_PERF_BASELINE) === "1"
+    )
       b.onLoad(
         {
           filter:
@@ -110,9 +115,9 @@ await build({
     loader: "tsx",
     contents: `
 import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{flushSync}from'react-dom';
-import{AgentReasoning,AgentActivity,MessageScroller}from'@anypal/ui';
+import{AgentReasoning,AgentActivity,MessageScroller}from'@yomni/ui';
 import{MessageMarkdown}from'./../../plugins/workbench/src/frontend/features/chat/MessageMarkdown';
-import '@anypal/ui/styles.css';import './../../plugins/workbench/src/frontend/features/chat/messages.css';
+import '@yomni/ui/styles.css';import './../../plugins/workbench/src/frontend/features/chat/messages.css';
 import i18next from'i18next';import{initReactI18next}from'react-i18next';
 i18next.use(initReactI18next).init({lng:'en',resources:{},initImmediate:false});
 let set;let full;window.done=false;window.samples=[];window.longTasks=[];window.layoutReads=0;window.selectorReads=0;
@@ -132,7 +137,10 @@ window.metrics=()=>({chars:full.length,streamMs:window.streamMs,longTasks:window
   },
   outfile: join(temporary, "renderer.js"),
 });
-if (process.env.PAL_PERF_PRODUCTION_WORKER === "1") {
+if (
+  (process.env.YOMNI_PERF_PRODUCTION_WORKER ??
+    process.env.PAL_PERF_PRODUCTION_WORKER) === "1"
+) {
   const assets = join(root, "../../plugins/workbench/dist/ui/assets");
   const name = (await readdir(assets)).find((name) =>
     /^markdown\.worker-.*\.js$/.test(name),
@@ -198,7 +206,9 @@ try {
       { timeout: 30000 },
     )
     .toBeGreaterThan(content.length / 2);
-  if (process.env.PAL_PERF_BASELINE !== "1")
+  if (
+    (process.env.YOMNI_PERF_BASELINE ?? process.env.PAL_PERF_BASELINE) !== "1"
+  )
     await expect(page.locator(".markdown-document")).toHaveAttribute(
       "aria-busy",
       "false",
@@ -210,7 +220,7 @@ try {
       new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   );
   const expanded = await page.evaluate(() => window.metrics());
-  if (process.env.PAL_PERF_ASSERT === "1") {
+  if ((process.env.YOMNI_PERF_ASSERT ?? process.env.PAL_PERF_ASSERT) === "1") {
     await expect(page.locator(".markdown-document")).toBeVisible();
     await expect(page.locator(".markdown-plain-fallback")).toHaveCount(0);
     await expect(page.locator(".markdown-code").first()).toBeVisible();
@@ -226,7 +236,7 @@ try {
   await page.waitForFunction(() => window.done, {}, { timeout: 60000 });
   await page.evaluate(() => new Promise((r) => setTimeout(r, 400)));
   const collapsedStream = await page.evaluate(() => window.metrics());
-  if (process.env.PAL_PERF_ASSERT === "1")
+  if ((process.env.YOMNI_PERF_ASSERT ?? process.env.PAL_PERF_ASSERT) === "1")
     await expect(page.locator(".markdown")).toHaveCount(0);
   await page.evaluate(() => window.resetMetrics());
   await page.getByRole("button", { name: "Thought", exact: true }).click();
@@ -261,7 +271,9 @@ try {
     )
     .toBeGreaterThan(content.length / 2);
   await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
-  if (process.env.PAL_PERF_BASELINE !== "1")
+  if (
+    (process.env.YOMNI_PERF_BASELINE ?? process.env.PAL_PERF_BASELINE) !== "1"
+  )
     await expect(page.locator(".markdown-document")).toHaveAttribute(
       "aria-busy",
       "false",
@@ -278,11 +290,15 @@ try {
   };
   console.log(JSON.stringify(report, null, 2));
   await writeFile(
-    join(artifacts, (process.env.PAL_PERF_LABEL ?? "latest") + ".json"),
+    join(
+      artifacts,
+      (process.env.YOMNI_PERF_LABEL ?? process.env.PAL_PERF_LABEL ?? "latest") +
+        ".json",
+    ),
     JSON.stringify(report, null, 2),
   );
   assert.deepEqual(errors, []);
-  if (process.env.PAL_PERF_ASSERT === "1") {
+  if ((process.env.YOMNI_PERF_ASSERT ?? process.env.PAL_PERF_ASSERT) === "1") {
     assert.ok(
       expanded.longestTask < 250,
       "Opening reasoning must not monopolize the main thread",
@@ -292,7 +308,9 @@ try {
       "Collapsed streaming must stay responsive",
     );
   }
-  if (process.env.PAL_PERF_BASELINE !== "1") {
+  if (
+    (process.env.YOMNI_PERF_BASELINE ?? process.env.PAL_PERF_BASELINE) !== "1"
+  ) {
     const stable =
       "A **stable** paragraph.\n\n".repeat(100) + "[Deferred link][target]";
     await page.evaluate((content) => window.showContent(content), stable);

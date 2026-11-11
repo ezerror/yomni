@@ -1,4 +1,4 @@
-export { resolveBundleMembers } from "@anypal/contracts";
+export { resolveBundleMembers } from "@yomni/contracts";
 
 export interface BundleSelections {
   claims: Record<string, string[]>;

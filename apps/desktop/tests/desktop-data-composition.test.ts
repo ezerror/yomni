@@ -2,10 +2,10 @@ import { expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import type { Attachment } from "@anypal/contracts";
-import type { ConversationWorkflowSnapshot } from "@anypal/contracts/conversation-workflow";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime } from "@anypal/agent-host";
+import type { Attachment } from "@yomni/contracts";
+import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
 import { builtPlugin } from "./built-plugin";
 import {
   desktopDataSources,

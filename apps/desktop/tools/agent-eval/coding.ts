@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { codingFixtures } from "./coding-fixtures";
 import { runCodingFixture, scriptedCodingModel } from "./coding-run";
 import { evaluationModelAdapter } from "./model-adapter";
-import type { ModelAdapter } from "@anypal/contracts";
+import type { ModelAdapter } from "@yomni/contracts";
 import { parseToolCombination } from "./coding-workspace";
 
 async function main() {
@@ -119,7 +119,10 @@ async function main() {
         await mkdir("artifacts/agent-eval", { recursive: true });
         const report = {
           generatedAt: new Date().toISOString(),
-          bundleHash: process.env.PAL_EVAL_BUNDLE_HASH ?? null,
+          bundleHash:
+            process.env.YOMNI_EVAL_BUNDLE_HASH ??
+            process.env.PAL_EVAL_BUNDLE_HASH ??
+            null,
           runtimeCommit: execFileSync("git", ["rev-parse", "HEAD"], {
             encoding: "utf8",
           }).trim(),

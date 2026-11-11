@@ -1,9 +1,9 @@
 import { stubFrontendServiceCall } from "../../../tools/test-fixtures/frontend-service";
 import { afterEach, expect, it, vi } from "vitest";
-import { RemoteHostError } from "@anypal/contracts";
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import { RemoteHostError } from "@yomni/contracts";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { createComposerDraftStore } from "../ui/app/composer-draft-store";
-import { composerDraftKey, publishComposerDraftController, type ChatComposerProps, type ComposerDraftController } from "@anypal/plugin-sdk/composer-ui";
+import { composerDraftKey, publishComposerDraftController, type ChatComposerProps, type ComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
 import ComposerView from "../ui/index";
 
 const state = vi.hoisted(() => ({
@@ -16,12 +16,12 @@ vi.mock("react", async original => ({
   useState: () => [state.drafts, () => {}],
   useLayoutEffect: (effect: () => void | (() => void)) => { const close = effect(); if (close) state.cleanups.push(close); },
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({ window: { onDelivery: () => () => {} } }) }));
-vi.mock("@anypal/plugin-sdk/application-clients", async original => {
-  const actual = await original<typeof import("@anypal/plugin-sdk/application-clients")>();
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({ window: { onDelivery: () => () => {} } }) }));
+vi.mock("@yomni/plugin-sdk/application-clients", async original => {
+  const actual = await original<typeof import("@yomni/plugin-sdk/application-clients")>();
   return { ...actual, useApplicationServices: () => actual.applicationServices(), observeServiceEvents: (_read: unknown, accept: typeof state.accept) => { state.accept = accept; return () => { state.accept = undefined; }; } };
 });
-vi.mock("@anypal/ui-runtime", () => ({ PluginBeforeComposerSlot: () => null }));
+vi.mock("@yomni/ui-runtime", () => ({ PluginBeforeComposerSlot: () => null }));
 vi.mock("../ui/features/chat/ChatComposer", () => ({ ChatComposer: () => null }));
 vi.mock("../ui/features/plugin-ui/PluginComposerSlot", () => ({ PluginComposerSlot: () => null, PluginComposerDockSlot: () => null }));
 let closeStore: (() => void) | undefined;

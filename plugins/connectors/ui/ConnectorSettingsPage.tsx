@@ -1,13 +1,13 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { localizeMetadata, type ConnectorInstance } from "@anypal/contracts";
-import { Button, Input, Select, Switch } from "@anypal/ui/primitives";
-import { CatalogCard } from "@anypal/ui/collection";
+import { localizeMetadata, type ConnectorInstance } from "@yomni/contracts";
+import { Button, Input, Select, Switch } from "@yomni/ui/primitives";
+import { CatalogCard } from "@yomni/ui/collection";
 
-import { Tabs, TabsList, TabsTrigger } from "@anypal/ui/tabs";
-import { SettingsPage } from "@anypal/ui/settings";
+import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
+import { SettingsPage } from "@yomni/ui/settings";
 import {
   ArrowLeft,
   ArrowRight,
@@ -17,7 +17,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { McpDetail } from "./McpDetail";
 import { PluginOperationNotice } from "./PluginOperationNotice";
 import { ConnectorDetail } from "./ConnectorDetail";

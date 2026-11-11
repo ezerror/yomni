@@ -1,4 +1,4 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,8 +7,8 @@ import type {
   ModelProtocol,
   ModelRuntimeBudget,
   ModelConfiguration,
-} from "@anypal/contracts";
-import { MODEL_PROVIDER_PRESETS } from "@anypal/model-catalog";
+} from "@yomni/contracts";
+import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
 import { refreshedModelCandidates } from "./model-candidates";
 
 export interface ServiceProfileForm {

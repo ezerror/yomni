@@ -10,7 +10,7 @@ import { jsx, jsxs } from "react/jsx-runtime";
 import { toJsxRuntime } from "hast-util-to-jsx-runtime";
 import { urlAttributes } from "html-url-attributes";
 import type { Element, Root, RootContent } from "hast";
-import type { MarkdownComponents } from "@anypal/ui/markdown";
+import type { MarkdownComponents } from "@yomni/ui/markdown";
 import type { MarkdownBlock } from "./markdown-parse";
 import { requestMarkdown, cancelMarkdown } from "./markdown-worker-client";
 import "./markdown-document.css";

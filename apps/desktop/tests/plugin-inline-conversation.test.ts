@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 
 it("activates trusted inline modules and keeps explicit action budgets scoped to the contribution", async () => {
   const context = {

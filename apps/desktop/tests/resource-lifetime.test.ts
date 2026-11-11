@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 
 it("releases only the selected ownership branch, then awaits all remaining cleanup", async () => {
   const root = new ResourceLifetime();

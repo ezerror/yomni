@@ -1,12 +1,12 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useState } from "react";
-import { Switch } from "@anypal/ui/primitives";
+import { Switch } from "@yomni/ui/primitives";
 import {
   Form,
   FormItem,
   SettingsPage,
   SettingsPanel,
-} from "@anypal/ui/settings";
+} from "@yomni/ui/settings";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "./useNotifications";
 
@@ -57,8 +57,8 @@ export function NotificationSettings() {
             variant="inline"
             label={text("系统通知", "Desktop notifications")}
             description={text(
-              "PAL 在后台时通过系统提醒。",
-              "Notify through the operating system while PAL is in the background.",
+              "Yomni 在后台时通过系统提醒。",
+              "Notify through the operating system while Yomni is in the background.",
             )}
           >
             <Switch

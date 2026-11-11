@@ -2,8 +2,8 @@ import React, { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import i18n from "i18next";
 import { I18nextProvider } from "react-i18next";
-import { UiProvider } from "@anypal/ui/provider";
-import { Dialog } from "@anypal/ui/dialog";
+import { UiProvider } from "@yomni/ui/provider";
+import { Dialog } from "@yomni/ui/dialog";
 import {
   Button,
   Select,
@@ -11,10 +11,10 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-} from "@anypal/ui/primitives";
-import { Combobox, MultiSelect } from "@anypal/ui";
-import { Menu } from "@anypal/ui/menu";
-import styles from "@anypal/ui/styles.css?inline";
+} from "@yomni/ui/primitives";
+import { Combobox, MultiSelect } from "@yomni/ui";
+import { Menu } from "@yomni/ui/menu";
+import styles from "@yomni/ui/styles.css?inline";
 import { ServiceProfileFields } from "../../../../plugins/models/ui/ServiceProfileFields";
 import modelStyles from "../../../../plugins/models/ui/models.css?inline";
 

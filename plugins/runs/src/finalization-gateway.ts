@@ -2,7 +2,7 @@ import { AsyncResource } from "node:async_hooks";
 import type {
   PluginFinalizationLease,
   ServiceCallScope,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 
 type CompletionRunner = <T>(callback: () => Promise<T>) => Promise<T>;
 /** Private bridge for background terminal work, authorized only during this activation's registered finalizer. */

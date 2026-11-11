@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { ApplicationLayoutRegions } from "@anypal/contracts/application-ui";
-import { ChatApp } from "@anypal/ui/chat";
+import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
+import { ChatApp } from "@yomni/ui/chat";
 import { Sidebar } from "./frontend/app/Sidebar";
 
 export type ApplicationLayoutProps = ApplicationLayoutRegions<ReactNode>;

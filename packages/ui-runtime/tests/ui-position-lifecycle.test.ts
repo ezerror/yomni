@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiDescriptor } from "@anypal/contracts";
+import type { PluginUiDescriptor } from "@yomni/contracts";
 
 const hooks = vi.hoisted(() => ({
   cursor: 0,
@@ -43,10 +43,10 @@ vi.mock("react", async (original) => ({
     });
   },
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   useApplicationServices: vi.fn(),
   scopedPlugins: (projectId: string, sessionId: string, platform: unknown) => ({
     uiDirectory: (position: string) =>

@@ -1,1 +1,1 @@
-export * from "@anypal/ui-runtime/preference-storage";
+export * from "@yomni/ui-runtime/preference-storage";

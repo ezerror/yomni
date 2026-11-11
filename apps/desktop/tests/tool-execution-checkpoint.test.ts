@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import type { ChatMessage, RunId } from "@anypal/contracts";
+import type { ChatMessage, RunId } from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 
 const NOW = "2026-11-01T00:00:00.000Z";

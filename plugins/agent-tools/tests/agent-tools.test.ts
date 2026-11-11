@@ -8,7 +8,7 @@ import type {
   ToolContribution,
   ToolContext,
   PluginCommandContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   PluginManifest,
   ServiceHandle,
@@ -16,8 +16,8 @@ import type {
   PluginService,
   PluginModule,
   ToolHookContribution,
-} from "@anypal/contracts/plugin";
-import { PluginRuntime, parsePluginPackage } from "@anypal/plugin-host";
+} from "@yomni/contracts/plugin";
+import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
 import {
   createToolProvider,
   createDynamicToolProvider,
@@ -25,20 +25,20 @@ import {
   createToolHookProviders,
 } from "../../../packages/plugin-sdk/src/tool-provider";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
-import { pal } from "../../../packages/plugin-sdk/src/pal";
+import { yomni } from "../../../packages/plugin-sdk/src/pal";
 import { AgentToolsClient } from "../../../packages/plugin-sdk/src/agent-tools";
 import pkg from "../package.json";
 import declaration from "../pal-manifest.json";
 import { activate } from "../src/index";
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import {
   TOOL_GUARDS_CONTRACT,
   TOOL_RESULTS_CONTRACT,
-} from "@anypal/contracts/tool-provider";
+} from "@yomni/contracts/tool-provider";
 import type {
   AgentToolsExecutionResult,
   AgentToolsExecutionSnapshot,
-} from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts/agent-tools";
 
 const manager = parsePluginPackage(pkg, declaration).manifest;
 const providerId = "example.tools";
@@ -74,7 +74,7 @@ async function fixture(
   options: {
     commands?: readonly PluginCommandContribution[];
     dynamic?: (
-      context?: import("@anypal/contracts/tool-provider").ToolProviderContext,
+      context?: import("@yomni/contracts/tool-provider").ToolProviderContext,
     ) => readonly ToolContribution[];
     builtOwner?: boolean;
     builtProvider?: PluginModule;
@@ -926,7 +926,7 @@ describe("Agent tools owner through standard services", () => {
         {
           definition: definition("custom", [permission.id]),
           execute: (input) =>
-            pal.command.execute("test.commands.custom", input),
+            yomni.command.execute("test.commands.custom", input),
         },
       ],
       {
@@ -1315,14 +1315,14 @@ describe("Agent tools owner through standard services", () => {
         {
           id: "commands",
           guard: async (request) => {
-            const scope = await pal.command.execute("test.commands.read", {});
+            const scope = await yomni.command.execute("test.commands.read", {});
             expect(scope).toEqual({
               projectId: "project",
               sessionId: "session",
               runId: "run",
             });
             if ((request.call.input as { path: string }).path === "write")
-              await pal.command.execute("test.commands.write", {});
+              await yomni.command.execute("test.commands.write", {});
             return true;
           },
         },
@@ -1655,7 +1655,7 @@ describe("Agent tools owner through standard services", () => {
         version: "1.0.0",
         type: "module",
         exports: "./dist/index.cjs",
-        dependencies: { "@anypal/plugin-sdk": "0.1.0" },
+        dependencies: { "@yomni/plugin-sdk": "0.1.0" },
         pal: {
           id: providerId,
           apiVersion: 1,
@@ -1690,8 +1690,8 @@ describe("Agent tools owner through standard services", () => {
     await writeFile(
       join(directory, "src/index.ts"),
       `
-      import {pal} from '@anypal/plugin-sdk';
-      import {toolProviderContributions} from '@anypal/plugin-sdk/tool-provider';
+      import {pal} from '@yomni/plugin-sdk';
+      import {toolProviderContributions} from '@yomni/plugin-sdk/tool-provider';
       const definitions=${JSON.stringify(tools)};
       export async function activate(host) {
         return toolProviderContributions(host,{tools:definitions.map(definition=>({definition,
@@ -1817,17 +1817,17 @@ describe("Agent tools owner through standard services", () => {
         {
           definition: definition(),
           execute: async (input) =>
-            pal.command.execute("test.commands.read", input),
+            yomni.command.execute("test.commands.read", input),
         },
         {
           definition: definition("bad_read"),
           execute: async (input) =>
-            pal.command.execute("test.commands.write", input),
+            yomni.command.execute("test.commands.write", input),
         },
         {
           definition: definition("write", ["pal.fs.write"]),
           execute: async (input) =>
-            pal.command.execute("test.commands.write", input),
+            yomni.command.execute("test.commands.write", input),
         },
       ],
       {

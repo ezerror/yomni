@@ -30,7 +30,7 @@ for (const [name, source] of Object.entries(entries))
     alias: Object.fromEntries(
       ["workspace-process", "workspace-path", "workspace-transport"].map(
         (name) => [
-          `@anypal/plugin-sdk/${name}`,
+          `@yomni/plugin-sdk/${name}`,
           join(root, "packages/plugin-sdk/src", `${name}.ts`),
         ],
       ),
@@ -39,11 +39,12 @@ for (const [name, source] of Object.entries(entries))
   });
 const require = createRequire(import.meta.url);
 const env = { ...process.env };
-env.PAL_NATIVE_EXPECTED_ELECTRON ??= "44.10.2";
-env.PAL_NATIVE_EXPECTED_NODE ??= "24.22.2";
+env.YOMNI_NATIVE_EXPECTED_ELECTRON ??= "44.10.2";
+env.YOMNI_NATIVE_EXPECTED_NODE ??= "24.22.2";
 delete env.ELECTRON_RUN_AS_NODE;
 const child = spawn(
-  process.env.PAL_NATIVE_ELECTRON || require("electron"),
+  (process.env.YOMNI_NATIVE_ELECTRON ?? process.env.PAL_NATIVE_ELECTRON) ||
+    require("electron"),
   [join(here, "native-runtime-probe.cjs"), artifacts],
   { cwd: root, env, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] },
 );

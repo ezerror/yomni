@@ -7,7 +7,7 @@ import type {
   ServiceHandle,
   ServiceCallContext,
   ServiceCallScope,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   COMPOSER_QUERY_CONTRACT,
   COMPOSER_OPERATIONS_CONTRACT,
@@ -15,16 +15,16 @@ import {
   type ComposerInvocation,
   type ComposerSourceCatalog,
   type ComposerOwnedDescriptor,
-} from "@anypal/contracts/composer";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/composer";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import {
   composerDescriptorSchema,
   composerRequestSchema,
   composerOutputSchemas,
-} from "@anypal/plugin-sdk/composer-source";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
-import { ConversationWorkspaceClient } from "@anypal/plugin-sdk/workspace-bindings";
-import type { SessionId } from "@anypal/contracts";
+} from "@yomni/plugin-sdk/composer-source";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
+import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
+import type { SessionId } from "@yomni/contracts";
 const invocation = z
   .object({
     id: z.string().min(1).max(200),

@@ -9,7 +9,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join, resolve, relative, extname } from "node:path";
-import type { BrowserExtensionNativePort } from "@anypal/contracts";
+import type { BrowserExtensionNativePort } from "@yomni/contracts";
 type Session = BrowserExtensionNativePort & { fetch: typeof globalThis.fetch };
 import { extractZip, ZipLimitError } from "./package";
 import { BrowserExtensionInstallError } from "./browser-extension-errors";

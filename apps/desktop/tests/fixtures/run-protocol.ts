@@ -1,15 +1,15 @@
 import {
   CONVERSATION_RUNS_CONTRACT,
   CONVERSATION_INTERACTIONS_CONTRACT,
-} from "@anypal/contracts";
-import type { PluginSource } from "@anypal/plugin-host";
-import type { RunExecutionOperations } from "@anypal/contracts/run-execution";
+} from "@yomni/contracts";
+import type { PluginSource } from "@yomni/plugin-host";
+import type { RunExecutionOperations } from "@yomni/contracts/run-execution";
 import {
   RUN_QUERY_METHODS,
   RUN_COMMAND_METHODS,
   RUN_CONTROL_METHODS,
   RUN_MANAGEMENT_METHODS,
-} from "@anypal/contracts/run-execution";
+} from "@yomni/contracts/run-execution";
 
 type Operation<T> = T extends (...args: infer A) => infer R
   ? (...args: A) => Awaited<R> | Promise<Awaited<R>>

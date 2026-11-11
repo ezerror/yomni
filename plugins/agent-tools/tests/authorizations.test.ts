@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { PluginContext, ServiceCallContext } from "@anypal/contracts";
+import type { PluginContext, ServiceCallContext } from "@yomni/contracts";
 import {
   TOOL_AUTHORIZATION_PERMISSION,
   type ToolAuthorizationClaim,
-} from "@anypal/contracts/tool-provider";
+} from "@yomni/contracts/tool-provider";
 import { ToolAuthorizations } from "../src/authorizations";
 
 function fixture() {

@@ -58,14 +58,14 @@ await writeFile(
 );
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
   ELECTRON_RENDERER_URL: "",
 };
 for (const name of [
   "ELECTRON_RUN_AS_NODE",
-  "PAL_PLUGINS_DIR",
-  "PAL_TRUSTED_CORE_PLUGINS_DIR",
+  "YOMNI_PLUGINS_DIR",
+  "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
 ])
   delete env[name];
 const result = { artifacts, passed: false };
@@ -82,7 +82,7 @@ try {
   const choice = page.locator(
     '.mu-welcome-context .mu-inline-choice[aria-label="选择智能体或团队"], .mu-welcome-context .mu-inline-choice[aria-label="Choose an assistant or team"]',
   );
-  await expect(choice).toHaveText("PAL", { timeout: 30000 });
+  await expect(choice).toHaveText("Yomni", { timeout: 30000 });
   await expect(choice).toBeEnabled();
 
   // Activate the real bundled memory owner through its ordinary UI request.
@@ -148,7 +148,7 @@ try {
     .toBeGreaterThanOrEqual(baselinePolls + 3);
   assert.equal(await app.evaluate(() => globalThis.__welcomeReads), 0);
   assert.deepEqual(await page.evaluate(() => globalThis.__welcomeLabels), [
-    "PAL",
+    "Yomni",
   ]);
 
   // A real memory completion still updates its UI, without refreshing executors.
@@ -172,7 +172,7 @@ try {
     .toBeGreaterThan(0);
   assert.equal(await app.evaluate(() => globalThis.__welcomeReads), 0);
   assert.deepEqual(await page.evaluate(() => globalThis.__welcomeLabels), [
-    "PAL",
+    "Yomni",
   ]);
 
   await app.evaluate(() => {
@@ -183,14 +183,14 @@ try {
   await expect
     .poll(() => app.evaluate(() => globalThis.__welcomeReads))
     .toBe(1);
-  await expect(choice).toHaveText("PAL");
+  await expect(choice).toHaveText("Yomni");
   await expect(choice).toBeEnabled();
   await choice.click();
   await page.screenshot({ path: join(artifacts, "refresh-menu.png") });
   await page.keyboard.press("Escape");
   await page.waitForTimeout(1000);
   assert.deepEqual(await page.evaluate(() => globalThis.__welcomeLabels), [
-    "PAL",
+    "Yomni",
   ]);
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()

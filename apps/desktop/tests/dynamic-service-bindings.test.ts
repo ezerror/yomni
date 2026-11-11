@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext, ServiceContract } from "@anypal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginContext, ServiceContract } from "@yomni/contracts";
 
 const contract: ServiceContract = {
   contract: "example.dynamic-text",

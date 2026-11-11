@@ -43,7 +43,7 @@ export interface PluginInstallationReceipt {
   arch: string;
   modules: string;
   links: InstallationLink[];
-  manifest: import("@anypal/contracts").PluginManifest;
+  manifest: import("@yomni/contracts").PluginManifest;
   lockSha256: string;
   blockedScripts: string[];
 }

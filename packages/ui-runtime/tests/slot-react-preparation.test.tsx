@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
-import type { PluginSlotItem, PluginSlotSnapshot } from "@anypal/contracts";
+import type { PluginSlotItem, PluginSlotSnapshot } from "@yomni/contracts";
 
 interface Effect {
   deps?: readonly unknown[];
@@ -83,7 +83,7 @@ vi.mock("react", async (original) => {
       effect(setup, deps, true),
   };
 });
-import { useSlots } from "@anypal/plugin-sdk/slot-react";
+import { useSlots } from "@yomni/plugin-sdk/slot-react";
 
 const stores: HookStore[] = [];
 function store() {

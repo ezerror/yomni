@@ -1,8 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Input, PopoverMorph, Textarea, Tooltip } from "@anypal/ui";
+import { Button, Input, PopoverMorph, Textarea, Tooltip } from "@yomni/ui";
 import { ArrowUp, SlidersHorizontal, Trash2, X } from "lucide-react";
-import type { WebPreviewAnnotation } from "@anypal/contracts";
+import type { WebPreviewAnnotation } from "@yomni/contracts";
 import type { messages } from "./messages";
 
 /** Host-owned input anchored to a selection; remote documents receive no input bridge. */

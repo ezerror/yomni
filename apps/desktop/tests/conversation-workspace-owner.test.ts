@@ -1,16 +1,16 @@
 import { expect, it } from "vitest";
 import { join, resolve } from "node:path";
 import { mkdir } from "node:fs/promises";
-import type { PluginContext } from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import type { PluginContext } from "@yomni/contracts";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import {
   ConversationWorkspaceClient,
   WORKSPACE_BINDING_CONTRACT,
-} from "@anypal/plugin-sdk/workspace-bindings";
+} from "@yomni/plugin-sdk/workspace-bindings";
 import {
   WorkspaceResourceClient,
   WORKSPACE_RESOURCES_CONTRACT,
-} from "@anypal/plugin-sdk/workspace-resources";
+} from "@yomni/plugin-sdk/workspace-resources";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { conversationOwner } from "./fixtures/conversation-owner";
 import { uiFramesSource } from "../src/main/platform/ui-frames-source";

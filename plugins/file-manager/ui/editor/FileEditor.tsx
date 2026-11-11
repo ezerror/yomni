@@ -2,7 +2,7 @@ import React, { useMemo, useRef, useLayoutEffect, useCallback } from "react";
 import { File, Virtualizer, EditProvider } from "@pierre/diffs/react";
 import { Editor, type EditorFactory } from "@pierre/diffs/edit";
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import { pierreThemeStyles, pierreThemeVariables } from "@anypal/ui/files";
+import { pierreThemeStyles, pierreThemeVariables } from "@yomni/ui/files";
 import { bundledLanguages } from "./shiki-runtime";
 
 const languageAliases: Record<

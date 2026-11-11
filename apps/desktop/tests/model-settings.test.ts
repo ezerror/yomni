@@ -8,14 +8,14 @@ import {
   modelLabel,
   modelEfforts,
   validateModelHeaders,
-} from "@anypal/model-catalog";
+} from "@yomni/model-catalog";
 
 import { modelOwnerFixture } from "./fixtures/model-owner";
 import type {
   DiscoverModelsInput,
   ModelProfile,
   SaveModelProfileInput,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const paths: string[] = [];
 const runtimes: (() => Promise<void>)[] = [];
@@ -58,7 +58,7 @@ describe("model settings boundaries", () => {
     paths.push(dir);
 
     const catalog: {
-      list(): Promise<import("@anypal/contracts").ModelCatalogSnapshot>;
+      list(): Promise<import("@yomni/contracts").ModelCatalogSnapshot>;
     } = { list: async () => ({ source: "", updatedAt: "", models: [] }) };
     vi.spyOn(catalog, "list").mockResolvedValue({
       source: "test",

@@ -1,10 +1,10 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import manifest from "../pal-manifest.json" with { type: "json" };
-import { definePlugin, pal } from "@anypal/plugin-sdk";
-import type { PluginCommandDeclaration } from "@anypal/contracts";
-import type { PluginDesktopWindow } from "@anypal/plugin-sdk/desktop";
+import { definePlugin, yomni } from "@yomni/plugin-sdk";
+import type { PluginCommandDeclaration } from "@yomni/contracts";
+import type { PluginDesktopWindow } from "@yomni/plugin-sdk/desktop";
 import { PetStore } from "./store.ts";
 import { desktopHtml } from "./desktop-renderer.ts";
 import type { AnimationState } from "./import.ts";
@@ -15,7 +15,7 @@ type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 
 const plugin = definePlugin<DomainPluginContext>(
   async ({ context: desktop }) => {
-    const store = new PetStore(pal.storagePath);
+    const store = new PetStore(yomni.storagePath);
     let petWindow: PluginDesktopWindow | undefined;
     let failure = "";
     const activity = new PetRunObserver(desktop, (next) => {
@@ -25,7 +25,7 @@ const plugin = definePlugin<DomainPluginContext>(
       .ensureBuiltin(
         path.resolve(__dirname, "../builtin/xiaoju.palpet"),
         "小橘",
-        ["AnyPal · MiniMax H3 追视动作包"],
+        ["Yomni · MiniMax H3 追视动作包"],
       )
       .catch(() => {
         failure = "内置宠物安装失败，请重新安装宠物插件。";
@@ -33,7 +33,7 @@ const plugin = definePlugin<DomainPluginContext>(
     let pending = Promise.resolve();
     const enqueue = <T>(operation: () => Promise<T>): Promise<T> => {
       const result = pending.then(() => {
-        pal.signal.throwIfAborted();
+        yomni.signal.throwIfAborted();
         return operation();
       });
       pending = result.then(
@@ -55,12 +55,12 @@ const plugin = definePlugin<DomainPluginContext>(
       petWindow = undefined;
       await store.setEnabled(false);
     };
-    const show = async (id: string, requestSignal = pal.signal) => {
-      const signal = AbortSignal.any([pal.signal, requestSignal]);
+    const show = async (id: string, requestSignal = yomni.signal) => {
+      const signal = AbortSignal.any([yomni.signal, requestSignal]);
       signal.throwIfAborted();
       if (!desktop.desktopWindows)
         throw new Error(
-          "当前宿主不支持桌面宠物，请更新 PAL 并授予桌面窗口权限。",
+          "当前宿主不支持桌面宠物，请更新 Yomni 并授予桌面窗口权限。",
         );
       const pet = await store.get(id);
       await petWindow?.close();
@@ -149,11 +149,11 @@ const plugin = definePlugin<DomainPluginContext>(
         const saved = await store.readSelection();
         if (saved.enabled && saved.selectedId) await show(saved.selectedId);
       }).catch((error) => {
-        if (!pal.signal.aborted)
+        if (!yomni.signal.aborted)
           failure = "宠物恢复未完成，请在设置中重新显示。";
       });
     }, 0);
-    pal.signal.addEventListener(
+    yomni.signal.addEventListener(
       "abort",
       () => {
         clearTimeout(restoration);
@@ -163,7 +163,7 @@ const plugin = definePlugin<DomainPluginContext>(
       { once: true },
     );
     for (const definition of manifest.declarations.provides.commands) {
-      pal.command.register({
+      yomni.command.register({
         ...(definition as PluginCommandDeclaration),
         ...(definition.id === "pal.pets.show"
           ? {
@@ -182,7 +182,7 @@ const plugin = definePlugin<DomainPluginContext>(
           enqueue(async () => {
             await builtinReady;
             const signal = AbortSignal.any([
-              pal.signal,
+              yomni.signal,
               execution.context.signal,
             ]);
             signal.throwIfAborted();
@@ -217,7 +217,7 @@ const plugin = definePlugin<DomainPluginContext>(
                 if (typeof input.source !== "string")
                   throw new Error("宠物操作需要文字参数。");
                 if (
-                  !pal.grantedPermissions.has("pal.network.fetch") &&
+                  !yomni.grantedPermissions.has("pal.network.fetch") &&
                   /^https?:|^codex:/i.test(input.source)
                 )
                   throw new Error("导入链接需要网络访问权限。");

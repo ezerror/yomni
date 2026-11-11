@@ -1,9 +1,9 @@
 import { ExtensionPoints } from "./ExtensionPoints";
-import { ShieldCheck } from "@anypal/ui/icons";
-import { localizeMetadata, type PluginManifest } from "@anypal/contracts";
+import { ShieldCheck } from "@yomni/ui/icons";
+import { localizeMetadata, type PluginManifest } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice, DialogSection } from "@anypal/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice, DialogSection } from "@yomni/ui/dialog";
 
 export function PluginTrustDialog({
   manifest,
@@ -82,8 +82,8 @@ export function PluginTrustDialog({
         Object.keys(manifest.hostRenderers ?? {}).length > 0) && (
         <DialogNotice tone="warning">
           {i18n.language.startsWith("zh")
-            ? "高权限宿主注入：此插件的 JavaScript/CSS 将在 PAL 主界面运行，可读取和修改整个界面并调用宿主已暴露的接口。它不受普通插件页面隔离保护，可能因版本更新失效。仅在信任插件作者及代码时确认。"
-            : "Privileged host injection: this plugin's JavaScript/CSS runs in PAL's main interface. It can read and modify the entire interface and call exposed host APIs. It is not isolated like a normal plugin page and may break after updates. Enable only if you trust its author and code."}
+            ? "高权限宿主注入：此插件的 JavaScript/CSS 将在 Yomni 主界面运行，可读取和修改整个界面并调用宿主已暴露的接口。它不受普通插件页面隔离保护，可能因版本更新失效。仅在信任插件作者及代码时确认。"
+            : "Privileged host injection: this plugin's JavaScript/CSS runs in Yomni's main interface. It can read and modify the entire interface and call exposed host APIs. It is not isolated like a normal plugin page and may break after updates. Enable only if you trust its author and code."}
         </DialogNotice>
       )}
     </Dialog>

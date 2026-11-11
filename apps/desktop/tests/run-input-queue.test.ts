@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
-import type { ChatMessage, SessionId, RunId } from "@anypal/contracts";
+import type { ChatMessage, SessionId, RunId } from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 
 const user = (id: string, content: string): ChatMessage => ({

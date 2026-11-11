@@ -1,5 +1,5 @@
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 
 export async function relocateProject(
   platform: ApplicationPlatform,

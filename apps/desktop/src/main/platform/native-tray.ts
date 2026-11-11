@@ -5,7 +5,7 @@ import {
   type BrowserWindow,
   type MenuItemConstructorOptions,
 } from "electron";
-import type { PlatformTrayItem } from "@anypal/contracts/platform-tray";
+import type { PlatformTrayItem } from "@yomni/contracts/platform-tray";
 import { appIcon } from "../window/app-icon";
 
 /** Native tray rendering only. Labels, grouping and actions belong to the frontend. */

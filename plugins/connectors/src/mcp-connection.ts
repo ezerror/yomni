@@ -11,7 +11,7 @@ import type {
   McpServerConfig,
   ToolContribution,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 /** A transport owns its client, process, published definitions and in-flight RPCs. */
 export class McpConnection {

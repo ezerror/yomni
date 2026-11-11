@@ -23,7 +23,7 @@ export default defineConfig({
         "react",
         "react-dom",
         "react/jsx-runtime",
-        "@anypal/ui-runtime",
+        "@yomni/ui-runtime",
       ],
       output: { entryFileNames: "[name].js" },
     },

@@ -1,6 +1,6 @@
 import { useKnowledgeText } from "./i18n.ts";
 import React, { useEffect, useState } from "react";
-import { Button, Dialog, Input, Select } from "@anypal/ui";
+import { Button, Dialog, Input, Select } from "@yomni/ui";
 import type { LibraryArea } from "../src/libraries.ts";
 import { descendants, folderPath } from "../src/tree.ts";
 import type { KnowledgeController } from "./use-knowledge.ts";

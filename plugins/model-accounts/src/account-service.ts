@@ -9,9 +9,9 @@ import type {
   VendorAccountProvider,
   VendorLoginEvent,
   VendorModel,
-} from "@anypal/contracts/model-accounts";
+} from "@yomni/contracts/model-accounts";
 import { AccountStore } from "./account-store";
-import { PiModelAdapter, type ModelAdapter } from "@anypal/model-transport";
+import { PiModelAdapter, type ModelAdapter } from "@yomni/model-transport";
 import { AccountLogin } from "./account-login";
 import { accountCatalogEntry } from "./vendor-account-catalog";
 import type {
@@ -20,7 +20,7 @@ import type {
   ReasoningEffort,
   ModelCatalogSnapshot,
   ModelProviderKey,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 interface ModelCatalogService {
   list(): Promise<ModelCatalogSnapshot>;
 }

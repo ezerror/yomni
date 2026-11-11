@@ -1,8 +1,8 @@
-import type { ModelAdapter, ModelRequest } from "@anypal/model-transport";
-import { streamModelInference } from "@anypal/model-transport";
-import { modelInferenceAdapter } from "@anypal/agent-host";
-import type { ServiceHandle } from "@anypal/contracts/plugin";
-import type { ModelInferenceRequest } from "@anypal/contracts/model-inference";
+import type { ModelAdapter, ModelRequest } from "@yomni/model-transport";
+import { streamModelInference } from "@yomni/model-transport";
+import { modelInferenceAdapter } from "@yomni/agent-host";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
+import type { ModelInferenceRequest } from "@yomni/contracts/model-inference";
 
 /** Direct protocol tests grant a bounded allowance; registry tests exercise pull checkpoints. */
 export function transportRequest(

@@ -7,12 +7,12 @@ vi.mock("electron", () => ({
 import { dialog, type BrowserWindow } from "electron";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { TaskService } from "../../../packages/plugin-host/src/tasks/task-service";
-import type { PluginRuntime } from "@anypal/plugin-host";
+import type { PluginRuntime } from "@yomni/plugin-host";
 import {
   PUBLIC_COMMAND_DEFINITIONS,
   publicCommandId,
   publicCommandOperation,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   PublicCapabilityService,
   type PublicSource,
@@ -381,7 +381,7 @@ it("preserves the original caller chain and resource for an admitted host action
   const run = vi.fn(
     async (
       _input: unknown,
-      _execution: import("@anypal/contracts").PluginCommandExecution,
+      _execution: import("@yomni/contracts").PluginCommandExecution,
     ) => undefined,
   );
   commands.register(

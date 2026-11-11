@@ -1,8 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import { ApplicationPlatformProvider } from "@anypal/plugin-sdk/application-react-context";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import { ApplicationPlatformProvider } from "@yomni/plugin-sdk/application-react-context";
 import { createInstance } from "i18next";
 import { I18nextProvider } from "react-i18next";
 

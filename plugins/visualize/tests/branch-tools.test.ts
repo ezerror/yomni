@@ -1,6 +1,6 @@
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import { VisualizationDirectories } from "../src/source-directories";
-import { DirectoryGrantsClient } from "@anypal/plugin-sdk/directory-grants";
+import { DirectoryGrantsClient } from "@yomni/plugin-sdk/directory-grants";
 import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
 import { readPluginManifest } from "../../../packages/plugin-host/src/testing";
 import { expect, it, vi } from "vitest";
@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { activate } from "../src/index";
-import type { PluginContext, ToolContext } from "@anypal/contracts";
+import type { PluginContext, ToolContext } from "@yomni/contracts";
 
 it("uses bound history for branch tools and returns a separate editable source", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-visualize-tools-"));
@@ -114,7 +114,7 @@ it("uses bound history for branch tools and returns a separate editable source",
       "resources",
       request,
       branch,
-    )) as import("@anypal/contracts/skills").SkillResourceTree;
+    )) as import("@yomni/contracts/skills").SkillResourceTree;
     expect(resources.entries).toContainEqual({
       path: "assets/tweak.js",
       kind: "file",
@@ -124,7 +124,7 @@ it("uses bound history for branch tools and returns a separate editable source",
       "resource",
       { ...request, path: "assets/tweak.js", offset: 0 },
       branch,
-    )) as import("@anypal/contracts/skills").SkillResourcePage;
+    )) as import("@yomni/contracts/skills").SkillResourcePage;
     expect(page.content).toBe(
       (
         await readFile(

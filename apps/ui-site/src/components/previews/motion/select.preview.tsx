@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useUi } from "@anypal/ui";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useUi } from "@yomni/ui";
 
 export function SelectPreview() {
   const en = useUi().locale === "en";

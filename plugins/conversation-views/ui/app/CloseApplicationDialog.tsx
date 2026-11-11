@@ -1,13 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
-import { applicationPlatform } from "@anypal/plugin-sdk/application";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import {
   observeAccountSession,
   observePluginChanges,
   applicationServices,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { runApi } from "./run-api";
 import { closeBehavior, saveCloseBehavior } from "./window-preferences";
 import {
@@ -40,7 +40,7 @@ export function CloseApplicationDialog() {
       ]);
       if (!active || current !== version) return;
       const tray = await platform.tray.set({
-        tooltip: "PAL",
+        tooltip: "Yomni",
         menu: workbenchTrayMenu(conversations, behavior, !!session.user, t),
       });
       if (active && current === version)

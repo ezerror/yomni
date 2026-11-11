@@ -1,13 +1,13 @@
 import { applicationKinds, applicationSlots } from "./application-slots";
-import type { PluginModule } from "@anypal/contracts/plugin";
+import type { PluginModule } from "@yomni/contracts/plugin";
 import { join } from "node:path";
 import { z } from "zod";
 import {
   APPLICATION_APPEARANCE_CONTRACT,
   APPLICATION_APPEARANCE_READ as READ,
   APPLICATION_APPEARANCE_WRITE as WRITE,
-} from "@anypal/contracts/application-appearance";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/application-appearance";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { AppearancePreferences } from "./appearance-preferences";
 import {
   rootWindow,

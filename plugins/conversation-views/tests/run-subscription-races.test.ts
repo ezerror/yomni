@@ -4,7 +4,7 @@ import type {
   RunSnapshot,
   SessionId,
   RunId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { subscribeRuns } from "../ui/features/chat/run-subscription";
 const snapshot: RunSnapshot = {
   version: 1,

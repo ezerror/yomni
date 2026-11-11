@@ -1,4 +1,4 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts";
 
 /** Data-only service endpoints around spies; no private attachment implementation. */
 export function materialServiceHandles(attachments: {
@@ -9,7 +9,7 @@ export function materialServiceHandles(attachments: {
 }) {
   return {
     serviceConnections: () =>
-      [] as import("@anypal/contracts").PluginServiceConnection[],
+      [] as import("@yomni/contracts").PluginServiceConnection[],
     resourceSignal: () => new AbortController().signal,
     frontendServiceHandle: async (
       _owner: string,

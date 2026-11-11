@@ -1,5 +1,5 @@
 {
-  "name": "pal-workspace",
+  "name": "yomni-workspace",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,12 +21,12 @@
     "package:plugins": "node tools/workspace.mjs package:plugins",
     "package:desktop": "node tools/workspace.mjs package:desktop",
     "test:plugins": "node tools/plugins.mjs test",
-    "test:tools": "npm --workspace @anypal/desktop run test:all-tools",
+    "test:tools": "npm --workspace @yomni/desktop run test:all-tools",
     "dev:bridge": "node tools/dev-session.mjs",
     "release:app": "node tools/app-release.mjs",
     "check:release": "npm --prefix apps/desktop run boundary && npm --prefix apps/desktop run typecheck && npm --prefix apps/desktop test",
     "dev:all": "node tools/workspace.mjs dev --plugin all",
-    "sync:devkit": "npm --workspace @anypal/desktop run sync:devkit --",
+    "sync:devkit": "npm --workspace @yomni/desktop run sync:devkit --",
     "postinstall": "patch-package --error-on-fail --patch-dir apps/desktop/patches"
   },
   "engines": {

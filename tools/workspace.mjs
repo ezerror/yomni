@@ -55,13 +55,16 @@ if (
   !forwarded.includes("--dry-run") &&
   !forwarded.includes("--prepare-only")
 ) {
-  process.env.PAL_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
-    fallback: process.env.PAL_DATA_DIR
-      ? resolve(process.env.PAL_DATA_DIR)
-      : undefined,
+  process.env.YOMNI_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
+    fallback:
+      (process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR)
+        ? resolve(process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR)
+        : undefined,
     freshRoot: join(host, "artifacts", "test-profiles"),
   });
-  process.stdout.write(`PAL data: ${process.env.PAL_DATA_DIR}\n`);
+  process.stdout.write(
+    `Yomni data: ${process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR}\n`,
+  );
 }
 const npmCli = process.env.npm_execpath;
 
@@ -143,8 +146,8 @@ function hostArgs(command) {
 function firstPartyEnv(overrides = {}) {
   return {
     ...process.env,
-    PAL_DEFAULT_CONFIG: config,
-    PAL_TRUSTED_CORE_PLUGINS_DIR: pluginDir,
+    YOMNI_DEFAULT_CONFIG: config,
+    YOMNI_TRUSTED_CORE_PLUGINS_DIR: pluginDir,
     ...overrides,
   };
 }
@@ -220,10 +223,12 @@ switch (command) {
       break;
     }
     if (fresh && !prepareOnly) {
-      process.env.PAL_DATA_DIR = prepareDevUserDirectory("new", {
+      process.env.YOMNI_DATA_DIR = prepareDevUserDirectory("new", {
         freshRoot: join(host, "artifacts", "test-profiles"),
       });
-      console.log(`PAL data: ${process.env.PAL_DATA_DIR}`);
+      console.log(
+        `Yomni data: ${process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR}`,
+      );
     }
     const started = performance.now();
     const { ensureDevAssets } = await import("./ensure-dev-assets.mjs");
@@ -244,7 +249,7 @@ switch (command) {
     await runDevWithEnv(
       host,
       provided
-        ? { ...process.env, PAL_DEFAULT_CONFIG: config }
+        ? { ...process.env, YOMNI_DEFAULT_CONFIG: config }
         : firstPartyEnv(),
       "--ignore-scripts",
       ...(provided ? ["run", "dev", "--", ...forwarded] : hostArgs("dev")),
@@ -267,7 +272,7 @@ switch (command) {
     break;
   case "package:plugins":
     throw new Error(
-      "Use npm run pack --workspace @anypal/plugin-<name> to package a plugin; npm run sync:plugins -- <name> updates its bundled package.",
+      "Use npm run pack --workspace @yomni/plugin-<name> to package a plugin; npm run sync:plugins -- <name> updates its bundled package.",
     );
   default:
     throw new Error(`Unknown workspace command: ${command ?? ""}`);

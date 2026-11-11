@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { UiProvider } from "@anypal/ui";
-import { Menu, MenuPanel, MenuAction } from "@anypal/ui/menu";
-import { X } from "@anypal/ui/icons";
-import css from "@anypal/ui/styles.css?inline";
+import { UiProvider } from "@yomni/ui";
+import { Menu, MenuPanel, MenuAction } from "@yomni/ui/menu";
+import { X } from "@yomni/ui/icons";
+import css from "@yomni/ui/styles.css?inline";
 function Wrapped({ icon }: { icon: boolean }) { return <MenuAction icon={icon ? <X /> : undefined}>Close</MenuAction>; }
 function Fixture() {
   const [icon, setIcon] = useState(true), [dark, setDark] = useState(false);

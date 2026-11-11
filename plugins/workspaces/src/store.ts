@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
-import type { WorkspaceResource } from "@anypal/contracts/workspace-resources";
+import type { WorkspaceResource } from "@yomni/contracts/workspace-resources";
 
 const resourceSchema = z
   .object({

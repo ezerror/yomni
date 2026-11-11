@@ -1,5 +1,5 @@
-import type { ConversationWorkspace, SessionId } from "@anypal/contracts";
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import type { ConversationWorkspace, SessionId } from "@yomni/contracts";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "./project-scope";
 
 /** Compose display location from public domain projections; no directory is created by reading it. */

@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AgentActivity, AgentReasoning, AgentQuestion, AgentDocumentResult, ToolExecution, Button, type Locale, type AgentQuestionProps } from "@anypal/ui";
-import { SettingsPanel } from "@anypal/ui/settings";
+import { AgentActivity, AgentReasoning, AgentQuestion, AgentDocumentResult, ToolExecution, Button, type Locale, type AgentQuestionProps } from "@yomni/ui";
+import { SettingsPanel } from "@yomni/ui/settings";
 
 /** Preview data only: rendering and interaction come from the production components. */
 export default function ThemeExecutionPreview({ locale }: { locale: Locale }) {

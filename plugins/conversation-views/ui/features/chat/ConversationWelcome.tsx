@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   ConversationWelcome as Welcome,
   InlineChoice,
-} from "@anypal/ui/conversation-welcome";
+} from "@yomni/ui/conversation-welcome";
 import {
   Bot,
   Users,
@@ -11,16 +11,16 @@ import {
   Compass,
   BookOpen,
   Sparkles,
-} from "@anypal/ui/icons";
-import type { PluginUiDescriptor } from "@anypal/contracts";
-import { usePluginUi, useUiPosition } from "@anypal/ui-runtime";
-import { usePluginView } from "@anypal/ui-runtime";
-import { PluginView } from "@anypal/ui-runtime";
-import { usePanels } from "@anypal/ui-runtime";
+} from "@yomni/ui/icons";
+import type { PluginUiDescriptor } from "@yomni/contracts";
+import { usePluginUi, useUiPosition } from "@yomni/ui-runtime";
+import { usePluginView } from "@yomni/ui-runtime";
+import { PluginView } from "@yomni/ui-runtime";
+import { usePanels } from "@yomni/ui-runtime";
 import {
   composerDraftKey,
   useComposerDrafts,
-} from "@anypal/plugin-sdk/composer-ui";
+} from "@yomni/plugin-sdk/composer-ui";
 import { useExecutorCatalog } from "./use-executor-catalog";
 
 function WelcomeContribution({
@@ -181,7 +181,7 @@ export function ConversationWelcome({
                 options={options}
                 disabled={!!disabled || (loading && !catalog)}
                 placeholder={
-                  selected ? (zh ? "重新选择" : "Choose again") : "PAL"
+                  selected ? (zh ? "重新选择" : "Choose again") : "Yomni"
                 }
                 error={
                   (failed

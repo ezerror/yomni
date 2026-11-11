@@ -114,10 +114,10 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const base = `http://127.0.0.1:${server.address().port}`;
 const env = {
   ...process.env,
-  PAL_DATA_DIR: data,
-  PAL_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
+  YOMNI_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
-  PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
+  YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
 };
 delete env.ELECTRON_RUN_AS_NODE;
 let app, page;

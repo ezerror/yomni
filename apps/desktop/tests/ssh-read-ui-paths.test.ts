@@ -6,11 +6,11 @@ vi.mock("electron", () => ({
   BrowserWindow: { getAllWindows: () => [] },
 }));
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime } from "@anypal/agent-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { builtPlugin } from "./built-plugin";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
 

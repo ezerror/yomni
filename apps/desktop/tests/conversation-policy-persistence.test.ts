@@ -4,7 +4,7 @@ import type {
   Conversation,
   ConversationExecutionBinding,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 it("commits a latest policy refresh while retaining the previous transcript and execution snapshot", async () => {
   const id = "b92b0581-5539-4209-a1a0-5640ff5befbc" as SessionId;

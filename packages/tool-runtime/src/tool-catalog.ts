@@ -3,17 +3,17 @@ import {
   type ToolCall,
   type ToolContext,
   type ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { ToolResultStore, resultReadDefinition } from "./tool-result-store";
 
 import {
   TOOL_SEARCH_NAME,
   TOOL_CALL_NAME,
-} from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts/agent-tools";
 export {
   TOOL_SEARCH_NAME,
   TOOL_CALL_NAME,
-} from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts/agent-tools";
 export const toolSearchDefinition: ToolDefinition = {
   id: TOOL_SEARCH_NAME,
   title: "Find tools",

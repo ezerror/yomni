@@ -1,17 +1,17 @@
 import {
   ApplicationPlatformProvider,
   useApplicationPlatform,
-} from "@anypal/plugin-sdk/application-react-context";
+} from "@yomni/plugin-sdk/application-react-context";
 import { useSidebarLayout } from "./sidebar-preferences";
 import { domainProjectId } from "./project-scope";
-import { AnimatedSidebarHeader } from "@anypal/ui/animated-sidebar";
-import { Button } from "@anypal/ui/primitives";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { MessageSquarePlus, Search } from "@anypal/ui/icons";
+import { AnimatedSidebarHeader } from "@yomni/ui/animated-sidebar";
+import { Button } from "@yomni/ui/primitives";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { MessageSquarePlus, Search } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
-import { ApplicationContribution } from "@anypal/ui-runtime";
+import { ApplicationContribution } from "@yomni/ui-runtime";
 import { conversationStatusIds } from "../features/conversations/conversation-status";
 import { useBackgroundTasks } from "../features/conversations/BackgroundTasks";
 import { useConversationActivity } from "../features/conversations/useConversationActivity";
@@ -23,8 +23,8 @@ const NotificationEntry = (props: Record<string, unknown>) => (
     ownerProps={props}
   />
 );
-import { PluginSidebarFooterMount } from "@anypal/ui-runtime";
-import { PalBrand } from "./PalBrand";
+import { PluginSidebarFooterMount } from "@yomni/ui-runtime";
+import { YomniBrand } from "./YomniBrand";
 import {
   ConversationList,
   type ConversationListProps,
@@ -44,7 +44,7 @@ interface Props extends ConversationListProps {
   readonly showNotifications?: boolean;
   readonly navigation?: React.ReactNode;
   readonly footer?: React.ReactNode;
-  readonly onAttention: (id: import("@anypal/contracts").SessionId) => void;
+  readonly onAttention: (id: import("@yomni/contracts").SessionId) => void;
   readonly projects: (
     statusIds: readonly string[],
     presentation: SidebarProjectPresentation,
@@ -110,7 +110,7 @@ export function Sidebar({
   return (
     <ConversationActivityProvider>
       <AnimatedSidebarHeader>
-        <span className="app-sidebar-brand">{modeControl ?? <PalBrand />}</span>
+        <span className="app-sidebar-brand">{modeControl ?? <YomniBrand />}</span>
         {showNotifications && (
           <NotificationEntry anchored clientId={notificationClientId} />
         )}
@@ -234,7 +234,7 @@ export function Sidebar({
           sessionId={sessionId}
           openConversation={async (id) => {
             if (!items.some((item) => item.id === id)) return false;
-            onSelect(id as import("@anypal/contracts").SessionId);
+            onSelect(id as import("@yomni/contracts").SessionId);
             return true;
           }}
         />

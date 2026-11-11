@@ -1,8 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import type { TaskContext } from "@anypal/contracts/plugin";
-import type { LocalEmbeddingModel } from "@anypal/contracts/local-embeddings";
+import type { TaskContext } from "@yomni/contracts/plugin";
+import type { LocalEmbeddingModel } from "@yomni/contracts/local-embeddings";
 import { readJson, writeJson } from "./atomic-json";
 import { LOCAL_EMBEDDING_MODELS } from "./catalog";
 import { LocalEmbeddingWorker, type EmbeddingWorker } from "./embedding-worker";
@@ -133,7 +133,7 @@ export class LocalEmbeddingsOwner {
           message: "Verifying local embedding model",
         });
         await worker.embed(
-          ["PAL embedding test"],
+          ["Yomni embedding test"],
           AbortSignal.any([signal, AbortSignal.timeout(120000)]),
         );
         await this.write(async () => {

@@ -3,8 +3,8 @@ const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 export default {
   resolve: {
     alias: {
-      "@anypal/plugin-sdk": at("../../../../../packages/plugin-sdk/src"),
-      "@anypal/contracts": at("../../../../../packages/contracts/src"),
+      "@yomni/plugin-sdk": at("../../../../../packages/plugin-sdk/src"),
+      "@yomni/contracts": at("../../../../../packages/contracts/src"),
     },
   },
   test: {

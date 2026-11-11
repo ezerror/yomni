@@ -1,7 +1,7 @@
 import { MessageMarkdown } from "./MessageMarkdown";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { ChatAttachments, ChatMessageSurface } from "@anypal/ui/chat";
-import { AgentReasoning } from "@anypal/ui/agent-activity";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { ChatAttachments, ChatMessageSurface } from "@yomni/ui/chat";
+import { AgentReasoning } from "@yomni/ui/agent-activity";
 import { messagePlainText } from "./message-plain-text";
 import { downloadMessage } from "./message-export";
 import {
@@ -21,14 +21,14 @@ import {
   Quote,
   RotateCcw,
   TextCursorInput,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 import { formatTokens } from "./RunStatistics";
-import { AttachmentThumbnail } from "@anypal/ui-runtime";
-import { AttachmentImagePreview } from "@anypal/ui-runtime";
+import { AttachmentThumbnail } from "@yomni/ui-runtime";
+import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { SubagentReport } from "./SubagentReport";
-import { displayMessageContent } from "@anypal/plugin-sdk/conversation-content";
+import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import { sentSkillParts } from "./sent-skill-content";
 
 export interface MessageBookmarks {
@@ -74,7 +74,7 @@ export const MessageView = memo(function MessageView({
   const [editBusy, setEditBusy] = useState(false);
   const [editError, setEditError] = useState("");
   const [previewImage, setPreviewImage] = useState<
-    import("@anypal/contracts").Attachment | null
+    import("@yomni/contracts").Attachment | null
   >(null);
   const contentElement = useRef<HTMLDivElement>(null);
   useEffect(() => {

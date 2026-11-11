@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ConnectorInstance } from "@anypal/contracts";
+import type { ConnectorInstance } from "@yomni/contracts";
 import { connectorInstanceLabels } from "../ui/instance-names";
 it("distinguishes duplicate account labels while leaving configured names unchanged", () => {
   const rows = [

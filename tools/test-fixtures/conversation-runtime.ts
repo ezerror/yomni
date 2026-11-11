@@ -7,50 +7,50 @@ import type {
   PluginContributions,
   ServiceCallContext,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   parsePluginManifest,
   PluginRuntime,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import {
   CONVERSATION_RECORDS_QUERY,
   CONVERSATION_RECORDS_WRITE,
   type ConversationRecordJson,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 import {
   CONVERSATION_WORKFLOW_QUERY,
   CONVERSATION_WORKFLOW_WRITE,
   CONVERSATION_WORKFLOW_RUNS,
   CONVERSATION_WORKFLOW_QUEUE,
   type ConversationWorkflowSnapshot,
-} from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
 import {
   RUN_STATE_QUERY,
   RUN_STATE_WRITE,
   RUN_JOURNAL_QUERY,
   RUN_JOURNAL_WRITE,
-} from "@anypal/contracts/run-state";
+} from "@yomni/contracts/run-state";
 import {
   conversationRecordsClient,
   recordHistoryBase,
   type ConversationRecordsClient,
-} from "@anypal/plugin-sdk/conversation-records";
+} from "@yomni/plugin-sdk/conversation-records";
 import {
   conversationWorkflowClient,
   type ConversationWorkflowClient,
-} from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/plugin-sdk/conversation-workflow";
 import {
   runStateClient,
   type RunStateClient,
-} from "@anypal/plugin-sdk/run-state";
+} from "@yomni/plugin-sdk/run-state";
 import {
   AttachmentClient,
   ATTACHMENT_CONTENT_CONTRACT,
   ATTACHMENT_CATALOG_CONTRACT,
   ATTACHMENT_UPLOADS_CONTRACT,
   ATTACHMENT_IMPORTS_CONTRACT,
-} from "@anypal/plugin-sdk/attachments";
+} from "@yomni/plugin-sdk/attachments";
 import { builtSource } from "./run-owner";
 
 export type ConversationOwnerFault = (
@@ -382,7 +382,9 @@ function json(value: unknown): ConversationRecordJson {
 
 function ownerDirectory(directory: string): string {
   return join(
-    process.env.PAL_PLUGINS_DIR ?? resolve("../..", "plugins"),
+    process.env.YOMNI_PLUGINS_DIR ??
+      process.env.PAL_PLUGINS_DIR ??
+      resolve("../..", "plugins"),
     directory,
   );
 }
@@ -396,8 +398,8 @@ export async function inspectConversationRuntime(root: string) {
   );
   for (const directory of ["conversations", "run-state"])
     runtime.add(await builtSource(directory));
-  let query!: import("@anypal/contracts").ServiceHandle;
-  let state!: import("@anypal/contracts").ServiceHandle;
+  let query!: import("@yomni/contracts").ServiceHandle;
+  let state!: import("@yomni/contracts").ServiceHandle;
   const owner = "example.conversation-inspector";
   runtime.add({
     manifest: parsePluginManifest({
@@ -433,10 +435,10 @@ export async function inspectConversationRuntime(root: string) {
   return {
     read: async (id: SessionId) => ({
       record: (await query.call("get", { id, includeDeleted: true })) as
-        | import("@anypal/contracts/conversation-records").ConversationRecordSnapshot
+        | import("@yomni/contracts/conversation-records").ConversationRecordSnapshot
         | null,
       state: (await state.call("get", { sessionId: id })) as
-        | import("@anypal/contracts/run-state").RunSessionSnapshot
+        | import("@yomni/contracts/run-state").RunSessionSnapshot
         | null,
     }),
     close: () => runtime.close(),

@@ -10,7 +10,7 @@ import type {
   OAuthClientInformationMixed,
   OAuthTokens,
 } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { McpServerConfig } from "@anypal/contracts";
+import type { McpServerConfig } from "@yomni/contracts";
 import type { SecretCodec } from "./secret-codec";
 import { readJson, writeJson } from "./atomic-json";
 import { browserPortAllowed } from "./browser-port";
@@ -98,7 +98,7 @@ export class McpOAuth {
     return {
       redirectUrl: record.redirectUrl,
       clientMetadata: {
-        client_name: "PAL",
+        client_name: "Yomni",
         redirect_uris: record.redirectUrl ? [record.redirectUrl] : [],
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
@@ -199,7 +199,7 @@ export class McpOAuth {
       if (url.searchParams.has("error")) {
         res
           .writeHead(400, { "content-type": "text/plain; charset=utf-8" })
-          .end("Authorization was declined. Return to PAL.");
+          .end("Authorization was declined. Return to Yomni.");
         reject(new Error("OAuth authorization declined"));
         return;
       }
@@ -210,7 +210,7 @@ export class McpOAuth {
       }
       res
         .writeHead(200, { "content-type": "text/plain; charset=utf-8" })
-        .end("Authorization received. Return to PAL.");
+        .end("Authorization received. Return to Yomni.");
       accept(value);
     });
     const abort = () => {

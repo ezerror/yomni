@@ -2,12 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, lstat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Script } from "node:vm";
-import { parsePluginNpmPackage, parsePluginPackage } from "@anypal/plugin-host";
+import { parsePluginNpmPackage, parsePluginPackage } from "@yomni/plugin-host";
 import { transform } from "esbuild";
 import { writeJson } from "../infrastructure/atomic-json";
 
-import type { PluginRevision, RevisionFiles } from "@anypal/contracts";
-export type { PluginRevision, RevisionFiles } from "@anypal/contracts";
+import type { PluginRevision, RevisionFiles } from "@yomni/contracts";
+export type { PluginRevision, RevisionFiles } from "@yomni/contracts";
 
 /** Expected revision-state failures, independent of Electron transport. */
 export class RevisionError extends Error {
@@ -127,7 +127,7 @@ export class PluginRevisionStore {
   async createPreview(id: string) {
     const artifact = await this.verifiedArtifact(id);
     const revision = await this.get(id);
-    const preview: import("@anypal/contracts").RevisionPreview = {
+    const preview: import("@yomni/contracts").RevisionPreview = {
       id: randomUUID(),
       revisionId: id,
       artifactDigest: revision.artifactDigest!,
@@ -141,7 +141,7 @@ export class PluginRevisionStore {
   }
 
   async finishPreview(
-    preview: import("@anypal/contracts").RevisionPreview,
+    preview: import("@yomni/contracts").RevisionPreview,
   ): Promise<void> {
     this.directory(preview.id); // Same UUID/path validation as revision IDs.
     await writeJson(
@@ -157,7 +157,7 @@ export class PluginRevisionStore {
 
   async previews(
     id: string,
-  ): Promise<import("@anypal/contracts").RevisionPreview[]> {
+  ): Promise<import("@yomni/contracts").RevisionPreview[]> {
     // An absent candidate is not an empty preview history.
     await this.get(id);
     const root = join(this.directory(id), "previews");
@@ -174,7 +174,7 @@ export class PluginRevisionStore {
       results.push(
         JSON.parse(
           await readFile(join(root, name, "result.json"), "utf8"),
-        ) as import("@anypal/contracts").RevisionPreview,
+        ) as import("@yomni/contracts").RevisionPreview,
       );
     }
     return results.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

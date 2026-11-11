@@ -1,6 +1,6 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { RunSchedulingOperations } from "@anypal/contracts/run-execution";
-import { runSchedulingClient } from "@anypal/plugin-sdk/run-execution";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { RunSchedulingOperations } from "@yomni/contracts/run-execution";
+import { runSchedulingClient } from "@yomni/plugin-sdk/run-execution";
 
 export type WorkflowScheduling = Partial<RunSchedulingOperations>;
 export function workflowScheduling(host: PluginContext): WorkflowScheduling {

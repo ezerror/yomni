@@ -1,5 +1,5 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { randomUUID } from "node:crypto";
 import type {
@@ -7,7 +7,7 @@ import type {
   PluginContext,
   ToolContext,
   ConversationExecutorCatalog,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { normalizeGraph, type WorkflowGraph } from "./graph";
 import { WorkflowRunner, type WorkflowOutcome } from "./runner";
 import { workflowScheduling, type WorkflowScheduling } from "./scheduling";

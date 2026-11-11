@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { completionOrder, toolBatches } from "../src/tool-scheduler";
-import type { ToolDefinition } from "@anypal/contracts";
+import type { ToolDefinition } from "@yomni/contracts";
 import { AgentLoop } from "../src/agent-loop";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
-import type { RunId, SessionId } from "@anypal/contracts";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
+import type { RunId, SessionId } from "@yomni/contracts";
 
 const definitions: ToolDefinition[] = [
   "read",

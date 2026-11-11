@@ -1,9 +1,9 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import type { PanelMenuRequest } from "@anypal/contracts";
-import { PanelMenuContent } from "@anypal/ui-runtime";
-import "@anypal/ui/styles.css";
+import type { PanelMenuRequest } from "@yomni/contracts";
+import { PanelMenuContent } from "@yomni/ui-runtime";
+import "@yomni/ui/styles.css";
 import "./panel-menu-entry.css";
 
 type State = { id: number; request: PanelMenuRequest | null };

@@ -1,6 +1,6 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
-import type { AgentRuntime } from "@anypal/contracts/agent";
-import type { StartRunInput } from "@anypal/contracts";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
+import type { AgentRuntime } from "@yomni/contracts/agent";
+import type { StartRunInput } from "@yomni/contracts";
 import type {
   AgentConnection,
   AgentConnectionInput,
@@ -10,8 +10,8 @@ import type {
   ConnectionInspection,
   ModelCliEvent,
   ModelCliRunInput,
-} from "@anypal/contracts/model-cli";
-export * from "@anypal/contracts/model-cli";
+} from "@yomni/contracts/model-cli";
+export * from "@yomni/contracts/model-cli";
 
 export class ModelConnectionTasksClient {
   constructor(
@@ -20,12 +20,12 @@ export class ModelConnectionTasksClient {
   ) {}
   list() {
     return this.service.call("list", {}, this.scope) as Promise<
-      readonly import("@anypal/contracts/model-cli").ModelTaskConnection[]
+      readonly import("@yomni/contracts/model-cli").ModelTaskConnection[]
     >;
   }
   run(
-    input: import("@anypal/contracts/model-cli").ModelConnectionTaskInput,
-    context: import("@anypal/contracts").ToolContext,
+    input: import("@yomni/contracts/model-cli").ModelConnectionTaskInput,
+    context: import("@yomni/contracts").ToolContext,
   ) {
     const { signal, reportProgress: _progress, ...data } = context;
     return this.service.call(
@@ -37,7 +37,7 @@ export class ModelConnectionTasksClient {
         sessionId: context.sessionId,
         signal,
       },
-    ) as Promise<import("@anypal/contracts/model-cli").ConnectionTaskResult>;
+    ) as Promise<import("@yomni/contracts/model-cli").ConnectionTaskResult>;
   }
 }
 

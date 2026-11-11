@@ -8,14 +8,14 @@ import type {
   PluginContributions,
   PluginManifest,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+} from "@yomni/contracts/plugin";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import {
   AGENT_SUPPORT_PROVIDER_CONTRACTS,
   AGENT_SUPPORT_PERMISSIONS,
   type AgentSupportProviderKind,
-} from "@anypal/contracts/agent-support";
-import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
+} from "@yomni/contracts/agent-support";
+import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
 import { agentSupportContributions } from "../../../packages/plugin-sdk/src/agent-support-provider";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
 import { readPluginManifest } from "./fixtures/plugin-package";
@@ -82,7 +82,7 @@ async function fixture(
       delete require.cache[entry];
       const module = require(
         entry,
-      ) as import("@anypal/contracts/plugin").PluginModule;
+      ) as import("@yomni/contracts/plugin").PluginModule;
       if (!options.catalogReads) return module;
       return {
         ...module,

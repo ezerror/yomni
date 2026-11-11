@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiRequest } from "@anypal/contracts";
+import type { PluginUiRequest } from "@yomni/contracts";
 
 const hooks = vi.hoisted(() => ({
   cursor: 0,
@@ -66,11 +66,11 @@ vi.mock("../src/page-transition", () => ({
     hooks.preparation.push({ pending, error }),
   usePageVisibility: () => true,
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
   ApplicationPlatformProvider: () => null,
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   observePluginChanges: () => () => {},
   observePublicInteractions: () => () => {},
   scopedPlugins: () => ({ ui: async () => [] }),
@@ -91,25 +91,25 @@ vi.mock("../src/features/plugin-ui/HostPanelErrorBoundary", () => ({
 vi.mock("../src/features/plugin-ui/host-panel-overlay", () => ({
   createHostPanelOverlay: vi.fn(),
 }));
-vi.mock("@anypal/plugin-sdk/public-interaction-view", () => ({
+vi.mock("@yomni/plugin-sdk/public-interaction-view", () => ({
   mountPublicInteractions: vi.fn(),
 }));
-vi.mock("@anypal/plugin-sdk/public-capabilities", () => ({
+vi.mock("@yomni/plugin-sdk/public-capabilities", () => ({
   createPublicCapabilities: () => ({}),
 }));
-vi.mock("@anypal/ui/primitives", () => ({ Button: () => null }));
-vi.mock("@anypal/ui/plugin-module", () => ({ loadPluginComponent: vi.fn() }));
-vi.mock("@anypal/ui/public-dialog-styles", () => ({
+vi.mock("@yomni/ui/primitives", () => ({ Button: () => null }));
+vi.mock("@yomni/ui/plugin-module", () => ({ loadPluginComponent: vi.fn() }));
+vi.mock("@yomni/ui/public-dialog-styles", () => ({
   focusRingReset: "",
   publicDialogStyles: "",
 }));
-vi.mock("@anypal/ui/scroll-area.css?inline", () => ({ default: "" }));
+vi.mock("@yomni/ui/scroll-area.css?inline", () => ({ default: "" }));
 vi.mock("../src/theme", () => ({
   pluginThemeSnapshot: () => hooks.theme,
   THEME_CHANGE_EVENT: "theme",
   THEME_PACK_CHANGE_EVENT: "theme-pack",
 }));
-import { Button } from "@anypal/ui/primitives";
+import { Button } from "@yomni/ui/primitives";
 import { HostPanelRenderer } from "../src/features/plugin-ui/HostPanelRenderer";
 
 const ReadyPanel = () => null;

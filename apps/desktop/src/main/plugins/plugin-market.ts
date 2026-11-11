@@ -20,13 +20,13 @@ import type {
   PluginInstallPlan,
   PluginManifest,
   PluginInstallProgress,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   HOST_CAPABILITIES,
   hostCompatibilityIssues,
   samePluginApproval,
-} from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { HostError } from "../infrastructure/host-error";
 import type { PluginService } from "./plugin-service";

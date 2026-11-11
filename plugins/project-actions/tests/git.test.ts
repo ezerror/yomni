@@ -24,7 +24,7 @@ async function repository(t: {
   const git: GitRunner = async (args) =>
     (await exec("git", args, { cwd: root, windowsHide: true })).stdout;
   await git(["init", "-b", "main"]);
-  await git(["config", "user.name", "PAL Test"]);
+  await git(["config", "user.name", "Yomni Test"]);
   await git(["config", "user.email", "test@example.invalid"]);
   return { root, git };
 }

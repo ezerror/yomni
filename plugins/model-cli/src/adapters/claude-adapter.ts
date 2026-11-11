@@ -2,7 +2,7 @@ import type {
   AgentConnection,
   ConnectionInspection,
   StartRunInput,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";
 import { probeCli } from "../transport/probe";
 import { ClaudeChannel } from "../protocols/claude-channel";

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { PluginContext, SessionId } from "@anypal/contracts";
+import type { PluginContext, SessionId } from "@yomni/contracts";
 import { createAssistantPorts } from "../src/ports";
 
 it("uses the workflow catalog and a registered directory without inventing a project or resource ID", async () => {

@@ -3,7 +3,7 @@ import { shell, type ContextMenuParams, type WebContents } from "electron";
 import type {
   WebPreviewContextAction,
   WebPreviewContextMenu,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { webUrl } from "./policy";
 import { writeClipboardText } from "../platform/clipboard";
 interface BoundMenu {

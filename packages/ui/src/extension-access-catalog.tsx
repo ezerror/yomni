@@ -7,7 +7,7 @@ import { SettingsDisclosure } from "./settings.js";
 import type {
   PluginServiceConnection,
   PluginServiceConnectionState,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export type ExtensionAccessEffect =
   | "read"

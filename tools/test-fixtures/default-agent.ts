@@ -1,4 +1,4 @@
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import type {
@@ -6,7 +6,7 @@ import type {
   AgentRuntimeFactory,
   AgentRuntime,
   PluginModule,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 // Product host tests exercise the actual independently built artifact, never a kernel fallback.
 export const defaultAgentFactory: AgentRuntimeFactory = (dependencies) => ({
@@ -14,7 +14,9 @@ export const defaultAgentFactory: AgentRuntimeFactory = (dependencies) => ({
     const require = createRequire(resolve("package.json"));
     const entry = require.resolve(
       resolve(
-        process.env.PAL_PLUGINS_DIR ?? "../../plugins",
+        process.env.YOMNI_PLUGINS_DIR ??
+          process.env.PAL_PLUGINS_DIR ??
+          "../../plugins",
         "default-agent/dist/index.cjs",
       ),
     );
@@ -41,16 +43,16 @@ export const defaultAgentFactory: AgentRuntimeFactory = (dependencies) => ({
 
 export class AgentLoop implements AgentRuntime {
   constructor(
-    private readonly dependencies: import("@anypal/contracts").AgentRuntimeDependencies,
+    private readonly dependencies: import("@yomni/contracts").AgentRuntimeDependencies,
   ) {}
-  run(request: import("@anypal/contracts").ModelRequest) {
+  run(request: import("@yomni/contracts").ModelRequest) {
     return defaultAgentFactory(this.dependencies).run(request);
   }
 }
 export async function modelMessages(
-  messages: readonly import("@anypal/contracts").ChatMessage[],
+  messages: readonly import("@yomni/contracts").ChatMessage[],
 ) {
-  let captured: readonly import("@anypal/contracts").ChatMessage[] = [];
+  let captured: readonly import("@yomni/contracts").ChatMessage[] = [];
   for await (const event of defaultAgentFactory({
     model: {
       async *stream(request) {
@@ -61,8 +63,8 @@ export async function modelMessages(
   }).run({
     messages,
     tools: [],
-    sessionId: "probe" as import("@anypal/contracts").SessionId,
-    runId: "probe" as import("@anypal/contracts").RunId,
+    sessionId: "probe" as import("@yomni/contracts").SessionId,
+    runId: "probe" as import("@yomni/contracts").RunId,
     signal: new AbortController().signal,
   })) {
     /* drain */

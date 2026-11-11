@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
-import { DialogNotice } from "@anypal/ui/dialog";
-import type { PluginCatalogSnapshot } from "@anypal/contracts/plugin-catalog";
+import { DialogNotice } from "@yomni/ui/dialog";
+import type { PluginCatalogSnapshot } from "@yomni/contracts/plugin-catalog";
 
 type Diagnostics = PluginCatalogSnapshot["configurationDiagnostics"];
 

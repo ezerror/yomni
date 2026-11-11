@@ -20,9 +20,15 @@ await mkdir(artifacts, { recursive: true });
 let stage = 0,
   lastRoot,
   requestError;
-const original = process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE
-  ? await readFile(process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE, "utf8")
-  : `<div id="wx-beijing-today"><h2>Responsive chart</h2><svg id="wx-chart" style="width:100%;display:block"></svg><p>Responsive layout regression</p></div><script>const root=document.querySelector('#wx-beijing-today'),svg=document.querySelector('svg');function draw() { svg.setAttribute('height',root.clientWidth<500?'300':'200');svg.innerHTML='<rect width="90%" height="100" fill="var(--viz-series-1)"/>'; } draw();new ResizeObserver(draw).observe(root);</script>`;
+const original =
+  (process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE ??
+  process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE)
+    ? await readFile(
+        process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE ??
+          process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE,
+        "utf8",
+      )
+    : `<div id="wx-beijing-today"><h2>Responsive chart</h2><svg id="wx-chart" style="width:100%;display:block"></svg><p>Responsive layout regression</p></div><script>const root=document.querySelector('#wx-beijing-today'),svg=document.querySelector('svg');function draw() { svg.setAttribute('height',root.clientWidth<500?'300':'200');svg.innerHTML='<rect width="90%" height="100" fill="var(--viz-series-1)"/>'; } draw();new ResizeObserver(draw).observe(root);</script>`;
 const fragment =
   `<script>window.layoutDocumentId=Math.random();window.nativeLayoutErrors=[];window.drawCount=0;window.addEventListener('error',event=>{if(event.message.startsWith('ResizeObserver'))window.nativeLayoutErrors.push(event.message)});</script>` +
   original.replace(
@@ -43,7 +49,7 @@ const server = createServer(async (request, response) => {
     else {
       const tools = body.messages.filter((message) => message.role === "tool");
       const skill = tools.find((message) =>
-        message.content?.includes("Current PAL artifact directory"),
+        message.content?.includes("Current Yomni artifact directory"),
       );
       lastRoot =
         skill?.content.match(/file:\/\/\/[^\s<>]+(?=\/<title>)/)?.[0] ??
@@ -104,7 +110,7 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const launch = async () => {
   const application = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   for (const output of [
     application.process().stdout,
@@ -351,7 +357,9 @@ try {
         visible: true,
         offscreen: false,
         fixture:
-          process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE ?? "responsive fixture",
+          process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE ??
+          process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE ??
+          "responsive fixture",
         idle: first,
         recovered: await layout(),
         unexpectedPageErrors: errors.filter(
@@ -365,7 +373,7 @@ try {
   approving = false;
   await approvals;
   console.log(
-    "Visible production PAL window passed: original chart, idle layout, native resize notifications, preview, width changes, fullscreen, themes, real error and retry. " +
+    "Visible production Yomni window passed: original chart, idle layout, native resize notifications, preview, width changes, fullscreen, themes, real error and retry. " +
       artifacts,
   );
 } catch (error) {

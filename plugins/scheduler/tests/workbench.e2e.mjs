@@ -46,7 +46,7 @@ const plugin = await module.activate({
   resources: { signal: () => controller.signal },
   scheduling: {
     options: async () => ({
-      projects: [{ id: "default", name: "PAL" }],
+      projects: [{ id: "default", name: "Yomni" }],
       conversations: [],
       models: [
         {
@@ -221,7 +221,7 @@ try {
     assert.match(layout.font, /Segoe UI/);
     assert.match(
       layout.font,
-      /PAL host fixture/,
+      /Yomni host fixture/,
       "workbench must inherit host font tokens",
     );
     assert.ok(
@@ -371,7 +371,7 @@ try {
       ),
     );
   assert(
-    projectChoice.includes("PAL"),
+    projectChoice.includes("Yomni"),
     "New tasks preselect the project selected in Scope",
   );
   await expect(
@@ -443,7 +443,7 @@ try {
     .evaluate((element) => getComputedStyle(element).fontFamily);
   assert.match(
     inputFont,
-    /PAL host fixture/,
+    /Yomni host fixture/,
     "dialog controls must inherit host font tokens",
   );
   await capture("workbench-form-light");

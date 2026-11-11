@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Cpu, Search } from "@anypal/ui/icons";
-import { Input } from "@anypal/ui/primitives";
-import { ModelServiceCard } from "@anypal/ui/model-service-card";
-import type { ModelProfile } from "@anypal/contracts";
+import { Cpu, Search } from "@yomni/ui/icons";
+import { Input } from "@yomni/ui/primitives";
+import { ModelServiceCard } from "@yomni/ui/model-service-card";
+import type { ModelProfile } from "@yomni/contracts";
 import { ServiceProfileCard } from "./ServiceProfileCard";
 import type { LocalEmbeddingModel } from "./LocalEmbeddingModels";
 

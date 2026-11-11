@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { TaskSourcePresentation } from "@anypal/contracts";
+import type { TaskSourcePresentation } from "@yomni/contracts";
 
 const label = z
   .string()

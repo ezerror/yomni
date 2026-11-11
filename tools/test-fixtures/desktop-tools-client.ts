@@ -4,10 +4,10 @@ import type {
   ToolCall,
   ToolContext,
   ToolLoadingMode,
-} from "@anypal/contracts";
-import type { AgentToolsApprovalSnapshot } from "@anypal/contracts/agent-tools";
-import { preferenceScopeKey } from "@anypal/contracts/preference-scope";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+} from "@yomni/contracts";
+import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
+import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 
 const preferenceScope = (scope?: ConfigurationScope) => ({
   ...(scope?.projectId ? { projectId: scope.projectId } : {}),
@@ -159,6 +159,6 @@ export interface ToolApprovalClient {
   ): Promise<boolean>;
   mode(): AgentToolsApprovalSnapshot["mode"];
   setMode(mode: AgentToolsApprovalSnapshot["mode"]): Promise<void>;
-  remembered(): readonly import("@anypal/contracts").RememberedToolApproval[];
+  remembered(): readonly import("@yomni/contracts").RememberedToolApproval[];
   revoke(id: string): Promise<void>;
 }

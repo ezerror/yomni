@@ -32,11 +32,11 @@ const {makePdf,makeDocx} = require(${JSON.stringify(fixtures)});
  const rg = await import(require("node:url").pathToFileURL(search.resolve("@vscode/ripgrep")).href);
  assert.match(execFileSync(rg.rgPath,["--version"],{encoding:"utf8"}),/ripgrep/);
  assert.match(runtime("esbuild").transformSync("const value: number = 42",{loader:"ts"}).code,/42/);
- const pty = runtime("node-pty").spawn("cmd.exe",["/d","/c","echo PAL_PTY_OK"],{cwd:product,env:process.env});
+ const pty = runtime("node-pty").spawn("cmd.exe",["/d","/c","echo YOMNI_PTY_OK"],{cwd:product,env:process.env});
  let output="";
  await new Promise((resolve,reject) => { const timer=setTimeout(()=>{pty.kill();reject(new Error("PTY timeout"));},10000);pty.onData(text=>output+=text);pty.onExit(()=>{clearTimeout(timer);resolve();}); });
- assert.match(output,/PAL_PTY_OK/);
- for (const [format,bytes,mime] of [["pdf",makePdf("PAL_PDF_OK"),"application/pdf"],["docx",await makeDocx("PAL_DOCX_OK"),"application/vnd.openxmlformats-officedocument.wordprocessingml.document"]]) {
+ assert.match(output,/YOMNI_PTY_OK/);
+ for (const [format,bytes,mime] of [["pdf",makePdf("YOMNI_PDF_OK"),"application/pdf"],["docx",await makeDocx("YOMNI_DOCX_OK"),"application/vnd.openxmlformats-officedocument.wordprocessingml.document"]]) {
   const result = await new Promise((resolve,reject)=>{
    const worker=new Worker(path.join(product,"resources/plugins/content/dist/attachment-text.worker.cjs"),{workerData:{metadata:{id:format,name:"Evidence."+format,mimeType:mime,size:bytes.length},bytes}});
    const timer=setTimeout(()=>{worker.terminate();reject(new Error("Extraction timeout"));},20000);
@@ -50,7 +50,7 @@ const {makePdf,makeDocx} = require(${JSON.stringify(fixtures)});
 );
 try {
   const result = await promisify(execFile)(
-    join(product, "PAL.exe"),
+    join(product, "Yomni.exe"),
     [script, product],
     {
       env: { ...process.env, ELECTRON_RUN_AS_NODE: "1", NODE_PATH: "" },

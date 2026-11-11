@@ -15,7 +15,7 @@ import type {
   ChatMessage,
   ModelRequest,
   RunEvent,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { completeCodexImage as completeImage } from "../src/protocols/codex-images";
 import { codexTool } from "../src/protocols/tool-events";
 import { CodexRuntime } from "../src/protocols/codex-runtime";

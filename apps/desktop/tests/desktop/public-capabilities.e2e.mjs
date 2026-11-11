@@ -69,7 +69,7 @@ await writeFile(
 await build({
   stdin: {
     contents:
-      'import { pal } from "@anypal/plugin-sdk"; window.importedPal = pal; pal.ready();',
+      'import { pal } from "@yomni/plugin-sdk"; window.importedPal = pal; pal.ready();',
     resolveDir: process.cwd(),
     loader: "js",
   },
@@ -83,7 +83,7 @@ let app;
 try {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await setupAdministrator(app, await accountPage(app), {
     username: "publictest",

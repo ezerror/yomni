@@ -1,4 +1,4 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { randomBytes } from "node:crypto";
 import {
   createServer,
@@ -10,14 +10,14 @@ import { z } from "zod";
 import type {
   PluginContext,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
-import type { ResolvedModelCredentials } from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/plugin";
+import type { ResolvedModelCredentials } from "@yomni/contracts/model-profiles";
 import {
   MODEL_EMBEDDINGS_CONTRACT,
   MODEL_WORKER_TRANSPORT_CONTRACT,
   type ModelWorkerTransportLease,
   type ResolvedModelTransport,
-} from "@anypal/contracts/model-background-transport";
+} from "@yomni/contracts/model-background-transport";
 import { completionEndpoint, headers as customHeaders } from "./endpoint";
 
 const target = z.object({

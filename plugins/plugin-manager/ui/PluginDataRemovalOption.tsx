@@ -1,5 +1,5 @@
-import { ToggleRow } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
+import { ToggleRow } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
 import { useTranslation } from "react-i18next";
 
 export function PluginDataRemovalOption({
@@ -30,8 +30,8 @@ export function PluginDataRemovalOption({
               ? "内置版本正在使用共用数据。请先停用内置版本，再选择清除数据。"
               : "The bundled version is using shared data. Disable it before deleting that data."
             : zh
-              ? "将删除此插件由 PAL 管理的配置、存储数据、凭据和浏览器数据。源代码目录及用户项目文件保留。"
-              : "PAL-managed settings, stored data, credentials and browser data will be deleted. Source directories and project files are kept."}
+              ? "将删除此插件由 Yomni 管理的配置、存储数据、凭据和浏览器数据。源代码目录及用户项目文件保留。"
+              : "Yomni-managed settings, stored data, credentials and browser data will be deleted. Source directories and project files are kept."}
         </DialogNotice>
       )}
     </>

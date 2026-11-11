@@ -1,10 +1,10 @@
 import { ProjectCreateDialog } from "./ProjectCreateDialog";
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Folder, Plus, X, Search } from "@anypal/ui/icons";
-import { InlineChoiceTrigger } from "@anypal/ui/conversation-welcome";
-import { PopoverMorph } from "@anypal/ui/popover-morph";
-import { MenuSurface } from "@anypal/ui/menu";
-import type { ProjectSnapshot } from "@anypal/contracts";
+import { Check, ChevronDown, Folder, Plus, X, Search } from "@yomni/ui/icons";
+import { InlineChoiceTrigger } from "@yomni/ui/conversation-welcome";
+import { PopoverMorph } from "@yomni/ui/popover-morph";
+import { MenuSurface } from "@yomni/ui/menu";
+import type { ProjectSnapshot } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import "./projects.css";
 import { projectLabel } from "./project-label";

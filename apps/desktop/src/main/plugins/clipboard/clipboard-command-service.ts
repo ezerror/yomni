@@ -1,8 +1,8 @@
 import {
   CLIPBOARD_COMMAND_DEFINITIONS,
   CLIPBOARD_PERMISSION_DEFINITIONS,
-} from "@anypal/contracts";
-import type { PluginRuntime } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import type { PluginRuntime } from "@yomni/plugin-host";
 
 /** Clipboard is write-only; authorization and source cancellation stay in the dispatcher. */
 export function registerClipboardCommands(

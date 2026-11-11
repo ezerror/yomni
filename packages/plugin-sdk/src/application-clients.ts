@@ -1,7 +1,7 @@
 import { applicationPlatform } from "./application.js";
 import { isServiceCancellation } from "./abort";
 import { useApplicationPlatform } from "./application-react-context.js";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import { BrowserAnnotationsClient } from "./browser-annotations";
 import { SkillsClient } from "./skills";
 import { applicationUpdatesClient } from "./updates";
@@ -25,9 +25,9 @@ import { LinkPreviewClient } from "./link-preview";
 import { StorageUsageClient } from "./storage-usage";
 import { SshClient } from "./ssh";
 import { FilesystemClient } from "./filesystem";
-import type { ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceCallScope } from "@yomni/contracts/plugin";
 
-import type { FrontendServiceTransport } from "@anypal/contracts/frontend-services";
+import type { FrontendServiceTransport } from "@yomni/contracts/frontend-services";
 import { createFrontendServiceHandle } from "./frontend-services";
 import { conversationWorkflowClient } from "./conversation-workflow";
 import { runExecutionClient } from "./run-execution";
@@ -222,7 +222,7 @@ export function observeServiceEvents<T>(
 }
 /** Unknown or unclassified notifications conservatively invalidate declarations. */
 export function affectsPluginDeclarations(
-  event: import("@anypal/contracts/plugin-catalog").PluginCatalogChange,
+  event: import("@yomni/contracts/plugin-catalog").PluginCatalogChange,
 ): boolean {
   return (
     !!event.codeChanged ||
@@ -231,7 +231,7 @@ export function affectsPluginDeclarations(
 }
 export function observePluginChanges(
   listener: (
-    event: import("@anypal/contracts/plugin-catalog").PluginCatalogChange,
+    event: import("@yomni/contracts/plugin-catalog").PluginCatalogChange,
   ) => void,
   platform?: ApplicationPlatform,
 ) {
@@ -267,7 +267,7 @@ export function observePublicInteractions(
 }
 export function observeAccountSession(
   listener: (
-    session: import("@anypal/contracts/user-accounts").AccountSession,
+    session: import("@yomni/contracts/user-accounts").AccountSession,
   ) => void,
   platform?: ApplicationPlatform,
 ) {
@@ -278,7 +278,7 @@ export function observeAccountSession(
 }
 export function observeVendorLogin(
   listener: (
-    event: import("@anypal/contracts/model-accounts").VendorLoginEvent,
+    event: import("@yomni/contracts/model-accounts").VendorLoginEvent,
   ) => void,
   platform?: ApplicationPlatform,
 ) {

@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-model-connections",
+  "name": "@yomni/plugin-model-connections",
   "version": "1.0.0",
   "type": "module",
   "description": "Model providers, API and CLI connections, network and usage.",
@@ -8,12 +8,12 @@
     "pal-manifest.json"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack ."
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack ."
   },
   "dependencies": {},
   "devDependencies": {
-    "@anypal/plugin-build": "0.1.0"
+    "@yomni/plugin-build": "0.1.0"
   },
   "pal": {
     "id": "pal.model-connections",

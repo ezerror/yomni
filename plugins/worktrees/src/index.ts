@@ -1,20 +1,20 @@
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
-import { composerSourceContributions } from "@anypal/plugin-sdk/composer-source";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+import { composerSourceContributions } from "@yomni/plugin-sdk/composer-source";
 import { activateResourceOwner } from "./resource-source";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
 
-import { declaredTool, type ToolContext } from "@anypal/plugin-sdk/agent";
+import { declaredTool, type ToolContext } from "@yomni/plugin-sdk/agent";
 import {
   type PluginModule,
   type PluginCommandContribution,
-} from "@anypal/plugin-sdk";
+} from "@yomni/plugin-sdk";
 import { basename, join } from "node:path";
 import manifest from "../pal-manifest.json";
 import { WorktreeManager, WorktreeError, friendlyError } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { RegisteredWorktrees } from "./registered-worktrees";
 import { worktreeEnvironment } from "./environment";
 

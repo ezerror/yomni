@@ -2,7 +2,7 @@ import { withNativeWindow } from "../platform/native-window-context";
 import { hostIpcResult } from "./host-ipc-result";
 import type { SandboxDocuments } from "../plugin-surfaces/sandbox-documents";
 import type { HostPanelReply } from "../../shared/host-panel-transport";
-import { isPublicCommand, publicCommandOperation } from "@anypal/contracts";
+import { isPublicCommand, publicCommandOperation } from "@yomni/contracts";
 import {
   HostPanelTerminal,
   HostPanelTerminals,
@@ -15,15 +15,15 @@ import {
   frontendServiceOpenSchema,
   frontendServiceChannelSchema,
   ServiceError,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import { randomUUID } from "node:crypto";
 import { BrowserWindow, ipcMain, dialog } from "electron";
 import { writeFile } from "node:fs/promises";
 import { z } from "zod";
-import type { PluginSlotRequest, PluginSlotSnapshot } from "@anypal/contracts";
+import type { PluginSlotRequest, PluginSlotSnapshot } from "@yomni/contracts";
 import type { PluginService } from "../plugins/plugin-service";
-import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
-import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { WORKSPACE_MODE_SLOT } from "@yomni/contracts";
+import type { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import type { WebPreviewService } from "../web-preview/web-preview-service";
 import {
   commandSchema as webCommandSchema,
@@ -82,11 +82,11 @@ export function registerPluginUiIpc(
   webPages?: () => WebPreviewService,
   documents?: SandboxDocuments,
   workspaceContexts?: Pick<
-    import("@anypal/plugin-sdk/workspace-bindings").ConversationWorkspaceClient,
+    import("@yomni/plugin-sdk/workspace-bindings").ConversationWorkspaceClient,
     "context"
   >,
   requestSignal?: (contents: Electron.WebContents) => AbortSignal,
-): (input: unknown) => Promise<import("@anypal/contracts").PluginUiView> {
+): (input: unknown) => Promise<import("@yomni/contracts").PluginUiView> {
   ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
     if (
       !BrowserWindow.fromWebContents(event.sender) ||
@@ -156,7 +156,7 @@ export function registerPluginUiIpc(
       request: {
         ...data,
         ...(scope.projectId ? { projectId: scope.projectId } : {}),
-      } as import("@anypal/contracts").PluginUiRequest,
+      } as import("@yomni/contracts").PluginUiRequest,
       context: {
         ...(scope.projectId ? { projectId: scope.projectId } : {}),
         sessionId: request.sessionId,
@@ -179,7 +179,7 @@ export function registerPluginUiIpc(
     string,
     {
       sender: number;
-      request: import("@anypal/contracts").PluginUiRequest;
+      request: import("@yomni/contracts").PluginUiRequest;
       owner: string;
       ownerSignal: AbortSignal;
       projectId: string;
@@ -421,7 +421,7 @@ export function registerPluginUiIpc(
     );
     const controller = new AbortController();
     const workspacePath = admitted.context.workspacePath;
-    const bound: import("@anypal/contracts").PluginUiRequest = {
+    const bound: import("@yomni/contracts").PluginUiRequest = {
       id: request.id,
       sessionId: request.sessionId,
       locale: request.locale,
@@ -455,7 +455,7 @@ export function registerPluginUiIpc(
         )
       : undefined;
     let terminal: HostPanelTerminal | undefined;
-    let view: import("@anypal/contracts").PluginUiView;
+    let view: import("@yomni/contracts").PluginUiView;
     try {
       view = await plugins.uiRequest(bound, {
         ...context,
@@ -637,8 +637,8 @@ export function registerPluginUiIpc(
         },
         handle: (
           alias: string,
-          binding?: import("@anypal/contracts").ServiceBinding,
-          scope?: import("@anypal/contracts").ServiceCallScope,
+          binding?: import("@yomni/contracts").ServiceBinding,
+          scope?: import("@yomni/contracts").ServiceCallScope,
         ) =>
           plugins.frontendServiceHandle(
             panel.owner,
@@ -989,7 +989,7 @@ export function registerPluginUiIpc(
       throw new Error("Mounted UI request required");
     // Cleanup belongs to the admitted mount, even after its business scope is removed.
     await plugins.uiUnmount(
-      request as import("@anypal/contracts").PluginUiRequest,
+      request as import("@yomni/contracts").PluginUiRequest,
       {
         sessionId: request.sessionId,
         runId: "ui-unmount",

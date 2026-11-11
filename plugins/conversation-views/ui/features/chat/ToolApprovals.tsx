@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import { AgentToolApproval } from "@anypal/ui/agent-activity";
+import { AgentToolApproval } from "@yomni/ui/agent-activity";
 import { useTranslation } from "react-i18next";
 import { useToolApprovals } from "./useToolApprovals";
 import "./tools.css";
-import { PluginApproval } from "@anypal/ui-runtime";
-import { useToolLabel } from "@anypal/ui-runtime";
+import { PluginApproval } from "@yomni/ui-runtime";
+import { useToolLabel } from "@yomni/ui-runtime";
 
 /** Approvals belong to their conversation, not an application-wide overlay. */
 export function ToolApprovals({

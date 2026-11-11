@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { EventEmitter } from "node:events";
 import { expect, it, vi } from "vitest";
-import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
+import { parsePluginManifest, type PluginSource } from "@yomni/plugin-host";
 import { BrowserWindow, dialog } from "electron";
 import { PluginService } from "../src/main/plugins/plugin-service";
 

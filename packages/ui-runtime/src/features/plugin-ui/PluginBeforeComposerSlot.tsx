@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PluginUiDescriptor } from "@anypal/contracts";
+import type { PluginUiDescriptor } from "@yomni/contracts";
 import { usePluginUi, useUiPosition } from "./PluginUiProvider";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";

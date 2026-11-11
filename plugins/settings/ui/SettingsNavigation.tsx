@@ -6,12 +6,12 @@ import {
   AnimatedSidebarGroup,
   ReorderableSidebarGroups,
   SidebarNameEditor,
-} from "@anypal/ui/animated-sidebar";
-import { Button } from "@anypal/ui/primitives";
-import { Plus } from "@anypal/ui/icons";
-import { Menu } from "@anypal/ui/menu";
-import { Dialog } from "@anypal/ui/dialog";
-import { Tooltip } from "@anypal/ui/tooltip";
+} from "@yomni/ui/animated-sidebar";
+import { Button } from "@yomni/ui/primitives";
+import { Plus } from "@yomni/ui/icons";
+import { Menu } from "@yomni/ui/menu";
+import { Dialog } from "@yomni/ui/dialog";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { useSettingsNavigation } from "./use-settings-navigation";
 import {
   APPLICATION_GROUP,

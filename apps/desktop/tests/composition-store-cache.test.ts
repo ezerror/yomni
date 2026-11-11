@@ -11,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { parse, stringify } from "yaml";
-import { readFile } from "@anypal/plugin-sdk/workspace-fs";
+import { readFile } from "@yomni/plugin-sdk/workspace-fs";
 import { parsePluginManifest } from "../../../packages/plugin-host/src/manifest";
 import { editCompositionLayer } from "../src/main/plugins/composition-store";
 import { PluginConfigStore } from "../src/main/plugins/plugin-config-store";
@@ -20,9 +20,9 @@ vi.mock("yaml", async (original) => {
   const actual = await original<typeof import("yaml")>();
   return { ...actual, parse: vi.fn(actual.parse) };
 });
-vi.mock("@anypal/plugin-sdk/workspace-fs", async (original) => {
+vi.mock("@yomni/plugin-sdk/workspace-fs", async (original) => {
   const actual =
-    await original<typeof import("@anypal/plugin-sdk/workspace-fs")>();
+    await original<typeof import("@yomni/plugin-sdk/workspace-fs")>();
   return { ...actual, readFile: vi.fn(actual.readFile) };
 });
 

@@ -2,7 +2,7 @@ import { transportRequest } from "./fixtures/transport-request";
 import { anthropicStart } from "./fixtures/model-streams";
 import { createApiModelAdapter } from "../src/pi-api-adapter";
 import { afterEach, expect, it, vi } from "vitest";
-import type { ModelRequest } from "@anypal/model-transport";
+import type { ModelRequest } from "@yomni/model-transport";
 
 afterEach(() => vi.unstubAllGlobals());
 const options = {

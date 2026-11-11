@@ -1,6 +1,6 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
-import type { SkillsOperations } from "@anypal/contracts/skills";
-export * from "@anypal/contracts/skills";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import type { SkillsOperations } from "@yomni/contracts/skills";
+export * from "@yomni/contracts/skills";
 
 export interface SkillsHandles {
   readonly catalog: ServiceHandle;

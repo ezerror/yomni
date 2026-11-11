@@ -1,7 +1,7 @@
 import {
   apportionContextTokens,
   type ContextCategory,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { AgentContextMetrics } from "./agent-context-usage.js";
 import { contextUsageSummary } from "./context-usage-data.js";
 const names: Record<ContextCategory, [string, string]> = {

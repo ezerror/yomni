@@ -1,13 +1,13 @@
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import * as React from "react";
-import { createSlotsApi } from "@anypal/plugin-sdk/slots";
+import { createSlotsApi } from "@yomni/plugin-sdk/slots";
 import type {
   PluginSlotMount,
   PluginSlotSnapshot,
   PluginSlotItem,
-} from "@anypal/contracts";
-import { AgentResultProvider } from "@anypal/ui/agent-result-link";
+} from "@yomni/contracts";
+import { AgentResultProvider } from "@yomni/ui/agent-result-link";
 import { ToolResultLink } from "../panels/PreviewLink";
 import { usePluginUi } from "./PluginUiProvider";
 import { loadContributionComponent } from "../../contribution-platform";
@@ -43,7 +43,7 @@ export function ToolPresentationSlot({
 }: {
   phase: "approval" | "result";
   callId: string;
-  preview?: import("@anypal/contracts").ToolInputPreview | undefined;
+  preview?: import("@yomni/contracts").ToolInputPreview | undefined;
   awaitingRecord?: boolean;
   fallback: React.ReactNode;
   state?: "running" | "done" | "failed" | "interrupted";
@@ -196,7 +196,7 @@ function Component({
     open: boolean;
     onOpenChange(value: boolean): void;
     fallback: React.ReactNode;
-    preview?: import("@anypal/contracts").ToolInputPreview | undefined;
+    preview?: import("@yomni/contracts").ToolInputPreview | undefined;
   };
 }) {
   const { openConversation } = usePluginUi();

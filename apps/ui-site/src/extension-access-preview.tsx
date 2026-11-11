@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Button, UiProvider, type Locale } from "@anypal/ui";
+import { Button, UiProvider, type Locale } from "@yomni/ui";
 import { ExtensionAccessSample } from "./ExtensionAccessSample";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 
 function Preview() {
   const [dark, setDark] = useState(false);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { RemoteHostError } from "@anypal/contracts";
+import { RemoteHostError } from "@yomni/contracts";
 const hooks = vi.hoisted(() => ({
   cursor: 0,
   values: [] as unknown[],
@@ -55,7 +55,7 @@ vi.mock("react", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({

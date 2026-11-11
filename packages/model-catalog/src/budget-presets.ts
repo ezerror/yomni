@@ -1,4 +1,4 @@
-import type { ModelRuntimeBudget } from "@anypal/contracts";
+import type { ModelRuntimeBudget } from "@yomni/contracts";
 
 // Verified 2026-09-13. Exact provider/model matches only; never guess relay limits.
 // https://api-docs.deepseek.com/quick_start/pricing/

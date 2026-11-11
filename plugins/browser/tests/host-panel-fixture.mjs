@@ -9,7 +9,7 @@ export async function hostPanelFixture({ source = false } = {}) {
     stdin: {
       contents: `import React from "react";
 import { createRoot } from "react-dom/client";
-import * as uiFull from "@anypal/ui";
+import * as uiFull from "@yomni/ui";
 globalThis.__palTrustedRenderer = { react: React, uiFull };
 ${source ? 'import BrowserPanel from "./ui/host.tsx";' : 'const { default: BrowserPanel } = await import("/host.js");'}
 const shadow = document.querySelector("#panel").attachShadow({mode:"open"});

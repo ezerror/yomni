@@ -3,12 +3,12 @@ import { it, expect } from "vitest";
 import { mkdtemp, mkdir, rm, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   DIRECTORY_GRANTS_CONTRACT,
   DirectoryGrantsClient,
-} from "@anypal/plugin-sdk/directory-grants";
+} from "@yomni/plugin-sdk/directory-grants";
 import {
   DirectoryGrantRegistry,
   directoryGrantsSource,

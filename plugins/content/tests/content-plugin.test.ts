@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Worker } from "node:worker_threads";
-import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
-import { buildPlugin } from "@anypal/plugin-build";
-import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+import { PluginRuntime, type PluginSource } from "@yomni/plugin-host";
+import { buildPlugin } from "@yomni/plugin-build";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import {
   ATTACHMENT_CONTENT_CONTRACT,
   ATTACHMENT_CATALOG_CONTRACT,
@@ -15,13 +15,13 @@ import {
   ATTACHMENT_IMPORTS_CONTRACT,
   ATTACHMENT_MATERIALS_READ_CONTRACT,
   ATTACHMENT_MATERIALS_WRITE_CONTRACT,
-} from "@anypal/contracts/attachments";
+} from "@yomni/contracts/attachments";
 import {
   ATTACHMENT_DOCUMENT_CAPABILITY,
   ATTACHMENT_AUDIO_CAPABILITY,
   type PluginManifest,
   type ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { makePdf, makeDocx } from "./attachment-files";
 
 const require = createRequire(import.meta.url);

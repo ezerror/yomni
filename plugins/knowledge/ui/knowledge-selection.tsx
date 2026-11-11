@@ -1,7 +1,7 @@
 import { knowledgeText } from "./i18n.ts";
 import React from "react";
-import type { PluginToolRendererProps } from "@anypal/contracts";
-import { Menu, type MenuItem } from "@anypal/ui";
+import type { PluginToolRendererProps } from "@yomni/contracts";
+import { Menu, type MenuItem } from "@yomni/ui";
 import { BookOpen, ChevronDown } from "lucide-react";
 
 interface SelectionData {

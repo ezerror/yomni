@@ -1,9 +1,9 @@
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import type { PluginContext } from "@anypal/plugin-sdk";
+import type { PluginContext } from "@yomni/plugin-sdk";
 import {
   scanProfiles,
   bookmarkFile,

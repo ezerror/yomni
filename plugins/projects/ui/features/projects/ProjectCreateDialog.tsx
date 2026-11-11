@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { Button, Input } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { Button, Input } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import {
   ArrowLeft,
   GitFork,
@@ -10,7 +10,7 @@ import {
   FolderPlus,
   Plus,
   Server,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { SshProjectForm } from "./SshProjectForm";
 import {
   useProjectDialogText,
@@ -21,7 +21,7 @@ import {
   validProjectDirectoryName,
   validProjectName,
 } from "./project-dialog-validation";
-import { Progress } from "@anypal/ui/tasks";
+import { Progress } from "@yomni/ui/tasks";
 import { useProjectClone } from "./useProjectClone";
 import "./project-dialogs.css";
 

@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, open, readFile, readdir, rm, truncate } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import type { RunId } from "@anypal/contracts";
+import type { RunId } from "@yomni/contracts";
 import type {
   AcknowledgeRunCommit,
   PendingRunCommit,
@@ -16,7 +16,7 @@ import type {
   RunSessionData,
   RunSessionSnapshot,
   RunStateChange,
-} from "@anypal/contracts/run-state";
+} from "@yomni/contracts/run-state";
 import { writeJson } from "./atomic-json";
 
 const id = z.string().uuid();

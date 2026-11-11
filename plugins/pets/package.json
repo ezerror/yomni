@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-pets",
+  "name": "@yomni/plugin-pets",
   "version": "0.3.6",
   "type": "module",
   "description": "Import Codex pet resources and display an interactive desktop companion.",
@@ -9,8 +9,8 @@
     "builtin"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json",
     "release": "npm publish",
@@ -18,10 +18,10 @@
     "dev": "node ../../tools/workspace.mjs dev --plugin pets"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@types/node": "^22.0.0",
     "@types/yauzl": "^3.4.0",
     "@types/react": "^19.0.0",
@@ -29,7 +29,7 @@
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "typescript": "^5.9.2",
-    "@anypal/plugin-host": "0.1.0",
+    "@yomni/plugin-host": "0.1.0",
     "esbuild": "0.25.12"
   },
   "dependencies": {

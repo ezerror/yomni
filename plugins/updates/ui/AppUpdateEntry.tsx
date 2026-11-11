@@ -1,14 +1,14 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { Download, RefreshCw } from "@anypal/ui/icons";
-import type { AppUpdateState } from "@anypal/contracts/updates";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { Download, RefreshCw } from "@yomni/ui/icons";
+import type { AppUpdateState } from "@yomni/contracts/updates";
 import "./app-updates.css";
 const MarkdownView = lazy(() =>
-  import("@anypal/ui/markdown").then((module) => ({
+  import("@yomni/ui/markdown").then((module) => ({
     default: module.MarkdownView,
   })),
 );

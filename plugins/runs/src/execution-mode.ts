@@ -3,7 +3,7 @@ import type { StartRunInput } from "./domain";
 /** Some models omit the internal marker while explicitly reporting verified completion. */
 export function goalCompletionSignal(content: string): boolean {
   const text = content.trim();
-  if (text.endsWith("[[PAL_GOAL_COMPLETE]]")) return true;
+  if (text.endsWith("[[YOMNI_GOAL_COMPLETE]]")) return true;
   const opening = text
     .replace(/^#{1,6}\s*/, "")
     .replace(/^\*\*/, "")
@@ -27,6 +27,6 @@ export function executionModeInstructions(
   mode: StartRunInput["executionMode"],
 ): string | undefined {
   if (mode === "goal")
-    return "Goal mode is active. Pursue the user's outcome through implementation and verification. Keep track of what remains, check the result against concrete evidence, and report completion only when the outcome is verified. If the outcome is verified, end the final answer with the exact token [[PAL_GOAL_COMPLETE]]. Otherwise explain remaining work or the blocker. Do not emit the completion token for a partial result.";
+    return "Goal mode is active. Pursue the user's outcome through implementation and verification. Keep track of what remains, check the result against concrete evidence, and report completion only when the outcome is verified. If the outcome is verified, end the final answer with the exact token [[YOMNI_GOAL_COMPLETE]]. Otherwise explain remaining work or the blocker. Do not emit the completion token for a partial result.";
   return undefined;
 }

@@ -4,7 +4,7 @@ import {
   validateDesktopWindow,
 } from "../src/main/desktop-windows/policy";
 import { desktopWindowsExtension } from "../src/main/plugins/desktop-windows-extension";
-import type { PluginRuntimeEntry } from "@anypal/plugin-host";
+import type { PluginRuntimeEntry } from "@yomni/plugin-host";
 
 vi.mock("electron", async () => {
   const { EventEmitter } = await import("node:events");

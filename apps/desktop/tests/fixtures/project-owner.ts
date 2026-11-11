@@ -1,10 +1,10 @@
 import { join } from "node:path";
-import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
+import { PluginRuntime, type PluginSource } from "@yomni/plugin-host";
 import {
   PROJECT_CATALOG_CONTRACT,
   PROJECT_OPERATIONS_CONTRACT,
   type ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { builtSource } from "../../../../tools/test-fixtures/run-owner";
 import { ProjectClient } from "../../../../tools/test-fixtures/project-client";
 

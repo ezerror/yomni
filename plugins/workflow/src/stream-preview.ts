@@ -1,4 +1,4 @@
-import type { ToolContext, ToolInputPreview } from "@anypal/contracts";
+import type { ToolContext, ToolInputPreview } from "@yomni/contracts";
 import {
   WORKFLOW_REASONING_EFFORTS,
   type WorkflowEdge,

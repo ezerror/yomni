@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { AgentContextUsage, ColorPicker, TaskCenter, UiProvider, VariableInput } from "@anypal/ui";
-import "@anypal/ui/styles.css";
+import { AgentContextUsage, ColorPicker, TaskCenter, UiProvider, VariableInput } from "@yomni/ui";
+import "@yomni/ui/styles.css";
 
 function Fixture() {
   const [theme, setTheme] = useState<"light" | "dark">("light");

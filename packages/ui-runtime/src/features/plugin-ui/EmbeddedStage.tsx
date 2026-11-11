@@ -1,6 +1,6 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useRef, useState } from "react";
-import type { ConversationStagePresentation } from "@anypal/contracts";
+import type { ConversationStagePresentation } from "@yomni/contracts";
 import { usePanels } from "../panels/PanelProvider";
 
 /** Opaque-origin presentation only. No preload, DOM access or generic action/IPC forwarding. */

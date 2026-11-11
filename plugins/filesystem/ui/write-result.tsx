@@ -4,7 +4,7 @@ import {
   ToolExecution,
   parseToolOutput,
   type AgentFileChangeData,
-} from "@anypal/ui";
+} from "@yomni/ui";
 interface Props {
   context: {
     locale: string;

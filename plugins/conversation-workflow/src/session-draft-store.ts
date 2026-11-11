@@ -1,5 +1,5 @@
-import type { SessionId } from "@anypal/contracts";
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { SessionId } from "@yomni/contracts";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 
 /** Uncommitted new conversations live only in memory until their first message. */
 export class SessionDraftStore {

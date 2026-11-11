@@ -20,8 +20,8 @@ const harness = await build({
     contents: `
       import React from "react";
       import {createRoot} from "react-dom/client";
-      import {UiProvider} from "@anypal/ui";
-      import "@anypal/ui/styles.css";
+      import {UiProvider} from "@yomni/ui";
+      import "@yomni/ui/styles.css";
       import {PluginMessageAttachments} from "./../../plugins/workbench/src/frontend/features/plugin-ui/PluginMessageAttachments";
       const root=createRoot(document.getElementById("app"));
       window.opens=[]; window.mounts=0; window.closes=0;
@@ -58,7 +58,7 @@ const harness = await build({
             ? `
           import React,{useState,useEffect} from "react";
           import {createPortal} from "react-dom";
-          import {useUi} from "@anypal/ui";
+          import {useUi} from "@yomni/ui";
           import {loadTrustedComponent} from "./../../plugins/workbench/src/frontend/features/plugin-ui/trusted-renderer-module";
           const pending=fetch("/review.js").then(r=>r.text()).then(loadTrustedComponent);
           export function HostPanelRenderer({request,loadingFallback}){

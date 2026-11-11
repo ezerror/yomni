@@ -10,12 +10,16 @@ import { createServer } from "node:http";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 
-const source = process.env.PAL_WORKTREES_SOURCE;
-const archive = process.env.PAL_WORKTREES_PACKAGE;
-const bundledOnly = process.env.PAL_WORKTREES_BUNDLED === "1";
+const source =
+  process.env.YOMNI_WORKTREES_SOURCE ?? process.env.PAL_WORKTREES_SOURCE;
+const archive =
+  process.env.YOMNI_WORKTREES_PACKAGE ?? process.env.PAL_WORKTREES_PACKAGE;
+const bundledOnly =
+  (process.env.YOMNI_WORKTREES_BUNDLED ?? process.env.PAL_WORKTREES_BUNDLED) ===
+  "1";
 if (!source && !archive && !bundledOnly)
   throw new Error(
-    "Set PAL_WORKTREES_SOURCE, PAL_WORKTREES_PACKAGE or PAL_WORKTREES_BUNDLED=1",
+    "Set YOMNI_WORKTREES_SOURCE, YOMNI_WORKTREES_PACKAGE or YOMNI_WORKTREES_BUNDLED=1",
   );
 const exec = promisify(execFile);
 const requests = [];
@@ -86,11 +90,11 @@ try {
     ],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_PLUGINS_DIR: plugins,
-      PAL_TRUSTED_CORE_PLUGINS_DIR: bundled,
-      PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
-      PAL_CONFIG: overlay,
+      YOMNI_TEST_DATA: data,
+      YOMNI_PLUGINS_DIR: plugins,
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundled,
+      YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
+      YOMNI_CONFIG: overlay,
       ELECTRON_RENDERER_URL: "",
     },
   });

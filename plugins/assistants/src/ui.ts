@@ -1,12 +1,12 @@
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 
 import type {
   PluginContext,
   PluginCommandExecution,
   PluginServiceMethod,
   ConversationExecutorCatalog,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { AssistantService } from "./assistant-service";
 import { z } from "zod";
 import { AssistantUiOperations } from "./ui-operation-jobs";
@@ -94,7 +94,7 @@ export function assistantUi(
       let conversation;
       try {
         conversation = await service().conversation(
-          target.id as import("@anypal/contracts").SessionId,
+          target.id as import("@yomni/contracts").SessionId,
         );
       } catch {
         throw new Error(
@@ -115,7 +115,7 @@ export function assistantUi(
     ) {
       const target = selected.parse(value.input);
       const conversation = await service().conversation(
-        target.id as import("@anypal/contracts").SessionId,
+        target.id as import("@yomni/contracts").SessionId,
       );
       if (!conversation?.assistant)
         throw new Error(

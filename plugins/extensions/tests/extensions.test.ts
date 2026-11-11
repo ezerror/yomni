@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { activate } from "../src/index";
 import { readPluginManifest } from "../../../packages/plugin-host/src/testing";
 import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 async function fixture() {

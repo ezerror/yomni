@@ -5,11 +5,12 @@ import { promisify } from "node:util";
 import { mkdir, writeFile, readFile, access } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { readInstallerPayload } from "./installer-integrity.mjs";
+import { productBrand } from "../../../../tools/product-brand.mjs";
 const product = resolve(process.argv[2] ?? "");
 if (!process.argv[2])
   throw new Error("Pass the packaged Windows product directory");
-await access(join(product, "PAL.exe"));
-await access(join(product, "resources/pal.ico"));
+await access(join(product, productBrand.executable));
+await access(join(product, "resources/yomni.ico"));
 const output = resolve("release", `installer-${Date.now()}`);
 await mkdir(output, { recursive: true });
 const actual = await verifyBundledProduct(product);
@@ -18,13 +19,13 @@ await writeFile(
   config,
   JSON.stringify(
     {
-      appId: "ai.pal.desktop",
-      productName: "PAL",
-      artifactName: "PAL-Setup-${version}-${arch}.${ext}",
+      appId: productBrand.appId,
+      productName: productBrand.name,
+      artifactName: `${productBrand.installerPrefix}-\${version}-\${arch}.\${ext}`,
       directories: { output },
       win: {
         target: [{ target: "nsis", arch: ["x64"] }],
-        icon: resolve("assets/pal.ico"),
+        icon: resolve("assets/yomni.ico"),
         signAndEditExecutable: false,
       },
       nsis: {
@@ -34,13 +35,13 @@ await writeFile(
         allowToChangeInstallationDirectory: true,
         createDesktopShortcut: true,
         createStartMenuShortcut: true,
-        shortcutName: "PAL",
+        shortcutName: productBrand.name,
         runAfterFinish: false,
         deleteAppDataOnUninstall: false,
         installerLanguages: ["zh_CN", "en_US"],
         include: resolve("tools/distribution/installer.nsh"),
-        installerIcon: resolve("assets/pal.ico"),
-        uninstallerIcon: resolve("assets/pal.ico"),
+        installerIcon: resolve("assets/yomni.ico"),
+        uninstallerIcon: resolve("assets/yomni.ico"),
       },
       compression: "normal",
       publish: null,
@@ -74,7 +75,10 @@ const result = await promisify(execFile)(
 );
 await writeFile(join(output, "build.log"), result.stdout + result.stderr);
 const { version } = actual;
-const installer = join(output, `PAL-Setup-${version}-x64.exe`);
+const installer = join(
+  output,
+  `${productBrand.installerPrefix}-${version}-x64.exe`,
+);
 const installerBytes = await readFile(installer);
 const payload = readInstallerPayload(installerBytes);
 const packaged = await inspectInstaller(installerBytes, actual.lock);

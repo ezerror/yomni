@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { countTextTokens } from "@anypal/model-catalog/token-counter";
+import { countTextTokens } from "@yomni/model-catalog/token-counter";
 import { serializeToolResult } from "./tool-result";
-import type { ToolContext, ToolDefinition } from "@anypal/contracts";
+import type { ToolContext, ToolDefinition } from "@yomni/contracts";
 
 const defaultPageCharacters = 128_000;
 

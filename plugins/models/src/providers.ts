@@ -2,18 +2,18 @@ import type {
   ModelProfile,
   ModelProviderPublication,
   ModelProviderReference,
-} from "@anypal/contracts/model-profiles";
-import type { ServiceCallContext } from "@anypal/contracts/plugin";
+} from "@yomni/contracts/model-profiles";
+import type { ServiceCallContext } from "@yomni/contracts/plugin";
 import { isDeepStrictEqual } from "node:util";
-import { validateModelHeaders } from "@anypal/model-catalog";
+import { validateModelHeaders } from "@yomni/model-catalog";
 import {
   MODEL_ENDPOINT_CONTRACT,
   type ModelEndpointProviderReference,
-} from "@anypal/contracts/model-endpoint";
+} from "@yomni/contracts/model-endpoint";
 import type {
   ModelProtocol,
   ModelProviderKey,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 
 interface Entry {
   readonly reference: ModelProviderReference;

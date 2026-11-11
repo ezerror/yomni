@@ -1,7 +1,7 @@
 import { AsyncResource } from "node:async_hooks";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { ConversationWorkflowDeleted } from "@anypal/contracts/conversation-workflow";
-import { conversationCleanupClient } from "@anypal/plugin-sdk/conversation-workflow";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { ConversationWorkflowDeleted } from "@yomni/contracts/conversation-workflow";
+import { conversationCleanupClient } from "@yomni/plugin-sdk/conversation-workflow";
 
 /** Durable receipts belong to the workflow owner; delivery does not depend on a Run owner. */
 export class WorkflowCleanupReplayer {

@@ -70,8 +70,8 @@ const fragment = `
 
 const browser = await chromium.launch({
   headless: true,
-  ...(process.env.PAL_TEST_BROWSER
-    ? { executablePath: process.env.PAL_TEST_BROWSER }
+  ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ? { executablePath: (process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER) }
     : process.platform === "win32" ? { channel: "msedge" } : {}),
 });
 try {
@@ -149,8 +149,8 @@ try {
     return { state: window.openai.widgetState, rejected };
   });
   assert.deepEqual(stateContract, { state: { modelContent: { selected: 2 }, privateContent: null }, rejected: 6 });
-  // Exercise the original object-binding helper over the real PAL request bridge.
-  // Use the actual PAL validator/reducer, without mounting a visible application.
+  // Exercise the original object-binding helper over the real Yomni request bridge.
+  // Use the actual Yomni validator/reducer, without mounting a visible application.
   await page.addScriptTag({ content: annotationHost.outputFiles[0].text });
   await page.evaluate(() => {
     window.annotationMessages = [];
@@ -187,7 +187,7 @@ try {
   await expect.poll(() => page.evaluate(() => window.annotationMessages.filter((message) => message.type === 'dispose').length)).toBe(1);
   assert.deepEqual(errors, [], "Tweak bindings must not produce uncaught errors");
   console.log("Bundled runtime passes offline styles, icons, tabs, tooltip, carousel, calendar, theme and narrow-width checks.");
-  console.log("Original Tweak helper registers all control kinds, applies host changes, resets and disposes over PAL's bridge.");
+  console.log("Original Tweak helper registers all control kinds, applies host changes, resets and disposes over Yomni's bridge.");
 } finally {
   await browser.close();
 }

@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import { ToolPreferences } from "../src/preferences";
 import { ToolApprovals } from "../src/approvals";
 

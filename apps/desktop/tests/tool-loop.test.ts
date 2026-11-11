@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
-import { type ModelAdapter } from "@anypal/contracts";
-import type { RunId, SessionId } from "@anypal/contracts";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
+import { type ModelAdapter } from "@yomni/contracts";
+import type { RunId, SessionId } from "@yomni/contracts";
 import {
   anthropicMessages,
   openAiMessages,

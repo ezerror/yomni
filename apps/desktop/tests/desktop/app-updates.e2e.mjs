@@ -13,7 +13,7 @@ const product = join(evidence, "product");
 let source = process.argv[2];
 if (!source) {
   const runs = (await readdir(resolve("release")))
-    .filter((name) => /^pal-\d+$/.test(name))
+    .filter((name) => /^(?:yomni|pal)-\d+$/.test(name))
     .sort()
     .reverse();
   for (const run of runs) {
@@ -42,9 +42,7 @@ await cp(resolve("out"), join(product, "resources/app/out"), {
 const api = await releaseApi();
 const bytes = Buffer.alloc(4 * 1048576, 75);
 bytes.write("MZ");
-const lock = JSON.parse(
-  await readFile("plugin-packages/lock.json", "utf8"),
-);
+const lock = JSON.parse(await readFile("plugin-packages/lock.json", "utf8"));
 const release = {
   format: 1,
   repository: api.APP_REPOSITORY,
@@ -60,8 +58,8 @@ const release = {
   assets: [
     {
       platform: "win32-x64",
-      filename: `PAL-Setup-${nextVersion}-x64.exe`,
-      url: `https://github.com/${api.APP_REPOSITORY}/releases/download/v${nextVersion}/PAL-Setup-${nextVersion}-x64.exe`,
+      filename: `Yomni-Setup-${nextVersion}-x64.exe`,
+      url: `https://github.com/${api.APP_REPOSITORY}/releases/download/v${nextVersion}/Yomni-Setup-${nextVersion}-x64.exe`,
       bytes: bytes.length,
       sha256: createHash("sha256").update(bytes).digest("hex"),
     },
@@ -93,14 +91,14 @@ const address = `http://127.0.0.1:${server.address().port}`;
 const data = join(evidence, "data");
 const env = {
   ...process.env,
-  PAL_DATA_DIR: data,
+  YOMNI_DATA_DIR: data,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
 let app;
 async function launch() {
   const application = await electron.launch({
-    executablePath: join(product, "PAL.exe"),
+    executablePath: join(product, "Yomni.exe"),
     args: [],
     env,
   });
@@ -125,9 +123,7 @@ try {
   await expect
     .poll(
       () =>
-        page.evaluate(() =>
-          window.pal.updates.snapshot().then((s) => s.phase),
-        ),
+        page.evaluate(() => window.pal.updates.snapshot().then((s) => s.phase)),
       { timeout: 30000 },
     )
     .toBe("available");
@@ -154,9 +150,7 @@ try {
   await expect
     .poll(
       () =>
-        page.evaluate(() =>
-          window.pal.updates.snapshot().then((s) => s.phase),
-        ),
+        page.evaluate(() => window.pal.updates.snapshot().then((s) => s.phase)),
       { timeout: 15000 },
     )
     .toBe("ready");

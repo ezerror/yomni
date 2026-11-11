@@ -2,8 +2,8 @@ import type {
   ContextContribution,
   ContextRequest,
   ContextSnippet,
-} from "@anypal/contracts";
-import { abortable as cancellable } from "@anypal/plugin-sdk";
+} from "@yomni/contracts";
+import { abortable as cancellable } from "@yomni/plugin-sdk";
 
 /** Owner-scoped, disposable context. Content remains historical data, never policy. */
 export class ContextRegistry {

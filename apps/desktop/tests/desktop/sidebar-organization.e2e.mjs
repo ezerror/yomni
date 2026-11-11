@@ -41,8 +41,8 @@ for (const record of records)
 await writeFile(join(data, "sessions", "index.json"), JSON.stringify(records));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_PLUGINS_DIR: join(data, "plugins"),
+  YOMNI_TEST_DATA: data,
+  YOMNI_PLUGINS_DIR: join(data, "plugins"),
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -100,9 +100,7 @@ try {
   await chats.nth(2).dragTo(chats.first(), { targetPosition: { x: 80, y: 2 } });
   await expect(chats.first()).toContainText("Chat 3");
   assert.equal(
-    await page.evaluate(() =>
-      localStorage.getItem("pal.sidebar.project-sort"),
-    ),
+    await page.evaluate(() => localStorage.getItem("pal.sidebar.project-sort")),
     "manual",
   );
   // Both pin scopes go through the real renderer menu and persisted host API.

@@ -1,11 +1,11 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ConversationWorkflowDeleted } from "@anypal/contracts/conversation-workflow";
-import type { SessionId } from "@anypal/contracts";
+import type { ConversationWorkflowDeleted } from "@yomni/contracts/conversation-workflow";
+import type { SessionId } from "@yomni/contracts";
 import type {
   ConversationRecordHistoryBase,
   ConversationRecordMessage,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 import { writeJson } from "./atomic-json";
 
 export interface DeletionIntent extends ConversationWorkflowDeleted {

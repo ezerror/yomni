@@ -1,5 +1,5 @@
-import type { PlatformTrayItem } from "@anypal/contracts/platform-tray";
-import type { ConversationWorkflowSummary } from "@anypal/contracts/conversation-workflow";
+import type { PlatformTrayItem } from "@yomni/contracts/platform-tray";
+import type { ConversationWorkflowSummary } from "@yomni/contracts/conversation-workflow";
 import type { TFunction } from "i18next";
 import type { CloseBehavior } from "./window-preferences";
 

@@ -13,15 +13,15 @@ import {
   rmdir,
   writeFile,
 } from "node:fs/promises";
-import { dirname, join } from "@anypal/plugin-sdk/workspace-path";
+import { dirname, join } from "@yomni/plugin-sdk/workspace-path";
 import { applyPatch, createTwoFilesPatch, diffLines } from "diff";
 import type {
   RunChangedFile,
   RunChangesContext,
   RunChangesSummary,
   ToolContext,
-} from "@anypal/plugin-sdk/agent";
-import type { ServiceHandle } from "@anypal/plugin-sdk";
+} from "@yomni/plugin-sdk/agent";
+import type { ServiceHandle } from "@yomni/plugin-sdk";
 import { git, gitBytes, repository, selectedPaths } from "./git-backend";
 import { workspaceChangePath } from "./workspace-change-path";
 import {

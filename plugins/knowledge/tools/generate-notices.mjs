@@ -23,7 +23,7 @@ for (const path of Object.keys(result.metafile.inputs)) {
           try { texts.push(await readFile(join(directory, file), "utf8")); } catch {}
         }
         if (!texts.length) {
-          const fallback = pkg.name.startsWith("@anypal/") ? join(root, "LICENSE")
+          const fallback = pkg.name.startsWith("@yomni/") ? join(root, "LICENSE")
             : join(root, "tools/licenses", `${pkg.name === "rehype-katex" ? "remark-math" : pkg.name}.LICENSE`);
           try { texts.push(await readFile(fallback, "utf8")); } catch {}
         }

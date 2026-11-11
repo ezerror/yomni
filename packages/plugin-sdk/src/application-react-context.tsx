@@ -1,5 +1,5 @@
 import * as React from "react";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import { applicationPlatform } from "./application.js";
 
 type RendererBridge = {

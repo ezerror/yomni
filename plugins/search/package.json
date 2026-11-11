@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-search",
+  "name": "@yomni/plugin-search",
   "version": "0.2.1",
   "type": "module",
   "description": "文件名、glob、文本和正则检索，支持分页。",
@@ -9,17 +9,17 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin search"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
     "vitest": "^3.2.7",
-    "@anypal/plugin-host": "0.1.0"
+    "@yomni/plugin-host": "0.1.0"
   },
   "publishConfig": {
     "access": "public"

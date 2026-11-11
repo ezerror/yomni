@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ModelRequest, StartRunInput } from "@anypal/contracts";
-import type { ServiceHandle } from "@anypal/contracts/plugin";
+import type { ModelRequest, StartRunInput } from "@yomni/contracts";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   ModelProfile,
   ResolvedModelSelection,
-} from "@anypal/contracts/model-profiles";
-import { MODEL_INFERENCE_CONTRACT } from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-profiles";
+import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
 import { ModelProfileService } from "../src/model-profile-service";
 
 const profile: ModelProfile = {

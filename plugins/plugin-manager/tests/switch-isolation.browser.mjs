@@ -21,8 +21,8 @@ import React from "react";
 import {createRoot} from "react-dom/client";
 import i18next from "i18next";
 import {I18nextProvider} from "react-i18next";
-import {ApplicationPlatformProvider} from "@anypal/plugin-sdk/application-react-context";
-import {scopedPlugins} from "@anypal/plugin-sdk/application-clients";
+import {ApplicationPlatformProvider} from "@yomni/plugin-sdk/application-react-context";
+import {scopedPlugins} from "@yomni/plugin-sdk/application-clients";
 import {UiProvider} from "../../packages/ui/src/provider.tsx";
 import {usePluginSettings} from "./ui/usePluginSettings.ts";
 import {ExtensionList} from "./ui/ExtensionList.tsx";
@@ -95,14 +95,14 @@ const fixture = await build({
   target: "es2022",
   jsx: "automatic",
   alias: {
-    "@anypal/ui/extension-presentation": join(ui, "extension-presentation.tsx"),
-    "@anypal/ui/primitives": join(ui, "primitives.tsx"),
-    "@anypal/ui/icons": join(ui, "icons.tsx"),
-    "@anypal/plugin-sdk/application-react-context": join(
+    "@yomni/ui/extension-presentation": join(ui, "extension-presentation.tsx"),
+    "@yomni/ui/primitives": join(ui, "primitives.tsx"),
+    "@yomni/ui/icons": join(ui, "icons.tsx"),
+    "@yomni/plugin-sdk/application-react-context": join(
       sdk,
       "application-react-context.tsx",
     ),
-    "@anypal/plugin-sdk/application-clients": join(
+    "@yomni/plugin-sdk/application-clients": join(
       sdk,
       "application-clients.ts",
     ),

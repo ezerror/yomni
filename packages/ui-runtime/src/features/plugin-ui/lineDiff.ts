@@ -1,1 +1,1 @@
-export { lineDiff, type DiffRow } from "@anypal/ui/line-diff";
+export { lineDiff, type DiffRow } from "@yomni/ui/line-diff";

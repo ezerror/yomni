@@ -1,6 +1,6 @@
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import type { PanelMenuRequest } from "@anypal/contracts";
-import { readUiThemeTokens } from "@anypal/ui/provider";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import type { PanelMenuRequest } from "@yomni/contracts";
+import { readUiThemeTokens } from "@yomni/ui/provider";
 
 export function showPanelMenu(
   request: PanelMenuRequest,

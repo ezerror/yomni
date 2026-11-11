@@ -4,17 +4,17 @@ import {
   PluginRuntime,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
-import { SkillsClient } from "@anypal/plugin-sdk/skills";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { McpClient } from "@anypal/plugin-sdk/connectors";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+} from "@yomni/plugin-host";
+import { SkillsClient } from "@yomni/plugin-sdk/skills";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { McpClient } from "@yomni/plugin-sdk/connectors";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import type {
   ServiceCallScope,
   PluginContext,
   ToolCall,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { localPluginSource } from "../../src/main/plugins/local-plugin-source";
 import { currentServiceHandle } from "../../src/main/plugins/current-service-handle";
 import { startConversationRuntime } from "./conversation-runtime";
@@ -29,7 +29,7 @@ export async function extensionOwnerFixture(
   let workspace = process.cwd();
   while (!existsSync(join(workspace, "plugins/skills/package.json"))) {
     const parent = dirname(workspace);
-    if (parent === workspace) throw new Error("Run inside the PAL workspace");
+    if (parent === workspace) throw new Error("Run inside the Yomni workspace");
     workspace = parent;
   }
   for (const name of [

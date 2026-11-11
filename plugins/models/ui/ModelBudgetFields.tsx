@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
-import type { ModelRuntimeBudget } from "@anypal/contracts";
-import { catalogBudget, modelBudgetPreset } from "@anypal/model-catalog";
-import { Input } from "@anypal/ui/primitives";
-import { ModelCardSection } from "@anypal/ui/model-card";
-import { Form } from "@anypal/ui/settings";
+import type { ModelRuntimeBudget } from "@yomni/contracts";
+import { catalogBudget, modelBudgetPreset } from "@yomni/model-catalog";
+import { Input } from "@yomni/ui/primitives";
+import { ModelCardSection } from "@yomni/ui/model-card";
+import { Form } from "@yomni/ui/settings";
 import type { ServiceProfileForm } from "./useServiceProfileForm";
 import { TokenBudgetInput } from "./TokenBudgetInput";
 import { useModelCatalog } from "./useModelCatalog";

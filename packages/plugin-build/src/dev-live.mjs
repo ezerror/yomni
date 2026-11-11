@@ -34,7 +34,7 @@ export async function startPluginDev(directory, host) {
       target,
       Object.fromEntries(
         ["contracts", "plugin-sdk", "plugin-build", "ui"].map((name) => [
-          `@anypal/${name}`,
+          `@yomni/${name}`,
           join(sdk, name),
         ]),
       ),
@@ -387,7 +387,7 @@ if (
 ) {
   const args = process.argv.slice(2);
   const at = args.indexOf("--host");
-  let host = at >= 0 ? args[at + 1] : process.env.PAL_HOST_WORKSPACE;
+  let host = at >= 0 ? args[at + 1] : (process.env.YOMNI_HOST_WORKSPACE ?? process.env.PAL_HOST_WORKSPACE);
   if (!host) {
     let candidate = process.cwd();
     while (dirname(candidate) !== candidate) {
@@ -402,7 +402,7 @@ if (
     }
   }
   if (!host)
-    throw new Error("Pass --host <PAL-workspace> or set PAL_HOST_WORKSPACE");
+    throw new Error("Pass --host <Yomni-workspace> or set YOMNI_HOST_WORKSPACE");
   await startPluginDev(
     args[0] && args[0] !== "--host" ? args[0] : process.cwd(),
     host,

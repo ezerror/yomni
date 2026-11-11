@@ -1,4 +1,4 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 
 import { useTranslation } from "react-i18next";
 

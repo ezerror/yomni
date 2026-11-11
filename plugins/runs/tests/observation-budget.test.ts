@@ -2,10 +2,10 @@ import { afterEach, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, isAbsolute } from "node:path";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { ServiceHandle } from "@anypal/contracts/plugin";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
 import { ObservationBudgets } from "../src/observation-budget";
-import { RUN_OBSERVATION_GENERATION } from "@anypal/contracts/run-execution";
+import { RUN_OBSERVATION_GENERATION } from "@yomni/contracts/run-execution";
 
 const disposers: (() => Promise<void>)[] = [];
 afterEach(async () => {

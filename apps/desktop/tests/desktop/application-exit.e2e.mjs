@@ -18,10 +18,10 @@ await writeFile(
   `
 import { app, BrowserWindow, ipcMain } from "electron";
 import { appendFileSync } from "node:fs";
-app.setPath("userData", process.env.PAL_TEST_DATA);
+app.setPath("userData", process.env.YOMNI_TEST_DATA);
 const record = (event) => appendFileSync(${JSON.stringify(trace)}, JSON.stringify({ event, windows: BrowserWindow.getAllWindows().length }) + "\\n");
 globalThis.cancelNextQuit = false;
-// PAL_TEST_DATA disables the real tray; supply the same isolated close-state fixture as bootstrap.mjs.
+// YOMNI_TEST_DATA disables the real tray; supply the same isolated close-state fixture as bootstrap.mjs.
 ipcMain.handle("desktop-shell:close-state", () => ({ open: false, tray: false }));
 app.on("before-quit", (event) => {
   record("before-quit");
@@ -39,9 +39,9 @@ await import(${JSON.stringify(new URL("../../out/main/index.js", import.meta.url
 );
 const env = {
   ...process.env,
-  PAL_DATA_DIR: data,
-  PAL_TEST_DATA: data,
-  PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
+  YOMNI_DATA_DIR: data,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

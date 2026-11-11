@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { startConversationRuntime } from "../../../tools/test-fixtures/conversation-runtime";
 import { runSchedulingProtocol } from "../../../tools/test-fixtures/run-scheduling";
-import type { RunSchedulingOperations } from "@anypal/contracts/run-execution";
+import type { RunSchedulingOperations } from "@yomni/contracts/run-execution";
 import { afterEach, describe, expect, it } from "vitest";
 import type {
   ChatMessage,
@@ -20,7 +20,7 @@ import type {
   ScheduledRunSnapshot,
   RunId,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { publicModelOption } from "../../../tools/test-fixtures/public-model-option";
 import { reasoningOptionProfile } from "../../../tools/test-fixtures/reasoning-option-profile";
 

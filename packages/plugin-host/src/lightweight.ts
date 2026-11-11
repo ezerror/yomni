@@ -1,4 +1,4 @@
-import type { PluginManifest, PluginModule } from "@anypal/contracts";
+import type { PluginManifest, PluginModule } from "@yomni/contracts";
 
 /** Host-owned adapter: frontend-only packages never evaluate backend JavaScript. */
 export function lightweightModule(manifest: PluginManifest): PluginModule {

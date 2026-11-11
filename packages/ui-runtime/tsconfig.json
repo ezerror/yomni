@@ -15,10 +15,10 @@
     "types": ["node", "vite/client"],
     "baseUrl": ".",
     "paths": {
-      "@anypal/contracts": ["../contracts/src/index.ts"],
-      "@anypal/contracts/*": ["../contracts/src/*"],
-      "@anypal/plugin-sdk": ["../plugin-sdk/src/index.ts"],
-      "@anypal/plugin-sdk/*": ["../plugin-sdk/src/*"]
+      "@yomni/contracts": ["../contracts/src/index.ts"],
+      "@yomni/contracts/*": ["../contracts/src/*"],
+      "@yomni/plugin-sdk": ["../plugin-sdk/src/index.ts"],
+      "@yomni/plugin-sdk/*": ["../plugin-sdk/src/*"]
     }
   },
   "include": ["src"]

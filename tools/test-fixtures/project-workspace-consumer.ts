@@ -1,7 +1,7 @@
-import type { PluginSource } from "@anypal/plugin-host";
-import { EXECUTOR_READ_PERMISSION } from "@anypal/contracts";
-import { EXECUTOR_CATALOG_CONTRACT } from "@anypal/contracts";
-import { CONVERSATION_READ, CONVERSATION_WRITE } from "@anypal/contracts";
+import type { PluginSource } from "@yomni/plugin-host";
+import { EXECUTOR_READ_PERMISSION } from "@yomni/contracts";
+import { EXECUTOR_CATALOG_CONTRACT } from "@yomni/contracts";
+import { CONVERSATION_READ, CONVERSATION_WRITE } from "@yomni/contracts";
 
 export const APP_SHELL_OWNER = "test.project-workspace";
 

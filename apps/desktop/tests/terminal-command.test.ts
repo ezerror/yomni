@@ -1,11 +1,11 @@
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
 import { nativeWorkspaceSource } from "../src/main/platform/native-workspace-source";
 import {
   REMOTE_WORKSPACE_READ,
   REMOTE_WORKSPACE_PROCESS,
-} from "@anypal/contracts/ssh";
+} from "@yomni/contracts/ssh";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

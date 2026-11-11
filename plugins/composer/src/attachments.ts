@@ -4,14 +4,14 @@ import type {
   PluginService,
   ServiceCallScope,
   ServiceCallContext,
-} from "@anypal/contracts";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
-import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+} from "@yomni/contracts";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import {
   COMPOSER_ATTACHMENTS_CONTRACT,
   COMPOSER_ATTACHMENT_DRAFT_TOPIC,
   type ComposerAttachmentDraft,
-} from "@anypal/contracts/composer-attachments";
+} from "@yomni/contracts/composer-attachments";
 
 const input = z.union([
   z.object({ attachmentId: z.string().uuid() }).strict(),
@@ -40,7 +40,7 @@ export function composerAttachments(host: PluginContext): PluginService {
             );
           let change: Pick<ComposerAttachmentDraft, "projectId" | "sessionId"> &
             (
-              | { attachment: import("@anypal/contracts").Attachment }
+              | { attachment: import("@yomni/contracts").Attachment }
               | { removeAnnotationId: string }
             );
           if ("attachmentId" in value) {

@@ -7,7 +7,7 @@ import { PagedTextPreview } from "./PagedTextPreview";
 import { HtmlPreview, NotebookPreview } from "./RichTextPreview";
 import { DocumentPreview } from "./preview/DocumentPreview";
 import type { FileData } from "./state/file-tabs";
-import { MarkdownView } from "@anypal/ui/markdown";
+import { MarkdownView } from "@yomni/ui/markdown";
 import { updateTab, type FileTab, type TabsState } from "./state/file-tabs";
 export const FilePane = React.memo(function FilePane({
   tab,

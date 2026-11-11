@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiDescriptor } from "@anypal/contracts";
+import type { PluginUiDescriptor } from "@yomni/contracts";
 import type { ReactElement } from "react";
 
 const hooks = vi.hoisted(() => ({
@@ -50,7 +50,7 @@ vi.mock("../src/page-transition", () => ({
   usePagePreparation: (pending: boolean, error?: unknown) =>
     hooks.preparation.push({ pending, error }),
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({ ui: { uiRequest: hooks.uiRequest } }),
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
@@ -68,7 +68,7 @@ vi.mock("../src/features/plugin-ui/PluginView", () => ({
 import { PluginWorkbench } from "../src/features/plugin-ui/PluginWorkbench";
 import { PluginView } from "../src/features/plugin-ui/PluginView";
 import { HostPanelRenderer } from "../src/features/plugin-ui/HostPanelRenderer";
-import { Button } from "@anypal/ui/primitives";
+import { Button } from "@yomni/ui/primitives";
 
 const descriptor = {
   id: "fixture.workbench",

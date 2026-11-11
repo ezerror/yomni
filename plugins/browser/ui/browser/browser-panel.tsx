@@ -1,6 +1,6 @@
-import { BrowserAnnotationsClient } from "@anypal/plugin-sdk/browser-annotations";
-import { createFrontendServiceHandle } from "@anypal/plugin-sdk/frontend-services";
-import { readUiThemeTokens } from "@anypal/ui/provider";
+import { BrowserAnnotationsClient } from "@yomni/plugin-sdk/browser-annotations";
+import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
+import { readUiThemeTokens } from "@yomni/ui/provider";
 import React, {
   useCallback,
   useEffect,
@@ -21,11 +21,11 @@ import {
   Star,
   X,
   Folder,
-} from "@anypal/ui/icons";
-import { Input, Tooltip, CapsuleGroup, CapsuleButton } from "@anypal/ui";
+} from "@yomni/ui/icons";
+import { Input, Tooltip, CapsuleGroup, CapsuleButton } from "@yomni/ui";
 import { CameraIcon as Camera } from "@phosphor-icons/react/dist/csr/Camera";
 import { CaretDoubleRightIcon as ChevronsRight } from "@phosphor-icons/react/dist/csr/CaretDoubleRight";
-import type { PanelMenuRequest, WebPreviewCommand } from "@anypal/contracts";
+import type { PanelMenuRequest, WebPreviewCommand } from "@yomni/contracts";
 import {
   bookmarkTree,
   type Bookmark,

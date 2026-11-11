@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 import { Questions, normalizeQuestion } from "../src/questions";
@@ -7,9 +7,9 @@ import {
   agentToolsRuntime,
   builtOwnerSource,
 } from "../../../tools/test-fixtures/agent-tools-runtime";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
-import type { ToolContext } from "@anypal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
+import type { ToolContext } from "@yomni/contracts";
 
 const context: ToolContext = {
   sessionId: "s",
@@ -381,7 +381,7 @@ it("interaction metadata cannot suppress approval for tools with operation permi
       },
     }),
     load: async () => ({
-      activate: async (host: import("@anypal/contracts").PluginContext) => ({
+      activate: async (host: import("@yomni/contracts").PluginContext) => ({
         services: {
           "test.tools.provider": createToolProvider(host, [
             { definition, execute },

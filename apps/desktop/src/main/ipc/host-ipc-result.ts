@@ -1,5 +1,5 @@
-import type { HostResult } from "@anypal/contracts";
-import { ServiceError } from "@anypal/plugin-host";
+import type { HostResult } from "@yomni/contracts";
+import { ServiceError } from "@yomni/plugin-host";
 
 /** Electron discards custom Error properties on rejected invoke calls. */
 export async function hostIpcResult<T>(

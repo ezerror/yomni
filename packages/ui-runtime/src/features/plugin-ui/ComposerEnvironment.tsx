@@ -1,13 +1,13 @@
 import { domainUiRequest } from "../../scope";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
-import { MenuSurface } from "@anypal/ui/menu";
-import { PopoverMorph } from "@anypal/ui/popover-morph";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { Settings } from "@anypal/ui/icons";
-import type { PluginUiDescriptor, PluginUiView } from "@anypal/contracts";
+import { Button } from "@yomni/ui/primitives";
+import { MenuSurface } from "@yomni/ui/menu";
+import { PopoverMorph } from "@yomni/ui/popover-morph";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { Settings } from "@yomni/ui/icons";
+import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
 import { usePluginUi, useUiPosition } from "./PluginUiProvider";
 import { PluginView } from "./PluginView";
 import {

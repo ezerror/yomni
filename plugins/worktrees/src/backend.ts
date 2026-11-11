@@ -1,4 +1,4 @@
-import type { WorktreeStatus } from "@anypal/contracts/worktrees";
+import type { WorktreeStatus } from "@yomni/contracts/worktrees";
 
 /** Private Git algorithm inputs. Public callers never supply a path or an owner. */
 export interface GitWorkspace {

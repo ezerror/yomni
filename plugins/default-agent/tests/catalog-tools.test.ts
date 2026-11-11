@@ -4,7 +4,7 @@ import type {
   ModelRequest,
   ToolDefinition,
   AgentEvent,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 it("keeps full tool metadata for guidance and results while budgeting only the small wire surface", async () => {
   const requests: ModelRequest[] = [];
   let available: readonly string[] = [];

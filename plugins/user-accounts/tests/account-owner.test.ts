@@ -1,18 +1,18 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   PluginRuntime,
   parsePluginManifest,
   parsePluginPackage,
-} from "@anypal/plugin-host";
-import { SECURE_STORAGE_CONTRACT } from "@anypal/contracts/secure-storage";
+} from "@yomni/plugin-host";
+import { SECURE_STORAGE_CONTRACT } from "@yomni/contracts/secure-storage";
 import {
   USER_ACCOUNTS_SESSION_CONTRACT,
   USER_ACCOUNTS_AUTHENTICATION_CONTRACT,
-} from "@anypal/contracts/user-accounts";
-import { UserAccountsClient } from "@anypal/plugin-sdk/user-accounts";
+} from "@yomni/contracts/user-accounts";
+import { UserAccountsClient } from "@yomni/plugin-sdk/user-accounts";
 import { activate } from "../src/index";
 import { authBackend } from "./auth-fixture";
 import pkg from "../package.json";

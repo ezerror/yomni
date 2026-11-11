@@ -1,8 +1,8 @@
 import { profileStartup } from "../infrastructure/startup-profile";
 import { realpath } from "node:fs/promises";
 import { isAbsolute, join, relative } from "node:path";
-import { lightweightModule, type PluginSource } from "@anypal/plugin-host";
-import { hostCompatibilityIssues } from "@anypal/contracts";
+import { lightweightModule, type PluginSource } from "@yomni/plugin-host";
+import { hostCompatibilityIssues } from "@yomni/contracts";
 import { frontendAssets } from "./frontend-assets";
 import { loadNodePlugin } from "./packages/node-module";
 import { inspectPluginPackage } from "./packages/inspect-package";
@@ -126,7 +126,10 @@ export async function localPluginSource(
         () => loadNodePlugin(main, inspected.package.type),
         { pluginId: manifest.id },
       );
-      if (process.env.PAL_STARTUP_PROFILE === "1")
+      if (
+        (process.env.YOMNI_STARTUP_PROFILE ??
+          process.env.PAL_STARTUP_PROFILE) === "1"
+      )
         console.info(
           "[pal.plugin.load]",
           JSON.stringify({

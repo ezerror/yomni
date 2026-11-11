@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import type { RunId } from "@anypal/contracts";
+import type { RunId } from "@yomni/contracts";
 import { HostError } from "../src/host-error";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 import { SessionInputQueue, type QueueRun } from "../src/session-input-queue";

@@ -1,12 +1,12 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import { processHost } from "./process-host.mjs";
 import { mkdtemp, realpath, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { readPluginManifest } from "../../../../packages/plugin-host/src/testing";
 import { ResourceLifetime } from "../../../../packages/plugin-host/src/resource-lifetime";
 import { activate } from "../../src";

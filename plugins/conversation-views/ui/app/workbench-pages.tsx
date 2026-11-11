@@ -1,6 +1,6 @@
 import { useCallback, useState, type ReactNode } from "react";
-import type { PluginUiDescriptor } from "@anypal/contracts";
-import { PageTransition } from "@anypal/ui-runtime";
+import type { PluginUiDescriptor } from "@yomni/contracts";
+import { PageTransition } from "@yomni/ui-runtime";
 
 interface WorkbenchPageRoute {
   workbench: string;

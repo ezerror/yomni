@@ -1,9 +1,9 @@
 import {
   COMPOSER_QUERY_CONTRACT,
   COMPOSER_OPERATIONS_CONTRACT,
-} from "@anypal/contracts/composer";
-import type { PluginSource } from "@anypal/plugin-host";
-import { COMPOSER_DRAFTS_CONTRACT } from "@anypal/contracts/composer-drafts";
+} from "@yomni/contracts/composer";
+import type { PluginSource } from "@yomni/plugin-host";
+import { COMPOSER_DRAFTS_CONTRACT } from "@yomni/contracts/composer-drafts";
 export const DESKTOP_COMPOSER_OWNER = "pal.desktop-composer-client";
 /** Transitional public consumer. The composer plugin alone owns startup state and execution. */
 export const desktopComposerSource: PluginSource = {

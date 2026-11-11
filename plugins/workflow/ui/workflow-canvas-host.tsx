@@ -3,11 +3,11 @@ import type {
   ConversationExecutorCatalog,
   PluginFrontendApi,
   PluginSurfaceSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { FlowRecord } from "../src/store";
 import { normalizeGraph, type WorkflowGraph } from "../src/graph";
 import { WorkflowCanvas, type WorkflowModelOption } from "./canvas";
-import { Button, CollectionState, DialogNotice } from "@anypal/ui";
+import { Button, CollectionState, DialogNotice } from "@yomni/ui";
 import { workflowError, workflowText } from "./i18n";
 import { useWorkflowSnapshot } from "./use-workflow-snapshot";
 import { WorkflowTheme } from "./workflow-theme";

@@ -2,9 +2,9 @@ import {
   spawn,
   isRemoteProcess,
   type ChildProcess,
-} from "@anypal/plugin-sdk/workspace-process";
-import { isRemotePath, join } from "@anypal/plugin-sdk/workspace-path";
-import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
+} from "@yomni/plugin-sdk/workspace-process";
+import { isRemotePath, join } from "@yomni/plugin-sdk/workspace-path";
+import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
 import * as pty from "node-pty";
 
 export interface ProcessStart {

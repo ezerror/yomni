@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Menu, Tooltip, type MenuItem } from "@anypal/ui";
-import type { PluginFrontendApi } from "@anypal/contracts";
+import { Menu, Tooltip, type MenuItem } from "@yomni/ui";
+import type { PluginFrontendApi } from "@yomni/contracts";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
 import { TerminalIcon } from "@phosphor-icons/react/dist/csr/Terminal";

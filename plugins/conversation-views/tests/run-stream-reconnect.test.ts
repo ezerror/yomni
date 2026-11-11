@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import type { RunEvent, SessionId } from "@anypal/contracts";
-import { SessionEventJournal } from "@anypal/plugin-sdk/session-event-journal";
+import type { RunEvent, SessionId } from "@yomni/contracts";
+import { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 import { createRunComponent } from "../../runs/tests/fixtures/run-component";
 import {

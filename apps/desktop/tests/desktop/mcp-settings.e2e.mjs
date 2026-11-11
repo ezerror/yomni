@@ -13,10 +13,10 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { UiProvider } from "@anypal/ui";
+import { UiProvider } from "@yomni/ui";
 import { en } from "./src/renderer/src/i18n/locales/en";
 import { McpDetail } from "./src/renderer/src/features/settings/plugins/McpDetail";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 import "./src/renderer/src/features/settings/settings.css";
 import "./src/renderer/src/features/settings/plugins/plugins.css";
 await i18n.use(initReactI18next).init({ lng: "en", resources: { en: { core: en } }, defaultNS: "core" });
@@ -73,8 +73,11 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...(process.env.PAL_TEST_BROWSER
-      ? { executablePath: process.env.PAL_TEST_BROWSER }
+    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+      ? {
+          executablePath:
+            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+        }
       : process.platform === "win32"
         ? { channel: "msedge" }
         : {}),

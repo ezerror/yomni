@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime } from "@anypal/agent-host";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
 import type {
   PluginPermission,
   ToolContext,
   ToolHookContribution,
   ToolHookResult,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const context = (): ToolContext => ({
   sessionId: "s",

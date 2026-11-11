@@ -94,7 +94,7 @@ test("state animation manifest imports, persists and rejects escaped assets", as
   await mkdir(pack);
   await writeFile(path.join(pack, "idle.webp"), animationWebp());
   await writeFile(path.join(pack, "pet.json"), JSON.stringify({
-    displayName: "PAL",
+    displayName: "Yomni",
     animationSet: { idle: { animated: "idle.webp" } },
   }));
   const imported = await importPet(pack);
@@ -261,7 +261,7 @@ test("store imports copies, persists selection, deletes safely and rejects inval
   assert.deepEqual(await store.list(), []);
 });
 
-test("PAL package imports all actions and built-in installation is idempotent", async (t) => {
+test("Yomni package imports all actions and built-in installation is idempotent", async (t) => {
   const archive = path.resolve("builtin/xiaoju.palpet");
   const pet = await importPet(archive);
   assert.equal(pet.name, "小橘");
@@ -293,7 +293,7 @@ test("PAL package imports all actions and built-in installation is idempotent", 
   assert.notEqual(upgraded.id, first.id);
   assert.equal((await store.readSelection()).selectedId, upgraded.id);
   assert.equal((await store.list()).length, 1);
-  const legacyName = "AnyPal · MiniMax H3 追视动作包";
+  const legacyName = "Yomni · MiniMax H3 追视动作包";
   await writeFile(path.join(root, "store", upgraded.id, "metadata.json"), JSON.stringify({ ...upgraded, name: legacyName, builtinDigest: "older-package" }));
   const renamed = await store.ensureBuiltin(archive, "小橘", [legacyName]);
   assert.equal(renamed.name, "小橘");

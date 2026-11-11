@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Input, Select, Switch, useUi } from "@anypal/ui";
-import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
+import { Input, Select, Switch, useUi } from "@yomni/ui";
+import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
 
 export default function FormPreview() {
   const en = useUi().locale === "en";

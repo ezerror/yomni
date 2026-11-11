@@ -5,7 +5,7 @@ import type {
   NotificationRecord,
   NotificationSnapshot,
   NotificationActionValues,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { NotificationStore } from "./notification-store";
 
 export const notificationTargetSchema = z.discriminatedUnion("type", [

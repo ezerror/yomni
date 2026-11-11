@@ -2,9 +2,9 @@ import { mkdtemp, writeFile, mkdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { SkillsClient } from "@anypal/plugin-sdk/skills";
-import type { PluginSource } from "@anypal/plugin-host";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { SkillsClient } from "@yomni/plugin-sdk/skills";
+import type { PluginSource } from "@yomni/plugin-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { desktopDataSource } from "../src/main/plugins/embedded/desktop-data";
 import { nativeBrowserSource } from "../src/main/platform/native-browser-source";
@@ -40,6 +40,7 @@ it("activates the shipped visualization source and revokes its public tools, ski
     skills!: SkillsClient,
     tools!: AgentToolsClient;
   const directory =
+    process.env.YOMNI_VISUALIZE_TEST_DIRECTORY ??
     process.env.PAL_VISUALIZE_TEST_DIRECTORY ??
     join(import.meta.dirname, "../../../plugins/visualize");
   const source = await localPluginSource(directory);

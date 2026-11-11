@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ChatMessage, Conversation, SessionId } from "@anypal/contracts";
+import type { ChatMessage, Conversation, SessionId } from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 import { randomUUID } from "node:crypto";
 
@@ -69,7 +69,7 @@ async function fixture(active = false) {
           ? {
               run: {
                 version: 1,
-                runId: randomUUID() as import("@anypal/contracts").RunId,
+                runId: randomUUID() as import("@yomni/contracts").RunId,
                 status: "running",
                 phase: "model",
                 startedAt: now,
@@ -162,7 +162,7 @@ it("does not fold pending instructions into an unrelated new run", async () => {
   const { service, id } = await fixture();
   await service.beginRun(id, "p", user("new-turn"), {
     version: 1,
-    runId: randomUUID() as import("@anypal/contracts").RunId,
+    runId: randomUUID() as import("@yomni/contracts").RunId,
     status: "starting",
     phase: "model",
     startedAt: new Date().toISOString(),

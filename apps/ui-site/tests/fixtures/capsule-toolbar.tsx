@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { CapsuleGroup, CapsuleButton, Input, Menu, UiProvider } from "@anypal/ui";
-import { File } from "@anypal/ui/icons";
-import ui from "@anypal/ui/styles.css?inline";
-import capsule from "@anypal/ui/capsule-toolbar.css?inline";
+import { CapsuleGroup, CapsuleButton, Input, Menu, UiProvider } from "@yomni/ui";
+import { File } from "@yomni/ui/icons";
+import ui from "@yomni/ui/styles.css?inline";
+import capsule from "@yomni/ui/capsule-toolbar.css?inline";
 import browser from "../../../../plugins/browser/ui/browser/style.css?inline";
 import extensions from "../../../../plugins/browser/ui/browser/extensions.css?inline";
 import files from "../../../../plugins/file-manager/ui/style.css?inline";

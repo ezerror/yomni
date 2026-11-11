@@ -1,19 +1,19 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { useCallback, useEffect, useState } from "react";
-import type { SessionId } from "@anypal/contracts";
+import type { SessionId } from "@yomni/contracts";
 import { conversationApi } from "../../app/conversation-api";
 import { domainProjectId } from "../../app/project-scope";
 import { runApi } from "../../app/run-api";
-import { PluginUiProvider, usePluginUi } from "@anypal/ui-runtime";
+import { PluginUiProvider, usePluginUi } from "@yomni/ui-runtime";
 import { ConversationMessages } from "./ConversationMessages";
 import { emptyStream, useRunStreams } from "./useRunStreams";
 import { useTranslation } from "react-i18next";
-import { Square, LoaderCircle } from "@anypal/ui/icons";
+import { Square, LoaderCircle } from "@yomni/ui/icons";
 import { ToolApprovals } from "./ToolApprovals";
-import { AgentIdentity } from "@anypal/ui/agent-identity";
-import { Button } from "@anypal/ui/primitives";
-import { MessageScroller } from "@anypal/ui/message-scroller";
-import { Tooltip } from "@anypal/ui/tooltip";
+import { AgentIdentity } from "@yomni/ui/agent-identity";
+import { Button } from "@yomni/ui/primitives";
+import { MessageScroller } from "@yomni/ui/message-scroller";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { conversationAgentIdentity } from "./agent-identity";
 
 export function ChildConversationPanel({ sessionId }: { sessionId: string }) {

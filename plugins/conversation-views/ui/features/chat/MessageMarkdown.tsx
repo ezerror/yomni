@@ -8,13 +8,13 @@ import {
   useRef,
   type ReactElement,
 } from "react";
-import { MarkdownView, type MarkdownComponents } from "@anypal/ui/markdown";
+import { MarkdownView, type MarkdownComponents } from "@yomni/ui/markdown";
 import { defaultUrlTransform } from "react-markdown";
 import "katex/dist/katex.min.css";
 import { MarkdownCode, MarkdownTable } from "./MarkdownElements";
-import { PreviewLink } from "@anypal/ui-runtime";
+import { PreviewLink } from "@yomni/ui-runtime";
 import { InlineFileCode } from "./InlineFileCode";
-import { parseFileReference } from "@anypal/ui/files";
+import { parseFileReference } from "@yomni/ui/files";
 // Match Codex's tighter spacing marker for adjacent paragraphs containing Han text.
 function containsHan(node: unknown): boolean {
   if (!node || typeof node !== "object") return false;
@@ -35,7 +35,7 @@ const Paragraph: NonNullable<MarkdownComponents["p"]> = ({
 );
 import { messageContentParts } from "../../content/message-content";
 const MessageContent = lazy(() =>
-  import("@anypal/ui-runtime").then((module) => ({
+  import("@yomni/ui-runtime").then((module) => ({
     default: module.MessageContent,
   })),
 );

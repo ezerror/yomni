@@ -68,9 +68,9 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: root,
-      PAL_PLUGINS_DIR: bundledPluginPath(""),
-      PAL_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
+      YOMNI_TEST_DATA: root,
+      YOMNI_PLUGINS_DIR: bundledPluginPath(""),
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
       ELECTRON_RENDERER_URL: "",
     },
   });

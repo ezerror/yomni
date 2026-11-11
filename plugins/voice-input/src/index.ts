@@ -1,10 +1,10 @@
-import { ResourceContentClient } from "@anypal/plugin-sdk/resource-content";
-import { composerSourceContributions } from "@anypal/plugin-sdk/composer-source";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import { ResourceContentClient } from "@yomni/plugin-sdk/resource-content";
+import { composerSourceContributions } from "@yomni/plugin-sdk/composer-source";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import manifest from "../pal-manifest.json";
-import { definePlugin } from "@anypal/plugin-sdk";
+import { definePlugin } from "@yomni/plugin-sdk";
 import type {
   ToolContext,
   PluginUiRequest,
@@ -13,9 +13,9 @@ import type {
   ComposerEdit,
   PluginCommandExecution,
   PluginCommandDeclaration,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { join } from "node:path";
-import type { PluginModule } from "@anypal/plugin-sdk";
+import type { PluginModule } from "@yomni/plugin-sdk";
 import {
   SpeechBackend,
   installationError,
@@ -384,9 +384,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         host.invalidateUi?.();
       }
     };
-    const registered = await definePlugin<DomainPluginContext>((pal) => {
+    const registered = await definePlugin<DomainPluginContext>((yomni) => {
       for (const definition of manifest.declarations.provides.commands)
-        pal.command.register({
+        yomni.command.register({
           ...(definition as PluginCommandDeclaration),
           requiredPermissions: definition.requiredPermissions,
           inputSchema: definition.inputSchema,
@@ -406,8 +406,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         });
       for (const provider of manifest.declarations.provides.providers)
-        pal.providers.register(provider);
-      pal.ui.register({
+        yomni.providers.register(provider);
+      yomni.ui.register({
         id: "pal.voice-input.microphone",
         slot: "pal.conversation.composer",
         requiredPermissions: permissions,
@@ -422,7 +422,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             {},
           ) as Promise<PluginUiView>,
       });
-      pal.ui.register({
+      yomni.ui.register({
         id: "pal.voice-input.decoder-setup",
         slot: "pal.conversation.composer.dock",
         requiredPermissions: permissions,

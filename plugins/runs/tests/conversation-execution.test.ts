@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ToolContext, StartRunInput } from "@anypal/contracts";
+import type { ToolContext, StartRunInput } from "@yomni/contracts";
 import { prepareConversationExecution } from "../src/conversation-execution";
 const context: ToolContext = {
   projectId: "project",

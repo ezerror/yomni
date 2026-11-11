@@ -1,7 +1,7 @@
 import { it, expect, vi, beforeEach, afterEach } from "vitest";
 import { RunExecutionService } from "../src/run-execution-service";
-import type { AgentEvent } from "@anypal/contracts";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import type { AgentEvent } from "@yomni/contracts";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 
 let connected = true;
 let uninstall: () => void;

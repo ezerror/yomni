@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-usage",
+  "name": "@yomni/plugin-usage",
   "version": "0.2.2",
   "type": "module",
   "description": "Track provider-reported token usage and activity locally.",
@@ -9,17 +9,17 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin usage",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@types/react-dom": "^19.1.9",
     "lucide-react": "^1.17.0",

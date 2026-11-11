@@ -3,17 +3,17 @@ import type {
   PluginModule,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
-import type { PluginPermissionDefinition } from "@anypal/contracts";
+} from "@yomni/contracts/plugin";
+import type { PluginPermissionDefinition } from "@yomni/contracts";
 import {
   AGENT_TOOLS_CATALOG_CONTRACT,
   AGENT_TOOLS_EXECUTION_CONTRACT,
   AGENT_TOOLS_MANAGEMENT_CONTRACT,
   AGENT_TOOLS_APPROVALS_CONTRACT,
   type AgentToolsExecutionEvent,
-} from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts/agent-tools";
 import { AgentToolsOwner } from "./owner";
-import { TOOL_AUTHORIZATIONS_CONTRACT } from "@anypal/contracts/tool-provider";
+import { TOOL_AUTHORIZATIONS_CONTRACT } from "@yomni/contracts/tool-provider";
 export const activate: PluginModule["activate"] = async (host) => {
   const owner = new AgentToolsOwner(host, host.storagePath);
   host.lifetime.defer(() => owner.close());
@@ -30,9 +30,9 @@ export const activate: PluginModule["activate"] = async (host) => {
   });
   return {
     slotContributions: declaration.declarations.consumes
-      .slots as import("@anypal/contracts").PluginSlotContribution[],
+      .slots as import("@yomni/contracts").PluginSlotContribution[],
     kinds: declaration.declarations.provides
-      .kinds as import("@anypal/contracts").PluginKindDefinition[],
+      .kinds as import("@yomni/contracts").PluginKindDefinition[],
     slots: declaration.declarations.provides.slots,
     permissions: declaration.declarations.provides
       .permissions as readonly PluginPermissionDefinition[],

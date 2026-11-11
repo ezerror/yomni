@@ -1,6 +1,6 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
-import type { LinkPreview } from "@anypal/contracts/link-preview";
-export * from "@anypal/contracts/link-preview";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
+import type { LinkPreview } from "@yomni/contracts/link-preview";
+export * from "@yomni/contracts/link-preview";
 export class LinkPreviewClient {
   constructor(
     private readonly handle: ServiceHandle,

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ConversationWorkflowSummary } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSummary } from "@yomni/contracts/conversation-workflow";
 import type { TFunction } from "i18next";
 import {
   workbenchConversationGroups,

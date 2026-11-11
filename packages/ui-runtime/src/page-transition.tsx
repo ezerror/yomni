@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
+import { Button } from "@yomni/ui/primitives";
 import { PagePreparation } from "./page-preparation";
 
 const PreparationContext = React.createContext<PagePreparation | undefined>(

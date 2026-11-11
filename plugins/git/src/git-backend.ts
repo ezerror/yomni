@@ -2,13 +2,13 @@ import {
   isAbsolute,
   relative,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { realpath, execute } from "./adapters/host";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type {
   ProcessSnapshot,
   ProcessReadResult,
-} from "@anypal/plugin-sdk/desktop";
+} from "@yomni/plugin-sdk/desktop";
 
 async function runGit(
   cwd: string,

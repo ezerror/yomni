@@ -4,7 +4,7 @@ import type {
   Tool,
   ToolCall,
 } from "@earendil-works/pi-ai";
-import type { ModelInferenceTool as ToolDefinition } from "@anypal/contracts/model-inference";
+import type { ModelInferenceTool as ToolDefinition } from "@yomni/contracts/model-inference";
 
 function object(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);

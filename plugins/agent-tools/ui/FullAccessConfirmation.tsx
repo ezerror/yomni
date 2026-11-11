@@ -3,9 +3,9 @@ import {
   Folder,
   Globe2,
   TerminalSquare,
-} from "@anypal/ui/icons";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog } from "@anypal/ui/dialog";
+} from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog } from "@yomni/ui/dialog";
 import { useTranslation } from "react-i18next";
 import "./full-access-confirmation.css";
 
@@ -66,8 +66,8 @@ export function FullAccessConfirmation({
       title={zh ? "要开启完全访问权限吗？" : "Enable full access?"}
       description={
         zh
-          ? "PAL 可在不逐次征求批准的情况下执行操作，包括但不限于："
-          : "PAL can take actions without asking each time, including:"
+          ? "Yomni 可在不逐次征求批准的情况下执行操作，包括但不限于："
+          : "Yomni can take actions without asking each time, including:"
       }
       icon={<AlertTriangle size={20} />}
       className="full-access-confirmation"

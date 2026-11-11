@@ -140,7 +140,7 @@ test("workspace dev sets the child data directory and does not forward user flag
     const npm = join(root, "npm.mjs");
     await writeFile(
       npm,
-      "console.log(JSON.stringify({ dataDir: process.env.PAL_DATA_DIR, args: process.argv.slice(2) }));",
+      "console.log(JSON.stringify({ dataDir: process.env.YOMNI_DATA_DIR, args: process.argv.slice(2) }));",
     );
     const run = (args, extraEnv = {}) =>
       spawnSync(
@@ -161,7 +161,7 @@ test("workspace dev sets the child data directory and does not forward user flag
             npm_execpath: npm,
             npm_config_plugin: "",
             npm_config_user_dir: "",
-            PAL_DATA_DIR: join(root, "environment-data"),
+            YOMNI_DATA_DIR: join(root, "environment-data"),
             ...extraEnv,
           },
         },
@@ -176,7 +176,7 @@ test("workspace dev sets the child data directory and does not forward user flag
     ]) {
       const result = run(
         args,
-        results.length === 1 ? { PAL_DATA_DIR: "" } : {},
+        results.length === 1 ? { YOMNI_DATA_DIR: "" } : {},
       );
       assert.equal(result.status, 0, result.stderr);
       const output = JSON.parse(result.stdout.trim().split(/\r?\n/).at(-1));
@@ -321,7 +321,7 @@ test("plugin development uses the selected data directory across explicit source
         writeFileSync("dist/index.js", "export default {};\\n");
       }
       if (process.argv.includes("dev")) {
-        appendFileSync(${JSON.stringify(captured)}, JSON.stringify({ dataDir: process.env.PAL_DATA_DIR, args: process.argv.slice(2) }) + "\\n");
+        appendFileSync(${JSON.stringify(captured)}, JSON.stringify({ dataDir: process.env.YOMNI_DATA_DIR, args: process.argv.slice(2) }) + "\\n");
         setInterval(() => {}, 1000);
       }`,
     );
@@ -370,7 +370,7 @@ test("plugin development uses the selected data directory across explicit source
             env: {
               ...process.env,
               npm_execpath: npm,
-              PAL_DATA_DIR: environmentDir ?? "",
+              YOMNI_DATA_DIR: environmentDir ?? "",
             },
           },
         );
@@ -404,7 +404,7 @@ test("plugin development uses the selected data directory across explicit source
       launch(["--user-dir", first.dataDir]);
       const [, second] = await launches(2);
       assert.equal(second.dataDir, first.dataDir);
-      assert.ok(output.includes(`PAL data: ${first.dataDir}`));
+      assert.ok(output.includes(`Yomni data: ${first.dataDir}`));
       const stopped = new Promise((done) => child.once("exit", done));
       child.send("stop");
       await stopped;

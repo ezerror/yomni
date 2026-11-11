@@ -4,22 +4,22 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime } from "@anypal/agent-host";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
-import { conversationRecordsClient } from "@anypal/plugin-sdk/conversation-records";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
+import { conversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
 import {
   AgentSupportClient,
   AGENT_SUPPORT_CLEANUPS_CONTRACT,
-} from "@anypal/plugin-sdk/agent-support";
+} from "@yomni/plugin-sdk/agent-support";
 import {
   HistorySearchClient,
   HISTORY_SEARCH_CONTRACT,
-} from "@anypal/plugin-sdk/history-search";
+} from "@yomni/plugin-sdk/history-search";
 import {
   CONVERSATION_RECORDS_QUERY,
   CONVERSATION_RECORDS_WRITE,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 
 const require = createRequire(import.meta.url);
 const cleanup: (() => Promise<void>)[] = [];
@@ -29,8 +29,8 @@ afterEach(async () => {
 async function fixture(root?: string) {
   const sources = ["conversations", "history-search", "agent-support"].map(
     (name) => {
-      const directory = process.env.PAL_PLUGINS_DIR
-        ? resolve(process.env.PAL_PLUGINS_DIR, name)
+      const directory = (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
+        ? resolve((process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR), name)
         : fileURLToPath(new URL(`../../${name}/`, import.meta.url));
       return {
         manifest: readPluginManifest(directory),

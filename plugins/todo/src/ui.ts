@@ -1,5 +1,5 @@
-import type { PluginUiContribution } from "@anypal/plugin-sdk";
-import type { ToolContribution } from "@anypal/plugin-sdk/agent";
+import type { PluginUiContribution } from "@yomni/plugin-sdk";
+import type { ToolContribution } from "@yomni/plugin-sdk/agent";
 
 type Todo = { id: string; content: string; status: string };
 const permissions = ["pal.storage.read", "pal.storage.write"] as const;

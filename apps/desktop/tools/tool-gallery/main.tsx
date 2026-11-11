@@ -1,7 +1,7 @@
 import { ProcessPreview } from "./ProcessPreview";
 import { previewServiceTransport } from "../../../../tools/test-fixtures/preview-service-transport";
-import { ApplicationPlatformProvider } from "@anypal/plugin-sdk/application-react-context";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import { ApplicationPlatformProvider } from "@yomni/plugin-sdk/application-react-context";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -11,20 +11,20 @@ import {
   AlignJustify,
   Sparkles,
   MessageSquare,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import "../../../../plugins/workbench/src/frontend/i18n";
 import "../../../../plugins/workbench/src/frontend/styles.css";
-import "@anypal/ui-runtime/styles.css";
+import "@yomni/ui-runtime/styles.css";
 import { ToolTimeline } from "../../../../plugins/conversation-views/ui/features/chat/ToolTimeline";
 import { ToolIcon } from "../../../../plugins/conversation-views/ui/features/chat/ToolIcon";
-import { PluginView } from "@anypal/ui-runtime";
+import { PluginView } from "@yomni/ui-runtime";
 import { MessageView } from "../../../../plugins/conversation-views/ui/features/chat/MessageView";
 import {
   localizeMetadata,
   type ToolDefinition,
   type ChatMessage,
   type PluginUiView,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import data from "./.generated/fixtures.json";
 import "./gallery.css";
 const definitions = data.definitions as ToolDefinition[];
@@ -89,7 +89,7 @@ function Gallery() {
             <Sparkles size={20} />
           </span>
           <div>
-            PAL<small>INTERFACE LAB</small>
+            Yomni<small>INTERFACE LAB</small>
           </div>
         </div>
         <div className="gallery-nav-label">预览空间</div>

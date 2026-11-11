@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginSource } from "@anypal/plugin-host";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginSource } from "@yomni/plugin-host";
 
 it("mounts an empty tool view through the real catalog when its provider has no renderer", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-tool-presentation-"));

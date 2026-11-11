@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { ServiceRegistry } from "../../../packages/plugin-host/src/service-registry";
-import type { PluginService, ServiceCallContext } from "@anypal/contracts";
+import type { PluginService, ServiceCallContext } from "@yomni/contracts";
 
 function setup(service: PluginService, consumerSignal?: AbortSignal) {
   const operations = new Set<AbortController>();

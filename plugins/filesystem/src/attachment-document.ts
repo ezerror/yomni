@@ -1,5 +1,5 @@
-import type { ResourceContentClient } from "@anypal/plugin-sdk/resource-content";
-import { extname } from "@anypal/plugin-sdk/workspace-path";
+import type { ResourceContentClient } from "@yomni/plugin-sdk/resource-content";
+import { extname } from "@yomni/plugin-sdk/workspace-path";
 import { createHash } from "node:crypto";
 import { extractMedia } from "./media-extractor";
 

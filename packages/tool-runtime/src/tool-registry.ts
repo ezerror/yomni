@@ -3,7 +3,7 @@ import type {
   ToolContribution,
   ToolContext,
   ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
 import { ToolHookRegistry } from "./tool-hook-registry";

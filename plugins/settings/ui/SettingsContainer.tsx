@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Dialog } from "@anypal/ui/dialog";
+import { Dialog } from "@yomni/ui/dialog";
 import { useTranslation } from "react-i18next";
 import type { SettingsPresentation } from "./settings-presentation";
 

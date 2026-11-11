@@ -1,13 +1,13 @@
 import type {
   PluginModule,
   PluginPermissionDefinition,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   NETWORK_PROXY_QUERY_CONTRACT,
   NETWORK_PROXY_MANAGEMENT_CONTRACT,
-} from "@anypal/contracts/network-proxy";
-import { NETWORK_TRANSPORT_CONTRACT } from "@anypal/contracts/network-transport";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/network-proxy";
+import { NETWORK_TRANSPORT_CONTRACT } from "@yomni/contracts/network-transport";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { z } from "zod";
 import { NetworkPreferences } from "./preferences";
 import manifest from "../pal-manifest.json";
@@ -33,7 +33,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.lifetime.defer(() => service.flush());
   await service.initialize();
   return {
-    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
@@ -63,7 +63,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               requiredPermissions: ["pal.network-proxy.manage"],
               call: async (
                 input: unknown,
-                context: import("@anypal/contracts/plugin").ServiceCallContext,
+                context: import("@yomni/contracts/plugin").ServiceCallContext,
               ) => {
                 assertServiceCallPermissions(
                   context,

@@ -2,8 +2,8 @@ import { afterEach, expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { preferenceScopeKey } from "@anypal/contracts/preference-scope";
-import type { ToolDefinition } from "@anypal/contracts";
+import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
+import type { ToolDefinition } from "@yomni/contracts";
 import { ToolPreferences } from "../src/preferences";
 const roots: string[] = [];
 afterEach(async () => {

@@ -1,5 +1,5 @@
 import { ProjectRemovalService } from "./project-removal";
-import { ConfigurationLifecycleClient } from "@anypal/plugin-sdk/configuration-lifecycle";
+import { ConfigurationLifecycleClient } from "@yomni/plugin-sdk/configuration-lifecycle";
 import { join } from "node:path";
 import { z } from "zod";
 import {
@@ -9,13 +9,13 @@ import {
   type PluginPermissionDefinition,
   type PluginServiceMethod,
   type ServiceCallContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
 import { JsonProjectRepository } from "./json-project-repository";
 import { ProjectService } from "./project-service";
 import { ProjectClones } from "./project-clones";
 import { validProjectDirectoryName } from "../shared/project-input";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 
 const OWNER = "pal.app-projects";
 const READ = `${OWNER}.read`;
@@ -235,7 +235,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             const value = z.object({ id, opener: id }).strict().parse(input);
             const project = projects.get(projectId({ id: value.id }, context));
             if (project.source === "ssh")
-              throw new Error("Open remote projects in PAL's file panel");
+              throw new Error("Open remote projects in Yomni's file panel");
             await projects.assertLocalDirectory(project.id);
             const openers = host.services?.openers;
             if (

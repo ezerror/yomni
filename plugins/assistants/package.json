@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-assistants",
+  "name": "@yomni/plugin-assistants",
   "version": "1.0.0",
   "type": "module",
   "description": "Personal assistants, workspaces, conversations and embedded local memory",
@@ -14,8 +14,8 @@
   "exports": "./dist/index.cjs",
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
-    "build": "node tools/prepare-runtime.mjs && pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "node tools/prepare-runtime.mjs && yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "test": "vitest run",
     "dev": "node ../../tools/workspace.mjs dev --plugin assistants",
     "sync:bundled": "npm --prefix ../.. run sync:plugins -- assistants",
@@ -25,10 +25,10 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@types/node": "^24.3.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -36,11 +36,11 @@
     "react-dom": "^19.3.1",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",
-    "@anypal/model-catalog": "0.1.0",
+    "@yomni/model-catalog": "0.1.0",
     "i18next": "^26.5.6",
     "react-i18next": "^17.1.4",
-    "@anypal/agent-host": "0.1.0",
-    "@anypal/plugin-host": "0.1.0",
+    "@yomni/agent-host": "0.1.0",
+    "@yomni/plugin-host": "0.1.0",
     "@playwright/test": "1.64.1"
   },
   "pal": {

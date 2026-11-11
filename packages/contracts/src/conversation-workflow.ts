@@ -117,7 +117,7 @@ export interface ConversationWorkflowOperations {
     id: SessionId,
     projectId: string | undefined,
     messageId: string,
-    change: import("@anypal/contracts/run-state").RunQueueChange,
+    change: import("@yomni/contracts/run-state").RunQueueChange,
   ): Promise<void>;
   previewMessageDeletion(
     id: SessionId,
@@ -155,7 +155,7 @@ export interface ConversationWorkflowOperations {
   scheduledWorkspace(
     id: string,
     projectId: string | undefined,
-  ): Promise<import("@anypal/contracts").ScheduledTaskWorkspace | undefined>;
+  ): Promise<import("@yomni/contracts").ScheduledTaskWorkspace | undefined>;
   setWorkspaceBinding(
     id: SessionId,
     projectId: string | undefined,
@@ -190,7 +190,7 @@ export interface ConversationWorkflowOperations {
     run: RunLifecycle,
     queuedMessageId?: string,
     expectedWorkspaceResourceId?: string | null,
-    executionBinding?: import("@anypal/contracts").ConversationExecutionBinding,
+    executionBinding?: import("@yomni/contracts").ConversationExecutionBinding,
   ): Promise<ConversationWorkflowSnapshot>;
   updateRun(
     id: SessionId,
@@ -214,10 +214,10 @@ export interface ConversationWorkflowOperations {
     status: "completed" | "cancelled" | "failed",
     message?: ChatMessage,
     error?: string,
-    observation?: import("@anypal/contracts").PendingRunObservation,
+    observation?: import("@yomni/contracts").PendingRunObservation,
   ): Promise<void>;
   pendingObservationIntents(): Promise<
-    (import("@anypal/contracts").PendingRunObservation & {
+    (import("@yomni/contracts").PendingRunObservation & {
       sessionId: SessionId;
       projectId?: string;
     })[]
@@ -257,7 +257,7 @@ export interface ConversationWorkflowOperations {
     },
   ): Promise<void>;
   pendingPluginCleanups(): Promise<
-    readonly import("@anypal/contracts/conversation-workflow").ConversationWorkflowDeleted[]
+    readonly import("@yomni/contracts/conversation-workflow").ConversationWorkflowDeleted[]
   >;
   acknowledgePluginCleanup(id: SessionId, owner: string): Promise<void>;
   create(
@@ -303,7 +303,7 @@ export interface ConversationWorkflowOperations {
     claim?: boolean,
     limit?: number,
     mode?: "all" | "steer",
-  ): Promise<import("@anypal/contracts/run-state").RunQueueRead>;
+  ): Promise<import("@yomni/contracts/run-state").RunQueueRead>;
   releaseQueuedInput(id: SessionId, messageId: string): Promise<void>;
   saveContextCheckpoint(
     id: SessionId,

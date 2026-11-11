@@ -4,7 +4,7 @@ import {
   mergeChatModels,
   modelSupportsPurpose,
   providerSupportsPurpose,
-} from "@anypal/model-catalog";
+} from "@yomni/model-catalog";
 import { discover } from "../src/configuration";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -127,7 +127,7 @@ describe("model discovery purposes", () => {
     const endpoint = {
       discover: (
         input: Omit<
-          import("@anypal/contracts/model-profiles").DiscoverModelsInput,
+          import("@yomni/contracts/model-profiles").DiscoverModelsInput,
           "seedModels"
         >,
         seedModels: readonly string[],

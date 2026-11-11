@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^@anypal\/plugin-sdk\/(.*)$/,
+        find: /^@yomni\/plugin-sdk\/(.*)$/,
         replacement: fileURLToPath(
           new URL("../../packages/plugin-sdk/src/$1", import.meta.url),
         ),

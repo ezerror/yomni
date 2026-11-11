@@ -1,4 +1,4 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   AcknowledgeRunCommit,
   PendingRunCommit,
@@ -12,7 +12,7 @@ import type {
   RunSessionData,
   RunSessionSnapshot,
   RunStateChange,
-} from "@anypal/contracts/run-state";
+} from "@yomni/contracts/run-state";
 import {
   matchesRecordHistory,
   recordHistoryBase,

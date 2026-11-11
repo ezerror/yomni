@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const pluginManifest = (id: string) => {
   const root =
-    process.env.PAL_PLUGINS_DIR ??
+    (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR) ??
     fileURLToPath(new URL("../../", import.meta.url));
   return readPluginManifest(resolve(root, id));
 };
@@ -19,7 +19,7 @@ const terminal = pluginManifest("terminal");
 const todo = pluginManifest("todo");
 const interaction = pluginManifest("interaction");
 import { ContextManager, estimateContext } from "../src/context-manager";
-import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
+import type { ChatMessage, RunId, SessionId } from "@yomni/contracts";
 
 const tools = [
   browser,

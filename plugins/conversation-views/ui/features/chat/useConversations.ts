@@ -1,18 +1,18 @@
-import { scopedComposer as scopedComposerForPlatform } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainProjectId } from "../../app/project-scope";
 import { recordWorkbenchTiming } from "../../app/timing";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type {
   ConversationWorkflowSnapshot as Conversation,
   ConversationWorkflowSummary as ConversationSummary,
-} from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
 import { coalescedRefresh } from "./coalesced-refresh";
 import { useTranslation } from "react-i18next";
 import { reconcileMessages } from "./stable-messages";
 import { saveConversationModel } from "./conversation-model";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { composerDraftKey, useComposerDrafts } from "@anypal/plugin-sdk/composer-ui";
+import { composerDraftKey, useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
 import { runApi } from "../../app/run-api";
 import { conversationApi } from "../../app/conversation-api";
 import type {
@@ -20,7 +20,7 @@ import type {
   ConversationPatch,
   ModelSelection,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export interface ConversationModeScope {
   readonly key: string;
@@ -338,10 +338,10 @@ export function useConversations(
     content: string,
     selection: ModelSelection,
     attachmentIds: readonly string[] = [],
-    contextMode?: import("@anypal/contracts").StartRunInput["contextMode"],
+    contextMode?: import("@yomni/contracts").StartRunInput["contextMode"],
     contextInput?: string,
-    draftBinding?: import("@anypal/contracts").NativeComposerDraftBinding,
-    executionMode: import("@anypal/contracts").StartRunInput["executionMode"] = "default",
+    draftBinding?: import("@yomni/contracts").NativeComposerDraftBinding,
+    executionMode: import("@yomni/contracts").StartRunInput["executionMode"] = "default",
     hidden = false,
     workspace?: {
       path?: string | undefined;

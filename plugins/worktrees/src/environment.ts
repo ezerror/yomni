@@ -1,4 +1,4 @@
-import type { PluginUiContribution, ToolContext } from "@anypal/contracts";
+import type { PluginUiContribution, ToolContext } from "@yomni/contracts";
 import type { ComposerSettingsStore } from "./composer-settings";
 import { WorktreeError, type WorktreeManager } from "./worktrees";
 

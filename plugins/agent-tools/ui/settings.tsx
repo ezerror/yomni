@@ -1,12 +1,12 @@
 import { useTranslation } from "react-i18next";
-import type { ApprovalMode } from "@anypal/contracts";
-import { Select } from "@anypal/ui/primitives";
+import type { ApprovalMode } from "@yomni/contracts";
+import { Select } from "@yomni/ui/primitives";
 import {
   SettingsPage,
   SettingsPanel,
   Form,
   FormItem,
-} from "@anypal/ui/settings";
+} from "@yomni/ui/settings";
 import { useApprovalMode } from "./useApprovalMode";
 import { ToolApprovalSettings } from "./ToolApprovalSettings";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";

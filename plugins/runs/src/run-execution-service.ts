@@ -313,7 +313,7 @@ export class RunExecutionService {
         throw new DOMException("Aborted", "AbortError");
       const hasGoalMarker =
         input.executionMode === "goal" &&
-        projection.content.trimEnd().endsWith("[[PAL_GOAL_COMPLETE]]");
+        projection.content.trimEnd().endsWith("[[YOMNI_GOAL_COMPLETE]]");
       const goalComplete =
         input.executionMode === "goal" &&
         goalCompletionSignal(projection.content);
@@ -324,7 +324,7 @@ export class RunExecutionService {
         content: hasGoalMarker
           ? projection.content
               .trimEnd()
-              .slice(0, -"[[PAL_GOAL_COMPLETE]]".length)
+              .slice(0, -"[[YOMNI_GOAL_COMPLETE]]".length)
               .trimEnd()
           : projection.content,
         createdAt: new Date().toISOString(),

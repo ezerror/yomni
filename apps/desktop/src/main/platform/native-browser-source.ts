@@ -1,5 +1,5 @@
-import type { PluginPermissionDefinition } from "@anypal/contracts";
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginPermissionDefinition } from "@yomni/contracts";
+import type { PluginSource } from "@yomni/plugin-host";
 import { DESKTOP_DATA_OWNER } from "../plugins/embedded/desktop-data";
 
 export const NATIVE_BROWSER_OWNER = "pal.native-browser";

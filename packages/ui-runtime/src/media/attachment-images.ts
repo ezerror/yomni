@@ -1,5 +1,5 @@
 
-import type { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+import type { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 
 const clients = new WeakMap<AttachmentClient, {thumbnail: Map<string, Promise<string>>; preview: Map<string, Promise<string>>}>();
 

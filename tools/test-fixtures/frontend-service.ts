@@ -1,7 +1,7 @@
 import { vi } from "vitest";
-import { unwrapHostResult, type HostResult } from "@anypal/contracts";
-import type { FrontendServiceCallRequest } from "@anypal/contracts/frontend-services";
-import { createFrontendServiceTransport } from "@anypal/plugin-sdk/frontend-services";
+import { unwrapHostResult, type HostResult } from "@yomni/contracts";
+import type { FrontendServiceCallRequest } from "@yomni/contracts/frontend-services";
+import { createFrontendServiceTransport } from "@yomni/plugin-sdk/frontend-services";
 
 let respond: (request: FrontendServiceCallRequest) => HostResult<unknown>;
 const transport = createFrontendServiceTransport(async (operation, input) => {

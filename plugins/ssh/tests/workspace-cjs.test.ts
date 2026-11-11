@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, relative, isAbsolute, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { build } from "esbuild";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 import {
   SshClient,
   SSH_CATALOG,
@@ -14,7 +14,7 @@ import {
   REMOTE_WORKSPACE_READ,
   REMOTE_WORKSPACE_WRITE,
   REMOTE_WORKSPACE_PROCESS,
-} from "@anypal/plugin-sdk/ssh";
+} from "@yomni/plugin-sdk/ssh";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { sshServer } from "./server";
 import {
@@ -22,7 +22,7 @@ import {
   SKILL_CATALOG_CONTRACT,
   SKILL_INSTRUCTIONS_CONTRACT,
   SKILL_MANAGEMENT_CONTRACT,
-} from "@anypal/plugin-sdk/skills";
+} from "@yomni/plugin-sdk/skills";
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
@@ -68,10 +68,10 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
   const result = await build({
     stdin: {
       contents: `
-    import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
-    import { readFile, writeFile, open, stat } from "@anypal/plugin-sdk/workspace-fs";
-    import { execFile } from "@anypal/plugin-sdk/workspace-process";
-    import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
+    import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+    import { readFile, writeFile, open, stat } from "@yomni/plugin-sdk/workspace-fs";
+    import { execFile } from "@yomni/plugin-sdk/workspace-process";
+    import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
     import { promisify } from "node:util";
     export async function activate(host) {
       workspaceServices(host);

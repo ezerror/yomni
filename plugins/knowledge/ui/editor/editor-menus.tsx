@@ -16,7 +16,7 @@ import {
   EditorToolButton,
   Menu,
   type MenuItem,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   Bold,
   Italic,

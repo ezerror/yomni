@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { localizeMetadata } from "@anypal/contracts";
+import { localizeMetadata } from "@yomni/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 export function useToolLabel() {
   const { tools, toolsReady } = usePluginUi();

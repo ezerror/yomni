@@ -2,13 +2,13 @@ import {
   physicalPath,
   isRemotePath,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import type {
   AgentEvent,
   AgentRuntime,
   ModelRequest,
   StartRunInput,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { RuntimePorts } from "../adapter";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 import { EventQueue } from "../transport/event-queue";
@@ -21,7 +21,7 @@ import {
 import { acpTool } from "./tool-events";
 import { imageInput } from "./image-input";
 import { fileInput } from "./file-input";
-import { pathToFileURL } from "@anypal/plugin-sdk/workspace-path";
+import { pathToFileURL } from "@yomni/plugin-sdk/workspace-path";
 import { sessionInput } from "./session-input";
 import { acpMcpServers } from "./acp-mcp";
 import { AcpClient } from "./acp-client";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { WebPreviewCommand, WebPreviewState } from "@anypal/contracts";
+import type { WebPreviewCommand, WebPreviewState } from "@yomni/contracts";
 import type { BrowserApi } from "./types";
 const empty: WebPreviewState = {
   url: "",

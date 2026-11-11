@@ -1,10 +1,10 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   NetworkProxySettings,
   NetworkProxySnapshot,
   NetworkProxyTestResult,
-} from "@anypal/contracts/network-proxy";
-export * from "@anypal/contracts/network-proxy";
+} from "@yomni/contracts/network-proxy";
+export * from "@yomni/contracts/network-proxy";
 export class NetworkProxyClient {
   constructor(
     private readonly handles: {

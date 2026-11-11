@@ -1,13 +1,13 @@
 import { describe, it, expect, vi } from "vitest";
 import { OpenerRegistry } from "../../../packages/plugin-host/src/opener-registry";
-import { type PluginSource } from "@anypal/plugin-host";
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { type PluginSource } from "@yomni/plugin-host";
+import { AgentPluginRuntime as PluginRuntime } from "@yomni/agent-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import type {
   PluginModule,
   PluginPermission,
   ProjectOpenerContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const opener = (
   id: string,

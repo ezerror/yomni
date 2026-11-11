@@ -1,5 +1,5 @@
 import { nativeImage, nativeTheme } from "electron";
-import icon from "../../../assets/pal-icon.json";
+import icon from "../../../assets/yomni-icon.json";
 export function appIcon() {
   // Windows shell colors can differ from both app colors and themeSource.
   const dark =

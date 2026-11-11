@@ -26,7 +26,11 @@ if (
   const targets =
     process.argv.length > 2
       ? process.argv.slice(2).map((p) => resolve(p))
-      : await discoverPlugins(process.env.PAL_PLUGINS_DIR ?? pluginSourcesRoot);
+      : await discoverPlugins(
+          process.env.YOMNI_PLUGINS_DIR ??
+            process.env.PAL_PLUGINS_DIR ??
+            pluginSourcesRoot,
+        );
   for (const directory of targets) {
     try {
       const hasSource = await access(join(directory, "src/index.ts")).then(

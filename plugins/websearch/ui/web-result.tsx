@@ -6,8 +6,8 @@ import {
   AgentWebResults,
   ToolExecution,
   parseToolOutput,
-} from "@anypal/ui";
-import type { PluginToolRendererProps } from "@anypal/plugin-sdk/agent";
+} from "@yomni/ui";
+import type { PluginToolRendererProps } from "@yomni/plugin-sdk/agent";
 type WebData = {
   kind?: string;
   pending?: boolean;

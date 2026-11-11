@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, Cpu, Plug, SlidersHorizontal } from "@anypal/ui/icons";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice, DialogSection } from "@anypal/ui/dialog";
-import type { ModelProfile } from "@anypal/contracts";
+import { Check, Cpu, Plug, SlidersHorizontal } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice, DialogSection } from "@yomni/ui/dialog";
+import type { ModelProfile } from "@yomni/contracts";
 import { ServiceProfileFields } from "./ServiceProfileFields";
 import {
   ServiceModelsEditor,

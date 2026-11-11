@@ -29,7 +29,7 @@ export function developmentArguments(
     host = env.npm_config_host === "true" ? args.shift() : env.npm_config_host;
     if (!host || host.startsWith("--"))
       throw new Error("--host requires a workspace path");
-  } else host = env.PAL_HOST_WORKSPACE;
+  } else host = env.YOMNI_HOST_WORKSPACE;
   if (!host) {
     let candidate = resolve(cwd);
     while (dirname(candidate) !== candidate) {
@@ -44,7 +44,7 @@ export function developmentArguments(
     }
   }
   if (!host)
-    throw new Error("Pass --host <PAL-workspace> or set PAL_HOST_WORKSPACE");
+    throw new Error("Pass --host <Yomni-workspace> or set YOMNI_HOST_WORKSPACE");
   const dryRun = args.includes("--dry-run");
   return {
     plugin: resolve(cwd),

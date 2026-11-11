@@ -1,17 +1,17 @@
 import * as React from "react";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
-import { applicationPlatform } from "@anypal/plugin-sdk/application";
-import { createSlotsApi } from "@anypal/plugin-sdk/slots";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
+import { applicationPlatform } from "@yomni/plugin-sdk/application";
+import { createSlotsApi } from "@yomni/plugin-sdk/slots";
 import {
   WORKSPACE_MODE_SLOT,
   type PluginSlotItem,
   type PluginSlotMount,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   workspaceModeEntries,
   selectWorkspaceMode,
   loadContributionComponent,
-} from "@anypal/ui-runtime";
+} from "@yomni/ui-runtime";
 export function useWorkspaceModes(
   account: string,
   projectId: string,

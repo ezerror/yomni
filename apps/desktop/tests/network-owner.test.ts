@@ -4,23 +4,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 import {
   LinkPreviewClient,
   LINK_PREVIEW_CONTRACT,
-} from "@anypal/plugin-sdk/link-preview";
-import { NetworkProxyClient } from "@anypal/plugin-sdk/network-proxy";
+} from "@yomni/plugin-sdk/link-preview";
+import { NetworkProxyClient } from "@yomni/plugin-sdk/network-proxy";
 import {
   networkFetch,
   NETWORK_TRANSPORT_CONTRACT,
-} from "@anypal/plugin-sdk/network-transport";
+} from "@yomni/plugin-sdk/network-transport";
 import {
   NETWORK_PROXY_QUERY_CONTRACT,
   NETWORK_PROXY_MANAGEMENT_CONTRACT,
   type NativeNetworkConfiguration,
-} from "@anypal/contracts/network-proxy";
-import type { PluginContext } from "@anypal/contracts/plugin";
+} from "@yomni/contracts/network-proxy";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import { networkSource } from "../src/main/platform/network-source";
 const require = createRequire(import.meta.url),
   cleanups: (() => Promise<void>)[] = [];

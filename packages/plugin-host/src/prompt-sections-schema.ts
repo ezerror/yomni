@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CONTEXT_CATEGORIES } from "@anypal/contracts";
+import { CONTEXT_CATEGORIES } from "@yomni/contracts";
 
 const common = {
   contextCategory: z.enum(CONTEXT_CATEGORIES).optional(),

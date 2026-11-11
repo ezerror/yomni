@@ -1,6 +1,6 @@
 import { stubFrontendServiceCall } from "../../../tools/test-fixtures/frontend-service";
 import { afterEach, expect, it, vi } from "vitest";
-import { RemoteHostError } from "@anypal/contracts";
+import { RemoteHostError } from "@yomni/contracts";
 import { conversationApi } from "../ui/app/conversation-api";
 
 afterEach(() => vi.unstubAllGlobals());

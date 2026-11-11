@@ -4,17 +4,17 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it } from "vitest";
-import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
+import { parsePluginManifest, type PluginSource } from "@yomni/plugin-host";
 import {
   hostCompatibilityIssues,
   samePluginApproval,
   type PluginManifest,
-} from "@anypal/contracts";
-import { __bindPluginModule } from "@anypal/plugin-sdk";
+} from "@yomni/contracts";
+import { __bindPluginModule } from "@yomni/plugin-sdk";
 import {
   createDynamicToolProvider,
   createToolProvider,
-} from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/plugin-sdk/tool-provider";
 import { connectorsOwnerFixture } from "./fixtures/connectors-owner";
 const closes: (() => Promise<void>)[] = [];
 afterEach(async () => {

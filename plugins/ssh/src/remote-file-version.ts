@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { dirname, join, relative } from "@anypal/plugin-sdk/workspace-path";
+import { dirname, join, relative } from "@yomni/plugin-sdk/workspace-path";
 import { SshOperationError } from "./ssh-operation";
 
 // Port of snow-app's readSshFileWithVersion/writeSshFileWithOptions protocol.

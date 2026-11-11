@@ -4,8 +4,8 @@ import type {
   PluginManifest,
   ServiceHandle,
   PluginUiChange,
-} from "@anypal/contracts";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 
 const contract = { contract: "example.inference", apiVersion: 1 };
 const binding = (owner: string) => ({
@@ -51,7 +51,7 @@ async function fixture(
                 requiredPermissions: ["pal.fs.read"],
                 call: async (
                   _input: unknown,
-                  call: import("@anypal/contracts").ServiceCallContext,
+                  call: import("@yomni/contracts").ServiceCallContext,
                 ) => ({
                   owner,
                   caller: call.caller,

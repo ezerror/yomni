@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Blocks, Plug, Sparkles } from "@anypal/ui/icons";
-import { Button, ManageItem, useUi } from "@anypal/ui";
+import { Blocks, Plug, Sparkles } from "@yomni/ui/icons";
+import { Button, ManageItem, useUi } from "@yomni/ui";
 
 export default function ManageItemPreview() {
   const en = useUi().locale === "en";

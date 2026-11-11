@@ -19,6 +19,6 @@
     "**/node_modules",
     "**/dist",
     "**/vendor",
-    "../../packages/create-pal-plugin/template/**"
+    "../../packages/create-yomni-plugin/template/**"
   ]
 }

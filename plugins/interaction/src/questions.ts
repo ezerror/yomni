@@ -1,7 +1,7 @@
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { AsyncResource } from "node:async_hooks";
-import { NotificationPendingClient } from "@anypal/plugin-sdk/notifications";
+import { NotificationPendingClient } from "@yomni/plugin-sdk/notifications";
 
 export interface Question {
   questions: BatchQuestion[];
@@ -228,7 +228,7 @@ export class Questions {
     projectId: string,
     sessionId: string,
     runId: string,
-  ): import("@anypal/contracts").ConversationRunInteraction[] {
+  ): import("@yomni/contracts").ConversationRunInteraction[] {
     return [...this.pending.values()]
       .filter(
         (item) =>

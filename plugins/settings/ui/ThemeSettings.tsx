@@ -1,19 +1,19 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import { readPluginCatalog } from "./catalog";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TypographySettings } from "@anypal/ui/appearance-settings";
-import { Button, Select } from "@anypal/ui/primitives";
-import { ColorPicker } from "@anypal/ui/color-picker";
+import { TypographySettings } from "@yomni/ui/appearance-settings";
+import { Button, Select } from "@yomni/ui/primitives";
+import { ColorPicker } from "@yomni/ui/color-picker";
 import {
   Form,
   FormItem,
   SettingsColumns,
   SettingsPage,
   SettingsPanel,
-} from "@anypal/ui/settings";
+} from "@yomni/ui/settings";
 import {
   defaultThemePreferences,
   isAvailableThemePlugin,
@@ -26,10 +26,10 @@ import {
   selectedThemeId,
   THEME_CHANGE_EVENT,
   type ThemePreferences,
-} from "@anypal/ui-runtime/theme";
+} from "@yomni/ui-runtime/theme";
 
 import "./theme-settings.css";
-import { codexThemePresets } from "@anypal/ui-runtime/theme";
+import { codexThemePresets } from "@yomni/ui-runtime/theme";
 
 type ThemeEntry = {
   id: string;
@@ -42,7 +42,7 @@ type ThemeEntry = {
 const builtins: ThemeEntry[] = [
   {
     id: "pal",
-    name: "PAL",
+    name: "Yomni",
     light: true,
     dark: true,
     swatches: [

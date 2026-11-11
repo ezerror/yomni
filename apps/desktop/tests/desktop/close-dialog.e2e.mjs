@@ -6,10 +6,10 @@ import { join, resolve } from "node:path";
 
 const env = {
   ...process.env,
-  PAL_TEST_CLOSE_DIALOG: "1",
-  PAL_TEST_DATA: await mkdtemp(join(tmpdir(), "pal-close-")),
+  YOMNI_TEST_CLOSE_DIALOG: "1",
+  YOMNI_TEST_DATA: await mkdtemp(join(tmpdir(), "pal-close-")),
   ELECTRON_RENDERER_URL: "",
-  PAL_PLUGINS_DIR: bundledPluginPath(""),
+  YOMNI_PLUGINS_DIR: bundledPluginPath(""),
 };
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({
@@ -38,7 +38,7 @@ try {
       ipcMain.emit("pal-test:request-close", { sender });
     });
   await requestClose();
-  const dialog = page.getByRole("dialog", { name: "退出 PAL？" });
+  const dialog = page.getByRole("dialog", { name: "退出 Yomni？" });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveCSS("z-index", "211");
   await expect(dialog).toHaveCSS("outline-style", "none");

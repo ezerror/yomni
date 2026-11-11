@@ -1,8 +1,8 @@
 {
-  "name": "@anypal/plugin-project-actions",
+  "name": "@yomni/plugin-project-actions",
   "version": "0.3.0",
   "type": "module",
-  "description": "PAL 会话顶栏的项目脚本、Git 分支、提交、推送和差异面板",
+  "description": "Yomni 会话顶栏的项目脚本、Git 分支、提交、推送和差异面板",
   "license": "MIT",
   "engines": {
     "node": ">=22.21.1"
@@ -20,18 +20,18 @@
     "manifest": "./pal-manifest.json"
   },
   "scripts": {
-    "build": "pal-plugin-build . && node tools/copy-ui-licenses.mjs",
+    "build": "yomni-plugin-build . && node tools/copy-ui-licenses.mjs",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
     "test": "tsx --test tests/*.test.ts",
     "test:desktop": "node tests/desktop.e2e.mjs",
-    "pack": "pal-plugin pack .",
+    "pack": "yomni-plugin pack .",
     "dev": "node ../../tools/workspace.mjs dev --plugin project-actions"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@playwright/test": "1.64.1",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",

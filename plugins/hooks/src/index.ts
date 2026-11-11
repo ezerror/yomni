@@ -1,7 +1,7 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import { join } from "node:path";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import {
   type ToolContext,
   type PromptHookRequest,
@@ -9,7 +9,7 @@ import {
   type RunFinishedHookEvent,
   type ToolHookRequest,
   type ToolHookResult,
-} from "@anypal/plugin-sdk/agent";
+} from "@yomni/plugin-sdk/agent";
 import { HookStore, type HookEvent } from "./store";
 import { HookHistory, type HookRecord } from "./history";
 import { runHookCommand } from "./runner";
@@ -107,9 +107,9 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       console.warn(`[pal.hooks] ${event} failed`, error);
     }
   };
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin((yomni) => {
     for (const declaration of manifest.declarations.provides.commands)
-      pal.command.register({
+      yomni.command.register({
         ...declaration,
         visibility: "private",
         run: async (input, execution) => {

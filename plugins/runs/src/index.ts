@@ -1,4 +1,4 @@
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -9,7 +9,7 @@ import type {
   AgentRunInvocation,
   RunChangesSummary,
   WorkspaceResource,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   ConversationRunBridge,
   RUN_EXECUTE,
@@ -17,7 +17,7 @@ import {
   RUN_RESPOND,
 } from "./conversation-input";
 import { conversationInputServices } from "./conversation-input-services";
-import { AGENT_RUNTIME_CONTRACT } from "@anypal/contracts";
+import { AGENT_RUNTIME_CONTRACT } from "@yomni/contracts";
 import type {
   PluginModule,
   PluginPermissionDefinition,
@@ -27,7 +27,7 @@ import type {
   ServiceCallScope,
   ServiceCallerAuthority,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   RUN_EXECUTION_OWNER as OWNER,
   RUN_EXECUTION_QUERY,
@@ -47,20 +47,20 @@ import {
   RUN_OBSERVATION_METHODS,
   type RunEvent,
   type RunExecutionContext,
-} from "@anypal/contracts/run-execution";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
-import { runStateClient } from "@anypal/plugin-sdk/run-state";
-import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
-import { WorktreesClient } from "@anypal/plugin-sdk/worktrees";
-import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
+} from "@yomni/contracts/run-execution";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
+import { runStateClient } from "@yomni/plugin-sdk/run-state";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { WorktreesClient } from "@yomni/plugin-sdk/worktrees";
+import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
 import {
   modelCliRuntime,
   MODEL_CLI_RUNTIME_CONTRACT,
-} from "@anypal/plugin-sdk/model-cli";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
-import { SessionEventJournal } from "@anypal/plugin-sdk/session-event-journal";
+} from "@yomni/plugin-sdk/model-cli";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
+import { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
 import { RunService } from "./run-service";
 import { ModelProfileService } from "./model-profile-service";
 import { RunToolExecutors } from "./run-tool-executors";
@@ -77,7 +77,7 @@ import type {
   ToolContext,
 } from "./domain";
 import manifest from "../pal-manifest.json";
-import { ConversationWorkspaceClient } from "@anypal/plugin-sdk/workspace-bindings";
+import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 
 const argumentsInput = z.object({ args: z.array(z.unknown()) }).strict();
 const operationContext = z
@@ -228,7 +228,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       const selected = (await service("modelSelection").call(
         "resolve",
         input.selection,
-      )) as import("@anypal/contracts/model-profiles").ResolvedModelSelection;
+      )) as import("@yomni/contracts/model-profiles").ResolvedModelSelection;
       const provider = selected.provider;
       if (
         provider.service.contract !== MODEL_CLI_RUNTIME_CONTRACT.contract ||
@@ -385,13 +385,13 @@ export const activate: PluginModule["activate"] = async (host) => {
       : "done";
   }
   const createAgent = (dependencies: AgentRuntimeDependencies) => ({
-    async *run(request: import("@anypal/contracts").ModelRequest) {
+    async *run(request: import("@yomni/contracts").ModelRequest) {
       const handle = service("agentRuntime");
       const composed = {
         ...dependencies,
         transformPromptDocument: async (
-          blocks: readonly import("@anypal/contracts").PromptDocumentBlock[],
-          input: import("@anypal/contracts").PromptSectionRequest,
+          blocks: readonly import("@yomni/contracts").PromptDocumentBlock[],
+          input: import("@yomni/contracts").PromptSectionRequest,
         ) =>
           support(contextScope(input, input.signal)).transformPromptDocument(
             blocks,
@@ -518,7 +518,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         sessionId: context.sessionId,
         ...(context.projectId ? { projectId: context.projectId } : {}),
       },
-    )) as import("@anypal/contracts").ConversationExecutorResolutionResult;
+    )) as import("@yomni/contracts").ConversationExecutorResolutionResult;
   run.executorAvailable = (reference) =>
     !!host.services?.executors &&
     (host.catalog?.list() ?? []).some(

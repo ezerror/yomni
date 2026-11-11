@@ -1,13 +1,13 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import manifest from "../pal-manifest.json";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
-import { declaredTool } from "@anypal/plugin-sdk/agent";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
+import { declaredTool } from "@yomni/plugin-sdk/agent";
 import { normalizeQuestion, Questions } from "./questions";
 const definition = declaredTool(manifest, "ask_user_question");
 const activateContributions: PluginModule["activate"] = async (host) => {
   const questions = new Questions(host);
-  const tools: import("@anypal/plugin-sdk/agent").ToolContribution[] = [
+  const tools: import("@yomni/plugin-sdk/agent").ToolContribution[] = [
     {
       definition,
       async prepare(input) {
@@ -20,11 +20,11 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       execute: (input, context) => questions.ask(input, context),
     },
   ];
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin((yomni) => {
     for (const slot of manifest.declarations.consumes.slots)
-      pal.slots.contribute(slot);
+      yomni.slots.contribute(slot);
     for (const declaration of manifest.declarations.provides.commands)
-      pal.command.register({
+      yomni.command.register({
         ...declaration,
         visibility: declaration.visibility as "private",
         inputSchema: declaration.inputSchema,

@@ -1,8 +1,8 @@
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { withCommands } from "./adapters/host";
 import { ReviewCommands, type ReviewInput } from "./commands/review";
@@ -10,7 +10,7 @@ import { WorkspaceChangeReview } from "./run-changes";
 import { registerReviewPanel } from "./ui";
 import { withCommands as executeWithCommands } from "./adapters/host";
 import { repository } from "./git-backend";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
@@ -18,9 +18,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     workspaceServices(host);
     const changes = new WorkspaceChangeReview(host.storagePath);
     const commands = new ReviewCommands(changes);
-    const plugin = definePlugin<DomainPluginContext>((pal) => {
+    const plugin = definePlugin<DomainPluginContext>((yomni) => {
       for (const definition of manifest.declarations.provides.commands) {
-        pal.command.register({
+        yomni.command.register({
           ...definition,
           visibility: definition.visibility as "public" | "private",
           run: async (input, execution) => {
@@ -77,8 +77,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         });
       }
       for (const contribution of manifest.declarations.consumes.slots)
-        pal.slots.contribute(contribution);
-      registerReviewPanel(pal, commands, changes);
+        yomni.slots.contribute(contribution);
+      registerReviewPanel(yomni, commands, changes);
     });
     return {
       ...(await plugin.activate(host)),

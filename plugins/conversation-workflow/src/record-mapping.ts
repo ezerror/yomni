@@ -1,15 +1,15 @@
-import type { ChatMessage, SessionId } from "@anypal/contracts";
+import type { ChatMessage, SessionId } from "@yomni/contracts";
 import type {
   ConversationRecordJson,
   ConversationRecordMessage,
   ConversationRecordPatch,
   ConversationRecordSnapshot,
-} from "@anypal/contracts/conversation-records";
-import type { ConversationWorkflowSnapshot } from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-records";
+import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
 import type {
   RunSessionData,
   RunSessionSnapshot,
-} from "@anypal/contracts/run-state";
+} from "@yomni/contracts/run-state";
 
 export function recordMessages(
   messages: readonly ChatMessage[],

@@ -1,23 +1,23 @@
-import { DirectoryGrantsClient } from "@anypal/plugin-sdk/directory-grants";
+import { DirectoryGrantsClient } from "@yomni/plugin-sdk/directory-grants";
 import { VisualizationDirectories } from "./source-directories";
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import {
   createSkillSource,
   createDirectorySkillResources,
-} from "@anypal/plugin-sdk/skill-source";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { WorkspacePluginCapabilities } from "@anypal/plugin-sdk/workspace";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+} from "@yomni/plugin-sdk/skill-source";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { WorkspacePluginCapabilities } from "@yomni/plugin-sdk/workspace";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
-import { declaredTool, type ToolContext } from "@anypal/plugin-sdk/agent";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
+import { declaredTool, type ToolContext } from "@yomni/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { VisualizationStore } from "./store";
 import { visualizationSourceDirectory } from "./directories";
@@ -100,9 +100,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         return result.sessionIds;
       },
     );
-    const ui = await definePlugin<DomainPluginContext>((pal) => {
+    const ui = await definePlugin<DomainPluginContext>((yomni) => {
       for (const command of manifest.declarations.provides.commands)
-        pal.command.register({
+        yomni.command.register({
           ...command,
           visibility: "private",
           run: async (input, execution) => {
@@ -118,7 +118,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             return store.read(bound, value.path);
           },
         });
-      pal.ui.register({
+      yomni.ui.register({
         id: "pal.visualize.content",
         slot: "pal.ui.panel",
         hostRenderer: "visualization",
@@ -179,7 +179,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 );
                 return (
                   instructions +
-                  `\n\n## Current PAL artifact directory\n\nFor a new visualization in this run, write the complete fragment using an available authorized file-writing tool to ${directory}/<title>.html. This is a host-authorized local file URI outside the project, including when the selected workspace is SSH. Keep the file:// prefix when calling filesystem tools. Never write visualizations into the project or edit the snapshots directory. For edits use ui_read and its returned sourcePath. Combine related corrections before checking again.\n`
+                  `\n\n## Current Yomni artifact directory\n\nFor a new visualization in this run, write the complete fragment using an available authorized file-writing tool to ${directory}/<title>.html. This is a host-authorized local file URI outside the project, including when the selected workspace is SSH. Keep the file:// prefix when calling filesystem tools. Never write visualizations into the project or edit the snapshots directory. For edits use ui_read and its returned sourcePath. Combine related corrections before checking again.\n`
                 );
               },
             },

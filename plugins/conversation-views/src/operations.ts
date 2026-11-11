@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { AsyncResource } from "node:async_hooks";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
-import { runExecutionClient } from "@anypal/plugin-sdk/run-execution";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
+import { runExecutionClient } from "@yomni/plugin-sdk/run-execution";
 import {
   CONVERSATION_CATALOG_CONTRACT,
   CONVERSATION_OWNER,
@@ -15,12 +15,12 @@ import {
   type PluginServiceMethod,
   type ServiceCallContext,
   type SessionId,
-} from "@anypal/contracts";
-import type { PluginContributions } from "@anypal/contracts/plugin";
-import { ConversationWorkspaceClient } from "@anypal/plugin-sdk/workspace-bindings";
+} from "@yomni/contracts";
+import type { PluginContributions } from "@yomni/contracts/plugin";
+import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import manifest from "../pal-manifest.json";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
-import { HistorySearchClient as SearchClient } from "@anypal/plugin-sdk/history-search";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { HistorySearchClient as SearchClient } from "@yomni/plugin-sdk/history-search";
 import { conversationClient } from "./conversation-clients";
 import { searchConversations } from "./conversation-search";
 import { HostError } from "./host-error";

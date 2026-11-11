@@ -4,7 +4,7 @@ import type {
   RunId,
   SessionId,
   StartedRun,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { RunQueuedInterruption } from "../src/run-queued-interruption";
 import { RunRegistry } from "../src/run-registry";
 

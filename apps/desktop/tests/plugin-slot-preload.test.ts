@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginFrontendApi, PluginSlotRequest } from "@anypal/contracts";
+import type { PluginFrontendApi, PluginSlotRequest } from "@yomni/contracts";
 
 const bridge = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -135,7 +135,10 @@ it("restores typed cancellation for slot and UI adapters while retaining tool ca
 it("the real guest preload unwraps slot replies once and retains its binding epoch", async () => {
   vi.stubGlobal("window", { addEventListener: vi.fn() });
   await import("../src/preload/plugin-frontend");
-  const api = bridge.published.get("palPlugin") as PluginFrontendApi;
+  vi.stubGlobal("palPlugin", bridge.published.get("palPlugin"));
+  const { yomni: api } = await import(
+    "../../../packages/plugin-sdk/src/frontend-pal"
+  );
   const changed = bridge.on.mock.calls.find(
     ([event]) => event === "pal.frontend.workspace-changed",
   )![1] as Function;

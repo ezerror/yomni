@@ -1,4 +1,4 @@
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 
 interface ToolInputPreview {
   path?: string;

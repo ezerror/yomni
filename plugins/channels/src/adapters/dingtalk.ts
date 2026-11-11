@@ -302,13 +302,13 @@ export const createDingtalkAdapter: ChannelAdapterFactory = (account, host) => {
             scope.signal,
             jsonBody(
               reply.text.length <= 3500
-                ? { msgtype: "markdown", markdown: { title: "PAL", text } }
+                ? { msgtype: "markdown", markdown: { title: "Yomni", text } }
                 : { msgtype: "text", text: { content: text } },
             ),
           );
       } else
         for (const text of splitText(reply.text, 3500))
-          await sendOpenApi(message, "sampleMarkdown", { title: "PAL", text });
+          await sendOpenApi(message, "sampleMarkdown", { title: "Yomni", text });
       for (const attachment of reply.attachments ?? []) {
         const kind =
           attachment.kind === "image"

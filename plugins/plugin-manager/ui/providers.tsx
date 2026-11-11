@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { SettingsPage } from "@anypal/ui/settings";
+import { SettingsPage } from "@yomni/ui/settings";
 import { DefaultProviderSettings } from "./DefaultProviderSettings";
 export default function ProviderSettings() {
   const { i18n } = useTranslation();

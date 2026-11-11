@@ -18,10 +18,10 @@ import type {
   Project,
   ProjectSnapshot,
   ServiceHandle,
-} from "@anypal/contracts";
-import { PluginRuntime } from "@anypal/plugin-host";
-import { buildPlugin } from "@anypal/plugin-build";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+} from "@yomni/contracts";
+import { PluginRuntime } from "@yomni/plugin-host";
+import { buildPlugin } from "@yomni/plugin-build";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 
 const require = createRequire(import.meta.url);
 const READER = "example.project-reader";

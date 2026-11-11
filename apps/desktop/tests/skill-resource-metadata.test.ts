@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import { SkillRegistry } from "../../../packages/agent-host/src/skill-registry";
 
 it("returns readable metadata and bounded immediate resource paths", async () => {

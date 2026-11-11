@@ -1,13 +1,13 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import manifest from "../pal-manifest.json";
-import { definePlugin } from "@anypal/plugin-sdk";
-import { declaredTool } from "@anypal/plugin-sdk/agent";
+import { definePlugin } from "@yomni/plugin-sdk";
+import { declaredTool } from "@yomni/plugin-sdk/agent";
 import { randomUUID, createHash } from "node:crypto";
 import { readFile, writeFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
-import type { PluginModule } from "@anypal/plugin-sdk";
-import type { ToolContribution } from "@anypal/plugin-sdk/agent";
+import type { PluginModule } from "@yomni/plugin-sdk";
+import type { ToolContribution } from "@yomni/plugin-sdk/agent";
 import { todoUi } from "./ui";
 
 const definition = declaredTool(manifest, "todo_manage");
@@ -110,20 +110,20 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       return { todos };
     });
   };
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin((yomni) => {
     const declaration = manifest.declarations.provides.commands[0]!;
-    pal.command.register({
+    yomni.command.register({
       ...declaration,
       visibility: "public",
       run: (input, execution) => execute(input, execution.context),
     });
     for (const slot of manifest.declarations.consumes.slots)
-      pal.slots.contribute(slot);
+      yomni.slots.contribute(slot);
     for (const ui of todoUi((input, context) => {
       if (!host.command) throw new Error("Host command dispatcher unavailable");
       return host.command(context).execute("pal.todo.manage", input);
     }))
-      pal.ui.register(ui);
+      yomni.ui.register(ui);
   }).activate(host);
   return {
     ...registered,

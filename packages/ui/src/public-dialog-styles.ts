@@ -1,4 +1,4 @@
-/** PAL surfaces suppress focus rings while retaining their ordinary decoration. */
+/** Yomni surfaces suppress focus rings while retaining their ordinary decoration. */
 export const focusRingReset = `
 :focus:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset) { outline: none !important; }
 :focus:not(dialog):not([role="dialog"]):not(#pal-focus-reset#pal-focus-reset#pal-focus-reset),

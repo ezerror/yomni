@@ -9,7 +9,7 @@ const artifacts = resolve("artifacts/desktop/responsive-panels");
 await mkdir(artifacts, { recursive: true });
 const app = await electron.launch({
   args: [resolve("tests/desktop/bootstrap.mjs")],
-  env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+  env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
 });
 try {
   const page = await setupAdministrator(app, await app.firstWindow(), {

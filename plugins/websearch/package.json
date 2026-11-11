@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-websearch",
+  "name": "@yomni/plugin-websearch",
   "version": "0.1.2",
   "type": "module",
   "description": "Search DuckDuckGo/Bing and read public rendered web pages with an isolated system browser.",
@@ -10,18 +10,18 @@
     "NOTICE"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin websearch",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json",
     "test": "vitest run tests --maxWorkers=1"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@types/react-dom": "^19.1.9",
     "lucide-react": "^1.17.0",
@@ -29,7 +29,7 @@
     "react-dom": "^19.1.1",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",
-    "@anypal/agent-host": "0.1.0"
+    "@yomni/agent-host": "0.1.0"
   },
   "dependencies": {
     "puppeteer-core": "25.10.0",

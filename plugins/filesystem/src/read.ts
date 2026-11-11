@@ -1,11 +1,11 @@
 import { opendir, stat } from "./files";
 import { localPath } from "./write-path";
 import { readText } from "./read-text";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { extensionOf, mediaExtensions, readMedia } from "./media";
 import { readOptions } from "./read-options";
 import { hash } from "./file-snapshot";
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 
 export async function readWorkspace(
   input: unknown,

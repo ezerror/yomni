@@ -24,7 +24,7 @@ const evidence = resolve("../../output/plugin-install-prompt");
 await mkdir(evidence, { recursive: true });
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
+  YOMNI_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -69,9 +69,7 @@ try {
       ),
     );
   expect((await status()).globalEnabled).toBe(false);
-  await page.evaluate(() =>
-    window.pal.plugins.remove("test.install-prompt"),
-  );
+  await page.evaluate(() => window.pal.plugins.remove("test.install-prompt"));
   await importPlugin();
   await page.getByRole("button", { name: "立即开启", exact: true }).click();
   const trust = page.getByRole("dialog");

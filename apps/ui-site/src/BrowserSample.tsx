@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Bookmark, Cookie, Download, Globe, History, KeyRound, Upload } from "@anypal/ui/icons";
-import { ActionTile, Button, Dialog, Input, Select, Switch, type Locale } from "@anypal/ui";
-import { Form, FormItem, SettingsPage, SettingsPanel, SettingsSummary } from "@anypal/ui/settings";
+import { Bookmark, Cookie, Download, Globe, History, KeyRound, Upload } from "@yomni/ui/icons";
+import { ActionTile, Button, Dialog, Input, Select, Switch, type Locale } from "@yomni/ui";
+import { Form, FormItem, SettingsPage, SettingsPanel, SettingsSummary } from "@yomni/ui/settings";
 
 /** Preview data only. Browser scanning and imports belong to the host application. */
 export default function BrowserSample({ locale }: { locale: Locale }) {

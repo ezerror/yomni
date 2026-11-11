@@ -1,4 +1,4 @@
-import type { PluginPermissionDefinition } from "@anypal/contracts";
+import type { PluginPermissionDefinition } from "@yomni/contracts";
 
 /** Activation-owned permissions keep their IDs when provider implementations change. */
 export class PermissionRegistry {

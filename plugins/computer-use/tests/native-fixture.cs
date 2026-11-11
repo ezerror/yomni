@@ -10,7 +10,7 @@ class PalComputerUseFixture {
   [STAThread]
   static void Main(string[] args) {
     SetProcessDPIAware();
-    var form = new Form { Text = "PAL Computer Use Test " + Process.GetCurrentProcess().Id, Size = new Size(520,250), StartPosition = FormStartPosition.CenterScreen };
+    var form = new Form { Text = "Yomni Computer Use Test " + Process.GetCurrentProcess().Id, Size = new Size(520,250), StartPosition = FormStartPosition.CenterScreen };
     var input = new TextBox { AccessibleName = "Test input", Location = new Point(24,28), Size = new Size(450,30) };
     var apply = new Button { Text = "Apply", AccessibleName = "Apply", Location = new Point(24,80), Size = new Size(120,36) };
     var result = new TextBox { Text = "Waiting", AccessibleName = "Result", ReadOnly = true, Location = new Point(24,140), Size = new Size(450,40) };

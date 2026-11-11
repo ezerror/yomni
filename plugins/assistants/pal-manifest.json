@@ -1157,7 +1157,7 @@
     }
   },
   "title": "Personal assistants",
-  "author": "PAL",
+  "author": "Yomni",
   "hostRenderers": {
     "assistant-mode": {
       "root": "dist/ui",

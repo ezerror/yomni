@@ -4,7 +4,7 @@ import type {
   PluginPermission,
   PluginService,
   ServiceCallContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const service = (
   options: {

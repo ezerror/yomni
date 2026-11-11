@@ -6,15 +6,15 @@ import type {
   PluginManifest,
   ServiceHandle,
   PluginContext,
-} from "@anypal/contracts/plugin";
-import type { ModelProfile } from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/plugin";
+import type { ModelProfile } from "@yomni/contracts/model-profiles";
 import type {
   ModelInferenceEvent,
   ModelInferenceRequest,
-} from "@anypal/contracts/model-inference";
-import { ModelRequestFailedError } from "@anypal/contracts/model-inference";
-import { PluginRuntime, parsePluginPackage } from "@anypal/plugin-host";
-import { __bindPluginModule } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/model-inference";
+import { ModelRequestFailedError } from "@yomni/contracts/model-inference";
+import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
+import { __bindPluginModule } from "@yomni/plugin-sdk";
 import modelsPackage from "../../models/package.json";
 import modelsDeclaration from "../../models/pal-manifest.json";
 import { activate as models } from "../../models/src/index";
@@ -26,7 +26,7 @@ import {
   ModelProfilesClient,
   type ModelProfilesClientPorts,
 } from "../../../packages/plugin-sdk/src/model-profiles";
-import { MODEL_ENDPOINT_CONTRACT } from "@anypal/contracts/model-endpoint";
+import { MODEL_ENDPOINT_CONTRACT } from "@yomni/contracts/model-endpoint";
 
 const owner = parsePluginPackage(modelsPackage, modelsDeclaration).manifest;
 const provider = parsePluginPackage(pkg, declaration).manifest;

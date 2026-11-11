@@ -1,7 +1,7 @@
 import type {
   PluginContext,
   PublicCapabilitiesApi,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type { PluginRegistration } from "./registration";
 import {
   assertPalAccess,
@@ -21,7 +21,7 @@ type Pal = Omit<PluginContext, "command" | "public" | "tasks"> &
       PluginRegistration["providers"];
     slots: PluginRegistration["slots"];
     tasks: PublicCapabilitiesApi["tasks"] &
-      import("@anypal/contracts/plugin").PluginTasksApi;
+      import("@yomni/contracts/plugin").PluginTasksApi;
   };
 const publicNames = new Set([
   "toast",
@@ -58,7 +58,7 @@ const registrationNames = new Set([
 ]);
 
 /** Module API uses the invocation's binding, never a mutable global current owner. */
-export const pal: Pal = new Proxy({} as Pal, {
+export const yomni: Pal = new Proxy({} as Pal, {
   get(_target, key) {
     const binding = currentPalBinding(false);
     const runtime = binding.context as unknown as Record<PropertyKey, unknown>;
@@ -173,6 +173,9 @@ export const pal: Pal = new Proxy({} as Pal, {
       : (item ?? extra);
   },
   set() {
-    throw new Error("PAL API is read-only");
+    throw new Error("Yomni API is read-only");
   },
 });
+
+/** @deprecated Use yomni. This alias shares the exact same owner binding. */
+export { yomni as pal };

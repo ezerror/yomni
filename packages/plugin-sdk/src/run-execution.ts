@@ -1,4 +1,4 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import {
   RUN_QUERY_METHODS,
   RUN_COMMAND_METHODS,
@@ -10,8 +10,8 @@ import {
   type RunExecutionOperations,
   type RunDelegationOperations,
   type RunEvent,
-} from "@anypal/contracts/run-execution";
-export * from "@anypal/contracts/run-execution";
+} from "@yomni/contracts/run-execution";
+export * from "@yomni/contracts/run-execution";
 
 export type RunExecutionClient = RunExecutionOperations & {
   readonly delegation: RunDelegationOperations;
@@ -78,13 +78,13 @@ export function runObservationGenerator(
   handle: ServiceHandle,
   token: string,
   scope?: ServiceCallScope,
-): import("@anypal/contracts").ObservationGenerator {
+): import("@yomni/contracts").ObservationGenerator {
   return async (instructions, signal, onUsage) => {
     const result = (await handle.call(
       "generate",
       { token, instructions },
       { ...scope, signal },
-    )) as import("@anypal/contracts/run-execution").RunObservationGenerationResult;
+    )) as import("@yomni/contracts/run-execution").RunObservationGenerationResult;
     signal.throwIfAborted();
     if (result.usage) onUsage?.(result.usage);
     return result.text;
@@ -95,7 +95,7 @@ export function runObservationGenerator(
 export function runSchedulingClient(
   handle: ServiceHandle,
   scope?: ServiceCallScope,
-): import("@anypal/contracts/run-execution").RunSchedulingOperations {
+): import("@yomni/contracts/run-execution").RunSchedulingOperations {
   const invoke = (method: string, args: unknown[], signal?: AbortSignal) =>
     handle.call(method, { args }, { ...scope, ...(signal ? { signal } : {}) });
   const result: Record<string, unknown> = {};
@@ -115,7 +115,7 @@ export function runSchedulingClient(
   };
   for (const [name, method] of Object.entries(methods))
     result[name] = (...args: unknown[]) => invoke(method, args);
-  result.capture = (context: import("@anypal/contracts").ToolContext) => {
+  result.capture = (context: import("@yomni/contracts").ToolContext) => {
     const {
       signal,
       reportProgress: _reportProgress,
@@ -137,7 +137,7 @@ export function runSchedulingClient(
     if (!signal) return invoke(method, args);
     signal.throwIfAborted();
     const target =
-      args[0] as import("@anypal/contracts/run-execution").RunExecutionTarget;
+      args[0] as import("@yomni/contracts/run-execution").RunExecutionTarget;
     const lifetime = new AbortController();
     const terminal = handle.subscribe("terminal", {
       ...scope,
@@ -157,7 +157,7 @@ export function runSchedulingClient(
       try {
         for await (const raw of terminal) {
           const event =
-            raw as import("@anypal/contracts/run-execution").RunScheduledTerminal;
+            raw as import("@yomni/contracts/run-execution").RunScheduledTerminal;
           seen.add(event.runId);
           if (event.runId === runId) break;
         }
@@ -179,7 +179,7 @@ export function runSchedulingClient(
         method,
         args,
         signal,
-      )) as import("@anypal/contracts").StartedRun;
+      )) as import("@yomni/contracts").StartedRun;
       runId = started.runId;
       if (signal.aborted) abort();
       if (seen.has(runId)) lifetime.abort();
@@ -209,7 +209,7 @@ export function runSchedulingClient(
     prompt: string,
     signal: AbortSignal,
   ) => start("continueScheduledRole", [target, previousRunId, prompt], signal);
-  return result as unknown as import("@anypal/contracts/run-execution").RunSchedulingOperations;
+  return result as unknown as import("@yomni/contracts/run-execution").RunSchedulingOperations;
 }
 
 export function runDelegationClient(

@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 const [command = "help", target, ...args] = process.argv.slice(2);
 if (command !== "pack" || !target || target.startsWith("-")) {
   console.log(
-    "pal-plugin pack <directory> [--out directory] (standard npm tarball; publishing uses npm publish)",
+    "yomni-plugin pack <directory> [--out directory] (standard npm tarball; publishing uses npm publish)",
   );
   process.exit(command === "help" || command === "--help" ? 0 : 1);
 }

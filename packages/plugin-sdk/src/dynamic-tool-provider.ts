@@ -5,10 +5,10 @@ import type {
   PluginService,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
-import type { ToolContribution } from "@anypal/contracts";
-import type { ToolProviderContext } from "@anypal/contracts/tool-provider";
-import { TOOL_PROVIDER_CONTRACT } from "@anypal/contracts/tool-provider";
+} from "@yomni/contracts/plugin";
+import type { ToolContribution } from "@yomni/contracts";
+import type { ToolProviderContext } from "@yomni/contracts/tool-provider";
+import { TOOL_PROVIDER_CONTRACT } from "@yomni/contracts/tool-provider";
 import { createToolProviderState } from "./tool-provider";
 
 export interface DynamicToolProviderOptions {
@@ -29,7 +29,7 @@ export interface DynamicToolProviderOptions {
 }
 interface Version {
   readonly revision: string;
-  readonly definitions: readonly import("@anypal/contracts").ToolDefinition[];
+  readonly definitions: readonly import("@yomni/contracts").ToolDefinition[];
   readonly lifetime: PluginLifetime;
   readonly state: ReturnType<typeof createToolProviderState>;
 }

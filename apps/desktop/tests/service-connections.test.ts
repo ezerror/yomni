@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime as PluginRuntime } from "@yomni/agent-host";
+import { parsePluginManifest, type PluginSource } from "@yomni/plugin-host";
 import type {
   PluginManifest,
   PluginServiceRequirement,
   PluginStatus,
   ServiceHandle,
-} from "@anypal/contracts";
-import { collectPluginAccess } from "@anypal/ui/plugin-access-catalog";
+} from "@yomni/contracts";
+import { collectPluginAccess } from "@yomni/ui/plugin-access-catalog";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { currentServiceHandle } from "../src/main/plugins/current-service-handle";
 

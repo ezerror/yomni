@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginManifest,
   PluginTaskContext,
   TaskHandle,
-} from "@anypal/contracts/plugin";
-import { pal } from "../../../packages/plugin-sdk/src/pal";
+} from "@yomni/contracts/plugin";
+import { yomni } from "../../../packages/plugin-sdk/src/pal";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
 
 const bare = (id: string): PluginManifest => ({
@@ -134,7 +134,7 @@ async function fixture(
                   start: {
                     call: async (_input, context) => {
                       launchSignal = context.signal;
-                      task = pal.tasks.start({
+                      task = yomni.tasks.start({
                         title: "Background work",
                         context: {
                           sessionId: context.sessionId ?? "",
@@ -197,10 +197,10 @@ it.each([false, true])(
       entered.release();
       await release.promise;
       task.signal.throwIfAborted();
-      const value = await pal.command.execute("example.tasks.read", {});
+      const value = await yomni.command.execute("example.tasks.read", {});
       let denied = "";
       try {
-        await pal.command.execute("example.tasks.write", {});
+        await yomni.command.execute("example.tasks.write", {});
       } catch (error) {
         denied = (error as Error).message;
       }
@@ -288,7 +288,7 @@ it("permanently revokes an admitted task when its optional permission disappears
       entered.release();
       await release.promise;
       try {
-        await pal.command.execute("example.tasks.read", {});
+        await yomni.command.execute("example.tasks.read", {});
       } catch {
         denied = true;
       }

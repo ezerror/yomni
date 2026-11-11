@@ -1,9 +1,9 @@
 import {
   useApplicationServices,
   observeServiceEvents,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useState } from "react";
-import type { TaskSnapshot } from "@anypal/contracts";
+import type { TaskSnapshot } from "@yomni/contracts";
 /** Each mounted task entry owns its public subscription and current contributor authority. */
 export function usePublicTasks() {
   const { presentation } = useApplicationServices();

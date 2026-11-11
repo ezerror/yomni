@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Credential } from "@earendil-works/pi-ai";
-import type { VendorAccount } from "@anypal/contracts/model-accounts";
+import type { VendorAccount } from "@yomni/contracts/model-accounts";
 import { readJson, writeJson } from "./atomic-json";
 export interface SecretCodec {
   encrypt(value: string): Promise<string>;

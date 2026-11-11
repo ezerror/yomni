@@ -12,7 +12,7 @@ export function resultData(result: DriverResult): Record<string, unknown> {
   }
   return {};
 }
-/** PAL extracts `images` before serializing text; don't bury screenshots in an MCP envelope. */
+/** Yomni extracts `images` before serializing text; don't bury screenshots in an MCP envelope. */
 export function normalizeResult(result: DriverResult) {
   const images = (result.content ?? []).filter((c) => c.type === "image").map((c) => {
     if (!c.data || !["image/png", "image/jpeg", "image/webp"].includes(c.mimeType ?? "") || c.data.length > 16 * 1024 * 1024) throw new Error("INVALID_DRIVER_IMAGE");

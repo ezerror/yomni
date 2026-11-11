@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-link-preview",
+  "name": "@yomni/plugin-link-preview",
   "version": "1.0.0",
   "type": "module",
   "description": "Cached passive web link metadata",
@@ -10,8 +10,8 @@
   ],
   "exports": "./dist/index.cjs",
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -20,10 +20,10 @@
     "ipaddr.js": "^2.2.0"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/plugin-host": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/plugin-host": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
     "@types/node": "^24.3.0",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7"

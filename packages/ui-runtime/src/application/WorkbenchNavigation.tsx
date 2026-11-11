@@ -1,5 +1,5 @@
-import { Menu } from "@anypal/ui/menu";
-import { Tooltip } from "@anypal/ui/tooltip";
+import { Menu } from "@yomni/ui/menu";
+import { Tooltip } from "@yomni/ui/tooltip";
 import {
   Box,
   CalendarDays,
@@ -8,8 +8,8 @@ import {
   Network,
   Waypoints,
   KanbanSquare,
-} from "@anypal/ui/icons";
-import { localizeMetadata, type PluginUiDescriptor } from "@anypal/contracts";
+} from "@yomni/ui/icons";
+import { localizeMetadata, type PluginUiDescriptor } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import { useState, type ReactNode } from "react";
 import { SidebarDropIndicator } from "./SidebarDropIndicator";

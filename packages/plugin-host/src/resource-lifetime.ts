@@ -3,7 +3,7 @@ import type {
   PluginLifetime,
   ResourceDrainOptions,
   ResourcePhase,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export interface ResourceLifetimeOptions {
   /** Bind finalization authority to this owner without changing the callback's result. */

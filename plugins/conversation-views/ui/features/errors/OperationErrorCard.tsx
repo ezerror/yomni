@@ -1,9 +1,9 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { operationErrorNotice, unwrapHostResult } from "@anypal/contracts";
+import { operationErrorNotice, unwrapHostResult } from "@yomni/contracts";
 import {
   OPERATION_ERROR_EVENT,
   type OperationFailure,

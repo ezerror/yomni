@@ -1,13 +1,19 @@
 import { app, ipcMain } from "electron";
 
 // Isolate desktop acceptance data before importing the production entry point.
-if (!process.env.PAL_TEST_DATA)
+if (!(process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA))
   throw new Error("Missing isolated test data directory");
-app.setPath("userData", process.env.PAL_TEST_DATA);
+app.setPath(
+  "userData",
+  process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA,
+);
 // Opt-in fault injection belongs only to this isolated desktop test launcher.
 const register = ipcMain.handle.bind(ipcMain);
 let closePending = false;
-if (process.env.PAL_TEST_CLOSE_DIALOG === "1") {
+if (
+  (process.env.YOMNI_TEST_CLOSE_DIALOG ?? process.env.PAL_TEST_CLOSE_DIALOG) ===
+  "1"
+) {
   ipcMain.on("pal-test:request-close", (event) => {
     closePending = true;
     event.sender.send("desktop-shell:close-request");
@@ -16,7 +22,10 @@ if (process.env.PAL_TEST_CLOSE_DIALOG === "1") {
 const closeHandler =
   (channel, handler) =>
   (event, ...args) => {
-    if (process.env.PAL_TEST_CLOSE_DIALOG === "1") {
+    if (
+      (process.env.YOMNI_TEST_CLOSE_DIALOG ??
+        process.env.PAL_TEST_CLOSE_DIALOG) === "1"
+    ) {
       if (channel === "desktop-shell:close-state")
         return { open: closePending, tray: true };
       if (channel === "desktop-shell:close-choice") {
@@ -29,7 +38,10 @@ const closeHandler =
   };
 ipcMain.handle = (channel, handler) =>
   register(channel, closeHandler(channel, handler));
-if (process.env.PAL_TEST_CONVERSATION_FAULTS === "1") {
+if (
+  (process.env.YOMNI_TEST_CONVERSATION_FAULTS ??
+    process.env.PAL_TEST_CONVERSATION_FAULTS) === "1"
+) {
   let failNext = false;
   ipcMain.on("pal-test:fail-conversation-list", () => {
     failNext = true;

@@ -5,7 +5,7 @@ import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-package
 import { readFile, readdir, stat } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { expect, it } from "vitest";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { parsePluginManifest } from "@yomni/plugin-host";
 
 const pluginsRoot = pluginSourcesRoot;
 const packageRoot = resolve("plugin-packages");
@@ -74,19 +74,19 @@ it("keeps plugin sources outside the host and uses the published workspace build
     expect(manifest.main).toBe("./dist/index.cjs");
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
     expect(pkg.pal.id).toBe(manifest.id);
-    expect(pkg.name).toMatch(/^@anypal\/plugin-/);
+    expect(pkg.name).toMatch(/^@yomni\/plugin-/);
     if (pkg.scripts.build === "node tools/build.mjs") {
       expect(
         await readFile(join(root, "tools/build.mjs"), "utf8"),
         name,
-      ).toContain('from "@anypal/plugin-build"');
+      ).toContain('from "@yomni/plugin-build"');
     } else {
       expect(
         pkg.scripts.build.split(/\s*&&\s*/).map((step: string) => step.trim()),
         name,
-      ).toContain("pal-plugin-build .");
+      ).toContain("yomni-plugin-build .");
     }
-    expect(pkg.devDependencies["@anypal/plugin-build"]).toBe(compiler.version);
+    expect(pkg.devDependencies["@yomni/plugin-build"]).toBe(compiler.version);
   }
 });
 

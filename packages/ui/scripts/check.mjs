@@ -31,7 +31,7 @@ import { catalog } from "../dist/catalog.js";
 assert.equal(new Set(catalog.map((item) => item.id)).size, catalog.length);
 for (const file of await readdir("src")) if (/\.tsx?$/.test(file)) {
   const source = await readFile(`src/${file}`, "utf8");
-  assert.ok(!/from\s+['"](?:electron|@anypal\/(?:contracts|plugin-sdk|desktop)|.*apps\/desktop)/.test(source), `host dependency: ${file}`);
+  assert.ok(!/from\s+['"](?:electron|@yomni\/(?:contracts|plugin-sdk|desktop)|.*apps\/desktop)/.test(source), `host dependency: ${file}`);
 }
 const html = renderToString(createElement(UiProvider, null,
   createElement(Button, null, "Continue"),

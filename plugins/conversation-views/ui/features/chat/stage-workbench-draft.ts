@@ -2,8 +2,8 @@ import type {
   ComposerConsumedReference,
   PluginUiRequest,
   PluginUiView,
-} from "@anypal/contracts";
-import type { ComposerDraft } from "@anypal/plugin-sdk/composer-ui";
+} from "@yomni/contracts";
+import type { ComposerDraft } from "@yomni/plugin-sdk/composer-ui";
 
 /** Metadata staging never branches a conversation or starts an execution. */
 export async function stageWorkbenchDraft(

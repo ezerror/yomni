@@ -2,8 +2,8 @@ import { expect, it } from "vitest";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import type { Conversation, RunId, SessionId } from "@anypal/contracts";
-import { SessionEventJournal } from "@anypal/agent-host";
+import type { Conversation, RunId, SessionId } from "@yomni/contracts";
+import { SessionEventJournal } from "@yomni/agent-host";
 import { conversationOwner } from "./fixtures/conversation-owner";
 
 const NOW = "2026-11-01T00:00:00.000Z";

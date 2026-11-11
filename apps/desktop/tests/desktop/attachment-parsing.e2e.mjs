@@ -17,13 +17,18 @@ import { build } from "esbuild";
 // Opt-in real speech acceptance. All model requests are sent only to the local fixture server.
 const root = resolve(import.meta.dirname, "../..");
 const repository = resolve(root, "../..");
-const modelDirectory = process.env.PAL_TEST_SPEECH_MODEL_DIR;
-const speechVenv = process.env.PAL_TEST_SPEECH_VENV;
-const audioFixture = process.env.PAL_TEST_AUDIO_FIXTURE;
-const pluginsDirectory = process.env.PAL_TEST_PLUGINS_DIR;
+const modelDirectory =
+  process.env.YOMNI_TEST_SPEECH_MODEL_DIR ??
+  process.env.PAL_TEST_SPEECH_MODEL_DIR;
+const speechVenv =
+  process.env.YOMNI_TEST_SPEECH_VENV ?? process.env.PAL_TEST_SPEECH_VENV;
+const audioFixture =
+  process.env.YOMNI_TEST_AUDIO_FIXTURE ?? process.env.PAL_TEST_AUDIO_FIXTURE;
+const pluginsDirectory =
+  process.env.YOMNI_TEST_PLUGINS_DIR ?? process.env.PAL_TEST_PLUGINS_DIR;
 assert.ok(
   modelDirectory && speechVenv && audioFixture && pluginsDirectory,
-  "Set PAL_TEST_SPEECH_MODEL_DIR, PAL_TEST_SPEECH_VENV, PAL_TEST_AUDIO_FIXTURE and PAL_TEST_PLUGINS_DIR.",
+  "Set YOMNI_TEST_SPEECH_MODEL_DIR, YOMNI_TEST_SPEECH_VENV, YOMNI_TEST_AUDIO_FIXTURE and YOMNI_TEST_PLUGINS_DIR.",
 );
 const artifacts = join(
   root,
@@ -149,11 +154,11 @@ let processLog = "";
 try {
   const env = {
     ...process.env,
-    PAL_TEST_DATA: data,
-    PAL_DATA_DIR: data,
-    PAL_PLUGINS_DIR: resolve(pluginsDirectory),
-    PAL_TRUSTED_CORE_PLUGINS_DIR: resolve(pluginsDirectory),
-    PAL_DEFAULT_CONFIG: join(root, "config/default.yml"),
+    YOMNI_TEST_DATA: data,
+    YOMNI_DATA_DIR: data,
+    YOMNI_PLUGINS_DIR: resolve(pluginsDirectory),
+    YOMNI_TRUSTED_CORE_PLUGINS_DIR: resolve(pluginsDirectory),
+    YOMNI_DEFAULT_CONFIG: join(root, "config/default.yml"),
     ELECTRON_RENDERER_URL: "",
   };
   delete env.ELECTRON_RUN_AS_NODE;

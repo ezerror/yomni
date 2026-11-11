@@ -1,8 +1,8 @@
 {
-  "name": "@anypal/plugin-visualize",
+  "name": "@yomni/plugin-visualize",
   "version": "0.1.0",
   "type": "module",
-  "description": "Interactive visualizations inside PAL conversations.",
+  "description": "Interactive visualizations inside Yomni conversations.",
   "files": [
     "pal-manifest.json",
     "dist",
@@ -13,16 +13,16 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "node scripts/build-runtime-kit.mjs && pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "node scripts/build-runtime-kit.mjs && yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "test": "node scripts/build-runtime-kit.mjs --check && vitest run tests",
     "test:runtime": "node tests/runtime-kit.e2e.mjs && node tests/height.e2e.mjs && node tests/layout.e2e.mjs",
     "dev": "node ../../tools/workspace.mjs dev --plugin visualize"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
     "react": "^19.1.1",
     "zod": "^3.24.1",
     "vitest": "^3.2.7"

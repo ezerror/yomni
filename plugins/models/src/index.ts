@@ -5,7 +5,7 @@ import type {
   PluginPermissionDefinition,
   PluginServiceMethod,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   MODEL_PROFILES_CONTRACT,
   MODEL_OPERATIONS_CONTRACT,
@@ -17,7 +17,7 @@ import {
   type ModelSelection,
   type SaveModelProfileInput,
   type ModelConversationRequest,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import manifest from "../pal-manifest.json";
 import { ModelProfileRepository, type SecretCodec } from "./profile-repository";
 import { ModelCatalog } from "./catalog";
@@ -26,7 +26,7 @@ import * as schema from "./schemas";
 import {
   MODEL_ENDPOINT_SELECTION_CONTRACT,
   type ModelEndpointSelection,
-} from "@anypal/contracts/model-endpoint";
+} from "@yomni/contracts/model-endpoint";
 
 const READ = "pal.models.read";
 const WRITE = "pal.models.write";
@@ -113,7 +113,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   await owner.profiles.list();
   host.signal.throwIfAborted();
   return {
-    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {

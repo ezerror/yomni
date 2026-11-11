@@ -1,11 +1,11 @@
-import { WORKSPACE_BINDING_CONTRACT } from "@anypal/contracts/workspace-bindings";
-import type { PluginSource } from "@anypal/plugin-host";
+import { WORKSPACE_BINDING_CONTRACT } from "@yomni/contracts/workspace-bindings";
+import type { PluginSource } from "@yomni/plugin-host";
 import {
   CONVERSATION_WORKFLOW_QUERY,
   CONVERSATION_WORKFLOW_WRITE,
   CONVERSATION_WORKFLOW_RUNS,
   CONVERSATION_WORKFLOW_QUEUE,
-} from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
 import {
   ATTACHMENT_CONTENT_CONTRACT,
   ATTACHMENT_CATALOG_CONTRACT,
@@ -13,32 +13,32 @@ import {
   ATTACHMENT_IMPORTS_CONTRACT,
   ATTACHMENT_MATERIALS_READ_CONTRACT,
   ATTACHMENT_MATERIALS_WRITE_CONTRACT,
-} from "@anypal/contracts/attachments";
+} from "@yomni/contracts/attachments";
 import {
   RUN_JOURNAL_QUERY,
   RUN_JOURNAL_WRITE,
-} from "@anypal/contracts/run-state";
+} from "@yomni/contracts/run-state";
 import {
   MODEL_PROFILES_CONTRACT,
   MODEL_OPERATIONS_CONTRACT,
   MODEL_CATALOG_CONTRACT,
   MODEL_SELECTION_CONTRACT,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import {
   MODEL_ENDPOINT_SELECTION_CONTRACT,
   MODEL_ENDPOINT_CONTRACT,
-} from "@anypal/contracts/model-endpoint";
-import { MODEL_CLI_RUNTIME_CONTRACT } from "@anypal/contracts/model-cli";
-import { MODEL_INFERENCE_CONTRACT } from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-endpoint";
+import { MODEL_CLI_RUNTIME_CONTRACT } from "@yomni/contracts/model-cli";
+import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
 import {
   MODEL_ACCOUNTS_CONTRACT,
   MODEL_ACCOUNT_OPERATIONS_CONTRACT,
   MODEL_ACCOUNT_LOGIN_CONTRACT,
-} from "@anypal/contracts/model-accounts";
+} from "@yomni/contracts/model-accounts";
 import {
   LOCAL_EMBEDDINGS_CATALOG_CONTRACT,
   LOCAL_EMBEDDINGS_OPERATIONS_CONTRACT,
-} from "@anypal/contracts/local-embeddings";
+} from "@yomni/contracts/local-embeddings";
 
 export const DESKTOP_DATA_OWNER = "pal.desktop-data-client";
 export const DESKTOP_WORKSPACE_OWNER = "pal.desktop-workspace-client";

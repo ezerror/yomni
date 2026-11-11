@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 import { reconcileMessages } from "../ui/features/chat/stable-messages";
 import { committedDraft } from "../ui/features/chat/process-render-identity";
 const message = (id: string, content: string): ChatMessage => ({

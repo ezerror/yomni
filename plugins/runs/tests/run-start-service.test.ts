@@ -4,7 +4,7 @@ import type {
   RunId,
   SessionId,
   StartRunInput,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { RunStartService } from "../src/run-start-service";
 import { RunRegistry } from "../src/run-registry";
 

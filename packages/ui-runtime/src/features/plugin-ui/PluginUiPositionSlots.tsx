@@ -1,8 +1,8 @@
 import { createPortal } from "react-dom";
-import { ChatOverlayStack } from "@anypal/ui/chat";
+import { ChatOverlayStack } from "@yomni/ui/chat";
 import "./plugin-slots.css";
-import { ChatSidebarFooterExtensions } from "@anypal/ui/chat";
-import { SettingsExtensionItems } from "@anypal/ui/settings";
+import { ChatSidebarFooterExtensions } from "@yomni/ui/chat";
+import { SettingsExtensionItems } from "@yomni/ui/settings";
 import { usePluginUi, useUiPosition } from "./PluginUiProvider";
 import { PluginUiProvider } from "./PluginUiProvider";
 import { PluginDocument } from "./PluginDocument";

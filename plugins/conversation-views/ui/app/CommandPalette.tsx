@@ -1,21 +1,21 @@
-import { scopedCommands } from "@anypal/plugin-sdk/application-clients";
+import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
 import type { ConversationSearchResult } from "./conversation-search";
-import type { ConversationWorkflowSummary as ConversationSummary } from "@anypal/contracts/conversation-workflow";
-import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
+import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import {
   CommandMenuDialog,
   type CommandMenuItem,
-} from "@anypal/ui/command-menu";
+} from "@yomni/ui/command-menu";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MessageSquare } from "@anypal/ui/icons";
+import { MessageSquare } from "@yomni/ui/icons";
 import type {
   PluginCommandDescriptor,
   PluginUiDescriptor,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { useUiPosition } from "@anypal/ui-runtime";
-import { usePanels } from "@anypal/ui-runtime";
+import { useUiPosition } from "@yomni/ui-runtime";
+import { usePanels } from "@yomni/ui-runtime";
 import { collectCommands, type HostCommand } from "./command-catalog";
 import { conversationApi } from "./conversation-api";
 

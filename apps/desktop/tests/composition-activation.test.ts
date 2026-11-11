@@ -8,7 +8,7 @@ import {
   resolveComposition,
   startupPlugins,
   type CompositionLayer,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 
 function layer(
   level: CompositionLayer["level"],

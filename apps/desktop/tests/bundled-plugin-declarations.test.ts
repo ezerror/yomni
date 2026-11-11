@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PluginManifest } from "@anypal/contracts/plugin";
+import type { PluginManifest } from "@yomni/contracts/plugin";
 import { parse } from "yaml";
 import { readFile, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -58,7 +58,7 @@ it("ships declared locked plugins, complete first-run selections and no excluded
       id,
     ).toBe(false);
     expect(market.packages, id).not.toContain(
-      "@anypal/plugin-" + id.slice("pal.".length),
+      "@yomni/plugin-" + id.slice("pal.".length),
     );
   }
   for (const [profile, configuration] of Object.entries(profiles))

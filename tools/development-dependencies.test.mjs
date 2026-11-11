@@ -34,7 +34,7 @@ test("development snapshots retain local overrides and hoisted dependencies", as
       await writeFile(join(root, path), content);
     }
     await linkDevelopmentDependencies(source, root, target, {
-      "@anypal/plugin-sdk": join(root, "packages/sdk"),
+      "@yomni/plugin-sdk": join(root, "packages/sdk"),
     });
     assert.equal(
       await readFile(join(target, "@sample/shared/value"), "utf8"),
@@ -42,7 +42,7 @@ test("development snapshots retain local overrides and hoisted dependencies", as
     );
     assert.equal(await readFile(join(target, "flat/value"), "utf8"), "hoisted");
     assert.equal(
-      await readFile(join(target, "@anypal/plugin-sdk/value"), "utf8"),
+      await readFile(join(target, "@yomni/plugin-sdk/value"), "utf8"),
       "live",
     );
     assert.equal(

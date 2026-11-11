@@ -1,15 +1,15 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import { ProviderApprovalSettings } from "./ProviderApprovalSettings";
 import { useEffect, useState, useRef } from "react";
-import { Select } from "@anypal/ui/primitives";
-import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
-import { usePluginUi } from "@anypal/ui-runtime";
+import { Select } from "@yomni/ui/primitives";
+import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
+import { usePluginUi } from "@yomni/ui-runtime";
 
 type Snapshot = Awaited<
   ReturnType<
-    import("@anypal/plugin-sdk/plugin-catalog").PluginCatalogClient["defaultProviders"]
+    import("@yomni/plugin-sdk/plugin-catalog").PluginCatalogClient["defaultProviders"]
   >
 >;
 export function DefaultProviderSettings({

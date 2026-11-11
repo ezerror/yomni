@@ -17,11 +17,11 @@ const hostAliases = [
   "plugin-sdk",
 ].flatMap((name) => [
   {
-    find: new RegExp(`^@anypal/${name}$`),
+    find: new RegExp(`^@yomni/${name}$`),
     replacement: resolve(`../../packages/${name}/src/index.ts`),
   },
   {
-    find: new RegExp(`^@anypal/${name}/(.+)$`),
+    find: new RegExp(`^@yomni/${name}/(.+)$`),
     replacement: resolve(`../../packages/${name}/src/$1`),
   },
 ]);
@@ -32,9 +32,9 @@ export default defineConfig({
       externalizeDepsPlugin({
         exclude: [
           "effect",
-          "@anypal/contracts",
-          "@anypal/agent-host",
-          "@anypal/plugin-host",
+          "@yomni/contracts",
+          "@yomni/agent-host",
+          "@yomni/plugin-host",
         ],
       }),
       mainWorkers(),
@@ -49,7 +49,7 @@ export default defineConfig({
   preload: {
     resolve: { alias: hostAliases },
     plugins: [
-      externalizeDepsPlugin({ exclude: ["@anypal/ui"] }),
+      externalizeDepsPlugin({ exclude: ["@yomni/ui"] }),
       sandboxPreloads(preloadEntries),
     ],
     build: {

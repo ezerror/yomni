@@ -4,7 +4,7 @@
     "local",
     "ssh"
   ],
-  "author": "PAL",
+  "author": "Yomni",
   "category": "files",
   "icon": "folder",
   "locales": {
@@ -303,11 +303,11 @@
         {
           "id": "pal.file-manager.reveal",
           "title": "Open in File Manager",
-          "description": "Open a file or folder in the PAL File Manager panel.",
+          "description": "Open a file or folder in the Yomni File Manager panel.",
           "locales": {
             "zh-CN": {
               "title": "在文件管理器中打开",
-              "description": "在 PAL 文件管理器面板中打开文件或文件夹。"
+              "description": "在 Yomni 文件管理器面板中打开文件或文件夹。"
             }
           },
           "effect": "execute",

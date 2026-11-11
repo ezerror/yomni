@@ -1,12 +1,12 @@
-import type { Conversation } from "@anypal/contracts";
+import type { Conversation } from "@yomni/contracts";
 import {
   CONVERSATION_WORKFLOW_QUERY_METHODS,
   CONVERSATION_WORKFLOW_WRITE_METHODS,
   CONVERSATION_WORKFLOW_EXECUTION_METHODS,
   CONVERSATION_WORKFLOW_QUEUE_METHODS,
   type ConversationWorkflowOperations,
-} from "@anypal/contracts/conversation-workflow";
-import type { ConversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
+import type { ConversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 
 /** This token belongs to the current desktop navigation, never the stored project relationship. */
 const ungroupedRoute = "independent";
@@ -44,7 +44,7 @@ export type ConversationService = DesktopOperations & {
   ): Promise<string>;
   onChanged(
     listener: (
-      value: import("@anypal/contracts").ConversationCatalogEvent,
+      value: import("@yomni/contracts").ConversationCatalogEvent,
     ) => void,
   ): () => void;
   onCreated(listener: (value: Conversation) => void): () => void;
@@ -52,7 +52,7 @@ export type ConversationService = DesktopOperations & {
 export type {
   UnstartedRunReconciliation,
   ToolExecutionUpdate,
-} from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
 
 const projectArgument: Readonly<Record<string, number>> = {
   list: 0,

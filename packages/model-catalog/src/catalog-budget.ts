@@ -2,7 +2,7 @@ import type {
   CatalogModel,
   ModelProfile,
   ModelRuntimeBudget,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { findCatalogModel } from "./catalog-parser";
 import { validateModelBudget } from "./runtime-budget";
 

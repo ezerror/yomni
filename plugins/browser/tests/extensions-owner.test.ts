@@ -5,10 +5,10 @@ import { join } from "node:path";
 import type {
   BrowserExtensionNativePort,
   NativeBrowserExtension,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { BrowserExtensions } from "../src/extensions/browser-extensions";
 import { BrowserExtensionActions } from "../src/extensions/actions";
-import { networkFetch } from "@anypal/plugin-sdk/network-transport";
+import { networkFetch } from "@yomni/plugin-sdk/network-transport";
 import JSZip from "jszip";
 
 it("owns installation, enabled and pinned state across activation and removes its own package", async () => {

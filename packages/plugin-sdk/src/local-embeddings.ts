@@ -1,5 +1,5 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
-import type { LocalEmbeddingModel } from "@anypal/contracts/local-embeddings";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import type { LocalEmbeddingModel } from "@yomni/contracts/local-embeddings";
 export interface LocalEmbeddingsClientHandles {
   readonly catalog?: ServiceHandle;
   readonly operations?: ServiceHandle;

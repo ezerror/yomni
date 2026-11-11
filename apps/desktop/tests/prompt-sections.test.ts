@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime } from "@anypal/agent-host";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { PromptSectionRegistry } from "../../../packages/agent-host/src/prompt-section-registry";
 import type {
   PromptSectionContribution,
   PromptSectionDeclaration,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const base = {
   apiVersion: 1,

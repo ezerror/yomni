@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 import { selectRunContext } from "../src/run-context";
 
 const message = (

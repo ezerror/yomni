@@ -1,8 +1,8 @@
-import { Database, Gauge, Repeat, Sigma, Timer } from "@anypal/ui/icons";
+import { Database, Gauge, Repeat, Sigma, Timer } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { RunMetrics } from "@anypal/contracts";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { ModelBrandIcon } from "@anypal/ui/model-brand-icon";
+import type { RunMetrics } from "@yomni/contracts";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 
 export function formatTokens(value: number): string {
   return value >= 1000000

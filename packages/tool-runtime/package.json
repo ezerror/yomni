@@ -1,13 +1,13 @@
 {
-  "name": "@anypal/tool-runtime",
+  "name": "@yomni/tool-runtime",
   "version": "0.1.0",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/model-catalog": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/model-catalog": "0.1.0",
     "ajv": "^8.20.0"
   }
 }

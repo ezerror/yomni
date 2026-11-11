@@ -1,12 +1,12 @@
-import { Download } from "@anypal/ui/icons";
+import { Download } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
   type PluginInstallPlan,
   type PluginStatus,
-} from "@anypal/contracts";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice, DialogSection } from "@anypal/ui/dialog";
+} from "@yomni/contracts";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice, DialogSection } from "@yomni/ui/dialog";
 import { ExtensionPoints } from "./ExtensionPoints";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 export function PluginInstallDialog({
@@ -66,8 +66,8 @@ export function PluginInstallDialog({
       ) && (
         <DialogNotice tone="warning">
           {zh
-            ? "Node 插件可直接操作本机文件、网络和进程；PAL 权限只限制其调用宿主能力，本轮不提供系统隔离。"
-            : "Node plugins can access local files, network and processes. PAL permissions govern host API calls; no system isolation is provided."}
+            ? "Node 插件可直接操作本机文件、网络和进程；Yomni 权限只限制其调用宿主能力，本轮不提供系统隔离。"
+            : "Node plugins can access local files, network and processes. Yomni permissions govern host API calls; no system isolation is provided."}
         </DialogNotice>
       )}
       {plan.items.map((item) => {

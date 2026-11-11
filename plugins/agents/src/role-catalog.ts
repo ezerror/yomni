@@ -1,4 +1,4 @@
-import type { DelegateDefinition } from "@anypal/contracts";
+import type { DelegateDefinition } from "@yomni/contracts";
 
 /** Use the host's frozen roles, not the current editable library. */
 export function describeRoles(roles: readonly DelegateDefinition[]) {

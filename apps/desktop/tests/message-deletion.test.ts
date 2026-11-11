@@ -4,7 +4,7 @@ import type {
   Conversation,
   SessionId,
   RunId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 import { randomUUID } from "node:crypto";
 const NOW = "2026-11-01T00:00:00.000Z";

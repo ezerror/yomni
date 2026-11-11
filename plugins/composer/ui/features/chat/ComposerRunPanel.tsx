@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { RunMetrics } from "@anypal/contracts";
+import type { RunMetrics } from "@yomni/contracts";
 import { RunStatistics } from "./RunStatistics";
 
 export type RunPanelActivity = "waiting" | "generating" | "tool";

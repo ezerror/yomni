@@ -1,6 +1,6 @@
 import { useState, type InputHTMLAttributes } from "react";
-import { Input, IconButton } from "@anypal/ui/primitives";
-import { Eye, EyeOff } from "@anypal/ui/icons";
+import { Input, IconButton } from "@yomni/ui/primitives";
+import { Eye, EyeOff } from "@yomni/ui/icons";
 import { useAccountText } from "./account-ui";
 
 export function LoginField({

@@ -2,9 +2,9 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import type { ModelAdapter, ModelRequest } from "@anypal/contracts";
-import { PluginRuntime } from "@anypal/plugin-host";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import type { ModelAdapter, ModelRequest } from "@yomni/contracts";
+import { PluginRuntime } from "@yomni/plugin-host";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 import {
   builtSource,
   createRunOwnerFixture,

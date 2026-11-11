@@ -1,15 +1,15 @@
 {
-  "name": "@anypal/plugin-build",
+  "name": "@yomni/plugin-build",
   "version": "0.1.0",
   "type": "module",
-  "description": "Standalone PAL plugin compiler; does not execute plugin code.",
+  "description": "Standalone Yomni plugin compiler; does not execute plugin code.",
   "engines": {
     "node": ">=22"
   },
   "bin": {
-    "pal-plugin-build": "./dist/build.mjs",
-    "pal-plugin": "./dist/package.mjs",
-    "pal-plugin-dev": "./dist/dev.mjs"
+    "yomni-plugin-build": "./dist/build.mjs",
+    "yomni-plugin": "./dist/package.mjs",
+    "yomni-plugin-dev": "./dist/dev.mjs"
   },
   "exports": {
     ".": {
@@ -21,7 +21,7 @@
     "dist"
   ],
   "dependencies": {
-    "@anypal/contracts": "0.1.0",
+    "@yomni/contracts": "0.1.0",
     "esbuild": "0.25.12",
     "typescript": "^5.9.2"
   },

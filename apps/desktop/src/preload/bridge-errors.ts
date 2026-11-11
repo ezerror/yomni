@@ -1,4 +1,4 @@
-import { encodeHostBridgeError } from "@anypal/contracts";
+import { encodeHostBridgeError } from "@yomni/contracts";
 
 function promise(value: unknown): value is PromiseLike<unknown> {
   return (

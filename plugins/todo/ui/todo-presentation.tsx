@@ -1,7 +1,7 @@
 import React from "react";
 import Result from "./todo-result";
 import manifest from "../pal-manifest.json";
-import { localizeMetadata, type ToolDefinition } from "@anypal/contracts";
+import { localizeMetadata, type ToolDefinition } from "@yomni/contracts";
 interface Props {
   context: {
     locale: string;

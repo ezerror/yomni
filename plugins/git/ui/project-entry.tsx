@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Button, Tooltip } from "@anypal/ui";
-import { FileDiff } from "@anypal/ui/icons";
+import { Button, Tooltip } from "@yomni/ui";
+import { FileDiff } from "@yomni/ui/icons";
 interface Api {
   signal: AbortSignal;
   command: { execute<T>(id: string, input: unknown): Promise<T> };

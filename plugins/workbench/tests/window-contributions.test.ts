@@ -8,17 +8,17 @@ import {
   PluginRuntime,
   parsePluginManifest,
   parsePluginPackage,
-} from "@anypal/plugin-host";
-import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
-import type { PluginContext } from "@anypal/contracts/plugin";
+} from "@yomni/plugin-host";
+import { WORKSPACE_MODE_SLOT } from "@yomni/contracts";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   ApplicationAppearanceClient,
   APPLICATION_APPEARANCE_CONTRACT,
-} from "@anypal/plugin-sdk/application-appearance";
+} from "@yomni/plugin-sdk/application-appearance";
 import {
   PLATFORM_WINDOW_CONTENT_KIND,
   PLATFORM_MAIN_WINDOW_SLOT,
-} from "@anypal/contracts/platform-window";
+} from "@yomni/contracts/platform-window";
 
 it("activates the actual workbench package and contributes its windows without loading domain providers", async () => {
   const directory = fileURLToPath(new URL("../", import.meta.url));

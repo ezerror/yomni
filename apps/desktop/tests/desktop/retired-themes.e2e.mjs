@@ -8,7 +8,7 @@ const artifacts = resolve("artifacts/desktop", `retired-themes-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
+  YOMNI_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -53,10 +53,10 @@ try {
   await expect(
     page.getByRole("option", { name: /Starlight Theme|Fantasy Adventure/ }),
   ).toHaveCount(0);
-  await page.getByRole("option", { name: "PAL", exact: true }).click();
+  await page.getByRole("option", { name: "Yomni", exact: true }).click();
   await expect(
     page.getByRole("combobox", { name: "浅色主题", exact: true }),
-  ).toContainText("PAL");
+  ).toContainText("Yomni");
   await page.screenshot({
     path: join(artifacts, "theme-settings.png"),
     fullPage: true,

@@ -1,12 +1,12 @@
 import { AsyncResource } from "node:async_hooks";
-import type { PluginContext, ServiceHandle } from "@anypal/contracts/plugin";
-import type { TaskSnapshot, RunEvent } from "@anypal/contracts";
-import type { AgentToolsApprovalSnapshot } from "@anypal/contracts/agent-tools";
-import { PLATFORM_TASKS_CATALOG_CONTRACT } from "@anypal/contracts/plugin-catalog";
-import { AGENT_TOOLS_CATALOG_CONTRACT } from "@anypal/contracts/agent-tools";
-import { RUN_EXECUTION_QUERY } from "@anypal/contracts/run-execution";
-import { CONVERSATION_WORKFLOW_QUERY } from "@anypal/contracts/conversation-workflow";
-import type { ConversationWorkflowSnapshot } from "@anypal/contracts/conversation-workflow";
+import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
+import type { TaskSnapshot, RunEvent } from "@yomni/contracts";
+import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
+import { PLATFORM_TASKS_CATALOG_CONTRACT } from "@yomni/contracts/plugin-catalog";
+import { AGENT_TOOLS_CATALOG_CONTRACT } from "@yomni/contracts/agent-tools";
+import { RUN_EXECUTION_QUERY } from "@yomni/contracts/run-execution";
+import { CONVERSATION_WORKFLOW_QUERY } from "@yomni/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
 import type { NotificationService } from "./notification-service";
 
 /** These are notification policies over ordinary public activity directories. */
@@ -141,7 +141,7 @@ export class ActivityNotifications {
             this.approvalProjects.set(item.id, conversation?.projectId);
             await this.notifications.publish(
               "system",
-              "PAL",
+              "Yomni",
               {
                 key: `approval:${item.id}`,
                 title: "Your confirmation is needed",
@@ -181,7 +181,7 @@ export class ActivityNotifications {
         this.failures.add(event.runId);
         await this.notifications.publish(
           "system",
-          "PAL",
+          "Yomni",
           {
             key: `run:${event.runId}`,
             title: "Conversation run failed",

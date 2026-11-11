@@ -1,13 +1,13 @@
 import { SidebarSection } from "./app/SidebarSection";
 import { useEffect, type ReactNode } from "react";
-import type { ProjectSnapshot } from "@anypal/contracts";
-import type { ConversationWorkflowSummary } from "@anypal/contracts/conversation-workflow";
+import type { ProjectSnapshot } from "@yomni/contracts";
+import type { ConversationWorkflowSummary } from "@yomni/contracts/conversation-workflow";
 import { useProjects } from "./features/projects/useProjects";
 import { ProjectPicker } from "./features/projects/ProjectPicker";
 import { ComposerProjectPicker } from "./features/projects/ComposerProjectPicker";
 import { SshHostKeyRequests } from "./features/projects/SshHostKeyRequests";
 import { projectApi } from "./app/project-api";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import {
   OPERATION_ERROR_EVENT,
   type OperationFailure,

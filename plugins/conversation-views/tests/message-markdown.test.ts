@@ -7,7 +7,7 @@ import { codeText } from "../ui/features/chat/MarkdownElements";
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "zh" } }),
 }));
-vi.mock("@anypal/ui-runtime", () => ({
+vi.mock("@yomni/ui-runtime", () => ({
   PreviewLink: ({
     children,
     href,

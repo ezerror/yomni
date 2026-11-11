@@ -7,22 +7,22 @@ import {
   PluginRuntime,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
-import type { PluginContext, PluginService } from "@anypal/contracts/plugin";
+} from "@yomni/plugin-host";
+import type { PluginContext, PluginService } from "@yomni/contracts/plugin";
 import type {
   PageAnnotationCapture,
   WebPageCommand,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   BrowserAnnotationsClient,
   BROWSER_ANNOTATIONS_CONTRACT,
-} from "@anypal/plugin-sdk/browser-annotations";
+} from "@yomni/plugin-sdk/browser-annotations";
 import {
   AttachmentClient,
   ATTACHMENT_CATALOG_CONTRACT,
-} from "@anypal/plugin-sdk/attachments";
-import { COMPOSER_ATTACHMENT_DRAFT_TOPIC } from "@anypal/contracts/composer-attachments";
+} from "@yomni/plugin-sdk/attachments";
+import { COMPOSER_ATTACHMENT_DRAFT_TOPIC } from "@yomni/contracts/composer-attachments";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 
 const cleanups: (() => Promise<void>)[] = [];

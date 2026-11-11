@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, realpath, rmdir, stat } from "@anypal/plugin-sdk/workspace-fs";
-import { isRemotePath, join } from "@anypal/plugin-sdk/workspace-path";
-import type { PluginLifetime, ServiceCallContext } from "@anypal/contracts";
+import { mkdir, realpath, rmdir, stat } from "@yomni/plugin-sdk/workspace-fs";
+import { isRemotePath, join } from "@yomni/plugin-sdk/workspace-path";
+import type { PluginLifetime, ServiceCallContext } from "@yomni/contracts";
 import type {
   WorkspaceLease,
   WorkspaceResource,
   WorkspaceResourceSnapshot,
   WorkspaceRemovalReservation,
-} from "@anypal/contracts/workspace-resources";
+} from "@yomni/contracts/workspace-resources";
 import { WorkspaceStore } from "./store";
 interface LeaseEntry {
   readonly resource: string;

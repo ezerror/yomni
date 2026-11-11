@@ -1,14 +1,14 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import { join } from "node:path";
-import type { PluginModule } from "@anypal/plugin-sdk";
+import type { PluginModule } from "@yomni/plugin-sdk";
 import type {
   ProjectSnapshot,
   ServiceHandle,
   ConversationExecutorCatalog,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { adapterFactories } from "./adapters";
 import { ChannelStore } from "./store";
 import {

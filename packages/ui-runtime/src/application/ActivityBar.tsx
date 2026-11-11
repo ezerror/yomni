@@ -1,6 +1,6 @@
-import { Tooltip } from "@anypal/ui/tooltip";
-import { Home, Settings } from "@anypal/ui/icons";
-import type { PluginUiDescriptor } from "@anypal/contracts";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { Home, Settings } from "@yomni/ui/icons";
+import type { PluginUiDescriptor } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import {
   WorkbenchEntry,

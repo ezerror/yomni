@@ -1,12 +1,12 @@
 import { PluginPresentation, PluginInformation } from "./PluginPresentation";
 import { useTranslation } from "react-i18next";
-import type { PluginStatus } from "@anypal/contracts";
+import type { PluginStatus } from "@yomni/contracts";
 import { ExtensionToggle } from "./ExtensionVisuals";
 import { PluginConfigForm } from "./PluginConfigForm";
 import { PluginRevisionHistory } from "./PluginRevisionHistory";
 import { PluginPackageHistory } from "./PluginPackageHistory";
-import { Button } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
 import { PluginFileAccess } from "./PluginFileAccess";
 import { ExtensionList } from "./ExtensionList";
 import { bundleMembers, bundleEnabled, bundleComplete } from "./plugin-bundles";

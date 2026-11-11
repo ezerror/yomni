@@ -8,8 +8,8 @@ import { EyeIcon as Eye } from "@phosphor-icons/react/dist/csr/Eye";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
 
-import { mountPlugin, usePluginSnapshot } from "@anypal/plugin-sdk/react";
-import { pal } from "@anypal/plugin-sdk";
+import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
+import { yomni } from "@yomni/plugin-sdk";
 import {
   promptBlockKey,
   serializePromptDocument,
@@ -17,11 +17,11 @@ import {
   PROMPT_PROJECT_HEADING,
   type PromptDocumentBlock,
   type PromptDocumentEdit,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
-import { Button, Select, UiProvider } from "@anypal/ui";
-import { SettingsPage } from "@anypal/ui/settings";
-import "@anypal/ui/styles.css";
+import { Button, Select, UiProvider } from "@yomni/ui";
+import { SettingsPage } from "@yomni/ui/settings";
+import "@yomni/ui/styles.css";
 import "./settings.css";
 
 import Markdown from "react-markdown";
@@ -262,7 +262,7 @@ function PromptSettings() {
     setError("");
     setMessage("");
     try {
-      const next = (await pal.command.execute(
+      const next = (await yomni.command.execute(
         "pal.prompt-manager.read",
         { scope: target },
       )) as DocumentState;
@@ -278,7 +278,7 @@ function PromptSettings() {
     } finally {
       if (version === requestVersion.current) {
         setBusy(false);
-        void pal.ready();
+        void yomni.ready();
       }
     }
   }
@@ -313,7 +313,7 @@ function PromptSettings() {
     setError("");
     setMessage("");
     try {
-      const next = (await pal.command.execute(
+      const next = (await yomni.command.execute(
         "pal.prompt-manager.save",
         { scope, revision: state.revision, edits },
       )) as DocumentState;
@@ -386,7 +386,7 @@ function PromptSettings() {
             className="annotation-plugin-link"
             title={active.owner}
             onClick={() =>
-              void pal
+              void yomni
                 .openSettings(`plugin-details:${active.owner}`)
                 .catch((cause) => setError(String(cause)))
             }

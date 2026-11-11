@@ -1,12 +1,18 @@
 import { app } from "electron";
 import { appendFileSync } from "node:fs";
 import { join } from "node:path";
-if (!process.env.PAL_TEST_DATA)
+if (!(process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA))
   throw new Error("Use an isolated profile for plugin-platform acceptance");
-app.setPath("userData", process.env.PAL_TEST_DATA);
+app.setPath(
+  "userData",
+  process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA,
+);
 const trace = (value) =>
   appendFileSync(
-    join(process.env.PAL_TEST_DATA, "shutdown-events.log"),
+    join(
+      process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA,
+      "shutdown-events.log",
+    ),
     `${new Date().toISOString()} ${value}\n`,
   );
 for (const event of ["before-quit", "will-quit", "window-all-closed", "quit"])

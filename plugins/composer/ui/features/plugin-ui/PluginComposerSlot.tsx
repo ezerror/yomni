@@ -1,8 +1,8 @@
-import type { ModelSelection } from "@anypal/contracts";
-import { ChatComposerAccessoryDock } from "@anypal/ui/chat";
+import type { ModelSelection } from "@yomni/contracts";
+import { ChatComposerAccessoryDock } from "@yomni/ui/chat";
 import { useLayoutEffect, useRef } from "react";
-import { usePluginUi, useUiPosition } from "@anypal/ui-runtime";
-import { PluginDocument } from "@anypal/ui-runtime";
+import { usePluginUi, useUiPosition } from "@yomni/ui-runtime";
+import { PluginDocument } from "@yomni/ui-runtime";
 import {
   PluginAudioInput,
   type AudioComposerCallbacks,

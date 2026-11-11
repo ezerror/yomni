@@ -1,6 +1,6 @@
-import { readFile } from "@anypal/plugin-sdk/workspace-fs";
-import { isRemotePath, remotePath } from "@anypal/plugin-sdk/workspace-path";
-import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
+import { readFile } from "@yomni/plugin-sdk/workspace-fs";
+import { isRemotePath, remotePath } from "@yomni/plugin-sdk/workspace-path";
+import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { isDeepStrictEqual } from "node:util";
 import { parse, parseDocument } from "yaml";
 import { writeAtomicText } from "../infrastructure/atomic-file";
@@ -8,7 +8,7 @@ import {
   parseCompositionDocument,
   type CompositionLayer,
   type CompositionDocument,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 
 /** Name of a composition file inside each scope. */
 export const COMPOSITION_FILE = "config.yml";

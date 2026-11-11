@@ -1,17 +1,17 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useState } from "react";
-import { Wrench } from "@anypal/ui/icons";
+import { Wrench } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
   type ConfigurationScope,
   type ToolSettingsSnapshot,
   type ToolLoadingMode,
-} from "@anypal/contracts";
-import { Button } from "@anypal/ui/primitives";
-import { ManageItem } from "@anypal/ui/manage-item";
-import { ToolLoadingSelect } from "@anypal/ui/tool-loading-select";
+} from "@yomni/contracts";
+import { Button } from "@yomni/ui/primitives";
+import { ManageItem } from "@yomni/ui/manage-item";
+import { ToolLoadingSelect } from "@yomni/ui/tool-loading-select";
 
 export function ToolOverrides({
   owner,

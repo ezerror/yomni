@@ -1,12 +1,12 @@
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import type {
   AgentConnection,
   ConnectionInspection,
   StartRunInput,
-} from "@anypal/contracts";
-import { REASONING_EFFORTS } from "@anypal/model-catalog";
+} from "@yomni/contracts";
+import { REASONING_EFFORTS } from "@yomni/model-catalog";
 import { CodexRpc, type AgentRpc } from "./codex-rpc";
 import { CodexRuntime } from "../protocols/codex-runtime";
 import type { ConnectionAdapter, RuntimePorts } from "../adapter";

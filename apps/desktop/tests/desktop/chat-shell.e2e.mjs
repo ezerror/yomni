@@ -48,8 +48,8 @@ await writeFile(
 );
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_PLUGINS_DIR: join(data, "plugins"),
+  YOMNI_TEST_DATA: data,
+  YOMNI_PLUGINS_DIR: join(data, "plugins"),
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -231,8 +231,8 @@ try {
     ["u1", "a1"],
   );
   assert.equal(
-    (await page.evaluate(() => window.pal.conversations.list("default")))
-      .value.length,
+    (await page.evaluate(() => window.pal.conversations.list("default"))).value
+      .length,
     2,
   );
 
@@ -256,8 +256,8 @@ try {
   assert.equal(retry.sessionId, id);
   assert.equal(retry.content, "第一轮问题");
   assert.equal(
-    (await page.evaluate(() => window.pal.conversations.list("default")))
-      .value.length,
+    (await page.evaluate(() => window.pal.conversations.list("default"))).value
+      .length,
     2,
   );
   assert.deepEqual(errors, []);

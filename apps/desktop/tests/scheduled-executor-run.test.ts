@@ -3,11 +3,11 @@ import { getEventListeners } from "node:events";
 import type {
   ConversationExecutorDefinition,
   ModelRequest,
-} from "@anypal/contracts";
-import type { RunExecutionTarget } from "@anypal/contracts/run-execution";
-import type { PluginSource } from "@anypal/plugin-host";
-import { createExecutorSource } from "@anypal/plugin-sdk/executors";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/contracts";
+import type { RunExecutionTarget } from "@yomni/contracts/run-execution";
+import type { PluginSource } from "@yomni/plugin-host";
+import { createExecutorSource } from "@yomni/plugin-sdk/executors";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import {
   builtSource,
   runOwnerFixture,
@@ -175,7 +175,7 @@ async function harness(stall = false, delegate = true) {
       .poll(() => h.client.isSessionBusy(value.sessionId))
       .toBe(false);
     return h.workflow.get(
-      value.sessionId as import("@anypal/contracts").SessionId,
+      value.sessionId as import("@yomni/contracts").SessionId,
     );
   };
   const enable = async (id: string, on: boolean) => {
@@ -305,7 +305,7 @@ it("rejects unavailable references and replacing an established executor without
   expect(
     (
       await h.workflow.get(
-        target.sessionId as import("@anypal/contracts").SessionId,
+        target.sessionId as import("@yomni/contracts").SessionId,
       )
     )?.messages,
   ).toEqual([]);

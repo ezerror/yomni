@@ -2,7 +2,7 @@ import type {
   PluginTerminalPort,
   TerminalOutputEvent,
   TerminalExitEvent,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 /** Owns the stream subscription and PTY lifetime independently of DOM mounts. */
 export class HostPanelTerminal {

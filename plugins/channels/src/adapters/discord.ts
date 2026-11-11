@@ -138,7 +138,7 @@ export const createDiscordAdapter: ChannelAdapterFactory = (account, host) => {
     d: {
       token: token(),
       intents: 1 | 512 | 4096 | 32768,
-      properties: { os: process.platform, browser: "PAL", device: "PAL" },
+      properties: { os: process.platform, browser: "Yomni", device: "Yomni" },
     },
   });
   const socketOptions = proxy.websocket

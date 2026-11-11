@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import type { ProjectCloneStatus } from "@anypal/plugin-sdk/projects";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import type { ProjectCloneStatus } from "@yomni/plugin-sdk/projects";
 import { useTranslation } from "react-i18next";
 import {
   repositoryFolderName,

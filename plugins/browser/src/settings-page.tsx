@@ -1,17 +1,17 @@
 import { BrowserImportDialog } from "./browser-import-dialog";
 import { browserData } from "./data-command";
 import { useEffect, useState } from "react";
-import { Button, DialogNotice, Input, UiProvider } from "@anypal/ui";
+import { Button, DialogNotice, Input, UiProvider } from "@yomni/ui";
 import {
   Form,
   FormItem,
   SettingsPage,
   SettingsPanel,
   SettingsBreadcrumbs,
-} from "@anypal/ui/settings";
+} from "@yomni/ui/settings";
 import { DownloadIcon as Download } from "@phosphor-icons/react/dist/csr/Download";
 import { GlobeIcon as Globe } from "@phosphor-icons/react/dist/csr/Globe";
-import { pal } from "@anypal/plugin-sdk";
+import { yomni } from "@yomni/plugin-sdk";
 import { useBrowserSettings } from "./use-browser-settings";
 import { BrowserManager, type ManagerKind } from "./manager-page";
 import type { Summary } from "./browser-data-types";
@@ -72,7 +72,7 @@ export function BrowserSettings() {
     setImportOpen(true);
   };
   useEffect(() => {
-    void pal.ready().catch(() => {});
+    void yomni.ready().catch(() => {});
   }, []);
   useEffect(() => {
     if (s.config && !route) void s.run(refresh);
@@ -284,7 +284,7 @@ export function BrowserSettings() {
               }}
               fail={(error) => {
                 console.error("Browser import failed", error);
-                void pal.toast.show({
+                void yomni.toast.show({
                   level: "error",
                   text: s.zh
                     ? "导入失败，请重试"

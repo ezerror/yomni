@@ -8,16 +8,16 @@ import {
   parsePluginManifest,
   type PluginSource,
   type PluginRuntimeExtension,
-} from "@anypal/plugin-host";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
-import type { PluginContext } from "@anypal/contracts/plugin";
+} from "@yomni/plugin-host";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   AGENT_TOOLS_CATALOG_CONTRACT,
   AGENT_TOOLS_EXECUTION_CONTRACT,
   AGENT_TOOLS_MANAGEMENT_CONTRACT,
   AGENT_TOOLS_APPROVALS_CONTRACT,
-} from "@anypal/contracts/agent-tools";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+} from "@yomni/contracts/agent-tools";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 const root = fileURLToPath(new URL("../../", import.meta.url)),
   require = createRequire(import.meta.url);
 /** Load an already built ordinary CJS package. Never builds or imports its source implementation. */
@@ -55,7 +55,7 @@ export async function agentToolsRuntime(options: {
   configure?: (runtime: PluginRuntime) => Promise<void> | void;
   approvalMode?: "ask" | "smart" | "full";
   consumerPermissions?: readonly string[];
-  consumes?: import("@anypal/contracts").PluginManifest["consumes"];
+  consumes?: import("@yomni/contracts").PluginManifest["consumes"];
 }) {
   const directory =
     options.root ?? (await mkdtemp(join(tmpdir(), "tool-owner-runtime-")));

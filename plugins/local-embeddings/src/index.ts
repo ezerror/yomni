@@ -1,15 +1,15 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { join } from "node:path";
 import { z } from "zod";
 import type {
   PluginModule,
   PluginServiceMethod,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   LOCAL_EMBEDDINGS_CATALOG_CONTRACT,
   LOCAL_EMBEDDINGS_OPERATIONS_CONTRACT,
   LOCAL_EMBEDDINGS_INFERENCE_CONTRACT,
-} from "@anypal/contracts/local-embeddings";
+} from "@yomni/contracts/local-embeddings";
 import { LocalEmbeddingsOwner } from "./owner";
 
 const modelInput = z.object({ model: z.string().min(1) }).strict();

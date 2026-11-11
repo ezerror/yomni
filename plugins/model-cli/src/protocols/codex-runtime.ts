@@ -1,12 +1,12 @@
 import { stageRemoteAttachment } from "./local-attachments";
-import { physicalPath } from "@anypal/plugin-sdk/workspace-path";
+import { physicalPath } from "@yomni/plugin-sdk/workspace-path";
 import type {
   AgentEvent,
   AgentRuntime,
   ModelRequest,
   StartRunInput,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { AgentRpc, RpcMessage } from "../transport/stdio-rpc";
 
 import { codexUsage } from "./usage";
@@ -29,7 +29,7 @@ export interface CodexRuntimePorts extends RuntimePorts {
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
   approve(input: unknown, context: ToolContext): Promise<boolean>;
 }
-/** External agent owns its tools and context; PAL owns persistence and approval UI. */
+/** External agent owns its tools and context; Yomni owns persistence and approval UI. */
 export class CodexRuntime implements AgentRuntime {
   constructor(
     private readonly ports: CodexRuntimePorts,
@@ -86,7 +86,7 @@ export class CodexRuntime implements AgentRuntime {
         approvalPolicy: approvalMode === "full" ? "never" : "on-request",
         approvalsReviewer: "user",
         developerInstructions:
-          "For requested image generation or editing, use Codex's built-in image generation capability with the current CLI account. Do not switch to an API-key script or another provider unless the user explicitly requests that. Never automatically retry image generation after a failure or uncertain completion. PAL saves completed image results in its user-data output directory and displays them in chat. Do not repeat the prompt, completion status, save location, or action buttons beneath generated images. Display existing or locally transformed pictures using Markdown image syntax with their actual path. Keep failure explanations to one short sentence. Reference images supplied as localImage are user-selected editing inputs. Follow the user's instructions and normal CLI approval and sandbox policy.",
+          "For requested image generation or editing, use Codex's built-in image generation capability with the current CLI account. Do not switch to an API-key script or another provider unless the user explicitly requests that. Never automatically retry image generation after a failure or uncertain completion. Yomni saves completed image results in its user-data output directory and displays them in chat. Do not repeat the prompt, completion status, save location, or action buttons beneath generated images. Display existing or locally transformed pictures using Markdown image syntax with their actual path. Keep failure explanations to one short sentence. Reference images supplied as localImage are user-selected editing inputs. Follow the user's instructions and normal CLI approval and sandbox policy.",
         sandbox:
           approvalMode === "full" ? "danger-full-access" : "workspace-write",
       };
@@ -110,7 +110,7 @@ export class CodexRuntime implements AgentRuntime {
           lastTurn.status === "completed"
         ) {
           throw new Error(
-            "上次 CLI 任务结果未在 PAL 确认，请先在 Codex 检查任务并新建对话，避免重复执行",
+            "上次 CLI 任务结果未在 Yomni 确认，请先在 Codex 检查任务并新建对话，避免重复执行",
           );
         }
       }
@@ -215,7 +215,7 @@ export class CodexRuntime implements AgentRuntime {
             const allow = await this.ports.approve(params, request);
             rpc.reply(message.id, { decision: allow ? "accept" : "decline" });
           } else
-            rpc.reject(message.id, "Unsupported interactive request in PAL");
+            rpc.reject(message.id, "Unsupported interactive request in Yomni");
           continue;
         }
         if (message.method === "thread/tokenUsage/updated")

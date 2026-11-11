@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocketServer, type WebSocket } from "ws";
-import type { PluginContext } from "@anypal/contracts";
+import type { PluginContext } from "@yomni/contracts";
 import { activate, deactivate } from "../src/index";
 import { ChannelStore } from "../src/store";
 

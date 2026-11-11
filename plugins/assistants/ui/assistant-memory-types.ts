@@ -1,4 +1,4 @@
-import type { ModelSelection } from "@anypal/contracts";
+import type { ModelSelection } from "@yomni/contracts";
 import type { AssistantMemoryOperation } from "../shared/types";
 import type { AssistantMemoryWorkspaceLabels } from "./assistant-memory-labels.js";
 export type Row = Record<string, unknown>;

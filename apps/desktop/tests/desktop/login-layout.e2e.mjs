@@ -10,7 +10,7 @@ await mkdir(artifacts, { recursive: true });
 const launch = () =>
   electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
 let app = await launch();
 try {
@@ -72,9 +72,7 @@ try {
   await mode("light");
   await expect(page.getByRole("heading", { name: "创建管理员" })).toBeVisible();
   await expect(page.locator(".window-titlebar")).toHaveCount(0);
-  await expect(page.locator(".account-login-brand")).not.toContainText(
-    "PAL",
-  );
+  await expect(page.locator(".account-login-brand")).not.toContainText("Yomni");
   await expect(page.locator(".account-login-illustration")).toHaveCount(0);
   await expect(page.locator("form input")).toHaveCount(4);
   expect(await page.locator("form").evaluate((form) => form.noValidate)).toBe(
@@ -103,9 +101,10 @@ try {
     page.getByText("密码至少需要 10 个字符", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("密码", { exact: true })).toBeFocused();
-  expect(
-    await page.evaluate(() => window.pal.userAccounts.session()),
-  ).toEqual({ setupRequired: true, user: null });
+  expect(await page.evaluate(() => window.pal.userAccounts.session())).toEqual({
+    setupRequired: true,
+    user: null,
+  });
   expect(
     app.windows().filter((p) => p.url().endsWith("/renderer/index.html")),
   ).toHaveLength(0);

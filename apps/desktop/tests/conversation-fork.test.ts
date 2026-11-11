@@ -6,7 +6,7 @@ import type {
   ChatMessage,
   Conversation,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 
 const NOW = "2026-11-01T00:00:00.000Z";

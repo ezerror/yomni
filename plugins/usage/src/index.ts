@@ -1,14 +1,14 @@
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { aggregate, type UsageRecord } from "./statistics";
 import { UsageStore } from "./store";
 import manifest from "../pal-manifest.json";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 
 const activateContributions: PluginModule["activate"] = async (host) => {
   const store = new UsageStore(host.storagePath);
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin((yomni) => {
     const declaration = manifest.declarations.provides.commands[0]!;
-    pal.command.register({
+    yomni.command.register({
       ...declaration,
       visibility: "private",
       run: async (_input, execution) => {

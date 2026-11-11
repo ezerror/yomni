@@ -10,7 +10,7 @@ import {
   Switch,
   Textarea,
   UiProvider,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   FieldRow,
   Form,
@@ -18,9 +18,9 @@ import {
   SettingsColumns,
   SettingsPage,
   SettingsPanel,
-} from "@anypal/ui/settings";
-import { useSettings } from "@anypal/plugin-sdk/react";
-import { pal } from "@anypal/plugin-sdk";
+} from "@yomni/ui/settings";
+import { useSettings } from "@yomni/plugin-sdk/react";
+import { yomni } from "@yomni/plugin-sdk";
 import { ChromeLogo, ChromiumLogo, EdgeLogo } from "./browser-logos";
 
 export function SearchSettings() {
@@ -29,7 +29,7 @@ export function SearchSettings() {
     [],
   );
   useEffect(() => {
-    void pal.ready().catch(() => {});
+    void yomni.ready().catch(() => {});
   }, []);
   const t = (zh: string, en: string) => (s.zh ? zh : en);
   const change = (key: string, value: string | number | boolean) =>
@@ -157,7 +157,7 @@ export function SearchSettings() {
                         disabled={s.busy}
                         onClick={() =>
                           void s.run(async () => {
-                            const path = await pal.settings.pickFile();
+                            const path = await yomni.settings.pickFile();
                             if (path) change("browserPath", path);
                           })
                         }
@@ -184,7 +184,7 @@ export function SearchSettings() {
                       onClick={() =>
                         void s.run(async () =>
                           setBrowsers(
-                            await pal.command.execute<
+                            await yomni.command.execute<
                               { name: string; path: string }[]
                             >("pal.websearch.browsers", {}),
                           ),

@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import type { RunEvent } from "@anypal/contracts/run-execution";
+import type { RunEvent } from "@yomni/contracts/run-execution";
 import { kernelFixture } from "./kernel.ts";
 
 const until = async (check: () => boolean) => {

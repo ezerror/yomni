@@ -34,16 +34,16 @@ let page;
 function runtimeEnvironment() {
   const env = {
     ...process.env,
-    PAL_DATA_DIR: join(testRoot, "profile"),
+    YOMNI_DATA_DIR: join(testRoot, "profile"),
     ELECTRON_RENDERER_URL: "",
     NODE_PATH: "",
   };
   for (const key of [
     "ELECTRON_RUN_AS_NODE",
-    "PAL_PLUGINS_DIR",
-    "PAL_DEFAULT_CONFIG",
-    "PAL_CONFIG",
-    "PAL_TRUSTED_CORE_PLUGINS_DIR",
+    "YOMNI_PLUGINS_DIR",
+    "YOMNI_DEFAULT_CONFIG",
+    "YOMNI_CONFIG",
+    "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
   ])
     delete env[key];
   for (const key of Object.keys(env).filter(
@@ -63,7 +63,7 @@ function runtimeEnvironment() {
 async function launch() {
   const started = Date.now();
   app = await electron.launch({
-    executablePath: join(product, "PAL.exe"),
+    executablePath: join(product, "Yomni.exe"),
     cwd: testRoot,
     env: runtimeEnvironment(),
   });

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { MarkdownView, defaultUrlTransform } from "@anypal/ui/markdown";
+import { MarkdownView, defaultUrlTransform } from "@yomni/ui/markdown";
 
 /** Resolve only document-owned attachments; keep the normal Markdown URL rules. */
 export function KnowledgeMarkdown({

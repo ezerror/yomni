@@ -3,7 +3,7 @@ import {
   parsePluginNpmPackage,
   parsePluginPackage,
   parsePluginPackagePath,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 
 const pkg = {
   name: "@example/plugin",
@@ -20,7 +20,7 @@ const pkg = {
 };
 const declaration = { title: "Example", permissions: [] };
 
-describe("formal npm PAL package metadata", () => {
+describe("formal npm Yomni package metadata", () => {
   it.each(["./dist/index.js", "./dist/index.mjs", "./dist/index.cjs"])(
     "derives one runtime identity with entry %s without loading code",
     (entry) => {

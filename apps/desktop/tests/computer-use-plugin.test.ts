@@ -1,5 +1,5 @@
 import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import { expect, it } from "vitest";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";

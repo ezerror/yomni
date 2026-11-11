@@ -1,5 +1,5 @@
-import type { PluginContext, PluginModule } from "@anypal/contracts";
-import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import type { PluginContext, PluginModule } from "@yomni/contracts";
+import type { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 
 interface FileCommandTestHost {
   commands: { execute(id: string, input: unknown): Promise<unknown> };
@@ -20,7 +20,7 @@ export function fileCommandTestHost(): FileCommandTestHost {
   ];
   if (!provider)
     throw new Error(
-      "This integration test requires the PAL file command test provider. Run npm test for the full suite, or npm run test:unit for standalone tests.",
+      "This integration test requires the Yomni file command test provider. Run npm test for the full suite, or npm run test:unit for standalone tests.",
     );
   return provider as FileCommandTestHost;
 }

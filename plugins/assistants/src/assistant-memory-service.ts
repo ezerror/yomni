@@ -76,7 +76,7 @@ type ExtractionResult = {
   cancelled?: boolean;
 };
 
-/** Octop Memory owns memory semantics; PAL owns transport, models and lifecycle. */
+/** Octop Memory owns memory semantics; Yomni owns transport, models and lifecycle. */
 export class AssistantMemoryService {
   private workers = new Map<string, OctopMemoryWorker>();
   private pending = new Map<string, Map<string, PendingExtraction>>();
@@ -270,7 +270,7 @@ export class AssistantMemoryService {
     );
     if (!existsSync(executable))
       throw new Error(
-        "The bundled memory runtime is missing. Repair or reinstall PAL.",
+        "The bundled memory runtime is missing. Repair or reinstall Yomni.",
       );
     worker = new OctopMemoryWorker(
       executable,

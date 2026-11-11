@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Button, PopoverMorph } from "@anypal/ui";
-import type { PluginToolRendererProps } from "@anypal/contracts";
+import { Button, PopoverMorph } from "@yomni/ui";
+import type { PluginToolRendererProps } from "@yomni/contracts";
 
 type IndicatorData = {
   kind: "indicator";

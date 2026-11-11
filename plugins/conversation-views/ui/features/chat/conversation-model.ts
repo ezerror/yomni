@@ -1,5 +1,5 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
-import type { ModelSelection } from "@anypal/contracts";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
+import type { ModelSelection } from "@yomni/contracts";
 import { readWorkbenchModel, writeWorkbenchModel } from "./workbench-model";
 
 export const conversationModelKey = (

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { resolve } from "node:path";
-import type { PluginContext, SessionId } from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import type { PluginContext, SessionId } from "@yomni/contracts";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 

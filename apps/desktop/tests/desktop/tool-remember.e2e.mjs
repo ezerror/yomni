@@ -52,7 +52,7 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -106,9 +106,7 @@ try {
     empty: true,
     hasMore: false,
   });
-  const grants = await page.evaluate(() =>
-    window.pal.approvals.remembered(),
-  );
+  const grants = await page.evaluate(() => window.pal.approvals.remembered());
   assert.equal(grants.length, 1);
   await page
     .getByRole("textbox", { name: "消息", exact: true })

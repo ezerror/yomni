@@ -9,7 +9,10 @@ const require = createRequire(import.meta.url);
 const artifacts = join(root, "artifacts/startup-smoke");
 await mkdir(artifacts, { recursive: true });
 const temporary = await mkdtemp(join(artifacts, "run-"));
-const data = process.env.PAL_STARTUP_REUSE_DATA || join(temporary, "data");
+const data =
+  (process.env.YOMNI_STARTUP_REUSE_DATA ??
+    process.env.PAL_STARTUP_REUSE_DATA) ||
+  join(temporary, "data");
 if (!resolve(data).startsWith(artifacts))
   throw new Error("Only isolated startup fixture data may be reused");
 await mkdir(data, { recursive: true });
@@ -33,12 +36,15 @@ let application;
 try {
   const env = {
     ...process.env,
-    PAL_TEST_DATA: data,
-    PAL_DATA_DIR: data,
-    PAL_STARTUP_PROFILE: "1",
-    ELECTRON_RENDERER_URL: process.env.PAL_STARTUP_RENDERER_URL || "",
-    PAL_CONFIG: "",
-    PAL_DEFAULT_CONFIG: join(root, "config/default.yml"),
+    YOMNI_TEST_DATA: data,
+    YOMNI_DATA_DIR: data,
+    YOMNI_STARTUP_PROFILE: "1",
+    ELECTRON_RENDERER_URL:
+      (process.env.YOMNI_STARTUP_RENDERER_URL ??
+        process.env.PAL_STARTUP_RENDERER_URL) ||
+      "",
+    YOMNI_CONFIG: "",
+    YOMNI_DEFAULT_CONFIG: join(root, "config/default.yml"),
   };
   delete env.ELECTRON_RUN_AS_NODE;
   application = await _electron.launch({
@@ -157,7 +163,7 @@ try {
     randomUUID(),
     "result.png",
   );
-  const imageBytes = await readFile(join(root, "assets/pal.png"));
+  const imageBytes = await readFile(join(root, "assets/yomni.png"));
   await mkdir(join(imagePath, ".."), { recursive: true });
   await writeFile(imagePath, imageBytes);
   await writeFile(

@@ -1,5 +1,5 @@
-import { lstat, realpath } from "@anypal/plugin-sdk/workspace-fs";
-import { join, isAbsolute } from "@anypal/plugin-sdk/workspace-path";
+import { lstat, realpath } from "@yomni/plugin-sdk/workspace-fs";
+import { join, isAbsolute } from "@yomni/plugin-sdk/workspace-path";
 import { mkdir, writeFile, rename, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";

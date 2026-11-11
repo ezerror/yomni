@@ -3,15 +3,15 @@ import {
   unwrapHostResult,
   type PluginWorkspaceModeProps,
   type SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   AnimatedSidebarHeader,
   Button,
   ChatApp,
   ChatSidebar,
   DialogNotice,
-} from "@anypal/ui";
-import { Bot } from "@anypal/ui/icons";
+} from "@yomni/ui";
+import { Bot } from "@yomni/ui/icons";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { AssistantList } from "./assistant-components";
 import { client, configureClient } from "./client";

@@ -1,5 +1,5 @@
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 export async function chooseUserAvatar(platform: ApplicationPlatform) {
   const input = document.createElement("input");
   input.type = "file";

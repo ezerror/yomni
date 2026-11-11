@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ReasoningEffortControl, type ReasoningEffort } from "@anypal/ui/agent";
+import { ReasoningEffortControl, type ReasoningEffort } from "@yomni/ui/agent";
 
 export default function ReasoningEffortPreview() {
   const [levels, setLevels] = useState<ReasoningEffort[]>(["minimal", "low", "medium"]);

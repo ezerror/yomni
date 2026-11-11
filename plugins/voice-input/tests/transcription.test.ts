@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import type { ServiceCallContext } from "@anypal/contracts/plugin";
-import type { ComposerRequest } from "@anypal/contracts/composer";
+import type { ServiceCallContext } from "@yomni/contracts/plugin";
+import type { ComposerRequest } from "@yomni/contracts/composer";
 import declaration from "../pal-manifest.json";
 import { expect, it, vi, afterEach } from "vitest";
 import { activate } from "../src/index";

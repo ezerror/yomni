@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { basename } from "@anypal/plugin-sdk/workspace-path";
-import type { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
-import type { WorkspaceResource } from "@anypal/contracts/workspace-resources";
+import { basename } from "@yomni/plugin-sdk/workspace-path";
+import type { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import type { WorkspaceResource } from "@yomni/contracts/workspace-resources";
 import type {
   Project,
   ProjectSnapshot,
   ProjectCatalogEvent,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { ProjectError } from "./project-error";
 
 export interface ProjectRepository {

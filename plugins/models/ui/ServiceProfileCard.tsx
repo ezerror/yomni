@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import { ModelServiceCard } from "@anypal/ui/model-service-card";
-import type { ModelProfile } from "@anypal/contracts";
-import { ModelBrandIcon } from "@anypal/ui/model-brand-icon";
+import { ModelServiceCard } from "@yomni/ui/model-service-card";
+import type { ModelProfile } from "@yomni/contracts";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 
 interface Props {
   readonly profile: ModelProfile;

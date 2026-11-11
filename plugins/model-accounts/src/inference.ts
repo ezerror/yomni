@@ -1,19 +1,19 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import type {
   PluginContext,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
-import type { ResolvedModelSelection } from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/plugin";
+import type { ResolvedModelSelection } from "@yomni/contracts/model-profiles";
 import {
   MODEL_INFERENCE_CONTRACT,
   type ModelInferenceEvent,
   type ModelInferenceRequest,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import {
   modelInferenceRequestSchema,
   modelInferenceFailure,
   streamModelInference,
-} from "@anypal/model-transport";
+} from "@yomni/model-transport";
 import type { AccountService } from "./account-service";
 
 /** Resolve the public provider reference before touching private account credentials. */

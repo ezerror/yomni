@@ -8,8 +8,8 @@ import type {
   RunId,
   SessionId,
   SessionEvent,
-} from "@anypal/contracts";
-import type { RunSessionData } from "@anypal/contracts/run-state";
+} from "@yomni/contracts";
+import type { RunSessionData } from "@yomni/contracts/run-state";
 import { SessionEventJournal } from "../../../packages/agent-host/src/session-event-journal";
 import { RunStateStore } from "../src/store";
 

@@ -1,4 +1,4 @@
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createCipheriv, randomBytes } from "node:crypto";
 import { decryptValue } from "../src/data/decrypt";
 import { BrowserDataActions, parsePasswordCsv } from "../src/data/actions";
-import type { PluginContext } from "@anypal/contracts";
+import type { PluginContext } from "@yomni/contracts";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 const roots: string[] = [];

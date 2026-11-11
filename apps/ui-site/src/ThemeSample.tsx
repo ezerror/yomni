@@ -1,5 +1,5 @@
-import { AppearanceSettings, TypographySettings, ColorPicker, Tabs, TabsList, TabsTrigger, type Density, type Locale, type Theme } from "@anypal/ui";
-import { Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@anypal/ui/settings";
+import { AppearanceSettings, TypographySettings, ColorPicker, Tabs, TabsList, TabsTrigger, type Density, type Locale, type Theme } from "@yomni/ui";
+import { Form, FormItem, SettingsColumns, SettingsPage, SettingsPanel } from "@yomni/ui/settings";
 import ThemeExecutionPreview from "./ThemeExecutionPreview";
 import ChatAppSample from "./ChatAppSample";
 

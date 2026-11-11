@@ -9,9 +9,7 @@ const data = await mkdtemp(join(tmpdir(), "df-surface-close-"));
 const artifacts = resolve("artifacts/desktop", `surface-close-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const bundle = await build({
-  entryPoints: [
-    "src/main/plugin-surfaces/parent-listeners.ts",
-  ],
+  entryPoints: ["src/main/plugin-surfaces/parent-listeners.ts"],
   write: false,
   bundle: true,
   platform: "node",
@@ -26,7 +24,7 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
     },
   });

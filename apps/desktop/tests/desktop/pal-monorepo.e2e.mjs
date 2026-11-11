@@ -14,7 +14,7 @@ try {
     args: [resolve(".")],
     env: {
       ...process.env,
-      PAL_DATA_DIR: data,
+      YOMNI_DATA_DIR: data,
       ELECTRON_RENDERER_URL: "",
       TEMP: data,
       TMP: data,
@@ -28,7 +28,7 @@ try {
   let page = await application.firstWindow();
   page.on("pageerror", (error) => errors.push(error.message));
   await page.waitForFunction(() => !!window.pal?.projects, { timeout: 60000 });
-  assert.equal(await application.evaluate(({ app }) => app.getName()), "PAL");
+  assert.equal(await application.evaluate(({ app }) => app.getName()), "Yomni");
   assert.equal(
     await application.evaluate(({ app }) => app.getPath("userData")),
     join(data, "runtime", "electron"),
@@ -41,7 +41,7 @@ try {
   ) {
     page = await setupAdministrator(application, page, {
       username: "pal-migration",
-      displayName: "PAL",
+      displayName: "Yomni",
       password: "pal-migration-test-only",
     });
     page.on("pageerror", (error) => errors.push(error.message));
@@ -85,10 +85,10 @@ try {
       conversationChanges.push(value),
     );
     try {
-      await window.pal.projects.createDirectory("PAL migration check");
+      await window.pal.projects.createDirectory("Yomni migration check");
       const projects = await window.pal.projects.list();
       const project = projects.items.find(
-        (item) => item.name === "PAL migration check",
+        (item) => item.name === "Yomni migration check",
       );
       if (!project)
         throw new Error("Created project is absent from the catalog");
@@ -97,7 +97,7 @@ try {
       );
       unwrap(
         await window.pal.conversations.update(conversation.id, {
-          title: "PAL contract check",
+          title: "Yomni contract check",
         }),
       );
       unwrap(
@@ -121,7 +121,7 @@ try {
       stopConversations();
     }
   });
-  assert.equal(result.title, "PAL contract check");
+  assert.equal(result.title, "Yomni contract check");
   assert.equal(result.projectId, result.expectedProjectId);
   assert.ok(
     result.projectEvents > 0,

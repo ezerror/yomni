@@ -1,6 +1,6 @@
-import type { ConversationSearchResult, SessionId } from "@anypal/contracts";
-import type { ConversationWorkflowClient as ConversationService } from "@anypal/plugin-sdk/conversation-workflow";
-import type { HistorySearchPage as HistoryIndexPage } from "@anypal/contracts/history-search";
+import type { ConversationSearchResult, SessionId } from "@yomni/contracts";
+import type { ConversationWorkflowClient as ConversationService } from "@yomni/plugin-sdk/conversation-workflow";
+import type { HistorySearchPage as HistoryIndexPage } from "@yomni/contracts/history-search";
 
 const LIMIT = 12;
 

@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { modelOwnerFixture } from "./fixtures/model-owner";
-import type { SaveModelProfileInput } from "@anypal/contracts";
+import type { SaveModelProfileInput } from "@yomni/contracts";
 
 const paths: string[] = [];
 const runtimes: (() => Promise<void>)[] = [];

@@ -1,14 +1,14 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { useEffect, useRef, useState } from "react";
-import type { ChatMessage, PluginUiDescriptor } from "@anypal/contracts";
+import type { ChatMessage, PluginUiDescriptor } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { PluginFrontend } from "@anypal/ui-runtime";
+import { PluginFrontend } from "@yomni/ui-runtime";
 import { ConversationMessages } from "./ConversationMessages";
 import type { StreamState } from "./useRunStreams";
 import { stageState } from "./stage-state";
 import "./conversation-stage.css";
-import { EmbeddedStage } from "@anypal/ui-runtime";
-import { usePluginUi } from "@anypal/ui-runtime";
+import { EmbeddedStage } from "@yomni/ui-runtime";
+import { usePluginUi } from "@yomni/ui-runtime";
 import { stagePresentation } from "./stage-presentation";
 
 export function ConversationStage({

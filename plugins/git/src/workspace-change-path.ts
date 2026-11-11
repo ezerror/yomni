@@ -5,7 +5,7 @@ import {
   isRemotePath,
   relative,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 
 /** Turn cards contain project changes, independently of which tool/plugin wrote them. */
 export function workspaceChangePath(

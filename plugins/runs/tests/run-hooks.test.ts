@@ -1,14 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import {
   AgentPluginRuntime,
   RunHookDeniedError,
   RunHookRegistry,
-} from "@anypal/agent-host";
+} from "@yomni/agent-host";
 import { RunStartService } from "../src/run-start-service";
 import { RunRegistry } from "../src/run-registry";
 import { RunHookDeniedError as RunEntryDeniedError } from "../src/run-hook-denied-error";
-import type { StartRunInput } from "@anypal/contracts";
+import type { StartRunInput } from "@yomni/contracts";
 
 const request = () => ({
   projectId: "project",

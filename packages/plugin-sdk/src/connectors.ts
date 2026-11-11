@@ -1,4 +1,4 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   ConnectorCatalogEntry,
   ConnectorCreateInput,
@@ -8,8 +8,8 @@ import type {
   ConnectorConfigurationProjection,
   McpServerConfig,
   McpConfigurationSnapshot,
-} from "@anypal/contracts/connectors-entry";
-export * from "@anypal/contracts/connectors-entry";
+} from "@yomni/contracts/connectors-entry";
+export * from "@yomni/contracts/connectors-entry";
 
 export class ConnectorsClient {
   constructor(
@@ -56,7 +56,7 @@ export class ConnectorsClient {
       { scope, managed },
       this.scoped(scope),
     ) as Promise<
-      readonly import("@anypal/contracts/connectors-entry").McpServerStatus[]
+      readonly import("@yomni/contracts/connectors-entry").McpServerStatus[]
     >;
   }
   list(scope: ConfigurationScope = { projectId: null }) {
@@ -87,7 +87,7 @@ export class ConnectorsClient {
       { ...this.scope, ...scope },
     ) as Promise<{
       kind: "mcp";
-      plans: readonly import("@anypal/contracts/connectors-entry").McpInstallPlan[];
+      plans: readonly import("@yomni/contracts/connectors-entry").McpInstallPlan[];
     }>;
   }
   previewPlan(id: string, scope?: ServiceCallScope) {
@@ -95,7 +95,7 @@ export class ConnectorsClient {
       "previewPlan",
       { id },
       { ...this.scope, ...scope },
-    ) as Promise<import("@anypal/contracts/connectors-entry").McpInstallPlan>;
+    ) as Promise<import("@yomni/contracts/connectors-entry").McpInstallPlan>;
   }
   installPlan(
     id: string,
@@ -106,7 +106,7 @@ export class ConnectorsClient {
       "installPlan",
       { id, scope: selectedScope },
       { ...this.scope, ...scope },
-    ) as Promise<import("@anypal/contracts/connectors-entry").McpInstallResult>;
+    ) as Promise<import("@yomni/contracts/connectors-entry").McpInstallResult>;
   }
   readConfiguration(id: string) {
     return (

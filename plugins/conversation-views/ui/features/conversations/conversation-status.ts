@@ -1,4 +1,4 @@
-import type { TaskSnapshot } from "@anypal/contracts";
+import type { TaskSnapshot } from "@yomni/contracts";
 
 export function conversationStatusIds(
   unread: ReadonlySet<string>,

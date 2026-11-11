@@ -8,7 +8,7 @@ import type {
   ModelSelection,
   PluginContext,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { WorkflowService } from "./service";
 import { WorkflowStore } from "./store";
 

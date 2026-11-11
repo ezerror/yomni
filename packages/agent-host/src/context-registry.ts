@@ -1,1 +1,1 @@
-export { ContextRegistry } from "@anypal/agent-support-runtime";
+export { ContextRegistry } from "@yomni/agent-support-runtime";

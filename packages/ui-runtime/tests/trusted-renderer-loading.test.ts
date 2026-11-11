@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { Button, Select } from "@anypal/ui/primitives";
-import * as uiLoaders from "@anypal/ui/component-loaders";
-import { UiProvider } from "@anypal/ui/provider";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import { loadPluginComponent as loadTrustedComponent } from "@anypal/ui/plugin-module";
+import { Button, Select } from "@yomni/ui/primitives";
+import * as uiLoaders from "@yomni/ui/component-loaders";
+import { UiProvider } from "@yomni/ui/provider";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import { loadPluginComponent as loadTrustedComponent } from "@yomni/ui/plugin-module";
 
 const bridge = globalThis as typeof globalThis & {
   __palTrustedRenderer?: { uiFull?: Record<string, unknown> };

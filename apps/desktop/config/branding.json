@@ -1,0 +1,9 @@
+{
+  "name": "Yomni",
+  "executable": "Yomni.exe",
+  "installerPrefix": "Yomni-Setup",
+  "legacyName": "PAL",
+  "legacyExecutable": "PAL.exe",
+  "appId": "ai.pal.desktop",
+  "repository": "ezerror/pal"
+}

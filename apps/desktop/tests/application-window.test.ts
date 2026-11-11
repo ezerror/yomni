@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { unwrapHostResult } from "@anypal/contracts";
+import { unwrapHostResult } from "@yomni/contracts";
 import { EventEmitter } from "node:events";
 const electron = vi.hoisted(() => ({
   listeners: new Map<string, (...args: any[]) => any>(),
@@ -56,12 +56,12 @@ vi.mock("electron", () => ({
     unhandle: (name: string) => electron.protocols.delete(name),
   },
 }));
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import {
   createFrontendServiceHandle,
   createFrontendServiceTransport,
 } from "../../../packages/plugin-sdk/src/frontend-services";
-import { PLATFORM_MAIN_WINDOW_SLOT } from "@anypal/contracts/platform-window";
+import { PLATFORM_MAIN_WINDOW_SLOT } from "@yomni/contracts/platform-window";
 import {
   electronPlatformSource,
   ELECTRON_PLATFORM_OWNER,

@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ModelSelection, PluginTextModel } from "@anypal/contracts";
+import type { ModelSelection, PluginTextModel } from "@yomni/contracts";
 import type { AssistantMemorySettings } from "../shared/types";
 import { completeMemoryModel } from "../src/memory-model";
-import type { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models";
+import type { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
 
 const selection: ModelSelection = {
   profileId: "saved-account",

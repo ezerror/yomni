@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Menu, UiProvider } from "@anypal/ui";
-import css from "@anypal/ui/styles.css?inline";
+import { Menu, UiProvider } from "@yomni/ui";
+import css from "@yomni/ui/styles.css?inline";
 
 function Fixture() {
   const [dark, setDark] = useState(false);

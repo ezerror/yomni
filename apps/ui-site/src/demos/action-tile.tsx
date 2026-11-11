@@ -1,5 +1,5 @@
-import { Bookmark, Clock3 } from "@anypal/ui/icons";
-import { ActionTile, useUi } from "@anypal/ui";
+import { Bookmark, Clock3 } from "@yomni/ui/icons";
+import { ActionTile, useUi } from "@yomni/ui";
 
 export default function ActionTilePreview() {
   const en = useUi().locale === "en";

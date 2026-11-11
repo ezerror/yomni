@@ -1,6 +1,6 @@
-import { PalLogo } from "@anypal/ui/pal-logo";
+import { YomniLogo } from "@yomni/ui/yomni-logo";
 
-/** Shared PAL brand mark. */
+/** Shared Yomni brand mark. */
 export function AppMark(): React.JSX.Element {
-  return <PalLogo className="app-mark" />;
+  return <YomniLogo className="app-mark" />;
 }

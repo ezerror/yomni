@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { Button, Input } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
-import { Pencil } from "@anypal/ui/icons";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { Button, Input } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { Pencil } from "@yomni/ui/icons";
 import { useProjectDialogText } from "./project-dialog-text";
 import { validProjectName } from "./project-dialog-validation";
 import "./project-dialogs.css";

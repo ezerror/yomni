@@ -1,19 +1,19 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
-import { access } from "@anypal/plugin-sdk/workspace-fs";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { access } from "@yomni/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
-import { basename } from "@anypal/plugin-sdk/workspace-path";
+import { basename } from "@yomni/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import { createHostPty, type HostPty } from "./host-pty";
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type {
   PluginTerminalPort,
   TerminalOutputEvent,
   TerminalExitEvent,
-} from "@anypal/plugin-sdk/desktop";
+} from "@yomni/plugin-sdk/desktop";
 import { terminalConfiguration, workingDirectory } from "./shell";
 import { detectTerminalOptions } from "./terminal-detection";
 

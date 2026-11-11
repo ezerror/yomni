@@ -1,7 +1,7 @@
 import type {
   ServiceCallContext,
   ServiceCallerAuthority,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 
 /** Check the host-issued invocation, including restrictions inherited from its actual operation. */
 export function assertServiceCallPermissions(

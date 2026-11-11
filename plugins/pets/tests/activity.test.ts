@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import type { RunEvent } from "@anypal/contracts/run-execution";
+import type { RunEvent } from "@yomni/contracts/run-execution";
 import { PetRunActivity } from "../src/activity.ts";
 
 test("aggregates concurrent runs and multiple pending inputs without exposing event contents", () => {

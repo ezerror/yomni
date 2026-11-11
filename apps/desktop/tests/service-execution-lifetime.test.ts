@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginService,
   ServiceCallerAuthority,
   ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 afterEach(() => vi.useRealTimers());
 

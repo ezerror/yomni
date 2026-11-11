@@ -1,4 +1,4 @@
-import type { PluginConfigValues } from "@anypal/plugin-sdk";
+import type { PluginConfigValues } from "@yomni/plugin-sdk";
 
 export function configuration(values: PluginConfigValues = {}) {
   const timeout = Number(values.timeoutSeconds ?? 30);

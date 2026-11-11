@@ -20,7 +20,7 @@ try {
     env: {
       ...process.env,
       LOCALAPPDATA: root,
-      PAL_TEST_DATA: join(root, "app"),
+      YOMNI_TEST_DATA: join(root, "app"),
       ELECTRON_RENDERER_URL: "",
     },
   });

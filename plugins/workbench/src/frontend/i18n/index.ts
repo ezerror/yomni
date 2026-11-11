@@ -1,4 +1,4 @@
-import { normalizeLocale, localeFallbacks } from "@anypal/contracts";
+import { normalizeLocale, localeFallbacks } from "@yomni/contracts";
 import { readPreference } from "../app/preference-storage";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";

@@ -12,7 +12,7 @@ import {
   parseModelCatalog,
   validCatalogSnapshot,
   withCatalogModels,
-} from "@anypal/model-catalog";
+} from "@yomni/model-catalog";
 import {
   profile,
   document,

@@ -1,5 +1,5 @@
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { runCommand, type CommandResult } from "./process";
 
 interface Command {

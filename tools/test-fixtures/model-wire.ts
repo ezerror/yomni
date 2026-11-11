@@ -1,6 +1,6 @@
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
-import { piMessages } from "@anypal/model-transport";
+import { piMessages } from "@yomni/model-transport";
 
 /** Inspect the real pi-ai serializer before transport; no hand-built protocol fixture. */
 async function wire(
@@ -42,7 +42,7 @@ async function wire(
     model,
     normalizeContext({
       messages: piMessages(
-        messages as readonly import("@anypal/contracts/model-inference").ModelInferenceMessage[],
+        messages as readonly import("@yomni/contracts/model-inference").ModelInferenceMessage[],
         model,
       ),
     }),

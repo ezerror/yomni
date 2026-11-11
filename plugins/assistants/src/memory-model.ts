@@ -1,5 +1,5 @@
-import type { ModelSelection } from "@anypal/contracts";
-import type { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models";
+import type { ModelSelection } from "@yomni/contracts";
+import type { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
 import type { AssistantMemorySettings } from "../shared/types";
 import type { MemoryModelRequest } from "./octop-memory-worker";
 

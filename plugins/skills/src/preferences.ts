@@ -5,7 +5,7 @@ import {
   preferenceScopeKey,
   preferenceScopeLayers,
   type PreferenceScope,
-} from "@anypal/contracts/preference-scope";
+} from "@yomni/contracts/preference-scope";
 import { z } from "zod";
 import { missing } from "./local-skill";
 

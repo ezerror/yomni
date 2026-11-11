@@ -1,4 +1,4 @@
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import type { ChildProcess } from "node:child_process";
 import {
@@ -6,9 +6,9 @@ import {
   relative,
   sep,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { realpath } from "node:fs/promises";
-import type { ModelRequest } from "@anypal/contracts";
+import type { ModelRequest } from "@yomni/contracts";
 import type { RuntimePorts } from "../adapter";
 import { spawnCli } from "../transport/launch";
 import { terminateTree } from "../transport/terminate-tree";

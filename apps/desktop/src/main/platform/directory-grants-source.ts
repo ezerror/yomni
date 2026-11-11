@@ -1,12 +1,12 @@
 import { lstat, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
+import { parsePluginManifest, type PluginSource } from "@yomni/plugin-host";
 import {
   DIRECTORY_GRANTS_CONTRACT,
   type DirectoryGrantLease,
   type DirectoryGrantScope,
-} from "@anypal/contracts/directory-grants";
-import type { ServiceCallContext } from "@anypal/contracts/plugin";
+} from "@yomni/contracts/directory-grants";
+import type { ServiceCallContext } from "@yomni/contracts/plugin";
 import { z } from "zod";
 
 const scopeSchema = z

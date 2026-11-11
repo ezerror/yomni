@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { Attachment, RunId } from "@anypal/contracts";
+import type { Attachment, RunId } from "@yomni/contracts";
 import {
   conversationOwner,
   type ConversationOwnerFixture,

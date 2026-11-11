@@ -3,7 +3,7 @@ import {
   MarkdownCode as SharedMarkdownCode,
   MarkdownTable,
   codeText,
-} from "@anypal/ui/markdown";
+} from "@yomni/ui/markdown";
 import { useTranslation } from "react-i18next";
 import { MermaidDiagram } from "./MermaidDiagram";
 

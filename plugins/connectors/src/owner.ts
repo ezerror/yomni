@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { join } from "node:path";
 import type {
   PluginContext,
@@ -13,11 +13,11 @@ import type {
   ConnectorInstance,
   ConfigurationScope,
   McpServerConfig,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   ConnectorConfigurationProjection,
   McpConfigurationSnapshot,
-} from "@anypal/contracts/connectors-entry";
+} from "@yomni/contracts/connectors-entry";
 import { builtinConnectors } from "./connector-catalog";
 import { ConnectorStore, type ConnectorRecord } from "./store";
 import { secretCodec } from "./secret-codec";
@@ -366,7 +366,7 @@ export class ConnectorsOwner {
   async servers(
     scope: ConfigurationScope,
     managed = true,
-  ): Promise<readonly import("@anypal/contracts").McpServerStatus[]> {
+  ): Promise<readonly import("@yomni/contracts").McpServerStatus[]> {
     const instances = await this.list(scope);
     return Promise.all(
       instances
@@ -420,7 +420,7 @@ export class ConnectorsOwner {
             { scope: this.toolScope(scope) },
             this.toolScope(scope),
           ) as Promise<
-            import("@anypal/contracts/agent-tools").AgentToolsSettings
+            import("@yomni/contracts/agent-tools").AgentToolsSettings
           >
         ).catch(() => undefined)
       : undefined;
@@ -489,7 +489,7 @@ export class ConnectorsOwner {
           "settings",
           { scope: this.toolScope(scope) },
           this.toolScope(scope),
-        )) as import("@anypal/contracts/agent-tools").AgentToolsSettings)
+        )) as import("@yomni/contracts/agent-tools").AgentToolsSettings)
       : undefined;
     if (
       !sourceId ||
@@ -680,7 +680,7 @@ export class ConnectorsOwner {
   previewPlan(
     id: string,
     context: ServiceCallContext,
-  ): import("@anypal/contracts/connectors-entry").McpInstallPlan {
+  ): import("@yomni/contracts/connectors-entry").McpInstallPlan {
     assertServiceCallPermissions(context, ["pal.connectors.read"], {
       readOnly: true,
     });
@@ -693,7 +693,7 @@ export class ConnectorsOwner {
     planId: string,
     selectedScope: "global" | "project",
     context: ServiceCallContext,
-  ): Promise<import("@anypal/contracts/connectors-entry").McpInstallResult> {
+  ): Promise<import("@yomni/contracts/connectors-entry").McpInstallResult> {
     assertServiceCallPermissions(context, ["pal.connectors.write"]);
     if (selectedScope === "project" && !context.projectId)
       throw new Error("Project scope requires a project");

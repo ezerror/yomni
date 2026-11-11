@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, PopoverMorph, Tooltip } from "@anypal/ui";
+import { Button, PopoverMorph, Tooltip } from "@yomni/ui";
 import {
   Eye,
   EyeOff,

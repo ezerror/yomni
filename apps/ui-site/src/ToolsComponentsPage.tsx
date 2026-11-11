@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Play, Search } from "@anypal/ui/icons";
-import { AgentToolOutput, Button, Input, Select, ToolExecution, ToolExecutionChain, type Locale, type ToolExecutionState } from "@anypal/ui";
+import { Play, Search } from "@yomni/ui/icons";
+import { AgentToolOutput, Button, Input, Select, ToolExecution, ToolExecutionChain, type Locale, type ToolExecutionState } from "@yomni/ui";
 import { SampleInspect } from "./SampleInspect";
 import { definitions, fixtures, groupNames, metricOf, targetOf, ToolGlyph, type Definition, type Fixture } from "./ToolGalleryData";
 import "./tools-components.css";
@@ -18,7 +18,7 @@ const isInteractive = (fixture?: Fixture) => fixture?.tool === "ask_user_questio
 
 function sourceFor(definition: Definition, fixture: Fixture, locale: Locale) {
   if (pluginRendererSource[fixture.tool]) return pluginRendererSource[fixture.tool];
-  return `import { AgentToolOutput, ToolExecution } from "@anypal/ui";\n\nconst input = ${JSON.stringify(fixture.input, null, 2)};\nconst output = ${JSON.stringify(fixture.output, null, 2)};\n\n<ToolExecution\n  name="${fixture.tool}"\n  title="${toolTitle(definition, locale)}"\n  state="done"\n  tone="${definition.presentation?.tone ?? "slate"}"\n  target="${targetOf(fixture, definition).replaceAll('"', '\\"')}"\n  input={input}\n  output={output}\n>\n  <AgentToolOutput name="${fixture.tool}" kind="${definition.presentation?.kind ?? "other"}" value={output} />\n</ToolExecution>`;
+  return `import { AgentToolOutput, ToolExecution } from "@yomni/ui";\n\nconst input = ${JSON.stringify(fixture.input, null, 2)};\nconst output = ${JSON.stringify(fixture.output, null, 2)};\n\n<ToolExecution\n  name="${fixture.tool}"\n  title="${toolTitle(definition, locale)}"\n  state="done"\n  tone="${definition.presentation?.tone ?? "slate"}"\n  target="${targetOf(fixture, definition).replaceAll('"', '\\"')}"\n  input={input}\n  output={output}\n>\n  <AgentToolOutput name="${fixture.tool}" kind="${definition.presentation?.kind ?? "other"}" value={output} />\n</ToolExecution>`;
 }
 
 export function ToolPreviewPanel({ definition, locale, dark, standalone = false }: { definition: Definition; locale: Locale; dark: boolean; standalone?: boolean }) {

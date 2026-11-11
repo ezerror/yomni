@@ -10,7 +10,7 @@ import React, {
 import type {
   PluginHostWorkbenchProps,
   PluginHostWorkbenchApi,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   Button,
   IconButton,
@@ -35,7 +35,7 @@ import {
   TabsTrigger,
   TabsContent,
   Menu,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import { ClockIcon as Clock } from "@phosphor-icons/react/dist/csr/Clock";
 import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
@@ -54,7 +54,7 @@ import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/csr/Arrow
 import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
 import type { ScheduledJob } from "../src/store";
 import type { Recurrence } from "../src/recurrence";
-import uiCss from "@anypal/ui/styles.css";
+import uiCss from "@yomni/ui/styles.css";
 import schedulerCss from "./style.css";
 import { useScheduleSnapshot } from "./use-schedule-snapshot";
 

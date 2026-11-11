@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { ConfigurationScope } from "@anypal/contracts";
-import type { McpServerConfig, ConnectorSource } from "@anypal/contracts";
+import type { ConfigurationScope } from "@yomni/contracts";
+import type { McpServerConfig, ConnectorSource } from "@yomni/contracts";
 import { randomUUID } from "node:crypto";
 import type { SecretCodec } from "./secret-codec";
 import { readJson, writeJson } from "./atomic-json";

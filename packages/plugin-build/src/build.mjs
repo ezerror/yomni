@@ -73,7 +73,7 @@ export async function buildCandidate(sources) {
     ...pkg?.peerDependencies,
   });
   const declared = new Set(runtimeDependencies);
-  const sdkName = ["@anypal/plugin-sdk"].find(
+  const sdkName = ["@yomni/plugin-sdk"].find(
     (name) =>
       declared.has(name) || Object.hasOwn(pkg.devDependencies ?? {}, name),
   );
@@ -225,7 +225,7 @@ function assertResolvableAtRuntime(result, declared) {
  * `root` is where the host serves it from, and `ui/` is where its sources
  * live: static files are mirrored across and `.tsx` entries are compiled into
  * a browser bundle. That keeps the plugin's source tree free of build output
- * and makes the shippable artifact exactly `package.json + PAL declaration` + `dist/`.
+ * and makes the shippable artifact exactly `package.json + Yomni declaration` + `dist/`.
  *
  * A plugin that ships a frontend already built (or hand-written) points `root`
  * at `ui/` itself; then there is nothing to mirror and only `.tsx` needs
@@ -323,12 +323,12 @@ async function buildFrontend(
   const names = async (specifier) => {
     const module = await import(
       pathToFileURL(
-        specifier.startsWith("@anypal/ui")
+        specifier.startsWith("@yomni/ui")
           ? join(
-              dirname(pluginRequire.resolve("@anypal/ui/styles.css")),
-              specifier === "@anypal/ui"
+              dirname(pluginRequire.resolve("@yomni/ui/styles.css")),
+              specifier === "@yomni/ui"
                 ? "index.js"
-                : `${specifier.slice("@anypal/ui/".length)}.js`,
+                : `${specifier.slice("@yomni/ui/".length)}.js`,
             )
           : pluginRequire.resolve(specifier),
       ).href
@@ -345,16 +345,16 @@ async function buildFrontend(
     ].filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
   };
   const reactExports = hostEntries.size ? await names("react") : [];
-  const uiExports = hostEntries.size ? await names("@anypal/ui") : [];
+  const uiExports = hostEntries.size ? await names("@yomni/ui") : [];
   const toolUiExports = hostEntries.size
-    ? await names("@anypal/ui/tool-execution")
+    ? await names("@yomni/ui/tool-execution")
     : [];
   const markdownExports = hostEntries.size
-    ? await names("@anypal/ui/markdown")
+    ? await names("@yomni/ui/markdown")
     : [];
-  const sharedUiEntries = new Map([["@anypal/ui", uiExports]]);
+  const sharedUiEntries = new Map([["@yomni/ui", uiExports]]);
   if (hostEntries.size) {
-    const uiDirectory = dirname(pluginRequire.resolve("@anypal/ui/styles.css"));
+    const uiDirectory = dirname(pluginRequire.resolve("@yomni/ui/styles.css"));
     const uiPackage = JSON.parse(
       await readFile(join(uiDirectory, "package.json"), "utf8").catch(
         (error) => {
@@ -371,7 +371,7 @@ async function buildFrontend(
         !target.import?.endsWith(".js")
       )
         continue;
-      const specifier = `@anypal/ui/${path.slice(2)}`;
+      const specifier = `@yomni/ui/${path.slice(2)}`;
       const exports = await names(specifier);
       // Public component entry points share exactly the same host namespace.
       // Auxiliary bundles with their own exports retain their existing build path.
@@ -382,14 +382,14 @@ async function buildFrontend(
   let runtimeExports = {};
   if (hostEntries.size) {
     try {
-      runtimeExports = JSON.parse(await readFile(pluginRequire.resolve("@anypal/ui-runtime/exports.json"), "utf8"));
+      runtimeExports = JSON.parse(await readFile(pluginRequire.resolve("@yomni/ui-runtime/exports.json"), "utf8"));
     } catch { /* A plugin that does not use the optional shared renderer needs no runtime package. */ }
   }
   const moduleContext = {
     name: "frontend-module-context",
     setup(builder) {
       builder.onResolve({ filter: /application(?:\.[cm]?js)?$/ }, args => {
-        if (args.path === "@anypal/plugin-sdk/application" ||
+        if (args.path === "@yomni/plugin-sdk/application" ||
           (/^[.]/.test(args.path) && /(?:plugin-sdk[\\/]|application-clients|application-react-context)/.test(args.importer)))
           return { path: "application", namespace: "frontend-platform" };
       });
@@ -397,15 +397,15 @@ async function buildFrontend(
         contents: "export function applicationPlatform() { return __palModulePlatform; }",
         loader: "js",
       }));
-      builder.onResolve({ filter: /^(react-dom|react-i18next|i18next|@anypal\/ui-runtime(?:\/(?:theme|preference-storage))?)$/ }, args => ({ path: args.path, namespace: "frontend-shared" }));
+      builder.onResolve({ filter: /^(react-dom|react-i18next|i18next|@yomni\/ui-runtime(?:\/(?:theme|preference-storage))?)$/ }, args => ({ path: args.path, namespace: "frontend-shared" }));
       builder.onLoad({ filter: /.*/, namespace: "frontend-shared" }, async args => {
         const runtimeEntry = args.path.split("/").at(-1);
         const [field, exports] = args.path === "react-dom" ? ["reactDom", await names("react-dom")]
           : args.path === "react-i18next" ? ["reactI18next", await names("react-i18next")]
           : args.path === "i18next" ? ["i18next", await names("i18next")]
-          : [runtimeEntry === "theme" ? "uiRuntime.theme" : runtimeEntry === "preference-storage" ? "uiRuntime.preferenceStorage" : "uiRuntime", runtimeExports[args.path === "@anypal/ui-runtime" ? "index" : runtimeEntry] ?? []];
-        if (!exports.length && args.path.startsWith("@anypal/ui-runtime"))
-          throw new Error("Build @anypal/ui-runtime before compiling UI contributions");
+          : [runtimeEntry === "theme" ? "uiRuntime.theme" : runtimeEntry === "preference-storage" ? "uiRuntime.preferenceStorage" : "uiRuntime", runtimeExports[args.path === "@yomni/ui-runtime" ? "index" : runtimeEntry] ?? []];
+        if (!exports.length && args.path.startsWith("@yomni/ui-runtime"))
+          throw new Error("Build @yomni/ui-runtime before compiling UI contributions");
         return {
           contents: `const shared = globalThis.__palTrustedRenderer.${field}; export default shared; ${exports.map(name => `export const ${name} = shared.${name};`).join(" ")}`,
           loader: "js",
@@ -418,16 +418,16 @@ async function buildFrontend(
     setup(builder) {
       builder.onResolve(
         {
-          filter: /^(react(?:\/jsx-runtime)?|@anypal\/ui(?:\/[a-z][a-z0-9-]*(?:\.css)?)?)$/,
+          filter: /^(react(?:\/jsx-runtime)?|@yomni\/ui(?:\/[a-z][a-z0-9-]*(?:\.css)?)?)$/,
         },
         (args) =>
           sharedUiEntries.has(args.path) ||
           [
             "react",
             "react/jsx-runtime",
-            "@anypal/ui/tool-execution",
-            "@anypal/ui/markdown",
-            "@anypal/ui/markdown.css",
+            "@yomni/ui/tool-execution",
+            "@yomni/ui/markdown",
+            "@yomni/ui/markdown.css",
           ].includes(args.path)
             ? { path: args.path, namespace: "host-react" }
             : undefined,
@@ -438,11 +438,11 @@ async function buildFrontend(
             ? `const React = globalThis.__palTrustedRenderer.react; export const Fragment = React.Fragment; export function jsx(type, props, key) { return React.createElement(type, key === undefined ? props : { ...props, key }); } export const jsxs = jsx;`
             : args.path === "react"
             ? `const React = globalThis.__palTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
-            : args.path === "@anypal/ui/markdown.css"
+            : args.path === "@yomni/ui/markdown.css"
               ? `export default globalThis.__palTrustedRenderer.uiMarkdownCss;`
-              : args.path === "@anypal/ui/markdown"
+              : args.path === "@yomni/ui/markdown"
                 ? `const UI = globalThis.__palTrustedRenderer.uiMarkdown; ${markdownExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
-                : args.path === "@anypal/ui/tool-execution"
+                : args.path === "@yomni/ui/tool-execution"
                   ? `const UI = globalThis.__palTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
                   : sharedUiEntries
                       .get(args.path)
@@ -702,10 +702,10 @@ export async function buildPlugin(directory) {
     let result;
     try {
       result = await build({
-        ...(declared.has("@anypal/plugin-sdk")
+        ...(declared.has("@yomni/plugin-sdk")
           ? {
               stdin: {
-                contents: `import * as implementation from ${JSON.stringify(entry)}; export * from ${JSON.stringify(entry)}; import { __bindPluginModule } from ${JSON.stringify("@anypal/plugin-sdk")}; const bound = __bindPluginModule(implementation); export const activate = bound.activate; export const deactivate = bound.deactivate;`,
+                contents: `import * as implementation from ${JSON.stringify(entry)}; export * from ${JSON.stringify(entry)}; import { __bindPluginModule } from ${JSON.stringify("@yomni/plugin-sdk")}; const bound = __bindPluginModule(implementation); export const activate = bound.activate; export const deactivate = bound.deactivate;`,
                 resolveDir: root,
                 sourcefile: "pal-plugin-entry.ts",
                 loader: "ts",
@@ -718,10 +718,10 @@ export async function buildPlugin(directory) {
         platform: "node",
         format: "esm",
         target: "node22",
-        // PAL's identity binding belongs to this activation's entry, not a
+        // Yomni's identity binding belongs to this activation's entry, not a
         // cached SDK module shared across separately loaded plugin instances.
         external: runtimeDependencies.filter(
-          (name) => !["@anypal/plugin-sdk"].includes(name),
+          (name) => !["@yomni/plugin-sdk"].includes(name),
         ),
         metafile: true,
         plugins: [dependencyCheck],

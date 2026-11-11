@@ -1,7 +1,7 @@
 import { useComposerServices } from "../../services";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
-import { Tooltip } from "@anypal/ui/tooltip";
+import { Tooltip } from "@yomni/ui/tooltip";
 import {
   CircleAlert,
   Download,
@@ -9,17 +9,17 @@ import {
   Mic,
   Square,
   X,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import type {
   PluginUiDescriptor,
   ComposerEdit,
   ComposerRequest,
-} from "@anypal/contracts";
-import { usePluginUi } from "@anypal/ui-runtime";
-import { usePluginView } from "@anypal/ui-runtime";
+} from "@yomni/contracts";
+import { usePluginUi } from "@yomni/ui-runtime";
+import { usePluginView } from "@yomni/ui-runtime";
 import { captureAudio } from "./audio-recording";
 import { PluginAudioFeedback } from "./PluginAudioFeedback";
-import { composerDraftKey, useComposerDrafts } from "@anypal/plugin-sdk/composer-ui";
+import { composerDraftKey, useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
 
 export type AudioPreview = {
   phase: "opening" | "recording" | "transcribing" | "polishing";

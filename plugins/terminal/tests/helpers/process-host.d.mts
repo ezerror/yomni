@@ -1,4 +1,4 @@
-import type { DesktopPluginContext } from "@anypal/plugin-sdk/desktop";
+import type { DesktopPluginContext } from "@yomni/plugin-sdk/desktop";
 export function processHost(
   scope: (projectId?: string) => AbortSignal,
   createPty?: (input: any) => any,

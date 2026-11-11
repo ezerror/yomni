@@ -1,14 +1,14 @@
 import type {
   ServiceCallContext,
   PluginService,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   MODEL_INFERENCE_CONTRACT,
   type ModelInferenceEvent,
   type ModelInferenceRequest,
   type ModelInferenceOutputEvent,
   type ModelInferenceResult,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import type { ModelAdapter } from "./types";
 import { RetryGate } from "./retry-gate";
 import { failure } from "./failure";

@@ -10,10 +10,10 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, test, vi } from "vitest";
 const fault = vi.hoisted(() => ({ mode: "", source: "" }));
-vi.mock("@anypal/plugin-sdk/workspace-process", async () => {
+vi.mock("@yomni/plugin-sdk/workspace-process", async () => {
   const actual =
-    await vi.importActual<typeof import("@anypal/plugin-sdk/workspace-process")>(
-      "@anypal/plugin-sdk/workspace-process",
+    await vi.importActual<typeof import("@yomni/plugin-sdk/workspace-process")>(
+      "@yomni/plugin-sdk/workspace-process",
     );
   const { promisify } = await import("node:util");
   const wrapper = (...args: any[]) => (actual.execFile as any)(...args);

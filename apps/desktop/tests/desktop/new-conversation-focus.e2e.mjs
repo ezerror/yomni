@@ -38,7 +38,7 @@ await writeFile(
 );
 const app = await electron.launch({
   args: [resolve("tests/desktop/bootstrap.mjs")],
-  env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+  env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
 });
 try {
   let page = await app.firstWindow();
@@ -73,9 +73,7 @@ try {
       filePaths: [directory],
     });
   }, data);
-  await page.evaluate(() =>
-    window.pal.projects.createDirectory("Focus test"),
-  );
+  await page.evaluate(() => window.pal.projects.createDirectory("Focus test"));
   await page.reload();
   await page.locator(".project-new").last().click();
   await expect(page.locator(".composer-project-trigger")).toHaveText(

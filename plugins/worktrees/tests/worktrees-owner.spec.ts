@@ -19,15 +19,15 @@ import {
   parsePluginManifest,
   parsePluginPackage,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import type {
   PluginModule,
   PluginContext,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
-import type { WorkspaceRemovalReservation } from "@anypal/contracts/workspace-resources";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
-import { WorktreesClient } from "@anypal/plugin-sdk/worktrees";
+} from "@yomni/contracts/plugin";
+import type { WorkspaceRemovalReservation } from "@yomni/contracts/workspace-resources";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { WorktreesClient } from "@yomni/plugin-sdk/worktrees";
 
 const exec = promisify(execFile),
   require = createRequire(import.meta.url),

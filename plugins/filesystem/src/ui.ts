@@ -1,13 +1,13 @@
-import type { PluginCommandDeclaration } from "@anypal/contracts";
+import type { PluginCommandDeclaration } from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
-import type { PluginRegistration } from "@anypal/plugin-sdk";
-export function registerPresentation(pal: PluginRegistration) {
+import type { PluginRegistration } from "@yomni/plugin-sdk";
+export function registerPresentation(yomni: PluginRegistration) {
   for (const contribution of manifest.declarations.consumes.slots)
-    pal.slots.contribute(contribution);
+    yomni.slots.contribute(contribution);
   const definition = manifest.declarations.provides.commands.find(
     (c) => c.id === "pal.filesystem.presentation.read",
   )!;
-  pal.command.register({
+  yomni.command.register({
     ...(definition as PluginCommandDeclaration),
     requiredPermissions: definition.requiredPermissions,
     inputSchema: definition.inputSchema,

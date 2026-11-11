@@ -15,7 +15,7 @@ import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { prepareBundledPlugins } from "../../../tools/bundled-plugins.mjs";
 
-const host = resolve(process.env.PAL_HOST_WORKSPACE || "../..", "apps/desktop");
+const host = resolve((process.env.YOMNI_HOST_WORKSPACE ?? process.env.PAL_HOST_WORKSPACE) || "../..", "apps/desktop");
 const hostRequire = createRequire(join(host, "package.json"));
 const { version } = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
@@ -30,7 +30,7 @@ await Promise.all([
   mkdir(join(plugins, "project-actions"), { recursive: true }),
 ]);
 const pluginRoot =
-  process.env.PAL_TEST_BUNDLED === "1"
+  (process.env.YOMNI_TEST_BUNDLED ?? process.env.PAL_TEST_BUNDLED) === "1"
     ? await prepareBundledPlugins(
         ["pal.project-actions", "pal.git", "pal.worktrees", "pal.terminal"],
         join(root, "bundled"),
@@ -48,7 +48,7 @@ const git = (args) =>
     windowsHide: true,
   });
 git(["init", "-b", "main"]);
-git(["config", "user.name", "PAL Test"]);
+git(["config", "user.name", "Yomni Test"]);
 git(["config", "user.email", "test@example.invalid"]);
 await writeFile(join(workspace, "sample.txt"), "initial\n");
 git(["add", "."]);
@@ -59,13 +59,13 @@ git(["worktree", "add", "-b", "linked-worktree", linked]);
 const bootstrap = join(root, "bootstrap.mjs");
 await writeFile(
   bootstrap,
-  `import { app } from "electron"; app.setPath("userData", process.env.PAL_TEST_DATA); await import(${JSON.stringify(pathToFileURL(join(host, "out/main/index.js")).href)});`,
+  `import { app } from "electron"; app.setPath("userData", process.env.YOMNI_TEST_DATA); await import(${JSON.stringify(pathToFileURL(join(host, "out/main/index.js")).href)});`,
 );
 const env = {
   ...process.env,
-  PAL_TEST_DATA: profile,
-  PAL_DATA_DIR: profile,
-  PAL_PLUGINS_DIR: plugins,
+  YOMNI_TEST_DATA: profile,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_PLUGINS_DIR: plugins,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -231,7 +231,7 @@ async function verify(page, projectId, git, sessionId) {
   await scriptDialog.getByLabel("脚本名称", { exact: true }).fill("测试命令");
   await scriptDialog
     .getByLabel("脚本命令", { exact: true })
-    .fill("echo PAL_BUILTIN_ACTIONS_OK");
+    .fill("echo YOMNI_BUILTIN_ACTIONS_OK");
   await scriptDialog.getByRole("button", { name: "保存", exact: true }).click();
   await expect(scriptDialog).toHaveCount(0, { timeout: 20000 });
   await page.getByRole("button", { name: "测试命令", exact: true }).click();

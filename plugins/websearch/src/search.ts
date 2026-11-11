@@ -1,3 +1,3 @@
 import manifest from "../pal-manifest.json";
-import { declaredTool } from "@anypal/plugin-sdk/agent";
+import { declaredTool } from "@yomni/plugin-sdk/agent";
 export const searchDefinition = declaredTool(manifest, "web_search");

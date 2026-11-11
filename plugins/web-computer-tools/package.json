@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-web-computer-tools",
+  "name": "@yomni/plugin-web-computer-tools",
   "version": "1.0.0",
   "type": "module",
   "description": "Web browsing, web search and desktop automation.",
@@ -8,12 +8,12 @@
     "pal-manifest.json"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack ."
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack ."
   },
   "dependencies": {},
   "devDependencies": {
-    "@anypal/plugin-build": "0.1.0"
+    "@yomni/plugin-build": "0.1.0"
   },
   "pal": {
     "id": "pal.web-computer-tools",

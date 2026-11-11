@@ -197,9 +197,9 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
-      PAL_STARTUP_PROFILE: "1",
+      YOMNI_STARTUP_PROFILE: "1",
     },
   });
   application
@@ -462,9 +462,9 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
-      PAL_STARTUP_PROFILE: "1",
+      YOMNI_STARTUP_PROFILE: "1",
     },
   });
   const reopened = await workbenchPage(application);

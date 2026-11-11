@@ -1,10 +1,10 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { PluginModule } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginModule } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import {
   ActionError,
   commit,
@@ -17,8 +17,8 @@ import {
 } from "./git";
 import { ScriptStore, type ProjectScript } from "./scripts";
 import manifest from "../pal-manifest.json";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import type { TaskHandle } from "@anypal/contracts";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import type { TaskHandle } from "@yomni/contracts";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 

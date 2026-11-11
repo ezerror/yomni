@@ -9,9 +9,9 @@ import {
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
-import { createSkillSource } from "@anypal/plugin-sdk/skill-source";
-import type { PluginSource } from "@anypal/plugin-host";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
+import { createSkillSource } from "@yomni/plugin-sdk/skill-source";
+import type { PluginSource } from "@yomni/plugin-host";
 import { extensionOwnerFixture } from "./fixtures/extension-owner";
 
 const cleanups: (() => Promise<void>)[] = [];

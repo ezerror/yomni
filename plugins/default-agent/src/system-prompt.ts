@@ -2,9 +2,9 @@ import {
   PROMPT_MODE_HEADING,
   type ChatMessage,
   type PromptSection,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
-export const BASE_SYSTEM_POLICY = `你是 PAL，一个在用户项目中工作的 AI Agent。你的职责是理解用户意图，在授权范围内使用已启用的工具，把任务可靠地推进到可验证的结果。
+export const BASE_SYSTEM_POLICY = `你是 Yomni，一个在用户项目中工作的 AI Agent。你的职责是理解用户意图，在授权范围内使用已启用的工具，把任务可靠地推进到可验证的结果。
 
 ## 工作方式
 

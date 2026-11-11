@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type { ObservationGenerator } from "./domain";
-import type { ServiceCallContext } from "@anypal/contracts/plugin";
+import type { ServiceCallContext } from "@yomni/contracts/plugin";
 import type {
   RunObservationGenerationInput,
   RunObservationGenerationResult,
-} from "@anypal/contracts/run-execution";
+} from "@yomni/contracts/run-execution";
 
 /** A delivery-scoped model capability, usable only by the real observer until revoked. */
 export class ObservationBudgets {

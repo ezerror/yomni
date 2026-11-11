@@ -3,7 +3,7 @@ import type {
   PluginCatalogApi,
   PluginCatalogEntry,
   PluginContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { isReadOnlyToolPermission } from "../../../packages/plugin-sdk/src/tool-authorization";
 
 function fixture(versioned = true) {

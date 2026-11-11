@@ -1,9 +1,9 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   ApplicationAppearanceSnapshot,
   ApplicationThemeMode,
-} from "@anypal/contracts/application-appearance";
-export * from "@anypal/contracts/application-appearance";
+} from "@yomni/contracts/application-appearance";
+export * from "@yomni/contracts/application-appearance";
 
 /** Browser-safe consumer. The selected application owner persists its own preferences. */
 export class ApplicationAppearanceClient {

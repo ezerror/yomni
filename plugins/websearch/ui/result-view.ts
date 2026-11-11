@@ -1,4 +1,4 @@
-import type { PluginUiView } from "@anypal/plugin-sdk";
+import type { PluginUiView } from "@yomni/plugin-sdk";
 const message = (title: string, value: string, extra: object = {}): PluginUiView => ({ title, data: { message: value, ...extra }, children: [] });
 /** Parse host error/truncation envelopes without turning them into UI nodes. */
 export function readResult(raw: string | undefined, title: string, zh: boolean, pending?: { label: string; description?: string }): { value?: unknown; partial?: boolean; view?: PluginUiView } {

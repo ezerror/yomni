@@ -1,6 +1,6 @@
 import React from "react";
-import { ToolExecution } from "@anypal/ui/tool-execution";
-import type { PluginToolRendererProps } from "@anypal/contracts";
+import { ToolExecution } from "@yomni/ui/tool-execution";
+import type { PluginToolRendererProps } from "@yomni/contracts";
 import KnowledgeSelection from "./knowledge-selection.tsx";
 
 interface Props {

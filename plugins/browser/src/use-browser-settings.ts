@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
-import { useSettings } from "@anypal/plugin-sdk/react";
-import { pal } from "@anypal/plugin-sdk";
+import { useSettings } from "@yomni/plugin-sdk/react";
+import { yomni } from "@yomni/plugin-sdk";
 
 /** Settings own their action channel; transient failures belong in the public toast. */
 export function useBrowserSettings() {
@@ -31,7 +31,7 @@ export function useBrowserSettings() {
             save: "Could not save settings. Please try again.",
             load: "Could not load browser settings. Please try again.",
           };
-      await pal
+      await yomni
         .toast.show({ level: "error", text: messages[kind] })
         .catch((error) => {
           console.warn("Browser settings toast unavailable", error);

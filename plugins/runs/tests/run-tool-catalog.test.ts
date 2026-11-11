@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { RunToolExecutors } from "../src/run-tool-executors";
 
 it("reads enabled catalog metadata without a conversation or an execution lease", async () => {

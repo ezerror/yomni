@@ -6,7 +6,7 @@ import type {
   PluginSchedulingApi,
   ScheduledRunTarget,
   ScheduledTaskSource,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   buildNodePrompt,
   evaluateCondition,

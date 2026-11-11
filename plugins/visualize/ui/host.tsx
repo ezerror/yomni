@@ -1,5 +1,5 @@
 import React from "react";
-import type { PluginSurfaceSnapshot } from "@anypal/contracts";
+import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 import type { VisualizationReference } from "../src/reference";
 import { visualizationTheme } from "../src/runtime";
 import {

@@ -15,10 +15,10 @@ import {
   resolve,
   relative,
   pathToFileURL,
-} from "@anypal/plugin-sdk/workspace-path";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
-import * as files from "@anypal/plugin-sdk/workspace-fs";
-import { execFile } from "@anypal/plugin-sdk/workspace-process";
+} from "@yomni/plugin-sdk/workspace-path";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
+import * as files from "@yomni/plugin-sdk/workspace-fs";
+import { execFile } from "@yomni/plugin-sdk/workspace-process";
 import { createConnection } from "node:net";
 
 const cleanups: (() => Promise<void> | void)[] = [];
@@ -362,9 +362,9 @@ describe("SSH connection and workspace routing", () => {
 });
 
 // Uses a real encrypted SSH connection and a Linux shell. On Windows opt in with
-// PAL_SSH_WSL_TEST=1; ordinary CI uses its native POSIX shell.
+// YOMNI_SSH_WSL_TEST=1; ordinary CI uses its native POSIX shell.
 const posix =
-  process.platform !== "win32" || process.env.PAL_SSH_WSL_TEST === "1";
+  process.platform !== "win32" || (process.env.YOMNI_SSH_WSL_TEST ?? process.env.PAL_SSH_WSL_TEST) === "1";
 describe.skipIf(!posix)("SSH Linux workspace integration", () => {
   it("reads and writes through file handles, preserves atomic rename/link and runs Git remotely", async () => {
     const execute = (command: string) => {

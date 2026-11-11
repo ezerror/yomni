@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import { once } from "node:events";
-import * as fs from "@anypal/plugin-sdk/workspace-fs";
-import { extname } from "@anypal/plugin-sdk/workspace-path";
+import * as fs from "@yomni/plugin-sdk/workspace-fs";
+import { extname } from "@yomni/plugin-sdk/workspace-path";
 
 const mimeTypes: Record<string, string> = {
   png: "image/png",

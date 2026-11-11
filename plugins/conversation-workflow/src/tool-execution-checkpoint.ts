@@ -1,14 +1,14 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import type {
   ChatMessage,
   RunId,
   ToolExecutionCheckpoint,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
-export type { ToolExecutionUpdate } from "@anypal/contracts/conversation-workflow";
-import type { ToolExecutionUpdate } from "@anypal/contracts/conversation-workflow";
+export type { ToolExecutionUpdate } from "@yomni/contracts/conversation-workflow";
+import type { ToolExecutionUpdate } from "@yomni/contracts/conversation-workflow";
 
 export function updateToolExecution(
   current: Conversation,

@@ -1,4 +1,4 @@
-import type { Attachment } from "@anypal/contracts";
+import type { Attachment } from "@yomni/contracts";
 export interface WorkflowAttachments {
   validate(ids: readonly string[]): Promise<void>;
   clone(id: string): Promise<Attachment>;

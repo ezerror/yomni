@@ -1,6 +1,6 @@
 import { useKnowledgeText } from "./i18n.ts";
 import React, { useEffect, useRef, useState } from "react";
-import { Button, Dialog } from "@anypal/ui";
+import { Button, Dialog } from "@yomni/ui";
 
 /** Render local PDF bytes inside the plugin surface without a browser PDF viewer or worker. */
 export function PdfPreview({

@@ -1,8 +1,8 @@
-import type { PluginUiContribution } from "@anypal/plugin-sdk";
+import type { PluginUiContribution } from "@yomni/plugin-sdk";
 import type {
   RunExecutionTarget as ScheduledRunTarget,
   RunSchedulingOperations as PluginSchedulingApi,
-} from "@anypal/contracts/run-execution";
+} from "@yomni/contracts/run-execution";
 
 import { type ScheduleStore, updateJob } from "./store";
 import { createSchedule, editSchedule, type ScheduleInput } from "./editor";

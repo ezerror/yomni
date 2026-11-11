@@ -1,15 +1,15 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   NativeComposerDraftBinding,
   NativeConversationReceipt,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   ComposerDraftStart,
   ComposerDraftLookup,
   ComposerDraftCommit,
   ComposerRequestReceipt,
-} from "@anypal/contracts/composer-drafts";
-export * from "@anypal/contracts/composer-drafts";
+} from "@yomni/contracts/composer-drafts";
+export * from "@yomni/contracts/composer-drafts";
 /** Public data-only access. Journal state, validation and execution belong to the composer provider. */
 export class ComposerClient {
   constructor(

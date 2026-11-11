@@ -1,7 +1,7 @@
-import type { ToolDefinition } from "@anypal/contracts/agent";
+import type { ToolDefinition } from "@yomni/contracts/agent";
 
 /**
- * Reads tool metadata from the package's independent PAL declaration.
+ * Reads tool metadata from the package's independent Yomni declaration.
  *
  * The host parses and validates that manifest before the plugin is ever
  * loaded, so the declaration is already trustworthy at this point. Reading it
@@ -10,7 +10,7 @@ import type { ToolDefinition } from "@anypal/contracts/agent";
  *
  * ```ts
  * import manifest from "../pal-manifest.json";
- * import { declaredTool } from "@anypal/plugin-sdk";
+ * import { declaredTool } from "@yomni/plugin-sdk";
  *
  * const definition = declaredTool(manifest, "todo_manage");
  * ```

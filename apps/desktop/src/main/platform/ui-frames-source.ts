@@ -1,21 +1,21 @@
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import {
   UI_FRAMES_CONTRACT,
   UI_NATIVE_BINDINGS_CONTRACT,
   UI_FRAMES_READ_PERMISSION,
   UI_FRAMES_WRITE_PERMISSION,
   type PluginUiFrameSnapshot,
-} from "@anypal/contracts/ui-frames";
+} from "@yomni/contracts/ui-frames";
 import { z } from "zod";
 
 export const UI_FRAMES_OWNER = "pal.ui-frames";
 export function uiFramesSource(ports: {
-  nativeBindings?(): readonly import("@anypal/contracts/ui-frames").NativeUiBinding[];
+  nativeBindings?(): readonly import("@yomni/contracts/ui-frames").NativeUiBinding[];
   snapshot(id: string): Promise<PluginUiFrameSnapshot>;
   action(
     id: string,
     action: { id: string; value?: string },
-  ): Promise<import("@anypal/contracts").PluginUiView>;
+  ): Promise<import("@yomni/contracts").PluginUiView>;
 }): PluginSource {
   const definition = {
     id: UI_FRAMES_READ_PERMISSION,

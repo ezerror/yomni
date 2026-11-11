@@ -2,7 +2,7 @@
   "title": "Automation and messaging",
   "icon": "clock",
   "category": "automation",
-  "author": "PAL",
+  "author": "Yomni",
   "requiresHost": {
     "pal.plugins.bundle": 1
   },

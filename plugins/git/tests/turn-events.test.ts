@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import type { ServiceHandle } from "@anypal/plugin-sdk";
+import type { ServiceHandle } from "@yomni/plugin-sdk";
 import { ReviewCommands } from "../src/commands/review";
 import { WorkspaceChangeReview } from "../src/run-changes";
 import { workspaceChangePath } from "../src/workspace-change-path";

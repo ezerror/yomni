@@ -1,8 +1,8 @@
 import { it, expect } from "vitest";
 import { AgentLoop } from "../src/agent-loop";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
-import { type ModelAdapter } from "@anypal/contracts";
-import type { SessionId, RunId, ChatMessage } from "@anypal/contracts";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
+import { type ModelAdapter } from "@yomni/contracts";
+import type { SessionId, RunId, ChatMessage } from "@yomni/contracts";
 
 it("refreshes plugin context per round without persisting it, and binds current user evidence", async () => {
   const registry = new ToolRegistry();

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PluginUiDescriptor, PluginUiView } from "@anypal/contracts";
+import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
 import {
   environmentRefreshKey,
   loadEnvironmentViews,

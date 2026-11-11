@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Tabs, TabsContent, TabsList, TabsTrigger, useUi } from "@anypal/ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger, useUi } from "@yomni/ui";
 
 export default function TabsPreview() {
   const en = useUi().locale === "en";

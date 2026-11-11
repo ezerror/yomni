@@ -4,12 +4,12 @@ import type {
   PluginModule,
   PluginPermissionDefinition,
   PluginServiceMethod,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   CONVERSATION_RECORDS_OWNER as OWNER,
   CONVERSATION_RECORDS_QUERY,
   CONVERSATION_RECORDS_WRITE,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 import manifest from "../pal-manifest.json";
 import {
   ConversationRecordStore,

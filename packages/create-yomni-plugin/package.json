@@ -1,0 +1,31 @@
+{
+  "name": "create-yomni-plugin",
+  "version": "0.1.0",
+  "description": "Create an independent Yomni plugin with build, package and npm release commands.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "bin": {
+    "create-yomni-plugin": "./bin/create.mjs"
+  },
+  "files": [
+    "bin",
+    "template",
+    "dist",
+    "examples/plugins/hello"
+  ],
+  "scripts": {
+    "prepack": "node tools/prepare.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ezerror/pal.git",
+    "directory": "packages/create-yomni-plugin"
+  }
+}

@@ -2,13 +2,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginUiRequest } from "@anypal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginUiRequest } from "@yomni/contracts";
 import {
   REMOTE_WORKSPACE_READ,
   REMOTE_WORKSPACE_WRITE,
-} from "@anypal/contracts/ssh";
-import type { RemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+} from "@yomni/contracts/ssh";
+import type { RemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { FileCommandService } from "../../../src/main/plugins/files/file-command-service";
 import { registerFileNavigation } from "../../../src/main/plugins/navigation/file-navigation-service";
 import { registerBrowserNavigation } from "../../../src/main/plugins/navigation/browser-navigation-service";

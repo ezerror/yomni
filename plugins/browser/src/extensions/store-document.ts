@@ -7,7 +7,7 @@ interface StoreDocument {
   ipc: { handle(channel: string, listener: (...args: any[]) => unknown): void };
   send(channel: string, ...args: unknown[]): void;
 }
-import type { WebPreviewState } from "@anypal/contracts";
+import type { WebPreviewState } from "@yomni/contracts";
 import { z } from "zod";
 import type { BrowserExtensionInfo } from "./browser-extensions";
 import { BrowserExtensionInstallError } from "./browser-extension-errors";

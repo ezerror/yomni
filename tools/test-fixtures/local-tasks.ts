@@ -4,7 +4,7 @@ import type {
   PluginTaskStart,
   TaskHandle,
   TaskSnapshot,
-} from "@anypal/contracts/public-tasks";
+} from "@yomni/contracts/public-tasks";
 
 /** Local task API double for source-function tests; no host-integration claims. */
 export function localTasks(

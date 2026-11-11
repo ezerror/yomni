@@ -1,13 +1,13 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import type {
   PluginModule,
   ToolDefinition,
   PluginSlotContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
 import { KnowledgeStore, MAX_DOCUMENT_CHARS } from "./store.ts";
 import type { KnowledgeMatch } from "./search.ts";
@@ -20,7 +20,7 @@ import { LibraryStore, type LibraryArea } from "./libraries.ts";
 import { SelectionStore } from "./selections.ts";
 import { initializeStorage } from "./storage.ts";
 import type { WorkbenchView } from "./view.ts";
-import { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models";
+import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 

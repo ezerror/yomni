@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PluginRuntime as HostPluginRuntime,
   type PluginSource,
-} from "@anypal/plugin-host";
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
+} from "@yomni/plugin-host";
+import { AgentPluginRuntime as PluginRuntime } from "@yomni/agent-host";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 import type {
   PluginManifest,
   PluginModule,
@@ -12,7 +12,7 @@ import type {
   ServiceCallContext,
   ServiceHandle,
   ToolContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const tool: ToolContribution = {
   definition: {
@@ -321,7 +321,7 @@ it("does not let UI context adapters replace host fields or one another", async 
 });
 it("owns resources independently of business scopes and renews activation on re-enable", async () => {
   let enabled = true;
-  let lifetime!: import("@anypal/contracts").PluginLifetime;
+  let lifetime!: import("@yomni/contracts").PluginLifetime;
   const runtime = new PluginRuntime(
     new ToolRegistry(),
     () => enabled,

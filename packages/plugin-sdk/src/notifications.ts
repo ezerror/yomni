@@ -6,9 +6,9 @@ export type {
   NotificationActionValues,
   NotificationPreferences,
   NotificationSnapshot,
-} from "@anypal/contracts/notifications-entry";
-export * from "@anypal/contracts/notifications-entry";
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+} from "@yomni/contracts/notifications-entry";
+export * from "@yomni/contracts/notifications-entry";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   NotificationInput,
   NotificationRecord,
@@ -20,7 +20,7 @@ import type {
   NotificationNavigation,
   NotificationViewContext,
   NotificationAnchor,
-} from "@anypal/contracts/notifications-entry";
+} from "@yomni/contracts/notifications-entry";
 
 export interface NotificationHandles {
   readonly query: ServiceHandle;

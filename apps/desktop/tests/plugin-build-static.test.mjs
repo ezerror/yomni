@@ -60,17 +60,17 @@ it("bundles nested styles and imported SVG/PNG assets into an offline host rende
     join(root, "node_modules/react/index.js"),
     "export default {};",
   );
-  await mkdir(join(root, "node_modules/@anypal/ui"), { recursive: true });
+  await mkdir(join(root, "node_modules/@yomni/ui"), { recursive: true });
   await writeFile(
-    join(root, "node_modules/@anypal/ui/package.json"),
-    '{"name":"@anypal/ui","type":"module","exports":{"./styles.css":"./styles.css"}}',
+    join(root, "node_modules/@yomni/ui/package.json"),
+    '{"name":"@yomni/ui","type":"module","exports":{"./styles.css":"./styles.css"}}',
   );
   for (const name of ["index.js", "markdown.js", "tool-execution.js"])
     await writeFile(
-      join(root, "node_modules/@anypal/ui", name),
+      join(root, "node_modules/@yomni/ui", name),
       "export const dummy = true;",
     );
-  await writeFile(join(root, "node_modules/@anypal/ui/styles.css"), "");
+  await writeFile(join(root, "node_modules/@yomni/ui/styles.css"), "");
   await mkdir(join(root, "ui"));
   await mkdir(join(root, "ui/assets"));
   const svg =
@@ -131,44 +131,83 @@ it("keeps each compiled UI module bound to its contributor during concurrent cal
   const manifest = readPluginManifest(root);
   manifest.hostRenderers = { main: { root: "dist/ui", entry: "main.js" } };
   await writePluginPackage(root, manifest);
-  await writePluginMetadata(root, { devDependencies: { "@anypal/plugin-sdk": "0.1.0", react: "19.1.1", "@anypal/ui": "0.1.0" } });
-  for (const [name, files] of Object.entries({
-    react: { "package.json": '{"type":"module","main":"index.js"}', "index.js": "export default {};" },
-    "@anypal/ui": {
-      "package.json": '{"type":"module","exports":{"./styles.css":"./styles.css"}}',
-      "styles.css": "", "index.js": "export const dummy = true;", "markdown.js": "export const dummy = true;", "tool-execution.js": "export const dummy = true;",
+  await writePluginMetadata(root, {
+    devDependencies: {
+      "@yomni/plugin-sdk": "0.1.0",
+      react: "19.1.1",
+      "@yomni/ui": "0.1.0",
     },
-    "@anypal/plugin-sdk": {
-      "package.json": '{"type":"module","exports":{".":"./index.js","./application":"./application.js","./application-clients":"./application-clients.js"}}',
-      "index.js": "export const __bindPluginModule = implementation => implementation;",
-      "application.js": 'export function applicationPlatform(){throw new Error("GLOBAL_PLATFORM_USED")}',
+  });
+  for (const [name, files] of Object.entries({
+    react: {
+      "package.json": '{"type":"module","main":"index.js"}',
+      "index.js": "export default {};",
+    },
+    "@yomni/ui": {
+      "package.json":
+        '{"type":"module","exports":{"./styles.css":"./styles.css"}}',
+      "styles.css": "",
+      "index.js": "export const dummy = true;",
+      "markdown.js": "export const dummy = true;",
+      "tool-execution.js": "export const dummy = true;",
+    },
+    "@yomni/plugin-sdk": {
+      "package.json":
+        '{"type":"module","exports":{".":"./index.js","./application":"./application.js","./application-clients":"./application-clients.js"}}',
+      "index.js":
+        "export const __bindPluginModule = implementation => implementation;",
+      "application.js":
+        'export function applicationPlatform(){throw new Error("GLOBAL_PLATFORM_USED")}',
       "application-clients.js": `export { applicationServices } from ${JSON.stringify(resolve("../../packages/plugin-sdk/dist/application-clients.js").replaceAll("\\", "/"))};`,
     },
   })) {
     const directory = join(root, "node_modules", name);
     await mkdir(directory, { recursive: true });
-    for (const [name, body] of Object.entries(files)) await writeFile(join(directory, name), body);
+    for (const [name, body] of Object.entries(files))
+      await writeFile(join(directory, name), body);
   }
-  await writeFile(join(root, "src/index.ts"), "export const activate = () => ({});");
+  await writeFile(
+    join(root, "src/index.ts"),
+    "export const activate = () => ({});",
+  );
   await mkdir(join(root, "ui"));
-  await writeFile(join(root, "ui/main.tsx"), 'import { applicationServices } from "@anypal/plugin-sdk/application-clients"; import { applicationPlatform } from "@anypal/plugin-sdk/application"; export function View(){return <section>view</section>} let count=0; export default async function run(wait){const n=++count; await wait; return [applicationPlatform().services.id,(await applicationServices().projects.list()).id,n];}');
+  await writeFile(
+    join(root, "ui/main.tsx"),
+    'import { applicationServices } from "@yomni/plugin-sdk/application-clients"; import { applicationPlatform } from "@yomni/plugin-sdk/application"; export function View(){return <section>view</section>} let count=0; export default async function run(wait){const n=++count; await wait; return [applicationPlatform().services.id,(await applicationServices().projects.list()).id,n];}',
+  );
   await buildPlugin(root);
   const source = await readFile(join(root, "dist/ui/main.js"), "utf8");
-  const { createPalFrontendModule } = await import(`data:text/javascript;base64,${Buffer.from(source).toString("base64")}`);
+  const { createPalFrontendModule } = await import(
+    `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
+  );
   const previous = globalThis.__palTrustedRenderer;
   globalThis.__palTrustedRenderer = { ...previous, react: React };
   try {
-  const view = createPalFrontendModule({}).View();
-  expect(view.type).toBe("section");
-  expect(view.props.children).toBe("view");
-  const first = createPalFrontendModule({ services: { id: "first", call: async () => ({ snapshot: { id: "first" } }) } }).default;
-  const second = createPalFrontendModule({ services: { id: "second", call: async () => ({ snapshot: { id: "second" } }) } }).default;
-  let release;
-  const pending = first(new Promise(resolve => { release = resolve; }));
-  expect(await second(Promise.resolve())).toEqual(["second", "second", 1]);
-  release();
-  expect(await pending).toEqual(["first", "first", 1]);
-  expect(await first(Promise.resolve())).toEqual(["first", "first", 2]);
+    const view = createPalFrontendModule({}).View();
+    expect(view.type).toBe("section");
+    expect(view.props.children).toBe("view");
+    const first = createPalFrontendModule({
+      services: {
+        id: "first",
+        call: async () => ({ snapshot: { id: "first" } }),
+      },
+    }).default;
+    const second = createPalFrontendModule({
+      services: {
+        id: "second",
+        call: async () => ({ snapshot: { id: "second" } }),
+      },
+    }).default;
+    let release;
+    const pending = first(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    expect(await second(Promise.resolve())).toEqual(["second", "second", 1]);
+    release();
+    expect(await pending).toEqual(["first", "first", 1]);
+    expect(await first(Promise.resolve())).toEqual(["first", "first", 2]);
   } finally {
     globalThis.__palTrustedRenderer = previous;
   }
@@ -183,7 +222,7 @@ it("shares named APIs exposed through a CommonJS default object", async () => {
       "package.json": '{"type":"module","main":"index.js"}',
       "index.js": "export default {};",
     },
-    "@anypal/ui": {
+    "@yomni/ui": {
       "package.json":
         '{"type":"module","exports":{"./styles.css":"./styles.css"}}',
       "styles.css": "",
@@ -236,7 +275,7 @@ it("runs the compiler CLI through an npm workspace package link", async () => {
   );
   const result = await promisify(execFile)(
     process.execPath,
-    [resolve("../../node_modules/@anypal/plugin-build/dist/build.mjs"), root],
+    [resolve("../../node_modules/@yomni/plugin-build/dist/build.mjs"), root],
     { windowsHide: true, env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" } },
   );
   expect(result.stdout).toContain("built test.static@0.1.0");
@@ -376,7 +415,7 @@ it("emits frontend fonts beside bundled CSS for self-only surfaces", async () =>
   ).toBe("WOFF2_FONT_BYTES");
 });
 
-it.each(["@anypal/ui", "@anypal/ui/primitives"])(
+it.each(["@yomni/ui", "@yomni/ui/primitives"])(
   "host renderers keep only used public UI exports and retain shared component identity (%s)",
   async (specifier) => {
     const manifest = readPluginManifest(root);
@@ -385,7 +424,7 @@ it.each(["@anypal/ui", "@anypal/ui/primitives"])(
     const metadata = JSON.parse(
       await readFile(join(root, "package.json"), "utf8"),
     );
-    metadata.peerDependencies = { "@anypal/ui": "*" };
+    metadata.peerDependencies = { "@yomni/ui": "*" };
     await writeFile(join(root, "package.json"), JSON.stringify(metadata));
     await writeFile(
       join(root, "src/index.ts"),
@@ -403,11 +442,11 @@ it.each(["@anypal/ui", "@anypal/ui/primitives"])(
       '{"name":"react","type":"module","main":"index.js"}',
     );
     await writeFile(join(libs, "react/index.js"), "export default {};");
-    const ui = join(libs, "@anypal/ui");
+    const ui = join(libs, "@yomni/ui");
     await mkdir(ui, { recursive: true });
     await writeFile(
       join(ui, "package.json"),
-      '{"name":"@anypal/ui","type":"module","exports":{"./styles.css":"./styles.css","./primitives":{"import":"./primitives.js"}}}',
+      '{"name":"@yomni/ui","type":"module","exports":{"./styles.css":"./styles.css","./primitives":{"import":"./primitives.js"}}}',
     );
     await writeFile(join(ui, "styles.css"), "");
     await writeFile(

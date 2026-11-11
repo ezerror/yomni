@@ -60,11 +60,11 @@ describe("Telegram addressed command parsing", () => {
     },
   );
   it("preserves all parameters and ordinary body mentions", () => {
-    const text = "/answer@PAL_BOT abc123  1,2\nkeep @pal_bot and @other_bot";
+    const text = "/answer@YOMNI_BOT abc123  1,2\nkeep @pal_bot and @other_bot";
     const message = parseTelegramMessage(
       update(text, {
         entities: [
-          { type: "bot_command", offset: 0, length: "/answer@PAL_BOT".length },
+          { type: "bot_command", offset: 0, length: "/answer@YOMNI_BOT".length },
         ],
       }),
       "pal_bot",
@@ -76,13 +76,13 @@ describe("Telegram addressed command parsing", () => {
     expect(parseTelegramMessage(update(prose), "pal_bot")?.text).toBe(prose);
   });
   it("applies the same leading-command rule to edited media captions", () => {
-    const caption = "/approve@PAL_BOT a1b2c3 2";
+    const caption = "/approve@YOMNI_BOT a1b2c3 2";
     const message = parseTelegramMessage(
       update(caption, {
         caption: true,
         edited: true,
         entities: [
-          { type: "bot_command", offset: 0, length: "/approve@PAL_BOT".length },
+          { type: "bot_command", offset: 0, length: "/approve@YOMNI_BOT".length },
         ],
       }),
       "pal_bot",
@@ -208,7 +208,7 @@ describe("Telegram commands through ChannelRuntime", () => {
   it("/stop@bot stops the exact existing run and never dispatches a model input", async () => {
     const { store, account, receive, starts, stops, replies } =
       await runtimeFixture();
-    const raw = update("/stop@PAL_BOT");
+    const raw = update("/stop@YOMNI_BOT");
     const parsed = parseTelegramMessage(raw, "pal_bot")!;
     await store.saveRoute({
       key: routeKey(account.id, parsed),

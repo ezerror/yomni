@@ -3,10 +3,10 @@ import {
   preferenceScopeLayers,
   type PreferenceScope,
   type PreferenceScopeSource,
-} from "@anypal/contracts/preference-scope";
-import type { ApprovalMode, ToolDefinition } from "@anypal/contracts";
-import type { ToolLoadingMode } from "@anypal/contracts";
-import type { AgentToolsRememberedApproval } from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts/preference-scope";
+import type { ApprovalMode, ToolDefinition } from "@yomni/contracts";
+import type { ToolLoadingMode } from "@yomni/contracts";
+import type { AgentToolsRememberedApproval } from "@yomni/contracts/agent-tools";
 import { readJson, writeJson } from "./private-json";
 type Scope = {
   tools: Record<string, ToolLoadingMode>;

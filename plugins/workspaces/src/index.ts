@@ -1,17 +1,17 @@
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import { join } from "node:path";
 import { z } from "zod";
 import type {
   PluginModule,
   PluginPermissionDefinition,
   PluginServiceMethod,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
 import {
   WORKSPACE_RESOURCES_CONTRACT,
   WORKSPACE_LEASES_CONTRACT,
   WORKSPACE_REMOVALS_CONTRACT,
-} from "@anypal/contracts/workspace-resources";
+} from "@yomni/contracts/workspace-resources";
 import { WorkspaceResources } from "./resources";
 import { WorkspaceStore } from "./store";
 

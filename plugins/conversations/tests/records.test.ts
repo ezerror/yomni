@@ -10,14 +10,14 @@ import {
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   CONVERSATION_RECORDS_OWNER,
   CONVERSATION_RECORDS_QUERY,
   CONVERSATION_RECORDS_WRITE,
   type ConversationRecordSnapshot,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 import { activate } from "../src/index";
 import manifest from "../pal-manifest.json";
 import { ConversationRecordStore, commitInput } from "../src/record-store";

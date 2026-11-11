@@ -88,7 +88,7 @@ it("isolates encrypted secrets by owner and supports concurrent writes and clear
   await first.deleteSecret("key");
   expect(await first.getSecret("key")).toBeUndefined();
 });
-it("keeps the same owner's secrets separate between PAL profiles", async () => {
+it("keeps the same owner's secrets separate between Yomni profiles", async () => {
   const firstDirectory = state.directory;
   await api().setSecret("key", "first-profile-secret");
   const second = profilePaths(join(state.root, "second-profile"));

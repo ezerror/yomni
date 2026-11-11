@@ -13,7 +13,7 @@ await writeFile(
   join(root, "fixture/manifest.json"),
   JSON.stringify({
     manifest_version: 3,
-    name: "PAL runtime fixture",
+    name: "Yomni runtime fixture",
     version: "1.0.0",
     content_scripts: [{ matches: ["http://127.0.0.1/*"], js: ["content.js"] }],
     action: { default_popup: "popup.html" },

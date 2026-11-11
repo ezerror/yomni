@@ -1,18 +1,18 @@
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import { runProtocolSource } from "./run-protocol";
 import { builtSource } from "../../../../tools/test-fixtures/run-owner";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { PluginRuntime } from "@anypal/plugin-host";
-import type { ToolContext } from "@anypal/contracts";
+import { PluginRuntime } from "@yomni/plugin-host";
+import type { ToolContext } from "@yomni/contracts";
 import { ProjectClient } from "../../../../tools/test-fixtures/project-client";
 import { projectOwnerSources } from "./project-owner";
 import {
   WorkspaceResourceClient,
   WORKSPACE_RESOURCES_CONTRACT,
-} from "@anypal/plugin-sdk/workspace-resources";
+} from "@yomni/plugin-sdk/workspace-resources";
 import type { ConversationService } from "../../src/main/services/conversation-service";
 import {
   conversationOwnerSources,
@@ -59,10 +59,20 @@ export async function bundledPluginHost(root: string) {
   let observer!: PluginContext;
   const providers = [
     await localPluginSource(
-      join(process.env.PAL_PLUGINS_DIR ?? "../../plugins", "agent-tools"),
+      join(
+        process.env.YOMNI_PLUGINS_DIR ??
+          process.env.PAL_PLUGINS_DIR ??
+          "../../plugins",
+        "agent-tools",
+      ),
     ),
     await localPluginSource(
-      join(process.env.PAL_PLUGINS_DIR ?? "../../plugins", "agent-support"),
+      join(
+        process.env.YOMNI_PLUGINS_DIR ??
+          process.env.PAL_PLUGINS_DIR ??
+          "../../plugins",
+        "agent-support",
+      ),
     ),
     {
       manifest: {
@@ -139,9 +149,7 @@ export async function bundledPluginHost(root: string) {
         },
       },
       load: async () => ({
-        activate: async (
-          context: import("@anypal/contracts").PluginContext,
-        ) => {
+        activate: async (context: import("@yomni/contracts").PluginContext) => {
           await projects.connect(
             context.services!.catalog!,
             context.services!.operations!,
@@ -152,18 +160,27 @@ export async function bundledPluginHost(root: string) {
     },
     await localPluginSource(
       join(
-        process.env.PAL_PLUGINS_DIR ?? "../../plugins",
+        process.env.YOMNI_PLUGINS_DIR ??
+          process.env.PAL_PLUGINS_DIR ??
+          "../../plugins",
         "conversation-views",
       ),
     ),
     await localPluginSource(
       join(
-        process.env.PAL_PLUGINS_DIR ?? "../../plugins",
+        process.env.YOMNI_PLUGINS_DIR ??
+          process.env.PAL_PLUGINS_DIR ??
+          "../../plugins",
         "conversation-workspaces",
       ),
     ),
     await localPluginSource(
-      join(process.env.PAL_PLUGINS_DIR ?? "../../plugins", "executors"),
+      join(
+        process.env.YOMNI_PLUGINS_DIR ??
+          process.env.PAL_PLUGINS_DIR ??
+          "../../plugins",
+        "executors",
+      ),
     ),
     await builtSource("workbench"),
     appShellSource(() => {}),

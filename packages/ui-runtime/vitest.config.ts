@@ -4,19 +4,19 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^@anypal\/plugin-sdk\/(.*)$/,
+        find: /^@yomni\/plugin-sdk\/(.*)$/,
         replacement: fileURLToPath(
           new URL("../plugin-sdk/src/$1", import.meta.url),
         ),
       },
       {
-        find: /^@anypal\/contracts$/,
+        find: /^@yomni\/contracts$/,
         replacement: fileURLToPath(
           new URL("../contracts/src/index.ts", import.meta.url),
         ),
       },
       {
-        find: /^@anypal\/contracts\/(.*)$/,
+        find: /^@yomni\/contracts\/(.*)$/,
         replacement: fileURLToPath(
           new URL("../contracts/src/$1", import.meta.url),
         ),

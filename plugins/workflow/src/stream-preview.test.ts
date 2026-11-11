@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ToolContext } from "@anypal/contracts";
+import type { ToolContext } from "@yomni/contracts";
 import { StreamingWorkflowPreview } from "./stream-preview";
 
 const context = {

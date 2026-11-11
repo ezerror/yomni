@@ -21,7 +21,7 @@
         "titlePattern": "QQ\\ QR\\ binding\\ retries\\ a\\ transient\\ poll\\ and\\ consumes\\ expired\\ or\\ decrypted\\ credentials"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -33,7 +33,7 @@
         "titlePattern": "QQ\\ QR\\ binding\\ retries\\ a\\ transient\\ poll\\ and\\ consumes\\ expired\\ or\\ decrypted\\ credentials"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -45,7 +45,7 @@
         "titlePattern": "QQ\\ QR\\ binding\\ retries\\ a\\ transient\\ poll\\ and\\ consumes\\ expired\\ or\\ decrypted\\ credentials"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -57,7 +57,7 @@
         "titlePattern": "QQ\\ QR\\ binding\\ retries\\ a\\ transient\\ poll\\ and\\ consumes\\ expired\\ or\\ decrypted\\ credentials"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -69,7 +69,7 @@
         "titlePattern": "QQ\\ QR\\ binding\\ retries\\ a\\ transient\\ poll\\ and\\ consumes\\ expired\\ or\\ decrypted\\ credentials"
       }
     ],
-    "reason": "PAL exposes cancellable begin/poll actions rather than a blocking Python wait(); a transient failure retains the opaque flow so the next poll can recover."
+    "reason": "Yomni exposes cancellable begin/poll actions rather than a blocking Python wait(); a transient failure retains the opaque flow so the next poll can recover."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -81,14 +81,14 @@
         "titlePattern": "shares\\ recent\\ context\\ policy\\ across\\ platforms\\ and\\ preprocesses\\ before\\ activation"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
     "sourceTest": "TestQQChannelUnit.test_channel_id",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python channel_type property is replaced by the declared PAL ChannelKind/catalog identity; no Python channel instance ID accessor exists."
+    "reason": "Python channel_type property is replaced by the declared Yomni ChannelKind/catalog identity; no Python channel instance ID accessor exists."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -100,7 +100,7 @@
         "titlePattern": "QQ\\ sparse\\ proactive\\ metadata\\ defaults\\ to\\ a\\ C2C\\ conversation\\ destination"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -112,7 +112,7 @@
         "titlePattern": "QQ\\ TestQQMsgSeq\\.test_send_message_proactive_no_seq"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -124,7 +124,7 @@
         "titlePattern": "QQ\\ sparse\\ proactive\\ metadata\\ defaults\\ to\\ a\\ C2C\\ conversation\\ destination"
       }
     ],
-    "reason": "PAL persists account/conversation routes and derives the native destination at send time instead of creating Python ChannelSubject objects."
+    "reason": "Yomni persists account/conversation routes and derives the native destination at send time instead of creating Python ChannelSubject objects."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -136,7 +136,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "PAL uses QQBot access-token authentication for modern QQ endpoints, preserving the previously fixed auth contract rather than the reference legacy Bot app.token assertion."
+    "reason": "Yomni uses QQBot access-token authentication for modern QQ endpoints, preserving the previously fixed auth contract rather than the reference legacy Bot app.token assertion."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -148,7 +148,7 @@
         "titlePattern": "QQ\\ inbound\\ identity\\ text\\ ASR\\ and\\ attachment\\ routing"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -164,7 +164,7 @@
         "titlePattern": "QQ\\ AT\\ event\\ strips\\ a\\ leading\\ bot\\ user\\ mention\\ distinct\\ from\\ its\\ application\\ ID"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -176,7 +176,7 @@
         "titlePattern": "retains\\ QQ\\ voice\\ transcripts,\\ inline\\ images\\ and\\ authenticated\\ QR\\ secrets"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -188,7 +188,7 @@
         "titlePattern": "QQ\\ inbound\\ identity\\ text\\ ASR\\ and\\ attachment\\ routing"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -200,7 +200,7 @@
         "titlePattern": "QQ\\ inbound\\ identity\\ text\\ ASR\\ and\\ attachment\\ routing"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -212,7 +212,7 @@
         "titlePattern": "QQ\\ TestQQChannelUnit\\.test_parse_inbound_classifies_qq_voice_without_asr_as_audio"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -224,7 +224,7 @@
         "titlePattern": "QQ\\ TestQQChannelUnit\\.test_group_bot_mention_is_removed_and_generic_file_mime_is_deferred"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -236,7 +236,7 @@
         "titlePattern": "QQ\\ TestQQChannelUnit\\.test_parse_inbound_with_quoted_pdf_attachment"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -260,7 +260,7 @@
         "titlePattern": "QQ\\ inbound\\ identity\\ text\\ ASR\\ and\\ attachment\\ routing"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -272,7 +272,7 @@
         "titlePattern": "QQ\\ inbound\\ identity\\ text\\ ASR\\ and\\ attachment\\ routing"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -284,7 +284,7 @@
         "titlePattern": "waits\\ for\\ a\\ group\\ mention\\ and\\ includes\\ only\\ configured\\ recent\\ QQ\\ context"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -296,7 +296,7 @@
         "titlePattern": "retains\\ passive\\ file\\-only\\ group\\ messages\\ until\\ the\\ next\\ mention"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -308,7 +308,7 @@
         "titlePattern": "includes\\ platform\\ recent\\ history\\ and\\ its\\ media\\ in\\ the\\ triggered\\ native\\ input"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -320,7 +320,7 @@
         "titlePattern": "does\\ not\\ dispatch\\ the\\ same\\ platform\\ delivery\\ twice"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -332,7 +332,7 @@
         "titlePattern": "QQ\\ inbound\\ identity\\ text\\ ASR\\ and\\ attachment\\ routing"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -344,7 +344,7 @@
         "titlePattern": "QQ\\ static\\ Markdown\\ routing\\ and\\ fallback\\ c2c"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -356,7 +356,7 @@
         "titlePattern": "QQ\\ static\\ Markdown\\ routing\\ and\\ fallback\\ group"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -368,7 +368,7 @@
         "titlePattern": "QQ\\ static\\ Markdown\\ routing\\ and\\ fallback\\ channel"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -380,7 +380,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -392,7 +392,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -404,7 +404,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -416,7 +416,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -428,7 +428,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -440,7 +440,7 @@
         "titlePattern": "QQ\\ static\\ reply\\ counters\\ are\\ independent\\ and\\ bounded\\ after\\ eviction"
       }
     ],
-    "reason": "PAL uses a bounded per-inbound sequence map; exact wall-clock initialization is a private Python implementation detail, while independent increments and eviction are exercised."
+    "reason": "Yomni uses a bounded per-inbound sequence map; exact wall-clock initialization is a private Python implementation detail, while independent increments and eviction are exercised."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -452,7 +452,7 @@
         "titlePattern": "QQ\\ static\\ reply\\ counters\\ are\\ independent\\ and\\ bounded\\ after\\ eviction"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -464,7 +464,7 @@
         "titlePattern": "QQ\\ static\\ Markdown\\ routing\\ and\\ fallback\\ c2c"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -488,7 +488,7 @@
         "titlePattern": "QQ\\ static\\ Markdown\\ routing\\ and\\ fallback\\ c2c"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -500,7 +500,7 @@
         "titlePattern": "QQ\\ inbound\\ identity\\ text\\ ASR\\ and\\ attachment\\ routing"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -512,7 +512,7 @@
         "titlePattern": "QQ\\ inbound\\ identity\\ text\\ ASR\\ and\\ attachment\\ routing"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -536,7 +536,7 @@
         "titlePattern": "QQ\\ local\\ generic\\ guild\\ files\\ remain\\ visible\\ while\\ native\\ C2C\\ uploads\\ preserve\\ bytes"
       }
     ],
-    "reason": "Native PAL attachment bytes replace arbitrary local_path reads; the exact bytes become file_data and the reply uses returned file_info."
+    "reason": "Native Yomni attachment bytes replace arbitrary local_path reads; the exact bytes become file_data and the reply uses returned file_info."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -548,7 +548,7 @@
         "titlePattern": "QQ\\ local\\ generic\\ guild\\ files\\ remain\\ visible\\ while\\ native\\ C2C\\ uploads\\ preserve\\ bytes"
       }
     ],
-    "reason": "PAL prioritizes already available native bytes; URL-only failure is downloaded once and retried as base64."
+    "reason": "Yomni prioritizes already available native bytes; URL-only failure is downloaded once and retried as base64."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -560,7 +560,7 @@
         "titlePattern": "QQ\\ local\\ generic\\ guild\\ files\\ remain\\ visible\\ while\\ native\\ C2C\\ uploads\\ preserve\\ bytes"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -572,7 +572,7 @@
         "titlePattern": "sends\\ the\\ native\\ snapshot\\ PNG\\ bytes\\ as\\ a\\ QQ\\ guild\\ image\\ upload"
       }
     ],
-    "reason": "PAL retains its stronger native guild-image multipart support. Generic local guild files produce an explicit marker, covered by the companion media parity test."
+    "reason": "Yomni retains its stronger native guild-image multipart support. Generic local guild files produce an explicit marker, covered by the companion media parity test."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -584,7 +584,7 @@
         "titlePattern": "QQ\\ local\\ generic\\ guild\\ files\\ remain\\ visible\\ while\\ native\\ C2C\\ uploads\\ preserve\\ bytes"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -596,7 +596,7 @@
         "titlePattern": "QQ\\ refreshes\\ access\\ on\\ 401\\ and\\ before\\ short\\ hard\\ expiry"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -608,7 +608,7 @@
         "titlePattern": "QQ\\ refreshes\\ access\\ on\\ 401\\ and\\ before\\ short\\ hard\\ expiry"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -620,7 +620,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -632,7 +632,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -644,7 +644,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -656,7 +656,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -668,7 +668,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -680,7 +680,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq.py",
@@ -692,7 +692,7 @@
         "titlePattern": "QQ\\ real\\ gateway\\ HELLO\\ READY\\ resume\\ invalid\\-session\\ and\\ start\\-stop\\ preserve\\ authentication"
       }
     ],
-    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared PAL gateway lifecycle."
+    "reason": "The live loopback gateway exercises authenticated READY, reconnect OP7, recoverable OP9 RESUME with seq, non-resumable OP9 fresh IDENTIFY and token refresh. Python private backoff fields are replaced by the shared Yomni gateway lifecycle."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -884,14 +884,14 @@
         "titlePattern": "QQ\\ static\\ Markdown\\ routing\\ and\\ fallback\\ c2c"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
     "sourceTest": "TestQQChannelStream.test_legacy_streaming_flag_does_not_control_c2c",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "The Python legacy streaming/c2c_streaming flag precedence is not a PAL configuration model. PAL explicitly selects streaming or invoke via ChannelAccount.responseMode, tested in static routing and live C2C streaming cases."
+    "reason": "The Python legacy streaming/c2c_streaming flag precedence is not a Yomni configuration model. Yomni explicitly selects streaming or invoke via ChannelAccount.responseMode, tested in static routing and live C2C streaming cases."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -903,7 +903,7 @@
         "titlePattern": "QQ\\ hold\\ starts\\ model\\ input\\ before\\ HTTP\\ returns\\ and\\ refreshes\\ the\\ hold\\ until\\ completion"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -915,7 +915,7 @@
         "titlePattern": "QQ\\ hold\\ starts\\ model\\ input\\ before\\ HTTP\\ returns\\ and\\ refreshes\\ the\\ hold\\ until\\ completion"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -927,7 +927,7 @@
         "titlePattern": "QQ\\ static\\ Markdown\\ routing\\ and\\ fallback\\ group"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -939,7 +939,7 @@
         "titlePattern": "QQ\\ stream\\ failure\\ 400\\ falls\\ back\\ to\\ a\\ completed\\ static\\ answer"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -951,7 +951,7 @@
         "titlePattern": "QQ\\ stream\\ failure\\ 200\\ falls\\ back\\ to\\ a\\ completed\\ static\\ answer"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -963,7 +963,7 @@
         "titlePattern": "QQ\\ hold\\-only\\ stream\\ failure\\ still\\ delivers\\ static\\ completion\\ and\\ media\\ after\\ DONE"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -975,7 +975,7 @@
         "titlePattern": "reserves\\ one\\ rate\\ slot\\ for\\ the\\ whole\\ streamed\\ reply"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -987,7 +987,7 @@
         "titlePattern": "QQ\\ hold\\-only\\ stream\\ failure\\ still\\ delivers\\ static\\ completion\\ and\\ media\\ after\\ DONE"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -999,7 +999,7 @@
         "titlePattern": "QQ\\ hold\\ starts\\ model\\ input\\ before\\ HTTP\\ returns\\ and\\ refreshes\\ the\\ hold\\ until\\ completion"
       }
     ],
-    "reason": "PAL declares responseMode instead of Python c2c_streaming. Native stream sessions use 150ms throttle and 3s keepalive defaults and accept explicit timer overrides; invoke is covered separately."
+    "reason": "Yomni declares responseMode instead of Python c2c_streaming. Native stream sessions use 150ms throttle and 3s keepalive defaults and accept explicit timer overrides; invoke is covered separately."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -1015,7 +1015,7 @@
         "titlePattern": "resets\\ pre\\-tool\\ narration\\ before\\ forwarding\\ the\\ authoritative\\ native\\ answer"
       }
     ],
-    "reason": "PAL observes native snapshot toolHints rather than Python tool_start events. The common runtime emits reset markers when tools appear and on the final authoritative assistant answer; QQ clears pending/accepted narration while retaining stream identity/index. The original incomplete narration is never emitted, and an accepted complete prefix is explicitly replaced."
+    "reason": "Yomni observes native snapshot toolHints rather than Python tool_start events. The common runtime emits reset markers when tools appear and on the final authoritative assistant answer; QQ clears pending/accepted narration while retaining stream identity/index. The original incomplete narration is never emitted, and an accepted complete prefix is explicitly replaced."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -1027,7 +1027,7 @@
         "titlePattern": "QQ\\ hold\\ starts\\ model\\ input\\ before\\ HTTP\\ returns\\ and\\ refreshes\\ the\\ hold\\ until\\ completion"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -1039,7 +1039,7 @@
         "titlePattern": "QQ\\ TestQQChannelStream\\.test_incomplete_table_is_not_streamed_until_first_row"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream.py",
@@ -1051,7 +1051,7 @@
         "titlePattern": "QQ\\ TestQQChannelStream\\.test_think_tags_stay_out_of_streamed_answer"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_qq_stream_blocks.py",
@@ -1231,7 +1231,7 @@
         "titlePattern": "Weixin\\ account\\ selection\\ and\\ fresh\\ context\\ win\\ over\\ stale\\ reply\\ metadata"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1243,7 +1243,7 @@
         "titlePattern": "Weixin\\ TestWeixinTyping\\.test_send_typing_silent_when_no_account"
       }
     ],
-    "reason": "PAL permits an unbound editor draft, but probe rejects empty credentials and typing remains silent; saved tokenless arrays are rejected by the public store contract."
+    "reason": "Yomni permits an unbound editor draft, but probe rejects empty credentials and typing remains silent; saved tokenless arrays are rejected by the public store contract."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1255,7 +1255,7 @@
         "titlePattern": "Weixin\\ account\\ selection\\ and\\ fresh\\ context\\ win\\ over\\ stale\\ reply\\ metadata"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1267,7 +1267,7 @@
         "titlePattern": "media\\ platform\\ defaults\\ and\\ explicit\\ display\\ constraints\\ weixin"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1279,7 +1279,7 @@
         "titlePattern": "Weixin\\ account\\ selection\\ and\\ fresh\\ context\\ win\\ over\\ stale\\ reply\\ metadata"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1291,7 +1291,7 @@
         "titlePattern": "Weixin\\ parses\\ text\\ empty\\ images\\ files\\ and\\ encrypted\\ PDF\\ bytes\\ with\\ account\\ context"
       }
     ],
-    "reason": "PAL passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
+    "reason": "Yomni passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1303,7 +1303,7 @@
         "titlePattern": "Weixin\\ parses\\ text\\ empty\\ images\\ files\\ and\\ encrypted\\ PDF\\ bytes\\ with\\ account\\ context"
       }
     ],
-    "reason": "PAL passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
+    "reason": "Yomni passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1315,7 +1315,7 @@
         "titlePattern": "Weixin\\ parses\\ text\\ empty\\ images\\ files\\ and\\ encrypted\\ PDF\\ bytes\\ with\\ account\\ context"
       }
     ],
-    "reason": "PAL passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
+    "reason": "Yomni passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1327,14 +1327,14 @@
         "titlePattern": "Weixin\\ parses\\ text\\ empty\\ images\\ files\\ and\\ encrypted\\ PDF\\ bytes\\ with\\ account\\ context"
       }
     ],
-    "reason": "PAL passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
+    "reason": "Yomni passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
     "sourceTest": "TestWeixinChannelUnit.test_parse_inbound_returns_existing",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python parse_inbound accepts an already constructed InboundMessage. PAL adapters accept only platform wire payloads and emit typed ChannelMessage values once; there is no reparse/passthrough API."
+    "reason": "Python parse_inbound accepts an already constructed InboundMessage. Yomni adapters accept only platform wire payloads and emit typed ChannelMessage values once; there is no reparse/passthrough API."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1346,7 +1346,7 @@
         "titlePattern": "Weixin\\ parses\\ text\\ empty\\ images\\ files\\ and\\ encrypted\\ PDF\\ bytes\\ with\\ account\\ context"
       }
     ],
-    "reason": "PAL passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
+    "reason": "Yomni passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1358,7 +1358,7 @@
         "titlePattern": "media\\ platform\\ defaults\\ and\\ explicit\\ display\\ constraints\\ weixin"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1370,7 +1370,7 @@
         "titlePattern": "Weixin\\ TestWeixinChannelUnit\\.test_poll_session_expired_pauses"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1382,7 +1382,7 @@
         "titlePattern": "Weixin\\ account\\ selection\\ and\\ fresh\\ context\\ win\\ over\\ stale\\ reply\\ metadata"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1394,7 +1394,7 @@
         "titlePattern": "Weixin\\ account\\ selection\\ and\\ fresh\\ context\\ win\\ over\\ stale\\ reply\\ metadata"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1406,7 +1406,7 @@
         "titlePattern": "Weixin\\ stale\\ context\\ retry\\ \\-2\\ discards\\ only\\ the\\ rejected\\ context"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1418,7 +1418,7 @@
         "titlePattern": "Weixin\\ local\\ file\\ upload\\ uses\\ native\\ encrypted\\ media"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1430,7 +1430,7 @@
         "titlePattern": "Weixin\\ parses\\ text\\ empty\\ images\\ files\\ and\\ encrypted\\ PDF\\ bytes\\ with\\ account\\ context"
       }
     ],
-    "reason": "PAL passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
+    "reason": "Yomni passes decrypted bounded native bytes to the public attachment bridge rather than exposing Python backend local_path strings; PDF bytes, filename, MIME, account and live context are asserted."
   },
   {
     "sourceFile": "tests/channels/test_weixin.py",
@@ -1442,7 +1442,7 @@
         "titlePattern": "Weixin\\ TestWeixinChannelUnit\\.test_poll_session_expired_pauses"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_xiaoyi.py",
@@ -1454,7 +1454,7 @@
         "titlePattern": "media\\ platform\\ defaults\\ and\\ explicit\\ display\\ constraints\\ xiaoyi"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_xiaoyi.py",
@@ -1466,7 +1466,7 @@
         "titlePattern": "Xiaoyi\\ TestXiaoyiChannelUnit\\.test_parse_inbound"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_xiaoyi.py",
@@ -1478,7 +1478,7 @@
         "titlePattern": "authenticates\\ a\\ real\\ local\\ socket,\\ deduplicates\\ requests\\ and\\ appends\\ only\\ new\\ response\\ text"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1490,7 +1490,7 @@
         "titlePattern": "Yuanbao\\ config\\ aliases\\ and\\ signed\\ token\\ headers\\ retain\\ the\\ frontend\\ contract"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1502,7 +1502,7 @@
         "titlePattern": "Yuanbao\\ config\\ aliases\\ and\\ signed\\ token\\ headers\\ retain\\ the\\ frontend\\ contract"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1514,7 +1514,7 @@
         "titlePattern": "Yuanbao\\ config\\ aliases\\ and\\ signed\\ token\\ headers\\ retain\\ the\\ frontend\\ contract"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1526,7 +1526,7 @@
         "titlePattern": "Yuanbao\\ config\\ aliases\\ and\\ signed\\ token\\ headers\\ retain\\ the\\ frontend\\ contract"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1538,7 +1538,7 @@
         "titlePattern": "Yuanbao\\ missing\\ app\\ credentials\\ never\\ start\\ a\\ network\\ request"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1550,7 +1550,7 @@
         "titlePattern": "Yuanbao\\ standalone\\ probe\\ authenticates\\ a\\ real\\ local\\ socket\\ without\\ dispatching\\ messages"
       }
     ],
-    "reason": "PAL has no Python ChannelManager probe_mode. It retains the stronger authenticated auth-bind probe, checked against a local websocket and cleaned up without dispatch; valid app_key/app_secret require no preconfigured bot/token."
+    "reason": "Yomni has no Python ChannelManager probe_mode. It retains the stronger authenticated auth-bind probe, checked against a local websocket and cleaned up without dispatch; valid app_key/app_secret require no preconfigured bot/token."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1562,7 +1562,7 @@
         "titlePattern": "Yuanbao\\ standalone\\ probe\\ authenticates\\ a\\ real\\ local\\ socket\\ without\\ dispatching\\ messages"
       }
     ],
-    "reason": "PAL has no Python ChannelManager probe_mode. It retains the stronger authenticated auth-bind probe, checked against a local websocket and cleaned up without dispatch; valid app_key/app_secret require no preconfigured bot/token."
+    "reason": "Yomni has no Python ChannelManager probe_mode. It retains the stronger authenticated auth-bind probe, checked against a local websocket and cleaned up without dispatch; valid app_key/app_secret require no preconfigured bot/token."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1574,7 +1574,7 @@
         "titlePattern": "matches\\ golden\\ protobuf\\ frames\\ and\\ HMAC/COS\\ signatures\\ from\\ pinned\\ octop\\-gateway"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1586,7 +1586,7 @@
         "titlePattern": "Yuanbao\\ test_resource_id_from_url_ignores_malformed_url"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1598,7 +1598,7 @@
         "titlePattern": "Yuanbao\\ config\\ aliases\\ and\\ signed\\ token\\ headers\\ retain\\ the\\ frontend\\ contract"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1610,7 +1610,7 @@
         "titlePattern": "Yuanbao\\ test_fetch_remote_media_refreshes_token_on_resource_download_401"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1622,7 +1622,7 @@
         "titlePattern": "Yuanbao\\ test_fetch_remote_media_refreshes_token_on_resource_download_401"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1634,7 +1634,7 @@
         "titlePattern": "Yuanbao\\ C2C/group\\ text\\ identity\\ and\\ legacy\\ metadata"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1646,7 +1646,7 @@
         "titlePattern": "Yuanbao\\ C2C/group\\ text\\ identity\\ and\\ legacy\\ metadata"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1658,7 +1658,7 @@
         "titlePattern": "Yuanbao\\ test_parse_yuanbao_rich_media_message_normalizes_urls"
       }
     ],
-    "reason": "PAL ChannelAttachment keeps normalized URL, media kind and filename; protocol-only source dimensions/size are not separate fields in the public native attachment DTO."
+    "reason": "Yomni ChannelAttachment keeps normalized URL, media kind and filename; protocol-only source dimensions/size are not separate fields in the public native attachment DTO."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1670,7 +1670,7 @@
         "titlePattern": "Yuanbao\\ C2C/group\\ text\\ identity\\ and\\ legacy\\ metadata"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1682,7 +1682,7 @@
         "titlePattern": "Yuanbao\\ protocol\\ roundtrip\\ and\\ image\\ info\\ preserve\\ complete\\ business\\ fields"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1694,7 +1694,7 @@
         "titlePattern": "Yuanbao\\ protocol\\ roundtrip\\ and\\ image\\ info\\ preserve\\ complete\\ business\\ fields"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1706,7 +1706,7 @@
         "titlePattern": "runs\\ real\\ REST\\ signing\\ plus\\ socket\\ auth/ACK/reply\\ and\\ stops\\ delivery\\ on\\ shutdown"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1718,7 +1718,7 @@
         "titlePattern": "runs\\ real\\ REST\\ signing\\ plus\\ socket\\ auth/ACK/reply\\ and\\ stops\\ delivery\\ on\\ shutdown"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1730,7 +1730,7 @@
         "titlePattern": "Yuanbao\\ text\\ route\\ and\\ cloud\\ failure\\ group=false"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1742,7 +1742,7 @@
         "titlePattern": "Yuanbao\\ text\\ route\\ and\\ cloud\\ failure\\ group=false"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1754,7 +1754,7 @@
         "titlePattern": "runs\\ real\\ REST\\ signing\\ plus\\ socket\\ auth/ACK/reply\\ and\\ stops\\ delivery\\ on\\ shutdown"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1766,7 +1766,7 @@
         "titlePattern": "Yuanbao\\ media\\ failure\\ url\\ remains\\ visible\\ and\\ uses\\ native\\ URL\\ when\\ possible"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_yuanbao.py",
@@ -1778,7 +1778,7 @@
         "titlePattern": "Yuanbao\\ media\\ failure\\ local\\ remains\\ visible\\ and\\ uses\\ native\\ URL\\ when\\ possible"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_send_local_media.py",
@@ -1790,7 +1790,7 @@
         "titlePattern": "Yuanbao\\ media\\ failure\\ local\\ remains\\ visible\\ and\\ uses\\ native\\ URL\\ when\\ possible"
       }
     ],
-    "reason": "PAL supports native-byte uploads; a failed/missing local upload emits a visible filename marker, preserving the reference no-silent-drop behavior without leaking backend local paths."
+    "reason": "Yomni supports native-byte uploads; a failed/missing local upload emits a visible filename marker, preserving the reference no-silent-drop behavior without leaking backend local paths."
   },
   {
     "sourceFile": "tests/channels/test_send_local_media.py",
@@ -1802,7 +1802,7 @@
         "titlePattern": "Weixin\\ local\\ image\\ upload\\ uses\\ native\\ encrypted\\ media"
       }
     ],
-    "reason": "PAL native bytes are encrypted and uploaded with iLink media_type=1, then an image item is sent; arbitrary filesystem access is not exposed."
+    "reason": "Yomni native bytes are encrypted and uploaded with iLink media_type=1, then an image item is sent; arbitrary filesystem access is not exposed."
   },
   {
     "sourceFile": "tests/channels/test_typing_indicator.py",
@@ -1814,7 +1814,7 @@
         "titlePattern": "Weixin\\ TestWeixinTyping\\.test_send_typing_posts_to_ilink_endpoint"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_typing_indicator.py",
@@ -1826,7 +1826,7 @@
         "titlePattern": "Weixin\\ TestWeixinTyping\\.test_send_typing_silent_when_no_account"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_typing_indicator.py",
@@ -1838,7 +1838,7 @@
         "titlePattern": "media\\ platform\\ defaults\\ and\\ explicit\\ display\\ constraints\\ weixin"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_typing_indicator.py",
@@ -1850,7 +1850,7 @@
         "titlePattern": "native\\ typing\\ remains\\ a\\ safe\\ no\\-op\\ for\\ qq"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   },
   {
     "sourceFile": "tests/channels/test_typing_indicator.py",
@@ -1862,6 +1862,6 @@
         "titlePattern": "native\\ typing\\ remains\\ a\\ safe\\ no\\-op\\ for\\ yuanbao"
       }
     ],
-    "reason": "The PAL adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
+    "reason": "The Yomni adapter uses native ChannelMessage/ChannelReply DTOs; the matched test checks equivalent platform-visible routing, payload, or lifecycle behavior."
   }
 ]

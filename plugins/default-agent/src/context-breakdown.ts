@@ -5,7 +5,7 @@ import {
   type ContextBreakdown,
   type PromptDocumentBlock,
   type ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { estimateContext, estimateTextTokens } from "./context-manager";
 
 /** Count only the prepared request after compaction, prompt edits and injection. */

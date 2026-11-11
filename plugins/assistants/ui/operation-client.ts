@@ -1,4 +1,4 @@
-import type { PluginWorkspaceModeProps } from "@anypal/contracts";
+import type { PluginWorkspaceModeProps } from "@yomni/contracts";
 import type {
   AssistantUiOperationReceipt,
   AssistantUiOperationResult,

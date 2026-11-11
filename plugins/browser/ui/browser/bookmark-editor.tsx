@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
-import { Button, Dialog, Input, Menu } from "@anypal/ui";
-import { ChevronDown, Folder, Globe } from "@anypal/ui/icons";
+import { Button, Dialog, Input, Menu } from "@yomni/ui";
+import { ChevronDown, Folder, Globe } from "@yomni/ui/icons";
 import type { Bookmark } from "./types";
 import type { messages } from "./messages";
 

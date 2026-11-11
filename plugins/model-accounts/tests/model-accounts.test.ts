@@ -7,12 +7,12 @@ import type {
   PluginManifest,
   ServiceHandle,
   PluginContext,
-} from "@anypal/contracts/plugin";
-import type { VendorLoginEvent } from "@anypal/contracts/model-accounts";
-import type { ModelProfile } from "@anypal/contracts/model-profiles";
-import type { ModelInferenceEvent } from "@anypal/contracts/model-inference";
-import { PluginRuntime, parsePluginPackage } from "@anypal/plugin-host";
-import { __bindPluginModule } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/plugin";
+import type { VendorLoginEvent } from "@yomni/contracts/model-accounts";
+import type { ModelProfile } from "@yomni/contracts/model-profiles";
+import type { ModelInferenceEvent } from "@yomni/contracts/model-inference";
+import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
+import { __bindPluginModule } from "@yomni/plugin-sdk";
 import { ModelAccountsClient } from "../../../packages/plugin-sdk/src/model-accounts";
 import { AccountStore } from "../src/account-store";
 import { AccountService } from "../src/account-service";

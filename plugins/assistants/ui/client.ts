@@ -6,7 +6,7 @@ import type {
   SessionId,
   ConversationExecutorCatalog,
   ToolSettingsSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   AssistantsApi,
   Conversation,

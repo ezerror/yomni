@@ -1,13 +1,13 @@
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import type {
   AgentRuntime,
   AgentRuntimeDependencies,
   ModelRequest,
   AgentEvent,
-} from "@anypal/contracts/agent";
-import type { PluginModule } from "@anypal/contracts/plugin";
+} from "@yomni/contracts/agent";
+import type { PluginModule } from "@yomni/contracts/plugin";
 
 /** Protocol integration against the independently built Agent provider. */
 export class AgentLoop implements AgentRuntime {

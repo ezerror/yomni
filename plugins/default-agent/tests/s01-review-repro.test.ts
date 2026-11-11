@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
-import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
+import type { ChatMessage, RunId, SessionId } from "@yomni/contracts";
 import { AgentLoop, type ModelAdapter } from "../src/agent-loop";
 import { ContextManager, estimateContext } from "../src/context-manager";
-import { ModelLimitError } from "@anypal/contracts";
+import { ModelLimitError } from "@yomni/contracts";
 
 const summaryRequestLimitModel = (limit: number): ModelAdapter => ({
   async *stream(request) {

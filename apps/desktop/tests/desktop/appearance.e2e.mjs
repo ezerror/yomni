@@ -8,9 +8,9 @@ import { appearancePresets } from "../../../../packages/ui/dist/appearance.js";
 const data = await mkdtemp(join(tmpdir(), "pal-appearance-"));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
+  YOMNI_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
-  PAL_PLUGINS_DIR: bundledPluginPath(""),
+  YOMNI_PLUGINS_DIR: bundledPluginPath(""),
 };
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({

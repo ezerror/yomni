@@ -1,12 +1,12 @@
 import {
   useApplicationServices,
   scopedPlugins,
-} from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import type { TaskSnapshot } from "@anypal/contracts";
+} from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import type { TaskSnapshot } from "@yomni/contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TaskCenter } from "@anypal/ui/tasks";
+import { TaskCenter } from "@yomni/ui/tasks";
 import { usePublicTasks } from "./task-store";
 
 type Names = {
@@ -33,7 +33,7 @@ export function PublicTasks({
   const [names, setNames] = useState<Names>({
     projects: {},
     sessions: {},
-    sources: { "pal.host": "PAL" },
+    sources: { "pal.host": "Yomni" },
   });
   const projectKey = JSON.stringify(
     [
@@ -51,7 +51,7 @@ export function PublicTasks({
       const next: Names = {
         projects: {},
         sessions: {},
-        sources: { "pal.host": "PAL" },
+        sources: { "pal.host": "Yomni" },
       };
       const projects = await services.projects.list().catch(() => undefined);
       for (const project of projects?.items ?? [])

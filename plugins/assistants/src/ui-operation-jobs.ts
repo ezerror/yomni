@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { PluginContext, ToolContext, SessionId } from "@anypal/contracts";
+import type { PluginContext, ToolContext, SessionId } from "@yomni/contracts";
 import type { AssistantService } from "./assistant-service";
 import type {
   AssistantUiOperationReceipt,
@@ -74,7 +74,7 @@ export class AssistantUiOperations {
     context.signal.throwIfAborted();
     if (!this.host.tasks)
       throw new Error(
-        "Memory operations are unavailable. Restart PAL and try again.",
+        "Memory operations are unavailable. Restart Yomni and try again.",
       );
     this.prune();
     if (this.operations.size >= MAX_OPERATIONS) {

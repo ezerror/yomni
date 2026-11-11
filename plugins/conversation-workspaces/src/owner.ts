@@ -5,13 +5,13 @@ import type {
   ConversationWorkspaceBinding,
   WorkspaceBindingSnapshot,
   WorkspaceUse,
-} from "@anypal/contracts";
-import type { ConversationWorkflowOperations } from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts";
+import type { ConversationWorkflowOperations } from "@yomni/contracts/conversation-workflow";
 type ConversationService = Pick<
   ConversationWorkflowOperations,
   "get" | "workspaceUsersByPath" | "setWorkspaceBinding" | "create"
 >;
-import type { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import type { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { HostError } from "./workspace-error";
 
 const samePath = (left: string, right: string) =>

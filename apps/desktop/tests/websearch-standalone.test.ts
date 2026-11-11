@@ -1,5 +1,5 @@
 import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import { writePluginPackage } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { it, expect } from "vitest";

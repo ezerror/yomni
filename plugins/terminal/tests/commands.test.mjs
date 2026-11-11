@@ -141,7 +141,7 @@ async function fixture(work, create) {
     for (const dispose of disposers.reverse()) await dispose();
   }
 }
-test("PAL command declarations match registration; panel is conversation-bound without act", () =>
+test("Yomni command declarations match registration; panel is conversation-bound without act", () =>
   fixture(async (f) => {
     const manifest = JSON.parse(
       await readFile(new URL("../pal-manifest.json", import.meta.url), "utf8"),

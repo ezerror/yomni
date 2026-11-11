@@ -1,11 +1,11 @@
 import { mkdir, realpath, rmdir } from "node:fs/promises";
 import { join } from "node:path";
-import { spawn, type ChildProcess } from "@anypal/plugin-sdk/workspace-process";
-import type { PluginContext, TaskHandle } from "@anypal/contracts";
+import { spawn, type ChildProcess } from "@yomni/plugin-sdk/workspace-process";
+import type { PluginContext, TaskHandle } from "@yomni/contracts";
 import type {
   ProjectCloneInput,
   ProjectCloneStatus,
-} from "@anypal/plugin-sdk/projects";
+} from "@yomni/plugin-sdk/projects";
 import type { ProjectService } from "./project-service";
 
 type Progress = { completed: number; total?: number; message?: string };

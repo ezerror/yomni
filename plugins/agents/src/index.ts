@@ -1,18 +1,18 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
 
 import type {
   PluginModule,
   ToolContribution,
   PluginCommandContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
 import { AgentStore } from "./store.ts";
 import { settingsCommands } from "./ui.ts";
 import { describeRoles } from "./role-catalog.ts";
 import { delegation, executionContext } from "./delegation.ts";
-import { createExecutorSource } from "@anypal/plugin-sdk/executors";
+import { createExecutorSource } from "@yomni/plugin-sdk/executors";
 
 type DomainPluginContext = PluginContext;
 

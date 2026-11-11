@@ -4,7 +4,7 @@ import type {
   Conversation,
   SessionId,
   RunId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { planMessageDeletion } from "../src/message-deletion";
 import { randomUUID } from "node:crypto";
 const NOW = "2026-11-01T00:00:00.000Z";

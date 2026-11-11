@@ -2,12 +2,12 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginModule,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";

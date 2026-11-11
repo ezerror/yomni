@@ -3,7 +3,7 @@ import type {
   NewSessionEvent,
   SessionEvent,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export interface SessionEventStore {
   list(sessionId: SessionId): Promise<readonly SessionEvent[]>;

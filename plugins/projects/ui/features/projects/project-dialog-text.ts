@@ -27,7 +27,7 @@ const en = {
   targetExists:
     "This folder already exists. Change the folder name or add the existing folder.",
   gitUnavailable:
-    "Git is unavailable. Install Git or check its PATH, then reopen PAL.",
+    "Git is unavailable. Install Git or check its PATH, then reopen Yomni.",
   authenticationFailed:
     "Git could not authenticate. Check your saved Git credentials or SSH key, then retry.",
   repositoryUnavailable:
@@ -82,7 +82,7 @@ const zh: Record<keyof typeof en, string> = {
   cloneFailed: "克隆失败，请检查仓库地址、访问权限和存放位置后重试。",
   cloneStatusFailed: "暂时无法读取克隆进度，请查看后台任务或稍后重试。",
   targetExists: "此文件夹已存在，请修改名称或添加已有文件夹。",
-  gitUnavailable: "Git 不可用，请安装 Git 或检查 PATH 后重新打开 PAL。",
+  gitUnavailable: "Git 不可用，请安装 Git 或检查 PATH 后重新打开 Yomni。",
   authenticationFailed:
     "Git 认证失败，请检查已保存的 Git 凭据或 SSH 密钥后重试。",
   repositoryUnavailable: "无法访问此仓库，请检查地址、网络和访问权限。",

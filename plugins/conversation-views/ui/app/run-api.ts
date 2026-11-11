@@ -1,5 +1,5 @@
-import type { RunExecutionClient } from "@anypal/plugin-sdk/run-execution";
-import { observeServiceEvents, applicationServices } from "@anypal/plugin-sdk/application-clients";
+import type { RunExecutionClient } from "@yomni/plugin-sdk/run-execution";
+import { observeServiceEvents, applicationServices } from "@yomni/plugin-sdk/application-clients";
 
 export const runApi = {
   interruptWithQueued: (
@@ -14,7 +14,7 @@ export const runApi = {
     applicationServices().runs.enqueue(...args),
   start: (
     input: Parameters<RunExecutionClient["start"]>[0],
-    binding?: import("@anypal/contracts").NativeComposerDraftBinding,
+    binding?: import("@yomni/contracts").NativeComposerDraftBinding,
   ) => {
     if (!binding) return applicationServices().runs.start(input);
     const { projectId, ...request } = input;
@@ -26,7 +26,7 @@ export const runApi = {
     applicationServices().runs.cancel(...args),
   onEvent: (
     listener: (
-      event: import("@anypal/contracts/run-execution").RunEvent,
+      event: import("@yomni/contracts/run-execution").RunEvent,
     ) => void,
   ) =>
     observeServiceEvents(

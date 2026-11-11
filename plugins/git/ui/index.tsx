@@ -1,4 +1,4 @@
-import { CapsuleGroup, CapsuleButton } from "@anypal/ui";
+import { CapsuleGroup, CapsuleButton } from "@yomni/ui";
 import { Virtualizer, useWorkerPool } from "@pierre/diffs/react";
 import { reviewTranslator, reviewLocale } from "../src/i18n";
 import { reviewError } from "../src/i18n/errors";
@@ -13,8 +13,8 @@ import React, {
 } from "react";
 import { RetainedReview } from "./RetainedReview";
 import { ReviewDiff } from "./diff/ReviewDiff";
-import { Tooltip } from "@anypal/ui/tooltip";
-import "@anypal/ui/tooltip.css";
+import { Tooltip } from "@yomni/ui/tooltip";
+import "@yomni/ui/tooltip.css";
 import {
   ReviewScopeMenu,
   ReviewOptionsMenu,
@@ -34,13 +34,13 @@ import { ImageIcon as Image } from "@phosphor-icons/react/dist/csr/Image";
 import {
   FileNavigationTree,
   PierreFileIcon as FileTypeIcon,
-} from "@anypal/ui/files";
+} from "@yomni/ui/files";
 import type {
   PanelWorkspaceApi,
   PluginFrontendApi,
   PluginSurfaceSnapshot,
-} from "@anypal/contracts";
-import type { RunChangedFile } from "@anypal/plugin-sdk/agent";
+} from "@yomni/contracts";
+import type { RunChangedFile } from "@yomni/plugin-sdk/agent";
 import { ColumnsIcon as Columns2 } from "@phosphor-icons/react/dist/csr/Columns";
 import { RowsIcon as Rows } from "@phosphor-icons/react/dist/csr/Rows";
 import { ArrowsLeftRightIcon as AutoDiff } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
@@ -103,7 +103,7 @@ const scopeKey = (scope: Data["scope"], runId?: string) =>
   ]);
 export default function App({
   snapshot,
-  api: pal,
+  api: yomni,
   active: panelActive = true,
 }: {
   snapshot: PluginSurfaceSnapshot;
@@ -126,8 +126,8 @@ export default function App({
     panelRegistration.current?.setActive(panelActive);
   }, [panelActive]);
   const restored = useRef(
-    pal.workspace?.restored?.version === 1
-      ? (pal.workspace.restored.data as {
+    yomni.workspace?.restored?.version === 1
+      ? (yomni.workspace.restored.data as {
           scope?: Data["scope"];
           runId?: string;
           path?: string;
@@ -176,19 +176,19 @@ export default function App({
       await Promise.resolve();
       if (!alive || current !== sequence) return;
       try {
-        const value = await pal.command.isAvailable("pal.files.open");
+        const value = await yomni.command.isAvailable("pal.files.open");
         if (alive && current === sequence) setCanOpenFile(value);
       } catch {
         if (alive && current === sequence) setCanOpenFile(false);
       }
     };
     void refresh();
-    const stop = pal.command.onChanged(() => void refresh());
+    const stop = yomni.command.onChanged(() => void refresh());
     return () => {
       alive = false;
       stop();
     };
-  }, [pal, panelActive]);
+  }, [yomni, panelActive]);
   const snapshots = useRef(new Map<string, Data>());
   const loadedFiles = useRef(new Map<string, FileChange>());
   const pending = useRef(new Map<string, Promise<Data>>());
@@ -241,7 +241,7 @@ export default function App({
       const request = ++check;
       await Promise.resolve();
       if (!alive || request !== check) return;
-      await pal.command
+      await yomni.command
         .isAvailable("pal.git.review.load")
         .then((available) => {
           if (alive && request === check && !available) {
@@ -254,12 +254,12 @@ export default function App({
         });
     };
     void refresh();
-    const stop = pal.command.onChanged(() => void refresh());
+    const stop = yomni.command.onChanged(() => void refresh());
     return () => {
       alive = false;
       stop();
     };
-  }, [panelActive, pal]);
+  }, [panelActive, yomni]);
   const locale = reviewLocale(snapshot?.locale);
   const t = reviewTranslator(locale);
   const [error, setError] = useState<{
@@ -314,7 +314,7 @@ export default function App({
   }, []);
   const notify = (text: string, level: "success" | "error") => {
     if (!active.current) return;
-    void pal.toast.show({ text, level }).catch((cause) => {
+    void yomni.toast.show({ text, level }).catch((cause) => {
       console.warn("Review toast unavailable", cause);
     });
   };
@@ -367,7 +367,7 @@ export default function App({
     try {
       let loading = pending.current.get(requestKey);
       if (!loading) {
-        loading = pal.command.execute("pal.git.review.load", {
+        loading = yomni.command.execute("pal.git.review.load", {
           ...(scope ? { scope } : {}),
           ...(reviewRunId ? { runId: reviewRunId } : {}),
           ...(id === "file"
@@ -480,7 +480,7 @@ export default function App({
     void Promise.resolve()
       .then(() => {
         if (!alive || request !== sequence.current) return;
-        return pal.command.execute<Data>("pal.git.review.load", {
+        return yomni.command.execute<Data>("pal.git.review.load", {
           ...(saved.scope ? { scope: saved.scope } : {}),
           ...(saved.runId ? { runId: saved.runId } : {}),
           ...(saved.path ? { path: saved.path } : {}),
@@ -512,7 +512,7 @@ export default function App({
     return () => {
       alive = false;
     };
-  }, [pal, panelActive, snapshot.view]);
+  }, [yomni, panelActive, snapshot.view]);
   useEffect(() => {
     const target = shared.navigation;
     if (!target || !panelActive) return;
@@ -527,7 +527,7 @@ export default function App({
     void Promise.resolve()
       .then(() => {
         if (!alive || request !== sequence.current) return;
-        return pal.command.execute<Data>("pal.git.review.load", {
+        return yomni.command.execute<Data>("pal.git.review.load", {
           scope: { kind: "turn" },
           runId: target.runId,
           ...(target.path ? { path: target.path } : {}),
@@ -559,11 +559,11 @@ export default function App({
     return () => {
       alive = false;
     };
-  }, [shared.controller, shared.navigation, panelActive, pal]);
+  }, [shared.controller, shared.navigation, panelActive, yomni]);
   useEffect(() => {
-    pal.workspace?.updateMetadata({ title: scopeLabel });
+    yomni.workspace?.updateMetadata({ title: scopeLabel });
     if (!restoreReady.current || !data) return;
-    pal.workspace?.saveState({
+    yomni.workspace?.saveState({
       version: 1,
       data: {
         scope: data.scope,
@@ -581,7 +581,7 @@ export default function App({
       },
     });
   }, [
-    pal,
+    yomni,
     data,
     scopeLabel,
     mode,
@@ -596,7 +596,7 @@ export default function App({
   const saveReview = useRef<() => void>(() => {});
   saveReview.current = () => {
     if (restoreReady.current && data)
-      pal.workspace?.saveState({
+      yomni.workspace?.saveState({
         version: 1,
         data: {
           scope: data.scope,
@@ -648,7 +648,7 @@ export default function App({
   const copyPatch = async () => {
     setError(undefined);
     try {
-      const result = (await pal.command.execute("pal.git.review.patch", {
+      const result = (await yomni.command.execute("pal.git.review.patch", {
         scope: data?.scope,
         path: file?.path,
         ...(reviewRunId ? { runId: reviewRunId } : {}),
@@ -656,9 +656,9 @@ export default function App({
       if (!active.current) return;
       const patch = result.patch;
       if (!patch) throw Error("No patch available");
-      let marker = "PAL_PATCH";
+      let marker = "YOMNI_PATCH";
       while (patch.includes(marker)) marker += "_";
-      await pal.command.execute("pal.clipboard.write", {
+      await yomni.command.execute("pal.clipboard.write", {
         text: `git apply <<'${marker}'\n${patch}\n${marker}`,
       });
       notify(t("review.copy.success"), "success");
@@ -952,7 +952,7 @@ export default function App({
                         <ReviewButton
                           title={t("review.file.open")}
                           onClick={() => {
-                            void pal.command
+                            void yomni.command
                               .execute("pal.files.open", { path: file.path })
                               .catch((cause) =>
                                 reportError(cause, "review.error.open"),
@@ -1005,7 +1005,7 @@ export default function App({
                             split={fileSplit(file)}
                             t={t}
                             copyCode={(source) =>
-                              pal.command
+                              yomni.command
                                 .execute("pal.clipboard.write", {
                                   text: source,
                                 })

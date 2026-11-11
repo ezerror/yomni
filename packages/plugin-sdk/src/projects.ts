@@ -1,6 +1,6 @@
-import type { Project, ProjectCatalogEvent } from "@anypal/contracts";
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
-import type { TaskSnapshot } from "@anypal/contracts";
+import type { Project, ProjectCatalogEvent } from "@yomni/contracts";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import type { TaskSnapshot } from "@yomni/contracts";
 
 export interface ProjectCloneInput {
   repository: string;

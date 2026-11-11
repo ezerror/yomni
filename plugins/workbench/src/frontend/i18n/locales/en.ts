@@ -17,7 +17,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "account.providerUnavailable":
     "Account sign-in is unavailable. Enable an account provider in Plugins, then retry.",
   "account.retry": "Retry",
-  "tray.open": "Open PAL",
+  "tray.open": "Open Yomni",
   "tray.running": "Running",
   "tray.pinned": "Pinned",
   "tray.recent": "Recent tasks",
@@ -27,15 +27,15 @@ export const en: Record<keyof typeof zhCN, string> = {
   "tray.whenClosing": "When closing the window",
   "tray.ask": "Ask every time",
   "tray.hide": "Minimize to tray",
-  "tray.exit": "Quit PAL",
-  "close.title": "Quit PAL?",
+  "tray.exit": "Quit Yomni",
+  "close.title": "Quit Yomni?",
   "close.description":
-    "Tasks keep running when PAL is minimized to the tray. Quitting stops running tasks.",
+    "Tasks keep running when Yomni is minimized to the tray. Quitting stops running tasks.",
   "close.cancel": "Cancel",
   "close.tray": "Minimize to tray",
   "close.exit": "Quit",
   "close.remember": "Remember my choice",
-  "close.failed": "Could not close PAL. Try again.",
+  "close.failed": "Could not close Yomni. Try again.",
 
   "publicTasks.actionFailed": "Could not complete the task action. Try again.",
   "publicTasks.extension": "Extension task",
@@ -322,7 +322,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "trust.process.spawn": "Run local commands and programs",
   "trust.workspace.read": "Read project files",
   "trust.host.inject":
-    "Run privileged JavaScript and CSS in PAL's main interface",
+    "Run privileged JavaScript and CSS in Yomni's main interface",
   "trust.tools.intercept": "Deny tool calls through a policy before execution",
   "trust.prompts.read":
     "Read base system policy and plugin prompt contributions",
@@ -422,7 +422,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "plugins.errorDetails": "Technical details",
   "plugins.title": "Plugins",
   "plugins.description":
-    "Import npm plugin packages with a package.json PAL entry and independent declaration. Disabled after installation; project overrides take precedence.",
+    "Import npm plugin packages with a package.json Yomni entry and independent declaration. Disabled after installation; project overrides take precedence.",
   "plugins.warning":
     "Plugins run in-process without a security sandbox or crash isolation. Only enable trusted code. Cancellation is cooperative and cannot stop malicious code.",
   "plugins.global": "Global default",
@@ -683,13 +683,13 @@ export const en: Record<keyof typeof zhCN, string> = {
   "stats.reasoning": "Reasoning tokens (subset of output)",
   "stats.speedHint":
     "Average speed = output tokens / total duration, including response latency.",
-  "brand.name": "PAL",
+  "brand.name": "Yomni",
   "conversation.new": "New conversation",
   "conversation.emptyTitle": "What should we build?",
   "conversation.emptyDescription":
     "The core stays small. Explicitly authorized plugins provide capabilities.",
   "conversation.inputLabel": "Message",
-  "conversation.inputPlaceholder": "Tell PAL what you want to accomplish…",
+  "conversation.inputPlaceholder": "Tell Yomni what you want to accomplish…",
   "conversation.send": "Send",
   "conversation.stop": "Stop",
   "conversation.thinking": "Thinking",
@@ -878,5 +878,5 @@ export const en: Record<keyof typeof zhCN, string> = {
   "titlebar.selectAll": "Select all",
   "titlebar.commandPalette": "Command palette",
   "titlebar.reload": "Reload",
-  "titlebar.about": "About PAL",
+  "titlebar.about": "About Yomni",
 };

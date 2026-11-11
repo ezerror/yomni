@@ -3,7 +3,7 @@ import {
   localizeMetadata,
   type ToolDefinition,
   type ToolInputPreview,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { WorkflowGraph } from "../src/graph";
 import manifest from "../pal-manifest.json";
 import WorkflowTool from "./workflow-tool";

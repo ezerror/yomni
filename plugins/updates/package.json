@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-updates",
+  "name": "@yomni/plugin-updates",
   "version": "1.0.0",
   "type": "module",
   "description": "Application release checks, downloads and restart installation",
@@ -11,22 +11,22 @@
   "exports": "./dist/index.cjs",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "pal-plugin-build .",
+    "build": "yomni-plugin-build .",
     "test": "vitest run",
-    "pack": "pal-plugin pack ."
+    "pack": "yomni-plugin pack ."
   },
   "dependencies": {
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-host": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-host": "0.1.0",
     "@types/node": "^24.3.0",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",
-    "@anypal/ui": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-i18next": "^17.0.13",

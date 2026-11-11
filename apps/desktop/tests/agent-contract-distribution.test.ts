@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 it("typechecks a replacement Agent using only the distributed contracts outside the workspace", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-agent-contract-"));
   try {
-    const target = join(root, "node_modules/@anypal/contracts");
+    const target = join(root, "node_modules/@yomni/contracts");
     await mkdir(target, { recursive: true });
     await cp(resolve("../../packages/contracts/dist"), join(target, "dist"), {
       recursive: true,
@@ -20,7 +20,7 @@ it("typechecks a replacement Agent using only the distributed contracts outside 
     await writeFile(
       file,
       `
-      import type { AgentRuntimeFactory, AgentRuntime, ModelRequest, AgentEvent } from "@anypal/contracts";
+      import type { AgentRuntimeFactory, AgentRuntime, ModelRequest, AgentEvent } from "@yomni/contracts";
       const create: AgentRuntimeFactory = dependencies => ({
         async *run(request: ModelRequest): AsyncIterable<AgentEvent> {
           request.signal.throwIfAborted();

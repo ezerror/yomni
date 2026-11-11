@@ -5,7 +5,7 @@ import {
   HOST_CAPABILITY_TYPES,
   HOST_CAPABILITY_MEMBERS,
   requiredHostCapabilities,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 export function inferHostRequirements(directory, manifest) {
   const requirements = requiredHostCapabilities(manifest);
   const files = ["src", "ui"].flatMap((name) =>

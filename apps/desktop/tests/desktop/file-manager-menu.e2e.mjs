@@ -11,7 +11,7 @@ const result = await build({
     contents: `
     import React, {useState} from "react";
     import {createRoot} from "react-dom/client";
-    import {Menu} from "@anypal/ui";
+    import {Menu} from "@yomni/ui";
     import {FileActionsMenu} from ${JSON.stringify(plugin + "/ui/FileActionsMenu.tsx")};
     function App() {
       const [anchor,setAnchor] = useState(null);
@@ -43,7 +43,10 @@ try {
   );
   await page.goto("http://menu.test/");
   await page.addStyleTag({
-    content: await readFile(resolve("../../packages/ui/dist/styles.css"), "utf8"),
+    content: await readFile(
+      resolve("../../packages/ui/dist/styles.css"),
+      "utf8",
+    ),
   });
   await page.addStyleTag({
     content: await readFile(plugin + "/ui/style.css", "utf8"),

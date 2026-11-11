@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog } from "@anypal/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog } from "@yomni/ui/dialog";
 import { useTranslation } from "react-i18next";
 
 export function SectionNameDialog({

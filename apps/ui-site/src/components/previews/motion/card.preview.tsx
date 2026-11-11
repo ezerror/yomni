@@ -1,5 +1,5 @@
-import { Compass, Layers, Sparkles } from "@anypal/ui/icons";
-import { Button, Card, CardContent, CardDescription, CardFooter, CardGrid, CardHeader, CardMedia, CardTitle, useUi } from "@anypal/ui";
+import { Compass, Layers, Sparkles } from "@yomni/ui/icons";
+import { Button, Card, CardContent, CardDescription, CardFooter, CardGrid, CardHeader, CardMedia, CardTitle, useUi } from "@yomni/ui";
 
 export default function CardPreview() {
   const en = useUi().locale === "en";

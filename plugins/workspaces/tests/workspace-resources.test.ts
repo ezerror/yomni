@@ -9,12 +9,12 @@ import {
 } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import type { PluginManifest, ServiceHandle } from "@anypal/contracts";
+import type { PluginManifest, ServiceHandle } from "@yomni/contracts";
 import {
   parsePluginPackage,
   PluginRuntime,
   ResourceLifetime,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import pkg from "../package.json";
 import declaration from "../pal-manifest.json";
 import { activate } from "../src/index";
@@ -23,8 +23,8 @@ import { WorkspaceStore } from "../src/store";
 import type {
   WorkspaceLease,
   WorkspaceResource,
-} from "@anypal/contracts/workspace-resources";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+} from "@yomni/contracts/workspace-resources";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 
 const owner = parsePluginPackage(pkg, declaration).manifest;
 const consumerIds = ["example.worker-a", "example.worker-b"];
@@ -33,7 +33,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0)) await cleanup();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-workspace-resources-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-workspace-resources-"));
   const storage = join(root, "resource-owner");
   const runtime = new PluginRuntime(
     [],
@@ -289,7 +289,7 @@ describe("independent workspace resources", () => {
     ).toEqual(created);
   });
   it("rolls back a failed allocation without deleting an existing registered directory", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-workspace-store-failure-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-workspace-store-failure-"));
     const lifetime = new ResourceLifetime();
     const store = new WorkspaceStore(join(root, "resources.json"));
     const resources = new WorkspaceResources(

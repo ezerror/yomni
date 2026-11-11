@@ -26,7 +26,7 @@ const bundle = await build({
         h(ComposerRunPanel, {key: props.scope ?? 'session-a', running: true, runKey: 'run-a',
           metrics: sample, activity: 'generating', ...props},
           h(PromptInputSurface, {className: 'composer'},
-            h(PromptInputTextarea, {placeholder: '告诉 PAL 你想完成什么……'}),
+            h(PromptInputTextarea, {placeholder: '告诉 Yomni 你想完成什么……'}),
             h(PromptInputToolbar, null,
               h('span', null, '＋　完全访问权限'),
               h('span', {style: {marginLeft: 'auto'}}, 'deepseek-flash　　最小　　10%　　■'))),

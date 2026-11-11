@@ -1,31 +1,31 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import { modelDefaultEffort, modelEfforts } from "@anypal/model-catalog";
+import { modelDefaultEffort, modelEfforts } from "@yomni/model-catalog";
 import type {
   PluginContext,
   ServiceCallContext,
   ServiceCallScope,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ModelProfile,
   ModelProviderReference,
   ResolvedModelSelection,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import type {
   ModelInferenceEvent,
   ModelInferenceRequest,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import type {
   PluginBackgroundModel,
   PluginTextModel,
   PluginTextCompletionResult,
-} from "@anypal/contracts/background-models";
-import type { LocalEmbeddingModel } from "@anypal/contracts/local-embeddings";
+} from "@yomni/contracts/background-models";
+import type { LocalEmbeddingModel } from "@yomni/contracts/local-embeddings";
 import type {
   ModelWorkerTransportLease,
   ResolvedModelTransport,
-} from "@anypal/contracts/model-background-transport";
+} from "@yomni/contracts/model-background-transport";
 
 const completionRequest = z
   .object({

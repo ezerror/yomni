@@ -45,7 +45,7 @@ it("retains the last good catalog when refresh fails and reloads its disk cache"
   ).toEqual(updated);
 });
 
-import { MODEL_CATALOG_URL } from "@anypal/model-catalog";
+import { MODEL_CATALOG_URL } from "@yomni/model-catalog";
 it("requests only the v2 endpoint and retains the snapshot if it fails", async () => {
   const fetch = vi
     .fn()

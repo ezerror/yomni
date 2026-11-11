@@ -53,13 +53,13 @@ const core = await prepareBundledPlugins(
 );
 const env = {
   ...process.env,
-  PAL_DATA_DIR: profile,
-  PAL_DEV_SESSION_ID: randomUUID(),
-  PAL_DEV_BRIDGE_DIR: join(artifacts, "dev-bridge"),
-  PAL_DEFAULT_CONFIG: join(host, "config/default.yml"),
-  PAL_TRUSTED_CORE_PLUGINS_DIR: core,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_DEV_SESSION_ID: randomUUID(),
+  YOMNI_DEV_BRIDGE_DIR: join(artifacts, "dev-bridge"),
+  YOMNI_DEFAULT_CONFIG: join(host, "config/default.yml"),
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: core,
 };
-console.log(`PAL 开发数据：${profile}`);
+console.log(`Yomni 开发数据：${profile}`);
 const desktop = run(
   host,
   [npm, "run", "dev", "--", "--plugins-dir", core, ...forwarded],
@@ -69,7 +69,9 @@ for (const name of selected) {
   const directory = existsSync(resolve(name, "package.json"))
     ? resolve(name)
     : pluginSourceDirectory(
-        process.env.PAL_PLUGIN_SOURCES_DIR || join(root, "plugins"),
+        (process.env.YOMNI_PLUGIN_SOURCES_DIR ??
+          process.env.PAL_PLUGIN_SOURCES_DIR) ||
+          join(root, "plugins"),
         name,
       );
   // Separate processes own their SDK junctions and can survive host restarts.

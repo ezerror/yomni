@@ -1,10 +1,10 @@
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { createSlotsApi } from "@anypal/plugin-sdk/slots";
-import { useSlots } from "@anypal/plugin-sdk/slot-react";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import type { PluginSlotItem } from "@anypal/contracts";
+import { createSlotsApi } from "@yomni/plugin-sdk/slots";
+import { useSlots } from "@yomni/plugin-sdk/slot-react";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import type { PluginSlotItem } from "@yomni/contracts";
 import { loadContributionComponent } from "./contribution-platform";
 import { usePagePreparation } from "./page-transition";
 

@@ -1,7 +1,7 @@
 import type {
   ConversationExecutorRef,
   WorkspaceModeSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { AssistantConversationIdentity } from "../shared/types";
 
 export interface ConversationLocation {

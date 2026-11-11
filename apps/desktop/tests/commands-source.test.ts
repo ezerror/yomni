@@ -1,13 +1,13 @@
 import { expect, it } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import {
   CommandsClient,
   COMMANDS_QUERY_CONTRACT,
   COMMANDS_INVOCATIONS_CONTRACT,
   COMMANDS_READ_PERMISSION,
   COMMANDS_INVOKE_PERMISSION,
-} from "@anypal/plugin-sdk/commands";
-import type { PluginContext } from "@anypal/contracts";
+} from "@yomni/plugin-sdk/commands";
+import type { PluginContext } from "@yomni/contracts";
 import {
   commandsSource,
   COMMANDS_OWNER,

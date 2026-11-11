@@ -1,8 +1,8 @@
 import manifest from "../pal-manifest.json";
 import type { Page } from "puppeteer-core";
-import type { ToolDefinition } from "@anypal/plugin-sdk/agent";
-import { declaredTool } from "@anypal/plugin-sdk/agent";
-import { webUrl } from "@anypal/plugin-sdk";
+import type { ToolDefinition } from "@yomni/plugin-sdk/agent";
+import { declaredTool } from "@yomni/plugin-sdk/agent";
+import { webUrl } from "@yomni/plugin-sdk";
 import { readPageIcon } from "./page-icon";
 export const fetchDefinition = declaredTool(manifest, "web_fetch");
 export async function fetchPage(

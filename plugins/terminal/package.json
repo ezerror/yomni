@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-terminal",
+  "name": "@yomni/plugin-terminal",
   "version": "0.8.3",
   "type": "module",
   "description": "执行构建、测试与 Git 命令，支持审批、取消和超时。",
@@ -9,8 +9,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin terminal",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json",
@@ -18,10 +18,10 @@
     "test": "node --test tests/*.test.mjs && vitest run"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@types/node": "^24.19.1",
     "@types/react-dom": "^19.1.9",

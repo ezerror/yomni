@@ -1,5 +1,7 @@
 import { _electron as electron, expect } from "@playwright/test";
 import { createServer } from "node:http";
+import { parse, stringify } from "yaml";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import {
@@ -36,21 +38,33 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
   ELECTRON_RENDERER_URL: "",
-  PAL_STARTUP_PROFILE: "1",
+  YOMNI_STARTUP_PROFILE: "1",
 };
 for (const name of [
   "ELECTRON_RUN_AS_NODE",
-  "PAL_PLUGINS_DIR",
-  "PAL_TRUSTED_CORE_PLUGINS_DIR",
+  "YOMNI_PLUGINS_DIR",
+  "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
 ])
   delete env[name];
-if (process.env.PAL_E2E_PLUGINS) {
-  env.PAL_PLUGINS_DIR = process.env.PAL_E2E_PLUGINS;
-  env.PAL_TRUSTED_CORE_PLUGINS_DIR = process.env.PAL_E2E_PLUGINS;
-  env.PAL_DEFAULT_CONFIG = resolve("config/default.yml");
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+  env.YOMNI_PLUGINS_DIR =
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+  env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+  env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
+}
+const localAuth = process.argv.includes("--local-auth")
+  ? await localAuthFixture()
+  : undefined;
+if (localAuth) {
+  const config = parse(await readFile(resolve("config/default.yml"), "utf8"));
+  config.profiles.default.plugins["pal.user-accounts"].config =
+    localAuth.config;
+  env.YOMNI_DEFAULT_CONFIG = join(artifacts, "default.yml");
+  await writeFile(env.YOMNI_DEFAULT_CONFIG, stringify(config));
 }
 let app, page;
 const result = { artifacts, data, steps: [], passed: false };
@@ -102,7 +116,11 @@ try {
   });
   result.loginVisibleMs = Math.round(performance.now() - started);
   await page.screenshot({ path: join(artifacts, "01-account.png") });
-  await prepareAccount(page);
+  expect(await app.evaluate(({ app }) => app.getName())).toBe("Yomni");
+  expect(await app.evaluate(({ app }) => app.getPath("userData"))).toBe(
+    join(data, "runtime/electron"),
+  );
+  await prepareAccount(page, localAuth?.credentials);
   await expect(page.locator(".workspace").first()).toBeVisible({
     timeout: 60000,
   });
@@ -360,5 +378,6 @@ try {
   if (result.passed) await app?.close().catch(() => {});
   else await app?.evaluate(({ app }) => app.exit(1)).catch(() => {});
   await new Promise((done) => server.close(done));
+  await localAuth?.close();
   console.log(JSON.stringify(result, null, 2));
 }

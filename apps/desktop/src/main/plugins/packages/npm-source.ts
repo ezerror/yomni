@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { parsePluginNpmPackage } from "@anypal/plugin-host";
+import { parsePluginNpmPackage } from "@yomni/plugin-host";
 import { packageDigest } from "./package-digest";
 
 async function body(

@@ -1,6 +1,6 @@
 import { open } from "node:fs/promises";
-import { isAbsolute, relative } from "@anypal/plugin-sdk/workspace-path";
-import type { AgentEvent, ModelRequest } from "@anypal/contracts";
+import { isAbsolute, relative } from "@yomni/plugin-sdk/workspace-path";
+import type { AgentEvent, ModelRequest } from "@yomni/contracts";
 import { readExactFile } from "../read-exact-file";
 import { projectResourcePath } from "../resource-path";
 import { imageType } from "./image-bytes";

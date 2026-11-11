@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { ToolContext } from "@anypal/contracts";
+import type { ToolContext } from "@yomni/contracts";
 import {
   generateImage,
   validateImageRequest,

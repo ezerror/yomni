@@ -1,5 +1,5 @@
-import { PluginRuntime } from "@anypal/plugin-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { PluginRuntime } from "@yomni/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import { AgentContributions } from "./agent-contributions";
 import type {
   PluginConfigApi,
@@ -9,7 +9,7 @@ import type {
   AgentPluginCapabilities,
   ToolContext,
   PluginUiChange,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export class AgentPluginRuntime extends PluginRuntime {
   protected override withToolContext<T>(
@@ -31,7 +31,7 @@ export class AgentPluginRuntime extends PluginRuntime {
       signal: AbortSignal,
     ) => NonNullable<DesktopPluginCapabilities["localData"]>,
     panels?: (id: string) => PluginPanelsApi,
-    extensions: readonly import("@anypal/plugin-host").PluginRuntimeExtension[] = [],
+    extensions: readonly import("@yomni/plugin-host").PluginRuntimeExtension[] = [],
     executionEnabled: (id: string, projectId?: string) => boolean = enabled,
   ) {
     let runtime: PluginRuntime;
@@ -148,7 +148,7 @@ export class AgentPluginRuntime extends PluginRuntime {
     runtime = this;
     this.agent = agent;
   }
-  backgroundTasks(): readonly import("@anypal/contracts").BackgroundTask[] {
+  backgroundTasks(): readonly import("@yomni/contracts").BackgroundTask[] {
     return this.tasks
       .list()
       .filter((t) => ["queued", "running", "cancelling"].includes(t.status))
@@ -163,7 +163,7 @@ export class AgentPluginRuntime extends PluginRuntime {
       }))
       .concat(this.extensions.flatMap((e) => e.backgroundTasks?.() ?? []));
   }
-  backgroundFailures(): readonly import("@anypal/contracts").BackgroundTaskFailure[] {
+  backgroundFailures(): readonly import("@yomni/contracts").BackgroundTaskFailure[] {
     return this.tasks
       .list()
       .filter((t) => t.status === "failed")

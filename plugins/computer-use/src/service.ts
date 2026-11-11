@@ -1,7 +1,7 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { configuration } from "./config";
 import {
   connectDriver,
@@ -237,7 +237,7 @@ export class ComputerService {
               return {
                 ...tool,
                 policy:
-                  "PAL requires an exact pid + window_id even for element tokens. Omit session and screenshot_out_file. Read a fresh snapshot before each action. Coordinates are returned screenshot pixels. Desktop/foreground/clipboard require settings.",
+                  "Yomni requires an exact pid + window_id even for element tokens. Omit session and screenshot_out_file. Read a fresh snapshot before each action. Coordinates are returned screenshot pixels. Desktop/foreground/clipboard require settings.",
               };
             }
             return {

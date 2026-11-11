@@ -1,13 +1,13 @@
 import { it, expect, vi } from "vitest";
 import { mkdtemp, writeFile, readdir, rm } from "node:fs/promises";
-import { readFile, rename } from "@anypal/plugin-sdk/workspace-fs";
+import { readFile, rename } from "@yomni/plugin-sdk/workspace-fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { writeJson } from "../src/main/infrastructure/atomic-json";
 import { setLayerEnabled } from "../src/main/plugins/composition-store";
-vi.mock("@anypal/plugin-sdk/workspace-fs", async (importOriginal) => {
+vi.mock("@yomni/plugin-sdk/workspace-fs", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@anypal/plugin-sdk/workspace-fs")>();
+    await importOriginal<typeof import("@yomni/plugin-sdk/workspace-fs")>();
   return {
     ...actual,
     readFile: vi.fn(actual.readFile),

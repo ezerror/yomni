@@ -15,8 +15,8 @@ const app = await electron.launch({
   args: ["--disable-gpu", resolve("tests/desktop/bootstrap.mjs")],
   env: {
     ...process.env,
-    PAL_TEST_DATA: data,
-    PAL_PLUGINS_DIR: join(data, "plugins"),
+    YOMNI_TEST_DATA: data,
+    YOMNI_PLUGINS_DIR: join(data, "plugins"),
     ELECTRON_RENDERER_URL: "",
   },
 });
@@ -99,9 +99,7 @@ try {
       filePaths: [directory],
     });
   }, data);
-  await page.evaluate(() =>
-    window.pal.projects.createDirectory("Picker test"),
-  );
+  await page.evaluate(() => window.pal.projects.createDirectory("Picker test"));
   await page.reload();
   await page.locator(".composer-project-trigger").click();
   await expect

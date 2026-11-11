@@ -1,7 +1,7 @@
 import { getEventListeners } from "node:events";
 import { expect, it, vi } from "vitest";
-import type { ServiceCallContext } from "@anypal/contracts/plugin";
-import type { ModelProviderPublication } from "@anypal/contracts/model-profiles";
+import type { ServiceCallContext } from "@yomni/contracts/plugin";
+import type { ModelProviderPublication } from "@yomni/contracts/model-profiles";
 import { ModelProviders } from "../src/providers";
 
 const publication = (): ModelProviderPublication => ({

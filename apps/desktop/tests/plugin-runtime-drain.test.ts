@@ -1,12 +1,12 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginFinalizationLease,
   PluginManifest,
   PluginModule,
   ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 function gate() {
   let resolve!: () => void;

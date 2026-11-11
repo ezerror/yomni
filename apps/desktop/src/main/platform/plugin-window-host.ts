@@ -4,7 +4,7 @@ import { withNativeWindow } from "./native-window-context";
 import { NativeTray } from "./native-tray";
 import { setTaskbarBadge } from "../window/taskbar-badge";
 import { readClipboardText, writeClipboardText } from "./clipboard";
-import type { PlatformTrayItem } from "@anypal/contracts/platform-tray";
+import type { PlatformTrayItem } from "@yomni/contracts/platform-tray";
 import type { EventEmitter } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -26,9 +26,9 @@ import {
   frontendServiceOpenSchema,
   frontendServiceChannelSchema,
   ServiceError,
-} from "@anypal/plugin-host";
-import type { ServiceBinding, ServiceCallScope } from "@anypal/contracts";
-import type { PlatformWindowState } from "@anypal/contracts/platform-window";
+} from "@yomni/plugin-host";
+import type { ServiceBinding, ServiceCallScope } from "@yomni/contracts";
+import type { PlatformWindowState } from "@yomni/contracts/platform-window";
 
 export interface WindowFrontend {
   readonly owner: string;
@@ -47,7 +47,7 @@ export interface WindowFrontendPorts {
     alias: string,
     scope?: ServiceCallScope,
     binding?: ServiceBinding,
-  ): Promise<import("@anypal/contracts").ServiceHandle>;
+  ): Promise<import("@yomni/contracts").ServiceHandle>;
   changed(listener: () => void): () => void;
 }
 interface Page {

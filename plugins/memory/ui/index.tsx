@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { pal } from "@anypal/plugin-sdk";
-import type { PluginSurfaceSnapshot } from "@anypal/contracts";
+import { yomni } from "@yomni/plugin-sdk";
+import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 import {
   Button,
   Dialog,
@@ -12,7 +12,7 @@ import {
   Switch,
   Tooltip,
   UiProvider,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   Brain,
   RefreshCw,
@@ -20,9 +20,9 @@ import {
   Settings,
   Trash2,
   FileText,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import type { MemoryConfig, MemoryRow, MemoryView } from "../src/types";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 import "./style.css";
 
 type Action = (id: string, value?: string) => Promise<boolean | void>;
@@ -131,7 +131,7 @@ export function MemoryPanel({
           <section className="memory-empty">
             <Brain size={28} />
             <h2>让对话延续下去</h2>
-            <p>选择 PAL 中已配置的模型，自动提取并检索项目记忆。</p>
+            <p>选择 Yomni 中已配置的模型，自动提取并检索项目记忆。</p>
             <Button
               size="small"
               variant="primary"
@@ -391,7 +391,7 @@ function ConnectionDialog({
                 })
               }
               options={[
-                { value: "pal", label: "PAL 已配置模型" },
+                { value: "pal", label: "Yomni 已配置模型" },
                 { value: "ollama", label: "高级：本机 Ollama" },
                 { value: "openai", label: "高级：OpenAI 兼容服务" },
                 { value: "anthropic", label: "高级：Anthropic" },
@@ -406,7 +406,7 @@ function ConnectionDialog({
                   value={draft.modelId}
                   onValueChange={(modelId) => patch({ modelId })}
                 />
-                {models.length === 0 && <p>请先在 PAL 模型设置中启用一个 API 模型。</p>}
+                {models.length === 0 && <p>请先在 Yomni 模型设置中启用一个 API 模型。</p>}
               </div>
             ) : (
               <>
@@ -475,7 +475,7 @@ function App() {
       try {
         do {
           again = false;
-          const next = await pal.snapshot();
+          const next = await yomni.snapshot();
           if (alive) setSnapshot(next);
         } while (alive && again);
       } catch {
@@ -484,15 +484,15 @@ function App() {
         pending = false;
       }
     };
-    const stop = pal.onChanged(() => {
+    const stop = yomni.onChanged(() => {
       void refresh();
     });
-    const theme = pal.onThemeChanged((value) =>
+    const theme = yomni.onThemeChanged((value) =>
       setSnapshot((current) =>
         current ? { ...current, theme: value } : current,
       ),
     );
-    void pal
+    void yomni
       .ready()
       .then(refresh)
       .catch(() => setError("无法连接插件，请重新打开面板。"));
@@ -506,7 +506,7 @@ function App() {
     if (busy) return false;
     setBusy(true);
     try {
-      setSnapshot(await pal.action(id, value));
+      setSnapshot(await yomni.action(id, value));
       setError("");
       return true;
     } catch {

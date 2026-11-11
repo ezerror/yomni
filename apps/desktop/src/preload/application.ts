@@ -1,15 +1,15 @@
 import "./native-pointer";
 import { encodeBridgeApi } from "./bridge-errors";
-import { unwrapHostResult } from "@anypal/contracts";
+import { unwrapHostResult } from "@yomni/contracts";
 import { createNativeMenuApi } from "./menu-api";
 import { createPluginUiHostApi } from "./plugin-ui-api";
 import { createSurfaceApi } from "./surface-api";
 import { contextBridge, ipcRenderer } from "electron";
-import { createFrontendServiceTransport } from "@anypal/plugin-sdk/frontend-services";
+import { createFrontendServiceTransport } from "@yomni/plugin-sdk/frontend-services";
 import type {
   ApplicationPlatform,
   PlatformWindowState,
-} from "@anypal/contracts/platform-window";
+} from "@yomni/contracts/platform-window";
 
 const windowCall = (operation: string) =>
   ipcRenderer.invoke("pal.application.window", { operation });
@@ -27,7 +27,7 @@ const api: ApplicationPlatform = {
     onDelivery(listener) {
       const receive = (
         _event: Electron.IpcRendererEvent,
-        value: import("@anypal/contracts/platform-window").PlatformWindowDelivery,
+        value: import("@yomni/contracts/platform-window").PlatformWindowDelivery,
       ) => listener(value);
       ipcRenderer.on("pal.application.delivery", receive);
       return () =>
@@ -98,7 +98,7 @@ const api: ApplicationPlatform = {
     onChanged(listener) {
       const receive = (
         _event: Electron.IpcRendererEvent,
-        value: import("@anypal/contracts").BrowserGuestSnapshot,
+        value: import("@yomni/contracts").BrowserGuestSnapshot,
       ) => listener(value);
       ipcRenderer.on("browser:guests-changed", receive);
       return () =>

@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
-const png = (await readFile("assets/pal.png")).toString("base64");
+const png = (await readFile("assets/yomni.png")).toString("base64");
 const markdown =
   "![本地图片](assets/example.png)\n\n| 文件 |\n| --- |\n| `assets/table.png` |\n\n![用户文件](file:///C:/data/output.png)";
 const source = `data:image/png;base64,${png}`;
@@ -71,7 +71,8 @@ const server = createServer(async (req, res) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({
   headless: true,
-  channel: process.env.PAL_TEST_BROWSER ?? "chrome",
+  channel:
+    process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER ?? "chrome",
 });
 try {
   const page = await browser.newPage({

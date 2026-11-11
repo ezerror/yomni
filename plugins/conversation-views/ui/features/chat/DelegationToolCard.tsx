@@ -1,10 +1,10 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { useCallback, useEffect, useState } from "react";
-import { AgentTaskButton } from "@anypal/ui/agent-identity";
-import type { SessionId, ToolCall } from "@anypal/contracts";
+import { AgentTaskButton } from "@yomni/ui/agent-identity";
+import type { SessionId, ToolCall } from "@yomni/contracts";
 import { conversationApi } from "../../app/conversation-api";
-import { usePluginUi } from "@anypal/ui-runtime";
-import { useToolLabel } from "@anypal/ui-runtime";
+import { usePluginUi } from "@yomni/ui-runtime";
+import { useToolLabel } from "@yomni/ui-runtime";
 import { emptyStream, useRunStreams } from "./useRunStreams";
 import { useTranslation } from "react-i18next";
 

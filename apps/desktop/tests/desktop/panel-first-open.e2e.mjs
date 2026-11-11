@@ -16,10 +16,10 @@ try {
     ],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_DATA_DIR: data,
-      PAL_CONFIG: "",
-      PAL_TRUSTED_CORE_PLUGINS_DIR: "",
+      YOMNI_TEST_DATA: data,
+      YOMNI_DATA_DIR: data,
+      YOMNI_CONFIG: "",
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: "",
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -101,7 +101,10 @@ try {
       }, before),
     )
     .toBeGreaterThan(0);
-  if (process.env.PAL_PANEL_CAPTURE_DIR) {
+  if (
+    process.env.YOMNI_PANEL_CAPTURE_DIR ??
+    process.env.PAL_PANEL_CAPTURE_DIR
+  ) {
     const bytes = await app.evaluate(
       async ({ BrowserWindow, desktopCapturer }) => {
         const window = BrowserWindow.getAllWindows()[0];
@@ -116,9 +119,16 @@ try {
           .toString("base64");
       },
     );
-    await mkdir(process.env.PAL_PANEL_CAPTURE_DIR, { recursive: true });
+    await mkdir(
+      process.env.YOMNI_PANEL_CAPTURE_DIR ?? process.env.PAL_PANEL_CAPTURE_DIR,
+      { recursive: true },
+    );
     await writeFile(
-      join(process.env.PAL_PANEL_CAPTURE_DIR, "new-conversation-browser.png"),
+      join(
+        process.env.YOMNI_PANEL_CAPTURE_DIR ??
+          process.env.PAL_PANEL_CAPTURE_DIR,
+        "new-conversation-browser.png",
+      ),
       Buffer.from(bytes, "base64"),
     );
   }

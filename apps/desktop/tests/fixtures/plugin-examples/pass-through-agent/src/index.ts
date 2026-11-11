@@ -2,7 +2,7 @@ import {
   AGENT_RUNTIME_CONTRACT,
   type AgentRunInvocation,
   type PluginModule,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 /** Minimal second implementation: one model call, intentionally no tools or context/retry policies. */
 export const activate: PluginModule["activate"] = async () => ({

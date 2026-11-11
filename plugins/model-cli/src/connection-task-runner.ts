@@ -2,8 +2,8 @@ import { mkdtemp, writeFile, rm, lstat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { AgentRuntime, ChatMessage, ToolContext } from "@anypal/contracts";
-import type { ModelConnectionTaskInput } from "@anypal/contracts/model-cli";
+import type { AgentRuntime, ChatMessage, ToolContext } from "@yomni/contracts";
+import type { ModelConnectionTaskInput } from "@yomni/contracts/model-cli";
 import { imageType } from "./protocols/image-bytes";
 
 /** References arrive through the declared service as bytes and are snapshotted before the CLI can read them. */
@@ -60,8 +60,8 @@ export async function runConnectionTask(
     for await (const event of agent.run({
       ...context,
       workspacePath: directory,
-      sessionId: context.sessionId as import("@anypal/contracts").SessionId,
-      runId: context.runId as import("@anypal/contracts").RunId,
+      sessionId: context.sessionId as import("@yomni/contracts").SessionId,
+      runId: context.runId as import("@yomni/contracts").RunId,
       signal,
       messages: [message],
       tools: [],

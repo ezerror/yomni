@@ -2,14 +2,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
+import { parsePluginManifest, type PluginSource } from "@yomni/plugin-host";
 import {
   CONVERSATION_RUNS_CONTRACT,
   CONVERSATION_INTERACTIONS_CONTRACT,
   RUN_QUESTIONS_CONTRACT,
   type PluginContext,
   type ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { createRunOwnerFixture } from "../../../tools/test-fixtures/run-owner";
 const folders: string[] = [];
 afterEach(async () => {

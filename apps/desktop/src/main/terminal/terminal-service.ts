@@ -1,5 +1,5 @@
 import type { WebContents } from "electron";
-import type { PluginTerminalPort } from "@anypal/contracts";
+import type { PluginTerminalPort } from "@yomni/contracts";
 import type { PluginService } from "../plugins/plugin-service";
 import type {
   Surface,
@@ -13,7 +13,7 @@ export class TerminalService {
     Surface,
     { id: string; port: PluginTerminalPort; dispose: () => void }
   >();
-  nativeBindings(): readonly import("@anypal/contracts/ui-frames").NativeUiBinding[] {
+  nativeBindings(): readonly import("@yomni/contracts/ui-frames").NativeUiBinding[] {
     return [...this.bindings.keys()].map((surface) => ({
       owner: surface.owner,
       capability: "terminal",

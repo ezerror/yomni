@@ -8,15 +8,15 @@ import {
   PluginRuntime,
   parsePluginManifest,
   parsePluginPackage,
-} from "@anypal/plugin-host";
-import type { PluginContext } from "@anypal/contracts/plugin";
+} from "@yomni/plugin-host";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   APP_UPDATE_QUERY_CONTRACT,
   APP_UPDATE_OPERATIONS_CONTRACT,
   type AppRelease,
-} from "@anypal/contracts/updates";
-import { PLATFORM_APPLICATION_CONTRACT } from "@anypal/contracts/platform-window";
-import { applicationUpdatesClient } from "@anypal/plugin-sdk/updates";
+} from "@yomni/contracts/updates";
+import { PLATFORM_APPLICATION_CONTRACT } from "@yomni/contracts/platform-window";
+import { applicationUpdatesClient } from "@yomni/plugin-sdk/updates";
 import pkg from "../package.json";
 import declaration from "../pal-manifest.json";
 
@@ -49,8 +49,8 @@ it("owns a checked download and its public task without projects, conversations 
     assets: [
       {
         platform: "win32-x64",
-        filename: "PAL-Setup-0.2.0-x64.exe",
-        url: "https://github.com/ezerror/pal/releases/download/v0.2.0/PAL-Setup-0.2.0-x64.exe",
+        filename: "Yomni-Setup-0.2.0-x64.exe",
+        url: "https://github.com/ezerror/pal/releases/download/v0.2.0/Yomni-Setup-0.2.0-x64.exe",
         bytes: bytes.length,
         sha256: hash,
       },
@@ -163,7 +163,7 @@ it("owns a checked download and its public task without projects, conversations 
   expect(task!.binding).toEqual({});
   expect(
     await readFile(
-      join(root, "pal.updates", "downloads", `${hash}-PAL-Setup-0.2.0-x64.exe`),
+      join(root, "pal.updates", "downloads", `${hash}-Yomni-Setup-0.2.0-x64.exe`),
     ),
   ).toEqual(Buffer.from(bytes));
   expect(states).toContain("available");

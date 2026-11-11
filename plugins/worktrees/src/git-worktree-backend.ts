@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { execFile } from "@anypal/plugin-sdk/workspace-process";
+import { execFile } from "@yomni/plugin-sdk/workspace-process";
 import {
   mkdir,
   realpath,
@@ -10,7 +10,7 @@ import {
   chmod,
   mkdtemp,
   rm,
-} from "@anypal/plugin-sdk/workspace-fs";
+} from "@yomni/plugin-sdk/workspace-fs";
 import {
   dirname,
   join,
@@ -18,7 +18,7 @@ import {
   relative,
   isAbsolute,
   isRemotePath,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
 import { AsyncLocalStorage } from "node:async_hooks";

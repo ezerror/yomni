@@ -4,7 +4,7 @@ import {
   hostCompatibilityIssues,
   type PluginManifest,
   type PluginUiContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 
 const signal = new AbortController().signal;

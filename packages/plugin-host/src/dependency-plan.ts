@@ -2,7 +2,7 @@ import type {
   PluginManifest,
   ServiceBinding,
   ServiceBindings,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { platformPermissions } from "./platform-permissions";
 import { serviceContractIssue } from "./service-registry";
 import { requirePluginDeclarations } from "./declarations";

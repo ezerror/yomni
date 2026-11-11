@@ -20,7 +20,7 @@ export function profilePaths(root: string) {
   };
 }
 
-/** Resolve PAL-owned paths from the configured Electron userData directory. */
+/** Resolve Yomni-owned paths from the configured Electron userData directory. */
 export function profilePathsFromElectron(userData: string) {
   return profilePaths(dirname(dirname(userData)));
 }

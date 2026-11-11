@@ -9,7 +9,7 @@ import {
 import type { AgentRpc } from "../src/transport/stdio-rpc";
 import { imageInput } from "../src/protocols/image-input";
 import { fileInput } from "../src/protocols/file-input";
-import type { ModelRequest } from "@anypal/contracts";
+import type { ModelRequest } from "@yomni/contracts";
 import { claudeUsage, codexUsage } from "../src/protocols/usage";
 it("uses model-dependent ACP thought options verbatim, including nonstandard IDs", async () => {
   const session: AcpSession = {

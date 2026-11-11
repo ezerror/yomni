@@ -29,7 +29,7 @@ export function memoryFailure(error: unknown): AssistantMemoryFailure {
         })
       : {};
   const message = typeof error === "string" ? error : (current.message ?? "");
-  const marker = message.match(/PAL_MEMORY_MODEL_([a-z_]+)/)?.[1];
+  const marker = message.match(/YOMNI_MEMORY_MODEL_([a-z_]+)/)?.[1];
   const reasons = [
     "configuration",
     "credentials",

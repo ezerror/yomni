@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { WEB_PREVIEW_CONTEXT_ACTIONS } from "@anypal/contracts";
+import { WEB_PREVIEW_CONTEXT_ACTIONS } from "@yomni/contracts";
 export function webUrl(value: string): string {
   if (value.length > 4000) throw new Error("Invalid web URL");
   const url = new URL(value);

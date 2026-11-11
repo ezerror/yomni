@@ -2,7 +2,7 @@ import type {
   PluginContext,
   ServiceCallContext,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { CommandRegistry } from "./command-registry";
 import type { CommandAuthority } from "./command-dispatcher";
 

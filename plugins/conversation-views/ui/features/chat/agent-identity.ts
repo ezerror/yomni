@@ -1,6 +1,6 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 
-import type { AgentIdentityProps } from "@anypal/ui";
+import type { AgentIdentityProps } from "@yomni/ui";
 
 export function conversationAgentIdentity(
   conversation: Conversation | null | undefined,

@@ -65,10 +65,10 @@ async function candidate(code: string) {
 }
 describe("trusted child-process preview", () => {
   it("uses separate storage and strips parent credentials and Node injection settings", async () => {
-    process.env.PAL_PREVIEW_TEST_SECRET = "fixture-only-not-a-secret";
+    process.env.YOMNI_PREVIEW_TEST_SECRET = "fixture-only-not-a-secret";
     try {
       const record = await candidate(
-        'import { writeFile } from "node:fs/promises"; export async function activate(host) { if (process.env.PAL_PREVIEW_TEST_SECRET || process.env.NODE_OPTIONS) throw new Error("Inherited environment"); await writeFile(host.storagePath + "/value.txt", "isolated"); return {}; }',
+        'import { writeFile } from "node:fs/promises"; export async function activate(host) { if (process.env.YOMNI_PREVIEW_TEST_SECRET || process.env.NODE_OPTIONS) throw new Error("Inherited environment"); await writeFile(host.storagePath + "/value.txt", "isolated"); return {}; }',
       );
       const result = await runner.run(record.id, record.artifactDigest!);
       expect(result.status).toBe("passed");
@@ -87,7 +87,7 @@ describe("trusted child-process preview", () => {
       ).toBe("isolated");
       expect(await store.previews(record.id)).toEqual([result]);
     } finally {
-      delete process.env.PAL_PREVIEW_TEST_SECRET;
+      delete process.env.YOMNI_PREVIEW_TEST_SECRET;
     }
   });
   it.each([

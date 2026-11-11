@@ -1,6 +1,6 @@
-import { BookOpen, Camera, Coffee, Headphones } from "@anypal/ui/icons";
+import { BookOpen, Camera, Coffee, Headphones } from "@yomni/ui/icons";
 import { useState } from "react";
-import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxList, ComboboxSeparator, ComboboxTrigger, useUi } from "@anypal/ui";
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxGroup, ComboboxInput, ComboboxItem, ComboboxLabel, ComboboxList, ComboboxSeparator, ComboboxTrigger, useUi } from "@yomni/ui";
 
 function Activity({ icon: Icon, tone, name, detail }: { icon: typeof BookOpen; tone: string; name: string; detail: string }) {
   return <span className="demo-workspace"><span className={`demo-workspace-icon ${tone}`}><Icon size={14} /></span><span><strong>{name}</strong><small>{detail}</small></span></span>;

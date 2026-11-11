@@ -1,18 +1,18 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { scopedCommands } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
 
-import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
+import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
 import {
   observePluginChanges,
   affectsPluginDeclarations,
-} from "@anypal/plugin-sdk/application-clients";
-import { observeAccountSession } from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
+import { observeAccountSession } from "@yomni/plugin-sdk/application-clients";
 import { readPluginCatalog } from "./catalog";
 import { useEffect, useState } from "react";
-import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
-import { Menu, type MenuItem } from "@anypal/ui/menu";
-import { type Appearance } from "@anypal/ui/appearance";
+import { createLatestRefresh } from "@yomni/ui-runtime/latest-refresh";
+import { Menu, type MenuItem } from "@yomni/ui/menu";
+import { type Appearance } from "@yomni/ui/appearance";
 import {
   Settings,
   Palette,
@@ -24,12 +24,12 @@ import {
   Scaling,
   Maximize2,
   ArrowLeftRight,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import {
   localizeMetadata,
   type UserAccount,
   type PluginCommandDescriptor,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import { UserAvatar } from "./UserAvatar";
 import { accountError } from "./account-ui";
@@ -40,9 +40,9 @@ import {
   resolvedThemeMode,
   THEME_CHANGE_EVENT,
   isAvailableThemePlugin,
-} from "@anypal/ui-runtime/theme";
-import { codexThemePresets } from "@anypal/ui-runtime/theme";
-import { preferenceKey } from "@anypal/ui-runtime/preference-storage";
+} from "@yomni/ui-runtime/theme";
+import { codexThemePresets } from "@yomni/ui-runtime/theme";
+import { preferenceKey } from "@yomni/ui-runtime/preference-storage";
 type SettingsSection = string;
 import "./accounts.css";
 
@@ -76,7 +76,7 @@ export function AccountMenu({
   useEffect(() => {
     let alive = true;
     const update = (
-      state: import("@anypal/contracts/user-accounts").AccountSession,
+      state: import("@yomni/contracts/user-accounts").AccountSession,
     ) => alive && setUser(state.user);
     const unsubscribe = observeAccountSession(update, platform);
     void services.userAccounts
@@ -154,7 +154,7 @@ export function AccountMenu({
   const mode = resolvedThemeMode(preferences.mode);
   const appearance = themeAppearance(preferences);
   const themeOptions = [
-    { id: "pal", title: "PAL" },
+    { id: "pal", title: "Yomni" },
     ...Object.entries(codexThemePresets)
       .filter(([, preset]) => preset[mode])
       .map(([id, preset]) => ({ id: `codex:${id}`, title: preset.label })),

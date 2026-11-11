@@ -2,7 +2,7 @@ import type {
   ModelSelection,
   PluginDelegationApi,
   ReasoningEffort,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export const reasoningEfforts = [
   "none",

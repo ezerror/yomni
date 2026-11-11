@@ -1,13 +1,13 @@
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import type {
   RunSchedulingOperations,
   RunExecutionTarget,
-} from "@anypal/contracts/run-execution";
-import { RUN_EXECUTION_SCHEDULING } from "@anypal/contracts/run-execution";
+} from "@yomni/contracts/run-execution";
+import { RUN_EXECUTION_SCHEDULING } from "@yomni/contracts/run-execution";
 import type {
   ServiceCallContext,
   PluginServiceMethod,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 
 /** Ordinary RPC double for consumers; execution/model evidence remains owned by each test's real provider. */
 export function runSchedulingProtocol(

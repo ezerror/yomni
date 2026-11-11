@@ -5,7 +5,7 @@ import type {
   NotificationInput,
   NotificationRecord,
   NotificationSnapshot,
-} from "@anypal/contracts/notifications-entry";
+} from "@yomni/contracts/notifications-entry";
 import type { NotificationService } from "./notification-service";
 
 /** Per-page presentation is ephemeral. Durable notification truth remains in the store. */

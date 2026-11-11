@@ -6,7 +6,7 @@ import {
   type ToolCall,
   type RunId,
   type SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { AgentLoop } from "./fixtures/default-agent";
 
 afterEach(() => vi.unstubAllGlobals());

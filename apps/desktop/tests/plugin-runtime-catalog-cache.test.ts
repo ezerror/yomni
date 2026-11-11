@@ -4,12 +4,12 @@ import type {
   PluginContext,
   PluginManifest,
   PluginModule,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   PluginRuntime,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 
 function source(
   id: string,

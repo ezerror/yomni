@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 import {
   AttachmentClient,
   ATTACHMENT_CONTENT_CONTRACT,
@@ -9,7 +9,7 @@ import {
   ATTACHMENT_IMPORTS_CONTRACT,
   ATTACHMENT_MATERIALS_READ_CONTRACT,
   ATTACHMENT_MATERIALS_WRITE_CONTRACT,
-} from "@anypal/plugin-sdk/attachments";
+} from "@yomni/plugin-sdk/attachments";
 import { builtPlugin } from "../built-plugin";
 
 export async function attachmentOwnerSource() {

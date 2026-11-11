@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Conversation, SessionId } from "@anypal/contracts";
+import type { Conversation, SessionId } from "@yomni/contracts";
 
 const state = vi.hoisted(() => ({
   cursor: 0,
@@ -57,19 +57,19 @@ vi.mock("react", async (original) => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({}) }));
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({}) }));
 vi.mock("../ui/app/conversation-api", () => ({
   conversationApi: { create: state.create, get: state.get, list: state.list },
 }));
 vi.mock("../ui/app/run-api", () => ({ runApi: { start: state.start } }));
 vi.mock("../ui/app/timing", () => ({ recordWorkbenchTiming: async () => {} }));
-vi.mock("@anypal/plugin-sdk/application-clients", async original => ({
-  ...await original<typeof import("@anypal/plugin-sdk/application-clients")>(),
+vi.mock("@yomni/plugin-sdk/application-clients", async original => ({
+  ...await original<typeof import("@yomni/plugin-sdk/application-clients")>(),
   scopedComposer: () => ({ list: async () => [] }),
   useApplicationServices: () => ({ conversations: { onChanged: () => () => {} } }),
 }));
-vi.mock("@anypal/plugin-sdk/composer-ui", async original => ({
-  ...await original<typeof import("@anypal/plugin-sdk/composer-ui")>(),
+vi.mock("@yomni/plugin-sdk/composer-ui", async original => ({
+  ...await original<typeof import("@yomni/plugin-sdk/composer-ui")>(),
   // This selection race test consumes only the public draft projection.
   useComposerDrafts: () => ({ moveNewComposerDraft() {}, removeComposerDraft() {}, resetNewComposerDraft() {}, readComposerDraft: () => ({ input: "", attachments: [] }) }),
 }));

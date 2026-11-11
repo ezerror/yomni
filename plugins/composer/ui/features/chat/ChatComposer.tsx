@@ -1,9 +1,9 @@
 import { useComposerServices } from "../../services";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainProjectId } from "../../app/project-scope";
 import { useStableEvent } from "./useStableEvent";
-import { FileTypeIcon } from "@anypal/ui/files";
-import { Tooltip } from "@anypal/ui/tooltip";
+import { FileTypeIcon } from "@yomni/ui/files";
+import { Tooltip } from "@yomni/ui/tooltip";
 import {
   ChatAttachments,
   ChatToolbarButton,
@@ -12,7 +12,7 @@ import {
   PromptInputToolbar,
   PromptInputActions,
   PromptInputSubmit,
-} from "@anypal/ui/chat";
+} from "@yomni/ui/chat";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -25,25 +25,25 @@ import {
   Plus,
   Target,
   GitBranch,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { ModelProfile, ModelSelection } from "@anypal/contracts";
+import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 import { ModelMenu } from "./ModelMenu";
-import { ApplicationContribution } from "@anypal/ui-runtime";
+import { ApplicationContribution } from "@yomni/ui-runtime";
 import { ContextUsage } from "./ContextUsage";
 import { contextOccupancy } from "./context-usage";
 import { PluginComposerActionsSlot } from "../plugin-ui/PluginComposerSlot";
 import type { AudioPreview } from "../plugin-ui/PluginAudioInput";
 import { PluginAudioDraft } from "../plugin-ui/PluginAudioDraft";
-import { AttachmentThumbnail } from "@anypal/ui-runtime";
+import { AttachmentThumbnail } from "@yomni/ui-runtime";
 import { BrowserAnnotationAttachments } from "./BrowserAnnotationAttachments";
-import { AttachmentImagePreview } from "@anypal/ui-runtime";
+import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { useComposerCommands } from "./useComposerCommands";
 import { usePluginComposerModes } from "./usePluginComposerModes";
 import { ComposerMentions, type MentionNavigation } from "./ComposerMentions";
 import { modelAvailable } from "./model-availability";
 import { ComposerRunPanel, type RunPanelActivity } from "./ComposerRunPanel";
-import { composerSkillMarker as skillMarker } from "@anypal/plugin-sdk/composer-ui";
+import { composerSkillMarker as skillMarker } from "@yomni/plugin-sdk/composer-ui";
 
 const clipboardExtension: Readonly<Record<string, string>> = {
   "image/gif": "gif",
@@ -166,7 +166,7 @@ function uploadName(file: File, index: number): string {
   return `clipboard-${new Date().toISOString().replace(/[:.]/g, "-")}-${index + 1}.${extension}`;
 }
 
-import type { ChatComposerProps as Props } from "@anypal/plugin-sdk/composer-ui";
+import type { ChatComposerProps as Props } from "@yomni/plugin-sdk/composer-ui";
 export function ChatComposer({
   showMetrics = true,
   skill,
@@ -318,7 +318,7 @@ export function ChatComposer({
     setVoice(null);
   }, [projectId, sessionId]);
   const [argumentItems, setArgumentItems] = useState<
-    readonly import("@anypal/contracts").ComposerCandidate[]
+    readonly import("@yomni/contracts").ComposerCandidate[]
   >([]);
   const [argumentIndex, setArgumentIndex] = useState(0);
   const argumentCommand = commandArguments
@@ -557,7 +557,7 @@ export function ChatComposer({
   const uploadPending = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [previewImage, setPreviewImage] = useState<
-    import("@anypal/contracts").Attachment | null
+    import("@yomni/contracts").Attachment | null
   >(null);
   const [pasteNotice, setPasteNotice] = useState("");
   const historyIndex = useRef(-1);
@@ -580,7 +580,7 @@ export function ChatComposer({
     return () => window.clearTimeout(timer);
   }, [pasteNotice]);
   function acceptAttachments(
-    added: readonly import("@anypal/contracts").Attachment[],
+    added: readonly import("@yomni/contracts").Attachment[],
   ) {
     if (attachmentsDisabled) throw new Error(t("connections.imagesOnly"));
     if (
@@ -606,7 +606,7 @@ export function ChatComposer({
       projectId?: string;
       sessionId?: string;
       sourcePath: string;
-      attachment: import("@anypal/contracts").Attachment;
+      attachment: import("@yomni/contracts").Attachment;
     }) => {
       if (
         value.projectId !== domainProjectId(projectId) ||

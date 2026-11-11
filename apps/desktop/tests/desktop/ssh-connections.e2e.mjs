@@ -71,8 +71,8 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const port = server.address().port;
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_PLUGINS_DIR: join(data, "plugins"),
+  YOMNI_TEST_DATA: data,
+  YOMNI_PLUGINS_DIR: join(data, "plugins"),
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -141,9 +141,7 @@ try {
   await expect(dialog.getByRole("status")).toHaveText("已连接");
   await dialog.getByRole("button", { name: "删除连接", exact: true }).click();
   await expect
-    .poll(() =>
-      page.evaluate(async () => (await window.pal.ssh.list()).length),
-    )
+    .poll(() => page.evaluate(async () => (await window.pal.ssh.list()).length))
     .toBe(0);
   console.log(
     "SSH UI passed: save, encrypted credentials, connect, disconnect, reconnect and delete.",

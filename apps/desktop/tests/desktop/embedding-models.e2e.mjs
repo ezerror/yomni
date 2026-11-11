@@ -8,9 +8,9 @@ import { accountPage, setupAdministrator } from "./account-pages.mjs";
 const data = await mkdtemp(join(tmpdir(), "pal-embedding-models-"));
 const artifacts = resolve("artifacts/desktop/embedding-models");
 await mkdir(artifacts, { recursive: true });
-if (process.env.PAL_LOCAL_EMBED_CACHE)
+if (process.env.YOMNI_LOCAL_EMBED_CACHE ?? process.env.PAL_LOCAL_EMBED_CACHE)
   await cp(
-    process.env.PAL_LOCAL_EMBED_CACHE,
+    process.env.YOMNI_LOCAL_EMBED_CACHE ?? process.env.PAL_LOCAL_EMBED_CACHE,
     join(data, "data/models/embeddings/models"),
     { recursive: true },
   );
@@ -46,7 +46,7 @@ let app;
 try {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const account = await accountPage(app);
   const page = await setupAdministrator(app, account, {
@@ -99,7 +99,10 @@ try {
     .fill("bge-small-zh-v1.5");
   await expect(dialog.locator(".mu-model-card")).toHaveCount(1);
   const localModel = dialog.locator('[data-model-id="BAAI/bge-small-zh-v1.5"]');
-  if (process.env.PAL_LOCAL_EMBED_CACHE) {
+  if (
+    process.env.YOMNI_LOCAL_EMBED_CACHE ??
+    process.env.PAL_LOCAL_EMBED_CACHE
+  ) {
     await localModel
       .getByRole("button", { name: "下载 BAAI/bge-small-zh-v1.5", exact: true })
       .click();

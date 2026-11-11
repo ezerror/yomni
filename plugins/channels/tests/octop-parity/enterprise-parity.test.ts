@@ -663,7 +663,7 @@ describe("Octop enterprise parity", () => {
         expect(requests).toHaveLength(1);
         expect(requests[0].body).toEqual(
           length <= 3500
-            ? { msgtype: "markdown", markdown: { title: "PAL", text } }
+            ? { msgtype: "markdown", markdown: { title: "Yomni", text } }
             : { msgtype: "text", text: { content: text } },
         );
       },

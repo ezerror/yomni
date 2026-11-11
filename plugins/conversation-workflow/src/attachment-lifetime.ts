@@ -1,6 +1,6 @@
-import type { ConversationRecordsClient } from "@anypal/plugin-sdk/conversation-records";
-import type { RunStateClient } from "@anypal/plugin-sdk/run-state";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ConversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
+import type { RunStateClient } from "@yomni/plugin-sdk/run-state";
+import type { ChatMessage } from "@yomni/contracts";
 import type { WorkflowAttachments } from "./attachments";
 import type { WorkflowCleanupStore } from "./cleanup-store";
 

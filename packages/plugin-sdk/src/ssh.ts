@@ -1,11 +1,11 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   SshConnectionsApi,
   SshProfile,
   SshProfileInput,
   SshHostKeyChallenge,
-} from "@anypal/contracts/ssh";
-export * from "@anypal/contracts/ssh";
+} from "@yomni/contracts/ssh";
+export * from "@yomni/contracts/ssh";
 
 /** Browser-safe SSH profile and connection client. Workspace I/O has separate backend services. */
 export class SshClient implements SshConnectionsApi {

@@ -1,11 +1,11 @@
-import type { ChatMessage, TokenUsage } from "@anypal/contracts";
+import type { ChatMessage, TokenUsage } from "@yomni/contracts";
 import { estimateContext } from "./context-manager";
 import type {
   ModelAdapter,
   ModelRequest,
   ModelStreamEvent,
 } from "./agent-loop";
-import { ModelLimitError, ModelStreamInterruptedError } from "@anypal/contracts";
+import { ModelLimitError, ModelStreamInterruptedError } from "@yomni/contracts";
 import { addUsage } from "./token-usage";
 
 /** Continue text or regenerate incomplete tool calls before any complete call is emitted. */

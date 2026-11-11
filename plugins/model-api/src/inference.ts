@@ -1,22 +1,22 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import {
   modelInferenceRequestSchema as requestSchema,
   modelInferenceFailure as failure,
   streamModelInference,
-} from "@anypal/model-transport";
+} from "@yomni/model-transport";
 import type {
   PluginContext,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ResolvedModelSelection,
   ResolvedModelCredentials,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import {
   MODEL_INFERENCE_CONTRACT,
   type ModelInferenceRequest,
   type ModelInferenceEvent,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import { createApiModelAdapter } from "./pi-api-adapter";
 import { headers } from "./endpoint";
 import { resolveModelBudget } from "./runtime-budget";

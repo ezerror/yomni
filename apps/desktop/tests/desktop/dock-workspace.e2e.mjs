@@ -30,10 +30,10 @@ const launch = () =>
     ],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_DATA_DIR: data,
-      PAL_CONFIG: "",
-      PAL_TRUSTED_CORE_PLUGINS_DIR: "",
+      YOMNI_TEST_DATA: data,
+      YOMNI_DATA_DIR: data,
+      YOMNI_CONFIG: "",
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: "",
       ELECTRON_RENDERER_URL: "",
     },
   });

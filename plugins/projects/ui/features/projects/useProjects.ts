@@ -1,13 +1,13 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import {
   useApplicationServices,
   observeServiceEvents,
   observePluginChanges,
   affectsPluginDeclarations,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
-import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
-import type { ProjectSnapshot } from "@anypal/contracts";
+import { createLatestRefresh } from "@yomni/ui-runtime/latest-refresh";
+import type { ProjectSnapshot } from "@yomni/contracts";
 import metadata from "../../../package.json";
 import { reportOperationError } from "../errors/operation-error-events";
 

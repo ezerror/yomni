@@ -1,17 +1,17 @@
 import { createHash } from "node:crypto";
 import { serialize } from "node:v8";
-import { BUILTIN_ACCESS_DEFINITIONS } from "@anypal/contracts";
+import { BUILTIN_ACCESS_DEFINITIONS } from "@yomni/contracts";
 import type {
   PluginContext,
   PluginCatalogApi,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   TOOL_AUTHORIZATIONS_CONTRACT,
   TOOL_AUTHORIZATION_PERMISSION,
   type ToolAuthorizationClaim,
   type ToolAuthorizationGrant,
-} from "@anypal/contracts/tool-provider";
+} from "@yomni/contracts/tool-provider";
 
 const readOnlyPermissions = new WeakMap<
   PluginCatalogApi,

@@ -1,10 +1,10 @@
-import { scopedCommands } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { scopedCommands } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import type {
   PanelCheckpoint,
   PanelMetadata,
   PanelWorkspaceApi,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { useWorkspacePanels } from "./use-workspace-panels";
 import { useTranslation } from "react-i18next";
 import { useStableEvent } from "../../hooks/useStableEvent";

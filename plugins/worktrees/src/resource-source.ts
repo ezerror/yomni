@@ -5,9 +5,9 @@ import type {
   PluginModule,
   PluginPermissionDefinition,
   PluginServiceMethod,
-} from "@anypal/contracts/plugin";
-import { WORKTREE_RESOURCES_CONTRACT } from "@anypal/contracts/worktrees";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/plugin";
+import { WORKTREE_RESOURCES_CONTRACT } from "@yomni/contracts/worktrees";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { WorktreesOwner } from "./owner";
 import { WorktreeStore } from "./store";
 import manifest from "../pal-manifest.json";

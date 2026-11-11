@@ -1,6 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { rm } from "node:fs/promises";
-import type { HistorySearchDocument as Conversation } from "@anypal/contracts/history-search";
+import type { HistorySearchDocument as Conversation } from "@yomni/contracts/history-search";
 import type { HistoryIndexPage } from "./history-index-repository";
 
 export class HistoryIndexClient {

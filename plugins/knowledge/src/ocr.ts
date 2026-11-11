@@ -32,15 +32,15 @@ else:
     text = recognize(pathlib.Path(path).read_bytes())
     if text.strip():
         parts.append({'label': '图片', 'text': text.strip()})
-print('PAL_OCR_RESULT:' + json.dumps(parts, ensure_ascii=False))
+print('YOMNI_OCR_RESULT:' + json.dumps(parts, ensure_ascii=False))
 `;
 
 export async function localOcr(path: string, filename: string, signal?: AbortSignal) {
   const options = { windowsHide: true, timeout: 900_000, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: "1", PYTHONIOENCODING: "utf-8" }, ...(signal ? { signal } : {}) };
   const { stdout } = await run("uv", ["run", "--no-project", "--python", "3.12", "--with", "rapidocr==3.10.0", "--with", "onnxruntime==1.31.1", "--with", "pymupdf==2.0", "python", "-c", worker, path, filename], options);
-  const line = stdout.split(/\r?\n/u).reverse().find((item) => item.startsWith("PAL_OCR_RESULT:"));
+  const line = stdout.split(/\r?\n/u).reverse().find((item) => item.startsWith("YOMNI_OCR_RESULT:"));
   if (!line) throw new Error("OCR 返回结果无效");
-  const sections: unknown = JSON.parse(line.slice("PAL_OCR_RESULT:".length));
+  const sections: unknown = JSON.parse(line.slice("YOMNI_OCR_RESULT:".length));
   if (!Array.isArray(sections) || !sections.length || sections.length > 2000) throw new Error("文件没有可识别的文字");
   let content = "", lineNumber = 1;
   const positions: { label: string; line: number }[] = [];

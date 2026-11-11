@@ -1,13 +1,13 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useId, useRef, useState } from "react";
-import { PalLogo } from "@anypal/ui/pal-logo";
-import { Button, IconButton } from "@anypal/ui/primitives";
-import { X } from "@anypal/ui/icons";
+import { YomniLogo } from "@yomni/ui/yomni-logo";
+import { Button, IconButton } from "@yomni/ui/primitives";
+import { X } from "@yomni/ui/icons";
 import type {
   AccountSession,
   AccountLoginProvider,
-} from "@anypal/contracts/user-accounts";
+} from "@yomni/contracts/user-accounts";
 import { useAccountError, useAccountText } from "./account-ui";
 import { LoginField } from "./LoginField";
 import {
@@ -190,7 +190,7 @@ export function LoginCard({
         </IconButton>
         <div className="account-login-content">
           <div className="account-login-brand">
-            <PalLogo />
+            <YomniLogo />
           </div>
           <h1 id="account-login-title">{text(heading[mode])}</h1>
           {!session?.configured ? (

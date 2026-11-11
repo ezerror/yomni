@@ -1,5 +1,5 @@
-import { AgentDiffResult } from "@anypal/ui/agent-tool-results";
-import type { PluginUiNode } from "@anypal/contracts";
+import { AgentDiffResult } from "@yomni/ui/agent-tool-results";
+import type { PluginUiNode } from "@yomni/contracts";
 export function PluginDiff({
   node,
 }: {

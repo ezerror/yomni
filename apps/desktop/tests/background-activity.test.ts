@@ -1,10 +1,10 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { expect, it, vi } from "vitest";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { ToolRegistry } from "@yomni/tool-runtime";
 
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import type { PluginContext } from "@anypal/contracts";
+import { AgentPluginRuntime as PluginRuntime } from "@yomni/agent-host";
+import type { PluginContext } from "@yomni/contracts";
 it("reports live managed tasks, removes settled tasks, and cancels on disable", async () => {
   let host!: DomainPluginContext;
   const changed = vi.fn();

@@ -10,7 +10,7 @@ $directories = @(
   'packages/plugin-sdk'
   'packages/plugin-build'
   'packages/ui'
-  'packages/create-pal-plugin'
+  'packages/create-yomni-plugin'
 )
 $directories += Get-ChildItem -LiteralPath 'plugins' -Directory |
   Sort-Object Name |
@@ -20,7 +20,7 @@ $packages = foreach ($directory in $directories) {
   $manifestPath = Join-Path $directory 'package.json'
   if (-not (Test-Path -LiteralPath $manifestPath)) { continue }
   $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-  if (-not $manifest.private -and ($manifest.name -eq 'create-pal-plugin' -or $manifest.name -like '@anypal/*')) {
+  if (-not $manifest.private -and ($manifest.name -eq 'create-yomni-plugin' -or $manifest.name -like '@yomni/*')) {
     [pscustomobject]@{ Name = $manifest.name; Version = $manifest.version }
   }
 }

@@ -1,12 +1,12 @@
-import { mkdir, realpath } from "@anypal/plugin-sdk/workspace-fs";
+import { mkdir, realpath } from "@yomni/plugin-sdk/workspace-fs";
 import { randomUUID } from "node:crypto";
-import { isAbsolute, join } from "@anypal/plugin-sdk/workspace-path";
+import { isAbsolute, join } from "@yomni/plugin-sdk/workspace-path";
 import { homedir } from "node:os";
-import type { PluginContext, ServiceCallScope } from "@anypal/contracts/plugin";
-import type { PreferenceScope } from "@anypal/contracts/preference-scope";
-import type { SkillDiscovery, SkillView } from "@anypal/contracts/skills";
-import { SKILL_VALIDATION_CONTRACT } from "@anypal/contracts/skills";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import type { PluginContext, ServiceCallScope } from "@yomni/contracts/plugin";
+import type { PreferenceScope } from "@yomni/contracts/preference-scope";
+import type { SkillDiscovery, SkillView } from "@yomni/contracts/skills";
+import { SKILL_VALIDATION_CONTRACT } from "@yomni/contracts/skills";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { SkillPreferences } from "./preferences";
 import {
   localSkill,
@@ -340,7 +340,7 @@ export class SkillsOwner {
     revision: string | undefined,
     discovery: SkillDiscovery,
     scope: ServiceCallScope,
-    execution?: import("@anypal/contracts/skills").SkillExecutionContext,
+    execution?: import("@yomni/contracts/skills").SkillExecutionContext,
   ) {
     return this.invoke(
       id,
@@ -357,7 +357,7 @@ export class SkillsOwner {
     revision: string | undefined,
     discovery: SkillDiscovery,
     scope: ServiceCallScope,
-    execution?: import("@anypal/contracts/skills").SkillExecutionContext,
+    execution?: import("@yomni/contracts/skills").SkillExecutionContext,
   ) {
     return this.invoke(
       id,
@@ -376,7 +376,7 @@ export class SkillsOwner {
     revision: string | undefined,
     discovery: SkillDiscovery,
     scope: ServiceCallScope,
-    execution?: import("@anypal/contracts/skills").SkillExecutionContext,
+    execution?: import("@yomni/contracts/skills").SkillExecutionContext,
   ) {
     return this.invoke(
       id,
@@ -392,7 +392,7 @@ export class SkillsOwner {
     id: string,
     discovery: SkillDiscovery,
     scope: ServiceCallScope,
-    execution?: import("@anypal/contracts/skills").SkillExecutionContext,
+    execution?: import("@yomni/contracts/skills").SkillExecutionContext,
   ) {
     const entry = await this.selected(id, undefined, discovery, scope),
       text = await this.read(

@@ -1,5 +1,5 @@
-import { Compass, PanelRight, Settings } from "@anypal/ui/icons";
-import { Icon, useUi } from "@anypal/ui";
+import { Compass, PanelRight, Settings } from "@yomni/ui/icons";
+import { Icon, useUi } from "@yomni/ui";
 
 export default function IconPreview() {
   const en = useUi().locale === "en";

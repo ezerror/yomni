@@ -1,11 +1,11 @@
-import type { LocalEmbeddingsClient } from "@anypal/plugin-sdk/local-embeddings";
+import type { LocalEmbeddingsClient } from "@yomni/plugin-sdk/local-embeddings";
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Cpu, Search } from "@anypal/ui/icons";
-import { Button, Input } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
-import { ModelCard } from "@anypal/ui/model-card";
+import { Cpu, Search } from "@yomni/ui/icons";
+import { Button, Input } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
+import { ModelCard } from "@yomni/ui/model-card";
 
 export type LocalEmbeddingModel = Awaited<
   ReturnType<LocalEmbeddingsClient["list"]>

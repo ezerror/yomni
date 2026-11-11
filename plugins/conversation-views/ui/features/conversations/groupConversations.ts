@@ -1,4 +1,4 @@
-import type { ConversationWorkflowSummary as ConversationSummary } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
 
 export type ConversationGroup =
   | "pinned"

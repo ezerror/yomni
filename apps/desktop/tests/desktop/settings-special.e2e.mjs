@@ -12,14 +12,14 @@ const artifacts = resolve(
 await mkdir(artifacts, { recursive: true });
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_PLUGINS_DIR: await prepareBundledPlugins(
+  YOMNI_TEST_DATA: data,
+  YOMNI_PLUGINS_DIR: await prepareBundledPlugins(
     undefined,
     join(data, "test-packages"),
   ),
   ELECTRON_RENDERER_URL: "",
 };
-env.PAL_TRUSTED_CORE_PLUGINS_DIR = env.PAL_PLUGINS_DIR;
+env.YOMNI_TRUSTED_CORE_PLUGINS_DIR = env.YOMNI_PLUGINS_DIR;
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({
   args: [resolve("tests/desktop/bootstrap.mjs")],

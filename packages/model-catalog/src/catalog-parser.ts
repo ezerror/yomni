@@ -1,4 +1,4 @@
-import type { CatalogModel, ReasoningEffort } from "@anypal/contracts";
+import type { CatalogModel, ReasoningEffort } from "@yomni/contracts";
 
 export const MODEL_CATALOG_URL =
   "https://models.dev/experimental/v2.0/api.json";
@@ -120,7 +120,7 @@ export function parseModelCatalog(document: unknown): readonly CatalogModel[] {
 
 export function validCatalogSnapshot(
   value: unknown,
-): value is import("@anypal/contracts").ModelCatalogSnapshot {
+): value is import("@yomni/contracts").ModelCatalogSnapshot {
   const snapshot = object(value);
   return (
     snapshot.source === MODEL_CATALOG_URL &&

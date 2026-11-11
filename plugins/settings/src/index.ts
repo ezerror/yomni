@@ -2,7 +2,7 @@ import type {
   PluginModule,
   PluginKindDefinition,
   PluginSlotContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
 export const activate: PluginModule["activate"] = async () => ({
   kinds: manifest.declarations.provides.kinds as PluginKindDefinition[],

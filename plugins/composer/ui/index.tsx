@@ -1,8 +1,8 @@
 import { useLayoutEffect, useState } from "react";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { useApplicationServices, observeServiceEvents } from "@anypal/plugin-sdk/application-clients";
-import { getComposerDraftController, publishComposerDraftController, type ChatComposerProps, type ComposerDraftController } from "@anypal/plugin-sdk/composer-ui";
-import { PluginBeforeComposerSlot } from "@anypal/ui-runtime";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { useApplicationServices, observeServiceEvents } from "@yomni/plugin-sdk/application-clients";
+import { getComposerDraftController, publishComposerDraftController, type ChatComposerProps, type ComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
+import { PluginBeforeComposerSlot } from "@yomni/ui-runtime";
 import { createComposerDraftStore } from "./app/composer-draft-store";
 import { mountComposerAttachments } from "./app/composer-attachments";
 import { ChatComposer } from "./features/chat/ChatComposer";
@@ -32,7 +32,7 @@ export default function ComposerView(props: ChatComposerProps) {
     if (!controller || controller.signal.aborted) return;
     let active = true;
     let known: ReadonlySet<string> | undefined;
-    const accept = (event: import("@anypal/contracts").ProjectCatalogEvent) => {
+    const accept = (event: import("@yomni/contracts").ProjectCatalogEvent) => {
       if (!active || controller.signal.aborted) return;
       const current = new Set(event.snapshot.items.map((item) => item.id));
       for (const id of known ?? []) if (!current.has(id)) controller.discardProjectComposerDrafts(id);

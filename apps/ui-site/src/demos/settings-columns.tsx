@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Select, useUi } from "@anypal/ui";
-import { SettingsColumns, SettingsPanel } from "@anypal/ui/settings";
+import { Select, useUi } from "@yomni/ui";
+import { SettingsColumns, SettingsPanel } from "@yomni/ui/settings";
 
 export default function SettingsColumnsPreview() {
   const en = useUi().locale === "en";

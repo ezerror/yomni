@@ -8,7 +8,7 @@ import { inferHostRequirements } from "../../../packages/plugin-build/dist/requi
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { x } from "tar";
-import { parsePluginPackage } from "@anypal/plugin-host";
+import { parsePluginPackage } from "@yomni/plugin-host";
 import {
   HOST_CAPABILITIES,
   HOST_CAPABILITY_RELEASES,
@@ -16,7 +16,7 @@ import {
   hostCompatibilityIssues,
   requiredHostCapabilities,
   samePluginApproval,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 const exec = promisify(execFile);
 it("treats scheduled execution options as a public service DTO without legacy context capabilities", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-scheduling-dto-"));
@@ -30,7 +30,7 @@ it("treats scheduled execution options as a public service DTO without legacy co
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
-            "@anypal/contracts": [
+            "@yomni/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
           },
@@ -39,7 +39,7 @@ it("treats scheduled execution options as a public service DTO without legacy co
     );
     await writeFile(
       join(root, "src/index.ts"),
-      'import type {ScheduledRunOptions} from "@anypal/contracts"; export function executor(options:ScheduledRunOptions){return options.executor;}',
+      'import type {ScheduledRunOptions} from "@yomni/contracts"; export function executor(options:ScheduledRunOptions){return options.executor;}',
     );
     const requirements = inferHostRequirements(root, {
       apiVersion: 1,
@@ -72,7 +72,7 @@ it("maps catalog and caller members to atomic capabilities and registers catalog
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
-            "@anypal/contracts": [
+            "@yomni/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
           },
@@ -81,7 +81,7 @@ it("maps catalog and caller members to atomic capabilities and registers catalog
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import type {PluginCatalogApi, ServiceCallerAuthority, PluginContext} from "@anypal/contracts";
+      `import type {PluginCatalogApi, ServiceCallerAuthority, PluginContext} from "@yomni/contracts";
       export function inspect(catalog: PluginCatalogApi, caller: ServiceCallerAuthority, context: PluginContext) {
         catalog.list(); catalog.changes(); void catalog.revision; const { revision } = catalog;
         const { pluginId, grantedPermissions, manifest, signal, available, permissionBudget, readOnly } = caller;
@@ -133,7 +133,7 @@ it("infers the host workbench contract from published props without inventing me
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
-            "@anypal/contracts": [
+            "@yomni/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
           },
@@ -142,7 +142,7 @@ it("infers the host workbench contract from published props without inventing me
     );
     await writeFile(
       join(root, "ui/workbench.ts"),
-      'import type { PluginHostWorkbenchProps } from "@anypal/contracts"; export function render(props: PluginHostWorkbenchProps) { void props.api.ready(); return props.snapshot; }',
+      'import type { PluginHostWorkbenchProps } from "@yomni/contracts"; export function render(props: PluginHostWorkbenchProps) { void props.api.ready(); return props.snapshot; }',
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -253,11 +253,9 @@ it("infers specific domain API members through explicit entry aliases without ha
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
-            "@anypal/contracts/*": [resolve("../../packages/contracts/src/*")],
-            "@anypal/plugin-sdk/*": [
-              resolve("../../packages/plugin-sdk/src/*"),
-            ],
-            "@anypal/contracts": [
+            "@yomni/contracts/*": [resolve("../../packages/contracts/src/*")],
+            "@yomni/plugin-sdk/*": [resolve("../../packages/plugin-sdk/src/*")],
+            "@yomni/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
           },
@@ -266,7 +264,7 @@ it("infers specific domain API members through explicit entry aliases without ha
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models"; import type { AgentPluginContext } from "@anypal/plugin-sdk/agent"; import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop"; export function activate(context: AgentPluginContext & DesktopPluginCapabilities) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = new BackgroundModelsClient({ catalog: context.services?.backgroundCatalog, inference: context.services?.backgroundInference }); void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
+      `import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models"; import type { AgentPluginContext } from "@yomni/plugin-sdk/agent"; import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop"; export function activate(context: AgentPluginContext & DesktopPluginCapabilities) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = new BackgroundModelsClient({ catalog: context.services?.backgroundCatalog, inference: context.services?.backgroundInference }); void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -378,7 +376,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
-            "@anypal/contracts": [
+            "@yomni/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
           },
@@ -389,7 +387,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
     await writeFile(
       join(root, "src/index.ts"),
       `
-      import type { PluginContext, PublicCapabilitiesApi } from "@anypal/contracts";
+      import type { PluginContext, PublicCapabilitiesApi } from "@yomni/contracts";
       export function activate(context: PluginContext) { void context.public; return {}; }
       export async function exercise(pal: PublicCapabilitiesApi) {
         await pal.toast.show({ text: "Done" });

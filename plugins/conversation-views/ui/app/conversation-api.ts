@@ -1,6 +1,6 @@
 import { searchConversations } from "./conversation-search";
-import type { ConversationPatch, SessionId } from "@anypal/contracts";
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import type { ConversationPatch, SessionId } from "@yomni/contracts";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "./project-scope";
 
 export const conversationApi = {

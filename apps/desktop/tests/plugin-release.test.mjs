@@ -17,7 +17,7 @@ it("rejects the retired repository release command without publishing", async ()
     ]),
   ).rejects.toMatchObject({ code: 1 });
 });
-it("packs an independent plugin as an npm archive with one PAL declaration", async () => {
+it("packs an independent plugin as an npm archive with one Yomni declaration", async () => {
   const output = await mkdtemp(join(tmpdir(), "pal-npm-delivery-"));
   try {
     await exec(process.execPath, [

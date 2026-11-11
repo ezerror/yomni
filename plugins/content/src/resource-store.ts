@@ -14,7 +14,7 @@ import type {
   ResourceContentInput,
   ResourceContentBytes,
   ResourceContentReceipt,
-} from "@anypal/contracts/resource-content";
+} from "@yomni/contracts/resource-content";
 
 export interface ResourceScope {
   readonly projectId?: string;

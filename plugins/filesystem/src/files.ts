@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { PluginCommandExecution } from "@anypal/contracts";
-import { relative, isAbsolute, resolve } from "@anypal/plugin-sdk/workspace-path";
+import type { PluginCommandExecution } from "@yomni/contracts";
+import { relative, isAbsolute, resolve } from "@yomni/plugin-sdk/workspace-path";
 
 const binding = new AsyncLocalStorage<PluginCommandExecution["command"]>();
 export function withFileCommands<T>(

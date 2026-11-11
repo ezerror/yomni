@@ -4,22 +4,22 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   FrontendServiceBroker,
   PluginRuntime,
   parsePluginManifest,
   parsePluginPackage,
-} from "@anypal/plugin-host";
-import { createFrontendServiceTransport } from "@anypal/plugin-sdk/frontend-services";
+} from "@yomni/plugin-host";
+import { createFrontendServiceTransport } from "@yomni/plugin-sdk/frontend-services";
 import type {
   FrontendServiceCallRequest,
   FrontendServiceOpenRequest,
-} from "@anypal/contracts/frontend-services";
+} from "@yomni/contracts/frontend-services";
 import {
   createApplicationClients,
   APPLICATION_DOMAIN_CONSUMES,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 
 it("uses ordinary frontend transport with real data owners and no eager domain calls", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-workbench-clients-"));

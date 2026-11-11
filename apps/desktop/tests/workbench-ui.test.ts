@@ -1,5 +1,5 @@
 import { it, expect, vi } from "vitest";
-import type { PluginUiContribution } from "@anypal/contracts";
+import type { PluginUiContribution } from "@yomni/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 
 it("rejects independent frontend workbenches and admits a host renderer with document budgets", async () => {

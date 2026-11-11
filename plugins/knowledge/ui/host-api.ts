@@ -1,1 +1,1 @@
-export type { PluginHostWorkbenchApi as WorkbenchApi } from "@anypal/contracts";
+export type { PluginHostWorkbenchApi as WorkbenchApi } from "@yomni/contracts";

@@ -9,8 +9,8 @@ import {
 import { join, dirname, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
 import { c } from "tar";
-import type { PluginManifest } from "@anypal/contracts";
-import { parsePluginPackage } from "@anypal/plugin-host";
+import type { PluginManifest } from "@yomni/contracts";
+import { parsePluginPackage } from "@yomni/plugin-host";
 import { pluginPackageFiles } from "./plugin-package";
 
 export function npmFixture(

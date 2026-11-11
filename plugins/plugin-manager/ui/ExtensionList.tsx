@@ -2,8 +2,8 @@ import { useTranslation } from "react-i18next";
 import {
   ExtensionCatalogItem,
   ExtensionCatalogList,
-} from "@anypal/ui/extension-presentation";
-import type { PluginStatus } from "@anypal/contracts";
+} from "@yomni/ui/extension-presentation";
+import type { PluginStatus } from "@yomni/contracts";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { bundleMembers } from "./plugin-bundles";
 

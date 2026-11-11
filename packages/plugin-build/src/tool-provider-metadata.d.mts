@@ -9,7 +9,7 @@ export declare function inferToolProviderMetadata<T extends object>(
   >;
   declarations: {
     provides: {
-      access: readonly import("@anypal/contracts").PluginAccessDefinition[];
+      access: readonly import("@yomni/contracts").PluginAccessDefinition[];
     };
   };
 };

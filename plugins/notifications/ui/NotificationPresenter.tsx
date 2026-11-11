@@ -1,22 +1,22 @@
 import { useEffect, useRef } from "react";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import {
   useApplicationServices,
   observeServiceEvents,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { useTranslation } from "react-i18next";
-import type { NotificationNavigation } from "@anypal/contracts/notifications-entry";
+import type { NotificationNavigation } from "@yomni/contracts/notifications-entry";
 import {
   NOTIFICATIONS_OWNER,
   type NotificationPresentation,
-} from "@anypal/contracts/notifications-entry";
+} from "@yomni/contracts/notifications-entry";
 import {
   readThemePreferences,
   resolvedThemeMode,
   themeAccent,
   THEME_CHANGE_EVENT,
   THEME_PACK_CHANGE_EVENT,
-} from "@anypal/ui-runtime/theme";
+} from "@yomni/ui-runtime/theme";
 
 export interface NotificationPresenterProps {
   api?: { readonly signal?: AbortSignal | undefined } | undefined;
@@ -68,7 +68,7 @@ export function NotificationPresenter({
     };
     let received = false;
     const updateContext = (
-      state: import("@anypal/contracts/platform-window").PlatformWindowState,
+      state: import("@yomni/contracts/platform-window").PlatformWindowState,
     ) => {
       if (!active || signal.aborted) return;
       received = true;

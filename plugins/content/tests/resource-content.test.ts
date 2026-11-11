@@ -2,14 +2,14 @@ import { it, expect } from "vitest";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   ResourceContentClient,
   RESOURCE_CONTENT_READ_CONTRACT,
   RESOURCE_CONTENT_WRITE_CONTRACT,
   RESOURCE_CONTENT_PRESENTATION_CONTRACT,
-} from "@anypal/plugin-sdk/resource-content";
+} from "@yomni/plugin-sdk/resource-content";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 
 it("persists independent generated versions and attachment bytes through ordinary projectless service handles and restart", async () => {

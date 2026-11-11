@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { createElement } from "react";
-import type { PluginUiDescriptor } from "@anypal/contracts";
+import type { PluginUiDescriptor } from "@yomni/contracts";
 
 const hooks = vi.hoisted(() => ({ cursor: 0, values: [] as any[] }));
 vi.mock("react", async (original) => ({
@@ -18,7 +18,7 @@ vi.mock("react", async (original) => ({
   },
   useCallback: (callback: unknown) => callback,
 }));
-vi.mock("@anypal/ui-runtime", () => ({ PageTransition: "page-transition" }));
+vi.mock("@yomni/ui-runtime", () => ({ PageTransition: "page-transition" }));
 import { WorkbenchPages, workbenchPageTarget } from "../ui/app/workbench-pages";
 
 const base = {

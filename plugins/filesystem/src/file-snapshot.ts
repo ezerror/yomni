@@ -1,4 +1,4 @@
-import type { FileSnapshotResult } from "@anypal/contracts";
+import type { FileSnapshotResult } from "@yomni/contracts";
 import { createHash } from "node:crypto";
 import { fileCommand } from "./files";
 import { decodeText, type TextEncoding } from "./codec";

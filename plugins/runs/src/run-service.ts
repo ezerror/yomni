@@ -14,7 +14,7 @@ import type {
   ScheduledRunTarget,
 } from "./domain";
 import type { RunToolExecutors as ToolExecutor } from "./run-tool-executors";
-import { SessionEventJournal } from "@anypal/plugin-sdk/session-event-journal";
+import { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
 import type { ConversationService } from "./conversation-service";
 import type { ModelProfileService } from "./model-profile-service";
 import { RunLiveState } from "./run-live-state";

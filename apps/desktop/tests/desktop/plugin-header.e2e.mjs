@@ -15,7 +15,7 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: renderer.resolvedUrls.local[0],
     },
   });
@@ -108,7 +108,10 @@ try {
   assert.equal(await nav.evaluate((e) => e.scrollWidth > e.clientWidth), false);
   await page.evaluate(async () => {
     const theme = await import("/src/app/theme.ts");
-    theme.saveThemePreferences({ ...theme.readThemePreferences(), mode: "dark" });
+    theme.saveThemePreferences({
+      ...theme.readThemePreferences(),
+      mode: "dark",
+    });
   });
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(artifacts, "dark.png") });

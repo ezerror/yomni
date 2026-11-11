@@ -1,4 +1,4 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { createHash } from "node:crypto";
 import { archiveInterruptedOutput } from "./interrupted-output";
 import { recoverToolExecution } from "./tool-execution-checkpoint";

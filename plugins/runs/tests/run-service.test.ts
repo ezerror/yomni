@@ -12,18 +12,18 @@ import type {
   RunId,
   SessionEvent,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   ModelStreamInterruptedError,
   type ModelAdapter,
-} from "@anypal/contracts";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
+} from "@yomni/contracts";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 import {
   SessionEventJournal,
   type SessionEventStore,
-} from "@anypal/agent-host";
+} from "@yomni/agent-host";
 import { createRunComponent } from "./fixtures/run-component";
-import type { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+import type { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 import { openAiMessages } from "../../../tools/test-fixtures/model-wire";
 import { installRemoteWorkspaceTransport } from "../../../packages/plugin-sdk/src/workspace-transport";

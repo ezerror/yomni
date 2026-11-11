@@ -1,18 +1,18 @@
-import { unwrapHostResult } from "@anypal/contracts";
+import { unwrapHostResult } from "@yomni/contracts";
 import { encodeBridgeApi } from "./bridge-errors";
 import "./native-pointer";
-import { publicCommandId } from "@anypal/contracts";
-import { isFrontendCommand } from "@anypal/contracts";
+import { publicCommandId } from "@yomni/contracts";
+import { isFrontendCommand } from "@yomni/contracts";
 import {
   focusRingReset,
   publicDialogStyles,
-} from "@anypal/ui/public-dialog-styles";
-import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
-import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
-import { createSlotsApi } from "@anypal/plugin-sdk/slots";
-import { createFrontendServiceTransport } from "@anypal/plugin-sdk/frontend-services";
+} from "@yomni/ui/public-dialog-styles";
+import { createPublicCapabilities } from "@yomni/plugin-sdk/public-capabilities";
+import { mountPublicInteractions } from "@yomni/plugin-sdk/public-interaction-view";
+import { createSlotsApi } from "@yomni/plugin-sdk/slots";
+import { createFrontendServiceTransport } from "@yomni/plugin-sdk/frontend-services";
 import { contextBridge, ipcRenderer } from "electron";
-import type { PluginFrontendApi } from "@anypal/contracts";
+import type { PluginFrontendApi } from "@yomni/contracts";
 // Deliberately not the application preload: no raw IPC, files, credentials or approval API.
 let bindingEpoch = 0;
 const invokeFrontend = (id: string, ...args: unknown[]) =>
@@ -213,7 +213,7 @@ const api: PluginFrontendApi = {
     onChanged: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        state: import("@anypal/contracts").WebPreviewState,
+        state: import("@yomni/contracts").WebPreviewState,
       ) => listener(state);
       ipcRenderer.on("pal.frontend.web-changed", handler);
       return () => {
@@ -231,7 +231,7 @@ const api: PluginFrontendApi = {
     onOutput: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        value: import("@anypal/contracts").TerminalOutputEvent,
+        value: import("@yomni/contracts").TerminalOutputEvent,
       ) => listener(value);
       ipcRenderer.on("pal.frontend.terminal-output", handler);
       return () =>
@@ -240,7 +240,7 @@ const api: PluginFrontendApi = {
     onExit: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        value: import("@anypal/contracts").TerminalExitEvent,
+        value: import("@yomni/contracts").TerminalExitEvent,
       ) => listener(value);
       ipcRenderer.on("pal.frontend.terminal-exit", handler);
       return () =>
@@ -259,7 +259,7 @@ const api: PluginFrontendApi = {
   onThemeChanged: (listener) => {
     const handler = (
       _event: Electron.IpcRendererEvent,
-      theme: import("@anypal/contracts").PluginSurfaceTheme,
+      theme: import("@yomni/contracts").PluginSurfaceTheme,
     ) => listener(theme);
     ipcRenderer.on("pal.frontend.theme-changed", handler);
     return () =>

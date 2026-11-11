@@ -1,17 +1,17 @@
 import { Notification } from "electron";
 import { z } from "zod";
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import type {
   PluginAccessDefinition,
   PluginContext,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   NATIVE_NOTIFICATIONS,
   type NativeNotificationEvent,
-} from "@anypal/contracts/notifications-entry";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/notifications-entry";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 
 export const NATIVE_NOTIFICATIONS_OWNER = "pal.platform-native-notifications";
 export interface NativeNotificationObject {

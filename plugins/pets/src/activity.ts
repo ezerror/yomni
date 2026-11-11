@@ -1,5 +1,5 @@
-import type { RunEvent } from "@anypal/contracts/run-execution";
-import type { ConversationWorkflowRun } from "@anypal/contracts/conversation-workflow";
+import type { RunEvent } from "@yomni/contracts/run-execution";
+import type { ConversationWorkflowRun } from "@yomni/contracts/conversation-workflow";
 export type PetActivity = "idle" | "running" | "waiting" | "failed" | "review";
 export type PetRunSnapshot = Pick<
   ConversationWorkflowRun,

@@ -2,12 +2,12 @@ import type {
   PluginContext,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   SkillMetadata,
   SkillSourceCatalog,
-} from "@anypal/contracts/skills";
-import { SKILL_SOURCE_CONTRACT } from "@anypal/contracts/skills";
+} from "@yomni/contracts/skills";
+import { SKILL_SOURCE_CONTRACT } from "@yomni/contracts/skills";
 import { z } from "zod";
 import { isDeepStrictEqual } from "node:util";
 

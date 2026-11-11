@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ColorPicker } from "@anypal/ui";
+import { ColorPicker } from "@yomni/ui";
 
 export default function ColorPickerDemo() {
   const [color, setColor] = useState("#3978F6");

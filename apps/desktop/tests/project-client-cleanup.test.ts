@@ -2,12 +2,12 @@ import { expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import {
   PROJECT_CATALOG_CONTRACT,
   PROJECT_OPERATIONS_CONTRACT,
   type PluginContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { ProjectClient } from "../../../tools/test-fixtures/project-client";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 

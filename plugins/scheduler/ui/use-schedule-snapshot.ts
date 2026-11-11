@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   PluginHostWorkbenchApi,
   PluginSurfaceSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 /** Props carry the initial view; live changes and action receipts use the bound API. */
 export function useScheduleSnapshot(

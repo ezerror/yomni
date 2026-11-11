@@ -10,9 +10,9 @@ import {
   FRONTEND_COMMAND_DEFINITIONS,
   FILE_COMMAND_DEFINITIONS,
   PROCESS_COMMAND_DEFINITIONS,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { configSchema } from "./config";
-import { PLUGIN_API_VERSION, type PluginManifest } from "@anypal/contracts";
+import { PLUGIN_API_VERSION, type PluginManifest } from "@yomni/contracts";
 
 // Permission IDs are stable across provider implementations; the runtime
 // resolves the one declared owner independently from its plugin ID.

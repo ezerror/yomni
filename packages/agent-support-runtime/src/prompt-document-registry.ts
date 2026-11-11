@@ -4,8 +4,8 @@ import {
   type PromptDocumentEditor,
   type PromptDocumentEdit,
   type PromptSectionRequest,
-} from "@anypal/contracts";
-import { abortable as cancellable } from "@anypal/plugin-sdk";
+} from "@yomni/contracts";
+import { abortable as cancellable } from "@yomni/plugin-sdk";
 
 /** Optional editors are scope checked and fail closed to the original policy. */
 export class PromptDocumentRegistry {

@@ -15,13 +15,13 @@ import {
   UiProvider,
   UsageRankList,
   UsageStat,
-} from "@anypal/ui";
-import { TokenActivity } from "@anypal/ui/agent";
-import { SettingsPage } from "@anypal/ui/settings";
-import "@anypal/ui/styles.css";
+} from "@yomni/ui";
+import { TokenActivity } from "@yomni/ui/agent";
+import { SettingsPage } from "@yomni/ui/settings";
+import "@yomni/ui/styles.css";
 import "./usage-extra.css";
-import { mountPlugin, usePluginSnapshot } from "@anypal/plugin-sdk/react";
-import { pal } from "@anypal/plugin-sdk";
+import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
+import { yomni } from "@yomni/plugin-sdk";
 
 interface Day {
   date: string;
@@ -109,7 +109,7 @@ function UsageSettings() {
     setLoading(true);
     setLoadError("");
     try {
-      setData(await pal.command.execute<Data>("pal.usage.snapshot", {}));
+      setData(await yomni.command.execute<Data>("pal.usage.snapshot", {}));
     } catch (cause) {
       setLoadError(String(cause));
     } finally {
@@ -117,7 +117,7 @@ function UsageSettings() {
     }
   }, []);
   useEffect(() => {
-    void pal.ready().catch(() => {});
+    void yomni.ready().catch(() => {});
   }, []);
   useEffect(() => {
     if (snapshot) void refresh();

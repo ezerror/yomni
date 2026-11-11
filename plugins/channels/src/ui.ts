@@ -1,4 +1,4 @@
-import type { PluginUiContribution } from "@anypal/plugin-sdk";
+import type { PluginUiContribution } from "@yomni/plugin-sdk";
 import type { ChannelAccount, ChannelSetupResult } from "./types";
 import { channelCatalog, definition, normalizeFields } from "./catalog";
 import type { ChannelRuntime } from "./runtime";

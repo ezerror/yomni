@@ -29,7 +29,7 @@ const bootstrap = join(root, "bootstrap.mjs");
 await writeFile(
   bootstrap,
   `import { app } from "electron";
-app.setPath("userData", process.env.PAL_TEST_DATA);
+app.setPath("userData", process.env.YOMNI_TEST_DATA);
 await import(${JSON.stringify(pathToFileURL(resolve("out/main/index.js")).href)});
 `,
 );
@@ -43,9 +43,9 @@ await writeFile(
 );
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: "",
-  PAL_PLUGINS_DIR: plugins,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: "",
+  YOMNI_PLUGINS_DIR: plugins,
   USERPROFILE: home,
   HOME: home,
   ELECTRON_RENDERER_URL: "",

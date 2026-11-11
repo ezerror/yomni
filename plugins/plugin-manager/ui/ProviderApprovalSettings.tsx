@@ -1,11 +1,11 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
-import { Button } from "@anypal/ui/primitives";
-import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
-import type { ProviderDelegationGrant } from "@anypal/contracts";
-import { usePluginUi } from "@anypal/ui-runtime";
+import { Button } from "@yomni/ui/primitives";
+import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
+import type { ProviderDelegationGrant } from "@yomni/contracts";
+import { usePluginUi } from "@yomni/ui-runtime";
 
 export function ProviderApprovalSettings({
   zh,

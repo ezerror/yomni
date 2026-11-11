@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import type { ModelSelection } from "@anypal/contracts";
-import type { RunExecutionTarget as ScheduledRunTarget } from "@anypal/contracts/run-execution";
+import type { ModelSelection } from "@yomni/contracts";
+import type { RunExecutionTarget as ScheduledRunTarget } from "@yomni/contracts/run-execution";
 import type { WorkflowGraph } from "./graph";
 
 export type NodeStatus =

@@ -27,7 +27,7 @@ it("Search skips generated directories, matches literal text and rejects out-of-
     );
     const execute = (
       input: unknown,
-      context: import("@anypal/contracts").ToolContext,
+      context: import("@yomni/contracts").ToolContext,
     ) => provider.invoke("grep_search", input, context);
     const context = {
       workspacePath: root,

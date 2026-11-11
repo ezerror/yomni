@@ -36,7 +36,7 @@ async function copyLockedDependencies(sourcePackage, destination) {
       ),
       require = createRequire(join(source, "package.json"));
     for (const name of Object.keys(pkg.dependencies ?? {})) {
-      if (name.startsWith("@anypal/"))
+      if (name.startsWith("@yomni/"))
         throw new Error("Private runtime dependency in packed owner: " + name);
       const from = dirname(require.resolve(name + "/package.json")),
         record = JSON.parse(await readFile(join(from, "package.json"), "utf8")),

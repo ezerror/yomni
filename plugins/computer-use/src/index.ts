@@ -1,7 +1,7 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
-import { declaredTools } from "@anypal/plugin-sdk/agent";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
+import { declaredTools } from "@yomni/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { ComputerService } from "./service";
 
@@ -9,9 +9,9 @@ let service: ComputerService | undefined;
 const activateContributions: PluginModule["activate"] = async (host) => {
   const runtime = new ComputerService(host);
   service = runtime;
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin((yomni) => {
     for (const declaration of manifest.declarations.provides.commands)
-      pal.command.register({
+      yomni.command.register({
         ...declaration,
         visibility: declaration.visibility as "public" | "private",
         async run(input, execution) {

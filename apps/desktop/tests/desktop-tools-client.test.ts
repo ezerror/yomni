@@ -7,11 +7,11 @@ import {
   PluginRuntime,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
-import { __bindPluginModule } from "@anypal/plugin-sdk";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { AGENT_TOOLS_EXECUTION_CONTRACT } from "@anypal/contracts/agent-tools";
+} from "@yomni/plugin-host";
+import { __bindPluginModule } from "@yomni/plugin-sdk";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { AGENT_TOOLS_EXECUTION_CONTRACT } from "@yomni/contracts/agent-tools";
 import { readPluginManifest } from "../../../packages/plugin-host/src/testing";
 import { DesktopToolsClient } from "../../../tools/test-fixtures/desktop-tools-client";
 import {

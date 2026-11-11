@@ -4,13 +4,13 @@ import { tmpdir } from "node:os";
 import { afterEach, expect, it, vi } from "vitest";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   StorageUsageClient,
   STORAGE_USAGE_CONTRACT,
-} from "@anypal/plugin-sdk/storage-usage";
+} from "@yomni/plugin-sdk/storage-usage";
 import {
   measureNativeStorage,
   storageSource,

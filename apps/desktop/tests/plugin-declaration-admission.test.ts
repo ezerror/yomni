@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
+import { PluginRuntime, type PluginSource } from "@yomni/plugin-host";
 
 it("rejects an arbitrary legacy plugin before loading code or starting dependencies, including retries", async () => {
   const activate = vi.fn();

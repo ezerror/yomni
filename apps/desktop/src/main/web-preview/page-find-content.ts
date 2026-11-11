@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { resolveLocale } from "@anypal/contracts";
+import { resolveLocale } from "@yomni/contracts";
 const labels = {
   en: {
     find: "Find in page",

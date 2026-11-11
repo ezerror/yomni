@@ -1,12 +1,12 @@
-import { BROWSER_ANNOTATIONS_CONTRACT } from "@anypal/contracts/browser-annotations";
+import { BROWSER_ANNOTATIONS_CONTRACT } from "@yomni/contracts/browser-annotations";
 import {
   SKILL_CATALOG_CONTRACT,
   SKILL_MANAGEMENT_CONTRACT,
-} from "@anypal/contracts/skills";
+} from "@yomni/contracts/skills";
 import {
   APP_UPDATE_QUERY_CONTRACT,
   APP_UPDATE_OPERATIONS_CONTRACT,
-} from "@anypal/contracts/updates";
+} from "@yomni/contracts/updates";
 import {
   PLUGIN_CATALOG_CONTRACT,
   PLUGIN_CONFIGURATION_CONTRACT,
@@ -14,60 +14,60 @@ import {
   PLUGIN_ASSETS_CONTRACT,
   PLATFORM_INTERACTIONS_CONTRACT,
   PLATFORM_TASKS_CONTRACT,
-} from "@anypal/contracts/plugin-catalog";
+} from "@yomni/contracts/plugin-catalog";
 import {
   LOCAL_EMBEDDINGS_CATALOG_CONTRACT,
   LOCAL_EMBEDDINGS_OPERATIONS_CONTRACT,
-} from "@anypal/contracts/local-embeddings";
+} from "@yomni/contracts/local-embeddings";
 import {
   USER_ACCOUNTS_SESSION_CONTRACT,
   USER_ACCOUNTS_AUTHENTICATION_CONTRACT,
-} from "@anypal/contracts/user-accounts";
-import { PLATFORM_APPLICATION_CONTRACT } from "@anypal/contracts/platform-window";
-import { COMPOSER_DRAFTS_CONTRACT } from "@anypal/contracts/composer-drafts";
+} from "@yomni/contracts/user-accounts";
+import { PLATFORM_APPLICATION_CONTRACT } from "@yomni/contracts/platform-window";
+import { COMPOSER_DRAFTS_CONTRACT } from "@yomni/contracts/composer-drafts";
 import {
   COMPOSER_QUERY_CONTRACT,
   COMPOSER_OPERATIONS_CONTRACT,
-} from "@anypal/contracts/composer";
-import { APPLICATION_APPEARANCE_CONTRACT } from "@anypal/contracts/application-appearance";
+} from "@yomni/contracts/composer";
+import { APPLICATION_APPEARANCE_CONTRACT } from "@yomni/contracts/application-appearance";
 import {
   COMMANDS_QUERY_CONTRACT,
   COMMANDS_INVOCATIONS_CONTRACT,
-} from "@anypal/contracts/commands";
+} from "@yomni/contracts/commands";
 import {
   NETWORK_PROXY_QUERY_CONTRACT,
   NETWORK_PROXY_MANAGEMENT_CONTRACT,
-} from "@anypal/contracts/network-proxy";
-import { LINK_PREVIEW_CONTRACT } from "@anypal/contracts/link-preview";
-import { STORAGE_USAGE_CONTRACT } from "@anypal/contracts/storage-usage";
-import { FILESYSTEM_BYTES_CONTRACT } from "@anypal/contracts/filesystem";
+} from "@yomni/contracts/network-proxy";
+import { LINK_PREVIEW_CONTRACT } from "@yomni/contracts/link-preview";
+import { STORAGE_USAGE_CONTRACT } from "@yomni/contracts/storage-usage";
+import { FILESYSTEM_BYTES_CONTRACT } from "@yomni/contracts/filesystem";
 import {
   SSH_CATALOG,
   SSH_MANAGEMENT,
   SSH_OPERATIONS,
-} from "@anypal/contracts/ssh";
+} from "@yomni/contracts/ssh";
 import {
   NOTIFICATIONS_QUERY,
   NOTIFICATIONS_MANAGEMENT,
-} from "@anypal/contracts/notifications-entry";
+} from "@yomni/contracts/notifications-entry";
 import {
   EXECUTOR_CATALOG_CONTRACT,
   PROJECT_CATALOG_CONTRACT,
   PROJECT_OPERATIONS_CONTRACT,
-} from "@anypal/contracts";
-import * as workflow from "@anypal/contracts/conversation-workflow";
-import * as runs from "@anypal/contracts/run-execution";
-import * as models from "@anypal/contracts/model-profiles";
-import * as accounts from "@anypal/contracts/model-accounts";
-import * as cli from "@anypal/contracts/model-cli";
-import * as attachments from "@anypal/contracts/attachments";
-import * as tools from "@anypal/contracts/agent-tools";
-import * as connectors from "@anypal/contracts/connectors-entry";
-import { HISTORY_SEARCH_CONTRACT } from "@anypal/contracts/history-search";
+} from "@yomni/contracts";
+import * as workflow from "@yomni/contracts/conversation-workflow";
+import * as runs from "@yomni/contracts/run-execution";
+import * as models from "@yomni/contracts/model-profiles";
+import * as accounts from "@yomni/contracts/model-accounts";
+import * as cli from "@yomni/contracts/model-cli";
+import * as attachments from "@yomni/contracts/attachments";
+import * as tools from "@yomni/contracts/agent-tools";
+import * as connectors from "@yomni/contracts/connectors-entry";
+import { HISTORY_SEARCH_CONTRACT } from "@yomni/contracts/history-search";
 import {
   MODEL_ENDPOINT_SELECTION_CONTRACT,
   MODEL_ENDPOINT_CONTRACT,
-} from "@anypal/contracts/model-endpoint";
+} from "@yomni/contracts/model-endpoint";
 
 const consume = (offer: {
   readonly contract: string;

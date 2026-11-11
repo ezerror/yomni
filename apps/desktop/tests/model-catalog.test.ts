@@ -4,7 +4,7 @@ import {
   mergeChatModels,
   modelsEndpoint,
   MODEL_PROVIDER_PRESETS,
-} from "@anypal/model-catalog";
+} from "@yomni/model-catalog";
 
 describe("model catalog", () => {
   it("contains broad provider presets without duplicating execution logic", () => {

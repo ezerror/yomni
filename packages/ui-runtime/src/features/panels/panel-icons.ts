@@ -7,7 +7,7 @@ import {
   Folder,
   Globe,
   Terminal,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 
 /** Shared public launcher icon names, independent of plugin identity. */
 const icons = {

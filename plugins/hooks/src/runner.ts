@@ -1,11 +1,11 @@
-import type { PluginContext } from "@anypal/plugin-sdk";
+import type { PluginContext } from "@yomni/plugin-sdk";
 import type {
   ProcessReadResult,
   ProcessSnapshot,
-} from "@anypal/plugin-sdk/desktop";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+} from "@yomni/plugin-sdk/desktop";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type { HookRule } from "./store";
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 
 export interface HookOutcome {
   code: number | null;

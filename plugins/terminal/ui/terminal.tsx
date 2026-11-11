@@ -12,12 +12,12 @@ import xtermCss from "@xterm/xterm/css/xterm.css";
 import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   TerminalOutputEvent,
   TerminalExitEvent,
-} from "@anypal/plugin-sdk/desktop";
-import { operationErrorDetail } from "@anypal/contracts";
+} from "@yomni/plugin-sdk/desktop";
+import { operationErrorDetail } from "@yomni/contracts";
 
 function terminalTheme(theme: PluginSurfaceSnapshot["theme"]) {
   const light = theme?.mode === "light";

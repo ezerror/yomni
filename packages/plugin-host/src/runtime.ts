@@ -17,7 +17,7 @@ import type {
   PluginServiceConnectionState,
   PluginServiceRequirement,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { TranslationRegistry } from "./translation-registry";
 import { lifecycle, cancellable } from "./lifecycle";
 import { UiRegistry } from "./ui-registry";
@@ -55,14 +55,14 @@ export interface PluginSource {
   load(): Promise<PluginModule>;
 }
 interface SelectedService {
-  readonly binding: import("@anypal/contracts").ServiceBinding;
+  readonly binding: import("@yomni/contracts").ServiceBinding;
   readonly providerSignal: AbortSignal;
   readonly signal: AbortSignal;
   readonly operation: boolean;
 }
 interface CapturedAuthorization {
-  readonly grantedPermissions: readonly import("@anypal/contracts").PluginPermission[];
-  readonly requiredPermissions: readonly import("@anypal/contracts").PluginPermission[];
+  readonly grantedPermissions: readonly import("@yomni/contracts").PluginPermission[];
+  readonly requiredPermissions: readonly import("@yomni/contracts").PluginPermission[];
   readonly signal: AbortSignal;
   readonly completionSignal: AbortSignal;
   available(completion?: boolean): boolean;
@@ -109,11 +109,11 @@ export interface PluginRuntimeEntry {
   authorizations?: Set<CapturedAuthorization>;
   requiredProviders?: readonly string[];
   serviceBindings?: Readonly<
-    Record<string, import("@anypal/contracts").ServiceBinding>
+    Record<string, import("@yomni/contracts").ServiceBinding>
   >;
   serviceProviders?: ReadonlyMap<string, BoundServiceProvider>;
   selectedServices?: Map<string, Set<SelectedService>>;
-  settings?: import("@anypal/contracts").PluginSettingsContribution;
+  settings?: import("@yomni/contracts").PluginSettingsContribution;
   source: PluginSource;
   module?: PluginModule;
   controller?: AbortController;
@@ -141,10 +141,10 @@ export interface PluginRuntimeExtension {
   executionSignal?(context: Partial<ToolContext>): AbortSignal;
   activate?(
     entry: PluginRuntimeEntry,
-    contributions: import("@anypal/contracts").PluginContributions | void,
+    contributions: import("@yomni/contracts").PluginContributions | void,
   ): void;
   metadata?(entry: PluginRuntimeEntry): Readonly<Record<string, unknown>>;
-  backgroundTasks?(): readonly import("@anypal/contracts").BackgroundTask[];
+  backgroundTasks?(): readonly import("@yomni/contracts").BackgroundTask[];
 }
 
 const hostContextKeys = new Set([
@@ -227,7 +227,7 @@ export class PluginRuntime {
   private withCallPolicy<T>(
     entry: PluginRuntimeEntry,
     activation: AbortController,
-    policy: import("@anypal/contracts").PluginCallPolicy,
+    policy: import("@yomni/contracts").PluginCallPolicy,
     operation: () => T,
   ): T {
     const finalizing = this.finalizing.getStore();
@@ -276,7 +276,7 @@ export class PluginRuntime {
   private readonly finalizing = new AsyncLocalStorage<{
     owner: PluginRuntimeEntry;
     generation: number;
-    lease: import("@anypal/contracts").PluginFinalizationLease;
+    lease: import("@yomni/contracts").PluginFinalizationLease;
   }>();
   private readonly draining = new Map<PluginRuntimeEntry, Promise<void>>();
   private readonly authorizationCache = new WeakMap<
@@ -285,7 +285,7 @@ export class PluginRuntime {
   >();
   private readonly handleCache = new WeakMap<
     PluginRuntimeEntry,
-    Map<string, import("@anypal/contracts").ServiceHandle>
+    Map<string, import("@yomni/contracts").ServiceHandle>
   >();
   private callerManifest(entry: PluginRuntimeEntry): PluginManifest {
     return entry.source.manifest;
@@ -300,17 +300,17 @@ export class PluginRuntime {
   >();
   private readonly grantsCache = new Map<
     string,
-    AdmissionResult<readonly import("@anypal/contracts").PluginPermission[]>
+    AdmissionResult<readonly import("@yomni/contracts").PluginPermission[]>
   >();
   private readonly demandCache = new Map<string, AdmissionResult<boolean>>();
   private readonly catalogEntries = new WeakMap<
     PluginRuntimeEntry,
     {
-      row: import("@anypal/contracts").PluginCatalogEntry;
-      list: readonly import("@anypal/contracts").PluginCatalogEntry[];
+      row: import("@yomni/contracts").PluginCatalogEntry;
+      list: readonly import("@yomni/contracts").PluginCatalogEntry[];
     }
   >();
-  private catalogSnapshot: readonly import("@anypal/contracts").PluginCatalogEntry[] =
+  private catalogSnapshot: readonly import("@yomni/contracts").PluginCatalogEntry[] =
     Object.freeze([]);
   private catalogRevision = 0;
   private readonly catalogListeners = new Set<(revision: number) => void>();
@@ -445,7 +445,7 @@ export class PluginRuntime {
 
   private catalogFor(
     entry: PluginRuntimeEntry,
-  ): import("@anypal/contracts").PluginCatalogApi {
+  ): import("@yomni/contracts").PluginCatalogApi {
     const runtime = this;
     const lifetime = entry.lifetime!;
     const generation = entry.generation;
@@ -587,7 +587,7 @@ export class PluginRuntime {
     }
     return merged;
   }
-  private bindings: import("@anypal/contracts").ServiceBindings = {};
+  private bindings: import("@yomni/contracts").ServiceBindings = {};
   private wanted: ReadonlySet<string> = new Set();
   private startup: ReadonlySet<string> | undefined;
   private plan: PluginDependencyPlan | undefined;
@@ -621,7 +621,7 @@ export class PluginRuntime {
   private resolvedBindings(
     id: string,
     wanted: ReadonlySet<string>,
-  ): Record<string, import("@anypal/contracts").ServiceBinding> {
+  ): Record<string, import("@yomni/contracts").ServiceBinding> {
     const plan =
       wanted === this.wanted && this.plan
         ? this.plan
@@ -690,7 +690,7 @@ export class PluginRuntime {
   }
   private holdsPermission(
     id: string,
-    permission: import("@anypal/contracts").PluginPermission,
+    permission: import("@yomni/contracts").PluginPermission,
   ): boolean {
     if (!this.entries.get(id)?.source.manifest.permissions.includes(permission))
       return false;
@@ -736,7 +736,7 @@ export class PluginRuntime {
   }
   private captureAuthorization(
     id: string,
-    required?: readonly import("@anypal/contracts").PluginPermission[],
+    required?: readonly import("@yomni/contracts").PluginPermission[],
   ): CapturedAuthorization | undefined {
     const entry = this.entries.get(id);
     const activation = entry?.controller;
@@ -786,7 +786,7 @@ export class PluginRuntime {
         return current;
     }
     const revoked = new AbortController();
-    const withdrawn = new Set<import("@anypal/contracts").PluginPermission>();
+    const withdrawn = new Set<import("@yomni/contracts").PluginPermission>();
     // A channel depends on its declared service permissions, not every optional
     // capability the caller/provider happens to hold for unrelated services.
     const requiredProviders = requiredPermissions.flatMap((permission) => {
@@ -804,7 +804,7 @@ export class PluginRuntime {
       ...requiredProviders.map((provider) => provider.lifetime.signal),
     ]);
     const grantCurrent = (
-      permission: import("@anypal/contracts").PluginPermission,
+      permission: import("@yomni/contracts").PluginPermission,
       completion: boolean,
     ) => {
       if (!grants.has(permission) || withdrawn.has(permission)) return false;
@@ -884,7 +884,7 @@ export class PluginRuntime {
   private backendTasks(
     entry: PluginRuntimeEntry,
     controller: AbortController,
-  ): import("@anypal/contracts/plugin").PluginTasksApi {
+  ): import("@yomni/contracts/plugin").PluginTasksApi {
     const owner = entry.source.manifest.id;
     const generation = entry.generation;
     const lifetime = entry.lifetime!;
@@ -903,7 +903,7 @@ export class PluginRuntime {
     };
     const handle = <T>(
       id: string,
-    ): import("@anypal/contracts/plugin").TaskHandle<T> => {
+    ): import("@yomni/contracts/plugin").TaskHandle<T> => {
       const check = () => {
         const completion = this.finalizing.getStore();
         const lease =
@@ -968,7 +968,7 @@ export class PluginRuntime {
     };
     return {
       start: <T>(
-        input: import("@anypal/contracts/plugin").PluginTaskStart<T>,
+        input: import("@yomni/contracts/plugin").PluginTaskStart<T>,
       ) => {
         assertOwner();
         if (
@@ -1161,10 +1161,10 @@ export class PluginRuntime {
     entry: PluginRuntimeEntry,
   ): {
     services?: Readonly<
-      Record<string, import("@anypal/contracts").ServiceHandle>
+      Record<string, import("@yomni/contracts").ServiceHandle>
     >;
   } {
-    const handles: Record<string, import("@anypal/contracts").ServiceHandle> =
+    const handles: Record<string, import("@yomni/contracts").ServiceHandle> =
       {};
     for (const alias of Object.keys(entry.source.manifest.consumes ?? {})) {
       const handle = this.resolvedServiceHandle(id, entry, alias);
@@ -1276,9 +1276,9 @@ export class PluginRuntime {
   selectService(
     id: string,
     alias: string,
-    binding: import("@anypal/contracts").ServiceBinding,
-    scope?: import("@anypal/contracts").ServiceCallScope,
-  ): Promise<import("@anypal/contracts").ServiceHandle> {
+    binding: import("@yomni/contracts").ServiceBinding,
+    scope?: import("@yomni/contracts").ServiceCallScope,
+  ): Promise<import("@yomni/contracts").ServiceHandle> {
     const entry = this.entries.get(id);
     if (!entry || !entry.controller)
       return Promise.reject(new Error("Service consumer unavailable"));
@@ -1294,9 +1294,9 @@ export class PluginRuntime {
     consumer: PluginRuntimeEntry,
     controller: AbortController,
     alias: string,
-    requested: import("@anypal/contracts").ServiceBinding,
-    scope?: import("@anypal/contracts").ServiceCallScope,
-  ): Promise<import("@anypal/contracts").ServiceHandle> {
+    requested: import("@yomni/contracts").ServiceBinding,
+    scope?: import("@yomni/contracts").ServiceCallScope,
+  ): Promise<import("@yomni/contracts").ServiceHandle> {
     const id = consumer.source.manifest.id;
     const selectedScope = { ...scope };
     const check = () => {
@@ -1400,7 +1400,7 @@ export class PluginRuntime {
         this.changed({ kind: "connections", owner: id });
     }
     const callScope = (
-      next?: import("@anypal/contracts").ServiceCallScope,
+      next?: import("@yomni/contracts").ServiceCallScope,
     ) => ({
       ...selectedScope,
       ...next,
@@ -1424,11 +1424,11 @@ export class PluginRuntime {
     private readonly enabled: (id: string) => boolean,
     private readonly storagePath: (id: string) => Promise<string>,
     private readonly changed: (
-      event: import("@anypal/contracts").PluginUiChange,
+      event: import("@yomni/contracts").PluginUiChange,
     ) => void = () => {},
     private readonly config?: (
       id: string,
-    ) => import("@anypal/contracts").PluginConfigApi,
+    ) => import("@yomni/contracts").PluginConfigApi,
   ) {
     const owned = new Set(hostContributionKeys);
     for (const extension of extensions) {
@@ -1855,7 +1855,7 @@ export class PluginRuntime {
 
   reconcile(
     wanted: ReadonlySet<string>,
-    bindings: import("@anypal/contracts").ServiceBindings = this.bindings,
+    bindings: import("@yomni/contracts").ServiceBindings = this.bindings,
     startup?: ReadonlySet<string>,
   ): Promise<void> {
     const desired = new Set(wanted);
@@ -1884,7 +1884,7 @@ export class PluginRuntime {
   }
   private async apply(
     wanted: ReadonlySet<string>,
-    bindings: import("@anypal/contracts").ServiceBindings,
+    bindings: import("@yomni/contracts").ServiceBindings,
     startup: ReadonlySet<string> | undefined,
   ): Promise<void> {
     const previousBindings = this.bindings;

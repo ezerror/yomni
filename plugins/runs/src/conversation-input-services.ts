@@ -6,7 +6,7 @@ import {
   type PluginServiceMethod,
   type PluginService,
   type ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   ConversationRunBridge,
   RUN_EXECUTE,

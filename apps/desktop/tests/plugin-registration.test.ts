@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";
-import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
+import { PluginRuntime, type PluginSource } from "@yomni/plugin-host";
 
 const manifest: PluginSource["manifest"] = {
   declarations: {
@@ -41,8 +41,8 @@ function source() {
       body: Buffer.from("page"),
     }),
     load: async () =>
-      definePlugin((pal) => {
-        pal.command.register({
+      definePlugin((yomni) => {
+        yomni.command.register({
           id: "example.files.read",
           title: "Read",
           readOnly: true,
@@ -59,7 +59,7 @@ function source() {
             project: execution.context.projectId,
           }),
         });
-        pal.ui.register({
+        yomni.ui.register({
           id: "example.files.panel",
           slot: "pal.ui.panel",
           frontend: "main",
@@ -100,8 +100,8 @@ describe("registration SDK and bound command host routing", () => {
         },
       },
       load: async () =>
-        definePlugin((pal) =>
-          pal.ui.register({
+        definePlugin((yomni) =>
+          yomni.ui.register({
             id: "example.files.panel",
             slot: "pal.ui.panel",
             frontend: "main",
@@ -279,8 +279,8 @@ describe("registration SDK and bound command host routing", () => {
         frontends: {},
       },
       load: async () =>
-        definePlugin((pal) => {
-          pal.command.register({
+        definePlugin((yomni) => {
+          yomni.command.register({
             id: "example.review.inspect",
             title: "Inspect",
             readOnly: true,
@@ -356,8 +356,8 @@ describe("registration SDK and bound command host routing", () => {
             extensions: [],
           },
           load: async () =>
-            definePlugin((pal) => {
-              pal.command.register({
+            definePlugin((yomni) => {
+              yomni.command.register({
                 id: `${id}.read`,
                 title: "Read",
                 visibility: "public",
@@ -427,8 +427,8 @@ describe("registration SDK and bound command host routing", () => {
     runtime.add({
       ...plugin,
       load: async () =>
-        definePlugin((pal) =>
-          pal.ui.register({
+        definePlugin((yomni) =>
+          yomni.ui.register({
             id: "example.files.panel",
             slot: "pal.ui.panel",
             frontend: "main",

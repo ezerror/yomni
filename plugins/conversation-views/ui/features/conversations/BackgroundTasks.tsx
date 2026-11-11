@@ -1,9 +1,9 @@
-import { applicationServices, observePublicTasks } from "@anypal/plugin-sdk/application-clients";
-import { usePublicTasks } from "@anypal/ui-runtime";
+import { applicationServices, observePublicTasks } from "@yomni/plugin-sdk/application-clients";
+import { usePublicTasks } from "@yomni/ui-runtime";
 import { useState } from "react";
-import { Terminal, Radio, AlertCircle, X } from "@anypal/ui/icons";
+import { Terminal, Radio, AlertCircle, X } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { TaskSnapshot } from "@anypal/contracts";
+import type { TaskSnapshot } from "@yomni/contracts";
 import "./background-tasks.css";
 export function useBackgroundTasks() {
   const snapshots = usePublicTasks();

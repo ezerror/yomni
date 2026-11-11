@@ -2,7 +2,7 @@ import type {
   InteractionRecord,
   MessageInput,
   DialogInput,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 export interface InteractionSource {
   id: string;
   owner: string;
@@ -131,7 +131,7 @@ export class InteractionService {
     source: InteractionSource,
     kind: "alert" | "confirm" | "prompt" | "approval",
     input: DialogInput & {
-      choices?: readonly import("@anypal/contracts").ApprovalChoice[];
+      choices?: readonly import("@yomni/contracts").ApprovalChoice[];
     },
   ): Promise<boolean | string | null> {
     source.signal.throwIfAborted();

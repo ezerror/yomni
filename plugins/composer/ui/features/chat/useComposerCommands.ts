@@ -1,8 +1,8 @@
 import { useComposerServices } from "../../services";
 import { domainUiRequest } from "../../app/project-scope";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState } from "react";
-import type { ComposerContributionDescriptor } from "@anypal/contracts";
+import type { ComposerContributionDescriptor } from "@yomni/contracts";
 
 export function useComposerCommands(
   projectId: string,

@@ -1,4 +1,4 @@
-import type { ToolCall, ToolDefinition } from "@anypal/contracts";
+import type { ToolCall, ToolDefinition } from "@yomni/contracts";
 
 /** Undeclared operations are barriers. Only adjacent explicitly independent reads overlap. */
 export function toolBatches(

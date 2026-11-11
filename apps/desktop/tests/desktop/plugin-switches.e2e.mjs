@@ -12,20 +12,22 @@ await mkdir(artifacts, { recursive: true });
 const data = await mkdtemp(join(artifacts, "profile-"));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
   ELECTRON_RENDERER_URL: "",
 };
 for (const name of [
   "ELECTRON_RUN_AS_NODE",
-  "PAL_PLUGINS_DIR",
-  "PAL_TRUSTED_CORE_PLUGINS_DIR",
+  "YOMNI_PLUGINS_DIR",
+  "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
 ])
   delete env[name];
-if (process.env.PAL_E2E_PLUGINS) {
-  env.PAL_PLUGINS_DIR = process.env.PAL_E2E_PLUGINS;
-  env.PAL_TRUSTED_CORE_PLUGINS_DIR = process.env.PAL_E2E_PLUGINS;
-  env.PAL_DEFAULT_CONFIG = resolve("config/default.yml");
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+  env.YOMNI_PLUGINS_DIR =
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+  env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+  env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
 }
 const errors = [],
   logs = [];

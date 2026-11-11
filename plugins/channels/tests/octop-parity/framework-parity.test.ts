@@ -275,7 +275,7 @@ describe("Octop framework parity", () => {
     ).rejects.toThrow();
     expect(request).not.toHaveBeenCalled();
   });
-  // Reference: ChannelConfig.from_dict ignores unknown; PAL retains encrypted QR secrets but public snapshots use allowlists.
+  // Reference: ChannelConfig.from_dict ignores unknown; Yomni retains encrypted QR secrets but public snapshots use allowlists.
   it("keeps opaque account credentials encrypted and excludes unknown fields from public snapshots", async () => {
     const f = await fixture();
     const saved = await f.store.save({
@@ -291,7 +291,7 @@ describe("Octop framework parity", () => {
     expect(await readFile(f.path, "utf8")).not.toContain("opaque-secret");
     expect(saved.projectId).toBe("native-project");
   });
-  // Reference: strip_ephemeral_push_meta; PAL persists only an explicit route, never the transport reply envelope.
+  // Reference: strip_ephemeral_push_meta; Yomni persists only an explicit route, never the transport reply envelope.
   it("never persists callback tokens or webhooks in durable native routes", async () => {
     const f = await fixture();
     const token = "reply-only-private-context";
@@ -443,7 +443,7 @@ describe("Octop framework parity", () => {
     expect(sent).toMatchObject({ receive_id: "oc_target", msg_type: "image" });
     expect(JSON.parse(sent.content)).toEqual({ image_key: "uploaded" });
   });
-  // Reference: Harness token/reasoning/tool progress mapping; PAL consumes owner-bound cumulative native snapshots.
+  // Reference: Harness token/reasoning/tool progress mapping; Yomni consumes owner-bound cumulative native snapshots.
   it("relays cumulative native text without duplicating complete snapshots", async () => {
     let calls = 0;
     const f = await fixture({

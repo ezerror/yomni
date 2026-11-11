@@ -6,17 +6,17 @@ import type {
   ServiceCallContext,
   ServiceCallScope,
   ToolContext,
-} from "@anypal/contracts";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
-import { BROWSER_ANNOTATIONS_CONTRACT } from "@anypal/contracts/browser-annotations";
-import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
-import { ComposerAttachmentsClient } from "@anypal/plugin-sdk/composer-attachments";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
+import { BROWSER_ANNOTATIONS_CONTRACT } from "@yomni/contracts/browser-annotations";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
+import { ComposerAttachmentsClient } from "@yomni/plugin-sdk/composer-attachments";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function parseSubmit(raw: unknown) {
   const value =
-    raw as import("@anypal/contracts/browser-annotations").BrowserAnnotationSubmit;
+    raw as import("@yomni/contracts/browser-annotations").BrowserAnnotationSubmit;
   if (
     !value ||
     typeof value.token !== "string" ||
@@ -30,7 +30,7 @@ function parseSubmit(raw: unknown) {
 }
 function parseRemove(raw: unknown) {
   const value =
-    raw as import("@anypal/contracts/browser-annotations").BrowserAnnotationRemove;
+    raw as import("@yomni/contracts/browser-annotations").BrowserAnnotationRemove;
   if (
     !value ||
     typeof value.instanceId !== "string" ||
@@ -108,7 +108,7 @@ export function browserAnnotations(
               throw new Error("This browser comment is already being added");
             submitting.add(key);
             let capture: PageAnnotationCapture | undefined,
-              attachment: import("@anypal/contracts").Attachment | undefined;
+              attachment: import("@yomni/contracts").Attachment | undefined;
             try {
               const target = drafts();
               capture = (await host.webPages.execute(

@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^@anypal\/model-transport$/,
+        find: /^@yomni\/model-transport$/,
         replacement: fileURLToPath(
           new URL(
             "../../packages/model-transport/src/index.ts",
@@ -14,13 +14,13 @@ export default defineConfig({
         ),
       },
       {
-        find: /^@anypal\/contracts(?=\/|$)/,
+        find: /^@yomni\/contracts(?=\/|$)/,
         replacement: fileURLToPath(
           new URL("../../packages/contracts/src", import.meta.url),
         ),
       },
       {
-        find: /^@anypal\/plugin-host$/,
+        find: /^@yomni\/plugin-host$/,
         replacement: fileURLToPath(
           new URL("../../packages/plugin-host/src/index.ts", import.meta.url),
         ),

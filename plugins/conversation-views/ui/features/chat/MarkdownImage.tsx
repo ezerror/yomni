@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { usePluginUi } from "@anypal/ui-runtime";
-import { ImagePreview } from "@anypal/ui-runtime";
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import { usePluginUi } from "@yomni/ui-runtime";
+import { ImagePreview } from "@yomni/ui-runtime";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { conversationWorkspace } from "../../app/conversation-workspace";
 import { domainProjectId } from "../../app/project-scope";
-import { boundedImageCanvas } from "@anypal/ui-runtime";
+import { boundedImageCanvas } from "@yomni/ui-runtime";
 
 function localPath(src: string) {
   try {

@@ -54,8 +54,8 @@ await writeFile(
 );
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_PLUGINS_DIR: join(data, "plugins"),
+  YOMNI_TEST_DATA: data,
+  YOMNI_PLUGINS_DIR: join(data, "plugins"),
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

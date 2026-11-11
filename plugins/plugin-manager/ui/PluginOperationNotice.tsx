@@ -1,6 +1,6 @@
-import { RemoteHostError, operationErrorNotice } from "@anypal/contracts";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog } from "@anypal/ui/dialog";
+import { RemoteHostError, operationErrorNotice } from "@yomni/contracts";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog } from "@yomni/ui/dialog";
 
 export function pluginOperationNotice(cause: unknown, locale: string) {
   const zh = locale.startsWith("zh");

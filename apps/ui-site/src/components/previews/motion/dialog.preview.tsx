@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Check, Plug, SlidersHorizontal } from "@anypal/ui/icons";
-import { Button, Dialog, DialogNotice, DialogSection, Input, Select, Switch, useUi } from "@anypal/ui";
-import { Form, FormItem } from "@anypal/ui/settings";
+import { Check, Plug, SlidersHorizontal } from "@yomni/ui/icons";
+import { Button, Dialog, DialogNotice, DialogSection, Input, Select, Switch, useUi } from "@yomni/ui";
+import { Form, FormItem } from "@yomni/ui/settings";
 
 export default function DialogPreview() {
   const en = useUi().locale === "en";

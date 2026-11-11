@@ -5,7 +5,7 @@ import {
   type PluginBackendProvidersApi,
   type ServiceCallContext,
   type ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { AttachmentService } from "./attachment-service";
 import { attachmentTextRevision } from "./attachment-text";
 const basic = new Set([
@@ -83,7 +83,7 @@ export class AttachmentReader {
           : "Enable a document extraction provider, then read this attachment again",
       );
     return async (
-      metadata: import("@anypal/contracts").Attachment,
+      metadata: import("@yomni/contracts").Attachment,
       bytes: Buffer,
     ) => {
       const raw = await this.providers!.execute(

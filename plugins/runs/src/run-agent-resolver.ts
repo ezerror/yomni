@@ -6,9 +6,9 @@ import type {
   RunId,
   StartRunInput,
 } from "./domain";
-import { ToolCatalogExecutor, TOOL_SEARCH_NAME } from "@anypal/tool-runtime";
+import { ToolCatalogExecutor, TOOL_SEARCH_NAME } from "@yomni/tool-runtime";
 import type { RunToolExecutors as ToolExecutor } from "./run-tool-executors";
-import { resolveModelBudget } from "@anypal/model-catalog";
+import { resolveModelBudget } from "@yomni/model-catalog";
 import type { RunAttachmentPort } from "./run-attachment-port";
 import {
   withBrowserAnnotationContext,

@@ -1,9 +1,9 @@
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import {
   AGENT_TOOLS_CATALOG_CONTRACT,
   AGENT_TOOLS_MANAGEMENT_CONTRACT,
   AGENT_TOOLS_APPROVALS_CONTRACT,
-} from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts/agent-tools";
 
 export const DESKTOP_TOOLS_OWNER = "pal.desktop-tools-client";
 /** Transitional workbench consumer; all tool policy and state belong to its public provider. */

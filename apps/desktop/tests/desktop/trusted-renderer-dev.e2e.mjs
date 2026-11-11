@@ -33,8 +33,8 @@ const sources = [
 const fixture = `
   import * as React from "react";
   import { createRoot } from "react-dom/client";
-  import { UiProvider } from "@anypal/ui/provider";
-  import "@anypal/ui/styles.css";
+  import { UiProvider } from "@yomni/ui/provider";
+  import "@yomni/ui/styles.css";
   import { loadTrustedComponent } from "/src/features/plugin-ui/trusted-renderer-module.ts";
   export async function mount() {
     const [FirstPlugin, SecondPlugin] = await Promise.all(${JSON.stringify(sources)}.map(source => loadTrustedComponent(source)));
@@ -55,9 +55,12 @@ const loaded = await loadConfigFromFile(
   resolve("electron.vite.config.ts"),
 );
 const renderer = loaded.config.renderer;
-if (process.env.PAL_TEST_LEGACY_UI_RESOLUTION === "1")
+if (
+  (process.env.YOMNI_TEST_LEGACY_UI_RESOLUTION ??
+    process.env.PAL_TEST_LEGACY_UI_RESOLUTION) === "1"
+)
   renderer.resolve.alias = renderer.resolve.alias.filter(
-    (entry) => String(entry.find) !== String(/^@anypal\/ui(?=\/|$)/),
+    (entry) => String(entry.find) !== String(/^@yomni\/ui(?=\/|$)/),
   );
 const server = await createServer({
   ...renderer,
@@ -121,7 +124,7 @@ try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  // Use a separate blank document so the PAL application itself is never started.
+  // Use a separate blank document so the Yomni application itself is never started.
   await page.goto(new URL("__plugin_probe", base).href);
   const result = await page.evaluate(async () => {
     const { loadTrustedComponent } = await import(

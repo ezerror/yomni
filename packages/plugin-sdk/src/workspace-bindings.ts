@@ -1,9 +1,9 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   WorkspaceBindingSnapshot,
   ConversationWorkspaceBinding,
-} from "@anypal/contracts/workspace-bindings";
-export * from "@anypal/contracts/workspace-bindings";
+} from "@yomni/contracts/workspace-bindings";
+export * from "@yomni/contracts/workspace-bindings";
 export interface ConversationWorkspaceContext {
   readonly projectId?: string;
   readonly sessionId?: string;

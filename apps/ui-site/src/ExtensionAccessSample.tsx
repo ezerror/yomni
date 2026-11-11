@@ -3,7 +3,7 @@ import {
   useUi,
   type ExtensionAccessRow,
   type ExtensionAccessState,
-} from "@anypal/ui";
+} from "@yomni/ui";
 
 export function ExtensionAccessSample({
   compact = false,
@@ -24,7 +24,7 @@ export function ExtensionAccessSample({
   ): ExtensionAccessRow => ({
     description: "",
     tags: [],
-    providerName: "PAL",
+    providerName: "Yomni",
     state,
     ...entry,
   });

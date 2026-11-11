@@ -3,18 +3,18 @@ import type {
   PluginService,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   SkillMetadata,
   SkillResourcePage,
   SkillResourceTree,
   SkillSourceRequest,
   SkillExecutionContext,
-} from "@anypal/contracts/skills";
+} from "@yomni/contracts/skills";
 import {
   SKILL_SOURCE_CONTRACT,
   SKILL_VALIDATION_CONTRACT,
-} from "@anypal/contracts/skills";
+} from "@yomni/contracts/skills";
 import { isDeepStrictEqual } from "node:util";
 import { assertServiceCallPermissions } from "./service-authority";
 

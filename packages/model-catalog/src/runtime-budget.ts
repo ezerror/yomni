@@ -1,4 +1,4 @@
-import type { ModelProfile, ModelRuntimeBudget } from "@anypal/contracts";
+import type { ModelProfile, ModelRuntimeBudget } from "@yomni/contracts";
 import { modelBudgetPreset } from "./budget-presets";
 
 export function validateModelBudget(budget: ModelRuntimeBudget): void {

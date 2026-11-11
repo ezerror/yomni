@@ -4,15 +4,15 @@ import type {
   PluginStatus,
   ToolDefinition,
   SkillDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { FileText } from "@anypal/ui/icons";
+import { FileText } from "@yomni/ui/icons";
 import { ToolIcon } from "./ToolIcon";
 import { ExtensionIcon } from "./ExtensionVisuals";
 import { PluginCapabilities } from "./PluginCapabilities";
 import { PluginAccessCatalog } from "./PluginAccessCatalog";
 import { ExtensionPoints } from "./ExtensionPoints";
-import { ExtensionDetailHeader } from "@anypal/ui/extension-presentation";
+import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
 
 export function PluginPresentation({
   manifest,

@@ -1,7 +1,7 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useSyncExternalStore } from "react";
-import type { ModelCatalogSnapshot } from "@anypal/contracts";
+import type { ModelCatalogSnapshot } from "@yomni/contracts";
 
 type CatalogState = {
   catalog: ModelCatalogSnapshot | null;

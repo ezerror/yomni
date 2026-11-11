@@ -1,10 +1,10 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ModelSelection } from "@anypal/contracts";
+import type { ModelSelection } from "@yomni/contracts";
 import { usePluginView } from "./usePluginView";
 import { PluginView } from "./PluginView";
-import { ChatOverlayCard } from "@anypal/ui/chat";
+import { ChatOverlayCard } from "@yomni/ui/chat";
 
 /** Opaque-origin guest. The shell supplies layout/context, never guest styling or behavior. */
 export function PluginDocument({

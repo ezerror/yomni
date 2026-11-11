@@ -5,7 +5,7 @@ import type {
   AgentRuntime,
   ModelRequest,
   StartRunInput,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { RuntimePorts } from "../adapter";
 import { spawnCli } from "../transport/launch";
 import { claudeUsage } from "./usage";
@@ -14,7 +14,7 @@ import { imageInput } from "./image-input";
 import { fileInput, fileReferences } from "./file-input";
 import { sessionInput } from "./session-input";
 
-/** Claude owns execution; interactive tool permission requests are handled by PAL. */
+/** Claude owns execution; interactive tool permission requests are handled by Yomni. */
 export class ClaudeRuntime implements AgentRuntime {
   constructor(
     private readonly executable: string,

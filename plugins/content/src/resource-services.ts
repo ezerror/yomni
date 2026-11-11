@@ -5,14 +5,14 @@ import type {
   PluginContext,
   PluginService,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
-import type { ConversationWorkflowSnapshot } from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/plugin";
+import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
 import {
   RESOURCE_CONTENT_READ_CONTRACT,
   RESOURCE_CONTENT_WRITE_CONTRACT,
   RESOURCE_CONTENT_PRESENTATION_CONTRACT,
-} from "@anypal/contracts/resource-content";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/resource-content";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { ResourceStore, type ResourceScope } from "./resource-store";
 import type { AttachmentService } from "./attachment-service";
 

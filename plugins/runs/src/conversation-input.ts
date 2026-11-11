@@ -7,10 +7,10 @@ import type {
   SessionId,
   RunId,
   ConversationRunAttachment,
-} from "@anypal/contracts";
-import type { AgentToolsApprovalSnapshot } from "@anypal/contracts/agent-tools";
-import type { ConversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
-import type { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+} from "@yomni/contracts";
+import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
+import type { ConversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
+import type { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import type { RunService } from "./run-service";
 import { readJson, writeJson } from "./atomic-json";
 

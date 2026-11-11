@@ -6,20 +6,20 @@ import {
   dependencyImpact,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginPermissionDefinition,
   ToolContext,
   ToolDefinition,
-} from "@anypal/contracts";
-import type { DesktopPluginCapabilities } from "@anypal/contracts/desktop-entry";
+} from "@yomni/contracts";
+import type { DesktopPluginCapabilities } from "@yomni/contracts/desktop-entry";
 import {
   AGENT_TOOLS_CATALOG_CONTRACT,
   AGENT_TOOLS_EXECUTION_CONTRACT,
   AGENT_TOOLS_MANAGEMENT_CONTRACT,
-} from "@anypal/contracts/agent-tools";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+} from "@yomni/contracts/agent-tools";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { toolProviderContributions } from "../../../packages/plugin-sdk/src/tool-provider";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { PluginService } from "../src/main/plugins/plugin-service";

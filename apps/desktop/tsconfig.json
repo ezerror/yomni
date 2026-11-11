@@ -18,14 +18,14 @@
     "exactOptionalPropertyTypes": true,
     "baseUrl": ".",
     "paths": {
-      "@anypal/contracts": ["../../packages/contracts/src/index.ts"],
-      "@anypal/model-catalog": ["../../packages/model-catalog/src/index.ts"],
-      "@anypal/plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
-      "@anypal/plugin-host": ["../../packages/plugin-host/src/index.ts"],
-      "@anypal/plugin-host/*": ["../../packages/plugin-host/src/*"],
-      "@anypal/agent-host": ["../../packages/agent-host/src/index.ts"],
-      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"],
-      "@anypal/contracts/*": ["../../packages/contracts/src/*"]
+      "@yomni/contracts": ["../../packages/contracts/src/index.ts"],
+      "@yomni/model-catalog": ["../../packages/model-catalog/src/index.ts"],
+      "@yomni/plugin-sdk": ["../../packages/plugin-sdk/src/index.ts"],
+      "@yomni/plugin-host": ["../../packages/plugin-host/src/index.ts"],
+      "@yomni/plugin-host/*": ["../../packages/plugin-host/src/*"],
+      "@yomni/agent-host": ["../../packages/agent-host/src/index.ts"],
+      "@yomni/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"],
+      "@yomni/contracts/*": ["../../packages/contracts/src/*"]
     },
     "types": ["node"]
   },
@@ -49,6 +49,6 @@
     "**/node_modules",
     "**/dist",
     "**/vendor",
-    "../../packages/create-pal-plugin/template/**"
+    "../../packages/create-yomni-plugin/template/**"
   ]
 }

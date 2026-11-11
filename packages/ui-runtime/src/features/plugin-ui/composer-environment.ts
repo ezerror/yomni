@@ -1,4 +1,4 @@
-import type { PluginUiDescriptor, PluginUiView } from "@anypal/contracts";
+import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
 
 function structure(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(structure);

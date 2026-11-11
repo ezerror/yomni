@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parsePluginManifest } from "@anypal/plugin-host";
-import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@anypal/contracts/agent-support";
+import { parsePluginManifest } from "@yomni/plugin-host";
+import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support";
 import { agentSupportContributions } from "../../../packages/plugin-sdk/src/agent-support-provider";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
 import { pluginPath } from "../tools/workspace-paths.mjs";
@@ -14,7 +14,7 @@ const directory = pluginPath;
 it("replays durable deletion receipts without Runs, preserving disabled owners across Support restart", async () => {
   const delivered = vi.fn(
     async (
-      _event: import("@anypal/contracts/agent-support").AgentSupportSessionDeleted,
+      _event: import("@yomni/contracts/agent-support").AgentSupportSessionDeleted,
     ) => {},
   );
   const support = await localPluginSource(directory("agent-support"));

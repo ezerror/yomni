@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { PluginFrontendApi } from "@anypal/contracts";
-import type { MenuItem } from "@anypal/ui";
+import type { PluginFrontendApi } from "@yomni/contracts";
+import type { MenuItem } from "@yomni/ui";
 import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
 import { AppWindowIcon } from "@phosphor-icons/react/dist/csr/AppWindow";
 import { FolderOpenIcon } from "@phosphor-icons/react/dist/csr/FolderOpen";

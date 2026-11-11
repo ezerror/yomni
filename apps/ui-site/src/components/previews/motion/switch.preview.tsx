@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Switch, useUi } from "@anypal/ui";
+import { Switch, useUi } from "@yomni/ui";
 
 export function SwitchPreview() {
   const en = useUi().locale === "en";

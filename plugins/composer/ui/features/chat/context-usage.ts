@@ -1,4 +1,4 @@
-import type { RunMetrics } from "@anypal/contracts";
+import type { RunMetrics } from "@yomni/contracts";
 
 /** Latest request occupancy. Cached input is already included in provider inputTokens. */
 export function contextOccupancy(context: NonNullable<RunMetrics["context"]>) {

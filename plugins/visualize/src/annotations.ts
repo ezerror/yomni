@@ -1,4 +1,4 @@
-/** PAL's host implementation of the bundled Tweak registration protocol. */
+/** Yomni's host implementation of the bundled Tweak registration protocol. */
 export type AnnotationValue = string | number | boolean;
 type BaseControl = {
   callback: string;

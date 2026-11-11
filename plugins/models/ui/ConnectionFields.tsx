@@ -1,10 +1,10 @@
 import type {
   AgentConnectionInput,
   ConnectionAdapterDescriptor,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
-import { Input, Select, Switch, Textarea } from "@anypal/ui/primitives";
-import { ModelBrandIcon } from "@anypal/ui/model-brand-icon";
+import { Input, Select, Switch, Textarea } from "@yomni/ui/primitives";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { CliDiscovery } from "./CliDiscovery";
 export function ConnectionFields({
   form,

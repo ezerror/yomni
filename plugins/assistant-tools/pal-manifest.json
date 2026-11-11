@@ -2,7 +2,7 @@
   "title": "Agents and assistants",
   "icon": "brain",
   "category": "productivity",
-  "author": "PAL",
+  "author": "Yomni",
   "requiresHost": {
     "pal.plugins.bundle": 1
   },

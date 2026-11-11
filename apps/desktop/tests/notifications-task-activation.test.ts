@@ -2,11 +2,11 @@ import { afterEach, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 import {
   NotificationsClient,
   NOTIFICATIONS_QUERY,
-} from "@anypal/plugin-sdk/notifications";
+} from "@yomni/plugin-sdk/notifications";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import {
   pluginPlatformSource,

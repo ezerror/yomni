@@ -1,9 +1,9 @@
-import type { PluginContext, PluginService } from "@anypal/contracts/plugin";
+import type { PluginContext, PluginService } from "@yomni/contracts/plugin";
 import {
   FILESYSTEM_BYTES_CONTRACT,
   FILESYSTEM_MAX_READ_BYTES,
-} from "@anypal/contracts/filesystem";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/filesystem";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { open, readTarget, withFileCommands } from "./files";
 
 export function createFilesystemByteService(

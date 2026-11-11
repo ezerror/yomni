@@ -11,7 +11,8 @@ let calls = 0;
 let result;
 let searchResult;
 const toolResults = [];
-const failure = process.env.PAL_WEB_FAILURE === "1";
+const failure =
+  (process.env.YOMNI_WEB_FAILURE ?? process.env.PAL_WEB_FAILURE) === "1";
 let mainErrors = "";
 const server = createServer(async (request, response) => {
   let body = "";
@@ -55,7 +56,7 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
     },
   });

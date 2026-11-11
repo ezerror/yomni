@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import {
   promptBlockKey,
   type PromptDocumentEdit,
-} from "@anypal/plugin-sdk/agent";
+} from "@yomni/plugin-sdk/agent";
 
 export interface PromptScopeState {
   revision: number;

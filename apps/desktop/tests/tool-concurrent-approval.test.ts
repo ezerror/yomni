@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 
 it("blocks a pending approved read after a concurrent refusal in its group", async () => {
   const registry = new ToolRegistry();

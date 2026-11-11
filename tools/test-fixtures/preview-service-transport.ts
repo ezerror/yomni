@@ -3,7 +3,7 @@ import type {
   FrontendServiceOpenRequest,
   FrontendServiceOptions,
   FrontendServiceTransport,
-} from "@anypal/contracts/frontend-services";
+} from "@yomni/contracts/frontend-services";
 
 /** Browser previews mock the public clone protocol, never the former desktop business API. */
 export function previewServiceTransport(

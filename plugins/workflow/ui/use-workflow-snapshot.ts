@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   PluginHostWorkbenchApi,
   PluginSurfaceSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 type SnapshotApi = Pick<
   PluginHostWorkbenchApi,

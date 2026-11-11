@@ -3,7 +3,7 @@ import type { PluginService } from "../src/main/plugins/plugin-service";
 import type { ProjectAccess as ProjectService } from "../../../tools/test-fixtures/project-client";
 import type { ConversationService } from "../src/main/services/conversation-service";
 import type { ToolApprovalClient } from "../../../tools/test-fixtures/desktop-tools-client";
-import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import type { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 type ToolPresentationClient = Pick<AgentToolsClient, "view">;
 
 vi.mock("electron", () => ({

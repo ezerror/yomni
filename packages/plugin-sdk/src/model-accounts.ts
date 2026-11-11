@@ -1,12 +1,12 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
-import type { ModelProfile } from "@anypal/contracts/model-profiles";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import type { ModelProfile } from "@yomni/contracts/model-profiles";
 import type {
   VendorAccount,
   VendorAccountProvider,
   VendorLoginEvent,
   VendorLoginStatus,
-} from "@anypal/contracts/model-accounts";
-export * from "@anypal/contracts/model-accounts";
+} from "@yomni/contracts/model-accounts";
+export * from "@yomni/contracts/model-accounts";
 
 export interface ModelAccountsClientPorts {
   readonly catalog: ServiceHandle;

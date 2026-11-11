@@ -469,7 +469,7 @@ describe("message lifecycle", () => {
     expect(prompts[0]).not.toContain("Taylor: old");
     await runtime.shutdown();
   });
-  it("serializes a thread and reuses its durable PAL conversation while allowing independent threads", async () => {
+  it("serializes a thread and reuses its durable Yomni conversation while allowing independent threads", async () => {
     const starts: string[] = [],
       sessions: string[] = [];
     let release!: () => void;

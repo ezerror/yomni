@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { writeJson } from "./atomic-json";
 import { runConnectionTask } from "./connection-task-runner";
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { releaseRemoteAttachments } from "./protocols/local-attachments";
 import type {
   AgentConnectionInput,
@@ -10,14 +10,14 @@ import type {
   ModelProfile,
   StartRunInput,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { RuntimePorts, ConnectionAdapter } from "./adapter";
 import { ConnectionStore } from "./connection-store";
 import { discoverClis } from "./discovery";
 import { createAdapters } from "./adapters/registry";
 
 export class ConnectionService {
-  approvalMode: () => import("@anypal/contracts").ApprovalMode = () => "ask";
+  approvalMode: () => import("@yomni/contracts").ApprovalMode = () => "ask";
   private readonly registry = new Map<string, ConnectionAdapter>();
   image: RuntimePorts["image"];
   file: RuntimePorts["file"];
@@ -190,7 +190,7 @@ export class ConnectionService {
       }));
   }
   async runTask(
-    input: import("@anypal/contracts/model-cli").ModelConnectionTaskInput,
+    input: import("@yomni/contracts/model-cli").ModelConnectionTaskInput,
     context: ToolContext,
   ) {
     if (input.capability !== "pal.connection.image-generation")
@@ -251,7 +251,7 @@ export class ConnectionService {
             {
               projectId: context.projectId ?? "",
               sessionId:
-                context.sessionId as import("@anypal/contracts").SessionId,
+                context.sessionId as import("@yomni/contracts").SessionId,
               content: input.content,
               selection: {
                 profileId: connection.id,

@@ -1,4 +1,4 @@
-import type { ToolDefinition } from "@anypal/contracts";
+import type { ToolDefinition } from "@yomni/contracts";
 
 /** The directory copies static declarations and validates detached catalog definitions. */
 export class SettingsDefinitions {

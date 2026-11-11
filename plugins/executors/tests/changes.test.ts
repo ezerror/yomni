@@ -4,7 +4,7 @@ import type {
   PluginCatalogEntry,
   PluginContext,
   ServiceCallScope,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { ExecutorCatalog } from "../src/owner";
 
 const cleanup: (() => void)[] = [];

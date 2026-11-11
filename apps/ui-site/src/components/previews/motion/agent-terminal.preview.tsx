@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AgentTerminal, Button, type AgentTerminalData } from "@anypal/ui";
+import { AgentTerminal, Button, type AgentTerminalData } from "@yomni/ui";
 const initial: AgentTerminalData = { command: "demo", cwd: "/workspace", status: "running", output: "是否继续？输入 y 或 n。", inputReady: true, canStop: true };
 export default function Preview() {
  const [data, setData] = useState(initial);

@@ -6,7 +6,7 @@ import type {
   PluginSlotSnapshot,
   PluginUiRequest,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { CommandRegistry } from "../command-registry";
 import type { SlotRegistry, SlotMatch } from "./slot-registry";
 import {
@@ -16,11 +16,11 @@ import {
 type ServiceHandleSource = (
   owner: string,
   alias: string,
-  scope?: import("@anypal/contracts").ServiceCallScope,
-  binding?: import("@anypal/contracts").ServiceBinding,
+  scope?: import("@yomni/contracts").ServiceCallScope,
+  binding?: import("@yomni/contracts").ServiceBinding,
 ) =>
-  | import("@anypal/contracts").ServiceHandle
-  | Promise<import("@anypal/contracts").ServiceHandle>;
+  | import("@yomni/contracts").ServiceHandle
+  | Promise<import("@yomni/contracts").ServiceHandle>;
 interface Source {
   key: string;
   owner: string;
@@ -54,7 +54,7 @@ export class SlotInstanceService {
     private readonly commands: CommandRegistry,
     private readonly resourceSignal?: (
       owner: string,
-      context: import("@anypal/contracts").ToolContext,
+      context: import("@yomni/contracts").ToolContext,
     ) => AbortSignal,
   ) {}
   private get(source: Source, id: string): Instance {

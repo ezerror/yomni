@@ -15,7 +15,9 @@ const require = createRequire(join(desktop, "package.json"));
 const profile = await mkdtemp(join(tmpdir(), "pal-builtin-channels-desktop-"));
 const artifacts = join(desktop, "artifacts/channels");
 await mkdir(artifacts, { recursive: true });
-const keepOpen = process.env.PAL_CHANNELS_KEEP_OPEN === "1";
+const keepOpen =
+  (process.env.YOMNI_CHANNELS_KEEP_OPEN ??
+    process.env.PAL_CHANNELS_KEEP_OPEN) === "1";
 const renderer = await createTestRenderer(profile);
 const bundled = await prepareBundledPlugins(
   ["pal.channels", "pal.default-agent", "pal.interaction"],
@@ -406,10 +408,10 @@ async function launch() {
     args: ["--disable-gpu", join(desktop, "tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: profile,
-      PAL_DATA_DIR: profile,
-      PAL_PLUGINS_DIR: bundled,
-      PAL_TRUSTED_CORE_PLUGINS_DIR: bundled,
+      YOMNI_TEST_DATA: profile,
+      YOMNI_DATA_DIR: profile,
+      YOMNI_PLUGINS_DIR: bundled,
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundled,
       ELECTRON_RENDERER_URL: renderer?.resolvedUrls.local[0] ?? "",
     },
   });
@@ -464,7 +466,10 @@ async function launch() {
       checkboxChecked: false,
     });
   });
-  if (process.env.PAL_CHANNELS_DEBUG_NETWORK === "1") {
+  if (
+    (process.env.YOMNI_CHANNELS_DEBUG_NETWORK ??
+      process.env.PAL_CHANNELS_DEBUG_NETWORK) === "1"
+  ) {
     const diagnostic = await app.evaluate(
       async (_, { port, entry }) => {
         const net = process.getBuiltinModule("node:net");
@@ -1208,7 +1213,7 @@ try {
   assert.equal(
     (await state()).data.routes[0].sessionId,
     route.sessionId,
-    "QoS 1 recovery keeps the native PAL conversation",
+    "QoS 1 recovery keeps the native Yomni conversation",
   );
   qos1Evidence.assertions.nativeConversationPreserved = true;
   qos1Evidence.finalModelRequests = modelRequests;
@@ -1499,7 +1504,7 @@ try {
     publications,
   });
   console.log(
-    "PASS: bundled channels/default agent, real MQTT -> PAL session -> local model -> MQTT reply, durable business-ID dedupe across Electron restart, QoS1 retries/identifier reuse without business IDs, offline persistent-session recovery across manual reconnect/account save/Electron restart, saved proxy URL credential masking/preservation/replacement/explicit precedence, all 10 channel entries, list/detail/menu/dialog, dark/light/narrow, keyboard Enter/Escape.",
+    "PASS: bundled channels/default agent, real MQTT -> Yomni session -> local model -> MQTT reply, durable business-ID dedupe across Electron restart, QoS1 retries/identifier reuse without business IDs, offline persistent-session recovery across manual reconnect/account save/Electron restart, saved proxy URL credential masking/preservation/replacement/explicit precedence, all 10 channel entries, list/detail/menu/dialog, dark/light/narrow, keyboard Enter/Escape.",
   );
   console.log(JSON.stringify(evidence));
 } catch (error) {

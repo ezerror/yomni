@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Button } from "@anypal/ui/primitives";
+import { Button } from "@yomni/ui/primitives";
 
 /** A trusted plugin can fail without unmounting the conversation and app shell. */
 export class HostPanelErrorBoundary extends React.Component<

@@ -1,5 +1,5 @@
-import type { HostErrorCode } from "@anypal/contracts";
-export type { HostErrorCode } from "@anypal/contracts";
+import type { HostErrorCode } from "@yomni/contracts";
+export type { HostErrorCode } from "@yomni/contracts";
 
 /** Internal error contract; IPC and plugin-facing interfaces remain Promise-based. */
 export class HostError extends Error {

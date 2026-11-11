@@ -1,7 +1,7 @@
 import { z } from "zod";
-import type { AppRelease } from "@anypal/contracts/updates";
+import type { AppRelease } from "@yomni/contracts/updates";
 export const APP_REPOSITORY = "ezerror/pal";
-export const APP_UPDATE_FEED = `https://github.com/${APP_REPOSITORY}/releases/latest/download/app-release.json`;
+export const APP_UPDATE_FEED = `https://github.com/${APP_REPOSITORY}/releases/latest/download/app-release-yomni.json`;
 const version = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
 const releaseSchema = z
   .object({
@@ -56,9 +56,9 @@ export function parseAppRelease(input: unknown): AppRelease {
     throw new Error("Duplicate bundled plugin identity");
   if (result.assets.length !== 1) throw new Error("Duplicate update platform");
   for (const asset of result.assets) {
-    const filename = `PAL-Setup-${result.version}-x64.exe`;
+    const filename = asset.filename;
     if (
-      asset.filename !== filename ||
+      ![`Yomni-Setup-${result.version}-x64.exe`, `PAL-Setup-${result.version}-x64.exe`].includes(filename) ||
       asset.url !==
         `https://github.com/${APP_REPOSITORY}/releases/download/v${result.version}/${filename}`
     )

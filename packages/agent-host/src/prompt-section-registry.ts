@@ -1,1 +1,1 @@
-export { PromptSectionRegistry } from "@anypal/agent-support-runtime";
+export { PromptSectionRegistry } from "@yomni/agent-support-runtime";

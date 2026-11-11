@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
-import { ToolResultStore } from "@anypal/tool-runtime";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
+import { ToolResultStore } from "@yomni/tool-runtime";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 import { SkillRegistry } from "../../../packages/agent-host/src/skill-registry";
-import { countTextTokens } from "@anypal/model-catalog/token-counter";
+import { countTextTokens } from "@yomni/model-catalog/token-counter";
 const context = {
   sessionId: "s",
   projectId: "p",

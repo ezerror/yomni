@@ -6,7 +6,7 @@ import {
   toolMetric,
   projectField,
 } from "../ui/features/chat/toolPresentation";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 
 it("pairs results by call ID and projects generic tools without plugin-specific rules", () => {
   const result: ChatMessage = {

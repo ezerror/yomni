@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-model-cli",
+  "name": "@yomni/plugin-model-cli",
   "version": "1.0.0",
   "type": "module",
   "description": "Native CLI model connections, private protocols, account homes and subprocess lifetimes",
@@ -10,18 +10,18 @@
   ],
   "exports": "./dist/index.cjs",
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/plugin-host": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/model-catalog": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/plugin-host": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/model-catalog": "0.1.0",
     "@types/node": "^24.3.0",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",

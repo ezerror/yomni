@@ -3,14 +3,14 @@ import type {
   PluginContext,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ConversationExecutorCatalog,
   ConversationExecutorDefinition,
   ConversationExecutorRef,
   ConversationExecutorSourceCatalog,
-} from "@anypal/contracts";
-import { EXECUTOR_SOURCE_CONTRACT } from "@anypal/contracts";
+} from "@yomni/contracts";
+import { EXECUTOR_SOURCE_CONTRACT } from "@yomni/contracts";
 import { item, definition } from "./schemas";
 
 interface Source {

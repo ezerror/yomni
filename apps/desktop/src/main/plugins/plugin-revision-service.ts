@@ -1,4 +1,4 @@
-import type { RevisionFiles } from "@anypal/contracts";
+import type { RevisionFiles } from "@yomni/contracts";
 import {
   PluginRevisionStore,
   RevisionError,
@@ -27,7 +27,7 @@ export class PluginRevisionService {
     private readonly previewOptions?: {
       runner: RevisionPreviewRunner;
       confirm: (
-        record: import("@anypal/contracts").PluginRevision,
+        record: import("@yomni/contracts").PluginRevision,
         purpose: "preview" | "enable",
       ) => Promise<boolean>;
     },
@@ -64,8 +64,8 @@ export class PluginRevisionService {
     return this.previewOptions.runner.run(id, record.artifactDigest!, signal);
   }
   async execute(
-    command: import("@anypal/contracts").RevisionCommand,
-    context: import("@anypal/contracts").ToolContext,
+    command: import("@yomni/contracts").RevisionCommand,
+    context: import("@yomni/contracts").ToolContext,
   ): Promise<unknown> {
     context.signal.throwIfAborted();
     switch (command.action) {

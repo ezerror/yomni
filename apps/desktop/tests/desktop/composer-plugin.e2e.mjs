@@ -9,7 +9,7 @@ let app;
 try {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   let page = await app.firstWindow();
   await expect(page.locator(".composer textarea")).toBeVisible();
@@ -87,7 +87,7 @@ try {
   app = undefined;
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   page = await app.firstWindow();
   await expect(page.locator(".attachment-chip")).toHaveCount(2);

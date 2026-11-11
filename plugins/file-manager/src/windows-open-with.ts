@@ -1,4 +1,4 @@
-import { dirname, extname, isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { dirname, extname, isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { fileCommand } from "./files";
 
 export type OpenWithApplication = { id: string; label: string; icon?: string };

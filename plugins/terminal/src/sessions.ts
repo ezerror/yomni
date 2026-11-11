@@ -1,10 +1,10 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import manifest from "../pal-manifest.json";
-import { declaredTool } from "@anypal/plugin-sdk/agent";
+import { declaredTool } from "@yomni/plugin-sdk/agent";
 import { randomUUID } from "node:crypto";
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext, ToolDefinition } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContext, ToolDefinition } from "@yomni/plugin-sdk/agent";
 import { runCommand, type CommandResult } from "./process";
 import { TerminalLogs, type LogWriter } from "./logs";
 

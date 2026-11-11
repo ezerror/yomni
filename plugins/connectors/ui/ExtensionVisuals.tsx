@@ -1,4 +1,4 @@
-import { Switch } from "@anypal/ui/primitives";
+import { Switch } from "@yomni/ui/primitives";
 import {
   FileText,
   Folder,
@@ -22,7 +22,7 @@ import {
   Box,
   BarChart3,
   Play,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 
 export function ExtensionIcon({
   kind,

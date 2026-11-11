@@ -39,8 +39,8 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_DATA_DIR: data,
+      YOMNI_TEST_DATA: data,
+      YOMNI_DATA_DIR: data,
       ELECTRON_RENDERER_URL: "",
     },
   });

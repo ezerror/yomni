@@ -1,8 +1,8 @@
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import {
   AgentSupportClient,
   AGENT_SUPPORT_HOOKS_CONTRACT,
-} from "@anypal/plugin-sdk/agent-support";
+} from "@yomni/plugin-sdk/agent-support";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { ProcessCommandService } from "../src/main/processes/process-command-service";
 import { afterEach, expect, it, vi } from "vitest";
@@ -11,7 +11,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import type { PluginContext } from "@anypal/contracts";
+import type { PluginContext } from "@yomni/contracts";
 import { startProcess } from "../src/main/processes/process-adapter";
 
 const cleanup: (() => Promise<void>)[] = [];

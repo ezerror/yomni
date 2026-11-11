@@ -1,15 +1,15 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainProjectId } from "../../scope";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import { loadPluginComponent } from "@anypal/ui/plugin-module";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import { loadPluginComponent } from "@yomni/ui/plugin-module";
 import * as React from "react";
-import { AgentResultProvider } from "@anypal/ui/agent-result-link";
+import { AgentResultProvider } from "@yomni/ui/agent-result-link";
 import { ToolResultLink } from "../panels/PreviewLink";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 import type {
   PluginToolRendererProps,
   PluginUiDescriptor,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 
 type Renderer = React.ComponentType<PluginToolRendererProps>;

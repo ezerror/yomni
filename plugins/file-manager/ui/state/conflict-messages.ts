@@ -1,4 +1,4 @@
-import { resolveLocale } from "@anypal/contracts";
+import { resolveLocale } from "@yomni/contracts";
 
 const en = {
   "conflict.title": "File changed on disk. Review before saving.",

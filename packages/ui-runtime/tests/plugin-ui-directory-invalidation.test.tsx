@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiChange, ToolDefinition } from "@anypal/contracts";
+import type { PluginUiChange, ToolDefinition } from "@yomni/contracts";
 
 const hooks = vi.hoisted(() => ({
   cursor: 0,
@@ -65,10 +65,10 @@ vi.mock("react", async (original) => ({
     });
   },
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", async (original) => ({
+vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
   ...(await original<
     typeof import("../../plugin-sdk/src/application-clients")
   >()),
@@ -95,7 +95,7 @@ vi.mock("@anypal/plugin-sdk/application-clients", async (original) => ({
   },
 }));
 import { PluginUiProvider } from "../src/features/plugin-ui/PluginUiProvider";
-import { affectsPluginDeclarations } from "@anypal/plugin-sdk/application-clients";
+import { affectsPluginDeclarations } from "@yomni/plugin-sdk/application-clients";
 
 it.each([
   [{}, true],

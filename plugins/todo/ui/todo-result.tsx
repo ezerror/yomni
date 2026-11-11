@@ -1,6 +1,6 @@
 import React from "react";
-import { ToolExecution, TodoList } from "@anypal/ui";
-import type { PluginToolRendererProps } from "@anypal/plugin-sdk/agent";
+import { ToolExecution, TodoList } from "@yomni/ui";
+import type { PluginToolRendererProps } from "@yomni/plugin-sdk/agent";
 
 export default function TodoResult({
   call,

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 import { fileURLToPath } from "node:url";
 const manifest = readPluginManifest(
   fileURLToPath(new URL("../../../plugins/extensions", import.meta.url)),

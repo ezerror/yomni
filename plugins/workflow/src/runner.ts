@@ -1,11 +1,11 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import type {
   PluginContext,
   PluginSchedulingApi,
   ProcessReadResult,
   ProcessSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   buildNodePrompt,
   selectConditionBranch,
@@ -308,7 +308,7 @@ export class WorkflowRunner {
       ? `${basePrompt}\n\n## 用户续跑说明\n\n${guidance}`
       : basePrompt;
     const taskPrompt = `${prompt}\n\nAfter completing the task, summarize the outcome and verification in a concise <handoff> document for successor nodes.`;
-    let target: import("@anypal/contracts/run-execution").RunExecutionTarget;
+    let target: import("@yomni/contracts/run-execution").RunExecutionTarget;
     let started: { runId: string };
     if (resumePrompt !== undefined && state.target && state.runId) {
       const previous = await runs.snapshot!(state.target, state.runId);

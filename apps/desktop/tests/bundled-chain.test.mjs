@@ -31,8 +31,8 @@ it("exposes one bundled lock chain without retired entry points or download adap
       "prepareBundledPackages",
       "bundled-plugins.lock.json",
       "bundled-plugins.json",
-      "PAL_BUNDLED_PLUGINS_LOCK",
-      "PAL_BUNDLED_PACKAGES_DIR",
+      "YOMNI_BUNDLED_PLUGINS_LOCK",
+      "YOMNI_BUNDLED_PACKAGES_DIR",
     ])
       expect(source, path).not.toContain(token);
   }
@@ -44,7 +44,5 @@ it("exposes one bundled lock chain without retired entry points or download adap
   );
   expect(lock.plugins.length).toBeGreaterThan(0);
   for (const item of lock.plugins)
-    await access(
-      new URL("apps/desktop/plugin-packages/" + item.package, root),
-    );
+    await access(new URL("apps/desktop/plugin-packages/" + item.package, root));
 });

@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime as PluginRuntime } from "@yomni/agent-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import { conversationOwner } from "./fixtures/conversation-owner";
 
 it("keeps observation-only services available while deletion schedules declared cleanup owners", async () => {
@@ -138,7 +138,7 @@ it("persists deletion and cleanup choice durably and acknowledges each plugin in
     projectId: "p",
     title: "source",
   });
-  const id = stored.id as import("@anypal/contracts").SessionId;
+  const id = stored.id as import("@yomni/contracts").SessionId;
   fail = true;
   await expect(
     service.delete(id, { owners: ["a", "b"], forgetDerivedData: true }),

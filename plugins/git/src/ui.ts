@@ -1,19 +1,19 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { reviewTranslator, dictionaries } from "./i18n";
-import type { PluginRegistration } from "@anypal/plugin-sdk";
+import type { PluginRegistration } from "@yomni/plugin-sdk";
 import type { ReviewCommands } from "./commands/review";
 import type { WorkspaceChangeReview } from "./run-changes";
 import manifest from "../pal-manifest.json";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 export function registerReviewPanel(
-  pal: PluginRegistration<DomainPluginContext>,
+  yomni: PluginRegistration<DomainPluginContext>,
   commands: ReviewCommands,
   changes: WorkspaceChangeReview,
 ) {
-  pal.ui.register({
+  yomni.ui.register({
     id: "pal.git.panel",
     slot: "pal.ui.panel",
     scope: "conversation",
@@ -76,7 +76,7 @@ export function registerReviewPanel(
       };
     },
   });
-  pal.ui.register({
+  yomni.ui.register({
     id: "pal.git.indicator",
     slot: "pal.conversation.before-composer",
     beforeComposerLayout: "floating",
@@ -90,10 +90,10 @@ export function registerReviewPanel(
         !review ||
         review.projectId !== context.projectId ||
         review.runId !== action.value ||
-        !pal.context.panels
+        !yomni.context.panels
       )
         return;
-      await pal.context.panels.open(
+      await yomni.context.panels.open(
         "pal.git.panel",
         JSON.stringify({ runId: review.runId }),
         context,

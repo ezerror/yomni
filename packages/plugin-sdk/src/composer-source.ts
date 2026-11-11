@@ -1,11 +1,11 @@
-import type { ToolContext } from "@anypal/contracts/agent";
+import type { ToolContext } from "@yomni/contracts/agent";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import type {
   PluginContext,
   PluginContributions,
   PluginService,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   COMPOSER_SOURCE_CONTRACT,
   COMPOSER_OPERATIONS_CONTRACT,
@@ -15,7 +15,7 @@ import {
   type ComposerSourceInvocation,
   type ComposerRequest,
   type ComposerOperation,
-} from "@anypal/contracts/composer";
+} from "@yomni/contracts/composer";
 import { assertServiceCallPermissions } from "./service-authority";
 import {
   composerDescriptorSchema,
@@ -27,7 +27,7 @@ export {
   composerRequestSchema,
   composerOutputSchemas,
 } from "./composer-validation";
-export * from "@anypal/contracts/composer";
+export * from "@yomni/contracts/composer";
 
 /** Converts local callbacks into one ordinary producer service. Identity binding remains generic. */
 export function createComposerSource(

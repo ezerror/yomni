@@ -1,4 +1,4 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,10 +7,10 @@ import {
   type ConfigurationScope,
   type ConnectorCatalogEntry,
   type ConnectorInstance,
-} from "@anypal/contracts";
-import { Button, Input, Switch } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
-import { Form, FormItem } from "@anypal/ui/settings";
+} from "@yomni/contracts";
+import { Button, Input, Switch } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { Form, FormItem } from "@yomni/ui/settings";
 import {
   ArrowUpRight,
   KeyRound,
@@ -18,7 +18,7 @@ import {
   ShieldCheck,
   Trash2,
   Wrench,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { ToolOverrides } from "./ToolOverrides";
 import { ConnectorIcon } from "./ConnectorIcon";
 import { ConnectorStatus } from "./ConnectorStatus";

@@ -1,7 +1,7 @@
-import { modelEfforts, modelDefaultEffort } from "@anypal/model-catalog";
-import { preferenceKey, readPreference } from "@anypal/ui-runtime/preference-storage";
+import { modelEfforts, modelDefaultEffort } from "@yomni/model-catalog";
+import { preferenceKey, readPreference } from "@yomni/ui-runtime/preference-storage";
 import { useEffect, useState } from "react";
-import type { ModelProfile, ModelSelection } from "@anypal/contracts";
+import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 const key = preferenceKey("modelSelection");
 export function readModelSelection(): ModelSelection {
   try {

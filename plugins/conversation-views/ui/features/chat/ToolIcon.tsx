@@ -17,8 +17,8 @@ import {
   PanelsTopLeft,
   X,
   Blocks,
-} from "@anypal/ui/icons";
-import type { ToolPresentation } from "@anypal/contracts";
+} from "@yomni/ui/icons";
+import type { ToolPresentation } from "@yomni/contracts";
 const icons = {
   globe: Globe2,
   search: Search,

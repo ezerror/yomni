@@ -1,5 +1,5 @@
-import { systemProxy } from "@anypal/plugin-sdk/browser";
-import type { PluginConfigField, PluginContext } from "@anypal/plugin-sdk";
+import { systemProxy } from "@yomni/plugin-sdk/browser";
+import type { PluginConfigField, PluginContext } from "@yomni/plugin-sdk";
 export const config: Record<string, PluginConfigField> = {
   proxyEnabled: {
     type: "boolean",

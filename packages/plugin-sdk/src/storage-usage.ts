@@ -1,6 +1,6 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
-import type { StorageSnapshot } from "@anypal/contracts/storage-usage";
-export * from "@anypal/contracts/storage-usage";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
+import type { StorageSnapshot } from "@yomni/contracts/storage-usage";
+export * from "@yomni/contracts/storage-usage";
 export class StorageUsageClient {
   constructor(
     private readonly handle: ServiceHandle,

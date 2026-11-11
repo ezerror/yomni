@@ -15,13 +15,13 @@ it("binds imported pal in candidate builds without executing source during compi
         runtime: "node",
         manifest: "./pal-manifest.json",
       },
-      devDependencies: { "@anypal/plugin-sdk": "0.1.0" },
+      devDependencies: { "@yomni/plugin-sdk": "0.1.0" },
     }),
     "pal-manifest.json": JSON.stringify({
       title: "Candidate",
       permissions: [],
     }),
-    "src/index.ts": `import { pal } from "@anypal/plugin-sdk";
+    "src/index.ts": `import { pal } from "@yomni/plugin-sdk";
       export function activate() { return { commands: [{ id: "example.candidate.read", title: "Read", requiredPermissions: [], inputSchema: {type: "object"}, run: async () => pal.pluginId }] }; }`,
   });
   const instantiate = () => {

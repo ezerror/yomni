@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
-import type { Conversation, SessionId } from "@anypal/contracts";
+import type { Conversation, SessionId } from "@yomni/contracts";
 import { HistoryIndexRepository } from "../src/history-index-repository";
 import { HistoryIndexClient } from "../src/history-index-client";
 const id = "11111111-1111-4111-8111-111111111111" as SessionId;

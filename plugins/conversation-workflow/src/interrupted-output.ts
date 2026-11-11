@@ -1,5 +1,5 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
+import type { ChatMessage } from "@yomni/contracts";
 
 /** Preserve only a text draft, never reinterpret pending tool arguments as text. */
 export function archiveInterruptedOutput(

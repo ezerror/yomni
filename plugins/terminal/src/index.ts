@@ -1,17 +1,17 @@
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { withWorkspaceEffects } from "./workspace-effects";
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import manifest from "../pal-manifest.json";
-import { definePlugin } from "@anypal/plugin-sdk";
-import { declaredTool, declaredTools } from "@anypal/plugin-sdk/agent";
-import type { PluginModule } from "@anypal/plugin-sdk";
-import type { ToolContext, ToolContribution } from "@anypal/plugin-sdk/agent";
+import { definePlugin } from "@yomni/plugin-sdk";
+import { declaredTool, declaredTools } from "@yomni/plugin-sdk/agent";
+import type { PluginModule } from "@yomni/plugin-sdk";
+import type { ToolContext, ToolContribution } from "@yomni/plugin-sdk/agent";
 import { randomUUID } from "node:crypto";
 import {
   findAgentShell,
@@ -52,9 +52,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         .filter((item) => item.id.startsWith("terminal_"))
         .map((item) => [item.id, item]),
     );
-    const registered = await definePlugin<DomainPluginContext>((pal) => {
-      registerTerminalPanel(pal, control);
-      registerTerminalPresentation(pal, sessions, interactive);
+    const registered = await definePlugin<DomainPluginContext>((yomni) => {
+      registerTerminalPanel(yomni, control);
+      registerTerminalPresentation(yomni, sessions, interactive);
     }).activate(host);
     const plans = new Map<string, Plan>();
     let reservations = 0;

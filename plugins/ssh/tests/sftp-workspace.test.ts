@@ -7,7 +7,7 @@ import { Server, type SFTPWrapper } from "ssh2";
 import { describe, it, expect, vi } from "vitest";
 import { RemoteFiles } from "../src/remote-files";
 import { SshService } from "../src/ssh-service";
-import { workspaceUri } from "@anypal/plugin-sdk/workspace-path";
+import { workspaceUri } from "@yomni/plugin-sdk/workspace-path";
 
 function session(methods: Record<string, any> = {}) {
   const sftp = Object.assign(new EventEmitter(), { end: vi.fn(), ...methods });

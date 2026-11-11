@@ -1,4 +1,4 @@
-import type { ConnectorInstance } from "@anypal/contracts";
+import type { ConnectorInstance } from "@yomni/contracts";
 
 export function ConnectorStatus({
   instance,

@@ -1,12 +1,12 @@
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   PluginRuntime,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
-import { __bindPluginModule } from "@anypal/plugin-sdk";
+} from "@yomni/plugin-host";
+import { __bindPluginModule } from "@yomni/plugin-sdk";
 import {
   ConnectorsClient,
   McpClient,
@@ -14,8 +14,8 @@ import {
   CONNECTOR_OPERATIONS_CONTRACT,
   CONNECTOR_OAUTH_CONTRACT,
   MCP_CONFIGURATIONS_CONTRACT,
-} from "@anypal/plugin-sdk/connectors";
-import { TOOL_PROVIDER_CONTRACT } from "@anypal/contracts/tool-provider";
+} from "@yomni/plugin-sdk/connectors";
+import { TOOL_PROVIDER_CONTRACT } from "@yomni/contracts/tool-provider";
 import { localPluginSource } from "../../src/main/plugins/local-plugin-source";
 import { currentServiceHandle } from "../../src/main/plugins/current-service-handle";
 
@@ -88,7 +88,7 @@ export async function connectorsOwnerFixture(
   let workspace = process.cwd();
   while (!existsSync(join(workspace, "plugins/connectors/package.json"))) {
     const parent = dirname(workspace);
-    if (parent === workspace) throw new Error("Run inside the PAL workspace");
+    if (parent === workspace) throw new Error("Run inside the Yomni workspace");
     workspace = parent;
   }
   runtime.add(await localPluginSource(join(workspace, "plugins/connectors")));

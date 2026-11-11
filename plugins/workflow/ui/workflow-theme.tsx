@@ -1,7 +1,7 @@
 import React, { type CSSProperties, type ReactNode } from "react";
-import type { PluginSurfaceSnapshot } from "@anypal/contracts";
-import { UiProvider } from "@anypal/ui";
-import uiCss from "@anypal/ui/styles.css";
+import type { PluginSurfaceSnapshot } from "@yomni/contracts";
+import { UiProvider } from "@yomni/ui";
+import uiCss from "@yomni/ui/styles.css";
 
 export function WorkflowTheme({
   snapshot,

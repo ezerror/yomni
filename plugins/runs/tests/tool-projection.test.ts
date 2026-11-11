@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { ModelRequest, ChatMessage, RunEvent } from "../src/domain";
 import { CliToolProjection } from "../src/tool-projection";
-it("persists CLI tool evidence without asking PAL to execute it or clearing the draft", async () => {
+it("persists CLI tool evidence without asking Yomni to execute it or clearing the draft", async () => {
   const messages: ChatMessage[] = [];
   const events: RunEvent[] = [];
   const projection = new CliToolProjection(

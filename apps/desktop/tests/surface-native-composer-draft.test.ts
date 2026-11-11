@@ -1,6 +1,6 @@
-import { ComposerInputsClient } from "@anypal/plugin-sdk/composer";
-import type { ServiceHandle } from "@anypal/contracts/plugin";
-import { ComposerClient } from "@anypal/plugin-sdk/composer-drafts";
+import { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
+import { ComposerClient } from "@yomni/plugin-sdk/composer-drafts";
 import { currentNativeWindow } from "../src/main/platform/native-window-context";
 import { expect, test, vi } from "vitest";
 vi.mock("electron", () => ({

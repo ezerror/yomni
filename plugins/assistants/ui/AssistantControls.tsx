@@ -12,7 +12,7 @@ import {
   type ReasoningEffort,
   type SessionId,
   type ToolSettingsSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   type AssistantSummary,
   type ConversationSummary,
@@ -29,7 +29,7 @@ import {
   type ChatModelOption,
   type ChoiceOption,
   type MenuItem,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   AssistantOverviewPanel,
   AssistantProfileForm,
@@ -44,7 +44,7 @@ import {
   Settings,
   Wrench,
   X,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { reportOperationError } from "./operation-errors";
 import { AssistantDialogs, useAssistantDialogs } from "./AssistantDialogs";
 import type { AssistantsController } from "./useAssistants";

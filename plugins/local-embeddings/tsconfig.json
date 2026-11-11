@@ -12,9 +12,9 @@
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
-      "@anypal/contracts/*": ["../../packages/contracts/src/*"],
-      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"],
-      "@anypal/model-catalog": ["../../packages/model-catalog/src/index.ts"]
+      "@yomni/contracts/*": ["../../packages/contracts/src/*"],
+      "@yomni/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"],
+      "@yomni/model-catalog": ["../../packages/model-catalog/src/index.ts"]
     }
   },
   "include": ["src"]

@@ -1,5 +1,5 @@
-import { ArrowRight, Download, Trash2 } from "@anypal/ui/icons";
-import { Button, useUi } from "@anypal/ui";
+import { ArrowRight, Download, Trash2 } from "@yomni/ui/icons";
+import { Button, useUi } from "@yomni/ui";
 
 export function ButtonPreview() {
   const en = useUi().locale === "en";

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiDescriptor, PluginUiRequest } from "@anypal/contracts";
+import type { PluginUiDescriptor, PluginUiRequest } from "@yomni/contracts";
 import { domainProjectId } from "../ui/app/project-scope";
-import { composerDraftKey } from "@anypal/plugin-sdk/composer-ui";
+import { composerDraftKey } from "@yomni/plugin-sdk/composer-ui";
 
 // Execute the real provider and request effects without opening a browser.
 const hooks = vi.hoisted(() => ({
@@ -67,10 +67,10 @@ vi.mock("react", async (original) => {
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   useApplicationServices: () => ({ tools: { settings: hooks.readTools } }),
   scopedPlugins: (projectId?: string, sessionId?: string) => ({
     uiDirectory: () => hooks.readUi(projectId, sessionId),

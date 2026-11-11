@@ -1,8 +1,8 @@
 import type {
   PluginContext,
   PluginCommandContribution,
-} from "@anypal/contracts";
-import type { RunDelegationOptions } from "@anypal/contracts/run-execution";
+} from "@yomni/contracts";
+import type { RunDelegationOptions } from "@yomni/contracts/run-execution";
 import { AgentStore, type Profile } from "./store.ts";
 import {
   isSelectionAvailable,

@@ -1,6 +1,6 @@
 import { FileCommandService } from "../../src/main/plugins/files/file-command-service";
 import { ProcessCommandService } from "../../src/main/processes/process-command-service";
-import { backendCommandClient } from "@anypal/plugin-host";
+import { backendCommandClient } from "@yomni/plugin-host";
 import { pluginPath } from "../workspace-paths.mjs";
 import {
   mkdtemp,
@@ -17,17 +17,17 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { agentToolsRuntime } from "../../../../tools/test-fixtures/agent-tools-runtime";
 import { builtSource } from "../../../../tools/test-fixtures/run-owner";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import {
   TOOL_PROVIDER_CONTRACT,
   TOOL_AUTHORIZATIONS_CONTRACT,
-} from "@anypal/contracts/tool-provider";
+} from "@yomni/contracts/tool-provider";
 import {
   AgentSupportClient,
   AGENT_SUPPORT_PROMPTS_CONTRACT,
-} from "@anypal/plugin-sdk/agent-support";
+} from "@yomni/plugin-sdk/agent-support";
 
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import type { CodingFixture } from "./coding-fixtures";
 
 export type CodingToolCombination = "workspace" | "workspace+search";
@@ -158,7 +158,7 @@ export async function codingWorkspace(
                 (input as { mode?: string })?.mode === "pipe"
               )
                 processes.bindOperation(
-                  (result as import("@anypal/contracts").ProcessSnapshot)
+                  (result as import("@yomni/contracts").ProcessSnapshot)
                     .processId,
                   signal,
                 );
@@ -257,14 +257,14 @@ export async function codingWorkspace(
   return {
     root,
     openExecutor: (
-      context: import("@anypal/contracts").ToolContext,
+      context: import("@yomni/contracts").ToolContext,
       permissions = codingToolPermissions(toolCombination),
     ) =>
       owner.client.openExecutor(context, {
         restrictions: { permissionBudget: [...permissions] },
       }),
     collectPromptSections: (
-      request: import("@anypal/contracts").PromptSectionRequest,
+      request: import("@yomni/contracts").PromptSectionRequest,
     ) => {
       const { signal, ...data } = request;
       return support

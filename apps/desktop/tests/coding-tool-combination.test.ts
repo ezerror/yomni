@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import type { RunId, SessionId } from "@anypal/contracts";
+import type { RunId, SessionId } from "@yomni/contracts";
 import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
-import { type ModelAdapter } from "@anypal/contracts";
+import { type ModelAdapter } from "@yomni/contracts";
 import { codingFixtures } from "../tools/agent-eval/coding-fixtures";
 import {
   codingToolPermissions,

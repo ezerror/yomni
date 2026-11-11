@@ -1,13 +1,13 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext, ServiceCallScope } from "@anypal/contracts/plugin";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginContext, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   AgentRuntime,
   ModelAdapter,
   ModelRequest,
-} from "@anypal/contracts/agent";
-import type { StartRunInput } from "@anypal/contracts";
+} from "@yomni/contracts/agent";
+import type { StartRunInput } from "@yomni/contracts";
 import {
   MODEL_PROFILES_CONTRACT,
   MODEL_OPERATIONS_CONTRACT,
@@ -16,23 +16,23 @@ import {
   type ModelCatalogSnapshot,
   type ModelProfile,
   type ModelSelection,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import {
   MODEL_ENDPOINT_CONTRACT,
   MODEL_ENDPOINT_SELECTION_CONTRACT,
-} from "@anypal/contracts/model-endpoint";
-import { MODEL_INFERENCE_CONTRACT } from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-endpoint";
+import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
 import {
   MODEL_CLI_CATALOG_CONTRACT,
   MODEL_CLI_OPERATIONS_CONTRACT,
   MODEL_CLI_RUNTIME_CONTRACT,
-} from "@anypal/contracts/model-cli";
+} from "@yomni/contracts/model-cli";
 import {
   ModelProfilesClient,
   type ModelProfilesClientPorts,
-} from "@anypal/plugin-sdk/model-profiles";
-import { ModelCliClient, modelCliRuntime } from "@anypal/plugin-sdk/model-cli";
-import { modelInferenceAdapter } from "@anypal/plugin-sdk/model-inference";
+} from "@yomni/plugin-sdk/model-profiles";
+import { ModelCliClient, modelCliRuntime } from "@yomni/plugin-sdk/model-cli";
+import { modelInferenceAdapter } from "@yomni/plugin-sdk/model-inference";
 import { builtSource } from "./run-owner";
 
 type RuntimeInput = Pick<StartRunInput, "selection" | "executionMode">;

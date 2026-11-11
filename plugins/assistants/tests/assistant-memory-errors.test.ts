@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ModelLimitError } from "@anypal/contracts";
+import { ModelLimitError } from "@yomni/contracts";
 import { memoryFailure } from "../src/assistant-memory-errors";
 
 describe("memory failure diagnostics", () => {

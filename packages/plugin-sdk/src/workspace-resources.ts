@@ -1,4 +1,4 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   WorkspaceAllocateInput,
   WorkspaceCreateInput,
@@ -9,8 +9,8 @@ import type {
   WorkspaceResourceId,
   WorkspaceResourceSnapshot,
   WorkspaceResourceUsage,
-} from "@anypal/contracts/workspace-resources";
-export * from "@anypal/contracts/workspace-resources";
+} from "@yomni/contracts/workspace-resources";
+export * from "@yomni/contracts/workspace-resources";
 
 /** Pure typed service consumer. Directory and lifetime policy remain with their owners. */
 export class WorkspaceResourceClient {

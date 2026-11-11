@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   preferenceKey,
   readPreference,
-} from "@anypal/ui-runtime/preference-storage";
+} from "@yomni/ui-runtime/preference-storage";
 
 export type SettingsPresentation = "page" | "modal";
 export const SETTINGS_PRESENTATION_EVENT = "pal.settings-presentation";

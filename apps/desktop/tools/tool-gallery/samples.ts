@@ -1,7 +1,7 @@
 // Synthetic fixtures only. No tools are executed and no application data is read.
 const page = {
   instanceId: "tab-preview",
-  title: "PAL · 设计系统",
+  title: "Yomni · 设计系统",
   url: "https://example.com/design",
   active: true,
   loading: false,

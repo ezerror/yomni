@@ -2,14 +2,14 @@ import {
   isRemotePath,
   remotePath,
   workspaceUri,
-} from "@anypal/plugin-sdk/workspace-path";
-import { relative, isAbsolute } from "@anypal/plugin-sdk/workspace-path";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
-import type { PluginCommandExecution } from "@anypal/plugin-sdk";
+} from "@yomni/plugin-sdk/workspace-path";
+import { relative, isAbsolute } from "@yomni/plugin-sdk/workspace-path";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
+import type { PluginCommandExecution } from "@yomni/plugin-sdk";
 import type {
   ProcessSnapshot,
   ProcessReadResult,
-} from "@anypal/plugin-sdk/desktop";
+} from "@yomni/plugin-sdk/desktop";
 import { readTarget } from "./adapters/target";
 
 export interface SearchInput {

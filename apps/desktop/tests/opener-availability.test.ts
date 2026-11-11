@@ -2,8 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import type { PluginSource } from "@anypal/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import type { PluginSource } from "@yomni/plugin-host";
 import { PluginService } from "../src/main/plugins/plugin-service";
 
 const roots: string[] = [];

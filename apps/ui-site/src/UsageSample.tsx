@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, RefreshCw } from "@anypal/ui/icons";
-import { AreaChart, BarChart, Button, ColumnChart, DonutChart, Tabs, TabsList, TabsTrigger, UsageRankList, UsageStat, type Locale } from "@anypal/ui";
-import { TokenActivity } from "@anypal/ui/agent";
-import { SettingsPage } from "@anypal/ui/settings";
+import { ChevronLeft, ChevronRight, RefreshCw } from "@yomni/ui/icons";
+import { AreaChart, BarChart, Button, ColumnChart, DonutChart, Tabs, TabsList, TabsTrigger, UsageRankList, UsageStat, type Locale } from "@yomni/ui";
+import { TokenActivity } from "@yomni/ui/agent";
+import { SettingsPage } from "@yomni/ui/settings";
 
 const end = new Date();
 end.setHours(0, 0, 0, 0);

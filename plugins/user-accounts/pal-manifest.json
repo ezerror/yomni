@@ -25,7 +25,10 @@
     "pal.services.callerAuthority": 1,
     "pal.ui.workbench.hostRenderer": 2
   },
-  "contributions": ["permissions", "services"],
+  "contributions": [
+    "permissions",
+    "services"
+  ],
   "declarations": {
     "provides": {
       "permissions": [
@@ -296,7 +299,8 @@
           },
           "locales": {
             "zh": {
-              "title": "创建个人账户"
+              "title": "创建个人账户",
+              "description": "创建个人账户"
             }
           },
           "group": {
@@ -322,7 +326,8 @@
           },
           "locales": {
             "zh": {
-              "title": "使用第三方账户登录"
+              "title": "使用第三方账户登录",
+              "description": "使用第三方账户登录"
             }
           },
           "group": {
@@ -348,7 +353,8 @@
           },
           "locales": {
             "zh": {
-              "title": "验证邮箱"
+              "title": "验证邮箱",
+              "description": "验证邮箱"
             }
           },
           "group": {
@@ -374,7 +380,8 @@
           },
           "locales": {
             "zh": {
-              "title": "重发验证码"
+              "title": "重发验证码",
+              "description": "重发验证码"
             }
           },
           "group": {
@@ -400,7 +407,8 @@
           },
           "locales": {
             "zh": {
-              "title": "申请重置密码"
+              "title": "申请重置密码",
+              "description": "申请重置密码"
             }
           },
           "group": {
@@ -426,7 +434,8 @@
           },
           "locales": {
             "zh": {
-              "title": "重置自己的密码"
+              "title": "重置自己的密码",
+              "description": "重置自己的密码"
             }
           },
           "group": {
@@ -452,7 +461,8 @@
           },
           "locales": {
             "zh": {
-              "title": "更新个人资料"
+              "title": "更新个人资料",
+              "description": "更新个人资料"
             }
           },
           "group": {

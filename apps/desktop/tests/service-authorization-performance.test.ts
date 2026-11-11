@@ -4,8 +4,8 @@ import type {
   PluginContext,
   PluginManifest,
   PluginService,
-} from "@anypal/contracts";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 
 describe("service authorization work", () => {
   it("reuses operation authorization for repeated RPCs at a normal multi-service manifest scale", async () => {
@@ -25,13 +25,11 @@ describe("service authorization work", () => {
       scope: "global" as const,
     }));
     const services: Record<string, PluginService> = {};
-    const provides: Record<
-      string,
-      import("@anypal/contracts").ServiceContract
-    > = {};
+    const provides: Record<string, import("@yomni/contracts").ServiceContract> =
+      {};
     const consumes: Record<
       string,
-      import("@anypal/contracts").PluginServiceRequirement
+      import("@yomni/contracts").PluginServiceRequirement
     > = {};
     for (let index = 0; index < 48; index++) {
       const contract = { contract: `example.service${index}`, apiVersion: 1 };

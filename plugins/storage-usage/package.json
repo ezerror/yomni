@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-storage-usage",
+  "name": "@yomni/plugin-storage-usage",
   "version": "1.0.0",
   "type": "module",
   "description": "Storage usage aggregation and scan lifecycle",
@@ -10,8 +10,8 @@
   ],
   "exports": "./dist/index.cjs",
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -19,14 +19,14 @@
     "zod": "^3.24.1"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/plugin-host": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/plugin-host": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
     "@types/node": "^24.3.0",
     "typescript": "^5.9.2",
     "vitest": "^3.2.7",
-    "@anypal/ui": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "react": "^19.1.1",

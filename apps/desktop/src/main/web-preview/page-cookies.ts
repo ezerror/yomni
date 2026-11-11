@@ -1,4 +1,4 @@
-import type { WebPageCommand } from "@anypal/contracts";
+import type { WebPageCommand } from "@yomni/contracts";
 import { z } from "zod";
 const domainSchema = z
   .string()

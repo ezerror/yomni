@@ -4,9 +4,9 @@ import type {
   RunId,
   SessionEvent,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { PluginRuntime } from "../../../packages/plugin-host/src/index";
-import { SessionEventJournal } from "@anypal/plugin-sdk/session-event-journal";
+import { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
 import { FinalizationGateway } from "../src/finalization-gateway";
 import { RunEventPublisher } from "../src/run-event-publisher";
 

@@ -1,4 +1,4 @@
-import { resolveBundleMembers, type PluginStatus } from "@anypal/contracts";
+import { resolveBundleMembers, type PluginStatus } from "@yomni/contracts";
 
 /** Catalog grouping follows membership even while a bundle or member is disabled. */
 export function standalonePlugins(

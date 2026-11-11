@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiChange } from "@anypal/contracts";
+import type { PluginUiChange } from "@yomni/contracts";
 vi.mock(
-  "@anypal/ui-runtime/latest-refresh",
+  "@yomni/ui-runtime/latest-refresh",
   () => import("../../../packages/ui-runtime/src/latest-refresh"),
 );
 
@@ -21,7 +21,7 @@ vi.mock("react", async (original) => ({
   useRef: (value: unknown) => ({ current: value }),
   useState: (value: unknown) => [value, () => {}],
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", async () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
   ...(await vi.importActual<
     typeof import("../../../packages/plugin-sdk/src/application-clients")
   >("../../../packages/plugin-sdk/src/application-clients")),
@@ -35,7 +35,7 @@ vi.mock("@anypal/plugin-sdk/application-clients", async () => ({
     return () => state.changes.delete(listener);
   },
 }));
-vi.mock("@anypal/ui-runtime/theme", () => ({
+vi.mock("@yomni/ui-runtime/theme", () => ({
   readThemePreferences: () => ({}),
   themePluginIdFor: () => undefined,
   THEME_CHANGE_EVENT: "theme-change",

@@ -8,7 +8,7 @@ export async function kernelFixture(root: string) {
   await build({
     stdin: {
       contents:
-        'export { PluginRuntime } from "@anypal/plugin-host"; export { builtSource } from "./tools/test-fixtures/run-owner.ts";',
+        'export { PluginRuntime } from "@yomni/plugin-host"; export { builtSource } from "./tools/test-fixtures/run-owner.ts";',
       resolveDir: fileURLToPath(new URL("../../../", import.meta.url)),
       loader: "ts",
     },
@@ -20,7 +20,7 @@ export async function kernelFixture(root: string) {
     logLevel: "silent",
   });
   return createRequire(import.meta.url)(entry) as {
-    PluginRuntime: typeof import("@anypal/plugin-host").PluginRuntime;
+    PluginRuntime: typeof import("@yomni/plugin-host").PluginRuntime;
     builtSource: typeof import("../../../tools/test-fixtures/run-owner.ts").builtSource;
   };
 }

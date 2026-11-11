@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-filesystem",
+  "name": "@yomni/plugin-filesystem",
   "version": "0.4.2",
   "type": "module",
   "description": "读取本地文件，预览并应用文件创建、文本替换及按行复制或剪切。",
@@ -12,7 +12,7 @@
     "test": "node tools/test.mjs",
     "test:integration": "node tools/test.mjs --integration",
     "build": "node tools/build.mjs",
-    "pack": "pal-plugin pack .",
+    "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "prepack": "node tools/build.mjs",
     "prerelease": "node tools/build.mjs",
@@ -23,16 +23,16 @@
     "access": "public"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@types/react": "^19.2.17",
     "react": "^19.1.1",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "vitest": "^3.2.7",
-    "@anypal/plugin-host": "0.1.0",
-    "@anypal/agent-host": "0.1.0"
+    "@yomni/plugin-host": "0.1.0",
+    "@yomni/agent-host": "0.1.0"
   },
   "dependencies": {
     "@jsquash/webp": "1.5.0",

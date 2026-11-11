@@ -1,6 +1,6 @@
-import { Button } from "@anypal/ui/primitives";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { Clock, UserRound, Workflow } from "@anypal/ui/icons";
+import { Button } from "@yomni/ui/primitives";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { Clock, UserRound, Workflow } from "@yomni/ui/icons";
 
 interface Props {
   executorName?: string | undefined;

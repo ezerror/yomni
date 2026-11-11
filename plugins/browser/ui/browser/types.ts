@@ -3,7 +3,7 @@ import type {
   PanelWorkspaceApi,
   PluginFrontendApi,
   PluginSurfaceSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 export interface BrowserApi
   extends Pick<
     PluginFrontendApi,

@@ -9,7 +9,7 @@ import {
   AgentContextWindow,
   contextUsageSummary,
   contextUsageComposition,
-} from "@anypal/ui";
+} from "@yomni/ui";
 
 const context = {
   inputTokens: 128775,

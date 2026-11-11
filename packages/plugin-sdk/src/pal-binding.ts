@@ -8,9 +8,9 @@ import type {
   ServiceCallContext,
   PluginTasksApi,
   TaskHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type { PluginRegistration } from "./registration";
-import type { ToolContext } from "@anypal/contracts";
+import type { ToolContext } from "@yomni/contracts";
 
 interface Binding {
   context: PluginContext;
@@ -159,7 +159,7 @@ export function currentPalBinding(requireActive = true): Binding {
   const binding =
     bindings.getStore() ?? (!sharedModule ? moduleBinding : undefined);
   if (!binding)
-    throw new Error("PAL is only available in a plugin lifecycle or callback");
+    throw new Error("Yomni is only available in a plugin lifecycle or callback");
   if (requireActive) assertPalBinding(binding);
   return binding;
 }

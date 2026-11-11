@@ -1,9 +1,9 @@
 import { domainUiRequest } from "../../app/project-scope";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { localizeMetadata } from "@anypal/contracts";
-import { usePluginUi, useUiPosition } from "@anypal/ui-runtime";
+import { localizeMetadata } from "@yomni/contracts";
+import { usePluginUi, useUiPosition } from "@yomni/ui-runtime";
 
 export function usePluginComposerModes() {
   const platform = useApplicationPlatform();

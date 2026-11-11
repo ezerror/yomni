@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginManifest,
   ServiceHandle,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { join } from "node:path";
 import { runEventsFixture } from "./fixtures/run-events";
@@ -22,7 +22,7 @@ describe("embedded conversation service provider", () => {
       delegationSource: {
         owner: "example.agent",
         parentSessionId: "041376d7-7253-4bde-bb4d-18c7da7dd7a7" as SessionId,
-        parentRunId: "parent-run" as import("@anypal/contracts").RunId,
+        parentRunId: "parent-run" as import("@yomni/contracts").RunId,
         parentToolCallId: "call",
         agentId: "agent",
         agentName: "Researcher",

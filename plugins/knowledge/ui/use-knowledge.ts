@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { WorkbenchApi } from "./host-api.ts";
-import type { PluginSurfaceSnapshot } from "@anypal/contracts";
+import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 import type { WorkbenchView } from "../src/view.ts";
 import type { KnowledgeDocument } from "../src/store.ts";
 import { BLOCK_FORMAT_VERSION, validateBlocks } from "../src/blocks.ts";
@@ -31,7 +31,7 @@ export type OriginalPreview =
   | { kind: "image"; url: string }
   | { kind: "text"; text: string };
 
-export function useKnowledge(pal: WorkbenchApi) {
+export function useKnowledge(yomni: WorkbenchApi) {
   const [snapshot, setSnapshot] = useState<PluginSurfaceSnapshot>();
   const snapshotRef = useRef<PluginSurfaceSnapshot | undefined>(undefined);
   const generation = useRef(0);
@@ -97,7 +97,7 @@ export function useKnowledge(pal: WorkbenchApi) {
         do {
           again = false;
           const epoch = generation.current;
-          const next = await pal.snapshot();
+          const next = await yomni.snapshot();
           if (alive && epoch === generation.current) accept(next);
         } while (alive && again);
       } catch {
@@ -109,13 +109,13 @@ export function useKnowledge(pal: WorkbenchApi) {
         running = false;
       }
     };
-    const changed = pal.onChanged(() => {
+    const changed = yomni.onChanged(() => {
       void refresh();
     });
-    const theme = pal.onThemeChanged((value) => {
+    const theme = yomni.onThemeChanged((value) => {
       if (snapshotRef.current) accept({ ...snapshotRef.current, theme: value });
     });
-    void pal
+    void yomni
       .ready()
       .then(refresh)
       .catch(() =>
@@ -157,7 +157,7 @@ export function useKnowledge(pal: WorkbenchApi) {
   const act = async (id: string, value?: string) => {
     generation.current++;
     try {
-      const next = await pal.action(id, value);
+      const next = await yomni.action(id, value);
       generation.current++;
       accept(next);
       return next;
@@ -284,7 +284,7 @@ export function useKnowledge(pal: WorkbenchApi) {
   };
   const parser = async () => {
     const module = await import("./import-document.ts");
-    module.setPdfWorkerReader(() => pal.readAsset("pdf.worker.js"));
+    module.setPdfWorkerReader(() => yomni.readAsset("pdf.worker.js"));
     return module;
   };
   const importFiles = async (
@@ -427,7 +427,7 @@ export function useKnowledge(pal: WorkbenchApi) {
             await act("ocrStart", token);
             const deadline = Date.now() + 930_000;
             while (Date.now() < deadline) {
-              const status = ((await pal.snapshot()).view.data as WorkbenchView)
+              const status = ((await yomni.snapshot()).view.data as WorkbenchView)
                 .ocr;
               if (
                 !status ||
@@ -489,7 +489,7 @@ export function useKnowledge(pal: WorkbenchApi) {
     return new Blob(chunks, { type: document.original.mime });
   };
   const download = async (blob: Blob, name: string) =>
-    pal.saveFile({ name, bytes: new Uint8Array(await blob.arrayBuffer()) });
+    yomni.saveFile({ name, bytes: new Uint8Array(await blob.arrayBuffer()) });
   const assetTask = <T>(task: () => Promise<T>): Promise<T> => {
     const operation = assetQueue.current.then(task, task);
     assetQueue.current = operation.catch(() => {});
@@ -513,7 +513,7 @@ export function useKnowledge(pal: WorkbenchApi) {
       let id = "";
       const request = async (action: string, value: Record<string, unknown>) =>
         (
-          (await pal.action(action, JSON.stringify({ document, ...value })))
+          (await yomni.action(action, JSON.stringify({ document, ...value })))
             .view.data as WorkbenchView
         ).assetTransfer;
       const ok = await run(
@@ -569,7 +569,7 @@ export function useKnowledge(pal: WorkbenchApi) {
       for (;;) {
         const part = (
           (
-            await pal.action(
+            await yomni.action(
               "assetRead",
               JSON.stringify({ document, id, offset }),
             )
@@ -693,7 +693,7 @@ export function useKnowledge(pal: WorkbenchApi) {
         await download(await readOriginal(doc), doc.original.filename);
     }, t("Download failed. Reopen the document and try again."));
   return {
-    api: pal,
+    api: yomni,
     t,
     locale: snapshot?.locale?.startsWith("zh")
       ? ("zh-CN" as const)

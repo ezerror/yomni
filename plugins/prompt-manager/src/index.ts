@@ -1,12 +1,12 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
+import type { PluginContext } from "@yomni/contracts/plugin";
 
 import { join } from "node:path";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
-import { promptBlockKey } from "@anypal/plugin-sdk/agent";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
+import { promptBlockKey } from "@yomni/plugin-sdk/agent";
 import { PromptStore, validateEdits } from "./store";
 import manifest from "../pal-manifest.json";
-import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 
 type DomainPluginContext = PluginContext;
 
@@ -30,7 +30,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const execute = async (
       operation: "read" | "save",
       input: Record<string, unknown>,
-      context: import("@anypal/plugin-sdk/agent").ToolContext,
+      context: import("@yomni/plugin-sdk/agent").ToolContext,
     ) => {
       if (input.scope !== "global" && input.scope !== "project")
         throw new Error("Invalid prompt scope");
@@ -88,9 +88,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       context.signal.throwIfAborted();
       return { ...state, blocks, projectId: context.projectId ?? null };
     };
-    const registered = await definePlugin<DomainPluginContext>((pal) => {
+    const registered = await definePlugin<DomainPluginContext>((yomni) => {
       for (const declaration of manifest.declarations.provides.commands)
-        pal.command.register({
+        yomni.command.register({
           ...declaration,
           visibility: "private",
           run: (input, execution) =>

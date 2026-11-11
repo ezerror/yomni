@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { localizeMetadata, type ToolDefinition } from "@anypal/contracts";
+import { localizeMetadata, type ToolDefinition } from "@yomni/contracts";
 import QuestionResult from "./question-result";
 import manifest from "../pal-manifest.json";
 interface Props {

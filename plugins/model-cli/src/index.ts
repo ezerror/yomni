@@ -1,13 +1,13 @@
 import type {
   PluginModule,
   PluginPermissionDefinition,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   MODEL_CLI_CATALOG_CONTRACT,
   MODEL_CLI_OPERATIONS_CONTRACT,
   MODEL_CLI_RUNTIME_CONTRACT,
   MODEL_CONNECTION_TASKS_CONTRACT,
-} from "@anypal/contracts/model-cli";
+} from "@yomni/contracts/model-cli";
 import manifest from "../pal-manifest.json";
 import { ModelCliOwner } from "./owner";
 
@@ -29,7 +29,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 requiredPermissions: ["pal.model-cli.read"],
                 call: (
                   input: unknown,
-                  context: import("@anypal/contracts/plugin").ServiceCallContext,
+                  context: import("@yomni/contracts/plugin").ServiceCallContext,
                 ) => owner.catalog(method, input, context),
               },
             ],
@@ -46,7 +46,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 requiredPermissions: ["pal.model-cli.write"],
                 call: (
                   input: unknown,
-                  context: import("@anypal/contracts/plugin").ServiceCallContext,
+                  context: import("@yomni/contracts/plugin").ServiceCallContext,
                 ) => owner.mutate(method, input, context),
               },
             ],

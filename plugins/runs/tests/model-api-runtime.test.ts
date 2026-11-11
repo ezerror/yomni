@@ -10,31 +10,31 @@ import {
   parsePluginManifest,
   parsePluginPackage,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginManifest,
   PluginModule,
   PluginService,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ModelProfile,
   SessionId,
   ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   runExecutionClient,
   type RunExecutionClient,
-} from "@anypal/plugin-sdk/run-execution";
+} from "@yomni/plugin-sdk/run-execution";
 import {
   conversationWorkflowClient,
   type ConversationWorkflowClient,
-} from "@anypal/plugin-sdk/conversation-workflow";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/plugin-sdk/conversation-workflow";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 
 const require = createRequire(import.meta.url),
   rootPlugins = resolve(dirname(fileURLToPath(import.meta.url)), "../..");

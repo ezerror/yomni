@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { activateForTest as activate } from "./command-fixture";
 
 it("reads bounded numbered lines and accepts absolute and parent paths", async () => {
-  const parent = await mkdtemp(join(tmpdir(), "pal-workspace-test-"));
+  const parent = await mkdtemp(join(tmpdir(), "yomni-workspace-test-"));
   const root = join(parent, "project");
   await mkdir(root);
   try {

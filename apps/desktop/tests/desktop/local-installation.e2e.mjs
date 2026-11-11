@@ -16,13 +16,13 @@ if ((await readdir(data)).length)
   throw new Error("Acceptance requires an empty isolated data directory");
 const env = {
   ...process.env,
-  PAL_DATA_DIR: data,
+  YOMNI_DATA_DIR: data,
   ELECTRON_RENDERER_URL: "",
   NODE_PATH: "",
 };
 for (const key of Object.keys(env))
   if (
-    /^(ELECTRON_RUN_AS_NODE|PAL_TEST_DATA|PAL_PLUGINS_DIR|PAL_CONFIG|PAL_DEFAULT_CONFIG|PAL_TRUSTED_CORE_PLUGINS_DIR)$/.test(
+    /^(ELECTRON_RUN_AS_NODE|YOMNI_TEST_DATA|YOMNI_PLUGINS_DIR|YOMNI_CONFIG|YOMNI_DEFAULT_CONFIG|YOMNI_TRUSTED_CORE_PLUGINS_DIR)$/.test(
       key,
     ) ||
     /(?:API_KEY|TOKEN|PASSWORD|SECRET)$/i.test(key)
@@ -60,9 +60,7 @@ try {
       page.getByRole("textbox", { name: "消息", exact: true }),
     ).toBeEditable({ timeout: 30000 });
     const plugins = await page.evaluate(async () =>
-      window.pal.plugins.list(
-        (await window.pal.projects.list()).activeId,
-      ),
+      window.pal.plugins.list((await window.pal.projects.list()).activeId),
     );
     expect(plugins.errors).toEqual([]);
     const active = plugins.plugins
@@ -75,7 +73,9 @@ try {
       ),
     );
     for (const plugin of lock.plugins) expect(active).toContain(plugin.id);
-    const blockedRequests = await app.evaluate(() => globalThis.__offlineRequests);
+    const blockedRequests = await app.evaluate(
+      () => globalThis.__offlineRequests,
+    );
     expect(blockedRequests).toEqual([]);
     result.launches.push({
       initial,

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { fromBuffer } from "yauzl";
-import type { Attachment, AttachmentExtraction } from "@anypal/contracts";
+import type { Attachment, AttachmentExtraction } from "@yomni/contracts";
 
 export const attachmentTextRevision = (bytes: Buffer): string =>
   createHash("sha256")

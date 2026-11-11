@@ -22,11 +22,11 @@ await mkdir(profile, { recursive: true });
 const plugins = await prepareBundledPlugins();
 const env = {
   ...process.env,
-  PAL_DATA_DIR: profile,
-  PAL_TEST_DATA: profile,
-  PAL_PLUGINS_DIR: plugins,
-  PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
-  PAL_DEFAULT_CONFIG: join(host, "config/default.yml"),
+  YOMNI_DATA_DIR: profile,
+  YOMNI_TEST_DATA: profile,
+  YOMNI_PLUGINS_DIR: plugins,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  YOMNI_DEFAULT_CONFIG: join(host, "config/default.yml"),
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

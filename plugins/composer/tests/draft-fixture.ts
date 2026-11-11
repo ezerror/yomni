@@ -1,7 +1,7 @@
 import { afterEach } from "vitest";
 import { createComposerDraftStore } from "../ui/app/composer-draft-store";
-import type { ComposerDraftController } from "@anypal/plugin-sdk/composer-ui";
-export * from "@anypal/plugin-sdk/composer-ui";
+import type { ComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
+export * from "@yomni/plugin-sdk/composer-ui";
 
 let current: ComposerDraftController | undefined;
 let storage: Storage | undefined;

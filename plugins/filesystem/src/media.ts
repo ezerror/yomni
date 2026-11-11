@@ -1,6 +1,6 @@
 import { open } from "./files";
-import { extname } from "@anypal/plugin-sdk/workspace-path";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import { extname } from "@yomni/plugin-sdk/workspace-path";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { readOptions } from "./read-options";
 import { extractMedia } from "./media-extractor";
 

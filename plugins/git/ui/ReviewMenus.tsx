@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Menu, type MenuItem } from "@anypal/ui/menu";
+import { Menu, type MenuItem } from "@yomni/ui/menu";
 import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
 import { DotsThreeIcon as MoreHorizontal } from "@phosphor-icons/react/dist/csr/DotsThree";
 import { TextAaIcon as WholeWord } from "@phosphor-icons/react/dist/csr/TextAa";

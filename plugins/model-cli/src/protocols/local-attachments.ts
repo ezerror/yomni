@@ -1,5 +1,5 @@
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
-import type { ModelRequest } from "@anypal/contracts";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import type { ModelRequest } from "@yomni/contracts";
 /** Native CLI subprocesses remain local. Remote resources require a declared transport owner. */
 export async function stageRemoteAttachment(
   path: string,

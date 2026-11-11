@@ -1,14 +1,14 @@
-import type { ConfigurationCleanupScope } from "@anypal/contracts/configuration-lifecycle";
+import type { ConfigurationCleanupScope } from "@yomni/contracts/configuration-lifecycle";
 import { expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext } from "@anypal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginContext } from "@yomni/contracts";
 import {
   PROJECT_CATALOG_CONTRACT,
   PROJECT_OPERATIONS_CONTRACT,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { configurationLifecycleSource } from "../src/main/platform/configuration-lifecycle-source";
 

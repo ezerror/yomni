@@ -15,10 +15,10 @@ await writeFile(
     projects: {},
   }),
 );
-const fileInput = { path: "notes/hello.txt", content: "你好，PAL！\n" };
+const fileInput = { path: "notes/hello.txt", content: "你好，Yomni！\n" };
 const editInput = {
   path: fileInput.path,
-  searchContent: "PAL",
+  searchContent: "Yomni",
   replaceContent: "插件平台",
 };
 let phase = 0;
@@ -59,7 +59,7 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -87,9 +87,9 @@ try {
   const authority = await page.evaluate(async () => {
     const pending = (await window.pal.approvals.list())[0];
     const projects = await window.pal.projects.list();
-    const renderer = (
-      await window.pal.plugins.uiList(projects.activeId)
-    ).find((item) => item.slot === "pal.tool.approval");
+    const renderer = (await window.pal.plugins.uiList(projects.activeId)).find(
+      (item) => item.slot === "pal.tool.approval",
+    );
     const view = await window.pal.plugins.uiRequest({
       id: renderer.id,
       sessionId: pending.sessionId,

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import type { CredentialStore, MutableModels } from "@earendil-works/pi-ai";
-import type { CatalogModel, ModelCatalogSnapshot } from "@anypal/contracts";
+import type { CatalogModel, ModelCatalogSnapshot } from "@yomni/contracts";
 import { AccountStore } from "../src/account-store";
 import { AccountService } from "../src/account-service";
 import {

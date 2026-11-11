@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { RunId, SessionEvent, SessionId } from "@anypal/contracts";
-import {
-  SessionEventJournal,
-  type SessionEventStore,
-} from "@anypal/agent-host";
+import type { RunId, SessionEvent, SessionId } from "@yomni/contracts";
+import { SessionEventJournal, type SessionEventStore } from "@yomni/agent-host";
 
 class MemoryEventStore implements SessionEventStore {
   reads = 0;

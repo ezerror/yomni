@@ -15,7 +15,7 @@ import assert from "node:assert/strict";
 // Mount the shipped module without compiling its JSX again. Source-level tests
 // use automatic JSX and cannot detect a missing classic React binding in dist.
 const source = await readFile(
-  process.env.PAL_TEST_REVIEW_MODULE ??
+  (process.env.YOMNI_TEST_REVIEW_MODULE ?? process.env.PAL_TEST_REVIEW_MODULE) ??
     fileURLToPath(new URL("../dist/ui/host.js", import.meta.url)),
   "utf8",
 );
@@ -124,8 +124,8 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...(process.env.PAL_TEST_BROWSER
-      ? { executablePath: process.env.PAL_TEST_BROWSER }
+    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+      ? { executablePath: (process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER) }
       : process.platform === "win32"
         ? { channel: "msedge" }
         : {}),
@@ -835,7 +835,7 @@ try {
   await expect(page.getByText("命令已复制", { exact: true })).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.clipboardWrites), [
     await page.evaluate(
-      () => `git apply <<'PAL_PATCH'\n${window.patchText}\nPAL_PATCH`,
+      () => `git apply <<'YOMNI_PATCH'\n${window.patchText}\nPAL_PATCH`,
     ),
   ]);
   await page.evaluate(() => {

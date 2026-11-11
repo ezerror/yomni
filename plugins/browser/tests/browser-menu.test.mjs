@@ -7,7 +7,7 @@ import { hostPanelFixture } from "./host-panel-fixture.mjs";
 const { chromium, expect } = createRequire(import.meta.url)("@playwright/test");
 const fixture = await hostPanelFixture({ source: true });
 const browser = await chromium.launch({ headless: true, channel: "msedge" });
-const screenshots = process.env.PAL_BROWSER_SCREENSHOTS;
+const screenshots = (process.env.YOMNI_BROWSER_SCREENSHOTS ?? process.env.PAL_BROWSER_SCREENSHOTS);
 if (screenshots) await mkdir(screenshots, { recursive: true });
 try {
   const page = await browser.newPage({

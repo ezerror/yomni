@@ -1,13 +1,13 @@
-import { FileTypeIcon } from "@anypal/ui/files";
+import { FileTypeIcon } from "@yomni/ui/files";
 import {
   Button,
   Select,
   Input,
   Textarea,
   ToggleRow,
-} from "@anypal/ui/primitives";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { MenuAction } from "@anypal/ui/menu";
+} from "@yomni/ui/primitives";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { MenuAction } from "@yomni/ui/menu";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -28,8 +28,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Settings,
-} from "@anypal/ui/icons";
-import type { PluginUiNode } from "@anypal/contracts";
+} from "@yomni/ui/icons";
+import type { PluginUiNode } from "@yomni/contracts";
 import { usePluginUi, useUiPosition } from "./PluginUiProvider";
 import { PluginDiff } from "./PluginDiff";
 import { PluginChoiceForm } from "./PluginChoiceForm";

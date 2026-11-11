@@ -41,7 +41,9 @@ export function resolvePlugin(plugin, host) {
   const directory = existsSync(join(resolve(plugin), "package.json"))
     ? resolve(plugin)
     : pluginSourceDirectory(
-        process.env.PAL_PLUGIN_SOURCES_DIR || join(host, "plugins"),
+        (process.env.YOMNI_PLUGIN_SOURCES_DIR ??
+          process.env.PAL_PLUGIN_SOURCES_DIR) ||
+          join(host, "plugins"),
         plugin,
       );
   if (!existsSync(join(directory, "package.json")))
@@ -59,7 +61,10 @@ export function developmentComposition(config, id) {
 }
 
 export async function resolveAllDevelopmentPlugins(host) {
-  const root = process.env.PAL_PLUGIN_SOURCES_DIR || join(host, "plugins");
+  const root =
+    (process.env.YOMNI_PLUGIN_SOURCES_DIR ??
+      process.env.PAL_PLUGIN_SOURCES_DIR) ||
+    join(host, "plugins");
   const entries = await readdir(root, { withFileTypes: true });
   const plugins = [];
   const ids = new Set();
@@ -356,9 +361,10 @@ export async function startPluginDev(
   await mkdir(profiles, { recursive: true });
   const session = await mkdtemp(join(profiles, "session-"));
   const dataDir = prepareDevUserDirectory(userDir, {
-    fallback: process.env.PAL_DATA_DIR
-      ? resolve(process.env.PAL_DATA_DIR)
-      : undefined,
+    fallback:
+      (process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR)
+        ? resolve(process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR)
+        : undefined,
     freshRoot: join(app, "artifacts", "test-profiles"),
   });
   const plugins = join(session, "plugins");
@@ -371,9 +377,9 @@ export async function startPluginDev(
   }));
   const env = {
     ...process.env,
-    PAL_DATA_DIR: dataDir,
-    PAL_DEFAULT_CONFIG: configFile,
-    PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
+    YOMNI_DATA_DIR: dataDir,
+    YOMNI_DEFAULT_CONFIG: configFile,
+    YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
   };
   try {
     await runLoggedTasks("build", targets, async (item) => {
@@ -403,7 +409,7 @@ export async function startPluginDev(
       `[plugins:ready] total preparation ${((performance.now() - startupStarted) / 1000).toFixed(1)}s (${selected.length} plugins, concurrency ${concurrency})`,
     );
     console.log(
-      `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nPAL data: ${dataDir}`,
+      `Plugin development: ${selected.map((item) => item.id).join(", ")}\nProfile: ${session}\nYomni data: ${dataDir}`,
     );
     if (prepareOnly) return { plugins, dataDir };
     console.log(

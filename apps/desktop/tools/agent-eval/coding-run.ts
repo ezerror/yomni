@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AgentLoop } from "./runtime";
-import { type ModelAdapter } from "@anypal/contracts";
+import { type ModelAdapter } from "@yomni/contracts";
 import type {
   ChatMessage,
   ContextCheckpoint,
@@ -8,7 +8,7 @@ import type {
   SessionId,
   TokenUsage,
 } from "../../../../packages/contracts/src/index";
-import { ModelLimitError } from "@anypal/contracts";
+import { ModelLimitError } from "@yomni/contracts";
 import type { CodingFixture } from "./coding-fixtures";
 import {
   codingToolPermissions,

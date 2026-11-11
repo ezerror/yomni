@@ -1,9 +1,9 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   NetworkFetchPart,
   NetworkFetchRequest,
-} from "@anypal/contracts/network-transport";
-export * from "@anypal/contracts/network-transport";
+} from "@yomni/contracts/network-transport";
+export * from "@yomni/contracts/network-transport";
 
 /** Adapt one ordinary service handle to fetch without sending Request/Response objects. */
 export function networkFetch(

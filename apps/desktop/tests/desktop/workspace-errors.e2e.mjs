@@ -5,7 +5,7 @@ import { resolve, join } from "node:path";
 import { bundledPluginPath } from "./bundled-plugins.mjs";
 import assert from "node:assert/strict";
 
-const root = await mkdtemp(join(tmpdir(), "pal-workspace-error-ui-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-workspace-error-ui-"));
 const data = join(root, "profile");
 const project = join(root, "project");
 const moved = join(root, "renamed");
@@ -37,10 +37,10 @@ await writeFile(
 );
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
-  PAL_PLUGINS_DIR: bundledPluginPath(""),
-  PAL_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
+  YOMNI_PLUGINS_DIR: bundledPluginPath(""),
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

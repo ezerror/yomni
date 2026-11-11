@@ -5,10 +5,10 @@ import type {
   ConnectionInspection,
   StartRunInput,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export interface ThreadBinding {
-  /** Last turn whose completion was confirmed and persisted by PAL. */
+  /** Last turn whose completion was confirmed and persisted by Yomni. */
   lastTurnId?: string;
   adapterState?: unknown;
   threadId: string;
@@ -26,14 +26,14 @@ export interface RuntimePorts {
       detail?: string,
     ) => Promise<void>;
   };
-  approvalMode?(): import("@anypal/contracts").ApprovalMode;
+  approvalMode?(): import("@yomni/contracts").ApprovalMode;
   image?(id: string): Promise<{ path: string; mimeType: string; data: string }>;
   file?(
     id: string,
   ): Promise<{ path: string; mimeType: string; name: string; size: number }>;
   mcpServers?(
     context: ToolContext,
-  ): Promise<readonly import("@anypal/contracts").McpServerConfig[]>;
+  ): Promise<readonly import("@yomni/contracts").McpServerConfig[]>;
   load(sessionId: string): Promise<ThreadBinding | undefined>;
   save(sessionId: string, binding: ThreadBinding): Promise<void>;
   approve(input: unknown, context: ToolContext): Promise<boolean>;

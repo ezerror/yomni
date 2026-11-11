@@ -8,7 +8,7 @@ import {
 import { z } from "zod";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { BrowserGuestSnapshot } from "@anypal/contracts";
+import type { BrowserGuestSnapshot } from "@yomni/contracts";
 import { GuestPageView } from "./guest-page-view";
 
 interface Entry {

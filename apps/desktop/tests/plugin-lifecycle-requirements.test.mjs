@@ -12,8 +12,8 @@ import { promisify } from "node:util";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { x } from "tar";
-import { HOST_CAPABILITIES, hostCompatibilityIssues } from "@anypal/contracts";
-import { parsePluginPackage } from "@anypal/plugin-host";
+import { HOST_CAPABILITIES, hostCompatibilityIssues } from "@yomni/contracts";
+import { parsePluginPackage } from "@yomni/plugin-host";
 import { inferHostRequirements } from "../../../packages/plugin-build/dist/requirements.mjs";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 import { writePluginPackage } from "./fixtures/plugin-package.ts";
@@ -45,13 +45,13 @@ it("packs inferred lifecycle, completion and owner leases so older hosts reject 
           moduleResolution: "Bundler",
           target: "ES2022",
           paths: {
-            "@anypal/plugin-sdk": [
+            "@yomni/plugin-sdk": [
               resolve("../../packages/plugin-sdk/src/index.ts"),
             ],
-            "@anypal/contracts": [
+            "@yomni/contracts": [
               resolve("../../packages/contracts/src/index.ts"),
             ],
-            "@anypal/contracts/*": [resolve("../../packages/contracts/src/*")],
+            "@yomni/contracts/*": [resolve("../../packages/contracts/src/*")],
           },
         },
       }),
@@ -59,7 +59,7 @@ it("packs inferred lifecycle, completion and owner leases so older hosts reject 
     await writeFile(
       join(root, "src/index.ts"),
       `
-      import type { PluginContext, PluginContributions, PluginServiceEvent } from "@anypal/plugin-sdk";
+      import type { PluginContext, PluginContributions, PluginServiceEvent } from "@yomni/plugin-sdk";
       export async function activate(context: PluginContext): Promise<PluginContributions> {
         const lifetime = context.lifetime;
         lifetime.finalize(async lease => { lease.assertActive(); void lease.signal; });

@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-vi.mock("@anypal/contracts", async (original) => ({
+vi.mock("@yomni/contracts", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   ...(await import("../../../packages/contracts/src/host-result")),
 }));
@@ -7,11 +7,11 @@ import {
   RemoteHostError,
   encodeHostBridgeError,
   reviveHostBridgeError,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { encodeBridgeApi } from "../src/preload/bridge-errors";
 import { bridgeErrorApi } from "../../../packages/plugin-sdk/src/bridge-errors";
 import { applicationPlatform } from "../../../packages/plugin-sdk/src/application";
-import { pal } from "../../../packages/plugin-sdk/src/frontend-pal";
+import { yomni } from "../../../packages/plugin-sdk/src/frontend-pal";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -172,7 +172,7 @@ it("uses the same facade in the application and standalone public SDK entry poin
   vi.stubGlobal("palPlatform", raw);
   vi.stubGlobal("palPlugin", raw);
   expect(applicationPlatform()).toBe(applicationPlatform());
-  await expect(pal.command.execute("fixture", {})).rejects.toMatchObject({
+  await expect(yomni.command.execute("fixture", {})).rejects.toMatchObject({
     code: "CONFLICT",
     name: "RemoteHostError",
   });
@@ -187,8 +187,8 @@ it("keeps standalone top-level methods bound to their captured raw API", () => {
     },
   };
   vi.stubGlobal("palPlugin", api);
-  const ready = pal.ready;
+  const ready = yomni.ready;
   expect(ready()).toBe(true);
-  expect(pal.ready).toBe(ready);
+  expect(yomni.ready).toBe(ready);
   expect(api.calls).toBe(1);
 });

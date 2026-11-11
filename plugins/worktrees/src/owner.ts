@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { stat } from "@anypal/plugin-sdk/workspace-fs";
+import { stat } from "@yomni/plugin-sdk/workspace-fs";
 import type {
   ServiceCallContext,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   WorktreeAllocateInput,
   WorktreeResource,
   WorktreeStatus,
-} from "@anypal/contracts/worktrees";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+} from "@yomni/contracts/worktrees";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { gitWorktreeBackend } from "./git-worktree-backend";
 import { WorktreeStore, type WorktreeRecord } from "./store";
 import type { GitWorkspaceBackend, GitWorkspaceRequest } from "./backend";

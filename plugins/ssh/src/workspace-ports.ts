@@ -2,23 +2,23 @@ import {
   resolve,
   relative,
   isAbsolute,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import type { ChildProcess, SpawnOptions } from "node:child_process";
 import type {
   PluginContext,
   PluginService,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   REMOTE_WORKSPACE_READ,
   REMOTE_WORKSPACE_WRITE,
   REMOTE_WORKSPACE_PROCESS,
-} from "@anypal/contracts/ssh";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/ssh";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import {
   withOptionalRemoteOperations,
   type WorkspacePty,
-} from "@anypal/plugin-sdk/workspace-transport";
+} from "@yomni/plugin-sdk/workspace-transport";
 import type { SshService } from "./ssh-service";
 
 const reads = new Set([

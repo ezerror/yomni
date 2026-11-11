@@ -73,7 +73,7 @@ const skill = (ctx) => {
   const entry = last(ctx, "extensions_manage").skills.find(
     (item) =>
       item.invocationId === "pal-fixture" ||
-      item.name === "PAL isolated fixture",
+      item.name === "Yomni isolated fixture",
   );
   assert.ok(entry, "The real conversation workspace skill was not discovered");
   return entry.invocationId || entry.id;
@@ -115,7 +115,7 @@ export async function createCases({
   await mkdir(join(skillDirectory, "resources"), { recursive: true });
   await writeFile(
     join(skillDirectory, "SKILL.md"),
-    "---\nname: PAL isolated fixture\ndescription: Isolated all-tools test instructions\n---\n\nALL_TOOLS_SKILL_OK. Read resources/marker.txt; do not call external services.\n",
+    "---\nname: Yomni isolated fixture\ndescription: Isolated all-tools test instructions\n---\n\nALL_TOOLS_SKILL_OK. Read resources/marker.txt; do not call external services.\n",
   );
   await writeFile(
     join(skillDirectory, "resources", "marker.txt"),
@@ -564,7 +564,7 @@ export async function createCases({
             value.skills.some(
               (item) =>
                 item.invocationId === "pal-fixture" ||
-                item.name === "PAL isolated fixture",
+                item.name === "Yomni isolated fixture",
             ),
           );
         },

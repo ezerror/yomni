@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { localizeMetadata } from "@anypal/contracts";
+import { localizeMetadata } from "@yomni/contracts";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 import { isTaskSourcePresentation } from "../src/task-source-presentation";
 

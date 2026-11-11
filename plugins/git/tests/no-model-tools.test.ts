@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { ResourceLifetime } from "../../../packages/plugin-host/src/resource-lifetime";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 const manifest = readPluginManifest(new URL("..", import.meta.url));
 import { activate } from "../src/index";
 

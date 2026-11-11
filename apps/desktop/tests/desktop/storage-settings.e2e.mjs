@@ -8,7 +8,7 @@ import { setupAdministrator } from "./account-pages.mjs";
 const data = await mkdtemp(join(tmpdir(), "pal-storage-ui-"));
 const application = await electron.launch({
   args: [resolve(".")],
-  env: { ...process.env, PAL_DATA_DIR: data, ELECTRON_RENDERER_URL: "" },
+  env: { ...process.env, YOMNI_DATA_DIR: data, ELECTRON_RENDERER_URL: "" },
 });
 try {
   let page = await application.firstWindow();

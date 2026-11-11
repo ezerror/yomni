@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
-import { systemProxy } from "@anypal/plugin-sdk/browser";
-import { BrowserDriver } from "@anypal/plugin-sdk/browser";
+import { systemProxy } from "@yomni/plugin-sdk/browser";
+import { BrowserDriver } from "@yomni/plugin-sdk/browser";
 import {
   extractSearch,
   resultUrl,
@@ -30,7 +30,7 @@ it("unwraps search redirects and rejects unsafe or malformed destinations", () =
   ])
     expect(resultUrl(raw, "bing")).toBeUndefined();
 });
-it.runIf(process.env.PAL_LIVE_WEB === "1")(
+it.runIf((process.env.YOMNI_LIVE_WEB ?? process.env.PAL_LIVE_WEB) === "1")(
   "reports the actual live search engine state without hiding network failures",
   async () => {
     const driver = new BrowserDriver();
@@ -61,7 +61,7 @@ it.runIf(process.env.PAL_LIVE_WEB === "1")(
   },
   45000,
 );
-it.runIf(process.env.PAL_SYSTEM_BROWSER === "1")(
+it.runIf((process.env.YOMNI_SYSTEM_BROWSER ?? process.env.PAL_SYSTEM_BROWSER) === "1")(
   "uses a real system browser for engine fixtures, scripts isolation, reuse and cancellation",
   async () => {
     const driver = new BrowserDriver();

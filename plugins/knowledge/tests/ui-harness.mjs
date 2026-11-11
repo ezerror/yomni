@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 export async function startKnowledgeUi(seed, options = {}) {
   const require = createRequire(import.meta.url);
   const markdown = await build({
-    entryPoints: [require.resolve("@anypal/ui/markdown.css")],
+    entryPoints: [require.resolve("@yomni/ui/markdown.css")],
     bundle: true,
     write: false,
     loader: { ".woff": "dataurl", ".woff2": "dataurl", ".ttf": "dataurl" },

@@ -5,8 +5,8 @@ import type {
   SessionId,
   ToolContext,
   ModelProfile,
-} from "@anypal/contracts";
-import { REASONING_EFFORTS } from "@anypal/model-catalog";
+} from "@yomni/contracts";
+import { REASONING_EFFORTS } from "@yomni/model-catalog";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 import { randomUUID } from "node:crypto";
 import { RunRegistry } from "../src/run-registry";

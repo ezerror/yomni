@@ -1,11 +1,11 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   ComposerInvocation,
   ComposerOperation,
   ComposerOperationResults,
   ComposerOwnedDescriptor,
-} from "@anypal/contracts/composer";
-export * from "@anypal/contracts/composer";
+} from "@yomni/contracts/composer";
+export * from "@yomni/contracts/composer";
 /** Typed input coordinator consumer; no producer callbacks or mutable draft objects cross the service. */
 export class ComposerInputsClient {
   constructor(

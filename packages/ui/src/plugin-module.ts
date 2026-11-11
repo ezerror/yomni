@@ -1,6 +1,6 @@
 import * as React from "react";
 import { loadUiComponents } from "./component-loaders.js";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 
 type SharedModules = {
   react?: typeof React;

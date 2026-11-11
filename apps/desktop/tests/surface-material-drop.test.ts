@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { EventEmitter } from "node:events";
-import { cancellable } from "@anypal/plugin-host";
+import { cancellable } from "@yomni/plugin-host";
 vi.mock("electron", () => ({
   BrowserWindow: {},
   WebContentsView: class {},

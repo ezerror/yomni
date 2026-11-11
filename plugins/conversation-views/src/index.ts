@@ -4,7 +4,7 @@ import type {
   PluginModule,
   ProjectCatalogEvent,
   ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { conversationOperations } from "./operations";
 import { conversationHistory } from "./history";
 import { conversationClient } from "./conversation-clients";

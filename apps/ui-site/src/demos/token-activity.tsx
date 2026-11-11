@@ -1,4 +1,4 @@
-import { TokenActivity } from "@anypal/ui/agent";
+import { TokenActivity } from "@yomni/ui/agent";
 const end = Date.UTC(2026, 8, 23);
 const days = Array.from({ length: 365 }, (_, i) => {
   const date = new Date(end - (364 - i) * 86400000).toISOString().slice(0, 10);

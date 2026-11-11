@@ -1,12 +1,12 @@
 import { lstat, readdir } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { setImmediate as yieldTurn } from "node:timers/promises";
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import {
   NATIVE_STORAGE_USAGE_CONTRACT,
   type NativeStorageUsage,
   type NativeStorageBucket,
-} from "@anypal/contracts/storage-usage";
+} from "@yomni/contracts/storage-usage";
 import { z } from "zod";
 export const NATIVE_STORAGE_OWNER = "pal.native-storage";
 /** Fixed profile roots. Reports ownership/byte counts, without reading file contents or following links. */

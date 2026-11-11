@@ -3,14 +3,14 @@ import type {
   ServiceCallContext,
   SessionId,
   ToolCall,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   AgentToolView,
   AgentToolViewInput,
   AgentToolsApprovalSnapshot,
   AgentToolsPresentation,
-} from "@anypal/contracts/agent-tools";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/contracts/agent-tools";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 
 /** Composes the current data owner with this owner's live tool and approval records. */
 export async function toolView(

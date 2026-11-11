@@ -1,4 +1,4 @@
-import { ServiceError } from "@anypal/plugin-host";
+import { ServiceError } from "@yomni/plugin-host";
 
 /** Revocable authority for one visible binding; a cached page has no workspace authority. */
 export class PanelBinding {

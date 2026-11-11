@@ -9,7 +9,7 @@
         "titlePattern": "^Octop framework parity manages persisted native accounts and connection lifetimes$"
       }
     ],
-    "reason": "PAL使用ChannelRuntime.initialize/shutdown而非Python worker；实际账号适配器start/stop和连接状态已断言。"
+    "reason": "Yomni使用ChannelRuntime.initialize/shutdown而非Python worker；实际账号适配器start/stop和连接状态已断言。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -21,7 +21,7 @@
         "titlePattern": "^Octop framework parity manages persisted native accounts and connection lifetimes$"
       }
     ],
-    "reason": "PAL账号ID来自持久ChannelStore，已断言accounts枚举和重启后ID稳定，不暴露Python_channels字典。"
+    "reason": "Yomni账号ID来自持久ChannelStore，已断言accounts枚举和重启后ID稳定，不暴露Python_channels字典。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -33,21 +33,21 @@
         "titlePattern": "^Octop framework parity manages persisted native accounts and connection lifetimes$"
       }
     ],
-    "reason": "PAL不向消费者返回可变通道实例；通过持久账户查找及statuses按ID查询验证已存在/移除账户身份。"
+    "reason": "Yomni不向消费者返回可变通道实例；通过持久账户查找及statuses按ID查询验证已存在/移除账户身份。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestChannelManager.test_run_in_session_waits_for_inbound_turn",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL没有接受任意Python operation回调的manager.run_in_session API；原生宿主拥有会话busy/调度。不能以入站串行测试冒称任意主动操作等待同一Python锁。"
+    "reason": "Yomni没有接受任意Python operation回调的manager.run_in_session API；原生宿主拥有会话busy/调度。不能以入站串行测试冒称任意主动操作等待同一Python锁。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestChannelManager.test_run_in_session_validates_channel_and_key",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "被测manager.run_in_session(channel_id,session_key,operation)不属于PAL公开服务；PAL原生调用绑定已授权project/session，不接收该Python锁键或回调。"
+    "reason": "被测manager.run_in_session(channel_id,session_key,operation)不属于Yomni公开服务；Yomni原生调用绑定已授权project/session，不接收该Python锁键或回调。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -66,7 +66,7 @@
     "sourceTest": "TestChannelManager.test_pre_lock_handler_runs_before_processing",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "可执行Python on_pre_lock回调不在PAL插件接口；PAL控制命令在持久去重后、模型队列前处理，真实中断行为单独映射，不伪造该回调API。"
+    "reason": "可执行Python on_pre_lock回调不在Yomni插件接口；Yomni控制命令在持久去重后、模型队列前处理，真实中断行为单独映射，不伪造该回调API。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -82,7 +82,7 @@
         "titlePattern": "^Octop runtime parity preserves every native message in a serial session without lossy debounce$"
       }
     ],
-    "reason": "PAL/new由控制路径处理且不变成模型正文；普通消息逐条串行，明确不迁移Python控制predicate和批量合并API。"
+    "reason": "Yomni/new由控制路径处理且不变成模型正文；普通消息逐条串行，明确不迁移Python控制predicate和批量合并API。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -94,7 +94,7 @@
         "titlePattern": "^Octop runtime parity preserves every native message in a serial session without lossy debounce$"
       }
     ],
-    "reason": "主动架构差异：PAL不debounce合并消息；实测first、second分别成为两次原生输入并共用会话，不假称产生hello\\nworld批次。"
+    "reason": "主动架构差异：Yomni不debounce合并消息；实测first、second分别成为两次原生输入并共用会话，不假称产生hello\\nworld批次。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -118,7 +118,7 @@
         "titlePattern": "^Octop enterprise parity Feishu uploads native local image bytes and routes proactive messages to their chat$"
       }
     ],
-    "reason": "PAL没有manager.push_text包装API；真实adapter.send在无源消息时向conversationId发送主动post正文，验证cron hello和chat_id。"
+    "reason": "Yomni没有manager.push_text包装API；真实adapter.send在无源消息时向conversationId发送主动post正文，验证cron hello和chat_id。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -137,7 +137,7 @@
     "sourceTest": "TestChannelManager.test_push_nonexistent_channel_raises",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL没有对任意字符串channel_id调用的Python manager.push API；适配器handle按已绑定账户生命周期取得，不能用未知入站丢弃测试冒充主动push抛错。"
+    "reason": "Yomni没有对任意字符串channel_id调用的Python manager.push API；适配器handle按已绑定账户生命周期取得，不能用未知入站丢弃测试冒充主动push抛错。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -161,7 +161,7 @@
         "titlePattern": "^Octop framework parity updates an existing native account without creating duplicate connections$"
       }
     ],
-    "reason": "明确差异：Python add重复ID抛错，PAL save同ID是编辑；实测只保留一个账户、旧连接停止且旧callback失效，不宣称重复save抛错。"
+    "reason": "明确差异：Python add重复ID抛错，Yomni save同ID是编辑；实测只保留一个账户、旧连接停止且旧callback失效，不宣称重复save抛错。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -185,7 +185,7 @@
         "titlePattern": "^Octop framework parity processes asynchronous ingress callbacks with explicit native project and message identity$"
       }
     ],
-    "reason": "PAL Node transport在事件循环交付Promise，不建立Python线程队列；并发receive入口实测每消息都执行且保留独立幂等key。"
+    "reason": "Yomni Node transport在事件循环交付Promise，不建立Python线程队列；并发receive入口实测每消息都执行且保留独立幂等key。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -204,14 +204,14 @@
     "sourceTest": "TestChannelManager.test_media_backend_propagated_to_channels",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL不向每个通道注入Python MediaBackend对象；统一原生attachments服务接收bytes。实际下载/交付业务另由媒体管线用例证明，不检查对象同一性。"
+    "reason": "Yomni不向每个通道注入Python MediaBackend对象；统一原生attachments服务接收bytes。实际下载/交付业务另由媒体管线用例证明，不检查对象同一性。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestChannelManager.test_no_backend_uses_default_filesystem",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL不默认授予FileSystemMediaBackend根目录/读写权；activate要求宿主受控存储与公开会话服务，保留宿主文件权限边界。"
+    "reason": "Yomni不默认授予FileSystemMediaBackend根目录/读写权；activate要求宿主受控存储与公开会话服务，保留宿主文件权限边界。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -225,21 +225,21 @@
     "sourceTest": "TestChannelConfig.test_fields_present",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python ChannelConfig dataclass的channel_id/tenant_id字段存在性测试；PAL使用ChannelAccount显式id/projectId及宿主权限，没有该构造器。"
+    "reason": "Python ChannelConfig dataclass的channel_id/tenant_id字段存在性测试；Yomni使用ChannelAccount显式id/projectId及宿主权限，没有该构造器。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestChannelConfig.test_explicit_values",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python构造器保存任意channel_id/tenant_id字符串不对应PAL账户创建权限；PAL账户ID由store分配，项目由宿主显式绑定。"
+    "reason": "Python构造器保存任意channel_id/tenant_id字符串不对应Yomni账户创建权限；Yomni账户ID由store分配，项目由宿主显式绑定。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestChannelConfig.test_from_dict_basic",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python dataclass.from_dict构造入口不存在；PAL使用类型化账户及独立schema/凭据正规化，不接收该Python对象。"
+    "reason": "Python dataclass.from_dict构造入口不存在；Yomni使用类型化账户及独立schema/凭据正规化，不接收该Python对象。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -251,14 +251,14 @@
         "titlePattern": "^Octop framework parity keeps opaque account credentials encrypted and excludes unknown fields from public snapshots$"
       }
     ],
-    "reason": "保留PAL改进：未知QR/SDK凭据不被盲目丢弃，而是加密存储；公开snapshot按schema白名单隐藏未知字段，测试原文不落盘或进入前端。"
+    "reason": "保留Yomni改进：未知QR/SDK凭据不被盲目丢弃，而是加密存储；公开snapshot按schema白名单隐藏未知字段，测试原文不落盘或进入前端。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestChannelConfig.test_subclass_from_dict",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "FeishuConfig.from_dict及tenant_id的Python继承构造测试；PAL适配器消费公开账户record，没有可加载的PythonConfig子类。"
+    "reason": "FeishuConfig.from_dict及tenant_id的Python继承构造测试；Yomni适配器消费公开账户record，没有可加载的PythonConfig子类。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -272,21 +272,21 @@
     "sourceTest": "TestChannelConfig.test_channel_config_inherited_by_wecom",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python WeComConfig类继承关系非PAL运行时对象；实际botId/secret/wsUrl与原生通道行为已单独验证。"
+    "reason": "Python WeComConfig类继承关系非Yomni运行时对象；实际botId/secret/wsUrl与原生通道行为已单独验证。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestChannelConfig.test_channel_config_inherited_by_qq",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python QQConfig类继承关系不存在于PAL；QQ实际配置转换与网关行为由其协议用例负责。"
+    "reason": "Python QQConfig类继承关系不存在于Yomni；QQ实际配置转换与网关行为由其协议用例负责。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestAddChannelConfig.test_tenant_id_from_config_propagates_to_channel",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Octop tenant_id是Python processor标签，不能被自动当作PAL宿主项目授权；PAL必须显式绑定原生projectId，不提供tenant_id注入接口。"
+    "reason": "Octop tenant_id是Python processor标签，不能被自动当作Yomni宿主项目授权；Yomni必须显式绑定原生projectId，不提供tenant_id注入接口。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -298,14 +298,14 @@
         "titlePattern": "^Octop framework parity manages persisted native accounts and connection lifetimes$"
       }
     ],
-    "reason": "PAL不接受外部指定首次账户ID，但持久store分配的ID在枚举、连接、移除和重开后作为稳定key使用。"
+    "reason": "Yomni不接受外部指定首次账户ID，但持久store分配的ID在枚举、连接、移除和重开后作为稳定key使用。"
   },
   {
     "sourceFile": "tests/test_manager.py",
     "sourceTest": "TestAddChannelConfig.test_explicit_tenant_id_kwarg_overrides_config",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL没有Python add_channel的tenant_id kwarg/config二重优先级；项目授权只能通过明确的ChannelAccount.projectId选择，不迁移该标签覆盖。"
+    "reason": "Yomni没有Python add_channel的tenant_id kwarg/config二重优先级；项目授权只能通过明确的ChannelAccount.projectId选择，不迁移该标签覆盖。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -333,7 +333,7 @@
         "titlePattern": "^real transport lifecycles with local platform endpoints connects DingTalk Stream, ACKs ping/callback and downloads authenticated media$"
       }
     ],
-    "reason": "PAL专用probe负责认证/关闭而不注册账号；runtime清理及真实本地DingTalk probe的连接/关闭和不消费回调共同验证。"
+    "reason": "Yomni专用probe负责认证/关闭而不注册账号；runtime清理及真实本地DingTalk probe的连接/关闭和不消费回调共同验证。"
   },
   {
     "sourceFile": "tests/test_manager.py",
@@ -364,14 +364,14 @@
     "sourceTest": "TestMediaBackendABC.test_cannot_instantiate",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python MediaBackend抽象类不可实例化测试；PAL通道没有该继承层，原生附件能力通过宿主服务契约取得。"
+    "reason": "Python MediaBackend抽象类不可实例化测试；Yomni通道没有该继承层，原生附件能力通过宿主服务契约取得。"
   },
   {
     "sourceFile": "tests/test_media.py",
     "sourceTest": "TestFileSystemMediaBackend.test_save_and_read",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python路径key到文件系统的save/read实现不属于PAL插件；通道以bytes调用受控原生附件服务，物理落盘由宿主AttachmentService负责。"
+    "reason": "Python路径key到文件系统的save/read实现不属于Yomni插件；通道以bytes调用受控原生附件服务，物理落盘由宿主AttachmentService负责。"
   },
   {
     "sourceFile": "tests/test_media.py",
@@ -392,21 +392,21 @@
     "sourceTest": "TestFileSystemMediaBackend.test_exists_false",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL不提供探测任意本地路径是否存在的MediaBackend API，保留宿主文件权限边界。"
+    "reason": "Yomni不提供探测任意本地路径是否存在的MediaBackend API，保留宿主文件权限边界。"
   },
   {
     "sourceFile": "tests/test_media.py",
     "sourceTest": "TestFileSystemMediaBackend.test_get_local_path",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "将任意key拼到root_path并返回本机路径不在PAL协议；ChannelAttachment不携带local_path权限。"
+    "reason": "将任意key拼到root_path并返回本机路径不在Yomni协议；ChannelAttachment不携带local_path权限。"
   },
   {
     "sourceFile": "tests/test_media.py",
     "sourceTest": "TestFileSystemMediaBackend.test_root_path_property",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python backend.root_path属性无PAL对应物；宿主内部存储根路径不暴露到通道业务对象。"
+    "reason": "Python backend.root_path属性无Yomni对应物；宿主内部存储根路径不暴露到通道业务对象。"
   },
   {
     "sourceFile": "tests/test_media.py",
@@ -429,14 +429,14 @@
         "titlePattern": "^Octop runtime parity prefers inbound bytes over URLs and forwards all native output media$"
       }
     ],
-    "reason": "PAL下载为bytes并将已物化附件交给宿主原生输入，而非设置Python local_path；断言临时URL仅下载一次与准确输入字节，物理媒体落盘由宿主负责，不冒充插件文件后端测试。"
+    "reason": "Yomni下载为bytes并将已物化附件交给宿主原生输入，而非设置Python local_path；断言临时URL仅下载一次与准确输入字节，物理媒体落盘由宿主负责，不冒充插件文件后端测试。"
   },
   {
     "sourceFile": "tests/test_media_integration.py",
     "sourceTest": "TestMediaPipelineIntegration.test_no_backend_skips_persistence",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL没有可选的无宿主媒体存储模式：activate要求localData及原生服务。参考manager无显式backend却默认根目录FS的语义也不照搬；不以无关零I/O测试声称支持no-backend。"
+    "reason": "Yomni没有可选的无宿主媒体存储模式：activate要求localData及原生服务。参考manager无显式backend却默认根目录FS的语义也不照搬；不以无关零I/O测试声称支持no-backend。"
   },
   {
     "sourceFile": "tests/test_media_integration.py",
@@ -471,35 +471,35 @@
     "sourceTest": "TestContentTypes.test_text_content",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python TextContent.type/text 数据类构造/默认属性测试；PAL模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
+    "reason": "Python TextContent.type/text 数据类构造/默认属性测试；Yomni模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestContentTypes.test_image_content",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python ImageContent.alt_text/width/url 数据类构造/默认属性测试；PAL模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
+    "reason": "Python ImageContent.alt_text/width/url 数据类构造/默认属性测试；Yomni模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestContentTypes.test_video_content",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python VideoContent.duration 数据类构造/默认属性测试；PAL模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
+    "reason": "Python VideoContent.duration 数据类构造/默认属性测试；Yomni模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestContentTypes.test_audio_content",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python AudioContent.duration 数据类构造/默认属性测试；PAL模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
+    "reason": "Python AudioContent.duration 数据类构造/默认属性测试；Yomni模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestContentTypes.test_file_content",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python FileContent.size/filename 数据类构造/默认属性测试；PAL模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
+    "reason": "Python FileContent.size/filename 数据类构造/默认属性测试；Yomni模型是text加类型化attachments，媒体业务通过真实解析和原生bytes上传另测，不创建这些Python类。"
   },
   {
     "sourceFile": "tests/test_models.py",
@@ -511,7 +511,7 @@
         "titlePattern": "^Octop framework parity processes asynchronous ingress callbacks with explicit native project and message identity$"
       }
     ],
-    "reason": "使用真实PAL消息到native ports.start，验证账户/项目/会话/幂等身份及最终回复，而非Python InboundMessage构造器。"
+    "reason": "使用真实Yomni消息到native ports.start，验证账户/项目/会话/幂等身份及最终回复，而非Python InboundMessage构造器。"
   },
   {
     "sourceFile": "tests/test_models.py",
@@ -535,70 +535,70 @@
         "titlePattern": "^Octop framework parity normalizes mixed text and all four attachment kinds without mixing the buffers$"
       }
     ],
-    "reason": "真实媒体帧形成image attachment，纯文本附件为空；PAL不用Python has_media property但保留相同内容区分。"
+    "reason": "真实媒体帧形成image attachment，纯文本附件为空；Yomni不用Python has_media property但保留相同内容区分。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestInboundMessage.test_timestamp_default",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python InboundMessage构造器自动填timestamp不属于PAL ChannelMessage契约；宿主运行/路由自行记录时间，不把内部updatedAt冒称外部消息时间。"
+    "reason": "Python InboundMessage构造器自动填timestamp不属于Yomni ChannelMessage契约；宿主运行/路由自行记录时间，不把内部updatedAt冒称外部消息时间。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestMessageEvent.test_text_factory",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python MessageEvent.text工厂不存在；PAL以累计native snapshot.text输出，实际流式文本业务有独立runtime回归。"
+    "reason": "Python MessageEvent.text工厂不存在；Yomni以累计native snapshot.text输出，实际流式文本业务有独立runtime回归。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestMessageEvent.test_typing_factory",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python MessageEvent.typing模型不存在；PAL可选adapter.typing由TypingKeepalive在原生运行生命周期调用，业务已由core/constraints用例证明。"
+    "reason": "Python MessageEvent.typing模型不存在；Yomni可选adapter.typing由TypingKeepalive在原生运行生命周期调用，业务已由core/constraints用例证明。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestMessageEvent.test_completed_factory",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python MessageEvent.completed构造器不存在；PAL终态来自宿主snapshot.status，真实最终reply业务另测。"
+    "reason": "Python MessageEvent.completed构造器不存在；Yomni终态来自宿主snapshot.status，真实最终reply业务另测。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestMessageEvent.test_error_factory",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "不构造带原始错误字串的Python MessageEvent；PAL原生失败状态转本地化可执行提示，避免向频道泄漏内部异常。"
+    "reason": "不构造带原始错误字串的Python MessageEvent；Yomni原生失败状态转本地化可执行提示，避免向频道泄漏内部异常。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestLocalPath.test_image_default_none",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python ImageContent.local_path默认None字段不在PAL附件record中；URL或bytes显式表示来源。"
+    "reason": "Python ImageContent.local_path默认None字段不在Yomni附件record中；URL或bytes显式表示来源。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestLocalPath.test_image_set",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL不将模型提供的任意images/abc.png解释为本机读取权限；图片由宿主授权文件/bytes服务接管。"
+    "reason": "Yomni不将模型提供的任意images/abc.png解释为本机读取权限；图片由宿主授权文件/bytes服务接管。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestLocalPath.test_image_url_optional",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL已有不含URL的bytes附件并通过真实上传回归；该函数专门断言Python local_path构造字段，接口本身不迁移。"
+    "reason": "Yomni已有不含URL的bytes附件并通过真实上传回归；该函数专门断言Python local_path构造字段，接口本身不迁移。"
   },
   {
     "sourceFile": "tests/test_models.py",
     "sourceTest": "TestLocalPath.test_file_set",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "任意files/doc.pdf backend key不属于PAL通道权限；文件以name/MIME/bytes传递，不能把字符串拼路径当原生授权文件。"
+    "reason": "任意files/doc.pdf backend key不属于Yomni通道权限；文件以name/MIME/bytes传递，不能把字符串拼路径当原生授权文件。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -610,7 +610,7 @@
         "titlePattern": "^Octop framework parity relays cumulative native text without duplicating complete snapshots$"
       }
     ],
-    "reason": "PAL消费宿主已累计snapshot.text而非LangChain token事件；真实运行先Hello再Hello world，验证不会重复累加完整快照。"
+    "reason": "Yomni消费宿主已累计snapshot.text而非LangChain token事件；真实运行先Hello再Hello world，验证不会重复累加完整快照。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -633,7 +633,7 @@
     "sourceTest": "TestProcessorEventMapping.test_node_change_triggers_flush",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python Harness node切换生成FLUSH事件的内部协议不在PAL snapshot边界；宿主执行器拥有图节点，通道以run key/typed reset帧表达阶段，不伪造node名称。"
+    "reason": "Python Harness node切换生成FLUSH事件的内部协议不在Yomni snapshot边界；宿主执行器拥有图节点，通道以run key/typed reset帧表达阶段，不伪造node名称。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -652,21 +652,21 @@
     "sourceTest": "TestProcessorEventMapping.test_tool_call_chunk_name_fragments_concatenate",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "LangChain tool_call_chunk.name分片拼接属于Python Harness/provider适配；PAL只接收宿主已解析toolHints，不接受原始name片段。"
+    "reason": "LangChain tool_call_chunk.name分片拼接属于Python Harness/provider适配；Yomni只接收宿主已解析toolHints，不接受原始name片段。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
     "sourceTest": "TestProcessorEventMapping.test_tool_call_chunk_keys_state_by_index_not_id",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python LangChain按index而非可空id合并chunk的内部状态机不存在于PAL通道；宿主model adapter负责工具流组装，通道不重新解释provider索引。"
+    "reason": "Python LangChain按index而非可空id合并chunk的内部状态机不存在于Yomni通道；宿主model adapter负责工具流组装，通道不重新解释provider索引。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
     "sourceTest": "TestProcessorEventMapping.test_tool_call_with_no_args_still_emits_start_and_end",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "从无args chunk合成Python TOOL_START/END是Harness私有协议；PAL原生工具调用记录由宿主维护，通道没有args chunk输入。"
+    "reason": "从无args chunk合成Python TOOL_START/END是Harness私有协议；Yomni原生工具调用记录由宿主维护，通道没有args chunk输入。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -678,14 +678,14 @@
         "titlePattern": "^Octop framework parity relays typed reasoning and tool progress through one stable native run$"
       }
     ],
-    "reason": "PAL不产生TOOL_END模型事件；最终typed snapshot提供calculator done等进度文本，真实runtime按显示设置转发到同一运行。"
+    "reason": "Yomni不产生TOOL_END模型事件；最终typed snapshot提供calculator done等进度文本，真实runtime按显示设置转发到同一运行。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
     "sourceTest": "TestProcessorEventMapping.test_state_update_triggers_flush_on_node_change",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python state_update/node变化触发FLUSH属图执行器内部事件；PAL snapshot是宿主公开归一化状态，未暴露LangChain节点流。"
+    "reason": "Python state_update/node变化触发FLUSH属图执行器内部事件；Yomni snapshot是宿主公开归一化状态，未暴露LangChain节点流。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -721,7 +721,7 @@
         "titlePattern": "^Octop runtime parity uses configured placeholder text for a failed native run$"
       }
     ],
-    "reason": "原生run失败由runtime完成并给配置的可执行占位；保留PAL不泄漏LLM原始异常的改进，不复制Python错误字串event。"
+    "reason": "原生run失败由runtime完成并给配置的可执行占位；保留Yomni不泄漏LLM原始异常的改进，不复制Python错误字串event。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -740,14 +740,14 @@
     "sourceTest": "TestBlockToContentPart.test_file_url_inside_backend_root_reuses_key",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "任意file://路径在backend root内重用key的Python私有方法不迁移；PAL通道无任意本机路径读取权限，native artifact由宿主转换bytes。"
+    "reason": "任意file://路径在backend root内重用key的Python私有方法不迁移；Yomni通道无任意本机路径读取权限，native artifact由宿主转换bytes。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
     "sourceTest": "TestBlockToContentPart.test_file_url_outside_backend_root_is_copied",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "从任意外部file://复制进agent_outbound目录会越过PAL原生文件权限；该Python媒体backend策略明确不接入通道。"
+    "reason": "从任意外部file://复制进agent_outbound目录会越过Yomni原生文件权限；该Python媒体backend策略明确不接入通道。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -759,7 +759,7 @@
         "titlePattern": "^native run output to channel media uploads sends native MIME audio/ogg with QQ media type 3$"
       }
     ],
-    "reason": "PAL宿主以bytes而非Python base64字段交付音频；真实native snapshot到QQ媒体上传逐字节验证协议base64及audio类型，不伪造local_path。"
+    "reason": "Yomni宿主以bytes而非Python base64字段交付音频；真实native snapshot到QQ媒体上传逐字节验证协议base64及audio类型，不伪造local_path。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -778,21 +778,21 @@
     "sourceTest": "TestBlockToContentPart.test_missing_file_url_raises",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL通道不解析任意file://地址或触碰对应路径，故无该私有方法的FileNotFoundError；已授权附件的可用性由宿主负责。"
+    "reason": "Yomni通道不解析任意file://地址或触碰对应路径，故无该私有方法的FileNotFoundError；已授权附件的可用性由宿主负责。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
     "sourceTest": "TestBuildContentReadsBackend.test_local_path_resolved_through_backend_read",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python Harness将任意local_path key读成LLM base64 block不属于PAL通道接口；原生服务接收bytes并由宿主统一处理model附件。"
+    "reason": "Python Harness将任意local_path key读成LLM base64 block不属于Yomni通道接口；原生服务接收bytes并由宿主统一处理model附件。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
     "sourceTest": "TestBuildContentReadsBackend.test_missing_backend_key_falls_back_to_url",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL消息无backend local_path字段，不提供缺失本地key再读URL的Python优先级；显式URL和bytes各有真实媒体路径，不声称实现该内部fallback。"
+    "reason": "Yomni消息无backend local_path字段，不提供缺失本地key再读URL的Python优先级；显式URL和bytes各有真实媒体路径，不声称实现该内部fallback。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
@@ -811,21 +811,21 @@
     "sourceTest": "TestToolResultEmitsMediaEvents.test_missing_file_in_tool_result_is_skipped_not_fatal",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python Harness扫描任意tool_result中的file://并吞缺失路径异常是私有序列化路径；PAL不接受这些路径，而由宿主登记可授权附件，不假称跳过任意本机缺失文件。"
+    "reason": "Python Harness扫描任意tool_result中的file://并吞缺失路径异常是私有序列化路径；Yomni不接受这些路径，而由宿主登记可授权附件，不假称跳过任意本机缺失文件。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
     "sourceTest": "TestToolResultEmitsMediaEvents.test_json_string_tool_content_unwraps_to_media_event",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "LangChain把任意dict JSON-stringify到ToolMessage.content的Python适配细节不在PAL协议；原生工具通过结构化artifact/attachments登记输出，不能把任意正文JSON当文件权限。"
+    "reason": "LangChain把任意dict JSON-stringify到ToolMessage.content的Python适配细节不在Yomni协议；原生工具通过结构化artifact/attachments登记输出，不能把任意正文JSON当文件权限。"
   },
   {
     "sourceFile": "tests/test_octop_harness_backend.py",
     "sourceTest": "TestToolResultEmitsMediaEvents.test_invalid_json_tool_content_is_skipped",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL通道从不解析任意tool正文为媒体JSON，故没有Python _iter_media_blocks错误分支；只消费宿主typed snapshot，实际原生媒体业务已另测。"
+    "reason": "Yomni通道从不解析任意tool正文为媒体JSON，故没有Python _iter_media_blocks错误分支；只消费宿主typed snapshot，实际原生媒体业务已另测。"
   },
   {
     "sourceFile": "tests/test_push_routing.py",
@@ -837,7 +837,7 @@
         "titlePattern": "^Octop enterprise parity WeCom sends proactive markdown and keeps one stream identity through final output$"
       }
     ],
-    "reason": "PAL不用可变subject别名metadata，mandatory conversationId直接成为目标；真实无callback metadata的主动markdown仍发到oc_chat。"
+    "reason": "Yomni不用可变subject别名metadata，mandatory conversationId直接成为目标；真实无callback metadata的主动markdown仍发到oc_chat。"
   },
   {
     "sourceFile": "tests/test_push_routing.py",
@@ -865,7 +865,7 @@
         "titlePattern": "^Octop enterprise parity WeCom sends proactive markdown and keeps one stream identity through final output$"
       }
     ],
-    "reason": "PAL durable route从不保存reply frame/context_token/webhook，重开store验证零临时token；主动发送以明确目的地且无回调元数据执行。"
+    "reason": "Yomni durable route从不保存reply frame/context_token/webhook，重开store验证零临时token；主动发送以明确目的地且无回调元数据执行。"
   },
   {
     "sourceFile": "tests/test_utils.py",
@@ -884,7 +884,7 @@
     "sourceTest": "TestContentHelpers.test_has_text_false_empty",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python has_text(ContentPart[])对空串/空白串的独立predicate API不存在；PAL采用明确text/attachments并由宿主start schema校验空输入，不能用构造器或trim断言冒充对应端到端。"
+    "reason": "Python has_text(ContentPart[])对空串/空白串的独立predicate API不存在；Yomni采用明确text/attachments并由宿主start schema校验空输入，不能用构造器或trim断言冒充对应端到端。"
   },
   {
     "sourceFile": "tests/test_utils.py",
@@ -980,7 +980,7 @@
         "titlePattern": "^Octop runtime parity preserves every native message in a serial session without lossy debounce$"
       }
     ],
-    "reason": "PAL不调用merge_messages，也不承诺Python对象同一性；单条输入保留正文并作为独立原生消息，串行回归逐条验证。"
+    "reason": "Yomni不调用merge_messages，也不承诺Python对象同一性；单条输入保留正文并作为独立原生消息，串行回归逐条验证。"
   },
   {
     "sourceFile": "tests/test_utils.py",
@@ -999,7 +999,7 @@
     "sourceTest": "TestMergeMessages.test_merge_empty_raises",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "PAL没有接收消息数组的merge_messages函数；runtime.receive只接收单个typed message，故无空列表合并异常接口。"
+    "reason": "Yomni没有接收消息数组的merge_messages函数；runtime.receive只接收单个typed message，故无空列表合并异常接口。"
   },
   {
     "sourceFile": "tests/test_utils.py",
@@ -1011,7 +1011,7 @@
         "titlePattern": "^Octop runtime parity preserves every native message in a serial session without lossy debounce$"
       }
     ],
-    "reason": "明确不迁移Python Debouncer延迟合批：PAL逐消息串行执行，实测保留first和second两次原生输入，不声称合并abc。"
+    "reason": "明确不迁移Python Debouncer延迟合批：Yomni逐消息串行执行，实测保留first和second两次原生输入，不声称合并abc。"
   },
   {
     "sourceFile": "tests/test_utils.py",
@@ -1020,7 +1020,7 @@
     "palTests": [
       {
         "file": "tests/core.test.ts",
-        "titlePattern": "^message lifecycle serializes a thread and reuses its durable PAL conversation while allowing independent threads$"
+        "titlePattern": "^message lifecycle serializes a thread and reuses its durable Yomni conversation while allowing independent threads$"
       }
     ],
     "reason": "会话隔离迁移到原生routeKey/account/room/thread，独立线程可以并行；不提供PythonDebouncer键列表。"
@@ -1035,7 +1035,7 @@
         "titlePattern": "^Octop runtime parity preserves every native message in a serial session without lossy debounce$"
       }
     ],
-    "reason": "PAL没有Debouncer.flush API；入站无需等待防抖时钟即执行，下一条只等前一原生运行结束，回归验证该主动差异。"
+    "reason": "Yomni没有Debouncer.flush API；入站无需等待防抖时钟即执行，下一条只等前一原生运行结束，回归验证该主动差异。"
   },
   {
     "sourceFile": "tests/test_utils.py",
@@ -1044,7 +1044,7 @@
     "palTests": [
       {
         "file": "tests/core.test.ts",
-        "titlePattern": "^message lifecycle serializes a thread and reuses its durable PAL conversation while allowing independent threads$"
+        "titlePattern": "^message lifecycle serializes a thread and reuses its durable Yomni conversation while allowing independent threads$"
       }
     ],
     "reason": "不提供Python flush_all合批接口；runtime.drain等待各原生会话的已接收任务，实际独立线程与同线程串行共同验证。"
@@ -1054,6 +1054,6 @@
     "sourceTest": "TestDebouncer.test_pending_keys",
     "status": "not-applicable",
     "palTests": [],
-    "reason": "Python Debouncer.pending_keys是内部延迟合并缓存视图，PAL有原生运行/任务/路由状态而没有该缓存，不能用已完成route枚举冒充pending队列。"
+    "reason": "Python Debouncer.pending_keys是内部延迟合并缓存视图，Yomni有原生运行/任务/路由状态而没有该缓存，不能用已完成route枚举冒充pending队列。"
   }
 ]

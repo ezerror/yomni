@@ -2,7 +2,7 @@ import type {
   ServiceBinding,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ModelProfile,
   SaveModelProfileInput,
@@ -12,16 +12,16 @@ import type {
   ModelConversationOption,
   ModelConversationRequest,
   ModelConversationRequestPolicy,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import {
   MODEL_ENDPOINT_CONTRACT,
   type ModelEndpointRequest,
   type ModelEndpointTestRequest,
   type ModelEndpointTestResult,
   type ModelEndpointProviderReference,
-} from "@anypal/contracts/model-endpoint";
-export * from "@anypal/contracts/model-profiles";
-export * from "@anypal/contracts/model-endpoint";
+} from "@yomni/contracts/model-endpoint";
+export * from "@yomni/contracts/model-profiles";
+export * from "@yomni/contracts/model-endpoint";
 
 /** Read-only model presentation and request policy, resolved by the model owner. */
 export class ModelConversationClient {

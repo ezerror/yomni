@@ -1,4 +1,4 @@
-import { PLUGIN_UI_POSITIONS, UI_DESCRIPTOR_KIND } from "@anypal/contracts";
+import { PLUGIN_UI_POSITIONS, UI_DESCRIPTOR_KIND } from "@yomni/contracts";
 import { SlotRegistry } from "./slots/slot-registry";
 import { z } from "zod";
 import type {
@@ -7,7 +7,7 @@ import type {
   PluginUiRequest,
   PluginUiView,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { cancellable } from "./lifecycle";
 import { scheduleDeadline } from "./deadline";
 
@@ -1087,7 +1087,7 @@ export class UiRegistry {
   bindTerminal(
     request: PluginUiRequest,
     context: ToolContext,
-  ): import("@anypal/contracts").PluginTerminalPort {
+  ): import("@yomni/contracts").PluginTerminalPort {
     const entry = this.entries.get(request.id);
     const check = () => {
       context.signal.throwIfAborted();

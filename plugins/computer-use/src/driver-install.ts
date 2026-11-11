@@ -38,7 +38,7 @@ export async function installDriver(storage: string, signal: AbortSignal) {
   const parent = resolve(storage, "drivers");
   await mkdir(parent, { recursive: true });
   const lockPath = join(parent, "install.lock");
-  const lock = await open(lockPath, "wx").catch(() => { throw new Error("INSTALL_BUSY: another installation is running. If PAL previously crashed, remove drivers/install.lock from this plugin's storage and retry."); });
+  const lock = await open(lockPath, "wx").catch(() => { throw new Error("INSTALL_BUSY: another installation is running. If Yomni previously crashed, remove drivers/install.lock from this plugin's storage and retry."); });
   const temporary = join(parent, `.install-${randomUUID()}`);
   try {
     signal.throwIfAborted();

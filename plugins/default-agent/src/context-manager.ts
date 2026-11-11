@@ -3,12 +3,12 @@ import type {
   ContextCheckpoint,
   ToolDefinition,
   TokenUsage,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { ModelAdapter, ModelRequest } from "./agent-loop";
 import { countTokens } from "gpt-tokenizer/encoding/o200k_base";
 
-import type { ContextOptions } from "@anypal/contracts";
-export type { ContextOptions } from "@anypal/contracts";
+import type { ContextOptions } from "@yomni/contracts";
+export type { ContextOptions } from "@yomni/contracts";
 
 const MIN_RECOVERY_INPUT_BUDGET = 4096;
 

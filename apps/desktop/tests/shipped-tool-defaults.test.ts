@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 it("ships eleven resident defaults in public producer declarations without a host tool table", async () => {
   const names = [
     "filesystem",

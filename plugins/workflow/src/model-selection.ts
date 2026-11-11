@@ -1,4 +1,4 @@
-import type { ModelSelection, PluginSchedulingApi } from "@anypal/contracts";
+import type { ModelSelection, PluginSchedulingApi } from "@yomni/contracts";
 import type { WorkflowGraph, WorkflowNode } from "./graph";
 
 export type WorkflowModelOption = Awaited<

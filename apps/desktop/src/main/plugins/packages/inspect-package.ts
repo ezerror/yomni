@@ -4,8 +4,8 @@ import {
   parsePluginNpmPackage,
   parsePluginPackage,
   parsePluginPackagePath,
-} from "@anypal/plugin-host";
-import type { ValidatedPluginPackage } from "@anypal/contracts";
+} from "@yomni/plugin-host";
+import type { ValidatedPluginPackage } from "@yomni/contracts";
 
 function inside(root: string, target: string): void {
   const path = relative(root, target);
@@ -16,7 +16,7 @@ function inside(root: string, target: string): void {
     path.startsWith("../") ||
     isAbsolute(path)
   )
-    throw new Error("PAL package resource escapes its installation root");
+    throw new Error("Yomni package resource escapes its installation root");
 }
 
 /** Resolves only existing regular files inside this package, including link targets. */
@@ -24,7 +24,7 @@ async function resource(root: string, path: string): Promise<string> {
   const target = await realpath(join(root, parsePluginPackagePath(path)));
   inside(root, target);
   if (!(await stat(target)).isFile())
-    throw new Error("PAL package resource must be a regular file");
+    throw new Error("Yomni package resource must be a regular file");
   return target;
 }
 
@@ -34,7 +34,7 @@ async function json(root: string, path: string): Promise<unknown> {
   try {
     const metadata = await handle.stat();
     if (!metadata.isFile())
-      throw new Error("PAL package metadata must be a regular file");
+      throw new Error("Yomni package metadata must be a regular file");
     return JSON.parse(await handle.readFile("utf8"));
   } finally {
     await handle.close();

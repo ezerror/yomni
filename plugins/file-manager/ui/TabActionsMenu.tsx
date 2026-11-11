@@ -1,6 +1,6 @@
 import React from "react";
-import { MenuAction, MenuPanel, PopoverMorph } from "@anypal/ui";
-import { resolveLocale } from "@anypal/contracts";
+import { MenuAction, MenuPanel, PopoverMorph } from "@yomni/ui";
+import { resolveLocale } from "@yomni/contracts";
 const messages = {
   en: {
     title: "Tab actions",

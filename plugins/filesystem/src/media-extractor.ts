@@ -1,5 +1,5 @@
 import { Worker } from "node:worker_threads";
-import { join } from "@anypal/plugin-sdk/workspace-path";
+import { join } from "@yomni/plugin-sdk/workspace-path";
 
 /** Shared by workspace reads and attachment providers; all document parsing stays off the main thread. */
 export async function extractMedia(

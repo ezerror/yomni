@@ -15,7 +15,8 @@ import { workspacePage } from "./account-pages.mjs";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 
 // Real locked plugins and deletion replay; model responses stay on a local fixture.
-if (!process.env.PAL_PLUGINS_DIR) throw new Error("Set PAL_PLUGINS_DIR");
+if (!(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR))
+  throw new Error("Set YOMNI_PLUGINS_DIR");
 const artifacts = resolve("artifacts/desktop", `session-cleanup-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const data = await mkdtemp(join(artifacts, "profile-"));
@@ -57,11 +58,12 @@ const server = createServer(async (req, res) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
-  PAL_TEST_CLOSE_DIALOG: "1",
-  PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
-  PAL_TRUSTED_CORE_PLUGINS_DIR: process.env.PAL_PLUGINS_DIR,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
+  YOMNI_TEST_CLOSE_DIALOG: "1",
+  YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR:
+    process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -270,7 +272,7 @@ try {
     assert.equal(
       plugins.plugins.find((plugin) => plugin.manifest.id === id)?.manifest
         .author,
-      "PAL",
+      "Yomni",
     );
   await page.locator('[data-workbench-id="plugins"]').click();
   await expect(page.locator(".extension-manager")).toBeVisible();
@@ -281,7 +283,7 @@ try {
     .click();
   await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
   await expect(page.locator(".mu-extension-detail-header")).toContainText(
-    "PAL",
+    "Yomni",
   );
   await page.locator(".mu-extension-detail-header").scrollIntoViewIfNeeded();
   await page.waitForTimeout(250);
@@ -303,7 +305,7 @@ try {
     .first()
     .click();
   await expect(page.locator(".mu-extension-detail-header")).toContainText(
-    "PAL",
+    "Yomni",
   );
   await page.setViewportSize({ width: 760, height: 800 });
   await page.locator(".mu-extension-detail-header").scrollIntoViewIfNeeded();

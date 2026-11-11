@@ -47,13 +47,13 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
       npm,
       `
       const args=process.argv.slice(2); const name=args[1];
-      if(name==='dev') { console.log(JSON.stringify({kind:'desktop',pid:process.pid,data:process.env.PAL_DATA_DIR,bridge:process.env.PAL_DEV_BRIDGE_DIR,plugins:process.env.PAL_TRUSTED_CORE_PLUGINS_DIR,args})); setInterval(()=>{},1000); }
+      if(name==='dev') { console.log(JSON.stringify({kind:'desktop',pid:process.pid,data:process.env.YOMNI_DATA_DIR,bridge:process.env.YOMNI_DEV_BRIDGE_DIR,plugins:process.env.YOMNI_TRUSTED_CORE_PLUGINS_DIR,args})); setInterval(()=>{},1000); }
       else console.log(JSON.stringify({kind:name}));
     `,
     );
     await writeFile(
       join(host, "packages/plugin-build/dist/dev-live.mjs"),
-      `console.log(JSON.stringify({kind:'live',pid:process.pid,session:process.env.PAL_DEV_SESSION_ID})); process.on('message',m=>{if(m.type==='pal-dev-stop'){console.log(JSON.stringify({kind:'live-stopped'}));process.exit(0);}}); setInterval(()=>{},1000);`,
+      `console.log(JSON.stringify({kind:'live',pid:process.pid,session:process.env.YOMNI_DEV_SESSION_ID})); process.on('message',m=>{if(m.type==='pal-dev-stop'){console.log(JSON.stringify({kind:'live-stopped'}));process.exit(0);}}); setInterval(()=>{},1000);`,
     );
     const entry = pathToFileURL(join(host, "tools/dev-session.mjs")).href;
     child = spawn(

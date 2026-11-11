@@ -1,14 +1,14 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useRef, useState } from "react";
-import { Terminal, Pencil, Trash2 } from "@anypal/ui/icons";
+import { Terminal, Pencil, Trash2 } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { AgentConnection } from "@anypal/contracts";
+import type { AgentConnection } from "@yomni/contracts";
 import { AgentConnectionEditor } from "./AgentConnectionEditor";
-import { Button, IconButton } from "@anypal/ui/primitives";
-import { ManageItem } from "@anypal/ui/manage-item";
-import { SettingsEmptyState } from "@anypal/ui/settings";
-import { DialogNotice } from "@anypal/ui/dialog";
+import { Button, IconButton } from "@yomni/ui/primitives";
+import { ManageItem } from "@yomni/ui/manage-item";
+import { SettingsEmptyState } from "@yomni/ui/settings";
+import { DialogNotice } from "@yomni/ui/dialog";
 
 export function AgentConnectionsSection({
   onChanged,

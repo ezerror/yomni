@@ -2,14 +2,14 @@ import type {
   ServiceBinding,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   FrontendServiceTransport,
   FrontendServiceOpenRequest,
   FrontendServiceChannel,
   FrontendServiceOptions,
-} from "@anypal/contracts/frontend-services";
-export type * from "@anypal/contracts/frontend-services";
+} from "@yomni/contracts/frontend-services";
+export type * from "@yomni/contracts/frontend-services";
 import { abortable } from "./abort";
 
 /** Shared by opaque page preloads, trusted panels and a future root frontend. */
@@ -31,7 +31,7 @@ export function createFrontendServiceTransport(
     next: async (id) =>
       (await invoke("next", {
         id,
-      })) as import("@anypal/contracts/frontend-services").FrontendServiceChunk,
+      })) as import("@yomni/contracts/frontend-services").FrontendServiceChunk,
     close: async (id) => {
       await invoke("close", { id });
     },

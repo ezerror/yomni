@@ -1,4 +1,4 @@
-import type { NotificationInput } from "@anypal/plugin-sdk/notifications";
+import type { NotificationInput } from "@yomni/plugin-sdk/notifications";
 export function conversationNotification(
   input: { title: string; body: string },
   sessionId?: string,

@@ -1,5 +1,5 @@
 import { ipcRenderer } from "electron";
-import type { PluginSurfaceApi } from "@anypal/contracts";
+import type { PluginSurfaceApi } from "@yomni/contracts";
 
 /** Shared native view adapter for application and existing host documents. */
 export function createSurfaceApi(): PluginSurfaceApi {
@@ -20,7 +20,7 @@ export function createSurfaceApi(): PluginSurfaceApi {
     onConversationRequest: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        request: import("@anypal/contracts").NativeConversationRequest,
+        request: import("@yomni/contracts").NativeConversationRequest,
       ) => listener(request);
       ipcRenderer.on("surfaces:conversation-request", handler);
       return () =>
@@ -127,7 +127,7 @@ export function createSurfaceApi(): PluginSurfaceApi {
     onFocusComposerDraft: (listener) => {
       const handler = (
         _event: Electron.IpcRendererEvent,
-        binding: import("@anypal/contracts").NativeComposerDraftBinding,
+        binding: import("@yomni/contracts").NativeComposerDraftBinding,
       ) => listener(binding);
       ipcRenderer.on("surfaces:focus-composer-draft", handler);
       return () =>

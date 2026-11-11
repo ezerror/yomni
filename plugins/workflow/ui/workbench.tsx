@@ -4,7 +4,7 @@ import type {
   ModelSelection,
   PluginHostWorkbenchProps,
   PluginSurfaceSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   Button,
   CatalogCard,
@@ -20,7 +20,7 @@ import {
   TabsList,
   TabsTrigger,
   Tooltip,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   ArrowLeft,
   Clock3,
@@ -32,7 +32,7 @@ import {
   Search,
   Trash2,
   Waypoints,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import type { WorkflowGraph } from "../src/graph";
 import { normalizeGraph } from "../src/graph";
 import {

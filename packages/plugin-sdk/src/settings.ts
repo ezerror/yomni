@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { usePluginSnapshot } from "./react";
-import { pal } from "./frontend-pal";
+import { yomni } from "./frontend-pal";
 import type {
   PluginConfigSnapshot,
   PluginConfigValues,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 // Configuration writes and settings commands share the page's serial queue.
 let requests: Promise<unknown> = Promise.resolve();
@@ -46,8 +46,8 @@ export function useSettings({ autoSave = false }: { autoSave?: boolean } = {}) {
       const previous = current.current!;
       if (JSON.stringify(next) === JSON.stringify(previous.values)) return;
       try {
-        await pal.settings.save(previous.revision, next);
-        const saved = await pal.settings.read();
+        await yomni.settings.save(previous.revision, next);
+        const saved = await yomni.settings.read();
         current.current = saved;
         if (mounted.current) {
           setConfig(saved);
@@ -135,6 +135,6 @@ export async function settingsAction<T>(
   value?: unknown,
 ): Promise<T> {
   return serial(() =>
-    pal.command.execute<T>(id, value === undefined ? {} : value),
+    yomni.command.execute<T>(id, value === undefined ? {} : value),
   );
 }

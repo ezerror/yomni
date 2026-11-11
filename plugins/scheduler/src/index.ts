@@ -1,12 +1,12 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
-import { runSchedulingClient } from "@anypal/plugin-sdk/run-execution";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
+import { runSchedulingClient } from "@yomni/plugin-sdk/run-execution";
 
 import { join } from "node:path";
-import { declaredTools } from "@anypal/plugin-sdk/agent";
-import { type PluginModule } from "@anypal/plugin-sdk";
+import { declaredTools } from "@yomni/plugin-sdk/agent";
+import { type PluginModule } from "@yomni/plugin-sdk";
 import {
   ScheduleStore,
   dispatchDue,

@@ -1,4 +1,4 @@
-import { TaskGateway } from "@anypal/plugin-host";
+import { TaskGateway } from "@yomni/plugin-host";
 import type { PublicSource } from "./source";
 export type { PublicSource } from "./source";
 import { BrowserWindow, dialog, webContents } from "electron";
@@ -6,12 +6,12 @@ import {
   InteractionService,
   cancellable,
   type PluginRuntime,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import { z } from "zod";
 import {
   isInteractionPresenterCommand,
   publicCommandId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 const text = z.string().min(1).max(4000);
 const action = z
   .object({
@@ -53,7 +53,7 @@ export class PublicCapabilityService {
   /** Native capabilities use the same task state, cancellation and presentation as plugins. */
   async runHostTask(
     title: string,
-    run: (context: import("@anypal/contracts").TaskContext) => Promise<void>,
+    run: (context: import("@yomni/contracts").TaskContext) => Promise<void>,
   ): Promise<void> {
     const signal = this.accountSignal;
     const id = this.runtime.tasks.start({
@@ -141,8 +141,8 @@ export class PublicCapabilityService {
   providerApproval(
     window: BrowserWindow,
     signal: AbortSignal,
-    input: import("@anypal/contracts").DialogInput & {
-      choices: readonly import("@anypal/contracts").ApprovalChoice[];
+    input: import("@yomni/contracts").DialogInput & {
+      choices: readonly import("@yomni/contracts").ApprovalChoice[];
     },
   ) {
     return this.interactions(window).dialog(
@@ -257,7 +257,7 @@ export class PublicCapabilityService {
       return service.show(
         source,
         "toast",
-        value as import("@anypal/contracts").MessageInput & {
+        value as import("@yomni/contracts").MessageInput & {
           durationMs?: number;
         },
       );
@@ -266,7 +266,7 @@ export class PublicCapabilityService {
       return service.show(
         source,
         "message",
-        message.parse(input) as import("@anypal/contracts").MessageInput,
+        message.parse(input) as import("@yomni/contracts").MessageInput,
       );
     if (operation === "interaction.close") {
       service.close(source, idInput.parse(input).id);
@@ -280,7 +280,7 @@ export class PublicCapabilityService {
       service.update(
         source,
         v.id,
-        v.patch as Partial<import("@anypal/contracts").MessageInput>,
+        v.patch as Partial<import("@yomni/contracts").MessageInput>,
       );
       return;
     }
@@ -291,7 +291,7 @@ export class PublicCapabilityService {
       const value = await service.dialog(
         source,
         kind,
-        dialogInput.parse(input) as import("@anypal/contracts").DialogInput,
+        dialogInput.parse(input) as import("@yomni/contracts").DialogInput,
       );
       return kind === "confirm"
         ? value === true

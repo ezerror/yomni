@@ -17,7 +17,7 @@ const profile = join(artifacts, "profile");
 const projectPath = join(artifacts, "project");
 await mkdir(profile, { recursive: true });
 await mkdir(projectPath, { recursive: true });
-const marker = `PAL_COMMON_${randomUUID().replaceAll("-", "")}`;
+const marker = `YOMNI_COMMON_${randomUUID().replaceAll("-", "")}`;
 const original = `# Native common functions\n\nOriginal ${marker}\n`;
 const edited = `${original}\nSaved from the actual file editor ${marker}\n`;
 const readme = join(projectPath, "README.md");
@@ -114,14 +114,14 @@ const capture = async (name) => {
 try {
   const env = {
     ...process.env,
-    PAL_TEST_DATA: profile,
-    PAL_DATA_DIR: profile,
-    PAL_STARTUP_PROFILE: "1",
+    YOMNI_TEST_DATA: profile,
+    YOMNI_DATA_DIR: profile,
+    YOMNI_STARTUP_PROFILE: "1",
     ELECTRON_RENDERER_URL: "",
   };
   delete env.ELECTRON_RUN_AS_NODE;
-  delete env.PAL_PLUGINS_DIR;
-  delete env.PAL_TRUSTED_CORE_PLUGINS_DIR;
+  delete env.YOMNI_PLUGINS_DIR;
+  delete env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
   step("launch production bootstrap");
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],

@@ -3,8 +3,8 @@ import {
   HOST_CAPABILITIES,
   hostCompatibilityIssues,
   requiredHostCapabilities,
-} from "@anypal/contracts";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 
 const consumer = () =>
   parsePluginManifest({

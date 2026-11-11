@@ -1,4 +1,4 @@
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
 import { lstat, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import {
   dirname,
@@ -6,8 +6,8 @@ import {
   relative,
   resolve,
   sep,
-} from "@anypal/plugin-sdk/workspace-path";
-import type { ModelRequest } from "@anypal/contracts";
+} from "@yomni/plugin-sdk/workspace-path";
+import type { ModelRequest } from "@yomni/contracts";
 import type { RuntimePorts } from "../adapter";
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;

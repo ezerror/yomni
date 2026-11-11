@@ -7,7 +7,7 @@ import type {
   ToolCall,
 } from "./domain";
 type ExternalToolEvent = Extract<AgentEvent, { type: "external-tool" }>;
-/** External tool results are evidence, never jobs in PAL's tool execution/recovery queue. */
+/** External tool results are evidence, never jobs in Yomni's tool execution/recovery queue. */
 export class CliToolProjection {
   private pending = new Map<string, ToolCall>();
   private finished = new Set<string>();

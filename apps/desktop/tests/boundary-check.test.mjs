@@ -52,18 +52,30 @@ afterEach(() => {
 });
 
 it.each([
-  ['import { secret } from "../../../apps/desktop/src/internal";', "apps/desktop/src"],
+  [
+    'import { secret } from "../../../apps/desktop/src/internal";',
+    "apps/desktop/src",
+  ],
   [
     'export { helper } from "../../../apps/desktop/tests/helper";',
     "apps/desktop/tests",
   ],
-  ['const internal = require("../../../apps/desktop/src/internal");', "apps/desktop/src"],
-  ['const internal = import("../../../apps/desktop/src/internal");', "apps/desktop/src"],
+  [
+    'const internal = require("../../../apps/desktop/src/internal");',
+    "apps/desktop/src",
+  ],
+  [
+    'const internal = import("../../../apps/desktop/src/internal");',
+    "apps/desktop/src",
+  ],
   [
     'type Internal = import("../../../apps/desktop/src/internal").Secret;',
     "apps/desktop/src",
   ],
-  ['import internal = require("../../../apps/desktop/src/internal");', "apps/desktop/src"],
+  [
+    'import internal = require("../../../apps/desktop/src/internal");',
+    "apps/desktop/src",
+  ],
 ])("rejects a plugin crossing through %s", (source, target) => {
   put("plugins/sample/src/index.ts", source);
   const result = run();
@@ -83,7 +95,7 @@ it("rejects absolute imports", () => {
 it("rejects unresolved private host aliases in plugin tests", () => {
   put(
     "plugins/sample/tests/integration.ts",
-    'import { internal } from "@pal-host/../apps/desktop/src/internal";',
+    'import { internal } from "@yomni-host/../apps/desktop/src/internal";',
   );
   const result = run();
   expect(result.status).toBe(1);

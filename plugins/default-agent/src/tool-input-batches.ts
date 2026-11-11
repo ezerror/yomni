@@ -1,4 +1,4 @@
-import type { ModelStreamEvent } from "@anypal/contracts";
+import type { ModelStreamEvent } from "@yomni/contracts";
 import { clearTimeout, setTimeout } from "node:timers";
 
 const PREVIEW_INTERVAL_MS = 32;

@@ -1,12 +1,12 @@
-import { ResourceContentClient } from "@anypal/plugin-sdk/resource-content";
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
-import { composerSourceContributions } from "@anypal/plugin-sdk/composer-source";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginCommandDeclaration } from "@anypal/contracts";
+import { ResourceContentClient } from "@yomni/plugin-sdk/resource-content";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+import { composerSourceContributions } from "@yomni/plugin-sdk/composer-source";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginCommandDeclaration } from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
-import { declaredTool, type ToolContext } from "@anypal/plugin-sdk/agent";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { declaredTool, type ToolContext } from "@yomni/plugin-sdk/agent";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { readWorkspace } from "./read";
 import { WorkspaceWriter } from "./write";
 import { registerPresentation } from "./ui";
@@ -52,13 +52,13 @@ const activateContributions: PluginModule["activate"] = async (host) => {
     if (!commands) throw new Error("Host command client unavailable");
     return commands;
   };
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin((yomni) => {
     for (const provider of manifest.declarations.provides.providers)
-      pal.providers.register(provider);
+      yomni.providers.register(provider);
     for (const definition of manifest.declarations.provides.commands.filter(
       (c) => !c.id.includes(".presentation."),
     )) {
-      pal.command.register({
+      yomni.command.register({
         ...(definition as PluginCommandDeclaration),
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,
@@ -113,7 +113,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         },
       });
     }
-    registerPresentation(pal);
+    registerPresentation(yomni);
   }).activate(host);
   const actions = [
     ["filesystem_read", "read"],

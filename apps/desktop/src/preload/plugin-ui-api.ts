@@ -1,6 +1,6 @@
-import { unwrapHostResult, type HostResult } from "@anypal/contracts";
+import { unwrapHostResult, type HostResult } from "@yomni/contracts";
 import { ipcRenderer } from "electron";
-import type { PluginUiHostApi, PluginUiView } from "@anypal/contracts";
+import type { PluginUiHostApi, PluginUiView } from "@yomni/contracts";
 import {
   unwrapToolSlotReply,
   type ToolSlotReply,

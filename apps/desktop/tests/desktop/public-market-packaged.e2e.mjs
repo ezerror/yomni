@@ -2,25 +2,28 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
-const targetPlugin = process.env.PAL_MARKET_TEST_PLUGIN;
-const dependencyPlugin = process.env.PAL_MARKET_TEST_DEPENDENCY;
+const targetPlugin =
+  process.env.YOMNI_MARKET_TEST_PLUGIN ?? process.env.PAL_MARKET_TEST_PLUGIN;
+const dependencyPlugin =
+  process.env.YOMNI_MARKET_TEST_DEPENDENCY ??
+  process.env.PAL_MARKET_TEST_DEPENDENCY;
 if (!targetPlugin || !dependencyPlugin || targetPlugin === dependencyPlugin)
   throw new Error(
-    "Set PAL_MARKET_TEST_PLUGIN and PAL_MARKET_TEST_DEPENDENCY to a published dependency fixture pair",
+    "Set YOMNI_MARKET_TEST_PLUGIN and YOMNI_MARKET_TEST_DEPENDENCY to a published dependency fixture pair",
   );
 const evidence = await mkdtemp(resolve("artifacts/public-market-"));
 const profile = join(evidence, "profile");
 await mkdir(profile, { recursive: true });
 const env = {
   ...process.env,
-  PAL_DATA_DIR: profile,
+  YOMNI_DATA_DIR: profile,
   ELECTRON_RENDERER_URL: "",
 };
 for (const key of [
   "ELECTRON_RUN_AS_NODE",
-  "PAL_PLUGINS_DIR",
-  "PAL_DEFAULT_CONFIG",
-  "PAL_CONFIG",
+  "YOMNI_PLUGINS_DIR",
+  "YOMNI_DEFAULT_CONFIG",
+  "YOMNI_CONFIG",
   "GH_TOKEN",
   "GITHUB_TOKEN",
 ])
@@ -85,9 +88,13 @@ try {
   assert.ok(catalog.entries.length > 0, "Published fixture catalog required");
   result.error = catalog.error;
   assert.ok(!catalog.error, catalog.error);
-  assert.ok(catalog.entries.every((entry) =>
-    typeof entry.packageName === "string" && entry.registry === catalog.source.registry,
-  ));
+  assert.ok(
+    catalog.entries.every(
+      (entry) =>
+        typeof entry.packageName === "string" &&
+        entry.registry === catalog.source.registry,
+    ),
+  );
   await page.getByRole("tab", { name: "发现", exact: true }).click();
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setSize(1920, 1080),

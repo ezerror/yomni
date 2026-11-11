@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 import { messagePluginAttachments } from "../ui/content/plugin-message-attachments";
 const attachment = { owner: "fixture.plugin", id: "fixture.plugin.view", resource: "opaque-reference" };
 

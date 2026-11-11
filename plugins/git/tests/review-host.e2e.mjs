@@ -40,7 +40,7 @@ for (const name of ["file-manager", "terminal"])
   );
 {
   const source = resolve(
-    process.env.PAL_TEST_REVIEW_DIRECTORY ?? "../../plugins/git",
+    (process.env.YOMNI_TEST_REVIEW_DIRECTORY ?? process.env.PAL_TEST_REVIEW_DIRECTORY) ?? "../../plugins/git",
   );
   await symlink(
     source,
@@ -134,13 +134,13 @@ await writeFile(
 const bootstrap = join(data, "bootstrap.mjs");
 await writeFile(
   bootstrap,
-  `import {app,BrowserWindow} from "electron";app.setPath("userData",process.env.PAL_TEST_DATA);app.on("browser-window-created",(_,window)=>window.webContents.setBackgroundThrottling(false));BrowserWindow.prototype.show=function(){};BrowserWindow.prototype.showInactive=function(){};await import(${JSON.stringify(pathToFileURL(resolve("out/main/index.js")).href)});`,
+  `import {app,BrowserWindow} from "electron";app.setPath("userData",process.env.YOMNI_TEST_DATA);app.on("browser-window-created",(_,window)=>window.webContents.setBackgroundThrottling(false));BrowserWindow.prototype.show=function(){};BrowserWindow.prototype.showInactive=function(){};await import(${JSON.stringify(pathToFileURL(resolve("out/main/index.js")).href)});`,
 );
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_PLUGINS_DIR: join(data, "plugins"),
-  PAL_CONFIG: "",
+  YOMNI_TEST_DATA: data,
+  YOMNI_PLUGINS_DIR: join(data, "plugins"),
+  YOMNI_CONFIG: "",
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

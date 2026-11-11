@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { PluginCommandExecution } from "@anypal/plugin-sdk";
+import type { PluginCommandExecution } from "@yomni/plugin-sdk";
 type Commands = PluginCommandExecution["command"];
 const scope = new AsyncLocalStorage<Commands>();
 export function withCommands<T>(

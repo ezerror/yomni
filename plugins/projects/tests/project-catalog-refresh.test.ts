@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiChange, ProjectSnapshot } from "@anypal/contracts";
+import type { PluginUiChange, ProjectSnapshot } from "@yomni/contracts";
 vi.mock(
-  "@anypal/ui-runtime/latest-refresh",
+  "@yomni/ui-runtime/latest-refresh",
   () => import("../../../packages/ui-runtime/src/latest-refresh"),
 );
 
@@ -28,10 +28,10 @@ vi.mock("react", async (original) => ({
     return [value, setter];
   },
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({}),
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", async () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
   ...(await vi.importActual<
     typeof import("../../../packages/plugin-sdk/src/application-clients")
   >("../../../packages/plugin-sdk/src/application-clients")),

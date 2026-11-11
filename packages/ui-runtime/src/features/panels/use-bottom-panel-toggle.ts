@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { localizeMetadata } from "@anypal/contracts";
+import { localizeMetadata } from "@yomni/contracts";
 import { useStableEvent } from "../../hooks/useStableEvent";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import { paneIds, visibleExpandedPane, regionForPane } from "./dock-layout";

@@ -4,13 +4,13 @@ import type {
   ServiceBinding,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   FrontendServiceCallRequest,
   FrontendServiceOpenRequest,
   FrontendServiceChannel,
   FrontendServiceChunk,
-} from "@anypal/contracts/frontend-services";
+} from "@yomni/contracts/frontend-services";
 import { raceAbort, ServiceError } from "./service-channel";
 
 export const frontendServiceCallSchema = z

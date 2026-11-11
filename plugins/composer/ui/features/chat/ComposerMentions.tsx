@@ -7,8 +7,8 @@ import {
   type Ref,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { AtSign } from "@anypal/ui/icons";
-import type { ComposerContextReference } from "@anypal/contracts";
+import { AtSign } from "@yomni/ui/icons";
+import type { ComposerContextReference } from "@yomni/contracts";
 
 export interface MentionNavigation {
   key(key: string): void;

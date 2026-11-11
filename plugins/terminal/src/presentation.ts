@@ -1,24 +1,24 @@
 import manifest from "../pal-manifest.json";
-import type { PluginRegistration } from "@anypal/plugin-sdk";
+import type { PluginRegistration } from "@yomni/plugin-sdk";
 import {
   localizeMetadata,
   type PluginCommandDeclaration,
   type ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { TerminalSessions } from "./sessions";
 import type { InteractiveCommands } from "./interactive";
 
 export function registerTerminalPresentation(
-  pal: PluginRegistration,
+  yomni: PluginRegistration,
   sessions: TerminalSessions,
   interactive: InteractiveCommands,
 ) {
   for (const item of manifest.declarations.consumes.slots)
-    pal.slots.contribute(item);
+    yomni.slots.contribute(item);
   for (const definition of manifest.declarations.provides.commands.filter((c) =>
     c.id.startsWith("pal.terminal.presentation."),
   )) {
-    pal.command.register({
+    yomni.command.register({
       ...(definition as PluginCommandDeclaration),
       inputSchema: definition.inputSchema,
       requiredPermissions: definition.requiredPermissions,

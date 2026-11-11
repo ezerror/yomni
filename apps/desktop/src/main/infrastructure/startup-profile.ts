@@ -4,7 +4,11 @@ export async function profileStartup<T>(
   operation: () => T | Promise<T>,
   details: { pluginId?: string; files?: number } = {},
 ): Promise<T> {
-  if (process.env.PAL_STARTUP_PROFILE !== "1") return operation();
+  if (
+    (process.env.YOMNI_STARTUP_PROFILE ?? process.env.PAL_STARTUP_PROFILE) !==
+    "1"
+  )
+    return operation();
   const startedMs = Math.round(process.uptime() * 1000);
   const started = performance.now();
   let status = "failed";

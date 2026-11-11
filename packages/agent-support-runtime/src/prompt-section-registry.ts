@@ -3,9 +3,9 @@ import type {
   PromptSectionDeclaration,
   PromptSectionContribution,
   PromptSectionRequest,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
-import { abortable as cancellable } from "@anypal/plugin-sdk";
+import { abortable as cancellable } from "@yomni/plugin-sdk";
 
 /** Owner-scoped, disposable workspace material appended to the system policy. */
 export class PromptSectionRegistry {

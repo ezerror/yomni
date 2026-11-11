@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
-import { localizeMetadata } from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { localizeMetadata } from "@yomni/contracts";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { readPluginManifest } from "./fixtures/plugin-package";
 import { fileURLToPath } from "node:url";
 const manifest = readPluginManifest(

@@ -4,8 +4,8 @@ import type {
   PluginMarketEntry,
   PluginInstallPlanItem,
   ServiceBindings,
-} from "@anypal/contracts";
-import { hostCompatibilityIssues } from "@anypal/contracts";
+} from "@yomni/contracts";
+import { hostCompatibilityIssues } from "@yomni/contracts";
 import { HostError } from "../infrastructure/host-error";
 
 export interface InstalledCandidate {

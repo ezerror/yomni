@@ -2,10 +2,10 @@ import { expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext, ServiceHandle } from "@anypal/contracts/plugin";
-import { SKILL_SOURCE_CONTRACT } from "@anypal/contracts/skills";
-import { TOOL_GUARDS_CONTRACT } from "@anypal/contracts/tool-provider";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
+import { SKILL_SOURCE_CONTRACT } from "@yomni/contracts/skills";
+import { TOOL_GUARDS_CONTRACT } from "@yomni/contracts/tool-provider";
 import { createSkillSource } from "../../../packages/plugin-sdk/src/skill-source";
 import { createDirectorySkillResources } from "../../../packages/plugin-sdk/src/skill-source-resources";
 import { createToolHookProviders } from "../../../packages/plugin-sdk/src/tool-hook-provider";
@@ -216,7 +216,7 @@ it("typed clients forward optional caller deadlines without adding or replacing 
     async (
       _method: string,
       _input: unknown,
-      _scope?: import("@anypal/contracts/plugin").ServiceCallScope,
+      _scope?: import("@yomni/contracts/plugin").ServiceCallScope,
     ) => ({}),
   );
   const handle = { call } as unknown as ServiceHandle;

@@ -5,13 +5,13 @@ import type {
   ScheduledTaskSource,
   ScheduledTaskWorkspace,
 } from "./domain";
-import type { RunExecutionTarget } from "@anypal/contracts/run-execution";
-import type { ConversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
-import type { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import type { RunExecutionTarget } from "@yomni/contracts/run-execution";
+import type { ConversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
+import type { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import type {
   WorktreesClient,
   WorktreeResource,
-} from "@anypal/plugin-sdk/worktrees";
+} from "@yomni/plugin-sdk/worktrees";
 import type { ModelProfileService } from "./model-profile-service";
 import type { RunService } from "./run-service";
 import { validateSelectionReasoning } from "./run-input-service";

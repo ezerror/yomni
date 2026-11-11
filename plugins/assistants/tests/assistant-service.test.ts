@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { SessionId } from "@anypal/contracts";
+import type { SessionId } from "@yomni/contracts";
 import {
   AssistantService,
   type AssistantServicePorts,

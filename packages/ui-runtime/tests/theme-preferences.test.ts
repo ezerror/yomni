@@ -3,7 +3,7 @@ import {
   appearancePresets,
   resolveTypography,
   appearanceVariables,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   readThemePreferences,
   themeAppearance,
@@ -15,7 +15,7 @@ import { codexThemePresets } from "../src/theme/codex-themes";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("theme preference migration", () => {
-  it("defaults both modes to monochrome PAL with the original accent", () => {
+  it("defaults both modes to monochrome Yomni with the original accent", () => {
     vi.stubGlobal("localStorage", { getItem: () => null });
     for (const mode of ["light", "dark"] as const) {
       const preferences = { ...readThemePreferences(), mode };
@@ -122,7 +122,7 @@ describe("theme preference migration", () => {
     expect(themeAppearance(preferences).colors.background).toBe("#234567");
     expect(pluginThemeSnapshot(preferences).accent).toBe("#123456");
   });
-  it("migrates retired built-in presets to PAL", () => {
+  it("migrates retired built-in presets to Yomni", () => {
     vi.stubGlobal("localStorage", {
       getItem: () =>
         JSON.stringify({

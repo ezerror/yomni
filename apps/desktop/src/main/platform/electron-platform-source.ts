@@ -1,19 +1,19 @@
-import { PLATFORM_WINDOW_DELIVERY_CONTRACT } from "@anypal/contracts/platform-window";
+import { PLATFORM_WINDOW_DELIVERY_CONTRACT } from "@yomni/contracts/platform-window";
 import {
   PLATFORM_WINDOW_CONTENT_KIND,
   PLATFORM_MAIN_WINDOW_SLOT,
   PLATFORM_APPLICATION_CONTRACT,
   type PlatformApplicationInfo,
-} from "@anypal/contracts/platform-window";
-import type { PluginSource } from "@anypal/plugin-host";
+} from "@yomni/contracts/platform-window";
+import type { PluginSource } from "@yomni/plugin-host";
 import { z } from "zod";
-import { SECURE_STORAGE_CONTRACT } from "@anypal/contracts/secure-storage";
+import { SECURE_STORAGE_CONTRACT } from "@yomni/contracts/secure-storage";
 import {
   IMAGE_CODEC_CONTRACT,
   type ImageCodecInspection,
   type ImageCodecTransformInput,
   type ImageCodecTransformResult,
-} from "@anypal/contracts/image-codec";
+} from "@yomni/contracts/image-codec";
 
 export const ELECTRON_PLATFORM_OWNER = "pal.platform-electron";
 export const PLATFORM_SHELL_CONTRACT = {
@@ -65,7 +65,7 @@ const openerInput = pathInput.extend({ id: z.string().min(1) }).strict();
 const emptyInput = z.object({}).strict();
 const plaintextInput = z.object({ value: z.string() }).strict();
 const ciphertextInput = z.object({ ciphertext: z.string().min(1) }).strict();
-const windowKinds: readonly import("@anypal/contracts").PluginKindDefinition[] =
+const windowKinds: readonly import("@yomni/contracts").PluginKindDefinition[] =
   [
     {
       id: PLATFORM_WINDOW_CONTENT_KIND,
@@ -84,7 +84,7 @@ const windowKinds: readonly import("@anypal/contracts").PluginKindDefinition[] =
       },
     },
   ];
-const windowSlots: readonly import("@anypal/contracts").PluginSlotDefinition[] =
+const windowSlots: readonly import("@yomni/contracts").PluginSlotDefinition[] =
   [
     {
       id: PLATFORM_MAIN_WINDOW_SLOT,

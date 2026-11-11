@@ -1,10 +1,10 @@
 import type {
   PluginModule,
   PluginPermissionDefinition,
-} from "@anypal/contracts/plugin";
-import { LINK_PREVIEW_CONTRACT } from "@anypal/contracts/link-preview";
-import { networkFetch } from "@anypal/plugin-sdk/network-transport";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/plugin";
+import { LINK_PREVIEW_CONTRACT } from "@yomni/contracts/link-preview";
+import { networkFetch } from "@yomni/plugin-sdk/network-transport";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { z } from "zod";
 import { LinkPreviewService } from "./link-preview-service";
 import manifest from "../pal-manifest.json";

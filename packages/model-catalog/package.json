@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/model-catalog",
+  "name": "@yomni/model-catalog",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -8,7 +8,7 @@
     "./token-counter": "./src/token-counter.ts"
   },
   "dependencies": {
-    "@anypal/contracts": "0.1.0",
+    "@yomni/contracts": "0.1.0",
     "gpt-tokenizer": "4.1.0"
   }
 }

@@ -162,7 +162,10 @@ describe("pnpm-backed plugin preparation", () => {
     }
   }, 60000);
 
-  it.runIf(process.env.PAL_REAL_PNPM_TEST === "1")(
+  it.runIf(
+    (process.env.YOMNI_REAL_PNPM_TEST ?? process.env.PAL_REAL_PNPM_TEST) ===
+      "1",
+  )(
     "runs explicitly approved dependency builds through pnpm",
     async () => {
       const { root, archive, sha256 } = await fixture();
@@ -228,7 +231,10 @@ describe("pnpm-backed plugin preparation", () => {
     expect(await readdir(installations)).toEqual([]);
   });
 
-  it.runIf(process.env.PAL_REAL_PNPM_TEST === "1")(
+  it.runIf(
+    (process.env.YOMNI_REAL_PNPM_TEST ?? process.env.PAL_REAL_PNPM_TEST) ===
+      "1",
+  )(
     "installs real npm dependencies without scripts or host module injection",
     async () => {
       const { root, archive, sha256 } = await fixture();

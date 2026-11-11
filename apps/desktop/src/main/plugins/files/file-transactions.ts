@@ -1,13 +1,13 @@
-import type { FileSnapshotResult } from "@anypal/contracts";
+import type { FileSnapshotResult } from "@yomni/contracts";
 import { createHash, randomUUID } from "node:crypto";
-import * as fs from "@anypal/plugin-sdk/workspace-fs";
+import * as fs from "@yomni/plugin-sdk/workspace-fs";
 import {
   dirname,
   basename,
   join,
   isRemotePath,
-} from "@anypal/plugin-sdk/workspace-path";
-import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
+} from "@yomni/plugin-sdk/workspace-path";
+import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
 
 const digest = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");

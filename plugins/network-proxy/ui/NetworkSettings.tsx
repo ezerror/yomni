@@ -1,10 +1,10 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, Input, Select } from "@anypal/ui/primitives";
-import { Form, FormItem, SettingsPanel } from "@anypal/ui/settings";
-import type { NetworkProxyMode, NetworkProxySettings } from "@anypal/contracts";
+import { Button, Input, Select } from "@yomni/ui/primitives";
+import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
+import type { NetworkProxyMode, NetworkProxySettings } from "@yomni/contracts";
 
 const DEFAULT_BYPASS = "localhost,127.0.0.1,::1,<local>";
 

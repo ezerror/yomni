@@ -1,12 +1,12 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useMemo } from "react";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import type {
   PluginConfigUpdate,
   PluginMarketSource,
   RevisionFiles,
-} from "@anypal/contracts";
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/contracts";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 
 export function usePluginActions() {
   const platform = useApplicationPlatform();

@@ -3,19 +3,19 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { randomUUID } from "node:crypto";
 import { afterEach, expect, it, vi } from "vitest";
-import type { PluginContext } from "@anypal/contracts";
+import type { PluginContext } from "@yomni/contracts";
 import {
   PluginRuntime,
   parsePluginManifest,
   parsePluginPackage,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import {
   assertServiceCallPermissions,
   __bindPluginModule,
-} from "@anypal/plugin-sdk";
+} from "@yomni/plugin-sdk";
 import { activate } from "../src/index";
 import declaration from "../pal-manifest.json";
 import packageJson from "../package.json";

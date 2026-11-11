@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { ServiceCallContext } from "@anypal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { ServiceCallContext } from "@yomni/contracts";
 vi.mock("electron", () => ({
   BrowserWindow: {},
   WebContentsView: class {},

@@ -1,7 +1,7 @@
 import * as React from "react";
 import { createRoot } from "react-dom/client";
-import * as uiFull from "@anypal/ui";
-import type { PluginSurfaceSnapshot } from "@anypal/contracts";
+import * as uiFull from "@yomni/ui";
+import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 
 globalThis.__palTrustedRenderer = { react: React, uiFull };
 const { default: Workbench } = await import("/workbench.js");
@@ -62,8 +62,8 @@ function App() {
         {
           height: "100%",
           width: "100%",
-          "--mu-font": '"Segoe UI", "PAL host fixture", sans-serif',
-          "--mu-content-font": '"Segoe UI", "PAL host fixture", sans-serif',
+          "--mu-font": '"Segoe UI", "Yomni host fixture", sans-serif',
+          "--mu-content-font": '"Segoe UI", "Yomni host fixture", sans-serif',
           "--mu-ui-size": "13px",
         } as React.CSSProperties
       }

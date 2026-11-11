@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Check, Copy, Eye, EyeOff, Pencil, Plug, Plus, RefreshCw, Search, SlidersHorizontal, Terminal, Trash2 } from "@anypal/ui/icons";
-import { Button, Dialog, DialogInset, DialogNotice, DialogSection, Input, ManageItem, ModelCard, ModelCardSection, RequestHeadersEditor, Select, Tabs, TabsList, TabsTrigger, type Locale } from "@anypal/ui";
-import { ReasoningEffortControl, type ReasoningEffort } from "@anypal/ui/agent";
-import { Form, FormItem, SettingsPage, SettingsPanel } from "@anypal/ui/settings";
+import { Check, Copy, Eye, EyeOff, Pencil, Plug, Plus, RefreshCw, Search, SlidersHorizontal, Terminal, Trash2 } from "@yomni/ui/icons";
+import { Button, Dialog, DialogInset, DialogNotice, DialogSection, Input, ManageItem, ModelCard, ModelCardSection, RequestHeadersEditor, Select, Tabs, TabsList, TabsTrigger, type Locale } from "@yomni/ui";
+import { ReasoningEffortControl, type ReasoningEffort } from "@yomni/ui/agent";
+import { Form, FormItem, SettingsPage, SettingsPanel } from "@yomni/ui/settings";
 
 type Service = { id: string; name: string; endpoint: string; protocol: string; models: number; enabled: boolean };
 type Model = { id: string; alias: string; enabled: boolean; context: string; output: string; budget: string; efforts: ReasoningEffort[] };

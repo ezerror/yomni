@@ -1,9 +1,9 @@
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { UiProvider } from "@anypal/ui/provider";
-import "@anypal/ui/styles.css";
+import { UiProvider } from "@yomni/ui/provider";
+import "@yomni/ui/styles.css";
 import {
   readThemePreferences,
   saveThemePreferences,
@@ -15,7 +15,7 @@ import {
   themeAppearance,
   resolvedThemeMode,
   THEME_CHANGE_EVENT,
-} from "@anypal/ui-runtime/theme";
+} from "@yomni/ui-runtime/theme";
 import "./appearance.css";
 import "./theme-plugin.css";
 

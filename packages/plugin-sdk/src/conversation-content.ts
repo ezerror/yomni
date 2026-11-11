@@ -2,7 +2,7 @@ import type {
   ChatMessage,
   Conversation,
   ConversationActor,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 /** Display the user's intent, not the compiled model payload kept in native history. */
 export function displayMessageContent(

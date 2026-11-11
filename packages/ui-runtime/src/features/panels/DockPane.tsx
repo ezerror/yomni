@@ -1,10 +1,10 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useTabReorder } from "./use-tab-reorder";
 import { showPanelMenu, showPanelTabList } from "./panel-menu";
-import { localizeMetadata } from "@anypal/contracts";
+import { localizeMetadata } from "@yomni/contracts";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, Maximize2, Minimize2, Plus } from "@anypal/ui/icons";
+import { ChevronDown, Maximize2, Minimize2, Plus } from "@yomni/ui/icons";
 import {
   PanelDockLauncherItem,
   PanelDockAction,
@@ -15,8 +15,8 @@ import {
   PanelDockTab,
   PanelTabStrip,
   PanelDockToolbar,
-} from "@anypal/ui/panel-dock";
-import { Tooltip } from "@anypal/ui/tooltip";
+} from "@yomni/ui/panel-dock";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { usePanels } from "./PanelProvider";
 import { PanelTabIcon } from "./PanelTabIcon";
 import { panelIcon } from "./panel-icons";

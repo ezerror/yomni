@@ -1,4 +1,4 @@
-import type { HostErrorCode } from "@anypal/contracts";
+import type { HostErrorCode } from "@yomni/contracts";
 
 /** Domain failure payload; the transport decides how to present it. */
 export class ProjectError extends Error {

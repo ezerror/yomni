@@ -3,7 +3,7 @@ import type {
   StorageSnapshot,
   StorageUsage,
   StorageCategory,
-} from "@anypal/contracts/storage-usage";
+} from "@yomni/contracts/storage-usage";
 /** UI aggregation belongs here. The native scanner only labels native/plugin ownership. */
 export class StorageUsageService {
   private state: StorageSnapshot = { status: "scanning", usage: null };

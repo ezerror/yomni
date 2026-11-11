@@ -4,17 +4,17 @@ import {
   modelEfforts,
   modelDefaultEffort,
   modelInputModalities,
-} from "@anypal/model-catalog";
+} from "@yomni/model-catalog";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   CliReasoningOption,
   ModelProfile,
   ModelSelection,
-} from "@anypal/contracts";
-import { ModelSelector } from "@anypal/ui/model-selector";
-import { ModelCapabilities } from "@anypal/ui/model-capabilities";
-import { ModelBrandIcon } from "@anypal/ui/model-brand-icon";
+} from "@yomni/contracts";
+import { ModelSelector } from "@yomni/ui/model-selector";
+import { ModelCapabilities } from "@yomni/ui/model-capabilities";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 
 interface Props {
   readonly profiles: readonly ModelProfile[];

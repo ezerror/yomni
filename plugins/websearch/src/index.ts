@@ -1,14 +1,14 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import {
   definePlugin,
   type PluginManifest,
   type PluginModule,
-} from "@anypal/plugin-sdk";
-import { type ToolContribution } from "@anypal/plugin-sdk/agent";
+} from "@yomni/plugin-sdk";
+import { type ToolContribution } from "@yomni/plugin-sdk/agent";
 import { SearchDiagnostics } from "./diagnostics";
-import { scanBrowsers } from "@anypal/plugin-sdk/browser";
-import { BrowserDriver } from "@anypal/plugin-sdk/browser";
+import { scanBrowsers } from "@yomni/plugin-sdk/browser";
+import { BrowserDriver } from "@yomni/plugin-sdk/browser";
 import { config, settings } from "./config";
 import { fetchDefinition, fetchPage } from "./fetch";
 import { searchDefinition } from "./search";
@@ -146,11 +146,11 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       },
     },
   ];
-  const registered = await definePlugin((pal) => {
+  const registered = await definePlugin((yomni) => {
     for (const contribution of manifest.declarations.consumes.slots)
-      pal.slots.contribute(contribution);
+      yomni.slots.contribute(contribution);
     for (const declaration of manifest.declarations.provides.commands)
-      pal.command.register({
+      yomni.command.register({
         ...declaration,
         visibility: declaration.visibility as "public" | "private",
         async run(input, execution) {

@@ -6,10 +6,10 @@ import type {
   PluginManifest,
   ServiceHandle,
   PluginContext,
-} from "@anypal/contracts/plugin";
-import type { ModelProfile } from "@anypal/contracts/model-profiles";
-import { PluginRuntime, parsePluginPackage } from "@anypal/plugin-host";
-import { __bindPluginModule } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/plugin";
+import type { ModelProfile } from "@yomni/contracts/model-profiles";
+import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
+import { __bindPluginModule } from "@yomni/plugin-sdk";
 import { BackgroundModelsClient } from "../../../packages/plugin-sdk/src/background-models";
 import modelsPackage from "../../models/package.json";
 import modelsDeclaration from "../../models/pal-manifest.json";

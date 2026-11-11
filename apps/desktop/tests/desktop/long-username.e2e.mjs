@@ -11,7 +11,7 @@ try {
   await mkdir(screenshots, { recursive: true });
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   let page = await app.firstWindow();
   page = await setupAdministrator(app, page, {

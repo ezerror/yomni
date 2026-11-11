@@ -3,7 +3,7 @@ import type {
   PluginContributions,
   PluginUiContribution,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   builtSource,
   runOwnerFixture,

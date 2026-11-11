@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ModelAdapter, RunId, SessionId } from "@anypal/contracts";
+import type { ModelAdapter, RunId, SessionId } from "@yomni/contracts";
 import { observationGenerator } from "../src/observation-generation";
 
 const scope = {

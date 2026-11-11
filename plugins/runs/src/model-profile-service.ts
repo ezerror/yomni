@@ -5,14 +5,14 @@ import type {
   ModelProfile,
   StartRunInput,
 } from "./domain";
-import type { ResolvedModelSelection } from "@anypal/contracts/model-profiles";
+import type { ResolvedModelSelection } from "@yomni/contracts/model-profiles";
 import type {
   ServiceBinding,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
-import { MODEL_INFERENCE_CONTRACT } from "@anypal/contracts/model-inference";
-import { modelInferenceAdapter } from "@anypal/plugin-sdk/model-inference";
+} from "@yomni/contracts/plugin";
+import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
+import { modelInferenceAdapter } from "@yomni/plugin-sdk/model-inference";
 
 /** Run-owned consumer of public profile/selection services; never owns configuration or credentials. */
 export class ModelProfileService {

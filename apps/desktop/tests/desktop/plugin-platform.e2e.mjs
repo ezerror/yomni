@@ -15,12 +15,12 @@ const root = source
   : await prepareBundledPlugins(undefined, join(artifacts, "bundled"));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
-  PAL_PLUGINS_DIR: root,
-  PAL_TRUSTED_CORE_PLUGINS_DIR: root,
-  PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
-  PAL_STARTUP_PROFILE: "1",
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
+  YOMNI_PLUGINS_DIR: root,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: root,
+  YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
+  YOMNI_STARTUP_PROFILE: "1",
 };
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.ELECTRON_RENDERER_URL;

@@ -3,7 +3,7 @@ import {
   UI_DESCRIPTOR_KIND,
   type PluginUiContribution,
   type ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 import {

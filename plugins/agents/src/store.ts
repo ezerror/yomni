@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type {
   DelegateDefinition,
   ConversationExecutorDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { isReasoningEffort } from "./model-selection.ts";
 
 export interface Profile {

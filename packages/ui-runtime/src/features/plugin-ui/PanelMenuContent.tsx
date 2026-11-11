@@ -6,11 +6,11 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { UiProvider } from "@anypal/ui/provider";
-import { IconButton } from "@anypal/ui/primitives";
-import { PanelTabList } from "@anypal/ui/panel-dock";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { MenuSurface, MenuPanel, MenuAction } from "@anypal/ui/menu";
+import { UiProvider } from "@yomni/ui/provider";
+import { IconButton } from "@yomni/ui/primitives";
+import { PanelTabList } from "@yomni/ui/panel-dock";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { MenuSurface, MenuPanel, MenuAction } from "@yomni/ui/menu";
 import {
   X,
   ArrowLeft,
@@ -22,8 +22,8 @@ import {
   ChevronRight,
   Plus,
   RefreshCw,
-} from "@anypal/ui/icons";
-import type { PanelMenuRequest } from "@anypal/contracts";
+} from "@yomni/ui/icons";
+import type { PanelMenuRequest } from "@yomni/contracts";
 import { panelIcon } from "../panels/panel-icons";
 
 function MenuImage({ src, fallback }: { src: string; fallback: ReactNode }) {

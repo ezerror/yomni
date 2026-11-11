@@ -1,4 +1,4 @@
-# PAL 工作区开发规则
+# Yomni 工作区开发规则
 
 本文件适用于 `D:\pals` 工作区。遵守用户在当前任务中明确给出的要求；已确认的范围和偏好在后续修复中继续有效，不重复索取确认。发现本文件与实际代码、命令或目录不符时，先核对现状，再更新规则及相关文档。
 
@@ -27,7 +27,7 @@
 
 - 多语言以英文为首选开发语言，中文为次选语言。新增及修改的界面文案以英文为源文案，通过统一语言机制提供中文翻译，跟随宿主语言设置；公共组件、菜单、对话框、提示、空状态、状态标签和编辑器内置操作一起检查。不要在业务界面写死中文，不翻译用户文件名、正文和其他用户内容。
 
-- 临时提示优先用公共 `pal.toast`，确认和输入优先用 `pal.dialog` 或既有公共 `Dialog`；按钮、菜单、表单等优先用统一 UI 组件。**可预期的状态或冲突给出可执行提示，不把 `RemoteHostError`、原始 IPC/堆栈或内部异常文本直接写进页面正文。** 错误展示应说明用户下一步能做什么。
+- 临时提示优先用公共 `yomni.toast`，确认和输入优先用 `yomni.dialog` 或既有公共 `Dialog`；按钮、菜单、表单等优先用统一 UI 组件。**可预期的状态或冲突给出可执行提示，不把 `RemoteHostError`、原始 IPC/堆栈或内部异常文本直接写进页面正文。** 错误展示应说明用户下一步能做什么。
 - 排查或修改界面时，检查范围内是否仍手写了已有公共组件；适合替换的统一替换。公共组件缺少能力时优先补公共库；不适合替换时说明原因。验证主题继承、独立浮层或 ShadowRoot、首次绘制及切换过程，不只看最终静态画面。
 - 悬停和焦点提示使用统一 Tooltip，保留必要的 `aria-label`；不要用原生 `title` 代替 Tooltip。检查深浅主题、弹层裁剪以及原生网页视图遮挡；不得通过临时隐藏或重载网页来规避层级问题。
 - 面向用户的标题、状态、提示和 tooltip 不额外展示内部项目、会话、账户 ID，插件绑定、调试标识或宿主内部路径。诊断信息留在后台或开发者诊断中。
@@ -35,7 +35,7 @@
 
 ### 紧凑桌面界面
 
-- 默认面向鼠标和键盘；以用户参考图和附近已确认界面为准，不套用宽松网页或触屏尺寸。优先使用公共组件的紧凑样式，保留键盘操作和足够对比度；用户明确要求所有 PAL 界面不显示焦点轮廓或焦点光圈，包括公共组件、独立浮层和插件界面。
+- 默认面向鼠标和键盘；以用户参考图和附近已确认界面为准，不套用宽松网页或触屏尺寸。优先使用公共组件的紧凑样式，保留键盘操作和足够对比度；用户明确要求所有 Yomni 界面不显示焦点轮廓或焦点光圈，包括公共组件、独立浮层和插件界面。
 - 参考尺寸：图标 14–16px、细线字重；图标按钮交互区域 24–28px；普通菜单行高 28–30px；紧凑工具栏高 32–40px。不要为套数字裁切内容。
 - 小浮层按内容定宽：音量浮层约 136px，短操作菜单约 140–160px；长文本、表单和搜索选择器单独判断。不要沿用不合适的公共最小宽度，也不要用宽泛固定宽度撑大简单操作。
 - 区分图形尺寸、点击区域和容器留白；扩大点击目标时不要同步放大图标、字重、圆角和整块面板。局部覆盖公共样式须限定作用范围。44×44px 触控目标仅用于明确触屏需求或 `pointer: coarse`。
@@ -67,6 +67,7 @@
 - UI 调整完成后自己打开实际页面操作并截图审查，覆盖列表与详情、打开的菜单或浮层、深浅主题及窄窗口；检查对齐、留白、文字基线、主题切换、遮挡与键盘 Enter/Escape 等相关操作。截图要等动画稳定后再判断，不只检查 DOM 尺寸或构建结果。
 - 优先使用隔离资料目录验收，避免与用户正在使用的主窗口争抢输入或修改真实数据。报告实际操作范围、截图位置和未验证项；浏览器内核、缩放或系统字体渲染存在差异时如实说明，不宣称未经验证的逐像素一致。
 
+
 ## 5. 文档位置与维护
 
 - 纯说明性文档统一放在工作区根目录 `pal-docs/`，由 `pal-docs/README.md` 导航；不要误放到 `pal/docs/` 或程序源码目录。当前行为放 `development/`、`architecture/`、`plugins/`；未实现提案放 `design/` 并标明状态；长期决策放 `decisions/YYYY-MM-DD-<topic>.md`。
@@ -96,16 +97,16 @@
   | 隔离开发数据 | `npm run dev -- --user-dir <目录>`；全新临时资料用 `npm run dev:fresh` |
   | 联调一个内置插件 | `npm run dev -- --plugin terminal` |
   | 联调全部内置插件 | `npm run dev:all` |
-  | 联调外部插件 | `npm run dev -- --plugin ../external-plugins/pal-session-track` |
-  | 同步外部插件开发套件 | `npm run sync:devkit -- ../external-plugins/<name>` |
+  | 联调外部插件 | `npm run dev -- --plugin ../external-plugins/pal-bilibili-anime` |
+  | 同步外部插件开发套件 | `npm run sync:devkit -- ../external-plugins/<name> --local` |
   | 构建桌面应用 | `npm run build` |
   | 验证并准备内置成品 | `npm run build:plugins` |
   | 同步指定内置插件 | `npm run sync:plugins -- filesystem` |
   | UI 预览、检查与浏览器测试 | `npm run ui:dev`、`npm run ui:build`、`npm run ui:test` |
-  | 主体检查 | `npm --workspace @anypal/desktop run check` |
-  | 主体格式检查 | `npm --workspace @anypal/desktop run format:check` |
+  | 主体检查 | `npm --workspace @yomni/desktop run check` |
+  | 主体格式检查 | `npm --workspace @yomni/desktop run format:check` |
 
-- 内置包用 `npm --workspace @anypal/plugin-<name> run <script>`；外部插件在所属目录运行其 `package.json` 提供的脚本。宿主单测使用 Vitest，UI 站点浏览器测试使用 Playwright；测试命名沿用 `*.test.ts`、`*.test.mjs`、`*.spec.ts`。
+- 内置包用 `npm --workspace @yomni/plugin-<name> run <script>`；外部插件在所属目录运行其 `package.json` 提供的脚本。宿主单测使用 Vitest，UI 站点浏览器测试使用 Playwright；测试命名沿用 `*.test.ts`、`*.test.mjs`、`*.spec.ts`。
 - 以改动风险选择验证：小且可逆的改动不必堆测试；行为变化或回归风险明确时添加有意义的回归测试并运行受影响套件，集成变化使用相应 `test:integration`。不要编写仅复述实现的测试。没有统一数值覆盖率门槛。
 - 如实报告命令、结果、未通过项目与运行限制；针对 UI 的构建或静态检查不能替代真实窗口及交互验收。具体开发与打包流程见 `pal-docs/development/local-development.md`。
 ## 7. 提交、变更记录与发布

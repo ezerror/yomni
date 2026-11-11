@@ -4,12 +4,12 @@
     "jsx": "react-jsx",
     "customConditions": ["browser"],
     "paths": {
-      "@anypal/contracts": ["../../../packages/contracts/src/index.ts"],
-      "@anypal/plugin-sdk": [
+      "@yomni/contracts": ["../../../packages/contracts/src/index.ts"],
+      "@yomni/plugin-sdk": [
         "../../../packages/plugin-sdk/src/frontend-entry.ts"
       ],
-      "@anypal/plugin-sdk/*": ["../../../packages/plugin-sdk/src/*"],
-      "@anypal/contracts/*": ["../../../packages/contracts/src/*"]
+      "@yomni/plugin-sdk/*": ["../../../packages/plugin-sdk/src/*"],
+      "@yomni/contracts/*": ["../../../packages/contracts/src/*"]
     },
     "baseUrl": "."
   },

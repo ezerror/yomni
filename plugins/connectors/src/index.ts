@@ -1,19 +1,19 @@
 import { z } from "zod";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import type {
   PluginModule,
   PluginPermissionDefinition,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   CONNECTOR_CATALOG_CONTRACT,
   CONNECTOR_OPERATIONS_CONTRACT,
   CONNECTOR_OAUTH_CONTRACT,
   CONNECTOR_CONFIGURATION_READ_CONTRACT,
   MCP_CONFIGURATIONS_CONTRACT,
-} from "@anypal/contracts/connectors-entry";
-import { createDynamicToolProvider } from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/contracts/connectors-entry";
+import { createDynamicToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import manifest from "../pal-manifest.json";
 import { ConnectorsOwner } from "./owner";
 const id = z.string().trim().min(1).max(200);
@@ -63,7 +63,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       }),
   });
   return {
-    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {

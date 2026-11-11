@@ -27,7 +27,7 @@ const mark = (key) => {
 const env = {
   ...process.env,
   REMOTE_DEBUGGING_PORT: "0",
-  PAL_STARTUP_PROFILE: "1",
+  YOMNI_STARTUP_PROFILE: "1",
 };
 delete env.ELECTRON_RUN_AS_NODE;
 const child = spawn(

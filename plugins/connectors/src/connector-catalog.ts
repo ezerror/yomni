@@ -1,4 +1,4 @@
-import type { ConnectorDefinition } from "@anypal/contracts";
+import type { ConnectorDefinition } from "@yomni/contracts";
 
 /** Presets are data, not individual plugins. No connections are enabled by this catalog. */
 export const builtinConnectors: readonly ConnectorDefinition[] = [

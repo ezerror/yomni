@@ -1,17 +1,17 @@
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
-import { declaredTools } from "@anypal/plugin-sdk/agent";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
+import { declaredTools } from "@yomni/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { searchProject, type SearchInput } from "./ripgrep";
 import { researchProject, type ResearchInput } from "./research";
 const activateContributions: PluginModule["activate"] = async (host) => {
   workspaceServices(host);
   await import("@vscode/ripgrep");
-  const plugin = definePlugin((pal) => {
+  const plugin = definePlugin((yomni) => {
     for (const definition of manifest.declarations.provides.commands)
-      pal.command.register({
+      yomni.command.register({
         ...definition,
         visibility: "public",
         run: (raw, execution) =>

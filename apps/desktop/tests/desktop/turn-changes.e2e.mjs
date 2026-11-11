@@ -8,15 +8,15 @@ const bundle = await build({
   alias: {
     react: resolve("../../node_modules/react"),
     "react-dom": resolve("../../node_modules/react-dom"),
-    "@anypal/ui": "@anypal/ui",
+    "@yomni/ui": "@yomni/ui",
   },
   stdin: {
     resolveDir: process.cwd(),
     contents: `
 import React from "react";
 import {createRoot} from "react-dom/client";
-import {UiProvider,ModelSelector,PromptInputSurface,PromptInputToolbar,PromptInputActions,ChatToolbarButton,PromptInputSubmit} from "@anypal/ui";
-import "@anypal/ui/styles.css";
+import {UiProvider,ModelSelector,PromptInputSurface,PromptInputToolbar,PromptInputActions,ChatToolbarButton,PromptInputSubmit} from "@yomni/ui";
+import "@yomni/ui/styles.css";
 import "./../../plugins/workbench/src/frontend/features/chat/composer.css";
 import "./../../plugins/workbench/src/frontend/features/chat/messages.css";
 import {ApprovalModeMenu} from "./../../plugins/workbench/src/frontend/features/chat/ApprovalModeMenu";
@@ -35,7 +35,7 @@ h("div",{className:"workspace",style:{container:"conversation / inline-size"}},
 h(TurnChanges,{summary:{owner:"pal.git",panelId:"pal.git.panel",files:[{path:"very/long/path/example-file.ts",added:3,removed:1}],added:3,removed:1}}),
 h(RunStatistics,{cumulative:true,metrics:{model:"very-long-model-name",durationMs:10200,usage:{inputTokens:64000,outputTokens:2000,cacheReadTokens:62000}}}),
 h(PromptInputSurface,{className:"composer"},
-h("textarea",{placeholder:"Tell PAL what you want to accomplish…"}),
+h("textarea",{placeholder:"Tell Yomni what you want to accomplish…"}),
 h(PromptInputToolbar,null,
 h(ChatToolbarButton,{"aria-label":"Add"},"+"),
 h(ApprovalModeMenu),
@@ -122,8 +122,11 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...(process.env.PAL_TEST_BROWSER
-      ? { executablePath: process.env.PAL_TEST_BROWSER }
+    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+      ? {
+          executablePath:
+            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+        }
       : process.platform === "win32"
         ? { channel: "msedge" }
         : {}),

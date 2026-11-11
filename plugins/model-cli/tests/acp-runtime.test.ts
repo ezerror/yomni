@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentEvent, ModelRequest } from "@anypal/contracts";
+import type { AgentEvent, ModelRequest } from "@yomni/contracts";
 import { AcpRuntime } from "../src/protocols/acp-runtime";
 import type { RuntimePorts, ThreadBinding } from "../src/adapter";
 import type { AgentRpc, RpcMessage } from "../src/transport/stdio-rpc";

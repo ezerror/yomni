@@ -10,8 +10,8 @@ const source = `
 import React, {useEffect,useState} from "react";
 import {createRoot} from "react-dom/client";
 import ComposerView from "./ui/index.tsx";
-import {ApplicationPlatformProvider} from "@anypal/plugin-sdk/application-react-context";
-import {useComposerDrafts,useComposerDraft,getComposerDraftController,composerDraftKey} from "@anypal/plugin-sdk/composer-ui";
+import {ApplicationPlatformProvider} from "@yomni/plugin-sdk/application-react-context";
+import {useComposerDrafts,useComposerDraft,getComposerDraftController,composerDraftKey} from "@yomni/plugin-sdk/composer-ui";
 const controllers = new Set();
 let previous, previousInput;
 const platform = session => ({services:{session}, window:{onDelivery:()=>()=>{}}, testServices:{projects:{snapshot:async()=>({snapshot:{items:[]}}),changes(){}}}});
@@ -41,16 +41,16 @@ const fixture = await build({
   stdin: { contents: source, resolveDir: fileURLToPath(new URL("..", import.meta.url)), sourcefile: "composer-lifecycle.tsx", loader: "tsx" },
   bundle: true, write: false, platform: "browser", format: "esm", target: "es2022",
   alias: {
-    "@anypal/plugin-sdk/composer-ui": sdk + "composer-ui.ts",
-    "@anypal/plugin-sdk/application-react-context": sdk + "application-react-context.tsx",
+    "@yomni/plugin-sdk/composer-ui": sdk + "composer-ui.ts",
+    "@yomni/plugin-sdk/application-react-context": sdk + "application-react-context.tsx",
   },
   plugins: [{name:"local-presentation-ports",setup(build){
-    build.onResolve({filter:/^@anypal\/plugin-sdk\/application-clients$/},()=>({path:"clients",namespace:"ports"}));
-    build.onResolve({filter:/^@anypal\/ui-runtime$/},()=>({path:"runtime",namespace:"ports"}));
+    build.onResolve({filter:/^@yomni\/plugin-sdk\/application-clients$/},()=>({path:"clients",namespace:"ports"}));
+    build.onResolve({filter:/^@yomni\/ui-runtime$/},()=>({path:"runtime",namespace:"ports"}));
     build.onResolve({filter:/\/features\/chat\/ChatComposer$/},()=>({path:"input",namespace:"ports"}));
     build.onResolve({filter:/\/features\/plugin-ui\/PluginComposerSlot$/},()=>({path:"slots",namespace:"ports"}));
-    build.onResolve({filter:/^@anypal\/plugin-sdk\/application-react-context$/},()=>({path:sdk+"application-react-context.tsx"}));
-    build.onLoad({filter:/.*/,namespace:"ports"},({path})=>({loader:"tsx",resolveDir:fileURLToPath(new URL("..",import.meta.url)),contents:path==="clients"? 'import {useApplicationPlatform} from "@anypal/plugin-sdk/application-react-context"; export const useApplicationServices=()=>useApplicationPlatform().testServices;export const observeServiceEvents=()=>()=>{};':path==="input"?'import React from "react";export const ChatComposer=p=><input aria-label="Draft" value={p.input} onChange={e=>p.onInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")p.onSend()}}/>;':path==="slots"?'export const PluginComposerSlot=()=>null;export const PluginComposerDockSlot=()=>null;':'export const PluginBeforeComposerSlot=()=>null;'}));
+    build.onResolve({filter:/^@yomni\/plugin-sdk\/application-react-context$/},()=>({path:sdk+"application-react-context.tsx"}));
+    build.onLoad({filter:/.*/,namespace:"ports"},({path})=>({loader:"tsx",resolveDir:fileURLToPath(new URL("..",import.meta.url)),contents:path==="clients"? 'import {useApplicationPlatform} from "@yomni/plugin-sdk/application-react-context"; export const useApplicationServices=()=>useApplicationPlatform().testServices;export const observeServiceEvents=()=>()=>{};':path==="input"?'import React from "react";export const ChatComposer=p=><input aria-label="Draft" value={p.input} onChange={e=>p.onInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")p.onSend()}}/>;':path==="slots"?'export const PluginComposerSlot=()=>null;export const PluginComposerDockSlot=()=>null;':'export const PluginBeforeComposerSlot=()=>null;'}));
   }}], loader:{".css":"empty"},
 });
 const server=createServer((request,response)=>{

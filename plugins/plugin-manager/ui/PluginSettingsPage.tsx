@@ -1,21 +1,21 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { createPortal } from "react-dom";
 import { readPluginCatalog } from "./catalog";
 import { useState } from "react";
-import { ChevronDown, Search } from "@anypal/ui/icons";
+import { ChevronDown, Search } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button, Input } from "@anypal/ui/primitives";
-import { CollectionToolbar } from "@anypal/ui/collection";
-import { Menu } from "@anypal/ui/menu";
-import { ManagementHeader } from "@anypal/ui/management-workspace";
-import { DialogNotice, Dialog } from "@anypal/ui/dialog";
-import { Tabs, TabsList, TabsTrigger } from "@anypal/ui/tabs";
-import { UiProvider } from "@anypal/ui/provider";
+import { Button, Input } from "@yomni/ui/primitives";
+import { CollectionToolbar } from "@yomni/ui/collection";
+import { Menu } from "@yomni/ui/menu";
+import { ManagementHeader } from "@yomni/ui/management-workspace";
+import { DialogNotice, Dialog } from "@yomni/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
+import { UiProvider } from "@yomni/ui/provider";
 import { PluginConfigurationNotice } from "./PluginConfigurationNotice";
 import { usePluginSettings } from "./usePluginSettings";
 import { ExtensionList } from "./ExtensionList";
 import { PluginDetail } from "./PluginDetail";
-import type { PluginManifest, PluginInstallPlan } from "@anypal/contracts";
+import type { PluginManifest, PluginInstallPlan } from "@yomni/contracts";
 import { PluginInstallDialog } from "./PluginInstallDialog";
 import {
   PluginPackagePreparationDialog,
@@ -27,13 +27,13 @@ import {
   bundleEnabled,
   standalonePlugins,
 } from "./plugin-bundles";
-import { ExtensionCatalogGroup } from "@anypal/ui/extension-presentation";
+import { ExtensionCatalogGroup } from "@yomni/ui/extension-presentation";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { PluginDataRemovalOption } from "./PluginDataRemovalOption";
 import { PluginOperationNotice } from "./PluginOperationNotice";
-import { SettingsPage } from "@anypal/ui/settings";
+import { SettingsPage } from "@yomni/ui/settings";
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import { usePluginActions } from "./plugin-api";
 

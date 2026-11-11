@@ -2,9 +2,9 @@ import {
   profile as catalogProfile,
   document,
 } from "../../../tools/test-fixtures/catalog-reasoning";
-import { withCatalogModels, parseModelCatalog } from "@anypal/model-catalog";
+import { withCatalogModels, parseModelCatalog } from "@yomni/model-catalog";
 import { expect, it } from "vitest";
-import type { ModelProfile, ModelSelection } from "@anypal/contracts";
+import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 import { reconcileModel } from "../ui/app/useGlobalModel";
 import { modelAvailable } from "../ui/features/chat/model-availability";
 

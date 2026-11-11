@@ -7,13 +7,13 @@ import type {
   ModelRequest,
   SessionId,
   RunId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { PluginService } from "../src/main/plugins/plugin-service";
-import { parsePluginManifest } from "@anypal/plugin-host";
-import { AGENT_RUNTIME_CONTRACT } from "@anypal/contracts";
-import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@anypal/contracts/agent-support";
-import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { parsePluginManifest } from "@yomni/plugin-host";
+import { AGENT_RUNTIME_CONTRACT } from "@yomni/contracts";
+import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support";
+import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 
 const roots: string[] = [];
@@ -196,7 +196,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
         "agent",
         projectId,
       );
-      const dependencies: import("@anypal/contracts").AgentRuntimeDependencies =
+      const dependencies: import("@yomni/contracts").AgentRuntimeDependencies =
         {
           model: {
             async *stream(request) {
@@ -239,7 +239,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     expect(await run("one")).toContain("用户编辑的项目提示词");
     await service.setEnabled("pal.prompt-manager", false);
     const restored = await run("one");
-    expect(restored).toContain("你是 PAL");
+    expect(restored).toContain("你是 Yomni");
     expect(restored).toContain("项目原文");
     expect(restored).not.toContain("用户编辑的项目提示词");
   } finally {

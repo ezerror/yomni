@@ -1,4 +1,4 @@
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import { bridgeErrorApi } from "./bridge-errors";
 
 /** Available in a frontend selected for a native application window. */

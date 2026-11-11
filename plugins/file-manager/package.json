@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-file-manager",
+  "name": "@yomni/plugin-file-manager",
   "version": "0.3.3",
   "type": "module",
   "description": "Browse and edit project files in a hierarchical side panel.",
@@ -9,8 +9,8 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "pal-plugin-build . && node tools/copy-ui-licenses.mjs",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build . && node tools/copy-ui-licenses.mjs",
+    "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin file-manager",
     "pretest": "npm run build",
@@ -18,10 +18,10 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@phosphor-icons/react": "^2.1.10",
     "@pierre/diffs": "1.5.2",
     "@pierre/theme": "2.0.0",

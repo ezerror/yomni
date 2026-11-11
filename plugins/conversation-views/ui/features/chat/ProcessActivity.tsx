@@ -2,10 +2,10 @@ import {
   AgentActivity,
   type AgentActivityProps,
   type AgentActivityItem,
-} from "@anypal/ui/agent-activity";
-import type { ChatMessage, ToolDefinition } from "@anypal/contracts";
+} from "@yomni/ui/agent-activity";
+import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import type { ProcessItem } from "./processProjection";
-import { usePluginUi } from "@anypal/ui-runtime";
+import { usePluginUi } from "@yomni/ui-runtime";
 
 export function ProcessActivity({
   items,

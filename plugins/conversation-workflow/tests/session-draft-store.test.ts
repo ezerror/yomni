@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { Conversation, SessionId } from "@anypal/contracts";
+import type { Conversation, SessionId } from "@yomni/contracts";
 import { SessionDraftStore } from "../src/session-draft-store";
 
 function draft(id: string, projectId: string): Conversation {

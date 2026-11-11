@@ -1,12 +1,12 @@
 import type {
   PluginModule,
   PluginServiceMethod,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   BACKGROUND_MODEL_CATALOG_CONTRACT,
   BACKGROUND_MODEL_INFERENCE_CONTRACT,
   BACKGROUND_MODEL_WORKERS_CONTRACT,
-} from "@anypal/contracts/background-models";
+} from "@yomni/contracts/background-models";
 import { z } from "zod";
 import { BackgroundModels } from "./background-models";
 export const activate: PluginModule["activate"] = async (host) => {

@@ -1,26 +1,26 @@
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "../../app/project-scope";
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
-import { Tooltip } from "@anypal/ui/tooltip";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
-import { Menu } from "@anypal/ui/menu";
-import { CornerDownRight, Trash2 } from "@anypal/ui/icons";
-import { FileTypeIcon } from "@anypal/ui/files";
+import { Button } from "@yomni/ui/primitives";
+import { Menu } from "@yomni/ui/menu";
+import { CornerDownRight, Trash2 } from "@yomni/ui/icons";
+import { FileTypeIcon } from "@yomni/ui/files";
 import {
   unwrapHostResult,
   type ChatMessage,
   type ModelSelection,
   type RunId,
-} from "@anypal/contracts";
-import { AttachmentThumbnail } from "@anypal/ui-runtime";
-import { AttachmentImagePreview } from "@anypal/ui-runtime";
+} from "@yomni/contracts";
+import { AttachmentThumbnail } from "@yomni/ui-runtime";
+import { AttachmentImagePreview } from "@yomni/ui-runtime";
 import { runApi } from "../../app/run-api";
 import { conversationApi } from "../../app/conversation-api";
 import { queueManagementErrorKey } from "./queue-management-error";
 
-type Change = import("@anypal/contracts/run-state").RunQueueChange;
+type Change = import("@yomni/contracts/run-state").RunQueueChange;
 
 export function QueuedInputs({
   conversation,
@@ -54,7 +54,7 @@ export function QueuedInputs({
   const [error, setError] = useState("");
   const [clearing, setClearing] = useState<readonly string[] | null>(null);
   const [previewImage, setPreviewImage] = useState<
-    import("@anypal/contracts").Attachment | null
+    import("@yomni/contracts").Attachment | null
   >(null);
   const items = conversation.pendingInputs ?? [];
   const orphaned = editing && !items.some((item) => item.id === editing.id);

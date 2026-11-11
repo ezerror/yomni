@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import type {
   HistorySearchDocument as Conversation,
   HistorySearchPage as HistoryIndexPage,
-} from "@anypal/contracts/history-search";
+} from "@yomni/contracts/history-search";
 import { redactHistory } from "./history-redaction";
 
 export type { HistoryIndexPage };

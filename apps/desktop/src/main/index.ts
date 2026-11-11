@@ -1,10 +1,11 @@
 import { WindowDelivery } from "./platform/window-delivery";
-import { ModelConversationClient } from "@anypal/plugin-sdk/model-profiles";
-import { ComposerInputsClient } from "@anypal/plugin-sdk/composer";
+import branding from "../../config/branding.json";
+import { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
+import { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
 import { configurationLifecycleSource } from "./platform/configuration-lifecycle-source";
-import { ConversationWorkspaceClient } from "@anypal/plugin-sdk/workspace-bindings";
+import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 import { commandsSource } from "./platform/commands-source";
-import { ComposerClient } from "@anypal/plugin-sdk/composer-drafts";
+import { ComposerClient } from "@yomni/plugin-sdk/composer-drafts";
 import {
   desktopComposerSource,
   DESKTOP_COMPOSER_OWNER,
@@ -13,9 +14,9 @@ import { uiFramesSource } from "./platform/ui-frames-source";
 import { currentNativeWindow } from "./platform/native-window-context";
 import { pluginPlatformSource } from "./platform/plugin-platform-source";
 import { PluginWindowHost } from "./platform/plugin-window-host";
-import { PLATFORM_MAIN_WINDOW_SLOT } from "@anypal/contracts/platform-window";
+import { PLATFORM_MAIN_WINDOW_SLOT } from "@yomni/contracts/platform-window";
 import { transformImage } from "./platform/image-codec";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import {
   desktopToolsSource,
   DESKTOP_TOOLS_OWNER,
@@ -36,7 +37,7 @@ import {
   DirectoryGrantRegistry,
   directoryGrantsSource,
 } from "./platform/directory-grants-source";
-import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import { join, resolve } from "node:path";
 import { readFile, readdir, mkdir } from "node:fs/promises";
 import { parse } from "yaml";
@@ -61,7 +62,7 @@ import { TerminalService } from "./terminal/terminal-service";
 import { registerTerminal } from "./terminal/register-terminal";
 import { appIcon } from "./window/app-icon";
 import { desktopConversationClient } from "./services/conversation-service";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import { currentServiceHandle } from "./plugins/current-service-handle";
 import {
   desktopDataSources,
@@ -120,12 +121,12 @@ async function trustedShippedPlugins(root: string, configFile: string) {
   return paths;
 }
 
-app.setName("PAL");
-if (process.platform === "win32") app.setAppUserModelId("ai.pal.desktop");
-// PAL's profile root is separate from Electron's Chromium-managed directory.
+app.setName(branding.name);
+if (process.platform === "win32") app.setAppUserModelId(branding.appId);
+// Yomni's profile root is separate from Electron's Chromium-managed directory.
 const paths = profilePaths(
-  process.env.PAL_DATA_DIR ||
-    process.env.PAL_TEST_DATA ||
+  (process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR) ||
+    (process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA) ||
     join(app.getPath("home"), ".pal"),
 );
 for (const directory of [paths.electron, paths.logs])
@@ -172,7 +173,8 @@ let pendingApplicationInput = {
   cwd: process.cwd(),
 };
 const primaryInstance =
-  !!process.env.PAL_TEST_DATA || app.requestSingleInstanceLock();
+  !!(process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA) ||
+  app.requestSingleInstanceLock();
 if (!primaryInstance) {
   app.quit();
 }
@@ -243,7 +245,10 @@ app.whenReady().then(async () => {
   if (!primaryInstance) return;
   const startupStages: { stage: string; ms: number }[] = [];
   const startupMark = (stage: string) => {
-    if (process.env.PAL_STARTUP_PROFILE === "1")
+    if (
+      (process.env.YOMNI_STARTUP_PROFILE ?? process.env.PAL_STARTUP_PROFILE) ===
+      "1"
+    )
       startupStages.push({ stage, ms: Math.round(process.uptime() * 1000) });
   };
   startupMark("ready");
@@ -255,7 +260,16 @@ app.whenReady().then(async () => {
     ? join(process.resourcesPath, "plugins")
     : resolve(__dirname, "../../artifacts/product-plugins");
   const selectedPluginRoot =
-    pluginDirectoryArgument(process.argv) ?? process.env.PAL_PLUGINS_DIR;
+    pluginDirectoryArgument(process.argv) ??
+    process.env.YOMNI_PLUGINS_DIR ??
+    process.env.PAL_PLUGINS_DIR;
+  const trustedCorePluginsDirectory =
+    process.env.YOMNI_TRUSTED_CORE_PLUGINS_DIR ??
+    process.env.PAL_TRUSTED_CORE_PLUGINS_DIR;
+  const configurationOverride =
+    process.env.YOMNI_CONFIG ?? process.env.PAL_CONFIG;
+  const developmentBridgeDirectory =
+    process.env.YOMNI_DEV_BRIDGE_DIR ?? process.env.PAL_DEV_BRIDGE_DIR;
   const bundledRoot = await (app.isPackaged || !selectedPluginRoot
     ? productPluginRoot(
         shippedPlugins,
@@ -301,7 +315,7 @@ app.whenReady().then(async () => {
     nativeHandle(DESKTOP_WORKSPACE_OWNER, "workspaceBindings"),
   );
   let nativeWorkspaceBindings =
-    (): readonly import("@anypal/contracts/ui-frames").NativeUiBinding[] => [];
+    (): readonly import("@yomni/contracts/ui-frames").NativeUiBinding[] => [];
   const modelHandle = (alias: string) =>
     nativeHandle(DESKTOP_MODELS_OWNER, alias);
   const modelChoices = new ModelConversationClient(modelHandle("profiles"));
@@ -385,7 +399,7 @@ app.whenReady().then(async () => {
             const result = await dialog.showOpenDialog(currentNativeWindow(), {
               properties: ["openFile"],
               filters: [
-                { name: "PAL npm / offline plugin", extensions: ["tgz"] },
+                { name: "Yomni npm / offline plugin", extensions: ["tgz"] },
               ],
             });
             return result.canceled ? null : (result.filePaths[0] ?? null);
@@ -481,10 +495,14 @@ app.whenReady().then(async () => {
         process.resourcesPath,
         __dirname,
         selectedPluginRoot,
-        process.env.PAL_DEFAULT_CONFIG ?? bundledConfig,
+        process.env.YOMNI_DEFAULT_CONFIG ??
+          process.env.PAL_DEFAULT_CONFIG ??
+          bundledConfig,
         bundledRoot,
       ),
-      development: !app.isPackaged && !!process.env.PAL_DEV_BRIDGE_DIR,
+      development:
+        !app.isPackaged &&
+        !!(process.env.YOMNI_DEV_BRIDGE_DIR ?? process.env.PAL_DEV_BRIDGE_DIR),
       configurationWorkspace: async (projectId, sessionId) =>
         (
           await workspaceBindings.context({
@@ -497,20 +515,21 @@ app.whenReady().then(async () => {
             bundledRoot,
             join(process.resourcesPath, "config/default.yml"),
           )
-        : process.env.PAL_TRUSTED_CORE_PLUGINS_DIR || !selectedPluginRoot
+        : trustedCorePluginsDirectory || !selectedPluginRoot
           ? await trustedShippedPlugins(
-              process.env.PAL_TRUSTED_CORE_PLUGINS_DIR
-                ? resolve(process.env.PAL_TRUSTED_CORE_PLUGINS_DIR)
+              trustedCorePluginsDirectory
+                ? resolve(trustedCorePluginsDirectory)
                 : bundledRoot,
-              process.env.PAL_DEFAULT_CONFIG ??
+              process.env.YOMNI_DEFAULT_CONFIG ??
+                process.env.PAL_DEFAULT_CONFIG ??
                 resolve(__dirname, "../../config/default.yml"),
             )
           : {},
       // Which plugins exist and which are on is a configuration question, not
       // a code one, so it is answered by these layers rather than an import.
       globalComposition: join(paths.settings, "config.yml"),
-      ...(process.env.PAL_CONFIG
-        ? { overlayComposition: resolve(process.env.PAL_CONFIG) }
+      ...(configurationOverride
+        ? { overlayComposition: resolve(configurationOverride) }
         : {}),
     },
   );
@@ -592,7 +611,7 @@ app.whenReady().then(async () => {
       confirm: async (record, purpose) => {
         const result = await dialog.showMessageBox({
           type: "warning",
-          title: "PAL · 可信插件预览 / Trusted plugin preview",
+          title: "Yomni · 可信插件预览 / Trusted plugin preview",
           message: `${purpose === "preview" ? "预览 / Preview" : "启用 / Enable"}: ${record.manifest!.name} @ ${record.manifest!.version}`,
           detail: `${purpose === "preview" ? "此操作在独立进程运行候选 Node 代码，仅隔离崩溃，不限制文件、网络或程序访问。不注入生产模型凭据，使用独立临时存储。" : "此操作在当前应用中启用候选 Node 代码，可访问当前用户的文件、网络与程序，并使用该插件的实际存储。"}仅运行你信任的代码。\nTrusted Node code, not a security sandbox.\n\nRevision: ${record.id}\nSHA-256: ${record.artifactDigest}\nPermissions: ${record.manifest!.permissions.join(", ") || "none"}`,
           buttons: [
@@ -670,7 +689,10 @@ app.whenReady().then(async () => {
   let closing = false;
   let closed = false;
   const shutdownMark = (phase: string) => {
-    if (process.env.PAL_STARTUP_PROFILE === "1")
+    if (
+      (process.env.YOMNI_STARTUP_PROFILE ?? process.env.PAL_STARTUP_PROFILE) ===
+      "1"
+    )
       console.info("[pal.shutdown]", phase);
   };
   // Drain the owners while Node is running normally, then enter Electron quit.
@@ -701,13 +723,16 @@ app.whenReady().then(async () => {
     requestApplicationQuit();
   });
   startupMark("services-initialized");
-  if (process.env.PAL_STARTUP_PROFILE === "1")
+  if (
+    (process.env.YOMNI_STARTUP_PROFILE ?? process.env.PAL_STARTUP_PROFILE) ===
+    "1"
+  )
     console.info("[pal.startup]", JSON.stringify(startupStages));
   applicationReady = true;
   showMainWindow();
-  if (!app.isPackaged && process.env.PAL_DEV_BRIDGE_DIR) {
+  if (!app.isPackaged && developmentBridgeDirectory) {
     const closeBridge = await startDevelopmentBridge({
-      directory: process.env.PAL_DEV_BRIDGE_DIR,
+      directory: developmentBridgeDirectory,
       plugins,
       confirm: async (manifests) =>
         (

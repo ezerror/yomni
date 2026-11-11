@@ -1,6 +1,6 @@
 import { useKnowledgeText } from "./i18n.ts";
 import React from "react";
-import { IndexingSummary } from "@anypal/ui";
+import { IndexingSummary } from "@yomni/ui";
 import type { KnowledgeController } from "./use-knowledge.ts";
 
 export function KnowledgeIndexSummary({

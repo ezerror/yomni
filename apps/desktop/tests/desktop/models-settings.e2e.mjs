@@ -39,7 +39,7 @@ let app;
 try {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await setupAdministrator(app, await accountPage(app), {
     username: "owner",
@@ -239,7 +239,7 @@ try {
     .fill("User-Agent");
   await expect(
     page.getByRole("textbox", { name: "值", exact: true }),
-  ).toHaveValue("PAL");
+  ).toHaveValue("Yomni");
   await page.getByRole("textbox", { name: "值", exact: true }).focus();
   await page.getByRole("textbox", { name: "值", exact: true }).press("End");
   await page.getByRole("button", { name: "可用变量", exact: true }).click();
@@ -263,7 +263,7 @@ try {
     .click();
   await expect(
     page.getByRole("textbox", { name: "值", exact: true }),
-  ).toHaveValue("PAL{{session_id}}");
+  ).toHaveValue("Yomni{{session_id}}");
   await expect(
     page.getByRole("button", { name: "可用变量", exact: true }).locator("svg"),
   ).toBeVisible();

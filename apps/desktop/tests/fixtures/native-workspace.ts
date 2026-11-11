@@ -1,15 +1,15 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import type { PluginContext } from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import type { PluginContext } from "@yomni/contracts";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import {
   ConversationWorkspaceClient,
   WORKSPACE_BINDING_CONTRACT,
-} from "@anypal/plugin-sdk/workspace-bindings";
+} from "@yomni/plugin-sdk/workspace-bindings";
 import {
   WorkspaceResourceClient,
   WORKSPACE_RESOURCES_CONTRACT,
-} from "@anypal/plugin-sdk/workspace-resources";
+} from "@yomni/plugin-sdk/workspace-resources";
 import { builtSource } from "../../../../tools/test-fixtures/run-owner";
 import { conversationOwner } from "./conversation-owner";
 

@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
-import { ToolExecutor } from "@anypal/tool-runtime";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { ToolExecutor } from "@yomni/tool-runtime";
+import { ToolRegistry } from "@yomni/tool-runtime";
 
 it("kernel binds active calls only after approval and respects the trusted long-running budget", async () => {
   const registry = new ToolRegistry();

@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { cp, mkdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-await cp(join(dirname(fileURLToPath(import.meta.resolve("@anypal/ui"))), "third-party"), "dist/third-party", {
+await cp(join(dirname(fileURLToPath(import.meta.resolve("@yomni/ui"))), "third-party"), "dist/third-party", {
   recursive: true,
 });
 await mkdir("dist/third-party/pierre-diffs", { recursive: true });

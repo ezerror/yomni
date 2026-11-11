@@ -1,6 +1,6 @@
 import { schedulingFixture } from "../tests/scheduling-fixture";
 import { expect, it, vi } from "vitest";
-import type { PluginContext, ToolContext } from "@anypal/contracts";
+import type { PluginContext, ToolContext } from "@yomni/contracts";
 import { canViewWorkflowCanvas, WorkflowService } from "./service";
 import type { FlowRecord } from "./store";
 

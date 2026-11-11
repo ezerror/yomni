@@ -3,4 +3,4 @@ export type {
   PluginRevision,
   RevisionPreview,
   RevisionFiles,
-} from "@anypal/contracts/management";
+} from "@yomni/contracts/management";

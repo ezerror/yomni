@@ -1,15 +1,15 @@
-import { ComposerInputsClient } from "@anypal/plugin-sdk/composer";
+import { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
 import { afterEach, expect, test, vi } from "vitest";
 import { join } from "node:path";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginService, ServiceHandle } from "@anypal/contracts/plugin";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginService, ServiceHandle } from "@yomni/contracts/plugin";
 import {
   ComposerClient,
   COMPOSER_DRAFTS_CONTRACT,
-} from "@anypal/plugin-sdk/composer-drafts";
-import { ModelConversationClient } from "@anypal/plugin-sdk/model-profiles";
+} from "@yomni/plugin-sdk/composer-drafts";
+import { ModelConversationClient } from "@yomni/plugin-sdk/model-profiles";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { dialog } from "electron";
 vi.mock("electron", () => ({

@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { RunId, SessionId } from "@anypal/contracts";
+import type { RunId, SessionId } from "@yomni/contracts";
 import {
   CONVERSATION_RECORDS_OWNER,
   CONVERSATION_RECORDS_QUERY,
   CONVERSATION_RECORDS_WRITE,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 import {
   RUN_JOURNAL_QUERY,
   RUN_JOURNAL_WRITE,
@@ -17,20 +17,20 @@ import {
   RUN_STATE_WRITE,
   type PrepareRunCommit,
   type RunSessionData,
-} from "@anypal/contracts/run-state";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+} from "@yomni/contracts/run-state";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import {
   conversationRecordsClient,
   recordHistoryBase,
   type ConversationRecordsClient,
-} from "@anypal/plugin-sdk/conversation-records";
+} from "@yomni/plugin-sdk/conversation-records";
 import {
   commitRunResult,
   runStateClient,
   runCommitCoordinator,
   settleRunCommit,
   type RunStateClient,
-} from "@anypal/plugin-sdk/run-state";
+} from "@yomni/plugin-sdk/run-state";
 import { SessionEventJournal } from "../../../packages/agent-host/src/session-event-journal";
 import { activate as recordsActivate } from "../../conversations/src/index";
 import recordsManifest from "../../conversations/pal-manifest.json";

@@ -1,12 +1,12 @@
-import { publicDialogStyles } from "@anypal/ui/public-dialog-styles";
+import { publicDialogStyles } from "@yomni/ui/public-dialog-styles";
 import { useTranslation } from "react-i18next";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect } from "react";
-import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
+import { mountPublicInteractions } from "@yomni/plugin-sdk/public-interaction-view";
 import {
   observePublicInteractions,
   useApplicationServices,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 export function PublicInteractions() {
   const platform = useApplicationPlatform();
   const { presentation } = useApplicationServices();

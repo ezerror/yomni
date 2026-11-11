@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginCatalogApi } from "@anypal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginCatalogApi } from "@yomni/contracts";
 
 it("provides an empty substrate and lists disabled or deferred declarations without loading their code", async () => {
   const runtime = new PluginRuntime(

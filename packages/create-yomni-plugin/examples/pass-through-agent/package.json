@@ -1,0 +1,25 @@
+{
+  "name": "@pal-example/pass-through-agent",
+  "version": "0.1.0",
+  "type": "module",
+  "files": [
+    "pal-manifest.json",
+    "dist"
+  ],
+  "scripts": {
+    "build": "yomni-plugin-build ."
+  },
+  "dependencies": {
+    "@yomni/contracts": "0.1.0"
+  },
+  "devDependencies": {
+    "@yomni/plugin-build": "0.1.0"
+  },
+  "pal": {
+    "id": "example.pass-through-agent",
+    "apiVersion": 1,
+    "runtime": "node",
+    "manifest": "./pal-manifest.json"
+  },
+  "exports": "./dist/index.cjs"
+}

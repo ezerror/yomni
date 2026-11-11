@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { WebPreviewCommand, WebPreviewState } from "@anypal/contracts";
+import type { WebPreviewCommand, WebPreviewState } from "@yomni/contracts";
 import type { BrowserProps } from "./types";
 
 export function useStoreConfirmation(

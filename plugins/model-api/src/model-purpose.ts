@@ -1,4 +1,4 @@
-import type { CatalogModel } from "@anypal/contracts/model-profiles";
+import type { CatalogModel } from "@yomni/contracts/model-profiles";
 
 export type ModelPurpose = "chat" | "embedding";
 

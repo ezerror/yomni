@@ -30,7 +30,7 @@ app.whenReady().then(async()=>{
  process.on('warning',warning=>result.warnings.push(warning.message));
  const fetch=ses.fetch.bind(ses);
  ses.fetch=async(...args)=>{
-   const response=process.env.PAL_EXTENSION_CRX ? new Response(await readFile(process.env.PAL_EXTENSION_CRX)) : await fetch(...args);
+   const response=process.env.YOMNI_EXTENSION_CRX ? new Response(await readFile(process.env.YOMNI_EXTENSION_CRX)) : await fetch(...args);
    const bytes=Buffer.from(await response.clone().arrayBuffer());
    result.bytes=bytes.length;result.sha256=createHash('sha256').update(bytes).digest('hex');return response;
  };

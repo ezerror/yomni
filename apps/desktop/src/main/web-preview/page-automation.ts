@@ -5,21 +5,21 @@ import type {
   ToolContext,
   WebPageCommand,
   WebPageInfo,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   SurfaceService,
   Surface,
 } from "../plugin-surfaces/surface-service";
 import type { WebContents } from "electron";
 import { webUrl } from "./policy";
-import { realpath, stat, readFile } from "@anypal/plugin-sdk/workspace-fs";
+import { realpath, stat, readFile } from "@yomni/plugin-sdk/workspace-fs";
 import {
   relative,
   isAbsolute,
   isRemotePath,
   resolve,
   basename,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";

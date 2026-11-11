@@ -1,9 +1,9 @@
-import type { ModelCatalogSnapshot } from "@anypal/contracts/model-profiles";
+import type { ModelCatalogSnapshot } from "@yomni/contracts/model-profiles";
 import {
   parseModelCatalog,
   validCatalogSnapshot,
   MODEL_CATALOG_URL,
-} from "@anypal/model-catalog";
+} from "@yomni/model-catalog";
 import bundled from "../resources/catalog.json";
 import { readJson, writeJson } from "./atomic-json";
 

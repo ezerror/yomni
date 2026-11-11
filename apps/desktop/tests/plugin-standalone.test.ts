@@ -1,5 +1,5 @@
 import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import { writePluginPackage } from "./fixtures/plugin-package";
 import { activateCommandPlugin } from "./command-plugin-fixture";
 import { pluginPath, pluginSourcePath } from "../tools/workspace-paths.mjs";
@@ -11,7 +11,7 @@ import { expect, it } from "vitest";
 import { pluginManifest } from "./plugin-manifest";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 const manifest = pluginManifest("filesystem");
 
 it("passes package resources through the runtime to an independently loaded worker plugin", async () => {

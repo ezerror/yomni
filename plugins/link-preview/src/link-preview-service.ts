@@ -1,6 +1,6 @@
 import { lookup } from "node:dns/promises";
 import ipaddr from "ipaddr.js";
-import type { LinkPreview } from "@anypal/contracts/link-preview";
+import type { LinkPreview } from "@yomni/contracts/link-preview";
 
 type Preview = LinkPreview;
 const limit = 256 * 1024;

@@ -7,8 +7,8 @@ import {
 import { createApiModelAdapter } from "../src/pi-api-adapter";
 import { afterEach, expect, it, vi } from "vitest";
 import { AgentLoop } from "./fixtures/default-agent";
-import { ModelLimitError, isContextLimit } from "@anypal/contracts";
-import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
+import { ModelLimitError, isContextLimit } from "@yomni/contracts";
+import type { ChatMessage, RunId, SessionId } from "@yomni/contracts";
 const request = {
   sessionId: "s" as SessionId,
   runId: "r" as RunId,
@@ -54,7 +54,7 @@ it("does not emit tool calls or completion when the provider reports length", as
         'data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","function":{"name":"write","arguments":"{}"}}]},"finish_reason":"length"}]}\n\ndata: [DONE]\n\n',
       ),
   );
-  const events: import("@anypal/contracts").AgentEvent[] = [];
+  const events: import("@yomni/contracts").AgentEvent[] = [];
   const adapter = await createApiModelAdapter({
     baseUrl: "https://example.test",
     apiKey: "",
@@ -129,7 +129,7 @@ it("compacts after a context rejection and resumes without exposing the summary"
       },
     },
   });
-  const events: import("@anypal/contracts").AgentEvent[] = [];
+  const events: import("@yomni/contracts").AgentEvent[] = [];
   for await (const event of loop.run({ ...request, messages }))
     events.push(event);
   expect(attempts).toBe(2);

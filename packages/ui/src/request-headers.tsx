@@ -8,7 +8,7 @@ import { focusPopoverSurface } from "./popover-focus.js";
 
 export interface HeaderPreset { name: string; value: string; }
 export const defaultHeaderPresets: readonly HeaderPreset[] = [
-  { name: "User-Agent", value: "PAL" }, { name: "X-Client-Name", value: "PAL" }, { name: "X-Title", value: "PAL" }, { name: "X-Request-ID", value: "PAL-{{session_id}}" },
+  { name: "User-Agent", value: "Yomni" }, { name: "X-Client-Name", value: "Yomni" }, { name: "X-Title", value: "Yomni" }, { name: "X-Request-ID", value: "Yomni-{{session_id}}" },
 ];
 export interface VariableOption { token: string; description: string; }
 export interface VariableInputProps { label: string; value: string; onChange: (value: string) => void; variables?: readonly VariableOption[]; }

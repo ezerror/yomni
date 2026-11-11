@@ -8,7 +8,7 @@ vi.mock("electron", () => ({
 import { ipcMain } from "electron";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
-import { ServiceError } from "@anypal/plugin-host";
+import { ServiceError } from "@yomni/plugin-host";
 
 it("opens conversations through a live host workbench lease and preserves project scope", async () => {
   let allowed = false;

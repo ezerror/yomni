@@ -1,12 +1,12 @@
 import { expect, it, vi } from "vitest";
-import { PluginRuntime, ResourceLifetime } from "@anypal/plugin-host";
-import { WORKSPACE_MODE_SLOT } from "@anypal/contracts";
+import { PluginRuntime, ResourceLifetime } from "@yomni/plugin-host";
+import { WORKSPACE_MODE_SLOT } from "@yomni/contracts";
 import type {
   PluginContext,
   ServiceCallContext,
   ServiceHandle,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

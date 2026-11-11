@@ -1,21 +1,21 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { z } from "zod";
 import type {
   PluginContext,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ResolvedModelCredentials,
   ModelCatalogSnapshot,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import type {
   ModelEndpointRequest,
   ModelEndpointTestRequest,
   ModelEndpointTestResult,
-} from "@anypal/contracts/model-endpoint";
+} from "@yomni/contracts/model-endpoint";
 import { completionEndpoint, modelsEndpoint, headers } from "./endpoint";
 import { modelSupportsPurpose } from "./model-purpose";
-import { MODEL_PROVIDER_PRESETS } from "@anypal/model-catalog";
+import { MODEL_PROVIDER_PRESETS } from "@yomni/model-catalog";
 
 const id = z.string().trim().min(1).max(200);
 const request = z
@@ -181,7 +181,7 @@ export async function test(
       headers: { ...config.headers, "Content-Type": "application/json" },
       body: JSON.stringify(
         embedding
-          ? { model: input.model, input: ["PAL model test"] }
+          ? { model: input.model, input: ["Yomni model test"] }
           : {
               model: input.model,
               messages: [{ role: "user", content: "Reply OK." }],

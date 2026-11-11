@@ -1,6 +1,6 @@
-import { ApplicationContribution } from "@anypal/ui-runtime";
+import { ApplicationContribution } from "@yomni/ui-runtime";
 import { useTranslation } from "react-i18next";
-import type { ChatComposerProps } from "@anypal/plugin-sdk/composer-ui";
+import type { ChatComposerProps } from "@yomni/plugin-sdk/composer-ui";
 import { domainProjectId } from "../../app/project-scope";
 export function ChatComposer(props: ChatComposerProps) {
   const { i18n } = useTranslation();

@@ -1,10 +1,10 @@
 import { it, expect } from "vitest";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 import {
   openAiMessages,
   anthropicMessages,
 } from "../../../tools/test-fixtures/model-wire";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 it("keeps bounded images outside text truncation and emits provider image blocks after a tool batch", async () => {
   const image = { mimeType: "image/png" as const, data: "aGVsbG8=" };
   const registry = new ToolRegistry();

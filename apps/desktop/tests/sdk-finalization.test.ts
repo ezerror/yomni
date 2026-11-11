@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
-import type { PluginContext, ServiceHandle } from "@anypal/contracts/plugin";
-import { pal } from "../../../packages/plugin-sdk/src/pal";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
+import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
+import { yomni } from "../../../packages/plugin-sdk/src/pal";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";
 
@@ -27,10 +27,10 @@ it("commits through declared services from SDK finalizers without reopening ordi
   const checked =
     (
       callback: (
-        lease: import("@anypal/contracts").PluginFinalizationLease,
+        lease: import("@yomni/contracts").PluginFinalizationLease,
       ) => Promise<void>,
     ) =>
-    async (lease: import("@anypal/contracts").PluginFinalizationLease) => {
+    async (lease: import("@yomni/contracts").PluginFinalizationLease) => {
       try {
         await callback(lease);
       } catch (error) {
@@ -39,7 +39,7 @@ it("commits through declared services from SDK finalizers without reopening ordi
       }
     };
   let ordinaryServices: PluginContext["services"];
-  let ordinaryCommand!: typeof pal.command;
+  let ordinaryCommand!: typeof yomni.command;
   let existing!: ServiceHandle;
   let late!: Promise<unknown>;
   let expiredServiceEvents!: () => boolean;
@@ -73,12 +73,12 @@ it("commits through declared services from SDK finalizers without reopening ordi
                 save: {
                   call: async (value, context) => {
                     expect(context.finalization).toBeDefined();
-                    expect(pal.lifetime.phase).toBe("draining");
-                    expect(() => pal.command).toThrow(
+                    expect(yomni.lifetime.phase).toBe("draining");
+                    expect(() => yomni.command).toThrow(
                       "Only completion services",
                     );
                     if ((value as { writer: string }).writer === "parent") {
-                      const subscribers = pal.serviceEvents!.hasSubscribers;
+                      const subscribers = yomni.serviceEvents!.hasSubscribers;
                       lateProvider = (async () => {
                         await lateRelease.promise;
                         return subscribers("unused", "terminal", {
@@ -89,7 +89,7 @@ it("commits through declared services from SDK finalizers without reopening ordi
                       })();
                       void lateProvider.catch(() => {});
                     }
-                    return pal.withCallPolicy!(
+                    return yomni.withCallPolicy!(
                       { permissionBudget: [], readOnly: false },
                       () => {
                         if ((value as { writer: string }).writer === "parent") {
@@ -107,11 +107,13 @@ it("commits through declared services from SDK finalizers without reopening ordi
                   },
                   stream: async function* (value, context) {
                     expect(context.finalization).toBeDefined();
-                    expect(pal.lifetime.phase).toBe("draining");
+                    expect(yomni.lifetime.phase).toBe("draining");
                     yield value;
                     await Promise.resolve();
-                    expect(pal.serviceEvents).toBeDefined();
-                    expect(() => pal.tasks).toThrow("Only completion services");
+                    expect(yomni.serviceEvents).toBeDefined();
+                    expect(() => yomni.tasks).toThrow(
+                      "Only completion services",
+                    );
                     yield { finished: true };
                   },
                 },
@@ -137,17 +139,17 @@ it("commits through declared services from SDK finalizers without reopening ordi
     load: async () =>
       bindPluginModule(
         definePlugin(() => {
-          signal = pal.signal;
-          ordinaryServices = pal.services;
-          ordinaryCommand = pal.command;
-          existing = pal.services!.records!;
-          const lifetime = pal.lifetime;
-          expect(lifetime).toBe(pal.lifetime);
+          signal = yomni.signal;
+          ordinaryServices = yomni.services;
+          ordinaryCommand = yomni.command;
+          existing = yomni.services!.records!;
+          const lifetime = yomni.lifetime;
+          expect(lifetime).toBe(yomni.lifetime);
           expect(lifetime.signal).toBe(signal);
           const child = lifetime.fork();
           child.finalize(async (lease) => {
             lease.assertActive();
-            await pal.services!.records!.call("save", { writer: "child" });
+            await yomni.services!.records!.call("save", { writer: "child" });
           });
           lifetime.finalize(
             checked(async (lease) => {
@@ -155,26 +157,29 @@ it("commits through declared services from SDK finalizers without reopening ordi
               await release.promise;
               lease.assertActive();
               expect(signal.aborted).toBe(true);
-              expect(pal.lifetime.phase).toBe("draining");
-              expect(pal.services!.records).toBeDefined();
-              expect(() => pal.command).toThrow("Only completion services");
-              expect(() => pal.tasks).toThrow("Only completion services");
-              expect(() => pal.picker).toThrow("Only completion services");
-              expect(() => pal.lifetime.fork()).toThrow("Lifetime mutation");
-              await pal.withCallPolicy!(
+              expect(yomni.lifetime.phase).toBe("draining");
+              expect(yomni.services!.records).toBeDefined();
+              expect(() => yomni.command).toThrow("Only completion services");
+              expect(() => yomni.tasks).toThrow("Only completion services");
+              expect(() => yomni.picker).toThrow("Only completion services");
+              expect(() => yomni.lifetime.fork()).toThrow("Lifetime mutation");
+              await yomni.withCallPolicy!(
                 { permissionBudget: [], readOnly: true },
                 () => existing.call("save", { writer: "parent" }),
               );
               const streamed: unknown[] = [];
-              for await (const value of pal.services!.records!.stream("save", {
-                streamed: true,
-              }))
+              for await (const value of yomni.services!.records!.stream(
+                "save",
+                {
+                  streamed: true,
+                },
+              ))
                 streamed.push(value);
               expect(streamed).toEqual([
                 { streamed: true },
                 { finished: true },
               ]);
-              const subscribers = pal.serviceEvents!.hasSubscribers;
+              const subscribers = yomni.serviceEvents!.hasSubscribers;
               expiredServiceEvents = () =>
                 subscribers("unused", "terminal", {
                   sessionId: "",
@@ -183,7 +188,9 @@ it("commits through declared services from SDK finalizers without reopening ordi
                 });
               late = (async () => {
                 await lateRelease.promise;
-                return pal.services!.records!.call("save", { writer: "late" });
+                return yomni.services!.records!.call("save", {
+                  writer: "late",
+                });
               })();
               void late.catch(() => {});
             }),

@@ -3,11 +3,11 @@ import * as React from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AssistantMemoryOperation } from "../shared/types";
 import { AssistantProfileActions } from "./assistants.js";
-import { Button, Input, Textarea, ToggleRow, Select } from "@anypal/ui";
-import { Dialog, DialogNotice } from "@anypal/ui";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@anypal/ui";
-import { Tooltip } from "@anypal/ui";
-import { Plus, RefreshCw, Search } from "@anypal/ui/icons";
+import { Button, Input, Textarea, ToggleRow, Select } from "@yomni/ui";
+import { Dialog, DialogNotice } from "@yomni/ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@yomni/ui";
+import { Tooltip } from "@yomni/ui";
+import { Plus, RefreshCw, Search } from "@yomni/ui/icons";
 import {
   assistantMemoryLabels,
   type AssistantMemoryWorkspaceLabels,

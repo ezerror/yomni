@@ -3,16 +3,16 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
-import type { Conversation, PluginContext, SessionId } from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import type { Conversation, PluginContext, SessionId } from "@yomni/contracts";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import {
   ConversationWorkspaceClient,
   WORKSPACE_BINDING_CONTRACT,
-} from "@anypal/plugin-sdk/workspace-bindings";
+} from "@yomni/plugin-sdk/workspace-bindings";
 import {
   WorkspaceResourceClient,
   WORKSPACE_RESOURCES_CONTRACT,
-} from "@anypal/plugin-sdk/workspace-resources";
+} from "@yomni/plugin-sdk/workspace-resources";
 import { conversationOwner } from "./fixtures/conversation-owner";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { uiFramesSource } from "../src/main/platform/ui-frames-source";
@@ -145,7 +145,7 @@ it("captures any provider's ordinary directory in child runs and keeps it when t
   const record = (await owner.records.get({ id: child.id }))!;
   const workflow = record.preferences.references?.workflow as Record<
     string,
-    import("@anypal/contracts/conversation-records").ConversationRecordJson
+    import("@yomni/contracts/conversation-records").ConversationRecordJson
   >;
   const { workspaceBinding: _ownBinding, ...withoutOwnBinding } = workflow;
   await owner.records.commit({
@@ -170,7 +170,7 @@ it("captures any provider's ordinary directory in child runs and keeps it when t
 });
 
 it("binds a provider-owned directory and protects occupied conversations without registering Git resources", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-workspace-binding-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-workspace-binding-"));
   temporary.push(root);
   const checkout = join(root, "checkout");
   await mkdir(checkout);

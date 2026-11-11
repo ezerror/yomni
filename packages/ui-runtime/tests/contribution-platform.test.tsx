@@ -1,15 +1,15 @@
 import { expect, it, vi } from "vitest";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import type { PluginSlotComponentApi } from "@anypal/contracts";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import type { PluginSlotComponentApi } from "@yomni/contracts";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import {
   contributionPlatform,
   loadContributionComponent,
 } from "../src/contribution-platform";
 
-vi.mock("@anypal/ui/plugin-module", () => ({
+vi.mock("@yomni/ui/plugin-module", () => ({
   loadPluginComponent: vi.fn(async (_source, _name, platform) => {
     const fixed = platform;
     return function Content({ children }: React.PropsWithChildren) {

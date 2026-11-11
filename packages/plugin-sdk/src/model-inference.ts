@@ -2,16 +2,16 @@ import type {
   ModelAdapter,
   ModelRequest,
   ModelStreamEvent,
-} from "@anypal/contracts/agent";
+} from "@yomni/contracts/agent";
 import type {
   ModelSelection,
   ModelProviderReference,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import type {
   ServiceHandle,
   ServiceContract,
   ServiceBinding,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   MODEL_INFERENCE_CONTRACT,
   ModelLimitError,
@@ -20,11 +20,11 @@ import {
   type ModelInferenceEvent,
   type ModelInferenceFailure,
   type ModelInferenceRequest,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import {
   TOOL_CALL_NAME,
   TOOL_SEARCH_NAME,
-} from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts/agent-tools";
 
 /** Convert transport facts back into the existing Agent recovery/error protocol. */
 export function modelInferenceError(error: ModelInferenceFailure): Error {

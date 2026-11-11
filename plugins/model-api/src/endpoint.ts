@@ -1,5 +1,5 @@
-import type { ModelProtocol } from "@anypal/contracts/model-profiles";
-import { resolveHeaderVariables } from "@anypal/model-catalog";
+import type { ModelProtocol } from "@yomni/contracts/model-profiles";
+import { resolveHeaderVariables } from "@yomni/model-catalog";
 export function modelsEndpoint(
   baseUrl: string,
   protocol: ModelProtocol,

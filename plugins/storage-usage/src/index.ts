@@ -1,12 +1,12 @@
 import type {
   PluginModule,
   PluginPermissionDefinition,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   STORAGE_USAGE_CONTRACT,
   type NativeStorageUsage,
-} from "@anypal/contracts/storage-usage";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/storage-usage";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { z } from "zod";
 import { StorageUsageService } from "./storage-usage";
 import manifest from "../pal-manifest.json";
@@ -23,7 +23,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.lifetime.finalize(() => service.flush());
   host.lifetime.defer(() => service.close());
   return {
-    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
@@ -36,7 +36,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               requiredPermissions: ["pal.storage-usage.read"],
               call: async (
                 input: unknown,
-                context: import("@anypal/contracts/plugin").ServiceCallContext,
+                context: import("@yomni/contracts/plugin").ServiceCallContext,
               ) => {
                 z.object({}).strict().parse(input);
                 assertServiceCallPermissions(

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Blocks, Compass, Download, Folder, Globe, ListChecks, Plug, Puzzle, RefreshCw, Search, Sparkles } from "@anypal/ui/icons";
-import { Button, CatalogCard, CollectionToolbar, CardGrid, Dialog, DialogNotice, DialogSection, Input, ManageItem, ManageList, Select, Tabs, TabsList, TabsTrigger, type Locale } from "@anypal/ui";
-import { Form, FormItem, SettingsPage } from "@anypal/ui/settings";
+import { Blocks, Compass, Download, Folder, Globe, ListChecks, Plug, Puzzle, RefreshCw, Search, Sparkles } from "@yomni/ui/icons";
+import { Button, CatalogCard, CollectionToolbar, CardGrid, Dialog, DialogNotice, DialogSection, Input, ManageItem, ManageList, Select, Tabs, TabsList, TabsTrigger, type Locale } from "@yomni/ui";
+import { Form, FormItem, SettingsPage } from "@yomni/ui/settings";
 import PluginDetailSample from "./PluginDetailSample";
 import PluginTrustSample, { roomPlugin } from "./PluginTrustSample";
 
@@ -57,6 +57,6 @@ export default function PluginSample({ locale, view = "list", defaultPage = "ins
       </> : <DialogNotice>{t("当前没有可用更新。", "All installed extensions are up to date.")}</DialogNotice>}
     </SettingsPage>
     <Dialog open={adding} onOpenChange={setAdding} title={t("添加 MCP 服务", "Add MCP server")} description={t("填写本地服务的名称与地址。", "Enter the local server name and address.")} footer={<><Button variant="quiet" onClick={() => setAdding(false)}>{t("取消", "Cancel")}</Button><Button variant="primary" onClick={() => { if (name.trim() && url.trim()) { setExtensions((items) => [...items, { id: String(Date.now()), name, zh: name, description: url, descriptionZh: url, kind: "mcp", category: "tools", enabled: true, icon: Plug }]); setName(""); setUrl(""); setAdding(false); } }}>{t("添加", "Add")}</Button></>}><Form><FormItem label={t("名称", "Name")}><Input label={t("名称", "Name")} hideLabel value={name} onChange={setName} /></FormItem><FormItem label={t("服务地址", "Server URL")}><Input label={t("服务地址", "Server URL")} hideLabel value={url} onChange={setUrl} /></FormItem></Form></Dialog>
-    {trustCandidate && <PluginTrustSample locale={locale} plugin={trustCandidate.id === "lukas-room" ? roomPlugin : { name: label(trustCandidate), description: description(trustCandidate), author: "PAL", version: "0.1.0", extensions: [], permissions: [] }} onOpenChange={(open) => { if (!open) setTrustCandidate(null); }} onConfirm={confirmTrust} />}
+    {trustCandidate && <PluginTrustSample locale={locale} plugin={trustCandidate.id === "lukas-room" ? roomPlugin : { name: label(trustCandidate), description: description(trustCandidate), author: "Yomni", version: "0.1.0", extensions: [], permissions: [] }} onOpenChange={(open) => { if (!open) setTrustCandidate(null); }} onConfirm={confirmTrust} />}
   </div>;
 }

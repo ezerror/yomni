@@ -16,7 +16,7 @@ import {
   AgentLoop,
   modelMessages,
 } from "../../../tools/test-fixtures/default-agent";
-import type { ModelAdapter, RunId } from "@anypal/contracts";
+import type { ModelAdapter, RunId } from "@yomni/contracts";
 import { extensionOwnerFixture } from "./fixtures/extension-owner";
 import { skillZip, traversalZip } from "./fixtures/skill-packages";
 

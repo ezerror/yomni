@@ -1,6 +1,6 @@
 import { transportRequest } from "./fixtures/transport-request";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ModelProfile, ReasoningEffort } from "@anypal/contracts";
+import type { ModelProfile, ReasoningEffort } from "@yomni/contracts";
 import { createApiModelAdapter } from "../src/pi-api-adapter";
 import {
   anthropicStart,

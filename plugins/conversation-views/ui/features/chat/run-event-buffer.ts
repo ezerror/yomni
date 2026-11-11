@@ -1,4 +1,4 @@
-import type { RunEvent } from "@anypal/contracts";
+import type { RunEvent } from "@yomni/contracts";
 /** Batch text deltas on a bounded timer, flushing before every lifecycle boundary. */
 export function bufferRunEvents(
   deliver: (event: RunEvent) => void,

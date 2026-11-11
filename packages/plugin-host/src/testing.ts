@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PluginManifest } from "@anypal/contracts";
+import type { PluginManifest } from "@yomni/contracts";
 import { parsePluginPackage, parsePluginNpmPackage } from "./plugin-package";
 
 /**
- * Reads package.json and its PAL declaration with the host's own parser,
+ * Reads package.json and its Yomni declaration with the host's own parser,
  * so a test sees exactly what the application loads at startup — including a
  * failure when package identity and declarations disagree.
  *

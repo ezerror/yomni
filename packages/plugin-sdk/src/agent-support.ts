@@ -1,9 +1,9 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   AgentSupportOperations,
   AgentSupportWorkspaceEvent,
-} from "@anypal/contracts/agent-support";
-export * from "@anypal/contracts/agent-support";
+} from "@yomni/contracts/agent-support";
+export * from "@yomni/contracts/agent-support";
 
 export interface AgentSupportHandles {
   readonly context?: ServiceHandle;

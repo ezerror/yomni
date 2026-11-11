@@ -13,8 +13,8 @@ import { CommandRegistry } from "../../../packages/plugin-host/src/command-regis
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import type { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
-import type { ToolContext } from "@anypal/contracts";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import type { ToolContext } from "@yomni/contracts";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 const directories: string[] = [];
 const services: FileCommandService[] = [];
 afterEach(async () => {

@@ -4,15 +4,15 @@ import type {
   ServiceHandle,
   ToolContext,
   ToolHookContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   TOOL_GUARDS_CONTRACT,
   TOOL_RESULTS_CONTRACT,
   type ToolHookCatalog,
   type ToolHookDefinition,
-} from "@anypal/contracts/tool-provider";
-import { validateToolHookDefinition } from "@anypal/plugin-sdk/tool-provider";
-import type { ToolRegistry } from "@anypal/tool-runtime";
+} from "@yomni/contracts/tool-provider";
+import { validateToolHookDefinition } from "@yomni/plugin-sdk/tool-provider";
+import type { ToolRegistry } from "@yomni/tool-runtime";
 import { contextData } from "./provider-directory";
 
 interface Group {

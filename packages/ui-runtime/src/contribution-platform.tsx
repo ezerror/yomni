@@ -1,8 +1,8 @@
 import * as React from "react";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import type { PluginSlotComponentApi } from "@anypal/contracts";
-import { ApplicationPlatformProvider } from "@anypal/plugin-sdk/application-react-context";
-import { loadPluginComponent } from "@anypal/ui/plugin-module";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import type { PluginSlotComponentApi } from "@yomni/contracts";
+import { ApplicationPlatformProvider } from "@yomni/plugin-sdk/application-react-context";
+import { loadPluginComponent } from "@yomni/ui/plugin-module";
 
 export function contributionPlatform(
   platform: ApplicationPlatform,

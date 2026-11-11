@@ -1,14 +1,14 @@
 import { readdir, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { dirname, join } from "@anypal/plugin-sdk/workspace-path";
+import { dirname, join } from "@yomni/plugin-sdk/workspace-path";
 import type {
   PluginConfigSnapshot,
   PluginConfigUpdate,
   PluginConfigValues,
   PluginManifest,
-} from "@anypal/contracts";
-import { validateConfig, type CompositionLayer } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { validateConfig, type CompositionLayer } from "@yomni/plugin-host";
 import { HostError } from "../infrastructure/host-error";
 import {
   CompositionDocumentCache,
@@ -304,7 +304,7 @@ export class PluginConfigStore {
     await this.options.scopeCommitted?.(projectId, sessionId);
   }
   forget(
-    target: import("@anypal/contracts/configuration-lifecycle").ConfigurationCleanupScope,
+    target: import("@yomni/contracts/configuration-lifecycle").ConfigurationCleanupScope,
   ): Promise<void> {
     const operation = this.queue.then(async () => {
       if ("projectId" in target || "sessionId" in target) {

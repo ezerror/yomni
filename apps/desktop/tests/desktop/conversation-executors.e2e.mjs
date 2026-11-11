@@ -8,7 +8,7 @@ import { setupAdministrator, accountPage } from "./account-pages.mjs";
 
 // Use the shipped plugin by default; explicit overrides support external compatibility checks.
 const plugin =
-  process.env.PAL_EXECUTOR_PLUGIN ||
+  (process.env.YOMNI_EXECUTOR_PLUGIN ?? process.env.PAL_EXECUTOR_PLUGIN) ||
   resolve("artifacts/product-plugins/agents");
 const data = await mkdtemp(join(tmpdir(), "pal-executors-"));
 const artifacts = resolve("artifacts/desktop", `executors-${Date.now()}`);
@@ -176,9 +176,9 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_TEST_CONVERSATION_FAULTS: "1",
-      PAL_PLUGINS_DIR: root,
+      YOMNI_TEST_DATA: data,
+      YOMNI_TEST_CONVERSATION_FAULTS: "1",
+      YOMNI_PLUGINS_DIR: root,
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -272,7 +272,7 @@ try {
   await chooser.focus();
   await chooser.press("ArrowDown");
   await expect(
-    page.getByRole("menuitem", { name: /^PAL/ }).first(),
+    page.getByRole("menuitem", { name: /^Yomni/ }).first(),
   ).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(chooser).toBeFocused();

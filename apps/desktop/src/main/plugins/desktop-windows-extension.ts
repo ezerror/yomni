@@ -1,8 +1,8 @@
 import type {
   PluginRuntimeExtension,
   PluginRuntimeEntry,
-} from "@anypal/plugin-host";
-import type { DesktopPluginCapabilities } from "@anypal/contracts/desktop-entry";
+} from "@yomni/plugin-host";
+import type { DesktopPluginCapabilities } from "@yomni/contracts/desktop-entry";
 import type { DesktopWindowService } from "../desktop-windows/desktop-window-service";
 
 export function desktopWindowsExtension(

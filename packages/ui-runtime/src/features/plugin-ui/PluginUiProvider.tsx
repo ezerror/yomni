@@ -5,8 +5,8 @@ import {
   observePluginChanges,
   observeServiceEvents,
   affectsPluginDeclarations,
-} from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+} from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useStableEvent } from "../../hooks/useStableEvent";
 import {
   createContext,
@@ -16,7 +16,7 @@ import {
   useState,
   useMemo,
 } from "react";
-import type { PluginUiDescriptor, ToolDefinition } from "@anypal/contracts";
+import type { PluginUiDescriptor, ToolDefinition } from "@yomni/contracts";
 import { createCatalogRefresh } from "./catalog-refresh";
 const emptyDescriptors: readonly PluginUiDescriptor[] = [];
 
@@ -72,7 +72,7 @@ export function useUiPosition(
 /** Local callbacks carry presentation behavior; they never cross service transport. */
 export interface PluginUiActions {
   observeRunEvents(
-    listener: (event: import("@anypal/contracts").RunEvent) => void,
+    listener: (event: import("@yomni/contracts").RunEvent) => void,
   ): () => void;
   resolveWorkspace(
     projectId?: string,

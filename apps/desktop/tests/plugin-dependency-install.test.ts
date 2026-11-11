@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PluginManifest, PluginMarketEntry } from "@anypal/contracts";
+import type { PluginManifest, PluginMarketEntry } from "@yomni/contracts";
 import { resolveInstallPlan } from "../src/main/plugins/plugin-install-plan";
 function pack(name: string, extra: Partial<PluginManifest> = {}) {
   const manifest: PluginManifest = {

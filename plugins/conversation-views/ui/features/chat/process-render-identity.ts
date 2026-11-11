@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 /** Match only newly committed messages; never change persisted message IDs. */
 export function committedDraft(
   draft: ChatMessage | undefined,

@@ -29,7 +29,7 @@ const compiled = await build({
     contents: `
       import React, {useState} from "react";
       import {createRoot} from "react-dom/client";
-      import {ApplicationPlatformProvider} from "@anypal/plugin-sdk/application-react-context";
+      import {ApplicationPlatformProvider} from "@yomni/plugin-sdk/application-react-context";
       import {useModelCatalog} from "./ui/useModelCatalog";
       const requests=[];
       const platforms=new Map();
@@ -87,11 +87,11 @@ const compiled = await build({
   jsx: "automatic",
   define: { "process.env.NODE_ENV": '"development"' },
   alias: {
-    "@anypal/plugin-sdk/application-react-context": join(
+    "@yomni/plugin-sdk/application-react-context": join(
       sdk,
       "application-react-context.tsx",
     ),
-    "@anypal/plugin-sdk/application-clients": join(
+    "@yomni/plugin-sdk/application-clients": join(
       sdk,
       "application-clients.ts",
     ),
@@ -133,7 +133,7 @@ const result = {
 };
 try {
   browser = await chromium.launch({
-    channel: process.env.PAL_E2E_BROWSER_CHANNEL || "chrome",
+    channel: (process.env.YOMNI_E2E_BROWSER_CHANNEL ?? process.env.PAL_E2E_BROWSER_CHANNEL) || "chrome",
   });
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);

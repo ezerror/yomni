@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Menu } from "@anypal/ui";
-import { Folder, GitFork, GitBranch, ChevronDown } from "@anypal/ui/icons";
+import { Menu } from "@yomni/ui";
+import { Folder, GitFork, GitBranch, ChevronDown } from "@yomni/ui/icons";
 
 interface State {
   workspace: string;

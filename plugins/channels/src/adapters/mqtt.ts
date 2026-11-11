@@ -36,7 +36,7 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
   const scope = adapterScope(host);
   let client: MqttClient | undefined;
   // Use the full immutable account ID, so rebuilding an adapter or restarting
-  // PAL can resume the broker session. Stay within MQTT's 23-character baseline.
+  // Yomni can resume the broker session. Stay within MQTT's 23-character baseline.
   const accountClientId = `pal${createHash("sha256").update(account.id).digest("hex").slice(0, 20)}`;
   // Packet IDs are reusable delivery slots, not application message IDs. Keep
   // only the newest publication in each 16-bit slot for this connection (at

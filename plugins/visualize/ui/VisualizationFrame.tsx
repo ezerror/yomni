@@ -16,7 +16,7 @@ import {
 
 export interface VisualizationApi {
   command: { execute<T = unknown>(id: string, input: unknown): Promise<T> };
-  documents: import("@anypal/contracts").SandboxDocumentFrontendApi;
+  documents: import("@yomni/contracts").SandboxDocumentFrontendApi;
   followUp?: ((prompt: string) => Promise<void>) | undefined;
 }
 function readTheme(source: Element): VisualizationTheme {

@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-extensions",
+  "name": "@yomni/plugin-extensions",
   "version": "1.0.0",
   "type": "module",
   "description": "Extension management through public skill, connector and content services",
@@ -11,14 +11,14 @@
   "exports": "./dist/index.cjs",
   "scripts": {
     "test": "vitest run",
-    "build": "pal-plugin-build .",
+    "build": "yomni-plugin-build .",
     "typecheck": "tsc --noEmit",
-    "pack": "pal-plugin pack ."
+    "pack": "yomni-plugin pack ."
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
     "typescript": "^5.9.2",
     "@types/node": "^24.3.0"
   },

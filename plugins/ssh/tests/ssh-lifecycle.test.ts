@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Client, ClientChannel } from "ssh2";
 import { openChannel } from "../src/ssh-operation";
 import { SshService } from "../src/ssh-service";
-import { withOptionalRemoteOperations } from "@anypal/plugin-sdk/workspace-transport";
+import { withOptionalRemoteOperations } from "@yomni/plugin-sdk/workspace-transport";
 
 const state = vi.hoisted(() => ({ clients: [] as any[] }));
 vi.mock("ssh2", () => ({

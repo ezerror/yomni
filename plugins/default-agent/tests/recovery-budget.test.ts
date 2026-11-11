@@ -4,10 +4,10 @@ import {
   ModelLimitError,
   ModelStreamInterruptedError,
   type ModelAdapter,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { RecoveryBudget } from "../src/recovery-budget";
-import { ToolRegistry, ToolExecutor } from "@anypal/tool-runtime";
-import type { RunId, SessionId } from "@anypal/contracts";
+import { ToolRegistry, ToolExecutor } from "@yomni/tool-runtime";
+import type { RunId, SessionId } from "@yomni/contracts";
 
 const request = {
   sessionId: "session" as SessionId,

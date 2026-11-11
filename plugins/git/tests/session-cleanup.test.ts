@@ -10,8 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import type { RunChangesContext } from "@anypal/plugin-sdk/agent";
-import type { ServiceHandle } from "@anypal/plugin-sdk";
+import type { RunChangesContext } from "@yomni/plugin-sdk/agent";
+import type { ServiceHandle } from "@yomni/plugin-sdk";
 import { WorkspaceChangeReview } from "../src/run-changes";
 
 const hash = (value: string) =>

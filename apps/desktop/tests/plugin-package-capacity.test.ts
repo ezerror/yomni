@@ -2,7 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { mkdtemp, open, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { PluginMarketEntry } from "@anypal/contracts";
+import type { PluginMarketEntry } from "@yomni/contracts";
 import { resolveInstallPlan } from "../src/main/plugins/plugin-install-plan";
 import { marketSourceSchema } from "../src/main/plugins/packages/npm-catalog";
 import { scanInstallationLayout } from "../src/main/plugins/packages/installation-layout";

@@ -1,4 +1,4 @@
-import type { ConversationWorkflowSummary as ConversationSummary } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
 import { SidebarDropIndicator } from "../../app/SidebarDropIndicator";
 import {
   insertSidebarEntry,
@@ -13,16 +13,16 @@ import {
   conversationSelectionAnchorElement,
   setConversationSelectionAnchor,
 } from "./conversation-read-state";
-import { Menu, type MenuItem } from "@anypal/ui/menu";
-import { Pin, PinOff, Eye, Archive } from "@anypal/ui/icons";
-import { SidebarReveal } from "@anypal/ui/animated-sidebar";
+import { Menu, type MenuItem } from "@yomni/ui/menu";
+import { Pin, PinOff, Eye, Archive } from "@yomni/ui/icons";
+import { SidebarReveal } from "@yomni/ui/animated-sidebar";
 import { useConversationActivity } from "./useConversationActivity";
 import { conversationStatusIds } from "./conversation-status";
 import { useBackgroundTasks } from "./BackgroundTasks";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ConversationPatch, SessionId } from "@anypal/contracts";
-import { ChatSidebarSection } from "@anypal/ui/chat";
+import type { ConversationPatch, SessionId } from "@yomni/contracts";
+import { ChatSidebarSection } from "@yomni/ui/chat";
 import { groupConversations } from "./groupConversations";
 import { ConversationRow, type ConversationAction } from "./ConversationRow";
 import { ConversationDeleteDialog } from "./ConversationDeleteDialog";

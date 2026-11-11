@@ -1,4 +1,4 @@
-import type { PluginUiDescriptor } from "@anypal/contracts";
+import type { PluginUiDescriptor } from "@yomni/contracts";
 
 /** All installed panels participate through the same public launcher metadata. */
 export function defaultPanel(

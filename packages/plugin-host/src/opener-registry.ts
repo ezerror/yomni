@@ -1,4 +1,4 @@
-import type { ProjectOpenerContribution } from "@anypal/contracts";
+import type { ProjectOpenerContribution } from "@yomni/contracts";
 
 /**
  * Owner-scoped, disposable external editor launchers. Availability is resolved

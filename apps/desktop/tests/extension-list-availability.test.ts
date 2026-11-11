@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { parsePluginManifest, type PluginSource } from "@anypal/plugin-host";
+import { parsePluginManifest, type PluginSource } from "@yomni/plugin-host";
 import {
   agentToolsRuntime,
   builtOwnerSource,
 } from "../../../tools/test-fixtures/agent-tools-runtime";
-import type { PluginService } from "@anypal/contracts/plugin";
+import type { PluginService } from "@yomni/contracts/plugin";
 
 function protocol(
   owner: string,

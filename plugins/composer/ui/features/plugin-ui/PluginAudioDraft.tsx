@@ -1,4 +1,4 @@
-import { Mic } from "@anypal/ui/icons";
+import { Mic } from "@yomni/ui/icons";
 import type { AudioPreview } from "./PluginAudioInput";
 
 export function PluginAudioDraft({

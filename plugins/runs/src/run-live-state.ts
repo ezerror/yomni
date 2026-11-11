@@ -71,7 +71,7 @@ export class RunLiveState {
           (
             previous?.input as
               | {
-                  __streamingPreview?: import("@anypal/contracts").ToolInputPreview;
+                  __streamingPreview?: import("@yomni/contracts").ToolInputPreview;
                 }
               | undefined
           )?.__streamingPreview;

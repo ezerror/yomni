@@ -3,8 +3,8 @@ import type {
   RunFinishedHookEvent,
   RunHookContribution,
   SessionCreatedHookEvent,
-} from "@anypal/contracts";
-import { hookAbortable } from "@anypal/tool-runtime";
+} from "@yomni/contracts";
+import { hookAbortable } from "@yomni/tool-runtime";
 
 interface RegisteredRunHook {
   readonly owner: string;

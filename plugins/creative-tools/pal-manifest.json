@@ -2,7 +2,7 @@
   "title": "Creation and personalization",
   "icon": "sparkles",
   "category": "personalization",
-  "author": "PAL",
+  "author": "Yomni",
   "requiresHost": {
     "pal.plugins.bundle": 1
   },

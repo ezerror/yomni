@@ -5,13 +5,13 @@ import type {
   PluginModule,
   ServiceCallContext,
   ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   HOST_CAPABILITIES,
   hostCompatibilityIssues,
   requiredHostCapabilities,
-} from "@anypal/contracts";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import { manifestFingerprint } from "../src/main/plugins/grant-ledger";
 
 const permission = "example.data.read";

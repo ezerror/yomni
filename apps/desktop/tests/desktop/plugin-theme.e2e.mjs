@@ -18,8 +18,8 @@ const app = await electron.launch({
   args: [resolve("tests/desktop/bootstrap.mjs")],
   env: {
     ...process.env,
-    PAL_TEST_DATA: data,
-    PAL_PLUGINS_DIR: bundledPluginPath(""),
+    YOMNI_TEST_DATA: data,
+    YOMNI_PLUGINS_DIR: bundledPluginPath(""),
     ELECTRON_RENDERER_URL: "",
   },
 });

@@ -1,14 +1,14 @@
 import { expect, it, vi } from "vitest";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
-import type { PluginContext, PluginManifest } from "@anypal/contracts/plugin";
-import { SECURE_STORAGE_CONTRACT } from "@anypal/contracts/secure-storage";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
+import type { PluginContext, PluginManifest } from "@yomni/contracts/plugin";
+import { SECURE_STORAGE_CONTRACT } from "@yomni/contracts/secure-storage";
 import {
   ELECTRON_PLATFORM_OWNER,
   PLATFORM_OPENERS_CONTRACT,
   PLATFORM_SHELL_CONTRACT,
   electronPlatformSource,
 } from "../src/main/platform/electron-platform-source";
-import { IMAGE_CODEC_CONTRACT } from "@anypal/contracts/image-codec";
+import { IMAGE_CODEC_CONTRACT } from "@yomni/contracts/image-codec";
 
 function consumerManifest(options: Partial<PluginManifest> = {}) {
   return parsePluginManifest({

@@ -3,10 +3,10 @@ import {
   rename,
   unlink,
   writeFile,
-} from "@anypal/plugin-sdk/workspace-fs";
+} from "@yomni/plugin-sdk/workspace-fs";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { dirname } from "@anypal/plugin-sdk/workspace-path";
+import { dirname } from "@yomni/plugin-sdk/workspace-path";
 
 export function isWindowsReplacementConflict(error: unknown) {
   const cause = error as NodeJS.ErrnoException | null;

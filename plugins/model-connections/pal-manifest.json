@@ -2,7 +2,7 @@
   "title": "Models and connections",
   "icon": "box",
   "category": "system",
-  "author": "PAL",
+  "author": "Yomni",
   "requiresHost": {
     "pal.plugins.bundle": 1
   },

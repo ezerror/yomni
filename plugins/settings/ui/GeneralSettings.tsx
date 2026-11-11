@@ -1,13 +1,13 @@
 import { useTranslation } from "react-i18next";
-import { resolveLocale } from "@anypal/contracts";
-import { Select } from "@anypal/ui/primitives";
+import { resolveLocale } from "@yomni/contracts";
+import { Select } from "@yomni/ui/primitives";
 import {
   Form,
   FormItem,
   SettingsPage,
   SettingsPanel,
-} from "@anypal/ui/settings";
-import { preferenceKey } from "@anypal/ui-runtime/preference-storage";
+} from "@yomni/ui/settings";
+import { preferenceKey } from "@yomni/ui-runtime/preference-storage";
 import {
   saveSettingsPresentation,
   useSettingsPresentation,

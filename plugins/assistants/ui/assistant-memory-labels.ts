@@ -136,9 +136,9 @@ export const assistantMemoryLabels = {
   damaged: "Needs repair",
   backupCreated: "Backup created",
   restoreConfirm:
-    "Restore this backup? PAL will save a backup of the current memory first.",
+    "Restore this backup? Yomni will save a backup of the current memory first.",
   optimizeConfirm:
-    "Optimize storage? PAL will create a backup and keep the memory records.",
+    "Optimize storage? Yomni will create a backup and keep the memory records.",
   deleteBackupConfirm: "Delete this backup permanently?",
   export: "Export memory",
   import: "Import memory",

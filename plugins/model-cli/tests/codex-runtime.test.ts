@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ModelRequest, AgentEvent } from "@anypal/contracts";
+import type { ModelRequest, AgentEvent } from "@yomni/contracts";
 import {
   CodexRuntime,
   type ThreadBinding,

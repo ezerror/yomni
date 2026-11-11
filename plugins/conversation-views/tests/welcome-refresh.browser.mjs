@@ -28,10 +28,10 @@ import React,{useState} from "react";
 import {createRoot} from "react-dom/client";
 import i18next from "i18next";
 import {I18nextProvider} from "react-i18next";
-import {ApplicationPlatformProvider} from "@anypal/plugin-sdk/application-react-context";
-import {publishComposerDraftController} from "@anypal/plugin-sdk/composer-ui";
+import {ApplicationPlatformProvider} from "@yomni/plugin-sdk/application-react-context";
+import {publishComposerDraftController} from "@yomni/plugin-sdk/composer-ui";
 import {createComposerDraftStore} from "../composer/ui/app/composer-draft-store.ts";
-import {FixtureContext} from "@anypal/ui-runtime";
+import {FixtureContext} from "@yomni/ui-runtime";
 import {UiProvider} from "../../packages/ui/src/provider.tsx";
 import {ConversationWelcome} from "./ui/features/chat/ConversationWelcome.tsx";
 import "../../packages/ui/src/styles.css";
@@ -80,7 +80,7 @@ const platform={services:{
   },
   async close(id){const channel=channels.get(id);if(channel&&!channel.closed){channel.closed=true;deliver(channel,{done:true});}}
 }};
-function catalog({defaultName="PAL",agentName="Research assistant"}={}){
+function catalog({defaultName="Yomni",agentName="Research assistant"}={}){
   return {items:[
     {id:"default",name:defaultName,kind:"default",reference:{source:"pal.default-agent.source",id:"default"}},
     {id:"research",name:agentName,kind:"agent",reference:{source:"pal.agents.source",id:"research"}},
@@ -130,23 +130,23 @@ const fixture = await build({
   target: "es2022",
   jsx: "automatic",
   alias: {
-    "@anypal/ui/conversation-welcome": join(ui, "conversation-welcome.tsx"),
-    "@anypal/ui/icons": join(ui, "icons.tsx"),
-    "@anypal/plugin-sdk/application-react-context": join(
+    "@yomni/ui/conversation-welcome": join(ui, "conversation-welcome.tsx"),
+    "@yomni/ui/icons": join(ui, "icons.tsx"),
+    "@yomni/plugin-sdk/application-react-context": join(
       sdk,
       "application-react-context.tsx",
     ),
-    "@anypal/plugin-sdk/application-clients": join(
+    "@yomni/plugin-sdk/application-clients": join(
       sdk,
       "application-clients.ts",
     ),
-    "@anypal/plugin-sdk/composer-ui": join(sdk, "composer-ui.ts"),
+    "@yomni/plugin-sdk/composer-ui": join(sdk, "composer-ui.ts"),
   },
   plugins: [
     {
       name: "unused-welcome-contributions",
       setup(build) {
-        build.onResolve({ filter: /^@anypal\/ui-runtime$/ }, () => ({
+        build.onResolve({ filter: /^@yomni\/ui-runtime$/ }, () => ({
           path: "runtime",
           namespace: "fixture",
         }));
@@ -259,7 +259,7 @@ try {
       );
     await expect.poll(async () => (await pending()).length).toBeGreaterThan(0);
     await page.evaluate(() => window.replyAll({}));
-    await expect(trigger).toHaveText("PAL");
+    await expect(trigger).toHaveText("Yomni");
     await expect(trigger).toBeEnabled();
     const reads = await page.evaluate(() => window.requests().length);
     await page.waitForTimeout(250);
@@ -315,7 +315,7 @@ try {
     });
     await page.keyboard.press("Escape");
     await page.evaluate(() =>
-      window.replyAll({ defaultName: "PAL", agentName: "Research revised" }),
+      window.replyAll({ defaultName: "Yomni", agentName: "Research revised" }),
     );
     await expect(trigger).toHaveText("Research revised");
 
@@ -345,7 +345,7 @@ try {
     ]) {
       await page.evaluate((scope) => window.scope(scope), scope);
       await expect.poll(async () => (await pending()).length).toBe(1);
-      await expect(trigger).toHaveText("PAL");
+      await expect(trigger).toHaveText("Yomni");
       await expect(trigger).toBeDisabled();
       assert.ok(
         !(await page.locator(".mu-welcome-context").innerText()).includes(

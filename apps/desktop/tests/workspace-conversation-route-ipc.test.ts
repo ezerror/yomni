@@ -1,8 +1,8 @@
 import { EventEmitter } from "node:events";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { PluginSlotRequest, PluginSlotSnapshot } from "@anypal/contracts";
-import { WORKSPACE_MODE_SLOT, unwrapHostResult } from "@anypal/contracts";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import type { PluginSlotRequest, PluginSlotSnapshot } from "@yomni/contracts";
+import { WORKSPACE_MODE_SLOT, unwrapHostResult } from "@yomni/contracts";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
 import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";

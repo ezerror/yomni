@@ -1,6 +1,6 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
-import type { ComposerAttachmentChange } from "@anypal/contracts/composer-attachments";
-export * from "@anypal/contracts/composer-attachments";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import type { ComposerAttachmentChange } from "@yomni/contracts/composer-attachments";
+export * from "@yomni/contracts/composer-attachments";
 
 export class ComposerAttachmentsClient {
   constructor(

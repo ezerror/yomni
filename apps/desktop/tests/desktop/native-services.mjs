@@ -93,13 +93,17 @@ export async function prepareAccount(page, credentials = {}) {
     );
   const session = await call("userSession", "session");
   if (session.user) return;
-  const email = credentials.email ?? process.env.PAL_TEST_ACCOUNT_EMAIL;
+  const email =
+    credentials.email ??
+    process.env.YOMNI_TEST_ACCOUNT_EMAIL ??
+    process.env.PAL_TEST_ACCOUNT_EMAIL;
   const password = credentials.email
     ? credentials.password
-    : process.env.PAL_TEST_ACCOUNT_PASSWORD;
+    : (process.env.YOMNI_TEST_ACCOUNT_PASSWORD ??
+      process.env.PAL_TEST_ACCOUNT_PASSWORD);
   if (!email || !password)
     throw new Error(
-      "Configure PAL_TEST_ACCOUNT_EMAIL and PAL_TEST_ACCOUNT_PASSWORD for a dedicated Supabase test account, or run personal-accounts.e2e.mjs with its isolated local Auth fixture.",
+      "Configure YOMNI_TEST_ACCOUNT_EMAIL and YOMNI_TEST_ACCOUNT_PASSWORD for a dedicated Supabase test account, or run personal-accounts.e2e.mjs with its isolated local Auth fixture.",
     );
   await call("userAuthentication", "login", { email, password });
 }

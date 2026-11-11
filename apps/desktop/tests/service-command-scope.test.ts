@@ -1,10 +1,10 @@
 import { expect, it } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import type {
   PluginContext,
   ServiceHandle,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 async function fixture() {
   const runtime = new PluginRuntime(

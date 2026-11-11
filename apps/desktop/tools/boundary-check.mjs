@@ -11,7 +11,7 @@
  *      the test or the feature only works because the plugin happens to live in
  *      this repository.
  *   2. Nothing in `plugins/` may import from `apps/desktop/src/`. A plugin may depend on the
- *      published substrate packages (`packages/`, `@anypal/*`), never on the
+ *      published substrate packages (`packages/`, `@yomni/*`), never on the
  *      application's internals.
  *
  * Only import specifiers are inspected, and they are resolved to absolute paths
@@ -91,9 +91,12 @@ const SKIP = new Set([
   ".git",
 ]);
 const pluginRoot =
-  args.length || !process.env.PAL_PLUGINS_DIR
+  args.length || !(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
     ? "plugins"
-    : relative(repoRoot, resolve(process.env.PAL_PLUGINS_DIR))
+    : relative(
+        repoRoot,
+        resolve(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR),
+      )
         .split(sep)
         .join("/");
 const pluginSourceRoots = (
@@ -106,11 +109,14 @@ const pluginSourceRoots = (
 )
   .filter((entry) => entry.isDirectory())
   .map((entry) => `${pluginRoot}/${entry.name}/src`);
-if (process.env.PAL_EXAMPLES_DIR)
+if (process.env.YOMNI_EXAMPLES_DIR ?? process.env.PAL_EXAMPLES_DIR)
   pluginSourceRoots.push(
     relative(
       repoRoot,
-      resolve(process.env.PAL_EXAMPLES_DIR, "pass-through-agent/src"),
+      resolve(
+        process.env.YOMNI_EXAMPLES_DIR ?? process.env.PAL_EXAMPLES_DIR,
+        "pass-through-agent/src",
+      ),
     )
       .split(sep)
       .join("/"),
@@ -120,7 +126,7 @@ if (process.env.PAL_EXAMPLES_DIR)
 const RULES = [
   [
     [pluginRoot],
-    "@pal-host",
+    "@yomni-host",
     "private host aliases are not public plugin packages; use the SDK or move host integration tests into apps/desktop/tests",
   ],
   [
@@ -231,7 +237,7 @@ function specifiersIn(source, file) {
 async function resolveInside(specifier, from) {
   // Retired test aliases must not become an unchecked escape when their former
   // Vite/tsconfig mapping is absent from the current package configuration.
-  if (specifier === "@pal-host" || specifier.startsWith("@pal-host/"))
+  if (specifier === "@yomni-host" || specifier.startsWith("@yomni-host/"))
     return specifier;
   if (specifier.startsWith("node:") || specifier.startsWith("data:"))
     return undefined;

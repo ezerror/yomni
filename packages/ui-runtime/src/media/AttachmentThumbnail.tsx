@@ -1,8 +1,8 @@
 import "./media.css";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { attachmentImage } from "./attachment-images";
 import { useEffect, useState } from "react";
-import type { Attachment } from "@anypal/contracts";
+import type { Attachment } from "@yomni/contracts";
 
 export function AttachmentThumbnail({ file }: { file: Attachment }) {
   const services = useApplicationServices();

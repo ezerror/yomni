@@ -1,4 +1,7 @@
-import { buildWindowsUpdateHelper } from "./build-update-helper.mjs";
+import {
+  buildWindowsUpdateHelper,
+  buildLegacyLauncher,
+} from "./build-update-helper.mjs";
 import { pruneRuntime } from "./prune-runtime.mjs";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -19,6 +22,7 @@ import {
 import { dirname, join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
+import { productBrand } from "../../../../tools/product-brand.mjs";
 
 import { HOST_CAPABILITIES } from "../../../../packages/contracts/dist/index.js";
 import { bundledSkillCatalog } from "../../../../tools/bundled-plugins.mjs";
@@ -39,7 +43,7 @@ function packageManifest(name) {
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 if (process.platform !== "win32")
   throw new Error("This milestone validates Windows distribution only");
-const run = join(root, "release", `pal-${Date.now()}`);
+const run = join(root, "release", `yomni-${Date.now()}`);
 const staging = join(run, "staging");
 const appDir = join(staging, "app");
 const resources = join(staging, "resources");
@@ -54,7 +58,7 @@ const dependencies = {};
 // The renderer bundles this workspace package; it is not a host runtime dependency.
 // Resolving it from npm would fail because the UI package is local-only.
 for (const name of Object.keys(pkg.dependencies))
-  if (name !== "@anypal/ui")
+  if (name !== "@yomni/ui")
     dependencies[name] = JSON.parse(
       await readFile(packageManifest(name), "utf8"),
     ).version;
@@ -62,8 +66,8 @@ await writeFile(
   join(appDir, "package.json"),
   JSON.stringify(
     {
-      name: "pal",
-      productName: "PAL",
+      name: "yomni",
+      productName: productBrand.name,
       version: pkg.version,
       private: true,
       license: pkg.license,
@@ -91,9 +95,15 @@ await cp(
   join(resources, "plugin-build"),
   { recursive: true },
 );
-if (process.env.PAL_CONFIG || process.env.PAL_DEFAULT_CONFIG)
+if (
+  (process.env.YOMNI_CONFIG ?? process.env.PAL_CONFIG) ||
+  (process.env.YOMNI_DEFAULT_CONFIG ?? process.env.PAL_DEFAULT_CONFIG)
+)
   await cp(
-    resolve(process.env.PAL_CONFIG || process.env.PAL_DEFAULT_CONFIG),
+    resolve(
+      (process.env.YOMNI_CONFIG ?? process.env.PAL_CONFIG) ||
+        (process.env.YOMNI_DEFAULT_CONFIG ?? process.env.PAL_DEFAULT_CONFIG),
+    ),
     join(resources, "config/default.yml"),
   );
 const composition = parse(
@@ -129,7 +139,8 @@ const npm =
   join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
 async function npmRun(args, label) {
   try {
-    const registry = process.env.PAL_NPM_REGISTRY;
+    const registry =
+      process.env.YOMNI_NPM_REGISTRY ?? process.env.PAL_NPM_REGISTRY;
     const result = await exec(
       process.execPath,
       [npm, ...args, ...(registry ? ["--registry", registry] : [])],
@@ -158,7 +169,15 @@ try {
   );
   // Staging installs skip lifecycle scripts; apply the same pinned runtime
   // patches used by development before packaging fresh npm dependencies.
-  await cp(join(root, "patches"), join(appDir, "patches"), { recursive: true });
+  await mkdir(join(appDir, "patches"), { recursive: true });
+  for (const file of await readdir(join(root, "patches"))) {
+    const parts = file.split("+");
+    const name = parts[0].startsWith("@")
+      ? parts.slice(0, 2).join("/")
+      : parts[0];
+    if (pkg.devDependencies?.[name] && !dependencies[name]) continue;
+    await cp(join(root, "patches", file), join(appDir, "patches", file));
+  }
   const patched = await exec(
     process.execPath,
     [
@@ -247,19 +266,24 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
   );
   const paths = await packager({
     dir: appDir,
-    name: "PAL",
+    name: productBrand.name,
     platform: "win32",
     arch: process.arch,
     electronVersion,
     out: join(run, "product"),
     asar: false,
     prune: false,
-    ...(process.env.PAL_ELECTRON_ZIP_DIR
-      ? { electronZipDir: resolve(process.env.PAL_ELECTRON_ZIP_DIR) }
+    ...((process.env.YOMNI_ELECTRON_ZIP_DIR ?? process.env.PAL_ELECTRON_ZIP_DIR)
+      ? {
+          electronZipDir: resolve(
+            process.env.YOMNI_ELECTRON_ZIP_DIR ??
+              process.env.PAL_ELECTRON_ZIP_DIR,
+          ),
+        }
       : {}),
-    icon: join(root, "assets/pal.ico"),
+    icon: join(root, "assets/yomni.ico"),
     extraResource: [
-      join(root, "assets/pal.ico"),
+      join(root, "assets/yomni.ico"),
       ...(hasNotices ? [join(resources, "third-party")] : []),
       join(resources, "plugins"),
       join(resources, "skills"),
@@ -270,7 +294,10 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
       join(resources, "update-helper"),
     ],
   });
-  for (const product of paths) await verifyBundledProduct(product, selected);
+  for (const product of paths) {
+    await buildLegacyLauncher(product);
+    await verifyBundledProduct(product, selected);
+  }
   // Both app and plugin CJS/ESM/worker imports resolve through this common ancestor.
   for (const product of paths) {
     const source = resolve(product, "resources/app/node_modules");
@@ -292,7 +319,10 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     paths,
     electronVersion,
     staging: appDir,
-    electronArchiveDirectory: process.env.PAL_ELECTRON_ZIP_DIR ?? null,
+    electronArchiveDirectory:
+      process.env.YOMNI_ELECTRON_ZIP_DIR ??
+      process.env.PAL_ELECTRON_ZIP_DIR ??
+      null,
   };
   await writeFile(join(run, "result.json"), JSON.stringify(result, null, 2));
   process.stdout.write(

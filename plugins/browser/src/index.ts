@@ -1,12 +1,12 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { bookmarkView } from "./data/bookmark-view";
 import { faviconUrl } from "./data/favicon";
-import { normalizeBrowserUrl } from "@anypal/contracts";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
+import { normalizeBrowserUrl } from "@yomni/contracts";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { browserTools } from "./tools";
 import { BrowserDataActions } from "./data/actions";
@@ -20,11 +20,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     const data = new BrowserDataActions(host);
     const extensions = new BrowserExtensionActions(host);
     const tools = browserTools(host);
-    const registered = await definePlugin<DomainPluginContext>((pal) => {
+    const registered = await definePlugin<DomainPluginContext>((yomni) => {
       for (const provider of manifest.declarations.provides.providers)
-        pal.providers.register(provider);
+        yomni.providers.register(provider);
       for (const declaration of manifest.declarations.provides.commands)
-        pal.command.register({
+        yomni.command.register({
           ...declaration,
           visibility: declaration.visibility as "public" | "private",
           async run(raw, execution) {
@@ -124,7 +124,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             return result;
           },
         });
-      pal.ui.register({
+      yomni.ui.register({
         id: "pal.browser.preview",
         slot: "pal.ui.panel",
         persistentSession: true,

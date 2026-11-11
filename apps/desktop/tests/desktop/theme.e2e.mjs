@@ -7,11 +7,11 @@ import { accountPage, setupAdministrator } from "./account-pages.mjs";
 const data = await mkdtemp(join(tmpdir(), "pal-theme-"));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
+  YOMNI_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
 };
-env.PAL_PLUGINS_DIR = await prepareBundledPlugins();
-env.PAL_TRUSTED_CORE_PLUGINS_DIR = env.PAL_PLUGINS_DIR;
+env.YOMNI_PLUGINS_DIR = await prepareBundledPlugins();
+env.YOMNI_TRUSTED_CORE_PLUGINS_DIR = env.YOMNI_PLUGINS_DIR;
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({
   args: [resolve("tests/desktop/bootstrap.mjs")],

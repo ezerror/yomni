@@ -2,8 +2,8 @@ import * as React from "react";
 ("use client");
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AssistantProfileActions } from "./assistants.js";
-import { Button, Input, Textarea, ToggleRow, Select } from "@anypal/ui";
-import { Dialog, DialogNotice } from "@anypal/ui";
+import { Button, Input, Textarea, ToggleRow, Select } from "@yomni/ui";
+import { Dialog, DialogNotice } from "@yomni/ui";
 import type { AssistantMemoryClient, Row } from "./assistant-memory-types.js";
 import type { AssistantMemoryWorkspaceLabels } from "./assistant-memory-labels.js";
 import {
@@ -13,7 +13,7 @@ import {
   localDate,
   download,
 } from "./assistant-memory-data.js";
-import type { ModelSelection } from "@anypal/contracts";
+import type { ModelSelection } from "@yomni/contracts";
 import type {
   AssistantMemoryOperation,
   AssistantMemorySettings,

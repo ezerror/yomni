@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage } from "@anypal/contracts";
-import { usePluginUi } from "@anypal/ui-runtime";
+import type { ChatMessage } from "@yomni/contracts";
+import { usePluginUi } from "@yomni/ui-runtime";
 
 /** Worker evidence stays in model context; its full transcript is available in the dock. */
 export function SubagentReport({ message }: { message: ChatMessage }) {

@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
-import type { ApplicationLayoutRegions } from "@anypal/contracts/application-ui";
+import type { ApplicationLayoutRegions } from "@yomni/contracts/application-ui";
 import type { ReactNode } from "react";
-import { ApplicationContribution } from "@anypal/ui-runtime";
+import { ApplicationContribution } from "@yomni/ui-runtime";
 import { WindowTitlebar } from "./WindowTitlebar";
 import { DesktopAppearanceProvider } from "./DesktopAppearanceProvider";
 import { useWorkspaceModes } from "./workspace-modes";

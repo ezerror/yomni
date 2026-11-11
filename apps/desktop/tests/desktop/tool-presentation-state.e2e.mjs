@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 const fixture = `
   import * as React from "react";
   import { createRoot } from "react-dom/client";
-  import { UiProvider } from "@anypal/ui/provider";
+  import { UiProvider } from "@yomni/ui/provider";
   import { ProcessActivity } from "../../plugins/conversation-views/ui/features/chat/ProcessActivity";
   import { ProcessToolGroup } from "../../plugins/conversation-views/ui/features/chat/ProcessToolGroup";
   import { useRunStreamStore, useSessionRunStream } from "../../plugins/conversation-views/ui/features/chat/useRunStreams";
@@ -82,7 +82,7 @@ const compiled = await build({
         builder.onResolve(
           {
             filter:
-              /^(?:@anypal\/ui-runtime|@anypal\/plugin-sdk\/(?:application-clients|application-react-context)|react-i18next)$/,
+              /^(?:@yomni\/ui-runtime|@yomni\/plugin-sdk\/(?:application-clients|application-react-context)|react-i18next)$/,
           },
           () => ({ path: "ports", namespace: "fixture" }),
         );
@@ -107,7 +107,10 @@ const compiled = await build({
   ],
 });
 const browser = await chromium.launch({
-  channel: process.env.PAL_E2E_BROWSER_CHANNEL || "chrome",
+  channel:
+    (process.env.YOMNI_E2E_BROWSER_CHANNEL ??
+      process.env.PAL_E2E_BROWSER_CHANNEL) ||
+    "chrome",
 });
 try {
   const page = await browser.newPage();

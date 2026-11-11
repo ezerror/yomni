@@ -45,7 +45,7 @@ export async function createFixture(
     store,
     {
       projects: async () => [
-        { id: "default", name: "PAL" },
+        { id: "default", name: "Yomni" },
         { id: "work", name: "Work" },
       ],
       models: async () => [profile as any],

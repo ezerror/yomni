@@ -2,8 +2,8 @@ import { expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import { PluginRuntime, type PluginSource } from "@yomni/plugin-host";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { projectOwnerSources } from "./fixtures/project-owner";
 
 it("keeps an independent execution lease when the project owner stops", async () => {

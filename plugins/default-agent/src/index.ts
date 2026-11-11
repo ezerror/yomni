@@ -2,11 +2,11 @@ import {
   AGENT_RUNTIME_CONTRACT,
   type AgentRunInvocation,
   type PluginModule,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { AgentLoop } from "./agent-loop";
 import { BASE_SYSTEM_POLICY } from "./system-prompt";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { createExecutorSource } from "@anypal/plugin-sdk/executors";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { createExecutorSource } from "@yomni/plugin-sdk/executors";
 
 const activateContributions: PluginModule["activate"] = async (host) => ({
   promptPolicy: {
@@ -16,11 +16,11 @@ const activateContributions: PluginModule["activate"] = async (host) => ({
   services: {
     "pal.default-agent.executors": createExecutorSource(host, {
       list: async () => ({
-        title: "PAL",
+        title: "Yomni",
         items: [
           {
             id: "default",
-            name: "PAL",
+            name: "Yomni",
             description: "Start a conversation with the selected model",
             kind: "default",
           },
@@ -29,11 +29,11 @@ const activateContributions: PluginModule["activate"] = async (host) => ({
       resolve: async (id) => {
         if (id !== "default")
           throw new Error(
-            "Choose the default PAL agent from the current catalog",
+            "Choose the default Yomni agent from the current catalog",
           );
         return {
           id,
-          name: "PAL",
+          name: "Yomni",
           description: "Start a conversation with the selected model",
           kind: "default",
           revision: "1",

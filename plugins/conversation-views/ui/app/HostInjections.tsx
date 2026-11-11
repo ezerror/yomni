@@ -1,17 +1,17 @@
-import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
-import { applicationPlatform } from "@anypal/plugin-sdk/application";
+import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
+import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import {
   observePluginChanges,
   affectsPluginDeclarations,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef } from "react";
-import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
+import { createLatestRefresh } from "@yomni/ui-runtime/latest-refresh";
 import {
   readThemePreferences,
   themePluginIdFor,
   THEME_CHANGE_EVENT,
   saveThemePreferences,
-} from "@anypal/ui-runtime/theme";
+} from "@yomni/ui-runtime/theme";
 
 type InjectionModule = {
   default?: (context: {

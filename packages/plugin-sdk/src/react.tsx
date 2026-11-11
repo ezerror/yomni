@@ -5,11 +5,11 @@ import {
   type ButtonHTMLAttributes,
 } from "react";
 import { settingsStyle } from "./settings-style";
-import { pal } from "./frontend-pal";
+import { yomni } from "./frontend-pal";
 import { createRoot } from "react-dom/client";
-import type { PluginSurfaceSnapshot } from "@anypal/contracts";
+import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 
-/** React is bundled with the plugin; the PAL bridge stays internal. */
+/** React is bundled with the plugin; the Yomni bridge stays internal. */
 export function mountPlugin(
   component: React.ReactNode,
   element = document.getElementById("root"),
@@ -34,7 +34,7 @@ export function usePluginSnapshot() {
       }
       running = true;
       try {
-        const next = await pal.snapshot();
+        const next = await yomni.snapshot();
         if (alive) {
           setSnapshot(next);
           setError("");
@@ -50,10 +50,10 @@ export function usePluginSnapshot() {
       }
     };
     void refresh();
-    const unsubscribe = pal.onChanged(() => {
+    const unsubscribe = yomni.onChanged(() => {
       void refresh();
     });
-    const unsubscribeTheme = pal.onThemeChanged((theme) => {
+    const unsubscribeTheme = yomni.onThemeChanged((theme) => {
       if (alive)
         setSnapshot((current) => (current ? { ...current, theme } : current));
     });
@@ -70,7 +70,7 @@ export function SettingsPage({
   title,
 }: PropsWithChildren<{ title: string }>) {
   useEffect(() => {
-    void pal.ready().catch(() => {});
+    void yomni.ready().catch(() => {});
   }, []);
   return (
     <main className="pal-sdk-settings">

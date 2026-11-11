@@ -9,22 +9,22 @@ import {
   parsePluginManifest,
   parsePluginPackage,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginManifest,
   PluginModule,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
-import { SkillsClient } from "@anypal/plugin-sdk/skills";
+} from "@yomni/contracts/plugin";
+import { SkillsClient } from "@yomni/plugin-sdk/skills";
 import {
   createSkillSource,
   createSkillValidator,
-} from "@anypal/plugin-sdk/skill-source";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/plugin-sdk/skill-source";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 
 const require = createRequire(import.meta.url),
   plugins = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -238,14 +238,14 @@ it("discovers standard user CLI roots lazily, including directories created afte
   const h = await fixture();
   expect(await h.client.list()).toEqual([]);
   await skill(join(h.root, ".agents", "skills"), "from-agents", "AGENTS ROOT");
-  await skill(join(h.root, ".pal", "skills"), "from-pal", "PAL ROOT");
+  await skill(join(h.root, ".pal", "skills"), "from-pal", "Yomni ROOT");
   const entries = await h.client.list();
   expect(entries.map((entry) => entry.invocationId).sort()).toEqual([
     "from-agents",
     "from-pal",
   ]);
   expect(await h.client.read("from-agents")).toContain("AGENTS ROOT");
-  expect(await h.client.read("from-pal")).toContain("PAL ROOT");
+  expect(await h.client.read("from-pal")).toContain("Yomni ROOT");
 });
 
 it("owns local discovery and inherited switches without projects, tools or a host skill registry", async () => {
@@ -317,7 +317,7 @@ it("advertises a static source without executing it, then reads through one dema
   let loads = 0,
     reads = 0;
   let execution:
-    | import("@anypal/contracts/skills").SkillExecutionContext
+    | import("@yomni/contracts/skills").SkillExecutionContext
     | undefined;
   const metadata = {
     id: "example.skills.pdf",

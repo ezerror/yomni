@@ -3,14 +3,14 @@ import type {
   PluginManifest,
   PluginStatus,
   PluginServiceConnection,
-} from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { collectPluginAccess } from "../src/plugin-access-catalog";
 import {
   BUILTIN_ACCESS_COMMANDS,
   BUILTIN_ACCESS_DEFINITIONS,
   requiredHostCapabilities,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const provider: PluginManifest = {
   apiVersion: 1,

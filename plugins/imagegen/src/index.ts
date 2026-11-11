@@ -1,6 +1,6 @@
-import { ResourceContentClient } from "@anypal/plugin-sdk/resource-content";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import { ResourceContentClient } from "@yomni/plugin-sdk/resource-content";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { Buffer } from "node:buffer";
 import {
@@ -8,10 +8,10 @@ import {
   validateImageRequest,
   imageMimeType,
 } from "./image-generation";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
-import { createDynamicToolProvider } from "@anypal/plugin-sdk/tool-provider";
-import { createSkillSource } from "@anypal/plugin-sdk/skill-source";
-import { ModelConnectionTasksClient } from "@anypal/plugin-sdk/model-cli";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
+import { createDynamicToolProvider } from "@yomni/plugin-sdk/tool-provider";
+import { createSkillSource } from "@yomni/plugin-sdk/skill-source";
+import { ModelConnectionTasksClient } from "@yomni/plugin-sdk/model-cli";
 import definition from "./tool-definition.json";
 import manifest from "../pal-manifest.json";
 
@@ -32,7 +32,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
     files: host.services!.resourceFiles!,
   });
   const resourceScope = (
-    context: import("@anypal/plugin-sdk/agent").ToolContext,
+    context: import("@yomni/plugin-sdk/agent").ToolContext,
   ) =>
     resources.withScope({
       ...(context.projectId ? { projectId: context.projectId } : {}),
@@ -40,7 +40,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
       signal: context.signal,
     });
   const status = async (
-    context: import("@anypal/plugin-sdk/agent").ToolContext,
+    context: import("@yomni/plugin-sdk/agent").ToolContext,
   ) => ({
     configured: await storage.hasSecret("openai-api-key"),
     connections: host.services?.nativeTasks
@@ -63,7 +63,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
     clear: () => storage.deleteSecret("openai-api-key"),
     async generate(
       input: import("./image-generation").ImageRequest,
-      context: import("@anypal/plugin-sdk/agent").ToolContext,
+      context: import("@yomni/plugin-sdk/agent").ToolContext,
     ) {
       validateImageRequest(
         input.provider === "codex-cli"
@@ -154,7 +154,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
   };
   const generate = async (
     input: unknown,
-    context: import("@anypal/plugin-sdk/agent").ToolContext,
+    context: import("@yomni/plugin-sdk/agent").ToolContext,
     selectedConfig?: { revision?: number; values: Record<string, unknown> },
   ) => {
     const config = selectedConfig ?? (await host.config?.read());
@@ -200,9 +200,9 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
     }
     return result;
   };
-  const registered = await definePlugin<DomainPluginContext>((pal) => {
+  const registered = await definePlugin<DomainPluginContext>((yomni) => {
     for (const declaration of manifest.declarations.provides.commands)
-      pal.command.register({
+      yomni.command.register({
         ...declaration,
         visibility: "private",
         async run(input, execution) {
@@ -266,7 +266,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
                         "pal.process.spawn",
                       ]
                     : definition.requiredPermissions,
-                } as import("@anypal/contracts").ToolDefinition,
+                } as import("@yomni/contracts").ToolDefinition,
                 isAvailable: (context) => !!context.workspacePath,
                 prepare: async (input) => ({
                   input,

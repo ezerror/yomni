@@ -11,8 +11,8 @@ import {
   type RunId,
   type SessionId,
   type PluginContext,
-} from "@anypal/contracts";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import {
   ConversationRunBridge,
   type ConversationRunsPorts,

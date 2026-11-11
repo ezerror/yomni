@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from "react";
-import { PopoverMorph } from "@anypal/ui";
-import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@anypal/contracts";
+import { PopoverMorph } from "@yomni/ui";
+import type { PluginFrontendApi, PluginSurfaceSnapshot } from "@yomni/contracts";
 import { ReviewHoverPreview } from "./ReviewHoverPreview";
 import { HighlightPool } from "./HighlightPool";
 import { reviewTranslator } from "../src/i18n";

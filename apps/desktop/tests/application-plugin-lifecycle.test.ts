@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { ServiceHandle } from "@anypal/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { ServiceHandle } from "@yomni/contracts";
 
 it("runs without projects and releases A without restarting the shared provider or cancelling B and application calls", async () => {
   const operation = new AbortController();

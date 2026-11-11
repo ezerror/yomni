@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ComposerContribution } from "@anypal/contracts/composer";
+import type { ComposerContribution } from "@yomni/contracts/composer";
 import { composerSourceFixture } from "../../../tools/test-fixtures/composer-source";
 const command = (
   extra: Partial<ComposerContribution> = {},

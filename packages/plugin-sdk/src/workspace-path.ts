@@ -3,8 +3,8 @@ import {
   fileURLToPath as localFilePath,
 } from "node:url";
 import native, { posix } from "node:path";
-import { isRemotePath, remotePath, workspaceUri } from "@anypal/contracts/ssh";
-export { isRemotePath, remotePath, workspaceUri } from "@anypal/contracts/ssh";
+import { isRemotePath, remotePath, workspaceUri } from "@yomni/contracts/ssh";
+export { isRemotePath, remotePath, workspaceUri } from "@yomni/contracts/ssh";
 export function join(...parts: string[]): string {
   if (!isRemotePath(parts[0])) return native.join(...parts);
   const root = remotePath(parts[0]);

@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { pluginsRoot, examplesRoot } from "./workspace-paths.mjs";
-process.env.PAL_PLUGINS_DIR = pluginsRoot;
-process.env.PAL_EXAMPLES_DIR = examplesRoot;
+process.env.YOMNI_PLUGINS_DIR = pluginsRoot;
+process.env.YOMNI_EXAMPLES_DIR = examplesRoot;
 const build = spawnSync(
   process.execPath,
   [resolve("tools/plugin-build/build.mjs")],
@@ -16,7 +16,7 @@ const result = spawnSync(
   {
     stdio: "inherit",
     windowsHide: true,
-    env: { ...process.env, PAL_INTEGRATION: "1" },
+    env: { ...process.env, YOMNI_INTEGRATION: "1" },
   },
 );
 if (result.error) throw result.error;

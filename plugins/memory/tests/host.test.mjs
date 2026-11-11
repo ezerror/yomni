@@ -11,7 +11,7 @@ import { createServer } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { defaultConfig } from "../src/types.ts";
 
-test("built plugin integrates with a simulated PAL host and keeps model credentials out of UI snapshots", async (t) => {
+test("built plugin integrates with a simulated Yomni host and keeps model credentials out of UI snapshots", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "pal-memory-host-"));
   const signal = new AbortController();
   let requests = 0;

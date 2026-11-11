@@ -1,4 +1,4 @@
-import type { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import type { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "./project-scope";
 
 export function projectApi(services: ReturnType<typeof applicationServices>) {

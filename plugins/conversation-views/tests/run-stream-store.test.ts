@@ -5,7 +5,7 @@ import type {
   RunId,
   RunSnapshot,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   connectRunStreams,
   emptyStream,

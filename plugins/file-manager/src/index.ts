@@ -1,8 +1,8 @@
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
-import type { PluginModule } from "@anypal/contracts";
+import type { PluginModule } from "@yomni/contracts";
 import { windowsOpenWith, type OpenWithApplication } from "./windows-open-with";
 import { copyEntry } from "./copy-entry";
 import {
@@ -17,10 +17,10 @@ import {
   TEXT_PAGE_BYTES,
 } from "./preview-formats";
 import manifest from "../pal-manifest.json";
-import { operationErrorDetail } from "@anypal/contracts";
-import { spawn } from "@anypal/plugin-sdk/workspace-process";
+import { operationErrorDetail } from "@yomni/contracts";
+import { spawn } from "@yomni/plugin-sdk/workspace-process";
 import { remoteTransport, withFileCommands, fileCommand } from "./files";
-import { access } from "@anypal/plugin-sdk/workspace-fs";
+import { access } from "@yomni/plugin-sdk/workspace-fs";
 import {
   lstat,
   mkdir,
@@ -41,9 +41,9 @@ import {
   join,
   relative,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
-import { definePlugin, type PluginCommandExecution } from "@anypal/plugin-sdk";
-import { type ToolContext } from "@anypal/plugin-sdk/agent";
+} from "@yomni/plugin-sdk/workspace-path";
+import { definePlugin, type PluginCommandExecution } from "@yomni/plugin-sdk";
+import { type ToolContext } from "@yomni/plugin-sdk/agent";
 import createIgnore, { type Ignore } from "ignore";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
@@ -938,22 +938,22 @@ async function executeFileCommand(
   });
 }
 
-const plugin = definePlugin<DomainPluginContext>((pal) => {
+const plugin = definePlugin<DomainPluginContext>((yomni) => {
   for (const provider of manifest.declarations.provides.providers)
-    pal.providers.register(provider);
+    yomni.providers.register(provider);
   for (const slot of manifest.declarations.provides.slots)
-    pal.slots.define(slot);
+    yomni.slots.define(slot);
   const definitions = manifest.declarations.provides.commands;
   const ids = definitions.map((d) => d.id.slice("pal.file-manager.".length));
   for (const declaration of definitions) {
     const name = declaration.id.slice("pal.file-manager.".length);
-    pal.command.register({
+    yomni.command.register({
       ...declaration,
       visibility: declaration.visibility as "public" | "private",
       run: async (input, execution) => {
         if (name === "reveal") {
           execution.context.signal.throwIfAborted();
-          if (!pal.context.panels)
+          if (!yomni.context.panels)
             throw new Error("Panel navigation unavailable");
           // A request from our own panel can keep its editor and draft state.
           // The caller decides internal vs host tab after default-provider selection.
@@ -962,7 +962,7 @@ const plugin = definePlugin<DomainPluginContext>((pal) => {
               opened: false,
               fileManagerTarget: (input as { path: string }).path,
             };
-          await pal.context.panels.open(
+          await yomni.context.panels.open(
             "pal.file-manager.panel",
             JSON.stringify({
               ...(input as Record<string, unknown>),
@@ -977,9 +977,9 @@ const plugin = definePlugin<DomainPluginContext>((pal) => {
           input as Record<string, unknown>,
           execution,
           async (path, context) => {
-            if (!pal.context.panels)
+            if (!yomni.context.panels)
               throw new Error("Panel navigation unavailable");
-            await pal.context.panels.open(
+            await yomni.context.panels.open(
               "pal.file-manager.panel",
               JSON.stringify({ path }),
               context,
@@ -989,7 +989,7 @@ const plugin = definePlugin<DomainPluginContext>((pal) => {
       },
     });
   }
-  pal.ui.register({
+  yomni.ui.register({
     id: "pal.file-manager.panel",
     slot: "pal.ui.panel",
     scope: "project",

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { createDirectorySkillResources } from "@anypal/plugin-sdk/skill-source";
+import { createDirectorySkillResources } from "@yomni/plugin-sdk/skill-source";
 
 const root = join(import.meta.dirname, "..");
 it("preserves every upstream file with its original identity and all companion skill resources", async () => {

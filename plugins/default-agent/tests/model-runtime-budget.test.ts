@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
-import { resolveModelBudget, validateModelBudget } from "@anypal/model-catalog";
+import { resolveModelBudget, validateModelBudget } from "@yomni/model-catalog";
 import { AgentLoop } from "../src/agent-loop";
-import { type ModelAdapter } from "@anypal/contracts";
+import { type ModelAdapter } from "@yomni/contracts";
 import { estimateContext } from "../src/context-manager";
 import { ContinuingModel } from "../src/model-continuation";
-import { ModelLimitError } from "@anypal/contracts";
-import type { ChatMessage, RunId, SessionId } from "@anypal/contracts";
+import { ModelLimitError } from "@yomni/contracts";
+import type { ChatMessage, RunId, SessionId } from "@yomni/contracts";
 
 const request = {
   sessionId: "s" as SessionId,

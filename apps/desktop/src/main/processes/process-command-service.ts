@@ -1,4 +1,4 @@
-import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
+import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { randomUUID } from "node:crypto";
 import {
   PROCESS_COMMAND_DEFINITIONS,
@@ -8,15 +8,15 @@ import {
   type ProcessReadResult,
   type ToolContext,
   type PluginTerminalPort,
-} from "@anypal/contracts";
-import type { PluginRuntime } from "@anypal/plugin-host";
-import { realpath, stat } from "@anypal/plugin-sdk/workspace-fs";
+} from "@yomni/contracts";
+import type { PluginRuntime } from "@yomni/plugin-host";
+import { realpath, stat } from "@yomni/plugin-sdk/workspace-fs";
 import {
   relative,
   isAbsolute,
   isRemotePath,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import {
   startProcess,
   ProcessInputClosedError,

@@ -1,8 +1,8 @@
-import { LayoutTemplate, PanelRight, ShieldCheck } from "@anypal/ui/icons";
-import { Button, Dialog, DialogNotice, type Locale } from "@anypal/ui";
+import { LayoutTemplate, PanelRight, ShieldCheck } from "@yomni/ui/icons";
+import { Button, Dialog, DialogNotice, type Locale } from "@yomni/ui";
 
 export interface TrustPlugin { name: string; description: string; author: string; version: string; extensions: readonly ("conversation.stage" | "panel")[]; permissions: readonly string[]; }
-export const roomPlugin: TrustPlugin = { name: "卢卡的小屋", description: "在温暖的 3D 洞穴小屋里，陪小狗卢卡一起思考、查资料和完成工作。", author: "PAL", version: "0.2.0", extensions: ["conversation.stage", "panel"], permissions: [] };
+export const roomPlugin: TrustPlugin = { name: "卢卡的小屋", description: "在温暖的 3D 洞穴小屋里，陪小狗卢卡一起思考、查资料和完成工作。", author: "Yomni", version: "0.2.0", extensions: ["conversation.stage", "panel"], permissions: [] };
 
 export default function PluginTrustSample({ locale, plugin = roomPlugin, inline = false, open = true, onOpenChange = () => {}, onConfirm = () => {} }: { locale: Locale; plugin?: TrustPlugin; inline?: boolean; open?: boolean; onOpenChange?: (open: boolean) => void; onConfirm?: () => void }) {
   const t = (zh: string, en: string) => locale === "en" ? en : zh;

@@ -1,8 +1,8 @@
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import { expect, it } from "vitest";
-import type { PluginContext, PluginModule } from "@anypal/contracts";
-import type { DesktopPluginContext } from "@anypal/contracts/desktop-entry";
-import { pal } from "../../../packages/plugin-sdk/src/pal";
+import type { PluginContext, PluginModule } from "@yomni/contracts";
+import type { DesktopPluginContext } from "@yomni/contracts/desktop-entry";
+import { yomni } from "../../../packages/plugin-sdk/src/pal";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";
 import { build } from "esbuild";
@@ -24,10 +24,12 @@ function context(id: string, signal: AbortSignal): PluginContext {
 it("retains the immutable module owner in native callbacks outside an async scope", async () => {
   const result = await build({
     stdin: {
-      contents: `import { pal } from './../../packages/plugin-sdk/src/pal';
+      contents: `import { pal, yomni } from './../../packages/plugin-sdk/src/pal';
         import { bindPluginModule } from './../../packages/plugin-sdk/src/pal-binding';
         export const activate = bindPluginModule({activate(){}}).activate;
-        export const nativeCallback = () => pal.config.read();`,
+        export const nativeCallback = () => pal.config.read();
+        export const renamedCallback = () => yomni.config.read();
+        export const sameFacade = pal === yomni;`,
       resolveDir: resolve("."),
       loader: "ts",
     },
@@ -58,8 +60,11 @@ it("retains the immutable module owner in native callbacks outside an async scop
   expect(await second.nativeCallback()).toMatchObject({
     values: { owner: "example.second" },
   });
+  expect(first.sameFacade).toBe(true);
+  expect(await first.renamedCallback()).toEqual(await first.nativeCallback());
   stopped.abort(new Error("disabled"));
   expect(() => first.nativeCallback()).toThrow("disabled");
+  expect(() => first.renamedCallback()).toThrow("disabled");
 });
 
 it("binds imported pal to each plugin callback and async continuation", async () => {
@@ -73,12 +78,12 @@ it("binds imported pal to each plugin callback and async continuation", async ()
             requiredPermissions: [],
             inputSchema: { type: "object" },
             async run() {
-              const before = pal.pluginId;
+              const before = yomni.pluginId;
               await new Promise((resolve) => setTimeout(resolve, 5));
               return {
                 before,
-                after: pal.pluginId,
-                command: await pal.command.execute("example.command", {}),
+                after: yomni.pluginId,
+                command: await yomni.command.execute("example.command", {}),
               };
             },
           },
@@ -110,18 +115,18 @@ it("binds imported pal to each plugin callback and async continuation", async ()
   left.abort(new Error("disabled"));
   await expect(run(first)).rejects.toThrow("disabled");
   expect(await run(second)).toMatchObject({ after: "example.right" });
-  expect(() => pal.pluginId).toThrow("only available");
+  expect(() => yomni.pluginId).toThrow("only available");
 });
 
 it("registers through imported pal without a setup argument or manual client", async () => {
   const module = bindPluginModule(
     definePlugin(() => {
-      pal.command.register({
+      yomni.command.register({
         id: "example.read",
         title: "read",
         requiredPermissions: [],
         inputSchema: { type: "object" },
-        run: async () => pal.pluginId,
+        run: async () => yomni.pluginId,
       });
     }),
   );
@@ -137,9 +142,9 @@ it("does not proxy native signal or permission set identity", async () => {
   const native = context("example.owner", new AbortController().signal);
   await bindPluginModule({
     async activate() {
-      expect(pal.signal).toBe(native.signal);
-      expect(pal.grantedPermissions).toBe(native.grantedPermissions);
-      AbortSignal.any([pal.signal]);
+      expect(yomni.signal).toBe(native.signal);
+      expect(yomni.grantedPermissions).toBe(native.grantedPermissions);
+      AbortSignal.any([yomni.signal]);
     },
   }).activate(native);
 });
@@ -149,9 +154,9 @@ it("keeps the lifetime signal readable for cleanup after cancellation", async ()
   await bindPluginModule({
     async activate() {
       controller.abort(new Error("disabled"));
-      expect(pal.signal.aborted).toBe(true);
-      expect(pal.pluginId).toBe("example.owner");
-      expect(() => pal.config).toThrow("disabled");
+      expect(yomni.signal.aborted).toBe(true);
+      expect(yomni.pluginId).toBe("example.owner");
+      expect(() => yomni.config).toThrow("disabled");
     },
   }).activate(context("example.owner", controller.signal));
 });
@@ -180,8 +185,8 @@ it("preserves native resource identity and permits closing after plugin stop", a
   } satisfies DesktopPluginContext;
   await bindPluginModule({
     async activate(context: DesktopPluginContext) {
-      expect(Reflect.get(pal, "desktopWindows")).toBeUndefined();
-      expect(Reflect.get(pal, "context")).toBeUndefined();
+      expect(Reflect.get(yomni, "desktopWindows")).toBeUndefined();
+      expect(Reflect.get(yomni, "context")).toBeUndefined();
       resource = await context.desktopWindows!.open({
         id: "test",
         title: "test",

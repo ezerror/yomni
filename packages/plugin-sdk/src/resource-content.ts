@@ -1,12 +1,12 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
-import type { ToolContext } from "@anypal/contracts/agent";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import type { ToolContext } from "@yomni/contracts/agent";
 import type {
   ResourceContentBytes,
   ResourceContentInput,
   ResourceContentReceipt,
-} from "@anypal/contracts/resource-content";
+} from "@yomni/contracts/resource-content";
 import { FilesystemClient } from "./filesystem";
-export * from "@anypal/contracts/resource-content";
+export * from "@yomni/contracts/resource-content";
 /** Workspace bytes are read under this caller's own file authority. */
 export class ResourceContentClient {
   constructor(

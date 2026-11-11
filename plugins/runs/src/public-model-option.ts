@@ -1,5 +1,5 @@
 import type { ModelProfile, PluginModelOption } from "./domain";
-import { modelDefaultEffort, modelEfforts } from "@anypal/model-catalog";
+import { modelDefaultEffort, modelEfforts } from "@yomni/model-catalog";
 
 /** Public picker metadata, without endpoint configuration or credentials. */
 export function publicModelOption(

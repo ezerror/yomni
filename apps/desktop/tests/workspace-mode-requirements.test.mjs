@@ -9,7 +9,7 @@ import {
   WORKSPACE_MODE_SLOT,
   hostCompatibilityIssues,
   requiredHostCapabilities,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { inferHostRequirements } from "../../../packages/plugin-build/dist/requirements.mjs";
 
 const routingCapability = "pal.ui.workspace-mode.conversation-routing";
@@ -44,7 +44,7 @@ const mode = (
 
 async function sourceFixture(source, run) {
   const root = await mkdtemp(
-    join(tmpdir(), "pal-workspace-mode-requirements-"),
+    join(tmpdir(), "yomni-workspace-mode-requirements-"),
   );
   try {
     await mkdir(join(root, "ui"));
@@ -56,7 +56,7 @@ async function sourceFixture(source, run) {
           module: "ESNext",
           moduleResolution: "Bundler",
           paths: {
-            "@anypal/contracts": [
+            "@yomni/contracts": [
               fileURLToPath(
                 new URL(
                   "../../../packages/contracts/src/index.ts",
@@ -124,10 +124,10 @@ it("keeps version-one workspace contributions compatible when they do not use co
 });
 
 it.each([
-  'import type { WorkspaceModeSnapshot } from "@anypal/contracts"; export const target = (snapshot: WorkspaceModeSnapshot) => snapshot.navigation?.contextKey;',
-  'import type { WorkspaceConversationResolutionInput, WorkspaceConversationResolutionResult } from "@anypal/contracts"; export const resolve = (input: WorkspaceConversationResolutionInput): WorkspaceConversationResolutionResult => input.projectId ? {contextKey: input.sessionId} : null;',
-  'import type { WorkspaceModeConversationRouting } from "@anypal/contracts"; export const command = (routing: WorkspaceModeConversationRouting) => routing.resolveConversation;',
-  'import type { WorkspaceModeNavigation } from "@anypal/contracts"; export const target = (navigation: WorkspaceModeNavigation) => [navigation.id, navigation.sessionId];',
+  'import type { WorkspaceModeSnapshot } from "@yomni/contracts"; export const target = (snapshot: WorkspaceModeSnapshot) => snapshot.navigation?.contextKey;',
+  'import type { WorkspaceConversationResolutionInput, WorkspaceConversationResolutionResult } from "@yomni/contracts"; export const resolve = (input: WorkspaceConversationResolutionInput): WorkspaceConversationResolutionResult => input.projectId ? {contextKey: input.sessionId} : null;',
+  'import type { WorkspaceModeConversationRouting } from "@yomni/contracts"; export const command = (routing: WorkspaceModeConversationRouting) => routing.resolveConversation;',
+  'import type { WorkspaceModeNavigation } from "@yomni/contracts"; export const target = (navigation: WorkspaceModeNavigation) => [navigation.id, navigation.sessionId];',
 ])(
   "infers routing requirements from its published contract members",
   async (source) => {
@@ -146,7 +146,7 @@ it.each([
 
 it("does not require routing for ordinary workspace snapshot access", async () => {
   await sourceFixture(
-    'import type { PluginWorkspaceModeProps } from "@anypal/contracts"; export const render = (props: PluginWorkspaceModeProps) => props.snapshot.projectId;',
+    'import type { PluginWorkspaceModeProps } from "@yomni/contracts"; export const render = (props: PluginWorkspaceModeProps) => props.snapshot.projectId;',
     async (root) => {
       const result = inferHostRequirements(root, mode());
       expect(result["pal.ui.workspace-mode"]).toBe(1);

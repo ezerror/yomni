@@ -6,11 +6,11 @@ export type {
   ComposerSearchResult,
   ComposerResolvedContext,
   ComposerEdit,
-} from "@anypal/contracts/conversation";
+} from "@yomni/contracts/conversation";
 export type {
   HistoryCommand,
   HistoryConversationCatalog,
   HistoryConversationPage,
   ConversationStageState,
   ConversationStagePresentation,
-} from "@anypal/contracts/conversation";
+} from "@yomni/contracts/conversation";

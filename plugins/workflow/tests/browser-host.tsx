@@ -1,11 +1,11 @@
 import * as React from "react";
 import { createRoot } from "react-dom/client";
-import * as uiFull from "@anypal/ui";
-import * as uiMarkdown from "@anypal/ui/markdown";
+import * as uiFull from "@yomni/ui";
+import * as uiMarkdown from "@yomni/ui/markdown";
 import type {
   PluginSurfaceSnapshot,
   PluginSurfaceTheme,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 globalThis.__palTrustedRenderer = {
   react: React,

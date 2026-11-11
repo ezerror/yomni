@@ -1,8 +1,8 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useState } from "react";
-import { Button } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
 
 /** Host settings only: plugin pages cannot submit their own grants. */
 export function PluginFileAccess({

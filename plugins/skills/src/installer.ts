@@ -9,7 +9,7 @@ import {
   stat,
   lstat,
   writeFile,
-} from "@anypal/plugin-sdk/workspace-fs";
+} from "@yomni/plugin-sdk/workspace-fs";
 import {
   basename,
   dirname,
@@ -17,19 +17,19 @@ import {
   join,
   relative,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
-import type { PluginContext, ServiceCallScope } from "@anypal/contracts/plugin";
-import type { PreferenceScope } from "@anypal/contracts/preference-scope";
+import type { PluginContext, ServiceCallScope } from "@yomni/contracts/plugin";
+import type { PreferenceScope } from "@yomni/contracts/preference-scope";
 import type {
   SkillInstallPlan,
   SkillInstallResolution,
   SkillInstallResult,
   SkillInstallSource,
   SkillInstallTarget,
-} from "@anypal/contracts/skills";
+} from "@yomni/contracts/skills";
 import { localSkill, missing } from "./local-skill";
-import { preferenceScopeKey } from "@anypal/contracts/preference-scope";
+import { preferenceScopeKey } from "@yomni/contracts/preference-scope";
 import {
   childPath,
   copyPackage,

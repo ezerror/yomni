@@ -1,5 +1,5 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
-import type { BrowserAnnotationMetadata } from "@anypal/contracts";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
+import type { BrowserAnnotationMetadata } from "@yomni/contracts";
 import type {
   Attachment,
   AttachmentExtraction,
@@ -9,8 +9,8 @@ import type {
   AttachmentUpload,
   AttachmentMaterialScope,
   ToolImage,
-} from "@anypal/contracts/attachments";
-export * from "@anypal/contracts/attachments";
+} from "@yomni/contracts/attachments";
+export * from "@yomni/contracts/attachments";
 
 export interface AttachmentHandles {
   readonly content?: ServiceHandle | undefined;

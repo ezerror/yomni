@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { useApplicationServices, scopedPlugins, observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { useApplicationServices, scopedPlugins, observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "./app/project-scope";
 export function useComposerServices() {
   const platform = useApplicationPlatform();

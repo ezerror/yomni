@@ -1,11 +1,11 @@
 import { z } from "zod";
-import type { PluginSource } from "@anypal/plugin-host";
-import type { PluginAccessDefinition } from "@anypal/contracts";
+import type { PluginSource } from "@yomni/plugin-host";
+import type { PluginAccessDefinition } from "@yomni/contracts";
 import {
   CONFIGURATION_LIFECYCLE_CONTRACT as CONTRACT,
   CONFIGURATION_CLEANUP_PERMISSION as PERMISSION,
   type ConfigurationCleanupScope,
-} from "@anypal/contracts/configuration-lifecycle";
+} from "@yomni/contracts/configuration-lifecycle";
 export const CONFIGURATION_LIFECYCLE_OWNER = "pal.configuration";
 export function configurationLifecycleSource(ports: {
   forget(scope: ConfigurationCleanupScope): Promise<void>;

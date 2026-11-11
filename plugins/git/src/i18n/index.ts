@@ -1,4 +1,4 @@
-import { localeFallbacks, normalizeLocale } from "@anypal/contracts";
+import { localeFallbacks, normalizeLocale } from "@yomni/contracts";
 import { en } from "./en";
 import { zhCN } from "./zh-CN";
 export type ReviewKey = keyof typeof en;

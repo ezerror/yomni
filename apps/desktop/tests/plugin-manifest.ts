@@ -1,6 +1,6 @@
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { readPluginManifest } from "./fixtures/plugin-package";
-import type { PluginManifest } from "@anypal/contracts";
+import type { PluginManifest } from "@yomni/contracts";
 
 /**
  * Reads a first-party plugin's manifest and validates it with the host's own

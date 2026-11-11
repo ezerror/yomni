@@ -2,7 +2,7 @@ import { appendFile, mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { performance } from "node:perf_hooks";
 
-/** Install before importing PAL's main entry. This only observes the test app. */
+/** Install before importing Yomni's main entry. This only observes the test app. */
 export async function installTerminalIpcObserver({ ipcMain, outputPath }) {
   await mkdir(dirname(outputPath), { recursive: true });
   const originalHandle = ipcMain.handle;

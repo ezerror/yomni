@@ -1,10 +1,10 @@
 import {
   useApplicationServices,
   observeServiceEvents,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ApprovalMode } from "@anypal/contracts";
+import type { ApprovalMode } from "@yomni/contracts";
 
 /** The public tool owner remains authoritative across every mounted menu and settings page. */
 export function useApprovalMode() {

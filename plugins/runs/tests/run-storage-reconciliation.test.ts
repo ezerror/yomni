@@ -4,17 +4,17 @@ import type {
   RunEvent,
   SessionEvent,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   SessionEventJournal,
   type SessionEventStore,
-} from "@anypal/agent-host";
-import { type ModelAdapter } from "@anypal/contracts";
+} from "@yomni/agent-host";
+import { type ModelAdapter } from "@yomni/contracts";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 import type {
   PrepareRunCommit,
   RunSessionCommit,
-} from "@anypal/contracts/run-state";
+} from "@yomni/contracts/run-state";
 import { createRunComponent } from "./fixtures/run-component";
 
 const firstId = "00000000-0000-0000-0000-000000000011" as SessionId;

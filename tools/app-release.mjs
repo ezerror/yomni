@@ -8,6 +8,7 @@ import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
 import { join, resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { productBrand } from "./product-brand.mjs";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const host = join(root, "apps/desktop");
 const exec = promisify(execFile);
@@ -72,7 +73,7 @@ export async function createReleaseMetadata({
   expectedLock,
   publishedAt = new Date().toISOString(),
 }) {
-  const filename = `PAL-Setup-${version}-x64.exe`;
+  const filename = `${productBrand.installerPrefix}-${version}-x64.exe`;
   if (basename(installer) !== filename)
     throw new Error("Installer filename/version mismatch");
   const bytes = await readFile(installer);
@@ -102,6 +103,41 @@ export async function createReleaseMetadata({
       },
     ],
   });
+}
+
+/** Publish a canonical feed plus the exact format understood by old PAL clients. */
+export async function writeReleaseAssets(output, installer, metadata) {
+  await mkdir(output, { recursive: true });
+  const legacyFilename = `${productBrand.legacyName}-Setup-${metadata.version}-x64.exe`;
+  const legacy = {
+    ...metadata,
+    assets: metadata.assets.map((asset) => ({
+      ...asset,
+      filename: legacyFilename,
+      url: `https://github.com/${metadata.repository}/releases/download/v${metadata.version}/${legacyFilename}`,
+    })),
+  };
+  const names = [metadata.assets[0].filename, legacyFilename];
+  for (const name of names) await cp(installer, join(output, name));
+  for (const [name, value] of [
+    ["app-release-yomni.json", metadata],
+    ["app-release.json", legacy],
+  ]) {
+    await writeFile(join(output, name), JSON.stringify(value, null, 2));
+    names.push(name);
+  }
+  return Promise.all(
+    names.map(async (name) => {
+      const file = join(output, name),
+        bytes = await readFile(file);
+      return {
+        file,
+        name,
+        bytes: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+      };
+    }),
+  );
 }
 async function run(directory, ...args) {
   const npm = process.env.npm_execpath;
@@ -147,7 +183,8 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       windowsHide: true,
     })
   ).stdout.trim();
-  const gh = process.env.PAL_GH_COMMAND || "gh";
+  const gh =
+    (process.env.YOMNI_GH_COMMAND ?? process.env.PAL_GH_COMMAND) || "gh";
   const distributionTarget = source;
   if (publish) {
     if (dirty)
@@ -209,7 +246,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     ? await readFile(resolve(noteFile), "utf8")
     : releaseNotes(
         await readFile(
-          resolve(root, "docs/releases/pal/RELEASE_NOTES_ZH.md"),
+          resolve(root, "../pal-docs/releases/pal/RELEASE_NOTES_ZH.md"),
           "utf8",
         ),
         version,
@@ -229,7 +266,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     else await run(root, "run", "check:release");
     await run(root, "run", "package:desktop");
     const products = (await readdir(join(host, "release")))
-      .filter((name) => name.startsWith("pal-") && !before.has(name))
+      .filter((name) => name.startsWith("yomni-") && !before.has(name))
       .sort()
       .reverse();
     let product;
@@ -258,7 +295,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       host,
       "release",
       outputs[0],
-      `PAL-Setup-${version}-x64.exe`,
+      `Yomni-Setup-${version}-x64.exe`,
     );
   }
   installer = resolve(installer);
@@ -283,11 +320,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
   });
   const output = join(host, "release", `app-release-${version}-${Date.now()}`);
   await mkdir(output, { recursive: true });
-  await cp(installer, join(output, basename(installer)));
-  await writeFile(
-    join(output, "app-release.json"),
-    JSON.stringify(metadata, null, 2),
-  );
+  const releaseAssets = await writeReleaseAssets(output, installer, metadata);
   await writeFile(join(output, "release-notes.md"), notes);
   await writeFile(
     join(output, "provenance.json"),
@@ -327,15 +360,14 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         "release",
         "create",
         `v${version}`,
-        join(output, basename(installer)),
-        join(output, "app-release.json"),
+        ...releaseAssets.map((asset) => asset.file),
         join(output, "provenance.json"),
         "--repo",
         "ezerror/pal",
         "--target",
         distributionTarget,
         "--title",
-        `PAL v${version}`,
+        `Yomni v${version}`,
         "--notes-file",
         join(output, "release-notes.md"),
         "--draft",
@@ -354,25 +386,19 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       `v${version}`,
       distributionTarget,
     );
-    const asset = published.assets.find(
-      (item) => item.name === metadata.assets[0].filename,
-    );
-    const uploadedMetadata = published.assets.find(
-      (item) => item.name === "app-release.json",
-    );
-    const metadataBytes = await readFile(join(output, "app-release.json"));
-    if (
-      !asset ||
-      asset.size !== metadata.assets[0].bytes ||
-      asset.digest !== `sha256:${metadata.assets[0].sha256}` ||
-      !uploadedMetadata ||
-      uploadedMetadata.size !== metadataBytes.length ||
-      uploadedMetadata.digest !==
-        `sha256:${createHash("sha256").update(metadataBytes).digest("hex")}`
-    )
-      throw new Error(
-        "Draft release upload verification failed; draft was preserved",
+    for (const expected of releaseAssets) {
+      const asset = published.assets.find(
+        (item) => item.name === expected.name,
       );
+      if (
+        !asset ||
+        asset.size !== expected.bytes ||
+        asset.digest !== `sha256:${expected.sha256}`
+      )
+        throw new Error(
+          "Draft release upload verification failed; draft was preserved",
+        );
+    }
     await exec(
       gh,
       [

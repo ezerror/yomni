@@ -17,42 +17,44 @@ import {
   parsePluginManifest,
   parsePluginPackage,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import type {
   PluginModule,
   PluginService,
   ServiceCallContext,
   ServiceHandle,
   PluginContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ModelProfile,
   RunId,
   ModelAdapter,
   ModelRequest,
   ChatMessage,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   runExecutionClient,
   runSchedulingClient,
   type RunExecutionClient,
-} from "@anypal/plugin-sdk/run-execution";
+} from "@yomni/plugin-sdk/run-execution";
 import {
   conversationWorkflowClient,
   type ConversationWorkflowClient,
-} from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/plugin-sdk/conversation-workflow";
 import {
   runStateClient,
   type RunStateClient,
-} from "@anypal/plugin-sdk/run-state";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+} from "@yomni/plugin-sdk/run-state";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 
 const require = createRequire(resolve("package.json"));
 function findPlugins(): string {
-  if (process.env.PAL_PLUGINS_DIR) return resolve(process.env.PAL_PLUGINS_DIR);
+  const configured =
+    process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR;
+  if (configured) return resolve(configured);
   let directory = resolve(process.cwd());
   while (true) {
     if (existsSync(join(directory, "plugins/runs/package.json")))
@@ -79,7 +81,7 @@ async function packageDirectory(name: string): Promise<string> {
     );
     if (
       pkg.name === name ||
-      pkg.name === `@anypal/plugin-${name}` ||
+      pkg.name === `@yomni/plugin-${name}` ||
       pkg.pal?.id === name ||
       pkg.pal?.id === `pal.${name}`
     )
@@ -312,17 +314,17 @@ export async function createRunOwnerFixture(
             release();
             if (options.adapter) {
               const input =
-                _input as import("@anypal/contracts/model-inference").ModelInferenceRequest;
+                _input as import("@yomni/contracts/model-inference").ModelInferenceRequest;
               const current = await state.get(context.sessionId!);
               if (!current?.data.run)
                 throw new Error("Model request has no active run");
               const conversation = await workflow.get(
-                context.sessionId! as import("@anypal/contracts").SessionId,
+                context.sessionId! as import("@yomni/contracts").SessionId,
               );
               const request: ModelRequest = {
                 signal: context.signal,
                 sessionId:
-                  context.sessionId! as import("@anypal/contracts").SessionId,
+                  context.sessionId! as import("@yomni/contracts").SessionId,
                 runId: current.data.run.runId,
                 messages: input.messages as readonly ChatMessage[],
                 tools: input.tools.map((tool) => ({
@@ -566,7 +568,7 @@ export async function createRunOwnerFixture(
     runtime.add(source);
     selected.add(source.manifest.id);
   }
-  const events: import("@anypal/contracts").RunEvent[] = [];
+  const events: import("@yomni/contracts").RunEvent[] = [];
   let client!: RunExecutionClient,
     workflow!: ConversationWorkflowClient,
     state!: RunStateClient,

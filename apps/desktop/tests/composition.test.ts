@@ -5,7 +5,7 @@ import {
   resolveComposition,
   type CompositionDocument,
   type CompositionLayer,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 
 const layer = (
   level: CompositionLayer["level"],

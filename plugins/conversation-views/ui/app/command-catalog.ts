@@ -2,7 +2,7 @@ import {
   localizeMetadata,
   type PluginCommandDescriptor,
   type PluginUiDescriptor,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export type CommandKind = "action" | "navigation" | "help";
 export interface HostCommand {

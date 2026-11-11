@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { AgentLoop } from "../src/agent-loop";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
-import type { RunId, SessionId } from "@anypal/contracts";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
+import type { RunId, SessionId } from "@yomni/contracts";
 
 it.each(["tool-round-prepared", "tool-started"])(
   "does not execute a tool if the host cannot persist %s",

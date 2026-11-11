@@ -2,7 +2,7 @@
   "title": "Web and computer tools",
   "icon": "globe",
   "category": "web",
-  "author": "PAL",
+  "author": "Yomni",
   "requiresHost": {
     "pal.plugins.bundle": 1
   },

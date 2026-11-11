@@ -3,12 +3,12 @@ import {
   InteractionService,
   PluginRuntime,
   parsePluginManifest,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginStatus,
   PluginUiChange,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   PluginCatalogClient,
   PlatformPresentationClient,
@@ -22,7 +22,7 @@ import {
   PLUGIN_MANAGE_PERMISSION,
   PLATFORM_PRESENTATION_READ_PERMISSION,
   PLATFORM_PRESENTATION_RESPOND_PERMISSION,
-} from "@anypal/plugin-sdk/plugin-catalog";
+} from "@yomni/plugin-sdk/plugin-catalog";
 import {
   pluginPlatformSource,
   PLUGIN_PLATFORM_OWNER,

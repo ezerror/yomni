@@ -29,7 +29,7 @@ import { app, BrowserWindow, ipcMain } from "electron";
 import { FrontendServiceBroker, PluginRuntime } from "../../packages/plugin-host/src/index.ts";
 import { registerSurfaces } from "./src/main/plugin-surfaces/register-surfaces.ts";
 void (async()=>{
-app.setPath("userData", process.env.PAL_FRONTEND_PROFILE);
+app.setPath("userData", process.env.YOMNI_FRONTEND_PROFILE);
 await app.whenReady();
 const events = new Set();
 let pulls=0, returned=0, waitingReturn=0, epoch=0;
@@ -51,7 +51,7 @@ const consumer={id:"example.native-page",name:"Page",apiVersion:1,version:"1.0.0
 runtime.add({manifest:consumer,load:async()=>({activate:async()=>{}})});
 await runtime.reconcile(new Set([provider.id,consumer.id]));
 if(!runtime.available(consumer.id)) throw new Error(JSON.stringify(runtime.list().map(p=>p.error)));
-const window=new BrowserWindow({width:800,height:500,show:true,webPreferences:{preload:process.env.PAL_FRONTEND_PRELOAD,contextIsolation:true,nodeIntegration:false,sandbox:true}});
+const window=new BrowserWindow({width:800,height:500,show:true,webPreferences:{preload:process.env.YOMNI_FRONTEND_PRELOAD,contextIsolation:true,nodeIntegration:false,sandbox:true}});
 const broker=new FrontendServiceBroker(), page=new AbortController(), key={};
 window.webContents.once("destroyed",()=>{page.abort(new Error("Page closed"));broker.revoke(key)});
 const source=(sender,currentEpoch)=>{
@@ -119,8 +119,8 @@ const errors = [],
 try {
   const env = {
     ...process.env,
-    PAL_FRONTEND_PROFILE: join(artifacts, "profile"),
-    PAL_FRONTEND_PRELOAD: preload,
+    YOMNI_FRONTEND_PROFILE: join(artifacts, "profile"),
+    YOMNI_FRONTEND_PRELOAD: preload,
   };
   delete env.ELECTRON_RUN_AS_NODE;
   app = await electron.launch({ args: [main], env });

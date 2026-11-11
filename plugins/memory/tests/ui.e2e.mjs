@@ -3,7 +3,7 @@ import { build } from "esbuild";
 import { createServer } from "node:http";
 import { mkdir } from "node:fs/promises";
 
-// Real plugin components with an explicit simulated PAL surface, no host edits.
+// Real plugin components with an explicit simulated Yomni surface, no host edits.
 const bundle = await build({
   stdin: {
     resolveDir: process.cwd(),
@@ -79,7 +79,7 @@ try {
   await expect(page.locator("[data-theme=dark]").first()).toBeVisible();
   await page.screenshot({ path: "artifacts/memory-dark.png" });
   await page.getByRole("button", { name: "连接设置", exact: true }).click();
-  await expect(page.getByRole("dialog")).toContainText("PAL 已配置模型");
+  await expect(page.getByRole("dialog")).toContainText("Yomni 已配置模型");
   const modelField = page.getByRole("combobox", { name: "用于整理记忆的模型" });
   await modelField.click();
   await expect(page.getByRole("listbox", { name: "用于整理记忆的模型" })).toBeVisible();
@@ -99,7 +99,7 @@ try {
     .toBe(true);
   if (errors.length) throw Error(errors.join("\n"));
   console.log(
-    "PASS: light/dark, search, source, deletion dialog, PAL model selector, narrow layout (simulated PAL bridge)",
+    "PASS: light/dark, search, source, deletion dialog, Yomni model selector, narrow layout (simulated Yomni bridge)",
   );
 } finally {
   await browser.close();

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { ProjectSnapshot } from "@anypal/contracts";
+import type { ProjectSnapshot } from "@yomni/contracts";
 
 const hooks = vi.hoisted(() => ({
   cursor: 0,

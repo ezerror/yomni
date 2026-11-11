@@ -10,9 +10,9 @@ await mkdir(bridge);
 await mkdir(data);
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
-  PAL_DEV_BRIDGE_DIR: bridge,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
+  YOMNI_DEV_BRIDGE_DIR: bridge,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

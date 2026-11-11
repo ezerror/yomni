@@ -8,7 +8,7 @@ import type {
 import type {
   ModelInferenceMessage as ChatMessage,
   ModelInferenceUsage as TokenUsage,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import { toolCallWireIds } from "./tool-call-wire-ids";
 
 const emptyUsage: Usage = {
@@ -32,7 +32,7 @@ export function piUsage(value: Usage): TokenUsage {
   };
 }
 
-/** Keep provider identity and opaque signatures in PAL's existing replay-block field. */
+/** Keep provider identity and opaque signatures in Yomni's existing replay-block field. */
 export function piReplay(message: AssistantMessage): Record<string, unknown>[] {
   return [
     {

@@ -118,7 +118,7 @@ await build({
 import {app,BrowserWindow,ipcMain,protocol} from 'electron';
 import {activate} from '../../plugins/visualize/src/index';
 import {toolProviderFixture,readPluginManifest} from '../../tools/test-fixtures/tool-provider-client';
-import {ResourceLifetime} from '@anypal/plugin-host';
+import {ResourceLifetime} from '@yomni/plugin-host';
 import {SandboxDocuments} from './src/main/plugin-surfaces/sandbox-documents';
 import {join} from 'node:path';
 protocol.registerSchemesAsPrivileged([{scheme:'pal-sandbox-document',privileges:{standard:true,secure:true}}]);
@@ -404,11 +404,17 @@ try {
     node: "undefined",
   });
   assert.deepEqual(pageErrors, []);
-  if (process.env.PAL_CURRENT_VISUALIZATION_HTML) {
+  if (
+    process.env.YOMNI_CURRENT_VISUALIZATION_HTML ??
+    process.env.PAL_CURRENT_VISUALIZATION_HTML
+  ) {
     const current = join(sourceRoot, "current-conversation.html");
     await writeFile(
       current,
-      await readFile(process.env.PAL_CURRENT_VISUALIZATION_HTML),
+      await readFile(
+        process.env.YOMNI_CURRENT_VISUALIZATION_HTML ??
+          process.env.PAL_CURRENT_VISUALIZATION_HTML,
+      ),
     );
     await electron.evaluate(
       async (_electron, path) => globalThis.testTools.useFile(path),
@@ -454,11 +460,17 @@ try {
       "Actual conversation animation progressed during continuous host streaming updates.",
     );
   }
-  if (process.env.PAL_VISUALIZATION_REPLAY_HTML) {
+  if (
+    process.env.YOMNI_VISUALIZATION_REPLAY_HTML ??
+    process.env.PAL_VISUALIZATION_REPLAY_HTML
+  ) {
     const replay = join(sourceRoot, "replayed-visualization.html");
     await writeFile(
       replay,
-      await readFile(process.env.PAL_VISUALIZATION_REPLAY_HTML),
+      await readFile(
+        process.env.YOMNI_VISUALIZATION_REPLAY_HTML ??
+          process.env.PAL_VISUALIZATION_REPLAY_HTML,
+      ),
     );
     const replayCheck = await electron.evaluate(async (_electron, path) => {
       const result = await globalThis.testTools.preview({

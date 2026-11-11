@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import type {
   FrontendServiceChannel,
   FrontendServiceTransport,
-} from "@anypal/contracts/frontend-services";
+} from "@yomni/contracts/frontend-services";
 import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/frontend-services";
 
 function delayedTransport() {

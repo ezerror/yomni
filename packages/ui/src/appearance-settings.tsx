@@ -57,7 +57,7 @@ export function AppearanceSettings({
     ) ?? "custom";
   const presetLabels: Record<AppearancePreset, string> = {
     neutral: t("白灰", "White gray"),
-    pal: "PAL",
+    pal: "Yomni",
     "warm-ink": t("暖墨", "Warm Ink"),
     codex: "Codex",
     compact: t("石墨紧凑", "Graphite"),

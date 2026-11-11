@@ -3,11 +3,11 @@ import { mkdtemp, mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@anypal/contracts/agent-support";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { packagedOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { activate } from "../src/index";
 
@@ -33,8 +33,8 @@ it("binds settings scope to the host and refuses unknown or changed source edits
   );
   runtime.add(
     packagedOwnerSource(
-      process.env.PAL_PLUGINS_DIR
-        ? join(process.env.PAL_PLUGINS_DIR, "agent-support")
+      (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
+        ? join((process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR), "agent-support")
         : fileURLToPath(new URL("../../agent-support/", import.meta.url)),
     ),
   );

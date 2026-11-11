@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 
 // Real generic image components; fixed bytes and a scoped IPC fixture, no paid calls.
-const png = (await readFile("assets/pal.png")).toString("base64");
+const png = (await readFile("assets/yomni.png")).toString("base64");
 const artifact =
   "C:/fixture/plugin-storage/example.artifacts/artifacts/2026/10/27/session/resources/id/image.png";
 const bundle = await build({
@@ -86,7 +86,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    channel: process.env.PAL_TEST_BROWSER ?? "chrome",
+    channel:
+      process.env.YOMNI_TEST_BROWSER ??
+      process.env.PAL_TEST_BROWSER ??
+      "chrome",
   });
   const page = await browser.newPage({
     viewport: { width: 1000, height: 900 },

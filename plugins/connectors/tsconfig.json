@@ -15,19 +15,19 @@
     ],
     "baseUrl": ".",
     "paths": {
-      "@anypal/contracts": [
+      "@yomni/contracts": [
         "../../packages/contracts/src/index.ts"
       ],
-      "@anypal/contracts/*": [
+      "@yomni/contracts/*": [
         "../../packages/contracts/src/*"
       ],
-      "@anypal/plugin-sdk/*": [
+      "@yomni/plugin-sdk/*": [
         "../../packages/plugin-sdk/src/*"
       ],
-      "@anypal/ui-runtime": [
+      "@yomni/ui-runtime": [
         "../../packages/ui-runtime/src/index.ts"
       ],
-      "@anypal/ui-runtime/*": [
+      "@yomni/ui-runtime/*": [
         "../../packages/ui-runtime/src/*"
       ]
     },

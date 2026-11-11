@@ -4,7 +4,7 @@ import {
   hostCompatibilityIssues,
   type ModelProfile,
   type PluginManifest,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { publicModelOption } from "../src/public-model-option";
 import { reasoningOptionProfile } from "../../../tools/test-fixtures/reasoning-option-profile";
 

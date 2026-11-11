@@ -3,7 +3,7 @@ import type {
   PluginNpmPackage,
   PluginPackageDeclaration,
   ValidatedPluginPackage,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   parsePluginManifest,
   pluginPackageDeclarationSchema,
@@ -29,7 +29,7 @@ export function parsePluginPackagePath(input: unknown): string {
       .split("/")
       .some((part) => !part || part === "." || part === "..")
   )
-    throw new Error("Invalid PAL package resource path");
+    throw new Error("Invalid Yomni package resource path");
   return value;
 }
 

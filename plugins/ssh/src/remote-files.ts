@@ -6,7 +6,7 @@ import {
   isRemotePath,
   remotePath,
   workspaceUri,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 
 const codes: Record<number, string> = {
   2: "ENOENT",

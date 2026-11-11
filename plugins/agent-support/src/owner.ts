@@ -1,4 +1,4 @@
-import { CONVERSATION_WORKFLOW_CLEANUPS } from "@anypal/contracts/conversation-workflow";
+import { CONVERSATION_WORKFLOW_CLEANUPS } from "@yomni/contracts/conversation-workflow";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,18 +8,18 @@ import type {
   ServiceCallContext,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ContextSnippet,
   PromptDocumentBlock,
   PromptDocumentEdit,
   RunChangesSummary,
-} from "@anypal/contracts/agent";
+} from "@yomni/contracts/agent";
 import {
   ContextRegistry,
   PromptSectionRegistry,
   PromptDocumentRegistry,
-} from "@anypal/agent-support-runtime";
+} from "@yomni/agent-support-runtime";
 import {
   AGENT_SUPPORT_PROVIDER_CONTRACTS as contracts,
   type AgentSupportProviderKind,
@@ -36,7 +36,7 @@ import {
   type AgentSupportWorkspaceContext,
   type AgentSupportWorkspaceEvent,
   type AgentSupportWorkspacePlan,
-} from "@anypal/contracts/agent-support";
+} from "@yomni/contracts/agent-support";
 import { WorkflowCleanupReplayer } from "./workflow-cleanups";
 
 interface Provider {

@@ -1,5 +1,5 @@
 import { profilePathsFromElectron } from "../infrastructure/profile-paths";
-import type { DesktopPluginCapabilities } from "@anypal/contracts/desktop-entry";
+import type { DesktopPluginCapabilities } from "@yomni/contracts/desktop-entry";
 import { join } from "node:path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { rm } from "node:fs/promises";

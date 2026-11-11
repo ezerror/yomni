@@ -35,7 +35,7 @@ await writeFile(
       private: true,
       type: "module",
       dependencies: {
-        "@anypal/ui": `file:${tarball.replaceAll("\\", "/")}`,
+        "@yomni/ui": `file:${tarball.replaceAll("\\", "/")}`,
         react: "^19.3.0",
         "react-dom": "^19.3.0",
       },
@@ -54,21 +54,21 @@ await writeFile(
 import {readFileSync} from 'node:fs';
 import {createElement} from 'react';
 import {renderToString} from 'react-dom/server';
-import {UiProvider,Button} from '@anypal/ui';
-import {TokenActivity} from '@anypal/ui/agent';
-import {catalog} from '@anypal/ui/catalog';
+import {UiProvider,Button} from '@yomni/ui';
+import {TokenActivity} from '@yomni/ui/agent';
+import {catalog} from '@yomni/ui/catalog';
 const html=renderToString(createElement(UiProvider,null,createElement(Button,null,'Independent'),createElement(TokenActivity,{days:[],endDate:'2026-09-23'})));
 assert.ok(html.includes('Independent')&&html.includes('Token 活动'));
 assert.ok(catalog.length>=7);
-assert.ok(readFileSync(import.meta.resolve('@anypal/ui/styles.css').replace('file:///',''),'utf8').includes('mu-button'));
+assert.ok(readFileSync(import.meta.resolve('@yomni/ui/styles.css').replace('file:///',''),'utf8').includes('mu-button'));
 console.log('PASS: installed packed package, React SSR, public exports, CSS, catalog.');
 `,
 );
 // Use URL for cross-platform stylesheet reads.
 let verify = await readFile(path.join(target, "verify.mjs"), "utf8");
 verify = verify.replace(
-  "import.meta.resolve('@anypal/ui/styles.css').replace('file:///','')",
-  "new URL(import.meta.resolve('@anypal/ui/styles.css'))",
+  "import.meta.resolve('@yomni/ui/styles.css').replace('file:///','')",
+  "new URL(import.meta.resolve('@yomni/ui/styles.css'))",
 );
 await writeFile(path.join(target, "verify.mjs"), verify);
 const output = execFileSync(process.execPath, ["verify.mjs"], {

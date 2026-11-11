@@ -10,7 +10,7 @@ let app;
 try {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
   await page.evaluate(() =>
@@ -80,9 +80,7 @@ try {
   await group.getByLabel("上下文估算预算", { exact: true }).fill("");
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(group).toHaveCount(0);
-  const [profile] = await page.evaluate(() =>
-    window.pal.models.listProfiles(),
-  );
+  const [profile] = await page.evaluate(() => window.pal.models.listProfiles());
   assert.deepEqual(profile.modelBudgets, {
     small: {
       contextInputBudget: 24000,

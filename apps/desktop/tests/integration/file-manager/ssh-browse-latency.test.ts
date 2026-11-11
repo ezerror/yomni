@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { RemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import type { RemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { panel } from "./command-panel-fixture";
 
 it("keeps simultaneous command results separate without rereading an open resource", async () => {

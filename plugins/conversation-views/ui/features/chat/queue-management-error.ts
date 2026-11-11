@@ -1,4 +1,4 @@
-import { RemoteHostError } from "@anypal/contracts";
+import { RemoteHostError } from "@yomni/contracts";
 
 /** Stable queue feedback independent of Electron's wrapped exception text. */
 export function queueManagementErrorKey(

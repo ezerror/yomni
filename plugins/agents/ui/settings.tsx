@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { mountPlugin, usePluginSnapshot } from "@anypal/plugin-sdk/react";
-import { pal } from "@anypal/plugin-sdk";
+import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
+import { yomni } from "@yomni/plugin-sdk";
 import {
   Button,
   Input,
@@ -19,7 +19,7 @@ import {
   SettingsRecord,
   SettingsRecordEditor,
   SettingsEditorSection,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   Bot,
   Code2,
@@ -35,8 +35,8 @@ import {
   ArchiveRestore,
   Folder,
   Check,
-} from "@anypal/ui/icons";
-import type { PluginDelegationApi } from "@anypal/contracts";
+} from "@yomni/ui/icons";
+import type { PluginDelegationApi } from "@yomni/contracts";
 import type { Profile } from "../src/store.ts";
 import {
   availableReasoningEfforts,
@@ -45,7 +45,7 @@ import {
   reasoningEffortLabel,
   selectAgentModel,
 } from "../src/model-selection.ts";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 
 type Scope = "personal" | "project";
 type Row = Profile & { scope: Scope };
@@ -122,7 +122,7 @@ function AgentSettings() {
     (editing.isNew || JSON.stringify(editing.profile) !== editing.baseline);
   const profile = editing?.profile;
   const call = async (command: string, input: unknown) =>
-    (await pal.command.execute(
+    (await yomni.command.execute(
       `pal.agents.settings.${command}`,
       input,
     )) as unknown as State;
@@ -177,7 +177,7 @@ function AgentSettings() {
     }
   }, [editing, dirty, !!state]);
   useEffect(() => {
-    if (snapshot) void pal.ready();
+    if (snapshot) void yomni.ready();
   }, [snapshot]);
   // Hidden settings pages remain mounted. Preserve the draft while navigating the host.
   const edit = (row: Row) => {

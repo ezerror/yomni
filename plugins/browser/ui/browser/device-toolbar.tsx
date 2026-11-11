@@ -1,4 +1,4 @@
-import { Tooltip } from "@anypal/ui";
+import { Tooltip } from "@yomni/ui";
 import React from "react";
 import { RotateCw, X } from "lucide-react";
 import type { messages } from "./messages";

@@ -1,4 +1,4 @@
-import type { ToolPresentation } from "@anypal/contracts";
+import type { ToolPresentation } from "@yomni/contracts";
 
 /** Display names stay in the UI; CLI protocol names remain unchanged in history. */
 export function cliToolPresentation(

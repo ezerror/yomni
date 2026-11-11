@@ -6,7 +6,7 @@ import type {
   ModelConversationOption,
   ModelConversationRequest,
   ModelConversationRequestPolicy,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import {
   catalogEfforts,
   withCatalogModels,
@@ -14,7 +14,7 @@ import {
   modelEfforts,
   modelLabel,
   modelDefaultEffort,
-} from "@anypal/model-catalog";
+} from "@yomni/model-catalog";
 import { ModelCatalog } from "./catalog";
 import { ModelProfileRepository } from "./profile-repository";
 import { ModelProviders } from "./providers";
@@ -22,7 +22,7 @@ import { readJson, writeJson } from "./atomic-json";
 import type {
   ModelEndpointSelection,
   ModelEndpointProviderReference,
-} from "@anypal/contracts/model-endpoint";
+} from "@yomni/contracts/model-endpoint";
 
 export class ModelsOwner {
   private revision = 0;
@@ -194,7 +194,7 @@ export class ModelsOwner {
     profileId: string,
     model: string,
   ): Promise<
-    import("@anypal/contracts/model-background-transport").ResolvedModelTransport
+    import("@yomni/contracts/model-background-transport").ResolvedModelTransport
   > {
     const local = (await this.profiles.list()).some(
       (profile) => profile.id === profileId,

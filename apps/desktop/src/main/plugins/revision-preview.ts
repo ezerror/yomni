@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
-import type { RevisionPreview } from "@anypal/contracts";
+import type { RevisionPreview } from "@yomni/contracts";
 import { PluginRevisionStore } from "./plugin-revisions";
 
 /** Explicitly trusted code only. No inherited credentials or production storage. */

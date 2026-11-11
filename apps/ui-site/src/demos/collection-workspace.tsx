@@ -9,7 +9,7 @@ import {
   CollectionWorkspace,
   Input,
   UiProvider,
-} from "@anypal/ui";
+} from "@yomni/ui";
 
 export default function CollectionWorkspaceDemo() {
   const [query, setQuery] = useState("");

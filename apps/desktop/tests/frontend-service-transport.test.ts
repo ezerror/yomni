@@ -3,10 +3,10 @@ import type {
   PluginManifest,
   ServiceCallContext,
   ServiceHandle,
-} from "@anypal/contracts";
-import { FrontendServiceBroker, PluginRuntime } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { FrontendServiceBroker, PluginRuntime } from "@yomni/plugin-host";
 import { createFrontendServiceHandle } from "../../../packages/plugin-sdk/src/frontend-services";
-import type { FrontendServiceTransport } from "@anypal/contracts/frontend-services";
+import type { FrontendServiceTransport } from "@yomni/contracts/frontend-services";
 import { hostIpcResult } from "../src/main/ipc/host-ipc-result";
 
 const cleanup: (() => Promise<void>)[] = [];
@@ -185,7 +185,7 @@ async function fixture() {
       },
     },
   };
-  let pageContext!: import("@anypal/contracts").PluginContext;
+  let pageContext!: import("@yomni/contracts").PluginContext;
   runtime.add({
     manifest: consumer,
     load: async () => ({
@@ -215,8 +215,8 @@ async function fixture() {
     scope: { projectId: "bound-project", sessionId: "bound-session" },
     handle: (
       alias: string,
-      binding?: import("@anypal/contracts").ServiceBinding,
-      scope?: import("@anypal/contracts").ServiceCallScope,
+      binding?: import("@yomni/contracts").ServiceBinding,
+      scope?: import("@yomni/contracts").ServiceCallScope,
     ) => {
       const required = consumer.consumes?.[alias];
       if (!required || required.transport === "reference")

@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 import { builtPlugin } from "./built-plugin";
 
 it("connects the built Models settings owner to CLI and account providers across provider disable and restore", async () => {

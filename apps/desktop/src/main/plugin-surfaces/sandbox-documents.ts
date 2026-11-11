@@ -5,7 +5,7 @@ import type {
   SandboxPreviewInput,
   SandboxPreviewResult,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const cdn =
   "https://cdnjs.cloudflare.com https://esm.sh https://cdn.jsdelivr.net https://unpkg.com https://fonts.googleapis.com https://fonts.gstatic.com https://fonts.bunny.net";

@@ -1,19 +1,19 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   scopedPlugins,
   observePluginChanges,
   affectsPluginDeclarations,
-} from "@anypal/plugin-sdk/application-clients";
-import { hostSettingsStyle } from "@anypal/plugin-sdk/react";
+} from "@yomni/plugin-sdk/application-clients";
+import { hostSettingsStyle } from "@yomni/plugin-sdk/react";
 import {
   localizeMetadata,
   type PluginSlotItem,
   type PluginSettingsDescriptor,
-} from "@anypal/contracts";
-import { SettingsWorkspace } from "@anypal/ui/settings-workspace";
-import { UiProvider } from "@anypal/ui/provider";
+} from "@yomni/contracts";
+import { SettingsWorkspace } from "@yomni/ui/settings-workspace";
+import { UiProvider } from "@yomni/ui/provider";
 import {
   Box,
   Bell,
@@ -24,18 +24,18 @@ import {
   Folder,
   Globe2,
   ShieldCheck,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import {
   PluginFrontend,
   PluginSettingsItemSlot,
   useApplicationContributions,
-} from "@anypal/ui-runtime";
+} from "@yomni/ui-runtime";
 import {
   readThemePreferences,
   themePluginIdFor,
   THEME_CHANGE_EVENT,
-} from "@anypal/ui-runtime/theme";
-import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
+} from "@yomni/ui-runtime/theme";
+import { createLatestRefresh } from "@yomni/ui-runtime/latest-refresh";
 import { readPluginCatalog } from "./catalog";
 import { GeneralSettings } from "./GeneralSettings";
 import { ThemeSettings } from "./ThemeSettings";

@@ -63,7 +63,7 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -84,7 +84,7 @@ try {
   );
   await page.reload();
   await page
-    .getByPlaceholder("告诉 PAL 你想完成什么……")
+    .getByPlaceholder("告诉 Yomni 你想完成什么……")
     .fill("创建并批量编辑两个文件，然后搜索它们");
   await page.getByRole("button", { name: "发送", exact: true }).click();
   for (let index = 0; index < steps.length; index++) {

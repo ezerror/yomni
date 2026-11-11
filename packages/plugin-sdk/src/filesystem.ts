@@ -1,9 +1,9 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   FilesystemReadBytesInput,
   FilesystemBytes,
-} from "@anypal/contracts/filesystem";
-export * from "@anypal/contracts/filesystem";
+} from "@yomni/contracts/filesystem";
+export * from "@yomni/contracts/filesystem";
 
 /** Frontend-safe consumer of the filesystem owner's ordinary byte service. */
 export class FilesystemClient {

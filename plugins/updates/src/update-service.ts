@@ -10,7 +10,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
-import type { AppRelease, AppUpdateState } from "@anypal/contracts/updates";
+import type { AppRelease, AppUpdateState } from "@yomni/contracts/updates";
 import {
   APP_UPDATE_FEED,
   compareAppVersions,

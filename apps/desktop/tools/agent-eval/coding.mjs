@@ -24,7 +24,7 @@ try {
   process.exitCode =
     spawnSync(process.execPath, [outfile, ...process.argv.slice(2)], {
       stdio: "inherit",
-      env: { ...process.env, PAL_EVAL_BUNDLE_HASH: bundleHash },
+      env: { ...process.env, YOMNI_EVAL_BUNDLE_HASH: bundleHash },
     }).status ?? 1;
 } finally {
   await unlink(outfile).catch(() => {});

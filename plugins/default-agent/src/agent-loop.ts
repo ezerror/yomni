@@ -12,17 +12,17 @@ import { addUsage } from "./token-usage";
 import {
   ModelLimitError,
   ModelStreamInterruptedError,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { ContinuingModel } from "./model-continuation";
 import { RunBudget, type RunLimits } from "./run-budget";
-import type { ChatMessage, TokenUsage } from "@anypal/contracts";
+import type { ChatMessage, TokenUsage } from "@yomni/contracts";
 import { randomUUID } from "node:crypto";
-import type { ToolCall } from "@anypal/contracts";
+import type { ToolCall } from "@yomni/contracts";
 import { withSystemPolicy, BASE_SYSTEM_POLICY } from "./system-prompt";
 import {
   serializePromptDocument,
   type PromptDocumentBlock,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { RecoveryBudget } from "./recovery-budget";
 
 import type {
@@ -32,13 +32,13 @@ import type {
   ModelAdapter,
   ModelRequest,
   AgentEvent,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 export type {
   ModelAdapter,
   ModelRequest,
   ModelStreamEvent,
   AgentEvent,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 /** Compatibility alias; new hosts and providers should import AgentRuntimeDependencies from contracts. */
 export type AgentLoopDependencies = AgentRuntimeDependencies;
 

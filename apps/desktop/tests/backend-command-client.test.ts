@@ -1,11 +1,11 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { expect, it, vi } from "vitest";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
-import { backendCommandClient } from "@anypal/plugin-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime } from "@anypal/agent-host";
-import type { PluginContext } from "@anypal/contracts";
+import { backendCommandClient } from "@yomni/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
+import type { PluginContext } from "@yomni/contracts";
 it("backend calls preserve readonly policy even when a command copies its context", async () => {
   const activation = new AbortController();
   const registry = new CommandRegistry(

@@ -1,10 +1,10 @@
 import { domainUiRequest } from "../../scope";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
+import { Button } from "@yomni/ui/primitives";
 import { usePagePreparation } from "../../page-transition";
-import type { PluginUiDescriptor, PluginUiView } from "@anypal/contracts";
+import type { PluginUiDescriptor, PluginUiView } from "@yomni/contracts";
 import { HostPanelRenderer } from "./HostPanelRenderer";
 import { PluginView } from "./PluginView";
 import { usePluginUi } from "./PluginUiProvider";

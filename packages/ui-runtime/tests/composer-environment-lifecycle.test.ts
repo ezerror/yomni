@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { PluginUiDescriptor } from "@anypal/contracts";
+import type { PluginUiDescriptor } from "@yomni/contracts";
 
 const hooks = vi.hoisted(() => ({
   cursor: 0,
@@ -54,7 +54,7 @@ vi.mock("react", async (original) => ({
     });
   },
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => hooks.platform,
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
@@ -64,11 +64,11 @@ vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: hooks.language } }),
 }));
-vi.mock("@anypal/ui/primitives", () => ({ Button: "button" }));
-vi.mock("@anypal/ui/menu", () => ({ MenuSurface: "menu" }));
-vi.mock("@anypal/ui/popover-morph", () => ({ PopoverMorph: "popover" }));
-vi.mock("@anypal/ui/tooltip", () => ({ Tooltip: "tooltip" }));
-vi.mock("@anypal/ui/icons", () => ({ Settings: "settings" }));
+vi.mock("@yomni/ui/primitives", () => ({ Button: "button" }));
+vi.mock("@yomni/ui/menu", () => ({ MenuSurface: "menu" }));
+vi.mock("@yomni/ui/popover-morph", () => ({ PopoverMorph: "popover" }));
+vi.mock("@yomni/ui/tooltip", () => ({ Tooltip: "tooltip" }));
+vi.mock("@yomni/ui/icons", () => ({ Settings: "settings" }));
 vi.mock("../src/features/plugin-ui/PluginView", () => ({
   PluginView: "plugin-view",
 }));

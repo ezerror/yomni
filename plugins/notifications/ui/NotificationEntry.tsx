@@ -1,8 +1,8 @@
-import { Bell } from "@anypal/ui/icons";
+import { Bell } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useNotifications } from "./useNotifications";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import type { NotificationAnchor } from "@anypal/contracts/notifications-entry";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import type { NotificationAnchor } from "@yomni/contracts/notifications-entry";
 import "./notification-entry.css";
 export function NotificationEntry({
   anchored = false,

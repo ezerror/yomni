@@ -1,11 +1,11 @@
-import type { ConversationWorkflowRun as RunSnapshot } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowRun as RunSnapshot } from "@yomni/contracts/conversation-workflow";
 import type {
   ChatMessage,
   RunEvent,
   RunId,
   RunMetrics,
   ToolCall,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { bufferRunEvents } from "./run-event-buffer";
 import { subscribeRuns } from "./run-subscription";
 

@@ -12,7 +12,7 @@ import {
   minimumHostVersion,
   type PluginMarketEntry,
   type PluginMarketSource,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { fetchNpmPlugin } from "./npm-source";
 import { inspectNpmTarball } from "./npm-tarball";
 import { packageDigest } from "./package-digest";

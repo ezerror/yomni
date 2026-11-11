@@ -272,7 +272,7 @@ try {
     .not.toBe(sequence.findIndex((block) => block.id === source.id));
   assert.deepEqual(h.errors, []);
   console.log(
-    "PASS: PAL editor page/outline, slash commands, selection formatting/link, undo/redo, composition-safe save, Markdown paste, persisted image and block duplicate",
+    "PASS: Yomni editor page/outline, slash commands, selection formatting/link, undo/redo, composition-safe save, Markdown paste, persisted image and block duplicate",
   );
 } finally {
   await h.close();

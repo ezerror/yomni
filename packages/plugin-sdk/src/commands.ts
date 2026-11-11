@@ -1,11 +1,11 @@
-import type { ServiceHandle, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { ServiceHandle, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   CommandInvocation,
   CommandMenuInvocation,
   CommandsOperations,
-} from "@anypal/contracts/commands";
-import type { PluginCommandDescriptor } from "@anypal/contracts/plugin";
-export * from "@anypal/contracts/commands";
+} from "@yomni/contracts/commands";
+import type { PluginCommandDescriptor } from "@yomni/contracts/plugin";
+export * from "@yomni/contracts/commands";
 /** Ordinary command services. Native actions retain their original dispatcher and permissions. */
 export class CommandsClient implements CommandsOperations {
   constructor(

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import type { PluginHostEntryProps } from "@anypal/contracts";
-import { useSlots } from "@anypal/plugin-sdk/react";
+import type { PluginHostEntryProps } from "@yomni/contracts";
+import { useSlots } from "@yomni/plugin-sdk/react";
 import {
   Button,
   Dialog,
@@ -14,7 +14,7 @@ import {
   MenuPanel,
   MenuAction,
   Menu,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   List,
   Folder,
@@ -33,10 +33,10 @@ import {
   Code2,
   RefreshCw,
   Check,
-} from "@anypal/ui/icons";
-import css from "@anypal/ui/styles.css";
-import menuCss from "@anypal/ui/menu.css";
-import tooltipCss from "@anypal/ui/tooltip.css";
+} from "@yomni/ui/icons";
+import css from "@yomni/ui/styles.css";
+import menuCss from "@yomni/ui/menu.css";
+import tooltipCss from "@yomni/ui/tooltip.css";
 import styles from "./style.css";
 import type { ProjectState } from "../src/index";
 import type { ProjectScript } from "../src/scripts";

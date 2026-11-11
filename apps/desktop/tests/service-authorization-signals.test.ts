@@ -4,7 +4,7 @@ import type {
   PluginFinalizationLease,
   PluginService,
   ServiceCallContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   ServiceRegistry,
   type ServiceAuthorization,

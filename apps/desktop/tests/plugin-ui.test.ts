@@ -1,7 +1,7 @@
 import { it, expect } from "vitest";
 
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import {
   agentToolsRuntime,
@@ -54,7 +54,7 @@ it("unmounts with the original admitted context after its request ends and ignor
     render: async () => ({ title: "Panel", children: [] }),
     unmount: async (
       _request: unknown,
-      context: import("@anypal/contracts").ToolContext,
+      context: import("@yomni/contracts").ToolContext,
     ) => {
       context.signal.throwIfAborted();
       seen.push(context.workspacePath!);
@@ -500,7 +500,7 @@ it("TODO UI and tool share storage; contributions revoke with owner enable state
   // Native UI requests have a real operation scope; use the generic dispatcher
   // carrier without injecting a command client or any plugin business object.
   const requestUi = (
-    request: import("@anypal/contracts").PluginUiRequest,
+    request: import("@yomni/contracts").PluginUiRequest,
     scope = context,
   ) =>
     runtime.commands.withBackgroundContext(scope, () =>

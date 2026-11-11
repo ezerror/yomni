@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { Button, Input, Switch, Tooltip } from "@anypal/ui";
+import { Button, Input, Switch, Tooltip } from "@yomni/ui";
 import { ArrowLeft, ExternalLink, Puzzle, X } from "lucide-react";
-import type { WebPreviewCommand } from "@anypal/contracts";
+import type { WebPreviewCommand } from "@yomni/contracts";
 import {
   ExtensionIcon,
   extensionLabels,

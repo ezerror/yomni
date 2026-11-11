@@ -3,9 +3,9 @@ import {
   parsePluginManifest,
   PluginRuntime,
   type PluginSource,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import { validateDeclarations } from "../../../packages/plugin-host/src/declarations";
-import type { PluginContext } from "@anypal/contracts";
+import type { PluginContext } from "@yomni/contracts";
 import {
   nativeBrowserSource,
   NATIVE_BROWSER_OWNER,

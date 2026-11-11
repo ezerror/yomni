@@ -1,4 +1,4 @@
-import type { PluginKindDefinition, PluginSlotDefinition, PluginSlotContribution } from "@anypal/contracts";
+import type { PluginKindDefinition, PluginSlotDefinition, PluginSlotContribution } from "@yomni/contracts";
 export const uiKinds: readonly PluginKindDefinition[] = [
   {
     "id": "pal.app-conversations.project-selector-view",

@@ -1,13 +1,13 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, ShieldCheck } from "@anypal/ui/icons";
-import type { RememberedToolApproval } from "@anypal/contracts";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
-import { Form, FormItem } from "@anypal/ui/settings";
-import { useToolLabel } from "@anypal/ui-runtime";
+import { ChevronDown, ShieldCheck } from "@yomni/ui/icons";
+import type { RememberedToolApproval } from "@yomni/contracts";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { Form, FormItem } from "@yomni/ui/settings";
+import { useToolLabel } from "@yomni/ui-runtime";
 
 export function ToolApprovalSettings(): React.JSX.Element {
   const services = useApplicationServices();

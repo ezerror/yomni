@@ -1,10 +1,10 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
 
 import { join } from "node:path";
-import type { PluginModule } from "@anypal/contracts";
+import type { PluginModule } from "@yomni/contracts";
 import { AssistantService } from "./assistant-service";
 import { AssistantMemoryService } from "./assistant-memory-service";
 import { completeMemoryModel } from "./memory-model";
@@ -18,7 +18,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
     if (!host.storagePath || !host.resourcePath)
       throw new Error(
-        "Assistant storage is unavailable. Restart PAL and try again.",
+        "Assistant storage is unavailable. Restart Yomni and try again.",
       );
     const directory = host.storagePath;
     let service!: AssistantService;
@@ -71,7 +71,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 ...(context.sessionId ? { sessionId: context.sessionId } : {}),
                 signal: context.signal,
               },
-            )) as import("@anypal/contracts").ConversationExecutorResolutionResult;
+            )) as import("@yomni/contracts").ConversationExecutorResolutionResult;
           },
         },
         assistantUi(host, () => service),

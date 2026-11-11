@@ -1,4 +1,4 @@
-import type { PluginContributions, PluginManifest } from "@anypal/contracts";
+import type { PluginContributions, PluginManifest } from "@yomni/contracts";
 
 export function requirePluginDeclarations(manifest: PluginManifest) {
   if (!manifest.declarations)

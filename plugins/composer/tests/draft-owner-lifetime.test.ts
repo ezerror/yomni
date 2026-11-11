@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createComposerDraftStore } from "../ui/app/composer-draft-store";
-import { composerDraftKey, getComposerDraftController, publishComposerDraftController } from "@anypal/plugin-sdk/composer-ui";
+import { composerDraftKey, getComposerDraftController, publishComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
 
 afterEach(() => vi.unstubAllGlobals());
 

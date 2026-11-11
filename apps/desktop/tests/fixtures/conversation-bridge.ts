@@ -1,13 +1,13 @@
 import { fileURLToPath } from "node:url";
-import type { PluginRuntime, PluginSource } from "@anypal/plugin-host";
+import type { PluginRuntime, PluginSource } from "@yomni/plugin-host";
 import type { ConversationService } from "../../src/main/services/conversation-service";
 import {
   CONVERSATION_WORKFLOW_QUERY,
   CONVERSATION_WORKFLOW_WRITE,
   CONVERSATION_WORKFLOW_RUNS,
   CONVERSATION_WORKFLOW_QUEUE,
-} from "@anypal/contracts/conversation-workflow";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import { desktopConversationClient } from "../../src/main/services/conversation-service";
 import { localPluginSource } from "../../src/main/plugins/local-plugin-source";
 

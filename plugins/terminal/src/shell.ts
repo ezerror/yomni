@@ -1,13 +1,13 @@
-import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
-import { isRemotePath } from "@anypal/plugin-sdk/workspace-path";
-import { access, realpath, stat } from "@anypal/plugin-sdk/workspace-fs";
+import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
+import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
+import { access, realpath, stat } from "@yomni/plugin-sdk/workspace-fs";
 import { constants } from "node:fs";
 import {
   isAbsolute,
   join,
   relative,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 
 export type AgentEnvironment = "windows-native" | "wsl";
 

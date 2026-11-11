@@ -1,13 +1,13 @@
-import type { SessionId } from "@anypal/contracts";
+import type { SessionId } from "@yomni/contracts";
 import { expect, it, vi } from "vitest";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import {
   AGENT_SUPPORT_PROVIDER_CONTRACTS,
   type AgentSupportSessionDeleted,
-} from "@anypal/contracts/agent-support";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+} from "@yomni/contracts/agent-support";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { conversationOwner } from "./fixtures/conversation-owner";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import type { ConversationOwnerOptions } from "./fixtures/conversation-runtime";
@@ -32,7 +32,7 @@ async function fixture(
       },
     }),
     load: async () => ({
-      activate: async (host: import("@anypal/contracts").PluginContext) =>
+      activate: async (host: import("@yomni/contracts").PluginContext) =>
         agentSupportContributions(host, { sessionDeleted: deliver }),
     }),
   };

@@ -671,7 +671,7 @@ describe("Octop chat parity", () => {
     },
   );
 
-  it("Discord test_media_inline_and_backend_upload_failure_is_visible preserves PAL bytes and reports failed upload", async () => {
+  it("Discord test_media_inline_and_backend_upload_failure_is_visible preserves Yomni bytes and reports failed upload", async () => {
     const value = await discordFixture({ uploadFailure: true });
     await value.adapter.send(incoming(), {
       text: "",

@@ -7,7 +7,7 @@ import type {
 import type { RunAttachmentPort } from "./run-attachment-port";
 import type { ModelProfileService } from "./model-profile-service";
 import { HostError } from "./host-error";
-import { modelEfforts } from "@anypal/model-catalog";
+import { modelEfforts } from "@yomni/model-catalog";
 
 type ResolvedProfile = Awaited<ReturnType<ModelProfileService["resolve"]>>;
 const directImageTypes = new Set(["image/png", "image/jpeg"]);

@@ -1,4 +1,4 @@
-import type { PluginTasksApi, PluginTaskStart } from "@anypal/contracts";
+import type { PluginTasksApi, PluginTaskStart } from "@yomni/contracts";
 
 /** Local task protocol double; production uses the runtime's retained task handle. */
 export function taskFixture(

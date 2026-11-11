@@ -2,7 +2,7 @@
   "title": "Visualize",
   "workspaceTargets": ["local", "ssh"],
   "extensions": ["pal.ui.panel"],
-  "author": "PAL",
+  "author": "Yomni",
   "category": "productivity",
   "icon": "chart-column",
   "locales": {
@@ -19,7 +19,7 @@
     {
       "id": "ui_preview",
       "title": "Preview visualization",
-      "description": "Preview host-authorized artifact HTML in PAL's visualization sandbox. Returns screenshot, visible controls, layout diagnostics, runtime errors and optional interactions. Then publish with ui_publish.",
+      "description": "Preview host-authorized artifact HTML in Yomni's visualization sandbox. Returns screenshot, visible controls, layout diagnostics, runtime errors and optional interactions. Then publish with ui_publish.",
       "requiredPermissions": ["pal.fs.read", "pal.browser.control"],
       "inputSchema": {
         "type": "object",

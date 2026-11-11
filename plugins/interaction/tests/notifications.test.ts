@@ -2,12 +2,12 @@ import { afterEach, expect, test } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, isAbsolute } from "node:path";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 import {
   NOTIFICATIONS_PENDING,
   NOTIFICATIONS_QUERY,
-} from "@anypal/contracts/notifications-entry";
-import { NotificationsClient } from "@anypal/plugin-sdk/notifications";
+} from "@yomni/contracts/notifications-entry";
+import { NotificationsClient } from "@yomni/plugin-sdk/notifications";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { Questions } from "../src/questions";
 const cleanup: (() => Promise<void>)[] = [];

@@ -8,7 +8,7 @@ import type {
   PluginContext,
   ScheduledRunTarget,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
 import { normalizeGraph } from "./graph";
 import {

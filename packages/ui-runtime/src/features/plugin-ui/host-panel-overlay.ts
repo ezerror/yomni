@@ -1,5 +1,5 @@
-import tooltipCss from "@anypal/ui/tooltip.css?inline";
-import { focusRingReset } from "@anypal/ui/public-dialog-styles";
+import tooltipCss from "@yomni/ui/tooltip.css?inline";
+import { focusRingReset } from "@yomni/ui/public-dialog-styles";
 import { createHostPanelMenu } from "./host-panel-menu";
 /** Shared host DOM overlay plane. Mirror scoped styles without moving any live page. */
 export function createHostPanelOverlay(source: ShadowRoot) {

@@ -1,10 +1,10 @@
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContribution } from "@anypal/plugin-sdk/agent";
-import type { WebPageCommand, WebPageInfo } from "@anypal/plugin-sdk/desktop";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContribution } from "@yomni/plugin-sdk/agent";
+import type { WebPageCommand, WebPageInfo } from "@yomni/plugin-sdk/desktop";
 import { definitions } from "./definitions";
 import { startPageUrl } from "./start-page";
 import {

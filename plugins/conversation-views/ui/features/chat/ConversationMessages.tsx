@@ -1,18 +1,18 @@
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 import { committedDraft } from "./process-render-identity";
 import { VirtualTurn } from "./VirtualTurn";
 import { ProcessActivity } from "./ProcessActivity";
 import { useProcessElapsed } from "./use-process-elapsed";
 import { memo, useMemo, useRef, useState } from "react";
-import { LoaderCircle, CheckCheck, GitBranch } from "@anypal/ui/icons";
-import { Button } from "@anypal/ui/primitives";
+import { LoaderCircle, CheckCheck, GitBranch } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
 import {
   AgentIdentity,
   type AgentIdentityProps,
-} from "@anypal/ui/agent-identity";
+} from "@yomni/ui/agent-identity";
 import { useTranslation } from "react-i18next";
-import type { ChatMessage, ToolDefinition } from "@anypal/contracts";
+import type { ChatMessage, ToolDefinition } from "@yomni/contracts";
 import { MessageView, type MessageBookmarks } from "./MessageView";
 import type { MessageDeletionContext } from "./DeleteMessageTurn";
 import { ProcessToolGroup } from "./ProcessToolGroup";
@@ -26,7 +26,7 @@ export { groupTurns } from "./processProjection";
 import { indexToolResults } from "./toolPresentation";
 import "./process-timeline.css";
 import "./setup-activity.css";
-import { PluginMessageAttachments } from "@anypal/ui-runtime";
+import { PluginMessageAttachments } from "@yomni/ui-runtime";
 import { messagePluginAttachments } from "../../content/plugin-message-attachments";
 
 export const ConversationMessages = memo(function ConversationMessages({
@@ -59,7 +59,7 @@ export const ConversationMessages = memo(function ConversationMessages({
     | undefined;
   sourceMessageId?: string | undefined;
   stopped?: boolean;
-  runMetrics?: import("@anypal/contracts").RunMetrics | undefined;
+  runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   messages: readonly ChatMessage[];
   live?: ChatMessage | undefined;
   running?: boolean;
@@ -316,7 +316,7 @@ const ProcessTurn = memo(function ProcessTurn({
       ) => unknown | Promise<unknown>)
     | undefined;
   stopped?: boolean;
-  runMetrics?: import("@anypal/contracts").RunMetrics | undefined;
+  runMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   steps: readonly ChatMessage[];
   live?: ChatMessage | undefined;
   running: boolean;

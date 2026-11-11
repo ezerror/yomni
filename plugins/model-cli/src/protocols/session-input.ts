@@ -1,4 +1,4 @@
-import type { ModelRequest } from "@anypal/contracts";
+import type { ModelRequest } from "@yomni/contracts";
 import type { ThreadBinding } from "../adapter";
 
 export function sessionInput(request: ModelRequest, binding?: ThreadBinding) {

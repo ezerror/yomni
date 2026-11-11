@@ -1,4 +1,4 @@
-import type { PluginContributions, PluginManifest } from "@anypal/contracts";
+import type { PluginContributions, PluginManifest } from "@yomni/contracts";
 
 /** Transitional Agent adapter validation. The generic substrate does not interpret Agent declarations. */
 export function validateAgentContributions(

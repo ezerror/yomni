@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Conversation, PluginUiDescriptor } from "@anypal/contracts";
+import type { Conversation, PluginUiDescriptor } from "@yomni/contracts";
 import type { WorkspaceModeEntry } from "../ui/app/workspace-modes";
 import {
   ConversationNavigation,

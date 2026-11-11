@@ -1,4 +1,4 @@
-import type { NotificationSnapshot } from "@anypal/contracts";
+import type { NotificationSnapshot } from "@yomni/contracts";
 import { readJson, writeJson } from "./atomic-json";
 
 export const emptyNotifications = (): NotificationSnapshot => ({

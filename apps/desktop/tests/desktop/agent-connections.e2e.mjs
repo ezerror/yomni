@@ -7,7 +7,7 @@ let app;
 try {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
   await page.waitForFunction(() => Boolean(window.pal));
@@ -22,7 +22,9 @@ try {
   await expect(dialog).toBeVisible();
   await page
     .getByLabel("CLI 程序路径", { exact: true })
-    .fill(process.env.PAL_CODEX_PATH || "codex");
+    .fill(
+      (process.env.YOMNI_CODEX_PATH ?? process.env.PAL_CODEX_PATH) || "codex",
+    );
   await page
     .getByRole("button", { name: "检测连接并获取模型", exact: true })
     .click();
@@ -32,14 +34,10 @@ try {
   await page.locator(".connection-model-option input").first().check();
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const connections = await page.evaluate(() =>
-    window.pal.connections.list(),
-  );
+  const connections = await page.evaluate(() => window.pal.connections.list());
   expect(connections).toHaveLength(1);
   expect(connections[0].models).toHaveLength(1);
-  const profiles = await page.evaluate(() =>
-    window.pal.models.listProfiles(),
-  );
+  const profiles = await page.evaluate(() => window.pal.models.listProfiles());
   expect(profiles[0].connection.kind).toBe("agent");
   expect(
     profiles[0].modelConfigurations[connections[0].models[0]].reasoningEfforts
@@ -60,7 +58,7 @@ try {
       exact: true,
     }),
   ).toBeVisible();
-  if (process.env.PAL_CODEX_LIVE === "1") {
+  if ((process.env.YOMNI_CODEX_LIVE ?? process.env.PAL_CODEX_LIVE) === "1") {
     const result = await page.evaluate(async () => {
       const [profile] = await window.pal.models.listProfiles();
       const conversation = await window.pal.conversations

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, RefreshCw, Search } from "@anypal/ui/icons";
-import { Button, Input } from "@anypal/ui/primitives";
+import { Plus, RefreshCw, Search } from "@yomni/ui/icons";
+import { Button, Input } from "@yomni/ui/primitives";
 import { ServiceModelRow } from "./ServiceModelRow";
 import { useModelCatalog } from "./useModelCatalog";
 import {

@@ -1,4 +1,4 @@
-import type { ProjectSnapshot } from "@anypal/contracts";
+import type { ProjectSnapshot } from "@yomni/contracts";
 import type { TFunction } from "i18next";
 
 export function projectLabel(

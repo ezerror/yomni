@@ -5,7 +5,7 @@ import {
   lstat,
   writeFile,
   realpath,
-} from "@anypal/plugin-sdk/workspace-fs";
+} from "@yomni/plugin-sdk/workspace-fs";
 import {
   dirname,
   join,
@@ -14,7 +14,7 @@ import {
   isAbsolute,
   isRemotePath,
   remotePath,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { createHash } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";

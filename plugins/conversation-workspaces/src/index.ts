@@ -4,12 +4,12 @@ import {
   type PluginPermissionDefinition,
   type PluginServiceMethod,
   type ServiceCallContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 import { WorkspaceBindingService } from "./owner";
-import type { PluginModule } from "@anypal/contracts";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import type { PluginModule } from "@yomni/contracts";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import manifest from "../pal-manifest.json";
 const OWNER = "pal.app-workspaces";
 const READ = `${OWNER}.read`,
@@ -94,7 +94,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   }) => {
     const conversation = input.sessionId
       ? await workflow.get(
-          input.sessionId as import("@anypal/contracts").SessionId,
+          input.sessionId as import("@yomni/contracts").SessionId,
         )
       : null;
     if (input.sessionId && (!conversation || conversation.deletedAt))

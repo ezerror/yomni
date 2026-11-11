@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-worktrees",
+  "name": "@yomni/plugin-worktrees",
   "version": "0.1.6",
   "type": "module",
   "description": "Git worktree management with measured parallel and sparse checkout.",
@@ -22,8 +22,8 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "pal-plugin-build . && node tools/notices.mjs",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build . && node tools/notices.mjs",
+    "pack": "yomni-plugin pack .",
     "dev": "node ../../tools/workspace.mjs dev --plugin worktrees",
     "test": "tsx --test tests/*.test.ts",
     "test:integration": "tsx --test tests/resource-registry.test.ts",
@@ -32,10 +32,10 @@
     "test:owner": "vitest run"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@playwright/test": "^1.64.1",
     "@types/node": "^24.3.0",
     "@types/proper-lockfile": "4.1.4",
@@ -51,7 +51,7 @@
     "tsx": "^4.23.0",
     "typescript": "^5.9.2",
     "write-file-atomic": "7.0.1",
-    "@anypal/plugin-host": "0.1.0",
+    "@yomni/plugin-host": "0.1.0",
     "vitest": "^3.2.7"
   },
   "repository": {

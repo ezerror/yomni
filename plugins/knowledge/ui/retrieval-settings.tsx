@@ -1,6 +1,6 @@
 import { useKnowledgeText } from "./i18n.ts";
 import React from "react";
-import { Button, Dialog, Select } from "@anypal/ui";
+import { Button, Dialog, Select } from "@yomni/ui";
 import type { KnowledgeController } from "./use-knowledge.ts";
 
 export function RetrievalSettings({

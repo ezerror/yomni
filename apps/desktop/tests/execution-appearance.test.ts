@@ -4,7 +4,7 @@ import {
   resolveAppearance,
   parseAppearance,
   serializeAppearance,
-} from "@anypal/ui";
+} from "@yomni/ui";
 
 it("all presets and old imported execution names use the single standard presentation", () => {
   for (const preset of Object.values(appearancePresets))

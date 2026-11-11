@@ -21,13 +21,13 @@ const artifacts = resolve("artifacts/desktop/startup-cold", String(Date.now()));
 await mkdir(artifacts, { recursive: true });
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
+  YOMNI_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
-  PAL_STARTUP_PROFILE: "1",
+  YOMNI_STARTUP_PROFILE: "1",
 };
 for (const key of [
-  "PAL_PLUGINS_DIR",
-  "PAL_TRUSTED_CORE_PLUGINS_DIR",
+  "YOMNI_PLUGINS_DIR",
+  "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
   "ELECTRON_RUN_AS_NODE",
 ])
   delete env[key];

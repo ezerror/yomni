@@ -6,8 +6,8 @@ import type {
   PluginCommandContribution,
   PluginPermission,
   ToolContext,
-} from "@anypal/contracts";
-import type { PluginRuntime } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import type { PluginRuntime } from "@yomni/plugin-host";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { ProviderRegistry } from "../../../packages/plugin-host/src/provider-registry";
 import { DefaultProviderStore } from "../src/main/plugins/providers/default-provider-store";

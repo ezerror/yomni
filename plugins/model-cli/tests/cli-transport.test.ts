@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
 import { StdioRpc } from "../src/transport/stdio-rpc";
-import { workspaceUri } from "@anypal/plugin-sdk/workspace-path";
+import { workspaceUri } from "@yomni/plugin-sdk/workspace-path";
 import { spawnCli, resolveLaunch } from "../src/transport/launch";
 import { discoverClis } from "../src/discovery";
 

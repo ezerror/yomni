@@ -2,8 +2,8 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach } from "vitest";
-import type { PluginContext, PluginModule } from "@anypal/contracts";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import type { PluginContext, PluginModule } from "@yomni/contracts";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 import {
   agentToolsRuntime,
   packagedOwnerSource,
@@ -12,7 +12,7 @@ import { pluginPath } from "../../../tools/workspace-paths.mjs";
 import { FileCommandService } from "../../../src/main/plugins/files/file-command-service";
 import { FileTransactions } from "../../../src/main/plugins/files/file-transactions";
 import { readFileChunk } from "../../../src/main/plugins/files/file-preview-service";
-import * as fs from "@anypal/plugin-sdk/workspace-fs";
+import * as fs from "@yomni/plugin-sdk/workspace-fs";
 
 // Test assembly: native file commands and the public tools owner share a real
 // runtime. Provider callbacks receive its ordinary context and activation tree.

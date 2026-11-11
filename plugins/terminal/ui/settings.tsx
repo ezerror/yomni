@@ -7,7 +7,7 @@ import {
   Select,
   Switch,
   UiProvider,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   FieldRow,
   Form,
@@ -15,10 +15,10 @@ import {
   SettingsColumns,
   SettingsPage,
   SettingsPanel,
-} from "@anypal/ui/settings";
-import "@anypal/ui/styles.css";
-import { mountPlugin, useSettings } from "@anypal/plugin-sdk/react";
-import { pal } from "@anypal/plugin-sdk";
+} from "@yomni/ui/settings";
+import "@yomni/ui/styles.css";
+import { mountPlugin, useSettings } from "@yomni/plugin-sdk/react";
+import { yomni } from "@yomni/plugin-sdk";
 
 interface Detection {
   shells: { id: string; label: string; path: string }[];
@@ -32,10 +32,10 @@ function TerminalSettings() {
     distributions: [],
   });
   useEffect(() => {
-    void pal.ready().catch(() => {});
+    void yomni.ready().catch(() => {});
     void settings.run(async () =>
       setDetected(
-        await pal.command.execute<Detection>("pal.terminal.detect", {}),
+        await yomni.command.execute<Detection>("pal.terminal.detect", {}),
       ),
     );
   }, []);
@@ -60,7 +60,7 @@ function TerminalSettings() {
     });
   const browse = () =>
     void settings.run(async () => {
-      const path = await pal.settings.pickFile();
+      const path = await yomni.settings.pickFile();
       if (path) set("integratedShell", path);
     });
   const number = (key: string, raw: string) => {

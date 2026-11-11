@@ -1,10 +1,10 @@
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import {
   observePluginChanges,
   affectsPluginDeclarations,
-} from "@anypal/plugin-sdk/application-clients";
-import { scopedPlugins } from "@anypal/plugin-sdk/application-clients";
-import { createLatestRefresh } from "@anypal/ui-runtime/latest-refresh";
+} from "@yomni/plugin-sdk/application-clients";
+import { scopedPlugins } from "@yomni/plugin-sdk/application-clients";
+import { createLatestRefresh } from "@yomni/ui-runtime/latest-refresh";
 import { subscribeRuns } from "../chat/run-subscription";
 import { runApi } from "../../app/run-api";
 import {
@@ -38,7 +38,7 @@ function useActivitySource() {
   useEffect(() => {
     let alive = true;
     const restore = (
-      runs: readonly import("@anypal/contracts/conversation-workflow").ConversationWorkflowRun[],
+      runs: readonly import("@yomni/contracts/conversation-workflow").ConversationWorkflowRun[],
     ) => {
       if (!alive) return;
       const restored: Record<string, "running" | "waiting" | "failed"> = {};

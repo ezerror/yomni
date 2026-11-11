@@ -1,8 +1,8 @@
-import { cancellable } from "@anypal/plugin-host";
+import { cancellable } from "@yomni/plugin-host";
 import type { ToolSlotReply } from "../../shared/tool-slot-transport";
 import { randomUUID } from "node:crypto";
-import type { PluginSlotRequest } from "@anypal/contracts";
-import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import type { PluginSlotRequest } from "@yomni/contracts";
+import type { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import type { PluginService } from "../plugins/plugin-service";
 
 class ToolSlotCancelledError extends Error {

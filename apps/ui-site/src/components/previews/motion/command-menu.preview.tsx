@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, CommandMenuDialog, useUi } from "@anypal/ui";
+import { Button, CommandMenuDialog, useUi } from "@yomni/ui";
 
 export default function CommandMenuPreview() {
   const [open, setOpen] = useState(false);

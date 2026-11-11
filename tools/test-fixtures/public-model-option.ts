@@ -1,5 +1,5 @@
-import type { ModelProfile, PluginModelOption } from "@anypal/contracts";
-import { modelDefaultEffort, modelEfforts } from "@anypal/model-catalog";
+import type { ModelProfile, PluginModelOption } from "@yomni/contracts";
+import { modelDefaultEffort, modelEfforts } from "@yomni/model-catalog";
 
 /** Metadata fixture builder for scheduling protocol doubles; no provider or storage. */
 export function publicModelOption(

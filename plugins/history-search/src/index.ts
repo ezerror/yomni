@@ -1,14 +1,14 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
-import type { PluginModule, ServiceCallScope } from "@anypal/contracts/plugin";
+import type { PluginModule, ServiceCallScope } from "@yomni/contracts/plugin";
 import type {
   ConversationRecordSnapshot,
   ConversationRecordSummary,
-} from "@anypal/contracts/conversation-records";
-import { HISTORY_SEARCH_CONTRACT } from "@anypal/contracts/history-search";
+} from "@yomni/contracts/conversation-records";
+import { HISTORY_SEARCH_CONTRACT } from "@yomni/contracts/history-search";
 import { HistoryIndexClient } from "./history-index-client";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 
 const searchInput = z
   .object({

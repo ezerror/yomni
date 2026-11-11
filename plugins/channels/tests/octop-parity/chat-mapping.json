@@ -9,7 +9,7 @@
         "titlePattern": "^Octop chat parity telegram reference config display flags reach real runtime replies$"
       }
     ],
-    "reason": "PAL owns display constraints in ChannelRuntime; the test executes a completed run and asserts thinking is delivered while tool hints are omitted."
+    "reason": "Yomni owns display constraints in ChannelRuntime; the test executes a completed run and asserts thinking is delivered while tool hints are omitted."
   },
   {
     "sourceFile": "tests/channels/test_telegram.py",
@@ -21,7 +21,7 @@
         "titlePattern": "^Octop chat parity Telegram TestTelegramChannelUnit\\.test_parse_inbound preserves chat, user and text$"
       }
     ],
-    "reason": "PAL parses the native Bot API update directly instead of a Python intermediate dictionary. Chat 12345, sender 67890 and the complete text retain their public contract equivalents."
+    "reason": "Yomni parses the native Bot API update directly instead of a Python intermediate dictionary. Chat 12345, sender 67890 and the complete text retain their public contract equivalents."
   },
   {
     "sourceFile": "tests/channels/test_telegram.py",
@@ -49,7 +49,7 @@
         "titlePattern": "^Octop chat parity mqtt reference config display flags reach real runtime replies$"
       }
     ],
-    "reason": "PAL applies display flags in the shared runtime, with a real completed-run reply proving that thinking is present and tool hints are absent."
+    "reason": "Yomni applies display flags in the shared runtime, with a real completed-run reply proving that thinking is present and tool hints are absent."
   },
   {
     "sourceFile": "tests/channels/test_mqtt.py",
@@ -61,7 +61,7 @@
         "titlePattern": "^Octop chat parity MQTT TestMQTTChannelUnit\\.test_parse_inbound_text preserves device routing and text$"
       }
     ],
-    "reason": "PAL parses MQTT wire topic/payload directly. Conversation and sender robot-01, hello mqtt, topic metadata and device metadata replace the Python native dictionary names."
+    "reason": "Yomni parses MQTT wire topic/payload directly. Conversation and sender robot-01, hello mqtt, topic metadata and device metadata replace the Python native dictionary names."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",
@@ -77,7 +77,7 @@
         "titlePattern": "^Octop chat parity Discord reference token alias trims credentials when authenticating native REST$"
       }
     ],
-    "reason": "PAL's registered kind, default guild admission, whitespace/comma allowlists and required bot credential are asserted. PAL keeps public identifiers as strings and coerces values at admission; Python SDK snowflake-only validation is not imposed on the generic account schema."
+    "reason": "Yomni's registered kind, default guild admission, whitespace/comma allowlists and required bot credential are asserted. Yomni keeps public identifiers as strings and coerces values at admission; Python SDK snowflake-only validation is not imposed on the generic account schema."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",
@@ -93,7 +93,7 @@
         "titlePattern": "^Octop chat parity Discord READY state transitions through disconnect and authenticated RESUMED$"
       }
     ],
-    "reason": "PAL start launches its long-lived connection without blocking activation. It reports connected only after real READY, retains one WebSocket on repeated start, transitions through disconnect and authenticated RESUMED, and stops repeatedly without leaving resources."
+    "reason": "Yomni start launches its long-lived connection without blocking activation. It reports connected only after real READY, retains one WebSocket on repeated start, transitions through disconnect and authenticated RESUMED, and stops repeatedly without leaving resources."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",
@@ -145,7 +145,7 @@
         "titlePattern": "^Octop chat parity Discord test_manager_probe_validates_then_connects leaves no live registration$"
       }
     ],
-    "reason": "PAL has no Python ChannelManager; its native probe validates credentials, reaches authenticated READY and closes without starting a live receiver or retaining a connection."
+    "reason": "Yomni has no Python ChannelManager; its native probe validates credentials, reaches authenticated READY and closes without starting a live receiver or retaining a connection."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",
@@ -157,7 +157,7 @@
         "titlePattern": "^Octop chat parity Discord test_failed_registration_can_be_retried retries with a new native adapter$"
       }
     ],
-    "reason": "PAL's account connection lifecycle creates a new scoped adapter for retry. A failed credential attempt is followed by an authenticated READY using the same account identity."
+    "reason": "Yomni's account connection lifecycle creates a new scoped adapter for retry. A failed credential attempt is followed by an authenticated READY using the same account identity."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",
@@ -185,7 +185,7 @@
         "titlePattern": "^Octop chat parity Discord test_conversation_routing_separates_channels_threads_and_dms preserves native reply destinations$"
       }
     ],
-    "reason": "Guild channels share a conversation across senders, other channels and native threads remain separate, and DMs keep the native channel as reply destination plus a separate sender ID. PAL intentionally uses that durable native DM destination instead of the Python subject's sender ID."
+    "reason": "Guild channels share a conversation across senders, other channels and native threads remain separate, and DMs keep the native channel as reply destination plus a separate sender ID. Yomni intentionally uses that durable native DM destination instead of the Python subject's sender ID."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",
@@ -201,7 +201,7 @@
         "titlePattern": "^Octop chat parity Discord restricted parent threads resolve native channel metadata and never admit ordinary siblings$"
       }
     ],
-    "reason": "All reference admission cases execute, including parent threads, bots, webhooks and independent DM users. Duplicate platform IDs pass to PAL's durable ledger and produce exactly three model invocations. Additional real channel metadata resolves threads when MESSAGE_CREATE lacks parent_id."
+    "reason": "All reference admission cases execute, including parent threads, bots, webhooks and independent DM users. Duplicate platform IDs pass to Yomni's durable ledger and produce exactly three model invocations. Additional real channel metadata resolves threads when MESSAGE_CREATE lacks parent_id."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",
@@ -285,7 +285,7 @@
         "titlePattern": "^Octop chat parity Discord test_send_uses_native_thread_after_restart_and_blocks_mentions without a client cache$"
       }
     ],
-    "reason": "PAL uses direct native channel REST routes and has no SDK channel cache to restore. The thread destination 300 receives both chunks and every payload blocks automatic mentions."
+    "reason": "Yomni uses direct native channel REST routes and has no SDK channel cache to restore. The thread destination 300 receives both chunks and every payload blocks automatic mentions."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",
@@ -306,14 +306,14 @@
     "palTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
-        "titlePattern": "^Octop chat parity Discord test_media_inline_and_backend_upload_failure_is_visible preserves PAL bytes and reports failed upload$"
+        "titlePattern": "^Octop chat parity Discord test_media_inline_and_backend_upload_failure_is_visible preserves Yomni bytes and reports failed upload$"
       },
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord reference media uploads successful native (image|file) bytes$"
       }
     ],
-    "reason": "Native PAL attachments already contain resolved media bytes instead of Python MediaBackend paths. Successful image/file uploads assert bytes, MIME and filename; a failed upload emits a safe visible fallback with mentions disabled."
+    "reason": "Native Yomni attachments already contain resolved media bytes instead of Python MediaBackend paths. Successful image/file uploads assert bytes, MIME and filename; a failed upload emits a safe visible fallback with mentions disabled."
   },
   {
     "sourceFile": "tests/channels/test_discord.py",

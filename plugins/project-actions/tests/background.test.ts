@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { activate, type ProjectState } from "../src/index";
-import type { PluginContext } from "@anypal/plugin-sdk";
+import type { PluginContext } from "@yomni/plugin-sdk";
 import { ResourceLifetime } from "../../../packages/plugin-host/src/resource-lifetime";
 
 test("header snapshots return while Git is deferred, and refresh does not duplicate a running job", async (t) => {
@@ -20,7 +20,7 @@ test("header snapshots return while Git is deferred, and refresh does not duplic
     storagePath: directory,
     lifetime: new ResourceLifetime(signal),
     tasks: {
-      start: (input: import("@anypal/contracts").PluginTaskStart) => {
+      start: (input: import("@yomni/contracts").PluginTaskStart) => {
         let resolve!: (value: unknown) => void,
           reject!: (error: unknown) => void;
         const result = new Promise((done, fail) => {

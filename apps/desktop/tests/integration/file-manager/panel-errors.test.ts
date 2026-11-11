@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import type { RemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import type { RemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { panel } from "./command-panel-fixture";
 const roots: string[] = [];
 afterEach(async () => {

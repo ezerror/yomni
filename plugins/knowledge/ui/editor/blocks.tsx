@@ -6,7 +6,7 @@ import {
   type BlockSpec,
 } from "@blocknote/core";
 import { createReactBlockSpec } from "@blocknote/react";
-import { Button, Input, Select } from "@anypal/ui";
+import { Button, Input, Select } from "@yomni/ui";
 import { BookOpen, Globe, Puzzle } from "lucide-react";
 import type { KnowledgeBlock } from "../../src/blocks.ts";
 

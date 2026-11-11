@@ -2,7 +2,7 @@ import { nativeImage } from "electron";
 import type {
   ImageCodecTransformInput,
   ImageCodecTransformResult,
-} from "@anypal/contracts/image-codec";
+} from "@yomni/contracts/image-codec";
 
 /** In-memory Electron codec; no application paths or account state enter the adapter. */
 export function transformImage(

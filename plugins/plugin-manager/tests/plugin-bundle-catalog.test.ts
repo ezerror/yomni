@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { PluginManifest, PluginStatus } from "@anypal/contracts";
+import type { PluginManifest, PluginStatus } from "@yomni/contracts";
 import { standalonePlugins, bundleMembers } from "../ui/plugin-bundles";
 
 function status(

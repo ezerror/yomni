@@ -1,7 +1,7 @@
 import { nativeWorkspaceFixture } from "./fixtures/native-workspace";
 import { it, expect, vi } from "vitest";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
-import { unwrapHostResult } from "@anypal/contracts";
+import { unwrapHostResult } from "@yomni/contracts";
 vi.mock("electron", () => ({
   ipcMain: { handle: vi.fn() },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => ({}) },
@@ -12,9 +12,9 @@ import type { PluginService } from "../src/main/plugins/plugin-service";
 import type { ProjectAccess as ProjectService } from "../../../tools/test-fixtures/project-client";
 import type { ConversationService } from "../src/main/services/conversation-service";
 import type { ToolApprovalClient } from "../../../tools/test-fixtures/desktop-tools-client";
-import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+import type { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 type ToolPresentationClient = Pick<AgentToolsClient, "view">;
-import type { ChatMessage, ToolCall, SessionId } from "@anypal/contracts";
+import type { ChatMessage, ToolCall, SessionId } from "@yomni/contracts";
 it("binds host workbench actions and assets to its lease and revokes both when closed", async () => {
   const render = vi.fn(async () => ({ title: "Workbench", children: [] }));
   const read = vi.fn(async () => ({

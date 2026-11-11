@@ -1,15 +1,15 @@
 import { domainUiRequest } from "../../app/project-scope";
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "../../app/project-scope";
-import type { ConversationWorkflowSummary as ConversationSummary } from "@anypal/contracts/conversation-workflow";
-import { applicationPlatform } from "@anypal/plugin-sdk/application";
+import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
+import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ListPlus, Search } from "@anypal/ui/icons";
-import { Button } from "@anypal/ui/primitives";
-import { ChatToolbarButton } from "@anypal/ui/chat";
-import { Dialog } from "@anypal/ui/dialog";
-import type { PluginUiView } from "@anypal/contracts";
+import { ListPlus, Search } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
+import { ChatToolbarButton } from "@yomni/ui/chat";
+import { Dialog } from "@yomni/ui/dialog";
+import type { PluginUiView } from "@yomni/contracts";
 
 interface Props {
   readonly projectId: string;

@@ -1,12 +1,12 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
-import { observeServiceEvents } from "@anypal/plugin-sdk/application-clients";
+import { observeServiceEvents } from "@yomni/plugin-sdk/application-clients";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
-import { StorageBar } from "@anypal/ui/storage-bar";
-import { SettingsPage } from "@anypal/ui/settings";
-import type { StorageCategory, StorageSnapshot } from "@anypal/contracts";
+import { Button } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
+import { StorageBar } from "@yomni/ui/storage-bar";
+import { SettingsPage } from "@yomni/ui/settings";
+import type { StorageCategory, StorageSnapshot } from "@yomni/contracts";
 import "./storage-settings.css";
 
 const colors: Record<StorageCategory, string> = {
@@ -99,8 +99,8 @@ export function StorageSettings() {
           <strong>
             {usage
               ? zh
-                ? `PAL 已占用 ${formatBytes(usage.totalBytes, i18n.language)}`
-                : `PAL uses ${formatBytes(usage.totalBytes, i18n.language)}`
+                ? `Yomni 已占用 ${formatBytes(usage.totalBytes, i18n.language)}`
+                : `Yomni uses ${formatBytes(usage.totalBytes, i18n.language)}`
               : failed || snapshot?.status === "error"
                 ? zh
                   ? "存储空间统计失败"

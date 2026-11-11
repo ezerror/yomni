@@ -29,15 +29,15 @@ await writeFile(
 );
 const env = {
   ...process.env,
-  PAL_DATA_DIR: profile,
-  PAL_DEFAULT_CONFIG: join(desktop, "config/default.yml"),
-  PAL_PLUGINS_DIR: plugins,
-  PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_DEFAULT_CONFIG: join(desktop, "config/default.yml"),
+  YOMNI_PLUGINS_DIR: plugins,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
-delete env.PAL_DEV_BRIDGE_DIR;
-delete env.PAL_CONFIG;
+delete env.YOMNI_DEV_BRIDGE_DIR;
+delete env.YOMNI_CONFIG;
 const result = {
   artifacts,
   checks: [],
@@ -185,7 +185,7 @@ try {
           window.webContents.getURL().startsWith("pal-application:") &&
           window.webContents.getURL().includes("index.html"),
       );
-      window?.setTitle("PAL 模式切换预览");
+      window?.setTitle("Yomni 模式切换预览");
       window?.show();
       window?.focus();
     });

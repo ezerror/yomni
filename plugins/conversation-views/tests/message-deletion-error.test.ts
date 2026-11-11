@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { messageDeletionErrorKey } from "../ui/features/chat/message-deletion-error";
-import { RemoteHostError } from "@anypal/contracts";
+import { RemoteHostError } from "@yomni/contracts";
 
 it("maps typed run conflicts without parsing their message", () => {
   expect(

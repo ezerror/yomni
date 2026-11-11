@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { RunEvent, RunId, SessionId } from "@anypal/contracts";
+import type { RunEvent, RunId, SessionId } from "@yomni/contracts";
 import { RunEventPublisher } from "../src/run-event-publisher";
 
 const event = {

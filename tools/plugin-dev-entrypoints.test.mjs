@@ -35,7 +35,7 @@ test("external compiler CLI resolves the requested host and forwards development
     );
     for (const [args, extra] of [
       [["--host", host, "--forward"], {}],
-      [["--forward"], { PAL_HOST_WORKSPACE: host }],
+      [["--forward"], { YOMNI_HOST_WORKSPACE: host }],
       [["--forward"], { npm_config_host: host }],
       [[host, "--forward"], { npm_config_host: "true" }],
     ]) {
@@ -45,7 +45,7 @@ test("external compiler CLI resolves the requested host and forwards development
         windowsHide: true,
         env: {
           ...process.env,
-          PAL_HOST_WORKSPACE: "",
+          YOMNI_HOST_WORKSPACE: "",
           npm_config_host: "",
           ...extra,
         },

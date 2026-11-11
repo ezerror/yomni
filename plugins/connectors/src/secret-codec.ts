@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import type { PluginContext } from "@yomni/contracts/plugin";
 
 export interface SecretCodec {
   encrypt(value: string): Promise<string>;

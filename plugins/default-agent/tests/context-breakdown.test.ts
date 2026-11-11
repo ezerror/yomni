@@ -6,7 +6,7 @@ import {
   type AgentEvent,
   type RunId,
   type SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { estimateContextBreakdown } from "../src/context-breakdown";
 import { estimateContext, applyCheckpoint } from "../src/context-manager";
 import { AgentLoop } from "../src/agent-loop";

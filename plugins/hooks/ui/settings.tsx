@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { mountPlugin, usePluginSnapshot } from "@anypal/plugin-sdk/react";
-import { pal } from "@anypal/plugin-sdk";
+import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
+import { yomni } from "@yomni/plugin-sdk";
 import {
   Button,
   UiProvider,
@@ -12,7 +12,7 @@ import {
   TabsTrigger,
   Textarea,
   DialogNotice,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   SettingsPage,
   SettingsPanel,
@@ -20,8 +20,8 @@ import {
   SettingsEmptyState,
   Form,
   FormItem,
-} from "@anypal/ui/settings";
-import "@anypal/ui/styles.css";
+} from "@yomni/ui/settings";
+import "@yomni/ui/styles.css";
 import "./settings.css";
 
 type Event =
@@ -77,7 +77,7 @@ const fresh = (): Rule => ({
 
 function HookSettings() {
   useEffect(() => {
-    void pal.ready().catch(() => {});
+    void yomni.ready().catch(() => {});
   }, []);
   const { snapshot, error: snapshotError } = usePluginSnapshot();
   const projectId = (
@@ -113,7 +113,7 @@ function HookSettings() {
     setError("");
     setMessage("");
     try {
-      const next = await pal.command.execute<State>("pal.hooks.read", {
+      const next = await yomni.command.execute<State>("pal.hooks.read", {
         scope: nextScope,
       });
       if (version !== loadVersion.current) return;
@@ -147,7 +147,7 @@ function HookSettings() {
     setBusy(true);
     setError("");
     try {
-      const next = await pal.command.execute<State>("pal.hooks.save", {
+      const next = await yomni.command.execute<State>("pal.hooks.save", {
         scope,
         revision: state.revision,
         rules,

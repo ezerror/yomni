@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import type { RunSnapshot, SessionId, RunId } from "@anypal/contracts";
+import type { RunSnapshot, SessionId, RunId } from "@yomni/contracts";
 import { RunLiveState } from "../src/run-live-state";
 const snapshot: RunSnapshot = {
   version: 1,
@@ -140,7 +140,7 @@ it.each(["run.completed", "run.cancelled", "run.failed"] as const)(
         type === "run.completed"
           ? { id: "done", role: "assistant", content: "Done", createdAt: "" }
           : "failure",
-    } as import("@anypal/contracts").RunEvent);
+    } as import("@yomni/contracts").RunEvent);
     expect(live.read(ids.sessionId, ids.runId)!.toolCalls).toEqual([]);
   },
 );

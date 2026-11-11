@@ -1,11 +1,11 @@
-import { workspaceUri } from "@anypal/plugin-sdk/ssh";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { workspaceUri } from "@yomni/plugin-sdk/ssh";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Button, Input, Select, Switch } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
-import { Folder, Server } from "@anypal/ui/icons";
+import { Button, Input, Select, Switch } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
+import { Folder, Server } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { SshProfile, SshProfileInput } from "@anypal/contracts";
+import type { SshProfile, SshProfileInput } from "@yomni/contracts";
 import { useProjectDialogText } from "./project-dialog-text";
 import { validProjectName } from "./project-dialog-validation";
 import "./ssh-connections.css";

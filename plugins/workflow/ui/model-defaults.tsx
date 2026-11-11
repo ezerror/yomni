@@ -1,6 +1,6 @@
 import React from "react";
-import type { ModelSelection } from "@anypal/contracts";
-import { Select } from "@anypal/ui";
+import type { ModelSelection } from "@yomni/contracts";
+import { Select } from "@yomni/ui";
 import type { WorkflowModelOption } from "../src/model-selection";
 import { workflowEffort, workflowText } from "./i18n";
 import {

@@ -1,4 +1,4 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useEffect, useState } from "react";
 import type {
@@ -6,13 +6,13 @@ import type {
   AgentConnectionInput,
   ConnectionAdapterDescriptor,
   ConnectionInspection,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { ConnectionModels } from "./ConnectionModels";
 import { ConnectionFields } from "./ConnectionFields";
-import { Terminal, RefreshCw } from "@anypal/ui/icons";
+import { Terminal, RefreshCw } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog, DialogInset, DialogNotice } from "@anypal/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogInset, DialogNotice } from "@yomni/ui/dialog";
 
 export function AgentConnectionEditor({
   connection,

@@ -12,12 +12,12 @@ import {
   CONNECTION_TASK_COMMAND_DEFINITIONS,
   PUBLIC_COMMAND_DEFINITIONS,
   FRONTEND_COMMAND_DEFINITIONS,
-} from "@anypal/contracts";
-import { parsePluginManifest } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { prepareBundledPlugins } from "../../../tools/bundled-plugins.mjs";
 import { scanPluginDirectories } from "../src/main/plugins/plugin-directory";
 
-it("keeps every current first-party extension declaration in PAL with resolvable command references", async () => {
+it("keeps every current first-party extension declaration in Yomni with resolvable command references", async () => {
   const root = resolve("../../plugins");
   const directories = await readdir(root).catch((error) => {
     if (error.code === "ENOENT") return [];

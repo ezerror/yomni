@@ -7,12 +7,15 @@ import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
 // Opt-in, paid live-model smoke test. Secrets stay encrypted in a disposable profile file.
 // No response scripting and no instruction in the task to delegate: the selected team must do so.
-const plugin = process.env.PAL_EXECUTOR_PLUGIN;
-const modelsFile = process.env.PAL_LIVE_MODELS_FILE;
-const profileId = process.env.PAL_LIVE_PROFILE_ID;
+const plugin =
+  process.env.YOMNI_EXECUTOR_PLUGIN ?? process.env.PAL_EXECUTOR_PLUGIN;
+const modelsFile =
+  process.env.YOMNI_LIVE_MODELS_FILE ?? process.env.PAL_LIVE_MODELS_FILE;
+const profileId =
+  process.env.YOMNI_LIVE_PROFILE_ID ?? process.env.PAL_LIVE_PROFILE_ID;
 if (!plugin || !modelsFile || !profileId)
   throw new Error(
-    "Set PAL_EXECUTOR_PLUGIN, PAL_LIVE_MODELS_FILE and PAL_LIVE_PROFILE_ID",
+    "Set YOMNI_EXECUTOR_PLUGIN, YOMNI_LIVE_MODELS_FILE and YOMNI_LIVE_PROFILE_ID",
   );
 const stored = JSON.parse(await readFile(modelsFile, "utf8")).find(
   (p) => p.id === profileId,
@@ -35,10 +38,13 @@ await mkdir(join(root, "agents"));
 for (const name of ["package.json", "pal-manifest.json", "dist"])
   await cp(join(plugin, name), join(root, "agents", name), { recursive: true });
 // Optionally exercise existing user-edited roles, without changing the original library.
-if (process.env.PAL_LIVE_AGENT_LIBRARY) {
+if (
+  process.env.YOMNI_LIVE_AGENT_LIBRARY ??
+  process.env.PAL_LIVE_AGENT_LIBRARY
+) {
   await mkdir(join(data, "plugin-storage", "pal.agents"), { recursive: true });
   await cp(
-    process.env.PAL_LIVE_AGENT_LIBRARY,
+    process.env.YOMNI_LIVE_AGENT_LIBRARY ?? process.env.PAL_LIVE_AGENT_LIBRARY,
     join(data, "plugin-storage", "pal.agents", "agents.json"),
   );
 }
@@ -62,8 +68,8 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_PLUGINS_DIR: root,
+      YOMNI_TEST_DATA: data,
+      YOMNI_PLUGINS_DIR: root,
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -119,7 +125,9 @@ try {
     {
       projectId,
       profileId,
-      model: process.env.PAL_LIVE_MODEL || stored.defaultModel,
+      model:
+        (process.env.YOMNI_LIVE_MODEL ?? process.env.PAL_LIVE_MODEL) ||
+        stored.defaultModel,
     },
   );
   let reported = "";

@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { ProviderRegistry } from "../../../packages/plugin-host/src/provider-registry";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";

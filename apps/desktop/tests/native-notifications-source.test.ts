@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { PluginRuntime } from "@anypal/plugin-host";
-import { NATIVE_NOTIFICATIONS } from "@anypal/contracts/notifications-entry";
+import { PluginRuntime } from "@yomni/plugin-host";
+import { NATIVE_NOTIFICATIONS } from "@yomni/contracts/notifications-entry";
 import {
   nativeNotificationsSource,
   NATIVE_NOTIFICATIONS_OWNER,

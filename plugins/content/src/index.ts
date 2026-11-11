@@ -6,7 +6,7 @@ import type {
   PluginModule,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   ATTACHMENT_CONTENT_CONTRACT,
   ATTACHMENT_CATALOG_CONTRACT,
@@ -14,7 +14,7 @@ import {
   ATTACHMENT_IMPORTS_CONTRACT,
   ATTACHMENT_MATERIALS_READ_CONTRACT,
   ATTACHMENT_MATERIALS_WRITE_CONTRACT,
-} from "@anypal/contracts/attachments";
+} from "@yomni/contracts/attachments";
 import { AttachmentService } from "./attachment-service";
 import { AttachmentTextClient } from "./attachment-text-client";
 import { AttachmentReader } from "./attachment-reader";
@@ -168,7 +168,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               value.bytes,
               value.previewText,
               value.browserAnnotation as
-                | import("@anypal/contracts").BrowserAnnotationMetadata
+                | import("@yomni/contracts").BrowserAnnotationMetadata
                 | undefined,
               value.mimeType,
             );

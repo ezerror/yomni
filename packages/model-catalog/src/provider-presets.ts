@@ -1,4 +1,4 @@
-import type { ModelProtocol } from "@anypal/contracts";
+import type { ModelProtocol } from "@yomni/contracts";
 import type { ModelPurpose } from "./model-purpose";
 
 /** Connection defaults only. Model identities and metadata belong to the catalog. */

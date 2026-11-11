@@ -6,9 +6,9 @@ import {
   ModelStreamInterruptedError,
   type ModelAdapter,
   type ModelRequest,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
 import type {
   ChatMessage,
   ContextCheckpoint,

@@ -1,4 +1,4 @@
-import type { Conversation, SessionId, ToolContext } from "@anypal/contracts";
+import type { Conversation, SessionId, ToolContext } from "@yomni/contracts";
 
 /** Delegated workers share their root conversation's browser presentation. */
 export async function conversationPageContext(

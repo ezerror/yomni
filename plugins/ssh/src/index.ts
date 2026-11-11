@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { SshHostKeyChallenge } from "@anypal/contracts/ssh";
+import type { SshHostKeyChallenge } from "@yomni/contracts/ssh";
 import { AsyncResource } from "node:async_hooks";
 import { z } from "zod";
 import type {
@@ -8,7 +8,7 @@ import type {
   PluginServiceMethod,
   PluginPermissionDefinition,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   SSH_CATALOG,
   SSH_MANAGEMENT,
@@ -18,9 +18,9 @@ import {
   SSH_CONNECT_PERMISSION as CONNECT,
   workspaceUri,
   remotePath,
-} from "@anypal/contracts/ssh";
-import { SECURE_STORAGE_CONTRACT } from "@anypal/contracts/secure-storage";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/ssh";
+import { SECURE_STORAGE_CONTRACT } from "@yomni/contracts/secure-storage";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { SshService } from "./ssh-service";
 import { profileId, profileInput } from "./schema";

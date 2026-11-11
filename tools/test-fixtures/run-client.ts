@@ -1,6 +1,6 @@
-import type { RunSnapshot } from "@anypal/contracts";
-import type { ServiceCallScope } from "@anypal/contracts/plugin";
-import type { RunExecutionClient } from "@anypal/plugin-sdk/run-execution";
+import type { RunSnapshot } from "@yomni/contracts";
+import type { ServiceCallScope } from "@yomni/contracts/plugin";
+import type { RunExecutionClient } from "@yomni/plugin-sdk/run-execution";
 
 /** Desktop navigation uses a route token; the domain owner stores an absent project relation. */
 export interface DesktopRunClient

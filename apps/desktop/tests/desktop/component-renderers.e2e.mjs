@@ -75,9 +75,9 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_PLUGINS_DIR: plugins,
-  PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  YOMNI_TEST_DATA: data,
+  YOMNI_PLUGINS_DIR: plugins,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -140,7 +140,7 @@ try {
     .click();
   const terminal = page.getByRole("textbox", { name: "终端输入", exact: true });
   await expect(terminal).toBeEditable({ timeout: 20000 });
-  await terminal.fill("PAL");
+  await terminal.fill("Yomni");
   await terminal.press("Enter");
   await expect(page.getByText("终端已完成", { exact: true })).toHaveCount(1, {
     timeout: 20000,

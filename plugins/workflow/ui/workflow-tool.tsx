@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
-import { Button, Textarea, ToolExecution } from "@anypal/ui";
-import { MessageSquarePlus, X } from "@anypal/ui/icons";
-import type { PluginToolRendererProps } from "@anypal/plugin-sdk/agent";
-import type { ConversationExecutorCatalog } from "@anypal/contracts";
+import { Button, Textarea, ToolExecution } from "@yomni/ui";
+import { MessageSquarePlus, X } from "@yomni/ui/icons";
+import type { PluginToolRendererProps } from "@yomni/plugin-sdk/agent";
+import type { ConversationExecutorCatalog } from "@yomni/contracts";
 import type { FlowRecord } from "../src/store";
 import { normalizeGraph } from "../src/graph";
 import type { WorkflowGraph } from "../src/graph";

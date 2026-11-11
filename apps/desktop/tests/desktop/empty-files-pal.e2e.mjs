@@ -49,7 +49,7 @@ let app,
 try {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   app.process().stdout.on("data", (bytes) => {
     logs += bytes;
@@ -101,7 +101,7 @@ try {
       canceled: false,
       filePaths: [path],
     });
-  }, resolve("../../packages/create-pal-plugin/examples/empty-files"));
+  }, resolve("../../packages/create-yomni-plugin/examples/empty-files"));
   await page.evaluate(async () => {
     await window.pal.plugins.importDirectory();
     const ticket = await window.pal.plugins.prepareEnable(
@@ -284,7 +284,7 @@ try {
     assert.equal(Object.hasOwn(result.listing, "children"), false);
     assert.equal(Object.hasOwn(result.listing, "commandResult"), false);
     console.log(
-      "PAL command transport: isolated frontend, host panel, permissions, structured results, cancellation, suspend/resume and old protocol rejection passed.",
+      "Yomni command transport: isolated frontend, host panel, permissions, structured results, cancellation, suspend/resume and old protocol rejection passed.",
     );
   }
 } catch (error) {

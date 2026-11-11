@@ -1,13 +1,13 @@
 import { expect, it, vi } from "vitest";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime } from "@anypal/agent-host";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import type {
   PluginContributions,
   ToolContext,
   ToolDefinition,
-} from "@anypal/contracts";
-import { ToolExecutor, type ToolApproval } from "@anypal/tool-runtime";
+} from "@yomni/contracts";
+import { ToolExecutor, type ToolApproval } from "@yomni/tool-runtime";
 
 function gate() {
   let resolve!: () => void;
@@ -119,7 +119,7 @@ async function fixture(
     await options.loadGate?.promise;
     return {
       activate: async (
-        activation: import("@anypal/contracts").PluginContext,
+        activation: import("@yomni/contracts").PluginContext,
       ): Promise<PluginContributions> => {
         expect(activation.services?.optional).toBeUndefined();
         expect(await activation.services!.records!.call("read", {})).toBe(

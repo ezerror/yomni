@@ -1,4 +1,4 @@
-import { Tooltip } from "@anypal/ui/tooltip";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { SidebarSection } from "../../app/SidebarSection";
 import {
   createProjectSection,
@@ -9,8 +9,8 @@ import {
 import { ProjectDragRow } from "./ProjectDragRow";
 import { SectionNameDialog } from "./SectionNameDialog";
 import { ProjectCreateDialog } from "./ProjectCreateDialog";
-import { Button } from "@anypal/ui/primitives";
-import { SidebarReveal } from "@anypal/ui/animated-sidebar";
+import { Button } from "@yomni/ui/primitives";
+import { SidebarReveal } from "@yomni/ui/animated-sidebar";
 import { useEffect, useState } from "react";
 import {
   Plus,
@@ -20,11 +20,11 @@ import {
   ArrowDownUp,
   Pencil,
   X,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { ProjectSnapshot } from "@anypal/contracts";
-import { AnimatedSidebarGroup } from "@anypal/ui/animated-sidebar";
-import { Menu } from "@anypal/ui/menu";
+import type { ProjectSnapshot } from "@yomni/contracts";
+import { AnimatedSidebarGroup } from "@yomni/ui/animated-sidebar";
+import { Menu } from "@yomni/ui/menu";
 import { ProjectRow } from "./ProjectRow";
 import "./projects.css";
 
@@ -32,7 +32,7 @@ interface Props {
   layout: string;
   onLayout: (value: string) => void;
   statusIds?: ReadonlySet<string>;
-  conversations?: readonly import("@anypal/contracts/conversation-workflow").ConversationWorkflowSummary[];
+  conversations?: readonly import("@yomni/contracts/conversation-workflow").ConversationWorkflowSummary[];
   revealKey?: number | undefined;
   renderConversations?:
     | ((

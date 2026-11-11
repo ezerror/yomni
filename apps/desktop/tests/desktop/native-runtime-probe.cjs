@@ -93,20 +93,25 @@ app.whenReady().then(async () => {
   try {
     assert.equal(
       process.versions.electron,
-      process.env.PAL_NATIVE_EXPECTED_ELECTRON,
+      process.env.YOMNI_NATIVE_EXPECTED_ELECTRON ??
+        process.env.PAL_NATIVE_EXPECTED_ELECTRON,
     );
-    assert.equal(process.versions.node, process.env.PAL_NATIVE_EXPECTED_NODE);
+    assert.equal(
+      process.versions.node,
+      process.env.YOMNI_NATIVE_EXPECTED_NODE ??
+        process.env.PAL_NATIVE_EXPECTED_NODE,
+    );
     const path = join(profile, "native.sqlite");
     let database = new Database(path);
     database.exec("CREATE TABLE items (value TEXT NOT NULL)");
     database.transaction(() => {
-      database.prepare("INSERT INTO items VALUES (?)").run("PAL SQLite 中文");
+      database.prepare("INSERT INTO items VALUES (?)").run("Yomni SQLite 中文");
     })();
     database.close();
     database = new Database(path);
     assert.equal(
       database.prepare("SELECT value FROM items").get().value,
-      "PAL SQLite 中文",
+      "Yomni SQLite 中文",
     );
     assert.throws(
       database.transaction(() => {
@@ -168,26 +173,26 @@ app.whenReady().then(async () => {
     };
 
     const completed = await terminal(
-      "echo PAL_NATIVE_PTY_READY",
-      "PAL_NATIVE_PTY_READY",
+      "echo YOMNI_NATIVE_PTY_READY",
+      "YOMNI_NATIVE_PTY_READY",
     );
     assert.equal((await bounded(completed.closed, "PTY completion")).code, 0);
     const cancelled = await terminal(
-      "echo PAL_NATIVE_PTY_WAITING & set /p PAL_NATIVE_INPUT=",
-      "PAL_NATIVE_PTY_WAITING",
+      "echo YOMNI_NATIVE_PTY_WAITING & set /p YOMNI_NATIVE_INPUT=",
+      "YOMNI_NATIVE_PTY_WAITING",
     );
     cancelled.handle.resize(120, 40);
     cancelled.handle.stop();
     await bounded(cancelled.closed, "PTY cancellation");
     const encoded = Buffer.from(
-      "[Console]::WriteLine('PAL_NATIVE_DESCENDANT:' + $PID); while ($true) { Start-Sleep -Seconds 1 }",
+      "[Console]::WriteLine('YOMNI_NATIVE_DESCENDANT:' + $PID); while ($true) { Start-Sleep -Seconds 1 }",
       "utf16le",
     ).toString("base64");
     const descendant = await terminal(
       `powershell.exe -NoProfile -EncodedCommand ${encoded}`,
-      /PAL_NATIVE_DESCENDANT:\d+/,
+      /YOMNI_NATIVE_DESCENDANT:\d+/,
     );
-    const descendantPid = /PAL_NATIVE_DESCENDANT:(\d+)/.exec(
+    const descendantPid = /YOMNI_NATIVE_DESCENDANT:(\d+)/.exec(
       descendant.output(),
     );
     assert.ok(descendantPid, "PTY descendant process reports its PID");

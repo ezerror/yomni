@@ -4,36 +4,36 @@ import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, appendFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ChatMessage, RunId, RunLifecycle } from "@anypal/contracts";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+import type { ChatMessage, RunId, RunLifecycle } from "@yomni/contracts";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import {
   CONVERSATION_WORKFLOW_QUERY,
   CONVERSATION_WORKFLOW_WRITE,
   CONVERSATION_WORKFLOW_RUNS,
   CONVERSATION_WORKFLOW_QUEUE,
-} from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
 import {
   CONVERSATION_RECORDS_QUERY,
   CONVERSATION_RECORDS_WRITE,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 import {
   RUN_STATE_QUERY,
   RUN_STATE_WRITE,
   RUN_JOURNAL_QUERY,
   RUN_JOURNAL_WRITE,
-} from "@anypal/contracts/run-state";
+} from "@yomni/contracts/run-state";
 import {
   conversationWorkflowClient,
   type ConversationWorkflowClient,
-} from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/plugin-sdk/conversation-workflow";
 import {
   conversationRecordsClient,
   type ConversationRecordsClient,
-} from "@anypal/plugin-sdk/conversation-records";
+} from "@yomni/plugin-sdk/conversation-records";
 import {
   runStateClient,
   type RunStateClient,
-} from "@anypal/plugin-sdk/run-state";
+} from "@yomni/plugin-sdk/run-state";
 import { activate as recordsActivate } from "../../conversations/src/index";
 import recordsManifest from "../../conversations/pal-manifest.json";
 import { activate as runsActivate } from "../../run-state/src/index";
@@ -599,7 +599,7 @@ it("never promotes opaque record preferences into execution truth", async () => 
     },
   });
   const composed = await client.workflow.get(
-    record.id as import("@anypal/contracts").SessionId,
+    record.id as import("@yomni/contracts").SessionId,
   );
   expect(composed).not.toHaveProperty("run");
   expect(composed).not.toHaveProperty("toolExecution");
@@ -773,7 +773,7 @@ it("supports a query-only SDK client and rejects unavailable operation groups wi
   )!;
   const reader = conversationWorkflowClient({ query });
   expect((await reader.catalog()).map((item) => item.id)).toEqual([record.id]);
-  const id = record.id as import("@anypal/contracts").SessionId;
+  const id = record.id as import("@yomni/contracts").SessionId;
   await expect(reader.update(id, { title: "Denied" })).rejects.toThrow(
     /Enable.*permissions/,
   );

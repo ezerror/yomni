@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import type {
   PluginService,
   ServiceCallContext,
   PluginAccessDefinition,
   PluginPermissionDefinition,
   InteractionRecord,
-} from "@anypal/contracts";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import {
   PLUGIN_CATALOG_CONTRACT,
   PLUGIN_CONFIGURATION_CONTRACT,
@@ -21,7 +21,7 @@ import {
   PLUGIN_MANAGE_PERMISSION as MANAGE,
   PLATFORM_PRESENTATION_READ_PERMISSION as VIEW,
   PLATFORM_PRESENTATION_RESPOND_PERMISSION as RESPOND,
-} from "@anypal/contracts/plugin-catalog";
+} from "@yomni/contracts/plugin-catalog";
 import type { PluginService as DesktopPluginService } from "../plugins/plugin-service";
 import type { PluginMarket } from "../plugins/plugin-market";
 import type { PluginRevisionService } from "../plugins/plugin-revision-service";

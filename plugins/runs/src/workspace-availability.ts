@@ -1,5 +1,5 @@
-import { isRemotePath, remotePath } from "@anypal/plugin-sdk/workspace-path";
-import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
+import { isRemotePath, remotePath } from "@yomni/plugin-sdk/workspace-path";
+import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
 
 /** Optional discovery never asks a disconnected workspace to establish a connection. */
 export function isWorkspaceDisconnected(path?: string): boolean {

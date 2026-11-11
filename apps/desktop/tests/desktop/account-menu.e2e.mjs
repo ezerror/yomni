@@ -8,7 +8,7 @@ let app;
 const launch = () =>
   electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
 try {
   app = await launch();
@@ -161,8 +161,12 @@ try {
   await expect(
     page.getByRole("heading", { name: "用户账户", exact: true }),
   ).toBeVisible();
-  const png = process.env.PAL_TEST_AVATAR_WEBP || join(data, "avatar.webp");
-  if (!process.env.PAL_TEST_AVATAR_WEBP) {
+  const png =
+    (process.env.YOMNI_TEST_AVATAR_WEBP ?? process.env.PAL_TEST_AVATAR_WEBP) ||
+    join(data, "avatar.webp");
+  if (
+    !(process.env.YOMNI_TEST_AVATAR_WEBP ?? process.env.PAL_TEST_AVATAR_WEBP)
+  ) {
     const encoded = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = 16;

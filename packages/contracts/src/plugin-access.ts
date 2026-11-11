@@ -6,7 +6,7 @@ export { ACCESS_GROUPS, BUILTIN_ACCESS_COMMANDS } from "./host-command-access";
 /** The app's built-in provider publishes the same operation shape as a plugin. */
 export const BUILTIN_ACCESS_PROVIDER = {
   id: "pal.app",
-  name: "PAL",
+  name: "Yomni",
 } as const;
 
 type Entry = readonly [

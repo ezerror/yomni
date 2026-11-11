@@ -1,7 +1,7 @@
 const NOW = "2026-11-01T00:00:00.000Z";
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import type { Conversation, RunId, SessionId } from "@anypal/contracts";
+import type { Conversation, RunId, SessionId } from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 
 describe("conversation draft lifecycle", () => {

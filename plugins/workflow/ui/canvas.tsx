@@ -26,7 +26,7 @@ import type {
   ConversationExecutorCatalog,
   ConversationExecutorRef,
   ModelSelection,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   Button,
   Combobox,
@@ -38,8 +38,8 @@ import {
   Textarea,
   Tooltip,
   useUi,
-} from "@anypal/ui";
-import { MarkdownView } from "@anypal/ui/markdown";
+} from "@yomni/ui";
+import { MarkdownView } from "@yomni/ui/markdown";
 import {
   Bot,
   Clock3,
@@ -53,7 +53,7 @@ import {
   SquareTerminal,
   Trash2,
   X,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import {
   conditionCases,
   conditionElseId,
@@ -77,7 +77,7 @@ import {
 } from "./i18n";
 import flowCss from "@xyflow/react/dist/style.css";
 import css from "./workflow.css";
-import markdownCss from "@anypal/ui/markdown.css";
+import markdownCss from "@yomni/ui/markdown.css";
 import {
   FOLLOW_CLI_VALUE,
   workflowNativeValue,

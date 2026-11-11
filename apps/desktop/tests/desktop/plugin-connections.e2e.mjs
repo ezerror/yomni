@@ -21,7 +21,7 @@ await mkdir(data, { recursive: true });
 const lock = await readFile(join(desktop, "plugin-packages/lock.json"));
 await writeFile(join(artifacts, "plugin-lock.json"), lock);
 const resolvedPluginsRoot =
-  process.env.PAL_E2E_PLUGINS ||
+  (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) ||
   execFileSync(
     process.execPath,
     [join(desktop, "../../tools/bundled-plugins.mjs"), "verify"],
@@ -29,11 +29,11 @@ const resolvedPluginsRoot =
   ).trim();
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
-  PAL_DEFAULT_CONFIG: join(desktop, "config/default.yml"),
-  PAL_PLUGINS_DIR: resolvedPluginsRoot,
-  PAL_TRUSTED_CORE_PLUGINS_DIR: resolvedPluginsRoot,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
+  YOMNI_DEFAULT_CONFIG: join(desktop, "config/default.yml"),
+  YOMNI_PLUGINS_DIR: resolvedPluginsRoot,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: resolvedPluginsRoot,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

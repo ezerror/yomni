@@ -1,5 +1,5 @@
-import { PluginRuntime } from "@anypal/plugin-host";
-import type { PluginUiRequest, ToolContext } from "@anypal/contracts";
+import { PluginRuntime } from "@yomni/plugin-host";
+import type { PluginUiRequest, ToolContext } from "@yomni/contracts";
 import { expect, test, vi } from "vitest";
 import { mkdir, mkdtemp, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -12,9 +12,9 @@ import type {
   SessionId,
   StartRunInput,
   AgentRuntimeFactory,
-} from "@anypal/contracts";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
-import { SessionEventJournal } from "@anypal/agent-host";
+} from "@yomni/contracts";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
+import { SessionEventJournal } from "@yomni/agent-host";
 import { startConversationRuntime } from "../../../tools/test-fixtures/conversation-runtime";
 import { modelOwnerFixture } from "../../../tools/test-fixtures/model-owner";
 import type { ScheduledRunHostApi } from "./fixtures/scheduling-port";
@@ -387,7 +387,7 @@ async function harness(
     snapshot: (...args) => service.scheduledRunSnapshot(...args),
   };
   // Exercise the internal RunService port directly; there is no plugin SDK injection.
-  const api: import("@anypal/contracts").PluginSchedulingApi = {
+  const api: import("@yomni/contracts").PluginSchedulingApi = {
     ...backend,
     start: (...args) => backend.start(owner, ...args),
     prepare: (target, title, fresh, source) =>

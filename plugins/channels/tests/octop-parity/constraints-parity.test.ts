@@ -406,7 +406,7 @@ describe("Octop constraints parity", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
   });
-  describe("PAL lifecycle safeguards", () => {
+  describe("Yomni lifecycle safeguards", () => {
     it("ignores malformed JSON field types without replacing valid platform defaults", () => {
       const parsed = constraintsFor(
         account({

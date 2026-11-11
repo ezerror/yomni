@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { PluginContext } from "@anypal/contracts/plugin";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
 import { assertServiceCallPermissions } from "../../../packages/plugin-sdk/src/service-authority";
 

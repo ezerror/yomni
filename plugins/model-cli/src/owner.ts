@@ -1,4 +1,4 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -6,23 +6,23 @@ import type {
   PluginContext,
   ServiceCallContext,
   ServiceCallScope,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ApprovalMode,
   ToolContext,
   StartRunInput,
   ModelRequest,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   MODEL_CLI_RUNTIME_CONTRACT,
   type ModelCliRunInput,
   type ModelCliEvent,
   type AgentConnectionInput,
-} from "@anypal/contracts/model-cli";
-import type { ImageCodecInspection } from "@anypal/contracts/image-codec";
-import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
-import { ConnectorsClient } from "@anypal/plugin-sdk/connectors";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+} from "@yomni/contracts/model-cli";
+import type { ImageCodecInspection } from "@yomni/contracts/image-codec";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
+import { ConnectorsClient } from "@yomni/plugin-sdk/connectors";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { ConnectionService } from "./connection-service";
 import { ConnectionStore } from "./connection-store";
 import { CliProcessScope } from "./transport/process-scope";
@@ -329,7 +329,7 @@ export class ModelCliOwner {
       "pal.process.spawn",
     ]);
     const value =
-      raw as import("@anypal/contracts/model-cli").ModelConnectionTaskRequest;
+      raw as import("@yomni/contracts/model-cli").ModelConnectionTaskRequest;
     if (
       !value ||
       typeof value !== "object" ||

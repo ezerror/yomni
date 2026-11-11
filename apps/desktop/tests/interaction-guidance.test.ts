@@ -1,9 +1,9 @@
 import { PromptSectionRegistry } from "../../../packages/agent-host/src/prompt-section-registry";
 import { expect, it } from "vitest";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
-import { ToolExecutor, ToolRegistry } from "@anypal/tool-runtime";
-import { parsePluginManifest } from "@anypal/plugin-host";
-import type { RunId, SessionId } from "@anypal/contracts";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
+import { ToolExecutor, ToolRegistry } from "@yomni/tool-runtime";
+import { parsePluginManifest } from "@yomni/plugin-host";
+import type { RunId, SessionId } from "@yomni/contracts";
 import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 

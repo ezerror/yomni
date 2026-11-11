@@ -1,6 +1,6 @@
-import type { PluginContext, ServiceCallScope } from "@anypal/contracts/plugin";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
-import { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import type { PluginContext, ServiceCallScope } from "@yomni/contracts/plugin";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
+import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import type { AssistantServicePorts } from "./assistant-service";
 
 /** Domain owners are consumed through declared services, including projectless chats. */

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { PluginConfigValues } from "@anypal/contracts/plugin-config";
+import type { PluginConfigValues } from "@yomni/contracts/plugin-config";
 
 export interface AuthConfiguration {
   url: string;

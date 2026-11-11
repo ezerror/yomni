@@ -8,13 +8,13 @@ import {
   PublicCapabilityService,
   type PublicSource,
 } from "../public-capabilities/public-capability-service";
-import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
+import { createPublicCapabilities } from "@yomni/plugin-sdk/public-capabilities";
 import {
   PUBLIC_COMMAND_DEFINITIONS,
   isPublicCommand,
   publicCommandId,
   publicCommandOperation,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { BrowserWindow, dialog } from "electron";
 import { writeClipboardText } from "../platform/clipboard";
@@ -30,20 +30,20 @@ import {
   rename,
   rm,
   lstat,
-} from "@anypal/plugin-sdk/workspace-fs";
+} from "@yomni/plugin-sdk/workspace-fs";
 import {
   dirname,
   join,
   basename,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { randomUUID } from "node:crypto";
 import { installationBoundary } from "./packages/installation-boundary";
 import {
   samePluginApproval,
   localizeMetadata,
   type PluginStatus,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   cancellable,
   requestedPlugins,
@@ -57,9 +57,9 @@ import {
   type CompositionLayer,
   type PluginSource,
   type ResolvedComposition,
-} from "@anypal/plugin-host";
-import { PluginRuntime } from "@anypal/plugin-host";
-import type { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
+} from "@yomni/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
+import type { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
 import { HostError } from "../infrastructure/host-error";
 import { localPluginSource } from "./local-plugin-source";
@@ -71,7 +71,7 @@ import {
 import { GrantLedger, manifestFingerprint } from "./grant-ledger";
 import { FileCommandService } from "./files/file-command-service";
 import { ProcessCommandService } from "../processes/process-command-service";
-import { backendCommandClient } from "@anypal/plugin-host";
+import { backendCommandClient } from "@yomni/plugin-host";
 import {
   COMPOSITION_FILE,
   setLayerEnabled,
@@ -83,7 +83,7 @@ import {
 } from "../infrastructure/optional-remote-operations";
 
 interface ImportRecord {
-  package?: import("@anypal/contracts").PluginPackageRecord;
+  package?: import("@yomni/contracts").PluginPackageRecord;
   id: string;
   directory: string;
   manifest: string;
@@ -93,7 +93,7 @@ interface ImportRecord {
 
 /** Installed package registry; enablement belongs exclusively to composition layers. */
 interface Preferences {
-  bundleSelections?: import("@anypal/plugin-host").BundleSelections;
+  bundleSelections?: import("@yomni/plugin-host").BundleSelections;
   removedBundled?: string[];
   pendingConfigCleanup?: string[];
   pendingDataCleanup?: string[];
@@ -111,7 +111,7 @@ export interface PluginServiceOptions {
   readonly embeddedSources?: readonly PluginSource[];
   readonly importChatFile?: (
     path: string,
-  ) => Promise<import("@anypal/contracts").Attachment>;
+  ) => Promise<import("@yomni/contracts").Attachment>;
   readonly configurationWorkspace?: (
     projectId: string | undefined,
     sessionId?: string,
@@ -146,7 +146,7 @@ export class PluginService {
   /** Host contribution domains share the plugin's actual activation and scope checks. */
   contributionAvailable(
     id: string,
-    scope: import("@anypal/contracts").ConfigurationScope,
+    scope: import("@yomni/contracts").ConfigurationScope,
   ) {
     return this.operations.run(
       {
@@ -216,29 +216,29 @@ export class PluginService {
   webPages:
     | ((
         owner: string,
-        command: import("@anypal/contracts").WebPageCommand,
-        context: import("@anypal/contracts").ToolContext,
+        command: import("@yomni/contracts").WebPageCommand,
+        context: import("@yomni/contracts").ToolContext,
         ownerSignal: AbortSignal,
       ) => Promise<unknown>)
     | undefined;
   sandboxDocuments:
     | ((
         owner: string,
-        input: import("@anypal/contracts").SandboxPreviewInput,
-        context: import("@anypal/contracts").ToolContext,
-      ) => Promise<import("@anypal/contracts").SandboxPreviewResult>)
+        input: import("@yomni/contracts").SandboxPreviewInput,
+        context: import("@yomni/contracts").ToolContext,
+      ) => Promise<import("@yomni/contracts").SandboxPreviewResult>)
     | undefined;
   panels:
     | ((
         owner: string,
         id: string,
         resource: string | undefined,
-        context: import("@anypal/contracts").ToolContext,
+        context: import("@yomni/contracts").ToolContext,
         close?: boolean,
       ) => Promise<void>)
     | undefined;
   readonly config: PluginConfigStore;
-  async updateConfig(input: import("@anypal/contracts").PluginConfigUpdate) {
+  async updateConfig(input: import("@yomni/contracts").PluginConfigUpdate) {
     await this.config.update(input);
     await this.refresh();
     this.notify({ owner: input.id });
@@ -258,7 +258,7 @@ export class PluginService {
   private boundServiceHandle(
     owner: string,
     alias: string,
-    scope?: import("@anypal/contracts").ServiceCallScope,
+    scope?: import("@yomni/contracts").ServiceCallScope,
   ) {
     scope?.signal?.throwIfAborted();
     try {
@@ -315,8 +315,8 @@ export class PluginService {
   selectService(
     owner: string,
     alias: string,
-    binding: import("@anypal/contracts").ServiceBinding,
-    scope?: import("@anypal/contracts").ServiceCallScope,
+    binding: import("@yomni/contracts").ServiceBinding,
+    scope?: import("@yomni/contracts").ServiceCallScope,
   ) {
     return this.runtime.selectService(owner, alias, binding, scope);
   }
@@ -324,8 +324,8 @@ export class PluginService {
   async frontendServiceHandle(
     owner: string,
     alias: string,
-    scope?: import("@anypal/contracts").ServiceCallScope,
-    binding?: import("@anypal/contracts").ServiceBinding,
+    scope?: import("@yomni/contracts").ServiceCallScope,
+    binding?: import("@yomni/contracts").ServiceBinding,
   ) {
     const requirement = this.sources.get(owner)?.manifest.consumes?.[alias];
     if (!requirement || requirement.transport === "reference")
@@ -342,7 +342,7 @@ export class PluginService {
   /** Execution lifetime for a declared service caller, independent of an RPC lease. */
   resourceSignal(
     owner: string,
-    context: Partial<import("@anypal/contracts").ToolContext> = {},
+    context: Partial<import("@yomni/contracts").ToolContext> = {},
   ) {
     return this.runtime.lifetime(owner).signal;
   }
@@ -350,7 +350,7 @@ export class PluginService {
   dataSlot(
     owner: string,
     slot: string,
-    context: import("@anypal/contracts").ToolContext,
+    context: import("@yomni/contracts").ToolContext,
   ) {
     return this.runtime.slots
       .resolve(
@@ -371,7 +371,7 @@ export class PluginService {
     source: string,
     operation: string,
     input: unknown,
-    context: import("@anypal/contracts").ToolContext,
+    context: import("@yomni/contracts").ToolContext,
   ) {
     const match = this.runtime.slots
       .resolve(
@@ -534,7 +534,7 @@ export class PluginService {
     };
   }
   private listeners = new Set<
-    (event: import("@anypal/contracts").PluginUiChange) => void
+    (event: import("@yomni/contracts").PluginUiChange) => void
   >();
   settingsList(
     projectId: string | null,
@@ -612,14 +612,14 @@ export class PluginService {
     };
   }
   onUiChanged(
-    listener: (event: import("@anypal/contracts").PluginUiChange) => void,
+    listener: (event: import("@yomni/contracts").PluginUiChange) => void,
   ): () => void {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
     };
   }
-  private notify(event: import("@anypal/contracts").PluginUiChange = {}): void {
+  private notify(event: import("@yomni/contracts").PluginUiChange = {}): void {
     for (const listener of this.listeners) listener(event);
   }
   uiList(projectId: string, sessionId?: string) {
@@ -638,14 +638,14 @@ export class PluginService {
   slotCatalog(kind: { id: string; version: number }, projectId?: string) {
     return this.runtime.slots.catalog(kind, projectId);
   }
-  providerCatalog(context: import("@anypal/plugin-host").ProviderCatalogScope) {
+  providerCatalog(context: import("@yomni/plugin-host").ProviderCatalogScope) {
     return this.runtime.providers.catalog(context);
   }
   selectProvider(
     id: string,
     version: number,
     provider: string | undefined,
-    context: import("@anypal/plugin-host").ProviderCatalogScope,
+    context: import("@yomni/plugin-host").ProviderCatalogScope,
   ) {
     return this.runtime.providers.select(id, version, provider, context);
   }
@@ -653,10 +653,10 @@ export class PluginService {
     owner: string,
     id: string,
     version: number,
-    context: import("@anypal/contracts").ToolContext,
-    request: import("@anypal/contracts").PluginUiRequest,
-    allowed: readonly import("@anypal/contracts").PluginCapabilityReference[],
-    budget?: readonly import("@anypal/contracts").PluginPermission[],
+    context: import("@yomni/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
+    allowed: readonly import("@yomni/contracts").PluginCapabilityReference[],
+    budget?: readonly import("@yomni/contracts").PluginPermission[],
   ) {
     return this.runtime.providers.isAvailable(
       owner,
@@ -673,10 +673,10 @@ export class PluginService {
     id: string,
     version: number,
     input: unknown,
-    context: import("@anypal/contracts").ToolContext,
-    request: import("@anypal/contracts").PluginUiRequest,
-    allowed: readonly import("@anypal/contracts").PluginCapabilityReference[],
-    budget?: readonly import("@anypal/contracts").PluginPermission[],
+    context: import("@yomni/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
+    allowed: readonly import("@yomni/contracts").PluginCapabilityReference[],
+    budget?: readonly import("@yomni/contracts").PluginPermission[],
   ) {
     return this.runtime.providers.execute(
       owner,
@@ -692,8 +692,8 @@ export class PluginService {
   commandAvailable(
     owner: string,
     id: string,
-    context: import("@anypal/contracts").ToolContext,
-    request: import("@anypal/contracts").PluginUiRequest,
+    context: import("@yomni/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
     allowed: readonly string[],
   ) {
     return this.runtime.commands.isAvailable(
@@ -707,7 +707,7 @@ export class PluginService {
   executeHostCommand(
     id: string,
     input: unknown,
-    context: import("@anypal/contracts").ToolContext,
+    context: import("@yomni/contracts").ToolContext,
     locale = "en",
   ) {
     return this.runtime.commands.executeHost(id, input, context, {
@@ -731,7 +731,7 @@ export class PluginService {
   }
   invokeMenu(
     id: string,
-    context: import("@anypal/contracts").ToolContext,
+    context: import("@yomni/contracts").ToolContext,
     locale = "en",
   ) {
     return this.operations.run(context, () =>
@@ -783,14 +783,14 @@ export class PluginService {
     );
   }
   bindTerminal(
-    request: import("@anypal/contracts").PluginUiRequest,
-    context: import("@anypal/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
+    context: import("@yomni/contracts").ToolContext,
   ) {
     return this.runtime.ui.bindTerminal(request, context);
   }
   async uiCommand(
-    request: import("@anypal/contracts").PluginUiRequest,
-    context: import("@anypal/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
+    context: import("@yomni/contracts").ToolContext,
     id: string,
     input: unknown,
   ) {
@@ -812,8 +812,8 @@ export class PluginService {
     });
   }
   async uiRequest(
-    request: import("@anypal/contracts").PluginUiRequest,
-    context: import("@anypal/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
+    context: import("@yomni/contracts").ToolContext,
   ) {
     return this.operations.run(context, async () => {
       try {
@@ -835,8 +835,8 @@ export class PluginService {
     });
   }
   uiUnmount(
-    request: import("@anypal/contracts").PluginUiRequest,
-    context: import("@anypal/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
+    context: import("@yomni/contracts").ToolContext,
   ) {
     const mounted = this.runtime.ui.mountedContext(request);
     if (!mounted) return Promise.resolve();
@@ -844,9 +844,9 @@ export class PluginService {
   }
   async toolSlotCall(
     sourceKey: string,
-    input: import("@anypal/contracts").PluginSlotRequest,
-    context: import("@anypal/contracts").ToolContext,
-    request: import("@anypal/contracts").PluginUiRequest,
+    input: import("@yomni/contracts").PluginSlotRequest,
+    context: import("@yomni/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
     readOnly: boolean,
     provider?: string,
   ) {
@@ -907,9 +907,9 @@ export class PluginService {
   slotCall(
     sourceKey: string,
     owner: string,
-    input: import("@anypal/contracts").PluginSlotRequest,
-    context: import("@anypal/contracts").ToolContext,
-    request: import("@anypal/contracts").PluginUiRequest,
+    input: import("@yomni/contracts").PluginSlotRequest,
+    context: import("@yomni/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
     policy: { readonly readOnly?: boolean } = {},
   ) {
     return this.operations.run(context, () =>
@@ -929,13 +929,13 @@ export class PluginService {
     | undefined;
   private readonly runtime: PluginRuntime;
   private readonly operations = new AsyncLocalStorage<
-    import("@anypal/contracts").ToolContext
+    import("@yomni/contracts").ToolContext
   >();
   toolsClient?: AgentToolsClient;
   readonly publicCapabilities: PublicCapabilityService;
   private readonly publicCommandSources = new AsyncLocalStorage<PublicSource>();
   commandLocale(
-    context: import("@anypal/contracts").ToolContext,
+    context: import("@yomni/contracts").ToolContext,
   ): string | undefined {
     const current = this.runtime.commands.currentContext();
     return (
@@ -947,8 +947,8 @@ export class PluginService {
   }
   publicSource(
     owner: string,
-    context: import("@anypal/contracts").ToolContext,
-    request: import("@anypal/contracts").PluginUiRequest,
+    context: import("@yomni/contracts").ToolContext,
+    request: import("@yomni/contracts").PluginUiRequest,
     window: BrowserWindow | undefined,
     viewId?: string,
     allowed?: readonly string[],
@@ -999,7 +999,7 @@ export class PluginService {
   }
   registerHostCommands(
     owner: string,
-    commands: readonly import("@anypal/contracts").PluginCommandContribution[],
+    commands: readonly import("@yomni/contracts").PluginCommandContribution[],
   ) {
     this.hostCommandDisposers.push(
       this.runtime.commands.register(
@@ -1109,7 +1109,7 @@ export class PluginService {
     const webPages: (
       id: string,
       ownerSignal: AbortSignal,
-    ) => import("@anypal/contracts").WebPagesApi = (id, ownerSignal) => ({
+    ) => import("@yomni/contracts").WebPagesApi = (id, ownerSignal) => ({
       execute: async (command, context) => {
         if (
           !this.runtime.available(id) ||
@@ -1145,9 +1145,9 @@ export class PluginService {
           !!this.sources.get(id)?.manifest.permissions.includes(permission),
       );
     };
-    const panels: (
-      id: string,
-    ) => import("@anypal/contracts").PluginPanelsApi = (id) => ({
+    const panels: (id: string) => import("@yomni/contracts").PluginPanelsApi = (
+      id,
+    ) => ({
       open: async (panelId, resource, context) => {
         if (!this.runtime.available(id))
           throw new Error("Panel capability unavailable");
@@ -1168,7 +1168,7 @@ export class PluginService {
         {
           context: (
             entry,
-          ): import("@anypal/contracts").DesktopPluginCapabilities => {
+          ): import("@yomni/contracts").DesktopPluginCapabilities => {
             const id = entry.source.manifest.id;
             const permissions = entry.source.manifest.permissions;
             return {
@@ -1192,8 +1192,8 @@ export class PluginService {
               ? {
                   sandboxDocuments: {
                     preview: async (
-                      input: import("@anypal/contracts").SandboxPreviewInput,
-                      context: import("@anypal/contracts").ToolContext,
+                      input: import("@yomni/contracts").SandboxPreviewInput,
+                      context: import("@yomni/contracts").ToolContext,
                     ) => {
                       const owner = entry.source.manifest.id;
                       if (
@@ -1235,7 +1235,7 @@ export class PluginService {
                   (input as { mode?: string })?.mode === "pipe"
                 )
                   this.processCommands?.bindOperation(
-                    (result as import("@anypal/contracts").ProcessSnapshot)
+                    (result as import("@yomni/contracts").ProcessSnapshot)
                       .processId,
                     signal,
                   );
@@ -1244,7 +1244,7 @@ export class PluginService {
             processPort: (
               (activation) =>
               (
-                context: import("@anypal/contracts").ToolContext,
+                context: import("@yomni/contracts").ToolContext,
                 processId: string,
               ) => {
                 activation.throwIfAborted();
@@ -1257,7 +1257,7 @@ export class PluginService {
                 );
               }
             )(entry.controller!.signal),
-            public: (context?: import("@anypal/contracts").ToolContext) => {
+            public: (context?: import("@yomni/contracts").ToolContext) => {
               context ??= this.runtime.commands.currentContext() ??
                 this.operations.getStore() ?? {
                   sessionId: "",
@@ -1680,7 +1680,7 @@ export class PluginService {
       });
     return path;
   }
-  async prepareConfiguration(context: import("@anypal/contracts").ToolContext) {
+  async prepareConfiguration(context: import("@yomni/contracts").ToolContext) {
     await this.serialize(async () => {
       await this.config.refresh(context.projectId ?? null, context.sessionId);
       await this.refresh();
@@ -1843,7 +1843,7 @@ export class PluginService {
     );
   }
   /** Installation preflight checks explicit service bindings in every loaded scope. */
-  installationBindings(): readonly import("@anypal/contracts").ServiceBindings[] {
+  installationBindings(): readonly import("@yomni/contracts").ServiceBindings[] {
     return [...this.snapshot.values()].map(
       (scope) => scope.serviceBindings ?? {},
     );
@@ -2268,9 +2268,9 @@ export class PluginService {
   installPackages(
     packages: {
       folder: string;
-      record: import("@anypal/contracts").PluginPackageRecord;
+      record: import("@yomni/contracts").PluginPackageRecord;
     }[],
-    approvals: import("@anypal/contracts").PluginManifest[] = [],
+    approvals: import("@yomni/contracts").PluginManifest[] = [],
     expected?: string,
     signal?: AbortSignal,
   ): Promise<void> {
@@ -2433,7 +2433,7 @@ export class PluginService {
   /** Market packages are inert until the ordinary trust/enable flow. Only replace stopped managed packages. */
   installPackage(
     directory: string,
-    record: import("@anypal/contracts").PluginPackageRecord,
+    record: import("@yomni/contracts").PluginPackageRecord,
     signal?: AbortSignal,
   ): Promise<void> {
     return this.installPackages(
@@ -2445,7 +2445,7 @@ export class PluginService {
   }
   private async installPackageNow(
     directory: string,
-    record: import("@anypal/contracts").PluginPackageRecord,
+    record: import("@yomni/contracts").PluginPackageRecord,
     signal?: AbortSignal,
   ): Promise<void> {
     signal?.throwIfAborted();
@@ -2697,7 +2697,7 @@ export class PluginService {
     if (changed)
       await this.savePreferences({ ...this.prefs, bundleSelections: state });
   }
-  enableManifests(id: string): import("@anypal/contracts").PluginManifest[] {
+  enableManifests(id: string): import("@yomni/contracts").PluginManifest[] {
     const source = this.sources.get(id);
     if (!source) throw new Error("Plugin not found");
     if (!source.manifest.bundle) return [source.manifest];
@@ -3195,7 +3195,7 @@ export class PluginService {
     });
   }
   forgetConfiguration(
-    scope: import("@anypal/contracts/configuration-lifecycle").ConfigurationCleanupScope,
+    scope: import("@yomni/contracts/configuration-lifecycle").ConfigurationCleanupScope,
   ): Promise<void> {
     return this.serialize(async () => {
       await this.config.forget(scope);

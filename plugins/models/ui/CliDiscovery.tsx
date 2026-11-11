@@ -1,8 +1,8 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 
 import { useState } from "react";
-import { RefreshCw } from "@anypal/ui/icons";
-import type { CliInstallation } from "@anypal/contracts";
+import { RefreshCw } from "@yomni/ui/icons";
+import type { CliInstallation } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 export function CliDiscovery({
   adapterId,

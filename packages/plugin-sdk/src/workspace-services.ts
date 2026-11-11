@@ -6,12 +6,12 @@ import type {
   PluginContext,
   ServiceHandle,
   ServiceCallScope,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   REMOTE_WORKSPACE_READ,
   REMOTE_WORKSPACE_WRITE,
   REMOTE_WORKSPACE_PROCESS,
-} from "@anypal/contracts/ssh";
+} from "@yomni/contracts/ssh";
 import {
   bindWorkspaceTransport,
   optionalRemoteOperations,

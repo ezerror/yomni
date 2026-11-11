@@ -51,7 +51,7 @@ it("ships knowledge as a default-enabled host renderer with its PDF worker", asy
     lock.plugins.find((item: { id: string }) => item.id === "pal.knowledge"),
   ).toMatchObject({
     directory: "knowledge",
-    packageName: "@anypal/plugin-knowledge",
+    packageName: "@yomni/plugin-knowledge",
     version: "0.14.0",
   });
   const defaults = await readFile(

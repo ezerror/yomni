@@ -5,7 +5,7 @@ export interface OperationFailure {
   projectId?: string | undefined;
 }
 export function reportOperationError(cause: unknown, projectId?: string): void {
-  console.warn("PAL operation failed", cause);
+  console.warn("Yomni operation failed", cause);
   window.dispatchEvent(
     new CustomEvent<OperationFailure>(OPERATION_ERROR_EVENT, {
       detail: { cause, projectId },

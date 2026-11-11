@@ -1,6 +1,6 @@
 import { readdir, open, lstat } from "node:fs/promises";
 import { join } from "node:path";
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import {
   localPluginSource,
   type LocalPluginSourceOptions,
@@ -13,7 +13,7 @@ export interface PluginDirectoryScan {
 
 /**
  * Discovers plugins by scanning each root for immediate subdirectories that
- * carry package.json with an explicit PAL entry. Discovery never evaluates
+ * carry package.json with an explicit Yomni entry. Discovery never evaluates
  * plugin code, so a broken plugin degrades to one error entry instead of
  * taking the scan down.
  */

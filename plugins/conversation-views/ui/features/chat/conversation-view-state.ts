@@ -1,8 +1,8 @@
-import type { ChatMessage, ConversationViewState } from "@anypal/contracts";
+import type { ChatMessage, ConversationViewState } from "@yomni/contracts";
 import {
   displayMessageContent,
   displayModel,
-} from "@anypal/plugin-sdk/conversation-content";
+} from "@yomni/plugin-sdk/conversation-content";
 
 /** Display projection, never reused as model history. */
 export function conversationViewState(

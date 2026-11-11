@@ -1,10 +1,10 @@
-import type { PluginSource } from "@anypal/plugin-host";
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
+import type { PluginSource } from "@yomni/plugin-host";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import {
   REMOTE_WORKSPACE_READ,
   REMOTE_WORKSPACE_WRITE,
   REMOTE_WORKSPACE_PROCESS,
-} from "@anypal/contracts/ssh";
+} from "@yomni/contracts/ssh";
 
 /** Native I/O adapters consume remote routing through the same declared public services. */
 export function nativeWorkspaceSource(): PluginSource {

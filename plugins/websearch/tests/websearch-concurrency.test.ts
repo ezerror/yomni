@@ -8,7 +8,7 @@ const state = vi.hoisted(() => ({
   release: [] as (() => void)[],
   closed: [] as number[],
 }));
-vi.mock("@anypal/plugin-sdk/browser", () => ({
+vi.mock("@yomni/plugin-sdk/browser", () => ({
   scanBrowsers: vi.fn(),
   BrowserDriver: class {
     id = state.release.length;

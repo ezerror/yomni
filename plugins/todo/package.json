@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-todo",
+  "name": "@yomni/plugin-todo",
   "version": "0.1.1",
   "type": "module",
   "description": "按会话维护任务清单与完成进度。",
@@ -9,16 +9,16 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin todo"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "@types/react": "^19.2.17",
     "react": "^19.1.1",
     "vitest": "^3.2.7"

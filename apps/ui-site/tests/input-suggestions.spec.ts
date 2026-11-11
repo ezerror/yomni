@@ -10,15 +10,15 @@ const result = buildSync({
   stdin: { resolveDir: site, loader: "tsx", contents: `
     import React, {useState} from 'react';
     import {createRoot} from 'react-dom/client';
-    import {Input, UiProvider, UiProvider as BrowserProvider} from '@anypal/ui';
+    import {Input, UiProvider, UiProvider as BrowserProvider} from '@yomni/ui';
     import BrowserPanel from '../../plugins/browser/ui/browser/browser-panel';
-    import '@anypal/ui/styles.css';
+    import '@yomni/ui/styles.css';
     const source=document.querySelector('#source').attachShadow({mode:'open'});
     const overlay=document.querySelector('#overlay').attachShadow({mode:'open'});
     for(const root of [source,overlay]){const style=document.createElement('style');style.textContent=window.fixtureCss;root.append(style);}
     const mount=document.createElement('div');source.append(mount);
     const portal=document.createElement('div');overlay.append(portal);
-    const suggestions=[{value:'http://127.0.0.1:4317/',label:'PAL UI',description:'127.0.0.1:4317',completion:'127.0.0.1:4317',icon:'◎'},{value:'http://127.0.0.1:4321/',label:'Other page',description:'127.0.0.1:4321',completion:'127.0.0.1:4321'}];
+    const suggestions=[{value:'http://127.0.0.1:4317/',label:'Yomni UI',description:'127.0.0.1:4317',completion:'127.0.0.1:4317',icon:'◎'},{value:'http://127.0.0.1:4321/',label:'Other page',description:'127.0.0.1:4321',completion:'127.0.0.1:4321'}];
     function App(){const [value,setValue]=useState('');const [chosen,choose]=useState('');const [theme,setTheme]=useState('light');
       return <UiProvider theme={theme} density="compact" portalContainer={portal}>
         <button onClick={()=>setTheme(theme==='light'?'dark':'light')}>Theme</button>
@@ -32,7 +32,7 @@ const result = buildSync({
     window.navigations=[];
     const api={snapshot:async()=>snapshot,onChanged:()=>()=>{},toast:{show:async()=>{}},dialog:{},
       menu:{prepare:async()=>{},dismiss:()=>{},show:async()=>null},
-      command:{execute:async(name,args)=>args?.operation==='history'?[{title:'PAL UI',url:'http://127.0.0.1:4317/',favicon}]:undefined},
+      command:{execute:async(name,args)=>args?.operation==='history'?[{title:'Yomni UI',url:'http://127.0.0.1:4317/',favicon}]:undefined},
       webPreview:{onChanged:()=>()=>{},layout:async()=>{},command:async(cmd)=>{if(cmd.type==='navigate'){window.navigations.push(cmd.url);state.url=cmd.url;}return {...state};}}
     };
     createRoot(mount).render(location.search ? <BrowserProvider density="compact" portalContainer={portal}><BrowserPanel api={api} snapshot={snapshot} active/></BrowserProvider> : <App/>);
@@ -91,14 +91,14 @@ test("browser address suggestions navigate history, bookmarks and searches", asy
   await page.goto("/autocomplete-fixture?browser");
   const input = page.getByRole("combobox");
   await input.click();
-  await expect(page.getByRole("option", {name:/PAL UI/})).toBeVisible();
-  const historyIcon=page.getByRole("option", {name:/PAL UI/}).locator("img");
+  await expect(page.getByRole("option", {name:/Yomni UI/})).toBeVisible();
+  const historyIcon=page.getByRole("option", {name:/Yomni UI/}).locator("img");
   await expect(historyIcon).toBeVisible();
   await expect.poll(() => historyIcon.evaluate((node: HTMLImageElement) => node.naturalWidth)).toBe(16);
   await expect(page.getByRole("option", {name:/Docs bookmark/}).locator('svg[data-icon="star"]')).toBeVisible();
   await page.screenshot({path:"test-results/browser-address-suggestions.png", animations:"disabled"});
   await input.fill("127");
-  await page.getByRole("option", {name:/PAL UI/}).click();
+  await page.getByRole("option", {name:/Yomni UI/}).click();
   await expect.poll(() => page.evaluate(() => (window as any).navigations.at(-1))).toBe("http://127.0.0.1:4317/");
   await input.click();await input.fill("Docs");
   await page.getByRole("option", {name:/Docs bookmark/}).click();

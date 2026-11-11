@@ -19,7 +19,9 @@ for (const plugin of registry.plugins.filter(
   (item) => !selected.length || selected.includes(item.directory),
 )) {
   const directory = pluginSourceDirectory(
-    process.env.PAL_PLUGIN_SOURCES_DIR || join(root, "plugins"),
+    (process.env.YOMNI_PLUGIN_SOURCES_DIR ??
+      process.env.PAL_PLUGIN_SOURCES_DIR) ||
+      join(root, "plugins"),
     plugin.id,
   );
   console.log(`${plugin.id}: ${command}`);

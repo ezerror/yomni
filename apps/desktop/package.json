@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/desktop",
+  "name": "@yomni/desktop",
   "version": "0.1.2",
   "private": true,
   "type": "module",
@@ -51,7 +51,7 @@
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
     "@modelcontextprotocol/sdk": "^1.30.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "ajv": "^8.20.0",
     "better-sqlite3": "^13.0.3",
     "dompurify": "^3.4.16",
@@ -109,9 +109,9 @@
     "vitest": "^3.2.4",
     "@types/hast": "^3.0.5",
     "@earendil-works/pi-ai": "^1.1.0",
-    "@anypal/model-transport": "0.1.0"
+    "@yomni/model-transport": "0.1.0"
   },
-  "productName": "PAL",
+  "productName": "Yomni",
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",

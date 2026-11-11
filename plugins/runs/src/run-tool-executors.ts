@@ -7,7 +7,7 @@ import type {
 import {
   AgentToolsClient,
   type RemoteToolExecutor,
-} from "@anypal/plugin-sdk/agent-tools";
+} from "@yomni/plugin-sdk/agent-tools";
 
 /** Private per-run tool projections. All execution and provider ownership are validated by the tools owner. */
 export class RunToolExecutors implements AgentToolExecutor {

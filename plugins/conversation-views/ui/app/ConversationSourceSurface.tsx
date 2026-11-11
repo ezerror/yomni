@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { usePluginUi } from "@anypal/ui-runtime";
-import { usePanels } from "@anypal/ui-runtime";
+import { usePluginUi } from "@yomni/ui-runtime";
+import { usePanels } from "@yomni/ui-runtime";
 import type { ConversationRoute } from "./conversation-routing";
 
 export function ConversationSourceSurface({

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import type { ConversationExecutorCatalog } from "@anypal/contracts";
+import type { ConversationExecutorCatalog } from "@yomni/contracts";
 import {
   observeServiceEvents,
   useApplicationServices,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "../../app/project-scope";
 
 interface Snapshot {

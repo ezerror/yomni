@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
-import type { PluginContext, PluginModule } from "@anypal/contracts";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
+import type { PluginContext, PluginModule } from "@yomni/contracts";
 
 const manifest = (id: string) =>
   parsePluginManifest({

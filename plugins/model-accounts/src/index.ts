@@ -1,4 +1,4 @@
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { join } from "node:path";
 import { z } from "zod";
 import type {
@@ -6,16 +6,16 @@ import type {
   PluginPermissionDefinition,
   PluginServiceMethod,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   MODEL_ACCOUNTS_CONTRACT,
   MODEL_ACCOUNT_OPERATIONS_CONTRACT,
   MODEL_ACCOUNT_LOGIN_CONTRACT,
   type VendorLoginEvent,
-} from "@anypal/contracts/model-accounts";
-import type { ModelCatalogSnapshot } from "@anypal/contracts/model-profiles";
-import { MODEL_INFERENCE_CONTRACT } from "@anypal/contracts/model-inference";
-import { modelInferenceService } from "@anypal/model-transport";
+} from "@yomni/contracts/model-accounts";
+import type { ModelCatalogSnapshot } from "@yomni/contracts/model-profiles";
+import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
+import { modelInferenceService } from "@yomni/model-transport";
 import manifest from "../pal-manifest.json";
 import { AccountStore, type SecretCodec } from "./account-store";
 import { AccountService } from "./account-service";

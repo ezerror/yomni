@@ -2,13 +2,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join, relative, isAbsolute } from "node:path";
 import { tmpdir } from "node:os";
-import type { PluginManifest, ServiceHandle } from "@anypal/contracts/plugin";
+import type { PluginManifest, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   ModelProfile,
   ModelProviderReference,
   ResolvedModelSelection,
-} from "@anypal/contracts/model-profiles";
-import { PluginRuntime, parsePluginPackage } from "@anypal/plugin-host";
+} from "@yomni/contracts/model-profiles";
+import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
 import pkg from "../package.json";
 import declaration from "../pal-manifest.json";
 import { activate } from "../src/index";

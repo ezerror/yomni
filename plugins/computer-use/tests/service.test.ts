@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { ComputerService } from "../src/service";
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type { Connection } from "../src/connection";
 const services: ComputerService[] = [];
 afterEach(async () => {

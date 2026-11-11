@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { ResourceLifetime } from "@anypal/plugin-host";
-import { createComposerSource } from "@anypal/plugin-sdk/composer-source";
+import { ResourceLifetime } from "@yomni/plugin-host";
+import { createComposerSource } from "@yomni/plugin-sdk/composer-source";
 import type {
   PluginContext,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ComposerContribution,
   ComposerOperation,
   ComposerRequest,
   ComposerSourceCatalog,
-} from "@anypal/contracts/composer";
+} from "@yomni/contracts/composer";
 /** Local source protocol validation double. This is not proof of runtime admission, UI provenance or integration. */
 export function composerSourceFixture(
   owner: string,

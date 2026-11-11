@@ -1,4 +1,4 @@
-import type { ModelInferenceRetry } from "@anypal/contracts/model-inference";
+import type { ModelInferenceRetry } from "@yomni/contracts/model-inference";
 export interface RetryCheckpoint {
   readonly event: ModelInferenceRetry;
   grant(): void;

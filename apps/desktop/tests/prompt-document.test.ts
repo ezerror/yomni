@@ -1,16 +1,16 @@
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 import { describe, expect, it, vi } from "vitest";
 import { PromptDocumentRegistry } from "../../../packages/agent-host/src/prompt-document-registry";
-import { AgentPluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import {
   promptBlockKey,
   serializePromptDocument,
   type PluginContext,
   type PromptDocumentBlock,
   type PluginPermission,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 const blocks: PromptDocumentBlock[] = [
   { owner: "agent", id: "base", kind: "base", text: "Original base" },

@@ -1,5 +1,5 @@
-import type { SessionId } from "@anypal/contracts";
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
+import type { SessionId } from "@yomni/contracts";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
 
 /** Resolve only recorded branch ancestry carrying this inherited text. */
 export async function inheritedConversationOrigins(

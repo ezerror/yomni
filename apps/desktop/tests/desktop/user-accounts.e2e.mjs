@@ -13,7 +13,7 @@ let app;
 const launch = () =>
   electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
 const login = async (page, username, password) => {
   await page.getByLabel("用户名", { exact: true }).fill(username);
@@ -125,9 +125,7 @@ try {
   await settings(page);
   await page.getByRole("button", { name: "管理 member" }).click();
   await page.evaluate(() => {
-    const preferences = JSON.parse(
-      localStorage.getItem("pal.theme") ?? "{}",
-    );
+    const preferences = JSON.parse(localStorage.getItem("pal.theme") ?? "{}");
     localStorage.setItem(
       "pal.theme",
       JSON.stringify({ ...preferences, mode: "dark" }),

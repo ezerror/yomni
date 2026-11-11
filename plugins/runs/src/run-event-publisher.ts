@@ -1,5 +1,5 @@
 import type { RunEvent, SessionId } from "./domain";
-import type { SessionEventJournal } from "@anypal/plugin-sdk/session-event-journal";
+import type { SessionEventJournal } from "@yomni/plugin-sdk/session-event-journal";
 import type { RunLiveState } from "./run-live-state";
 
 interface PendingJournal {

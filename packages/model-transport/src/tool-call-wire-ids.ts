@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import type { ModelInferenceMessage as ChatMessage } from "@anypal/contracts/model-inference";
+import type { ModelInferenceMessage as ChatMessage } from "@yomni/contracts/model-inference";
 
-/** Transport aliases never replace the opaque IDs retained in PAL history. */
+/** Transport aliases never replace the opaque IDs retained in Yomni history. */
 export function toolCallWireIds(
   messages: readonly ChatMessage[],
   maxLength: 40 | 64 = 64,

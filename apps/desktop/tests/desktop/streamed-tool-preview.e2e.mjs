@@ -86,19 +86,22 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
-delete env.PAL_PLUGINS_DIR;
-delete env.PAL_TRUSTED_CORE_PLUGINS_DIR;
-if (process.env.PAL_E2E_PLUGINS) {
-  env.PAL_PLUGINS_DIR = process.env.PAL_E2E_PLUGINS;
-  env.PAL_TRUSTED_CORE_PLUGINS_DIR = process.env.PAL_E2E_PLUGINS;
-  env.PAL_DEFAULT_CONFIG = resolve("config/default.yml");
+delete env.YOMNI_PLUGINS_DIR;
+delete env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+  env.YOMNI_PLUGINS_DIR =
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+  env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+  env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
 }
-result.pluginRoot = env.PAL_PLUGINS_DIR ?? resolve("artifacts/product-plugins");
+result.pluginRoot =
+  env.YOMNI_PLUGINS_DIR ?? resolve("artifacts/product-plugins");
 const packageLock = JSON.parse(
   await readFile("plugin-packages/lock.json", "utf8"),
 );

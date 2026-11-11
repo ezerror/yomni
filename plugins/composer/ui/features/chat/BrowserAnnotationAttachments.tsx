@@ -1,13 +1,13 @@
 import { useComposerServices } from "../../services";
 import { useEffect, useRef, useState } from "react";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainProjectId } from "../../app/project-scope";
-import { Button } from "@anypal/ui/primitives";
-import { PopoverMorph } from "@anypal/ui/popover-morph";
-import { Tooltip } from "@anypal/ui/tooltip";
-import { MessageSquare, Pencil, Trash2 } from "@anypal/ui/icons";
-import type { Attachment } from "@anypal/contracts";
-import { AttachmentThumbnail } from "@anypal/ui-runtime";
+import { Button } from "@yomni/ui/primitives";
+import { PopoverMorph } from "@yomni/ui/popover-morph";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { MessageSquare, Pencil, Trash2 } from "@yomni/ui/icons";
+import type { Attachment } from "@yomni/contracts";
+import { AttachmentThumbnail } from "@yomni/ui-runtime";
 import "./browser-annotation-attachments.css";
 
 /** Browser feedback stays attached to the draft without becoming editable prompt text. */

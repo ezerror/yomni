@@ -1,13 +1,13 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
-import type { ModelSelection } from "@anypal/contracts";
+import type { ModelSelection } from "@yomni/contracts";
 import { WorkbenchExecutionSettings } from "../ui/features/chat/WorkbenchExecutionSettings";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "zh" } }),
 }));
-vi.mock("@anypal/ui/chat", async () => {
+vi.mock("@yomni/ui/chat", async () => {
   const { createElement } = await import("react");
   return {
     ChatToolbarButton: (props: {
@@ -16,7 +16,7 @@ vi.mock("@anypal/ui/chat", async () => {
     }) => createElement("button", { disabled: props.disabled }, props.children),
   };
 });
-vi.mock("@anypal/ui/dialog", async () => {
+vi.mock("@yomni/ui/dialog", async () => {
   const { createElement } = await import("react");
   return {
     Dialog: (props: { children: React.ReactNode }) =>

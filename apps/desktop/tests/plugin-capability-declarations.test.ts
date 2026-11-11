@@ -4,8 +4,8 @@ import { validateDeclarations } from "../../../packages/plugin-host/src/declarat
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { PermissionRegistry } from "../../../packages/plugin-host/src/permission-registry";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";
-import type { PluginContext } from "@anypal/contracts";
-import { FILE_COMMAND_DEFINITIONS } from "@anypal/contracts";
+import type { PluginContext } from "@yomni/contracts";
+import { FILE_COMMAND_DEFINITIONS } from "@yomni/contracts";
 import { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
 import { lightweightModule } from "../../../packages/plugin-host/src/lightweight";
 
@@ -61,9 +61,9 @@ it("registers one static permission/command definition and rejects changed metad
       provides: { permissions: [permission], commands: [command] },
     },
   });
-  const module = definePlugin((pal) => {
-    pal.permissions.define(permission);
-    pal.command.register({ ...command, run: async () => [] });
+  const module = definePlugin((yomni) => {
+    yomni.permissions.define(permission);
+    yomni.command.register({ ...command, run: async () => [] });
   });
   const contribution = await module.activate({} as PluginContext);
   expect(() => validateDeclarations(manifest, contribution)).not.toThrow();
@@ -205,11 +205,11 @@ it("collects generic provider declarations in the SDK and checks them against th
       },
     },
   });
-  const plugin = definePlugin((pal) => {
-    pal.providers.define(capability);
-    pal.providers.register(provider);
-    pal.command.register({ ...command, run: async () => "preview" });
-    pal.permissions.define(permission);
+  const plugin = definePlugin((yomni) => {
+    yomni.providers.define(capability);
+    yomni.providers.register(provider);
+    yomni.command.register({ ...command, run: async () => "preview" });
+    yomni.permissions.define(permission);
   });
   const contributions = await plugin.activate({} as PluginContext);
   expect(manifest.contributions).toEqual(

@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { startDesktop } from "./desktop-harness.mjs";
 
 // The legacy package is explicit; the candidate uses the locked built-in archive.
-const archive = process.argv[2] || process.env.PAL_KNOWLEDGE_LEGACY_ARCHIVE;
+const archive = process.argv[2] || (process.env.YOMNI_KNOWLEDGE_LEGACY_ARCHIVE ?? process.env.PAL_KNOWLEDGE_LEGACY_ARCHIVE);
 assert(
   archive,
   "Pass the released external 0.13.0 .pal.tgz as the first argument",

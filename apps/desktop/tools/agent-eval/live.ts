@@ -1,7 +1,7 @@
 import { createInterface } from "node:readline";
 import { mkdir, writeFile } from "node:fs/promises";
 import { AgentLoop } from "./runtime";
-import { type ModelAdapter } from "@anypal/contracts";
+import { type ModelAdapter } from "@yomni/contracts";
 import { evaluationModelAdapter } from "./model-adapter";
 import type {
   ChatMessage,

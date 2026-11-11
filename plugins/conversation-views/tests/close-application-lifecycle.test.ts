@@ -45,12 +45,12 @@ vi.mock("react", async (original) => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: hooks.translate }),
 }));
-vi.mock("@anypal/ui/primitives", () => ({ Button: "button" }));
-vi.mock("@anypal/ui/dialog", () => ({
+vi.mock("@yomni/ui/primitives", () => ({ Button: "button" }));
+vi.mock("@yomni/ui/dialog", () => ({
   Dialog: "dialog",
   DialogNotice: "notice",
 }));
-vi.mock("@anypal/plugin-sdk/application", () => ({
+vi.mock("@yomni/plugin-sdk/application", () => ({
   applicationPlatform: () => hooks.platform,
 }));
 const listen = (name: string, listener: (value?: any) => void) => {
@@ -59,7 +59,7 @@ const listen = (name: string, listener: (value?: any) => void) => {
     hooks.listeners.delete(name);
   };
 };
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   applicationServices: () => hooks.services,
   observeAccountSession: (listener: () => void) => listen("accounts", listener),
   observePluginChanges: (listener: () => void) => listen("plugins", listener),

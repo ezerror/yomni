@@ -85,7 +85,7 @@ export async function installerFixture(fixture, extraMembers = []) {
     ],
     { windowsHide: true },
   );
-  const installer = join(fixture.root, "PAL-Setup-0.1.0-x64.exe");
+  const installer = join(fixture.root, "Yomni-Setup-0.1.0-x64.exe");
   await writeFile(
     installer,
     Buffer.concat([Buffer.from("MZfixture"), await readFile(archive)]),

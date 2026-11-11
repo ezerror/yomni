@@ -1,7 +1,7 @@
-"""PAL transport adapter. The unmodified Octop Memory engine lives in vendor/.
+"""Yomni transport adapter. The unmodified Octop Memory engine lives in vendor/.
 
 No HTTP listener, pip, system Python, or separate database service is used.
-The plugin owns memory state and scheduling; model credentials remain in PAL.
+The plugin owns memory state and scheduling; model credentials remain in Yomni.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ class HostModel:
               "params": {"prompt": prompt, **options}})
         line = sys.stdin.readline()
         if not line:
-            raise LLMClientError("PAL closed the model connection")
+            raise LLMClientError("Yomni closed the model connection")
         reply = json.loads(line)
         if reply.get("id") != request_id or "error" in reply:
             raise LLMClientError("Memory model request failed")

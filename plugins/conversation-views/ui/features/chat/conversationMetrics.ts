@@ -1,5 +1,5 @@
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
-import type { RunMetrics } from "@anypal/contracts";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
+import type { RunMetrics } from "@yomni/contracts";
 
 export function conversationMetrics(
   conversation: Conversation | null,

@@ -1,13 +1,13 @@
-import type { SessionId } from "@anypal/contracts";
+import type { SessionId } from "@yomni/contracts";
 import type {
   ConversationWorkflowSummary,
   ConversationWorkflowSnapshot,
-} from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
 export type ConversationSearchResult = Pick<
   ConversationWorkflowSummary,
   "id" | "projectId" | "title" | "updatedAt"
 > & { readonly matchedContent?: string };
-import type { HistorySearchPage as HistoryIndexPage } from "@anypal/contracts/history-search";
+import type { HistorySearchPage as HistoryIndexPage } from "@yomni/contracts/history-search";
 
 const LIMIT = 12;
 

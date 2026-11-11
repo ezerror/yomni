@@ -10,8 +10,8 @@ if (prepareOnly && command !== "dev")
 const forwarded = [];
 for (let i = 0; i < args.length; i++) {
   const variable = {
-    "--plugins-dir": "PAL_PLUGINS_DIR",
-    "--config": "PAL_CONFIG",
+    "--plugins-dir": "YOMNI_PLUGINS_DIR",
+    "--config": "YOMNI_CONFIG",
   }[args[i]];
   if (!variable) {
     if (args[i] !== "--prepare-only") forwarded.push(args[i]);
@@ -23,8 +23,10 @@ for (let i = 0; i < args.length; i++) {
   process.env[variable] = resolve(value);
 }
 if (
-  process.env.PAL_PLUGINS_DIR &&
-  !statSync(process.env.PAL_PLUGINS_DIR).isDirectory()
+  (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR) &&
+  !statSync(
+    process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR,
+  ).isDirectory()
 )
   throw new Error("Plugin root must be a directory");
 function run(script, args = []) {
@@ -36,7 +38,8 @@ function run(script, args = []) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
-if (process.env.PAL_PLUGINS_DIR) run("tools/plugin-build/build.mjs");
+if (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
+  run("tools/plugin-build/build.mjs");
 if (command !== "dev")
   run(require.resolve("typescript/bin/tsc"), [
     "--noEmit",
@@ -49,7 +52,7 @@ const electronVite = join(
 );
 if (prepareOnly)
   console.log(
-    `[dev:entry] ${JSON.stringify({ command: electronVite, args: ["dev", ...forwarded], plugins: process.env.PAL_PLUGINS_DIR })}`,
+    `[dev:entry] ${JSON.stringify({ command: electronVite, args: ["dev", ...forwarded], plugins: process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR })}`,
   );
 else run(electronVite, [command === "dev" ? "dev" : "build", ...forwarded]);
 if (command === "build") run("tools/distribution/prepare-product-plugins.mjs");

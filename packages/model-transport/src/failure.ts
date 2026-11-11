@@ -3,7 +3,7 @@ import {
   ModelRequestFailedError,
   ModelStreamInterruptedError,
   type ModelInferenceFailure,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 export function failure(error: unknown): ModelInferenceFailure {
   const message = (
     error instanceof Error ? error.message : String(error)

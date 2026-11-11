@@ -4,20 +4,20 @@ import type {
   PluginPermissionDefinition,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   NotificationInput,
   NotificationActionValues,
-} from "@anypal/contracts/notifications-entry";
+} from "@yomni/contracts/notifications-entry";
 import {
   NOTIFICATIONS_QUERY,
   NOTIFICATIONS_MANAGEMENT,
   NOTIFICATIONS_PUBLISHER,
   NOTIFICATIONS_PENDING,
-} from "@anypal/contracts/notifications-entry";
-import { assertServiceCallPermissions, definePlugin } from "@anypal/plugin-sdk";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import { declaredTools } from "@anypal/plugin-sdk/agent";
+} from "@yomni/contracts/notifications-entry";
+import { assertServiceCallPermissions, definePlugin } from "@yomni/plugin-sdk";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import { declaredTools } from "@yomni/plugin-sdk/agent";
 import manifest from "../pal-manifest.json";
 import { NotificationsOwner, clientIdSchema, anchorSchema } from "./owner";
 import { notificationInputSchema } from "./notification-service";
@@ -56,8 +56,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     call: (raw: unknown, context: ServiceCallContext) => unknown,
   ) => method("pal.notifications.show", false, call);
   const command = manifest.declarations.provides.commands[0]!;
-  const plugin = await definePlugin((pal) =>
-    pal.command.register({
+  const plugin = await definePlugin((yomni) =>
+    yomni.command.register({
       ...command,
       visibility: "public",
       async run(raw, execution) {
@@ -75,7 +75,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   ).activate(host);
   return toolProviderContributions(host, {
     ...plugin,
-    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {

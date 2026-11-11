@@ -5,9 +5,9 @@ import type {
   ToolContext,
   SessionId,
   RunId,
-} from "@anypal/contracts";
-import type { ToolRegistry } from "@anypal/tool-runtime";
-import type { AgentToolsApprovalSnapshot } from "@anypal/contracts/agent-tools";
+} from "@yomni/contracts";
+import type { ToolRegistry } from "@yomni/tool-runtime";
+import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
 import { ToolPreferences } from "./preferences";
 interface Pending {
   external: boolean;

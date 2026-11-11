@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const executablePath = process.argv[2];
-if (!executablePath) throw new Error("Pass the packaged PAL executable");
+if (!executablePath) throw new Error("Pass the packaged Yomni executable");
 const expected = process.argv.slice(3).sort();
 const data = await mkdtemp(join(tmpdir(), "pal-independent-package-"));
 const app = await electron.launch({
@@ -13,10 +13,10 @@ const app = await electron.launch({
   cwd: data,
   env: {
     ...process.env,
-    PAL_DATA_DIR: data,
-    PAL_TEST_DATA: "",
-    PAL_PLUGINS_DIR: "",
-    PAL_CONFIG: "",
+    YOMNI_DATA_DIR: data,
+    YOMNI_TEST_DATA: "",
+    YOMNI_PLUGINS_DIR: "",
+    YOMNI_CONFIG: "",
     ELECTRON_RENDERER_URL: "",
     NODE_PATH: "",
   },

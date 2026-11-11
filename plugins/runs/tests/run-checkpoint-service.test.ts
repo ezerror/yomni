@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { RunId, SessionId } from "@anypal/contracts";
+import type { RunId, SessionId } from "@yomni/contracts";
 import {
   RunCheckpointService,
   TerminalPersistenceError,

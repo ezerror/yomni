@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import type { NotificationSnapshot } from "@anypal/contracts";
+import type { NotificationSnapshot } from "@yomni/contracts";
 import {
   useApplicationServices,
   observeServiceEvents,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 export function useNotifications() {
   const services = useApplicationServices();
   const [snapshot, setSnapshot] = useState<NotificationSnapshot>();

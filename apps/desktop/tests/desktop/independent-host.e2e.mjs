@@ -28,9 +28,9 @@ for (const withPlugins of [false, true]) {
     ],
     env: {
       ...process.env,
-      PAL_TEST_DATA: join(root, withPlugins ? "with-plugins" : "host-only"),
-      PAL_PLUGINS_DIR: "",
-      PAL_CONFIG: "",
+      YOMNI_TEST_DATA: join(root, withPlugins ? "with-plugins" : "host-only"),
+      YOMNI_PLUGINS_DIR: "",
+      YOMNI_CONFIG: "",
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -38,9 +38,7 @@ for (const withPlugins of [false, true]) {
     const page = await app.firstWindow();
     await page.waitForFunction(() => Boolean(window.pal));
     const result = await page.evaluate(async () =>
-      window.pal.plugins.list(
-        (await window.pal.projects.list()).activeId,
-      ),
+      window.pal.plugins.list((await window.pal.projects.list()).activeId),
     );
     expect(result.plugins.map((plugin) => plugin.manifest.id)).toEqual(
       withPlugins ? ["test.independent"] : [],

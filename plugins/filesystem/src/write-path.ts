@@ -6,7 +6,7 @@ import {
   isRemotePath,
   workspaceUri,
   remotePath,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 

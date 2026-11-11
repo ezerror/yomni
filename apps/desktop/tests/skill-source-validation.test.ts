@@ -1,8 +1,8 @@
 import { it, expect } from "vitest";
 
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { ToolExecutor } from "@anypal/tool-runtime";
+import { AgentPluginRuntime as PluginRuntime } from "@yomni/agent-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { ToolExecutor } from "@yomni/tool-runtime";
 
 it("blocks loading dependent skill instructions after source invalidation or provider disable", async () => {
   const tools = new ToolRegistry();

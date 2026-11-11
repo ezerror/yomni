@@ -1,1 +1,1 @@
-export { PromptDocumentRegistry } from "@anypal/agent-support-runtime";
+export { PromptDocumentRegistry } from "@yomni/agent-support-runtime";

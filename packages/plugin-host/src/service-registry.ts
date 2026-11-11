@@ -8,7 +8,7 @@ import type {
   ServiceCallContext,
   ServiceCallScope,
   ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   eventIterator,
   managedIterator,
@@ -149,7 +149,7 @@ export class ServiceRegistry {
       provider: string,
     ) => CompletionChannel | undefined,
     private readonly finalization?: () =>
-      | import("@anypal/contracts").PluginFinalizationLease
+      | import("@yomni/contracts").PluginFinalizationLease
       | undefined,
     private readonly retainExecution: (
       owner: string,
@@ -159,7 +159,7 @@ export class ServiceRegistry {
       consumer: string,
       authorization?: ServiceAuthorization,
       completion?: boolean,
-    ) => import("@anypal/contracts").ServiceCallerAuthority | undefined,
+    ) => import("@yomni/contracts").ServiceCallerAuthority | undefined,
     private readonly captureAuthorization?: (
       owner: string,
       permissions: readonly PluginPermission[],
@@ -251,7 +251,7 @@ export class ServiceRegistry {
     name: string,
     event: string,
     context: Pick<
-      import("@anypal/contracts").ToolContext,
+      import("@yomni/contracts").ToolContext,
       "projectId" | "sessionId"
     >,
   ): boolean {

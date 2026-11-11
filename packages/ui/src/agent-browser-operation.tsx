@@ -8,7 +8,7 @@ const string = (v: unknown) => v == null ? "" : String(v);
 const short = (v: unknown) => string(v).length > 24 ? `${string(v).slice(0, 12)}…${string(v).slice(-6)}` : string(v);
 const host = (url: string) => { try { return new URL(url).host; } catch { return url; } };
 
-/** Structure and sizing follow Snow's BrowserToolCall; data follows PAL's browser contract. */
+/** Structure and sizing follow Snow's BrowserToolCall; data follows Yomni's browser contract. */
 export function AgentBrowserOperationResult({ name, input, value, zh }: { name: string; input?: unknown; value: unknown; zh: boolean }) {
   const args = record(input) ? input : {};
   const data = record(value) ? value : {};

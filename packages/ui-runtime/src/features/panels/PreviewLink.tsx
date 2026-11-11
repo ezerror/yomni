@@ -1,8 +1,8 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { ComponentProps } from "react";
-import { LinkPreview } from "@anypal/ui/link-preview";
-import { WebsiteFavicon } from "@anypal/ui/agent-result-link";
-import { FileReference, parseFileReference } from "@anypal/ui/files";
+import { LinkPreview } from "@yomni/ui/link-preview";
+import { WebsiteFavicon } from "@yomni/ui/agent-result-link";
+import { FileReference, parseFileReference } from "@yomni/ui/files";
 import { usePanels } from "./PanelProvider";
 
 /** Capability routing keeps chat rendering independent of the installed preview plugin. */

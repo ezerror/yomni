@@ -9,7 +9,7 @@ export async function buildSourcePlugin(directory) {
   const pkg = JSON.parse(
     await readFile(join(directory, "package.json"), "utf8"),
   );
-  if (!pkg.scripts?.build || pkg.scripts.build === "pal-plugin-build .") {
+  if (!pkg.scripts?.build || pkg.scripts.build === "yomni-plugin-build .") {
     return buildPlugin(directory);
   }
   const configured = process.env.npm_execpath;

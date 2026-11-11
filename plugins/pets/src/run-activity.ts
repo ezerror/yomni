@@ -1,5 +1,5 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { RunEvent } from "@anypal/contracts/run-execution";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { RunEvent } from "@yomni/contracts/run-execution";
 import {
   PetRunActivity,
   type PetActivity,

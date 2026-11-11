@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { mountPlugin, useSettings } from "@anypal/plugin-sdk/react";
-import { pal } from "@anypal/plugin-sdk";
-import "@anypal/ui/styles.css";
-import { Button, Input, Select, UiProvider, DialogNotice } from "@anypal/ui";
+import { mountPlugin, useSettings } from "@yomni/plugin-sdk/react";
+import { yomni } from "@yomni/plugin-sdk";
+import "@yomni/ui/styles.css";
+import { Button, Input, Select, UiProvider, DialogNotice } from "@yomni/ui";
 import {
   SettingsPage,
   SettingsPanel,
   Form,
   FormItem,
   FieldRow,
-} from "@anypal/ui/settings";
+} from "@yomni/ui/settings";
 function Settings() {
   const s = useSettings({ autoSave: true });
   const [key, setKey] = useState("");
@@ -26,7 +26,7 @@ function Settings() {
     setBusy(true);
     setError("");
     try {
-      const state = await pal.command.execute<{
+      const state = await yomni.command.execute<{
         configured: boolean;
         connections?: typeof connections;
       }>(id === "saveCredential" ? "pal.imagegen.credentials.save" : id === "clearCredential" ? "pal.imagegen.credentials.clear" : "pal.imagegen.status", id === "saveCredential" ? { key: value } : {});

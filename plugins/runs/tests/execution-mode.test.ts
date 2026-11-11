@@ -1,6 +1,6 @@
 const NOW = "2026-11-01T00:00:00.000Z";
 import { describe, expect, it } from "vitest";
-import type { RunId } from "@anypal/contracts";
+import type { RunId } from "@yomni/contracts";
 import { randomUUID } from "node:crypto";
 import {
   goalCompletionSignal,
@@ -23,7 +23,7 @@ describe("execution modes", () => {
       true,
     );
     expect(
-      goalCompletionSignal("Verification complete. [[PAL_GOAL_COMPLETE]]"),
+      goalCompletionSignal("Verification complete. [[YOMNI_GOAL_COMPLETE]]"),
     ).toBe(true);
     expect(goalCompletionSignal("目标尚未完成，还差两个文件。")).toBe(false);
     expect(goalCompletionSignal("目标已完成，但仍有两项未完成。")).toBe(false);

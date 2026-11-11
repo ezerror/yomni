@@ -1,5 +1,5 @@
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import type { BrowserGuestSnapshot } from "@anypal/contracts";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import type { BrowserGuestSnapshot } from "@yomni/contracts";
 
 /** One stable DOM element per guest. React tab switches and ownership transfers never reparent it. */
 export function mountBrowserGuests(platform: ApplicationPlatform): () => void {

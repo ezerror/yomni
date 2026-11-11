@@ -1,5 +1,5 @@
-import type { ModelProfile } from "@anypal/contracts";
-import { withCatalogModels } from "@anypal/model-catalog";
+import type { ModelProfile } from "@yomni/contracts";
+import { withCatalogModels } from "@yomni/model-catalog";
 
 export const reasoningOptionProfile: ModelProfile = withCatalogModels(
   {

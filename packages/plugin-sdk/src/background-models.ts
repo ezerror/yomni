@@ -1,11 +1,11 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   PluginBackgroundModel,
   PluginTextModel,
   PluginTextCompletionRequest,
   PluginTextCompletionResult,
   ModelWorkerTransportLease,
-} from "@anypal/contracts/background-models";
+} from "@yomni/contracts/background-models";
 
 export interface BackgroundModelsClientHandles {
   readonly catalog?: ServiceHandle | undefined;

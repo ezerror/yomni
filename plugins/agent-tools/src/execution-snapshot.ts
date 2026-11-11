@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import type { AgentToolsExecutionSnapshot } from "@anypal/contracts/agent-tools";
+import type { AgentToolsExecutionSnapshot } from "@yomni/contracts/agent-tools";
 
 /** Fresh admission results determine the snapshot; unchanged metadata keeps its immutable identity. */
 export function executionSnapshot(

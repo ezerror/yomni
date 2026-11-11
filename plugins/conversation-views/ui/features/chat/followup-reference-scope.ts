@@ -1,7 +1,7 @@
 import type {
   ComposerContextReference,
   ComposerResolvedContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 /** Only exact pinned coverage can keep a follow-up on its single native source. */
 export function followupNeedsDraft(

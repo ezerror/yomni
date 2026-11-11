@@ -15,7 +15,7 @@ import type {
   WebPreviewCommand,
   WebPreviewState,
   WebPreviewOpenRequest,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { SurfaceService } from "../plugin-surfaces/surface-service";
 import { writeClipboardImage } from "../platform/clipboard";
 import { PageContextMenus } from "./page-context-menu";
@@ -57,7 +57,7 @@ export class WebPreviewService {
   private readonly chromeStores = new WeakMap<WebContents, PageChromeStore>();
   private readonly extensionStates = new WeakMap<
     Electron.Session,
-    import("@anypal/contracts").WebPreviewExtension[]
+    import("@yomni/contracts").WebPreviewExtension[]
   >();
   private readonly extensionReady = new WeakMap<
     Electron.Session,
@@ -69,7 +69,7 @@ export class WebPreviewService {
   >();
   private updateExtensionState(
     isolated: Electron.Session,
-    items: import("@anypal/contracts").WebPreviewExtension[],
+    items: import("@yomni/contracts").WebPreviewExtension[],
     source?: WebContents,
   ): void {
     const before = this.extensionStates.get(isolated) ?? [];
@@ -122,7 +122,7 @@ export class WebPreviewService {
         .then((items) => {
           this.updateExtensionState(
             wc.session,
-            items as import("@anypal/contracts").WebPreviewExtension[],
+            items as import("@yomni/contracts").WebPreviewExtension[],
           );
         })
         .catch(() => {});
@@ -364,8 +364,8 @@ export class WebPreviewService {
   }
   async execute(
     owner: string,
-    command: import("@anypal/contracts").WebPageCommand,
-    context: import("@anypal/contracts").ToolContext,
+    command: import("@yomni/contracts").WebPageCommand,
+    context: import("@yomni/contracts").ToolContext,
     ownerSignal: AbortSignal = context.signal,
   ) {
     if (command.type.startsWith("extensions-")) {
@@ -1146,7 +1146,7 @@ export class WebPreviewService {
           );
           this.updateExtensionState(
             isolated,
-            items as import("@anypal/contracts").WebPreviewExtension[],
+            items as import("@yomni/contracts").WebPreviewExtension[],
           );
         } else if (command.type === "extension-open") {
           const url = extensionPage(isolated, command.id, command.options);

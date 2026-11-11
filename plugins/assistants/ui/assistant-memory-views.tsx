@@ -3,8 +3,8 @@ import * as React from "react";
 import type { AssistantMemoryOperation } from "../shared/types";
 import { useEffect, useState } from "react";
 import { AssistantProfileActions } from "./assistants.js";
-import { Button, Textarea } from "@anypal/ui";
-import { Dialog, DialogNotice } from "@anypal/ui";
+import { Button, Textarea } from "@yomni/ui";
+import { Dialog, DialogNotice } from "@yomni/ui";
 import type {
   AssistantMemoryClient,
   Row,

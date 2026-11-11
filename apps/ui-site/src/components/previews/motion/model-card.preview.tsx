@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Plug } from "@anypal/ui/icons";
-import { Input, ModelCard, ModelCardSection, useUi } from "@anypal/ui";
-import { Form } from "@anypal/ui/settings";
+import { Plug } from "@yomni/ui/icons";
+import { Input, ModelCard, ModelCardSection, useUi } from "@yomni/ui";
+import { Form } from "@yomni/ui/settings";
 
 export default function ModelCardPreview() {
   const en = useUi().locale === "en";

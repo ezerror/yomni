@@ -19,7 +19,9 @@ const artifacts = join(
 );
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
-const plugins = process.env.PAL_E2E_PLUGINS || (await prepareBundledPlugins());
+const plugins =
+  (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) ||
+  (await prepareBundledPlugins());
 const result = {
   artifacts,
   passed: false,
@@ -192,7 +194,12 @@ async function observe(name, action) {
   result.cases.push({ name, ...observation });
   if (observation.changes.length) await capture(`${name}-failure`);
   assert.ok(observation.frames > 0, `${name}: observed painted frames`);
-  if (!process.env.PAL_NAV_RECORD_CONTROLS)
+  if (
+    !(
+      process.env.YOMNI_NAV_RECORD_CONTROLS ??
+      process.env.PAL_NAV_RECORD_CONTROLS
+    )
+  )
     assert.deepEqual(
       observation.changes,
       [],
@@ -202,11 +209,11 @@ async function observe(name, action) {
 try {
   const env = {
     ...process.env,
-    PAL_DATA_DIR: profile,
-    PAL_TEST_DATA: profile,
-    PAL_PLUGINS_DIR: plugins,
-    PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
-    PAL_DEFAULT_CONFIG: join(host, "config/default.yml"),
+    YOMNI_DATA_DIR: profile,
+    YOMNI_TEST_DATA: profile,
+    YOMNI_PLUGINS_DIR: plugins,
+    YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
+    YOMNI_DEFAULT_CONFIG: join(host, "config/default.yml"),
     ELECTRON_RENDERER_URL: "",
   };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -269,15 +276,18 @@ try {
       nodes.map((node) => node.dataset.workbenchId).sort(),
     );
   assert.ok(ids.length > 3, "Real bundled workbenches are available");
-  const layouts = process.env.PAL_NAV_LIFECYCLE_ONLY
-    ? []
-    : process.env.PAL_NAV_BASELINE
-      ? [
-          process.env.PAL_NAV_BASELINE === "1"
-            ? "rail"
-            : process.env.PAL_NAV_BASELINE,
-        ]
-      : ["rail", "mixed", "merged"];
+  const layouts =
+    (process.env.YOMNI_NAV_LIFECYCLE_ONLY ?? process.env.PAL_NAV_LIFECYCLE_ONLY)
+      ? []
+      : (process.env.YOMNI_NAV_BASELINE ?? process.env.PAL_NAV_BASELINE)
+        ? [
+            (process.env.YOMNI_NAV_BASELINE ?? process.env.PAL_NAV_BASELINE) ===
+            "1"
+              ? "rail"
+              : (process.env.YOMNI_NAV_BASELINE ??
+                process.env.PAL_NAV_BASELINE),
+          ]
+        : ["rail", "mixed", "merged"];
   for (const layout of layouts) {
     for (const id of ids)
       await move(
@@ -285,7 +295,8 @@ try {
         layout === "merged" ||
           (layout === "mixed" && ["plugins", "connectors"].includes(id)),
       );
-    for (const theme of process.env.PAL_NAV_BASELINE
+    for (const theme of (process.env.YOMNI_NAV_BASELINE ??
+    process.env.PAL_NAV_BASELINE)
       ? ["light"]
       : ["light", "dark"]) {
       await page.getByRole("button", { name: "账户菜单", exact: true }).click();
@@ -299,7 +310,10 @@ try {
           exact: true,
         })
         .click();
-      for (const width of process.env.PAL_NAV_BASELINE ? [1280] : [1280, 900]) {
+      for (const width of (process.env.YOMNI_NAV_BASELINE ??
+      process.env.PAL_NAV_BASELINE)
+        ? [1280]
+        : [1280, 900]) {
         await window.evaluate(
           (window, width) => window.setSize(width, 900),
           width,
@@ -363,7 +377,10 @@ try {
       }
     }
   }
-  if (process.env.PAL_NAV_RECORD_CONTROLS)
+  if (
+    process.env.YOMNI_NAV_RECORD_CONTROLS ??
+    process.env.PAL_NAV_RECORD_CONTROLS
+  )
     assert.ok(
       result.cases.every((item) => item.changes.length === 0),
       "Baseline controls changed during chat navigation",

@@ -1,5 +1,5 @@
-import { operationErrorNotice } from "@anypal/contracts";
-import { Button } from "@anypal/ui/primitives";
+import { operationErrorNotice } from "@yomni/contracts";
+import { Button } from "@yomni/ui/primitives";
 import { useTranslation } from "react-i18next";
 import { usePluginUi } from "../plugin-ui/PluginUiProvider";
 import type { OperationFailure } from "./operation-error-events";

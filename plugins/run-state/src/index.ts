@@ -4,7 +4,7 @@ import type {
   PluginModule,
   PluginPermissionDefinition,
   PluginServiceMethod,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   RUN_STATE_OWNER as OWNER,
   RUN_STATE_QUERY,
@@ -15,7 +15,7 @@ import {
   type RunSessionCommit,
   type PrepareRunCommit,
   type RunSessionData,
-} from "@anypal/contracts/run-state";
+} from "@yomni/contracts/run-state";
 import manifest from "../pal-manifest.json";
 import { RunStateStore, acknowledgeSchema } from "./store";
 

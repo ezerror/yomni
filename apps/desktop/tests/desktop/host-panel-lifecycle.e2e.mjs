@@ -12,8 +12,8 @@ const stubs = {
     "export const pluginThemeSnapshot = () => ({mode:'light'}); export const THEME_CHANGE_EVENT='theme'; export const THEME_PACK_CHANGE_EVENT='pack';",
   "./trusted-renderer-module":
     "export const loadTrustedComponent = async () => () => null;",
-  "@anypal/ui/public-dialog-styles": "export const publicDialogStyles = '';",
-  "@anypal/ui/scroll-area.css?inline": "export default '';",
+  "@yomni/ui/public-dialog-styles": "export const publicDialogStyles = '';",
+  "@yomni/ui/scroll-area.css?inline": "export default '';",
   "./host-panel-overlay": `export function createHostPanelOverlay(){
     const host=document.createElement('div'); document.body.append(host);
     return {host,shadow:host.attachShadow({mode:'open'}),menu:{dismiss(){},api:{}},dispose(){host.remove()}};
@@ -26,7 +26,7 @@ const harness = await build({
       import * as React from 'react';
       import {createRoot} from 'react-dom/client';
       import {HostPanelRenderer} from './src/renderer/src/features/plugin-ui/HostPanelRenderer';
-      import {mountPublicInteractions} from '@anypal/plugin-sdk/public-interaction-view';
+      import {mountPublicInteractions} from '@yomni/plugin-sdk/public-interaction-view';
       const ui=new Set(), notices=new Set(), panels=new Map();
       window.failures=[]; window.catalogs=[];
       const subscribe=(set, listener)=>{set.add(listener); return ()=>set.delete(listener)};

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { pal } from "@anypal/plugin-sdk";
-import { mountPlugin, useSettings } from "@anypal/plugin-sdk/react";
-import { Button, DialogNotice, Input, Switch, UiProvider } from "@anypal/ui";
+import { yomni } from "@yomni/plugin-sdk";
+import { mountPlugin, useSettings } from "@yomni/plugin-sdk/react";
+import { Button, DialogNotice, Input, Switch, UiProvider } from "@yomni/ui";
 import {
   FieldRow,
   Form,
@@ -9,8 +9,8 @@ import {
   SettingsPage,
   SettingsPanel,
   SettingsDisclosure,
-} from "@anypal/ui/settings";
-import "@anypal/ui/styles.css";
+} from "@yomni/ui/settings";
+import "@yomni/ui/styles.css";
 import "./style.css";
 
 interface Status {
@@ -33,7 +33,7 @@ function Settings() {
   const [feedback, setFeedback] = useState("");
   const t = (zh: string, en: string) => (s.zh ? zh : en);
   const refresh = async () =>
-    setStatus(await pal.command.execute<Status>("pal.computer-use.status", {}));
+    setStatus(await yomni.command.execute<Status>("pal.computer-use.status", {}));
   useEffect(() => {
     let alive = true,
       pending = false;
@@ -41,7 +41,7 @@ function Settings() {
       if (pending) return;
       pending = true;
       try {
-        const next = await pal.command.execute<Status>(
+        const next = await yomni.command.execute<Status>(
           "pal.computer-use.status",
           {},
         );
@@ -52,7 +52,7 @@ function Settings() {
         pending = false;
       }
     };
-    void pal.ready().catch(() => {});
+    void yomni.ready().catch(() => {});
     void update();
     const timer = setInterval(() => void update(), 3000);
     return () => {
@@ -66,7 +66,7 @@ function Settings() {
     setStopping(true);
     setError("");
     try {
-      await pal.command.execute("pal.computer-use." + operation, {});
+      await yomni.command.execute("pal.computer-use." + operation, {});
       await refresh();
     } catch (cause) {
       setError(String(cause));
@@ -79,7 +79,7 @@ function Settings() {
     setError("");
     setFeedback(t("正在下载并校验驱动…", "Downloading and verifying driver…"));
     try {
-      const result = await pal.command.execute<{ path: string }>(
+      const result = await yomni.command.execute<{ path: string }>(
         "pal.computer-use.install",
         {},
       );
@@ -184,7 +184,7 @@ function Settings() {
                   disabled={s.busy}
                   onClick={() =>
                     void s.run(async () => {
-                      const path = await pal.settings.pickFile();
+                      const path = await yomni.settings.pickFile();
                       if (path) change("driverPath", path);
                     })
                   }

@@ -61,7 +61,7 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -83,9 +83,7 @@ try {
   await page.reload();
   await expect(page.locator(".context-usage")).toHaveCount(0);
   for (let i = 0; i < questions.length; i++) {
-    await page
-      .getByPlaceholder("告诉 PAL 你想完成什么……")
-      .fill("请向我提问");
+    await page.getByPlaceholder("告诉 Yomni 你想完成什么……").fill("请向我提问");
     await page.getByRole("button", { name: "发送", exact: true }).click();
     const form = page.locator(".plugin-choice-form");
     await expect(form).toBeVisible();

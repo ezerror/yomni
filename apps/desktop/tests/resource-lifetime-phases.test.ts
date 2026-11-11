@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import type { PluginFinalizationLease } from "@anypal/contracts";
+import type { PluginFinalizationLease } from "@yomni/contracts";
 import {
   ResourceDrainTimeoutError,
   ResourceLifetime,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 
 function gate() {
   let resolve!: () => void;

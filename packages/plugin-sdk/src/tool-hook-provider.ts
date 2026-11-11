@@ -5,13 +5,13 @@ import type {
   ServiceCallContext,
   ToolContext,
   ToolHookContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   TOOL_GUARDS_CONTRACT,
   TOOL_RESULTS_CONTRACT,
   type ToolHookDefinition,
   type ToolHookInvocation,
-} from "@anypal/contracts/tool-provider";
+} from "@yomni/contracts/tool-provider";
 import { withPalOperationContext } from "./pal-binding";
 
 export function validateToolHookDefinition(value: ToolHookDefinition): void {

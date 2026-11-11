@@ -5,7 +5,7 @@ import type {
   ToolContext,
   PluginUiRequest,
   PluginPermission,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import Ajv, { type ValidateFunction } from "ajv";
 import {
   CommandDispatcher,
@@ -72,7 +72,7 @@ export class CommandRegistry {
     grantedPermissions?: (owner: string) => readonly PluginPermission[],
     private readonly resourceSignal?: (
       owner: string,
-      context: import("@anypal/contracts").ToolContext,
+      context: import("@yomni/contracts").ToolContext,
     ) => AbortSignal,
     private readonly mayCall: (owner: string, id: string) => boolean = () =>
       true,
@@ -483,7 +483,7 @@ export class CommandRegistry {
     input: unknown,
     context: ToolContext,
     request: PluginUiRequest,
-    task: import("@anypal/contracts").TaskContext,
+    task: import("@yomni/contracts").TaskContext,
     authority?: CommandAuthority,
   ): Promise<unknown> {
     return this.dispatcher.execute({

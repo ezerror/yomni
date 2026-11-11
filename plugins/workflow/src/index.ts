@@ -1,12 +1,12 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import manifest from "../pal-manifest.json";
-import { definePlugin, type PluginModule } from "@anypal/plugin-sdk";
-import { declaredTool } from "@anypal/plugin-sdk/agent";
-import type { PluginUiContribution, ToolContext } from "@anypal/contracts";
+import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
+import { declaredTool } from "@yomni/plugin-sdk/agent";
+import type { PluginUiContribution, ToolContext } from "@yomni/contracts";
 import { canViewWorkflowCanvas, WorkflowService } from "./service";
 import { WORKFLOW_MODE_GUIDANCE } from "./mode-guidance";
 import { StreamingWorkflowPreview } from "./stream-preview";
@@ -157,11 +157,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         },
       },
     ];
-    const registered = await definePlugin<DomainPluginContext>((pal) => {
+    const registered = await definePlugin<DomainPluginContext>((yomni) => {
       for (const slot of manifest.declarations.consumes.slots)
-        pal.slots.contribute(slot);
+        yomni.slots.contribute(slot);
       for (const declaration of manifest.declarations.provides.commands) {
-        pal.command.register({
+        yomni.command.register({
           ...declaration,
           visibility: "private",
           readOnly: declaration.readOnly,
@@ -184,7 +184,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         });
       }
-      for (const contribution of ui) pal.ui.register(contribution);
+      for (const contribution of ui) yomni.ui.register(contribution);
     }).activate(host);
     return {
       ...registered,

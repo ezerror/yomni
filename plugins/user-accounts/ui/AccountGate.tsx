@@ -5,14 +5,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { AccountSession } from "@anypal/contracts/user-accounts";
-import { useApplicationServices as useWorkbenchServices } from "@anypal/plugin-sdk/application-clients";
+import type { AccountSession } from "@yomni/contracts/user-accounts";
+import { useApplicationServices as useWorkbenchServices } from "@yomni/plugin-sdk/application-clients";
 import { useAccountError } from "./account-ui";
 import { LoginCard } from "./LoginCard";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
-import { ApplicationContribution } from "@anypal/ui-runtime";
+import { Button } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
+import { ApplicationContribution } from "@yomni/ui-runtime";
 
 import "./accounts.css";
 

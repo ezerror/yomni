@@ -101,7 +101,7 @@ const result = {
 let browser;
 try {
   browser = await chromium.launch({
-    channel: process.env.PAL_E2E_BROWSER_CHANNEL || "chrome",
+    channel: (process.env.YOMNI_E2E_BROWSER_CHANNEL ?? process.env.PAL_E2E_BROWSER_CHANNEL) || "chrome",
   });
   const page = await browser.newPage({
     viewport: { width: 800, height: 500 },

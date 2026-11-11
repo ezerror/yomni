@@ -13,12 +13,12 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { UiProvider } from "@anypal/ui";
+import { UiProvider } from "@yomni/ui";
 import { ConnectorSettingsPage } from "./src/renderer/src/features/settings/connectors/ConnectorSettingsPage";
 import { builtinConnectors } from "./src/main/connectors/connector-catalog";
 import { zhCN as zh } from "./src/renderer/src/i18n/locales/zh-CN";
 import { en } from "./src/renderer/src/i18n/locales/en";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 import "./src/renderer/src/features/settings/settings.css";
 await i18n.use(initReactI18next).init({ lng: "zh", resources: { zh: { core: zh }, en: { core: en } }, defaultNS: "core" });
 const catalog = builtinConnectors.map(entry => ({ ...entry, id: "builtin:" + entry.id, source: { kind: "builtin" }, available: true }));
@@ -108,8 +108,11 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...(process.env.PAL_TEST_BROWSER
-      ? { executablePath: process.env.PAL_TEST_BROWSER }
+    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+      ? {
+          executablePath:
+            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+        }
       : process.platform === "win32"
         ? { channel: "msedge" }
         : {}),

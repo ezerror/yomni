@@ -2,7 +2,7 @@ import { mkdtemp, rm, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import type { PluginContext } from "@anypal/contracts";
+import type { PluginContext } from "@yomni/contracts";
 import { PluginService } from "../src/main/plugins/plugin-service";
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {

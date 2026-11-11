@@ -3,9 +3,9 @@ import type {
   AccountSession,
   PluginUiChange,
   UserAccount,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 vi.mock(
-  "@anypal/ui-runtime/latest-refresh",
+  "@yomni/ui-runtime/latest-refresh",
   () => import("../../../packages/ui-runtime/src/latest-refresh"),
 );
 
@@ -35,10 +35,10 @@ vi.mock("react", async (original) => ({
     return [typeof value === "function" ? value() : value, state.updates];
   },
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({ window: { setZoom: state.zoom } }),
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", async () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", async () => ({
   ...(await vi.importActual<
     typeof import("../../../packages/plugin-sdk/src/application-clients")
   >("../../../packages/plugin-sdk/src/application-clients")),
@@ -57,8 +57,8 @@ vi.mock("@anypal/plugin-sdk/application-clients", async () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
 }));
-vi.mock("@anypal/ui/menu", () => ({ Menu: () => null }));
-vi.mock("@anypal/ui/icons", () =>
+vi.mock("@yomni/ui/menu", () => ({ Menu: () => null }));
+vi.mock("@yomni/ui/icons", () =>
   Object.fromEntries(
     [
       "Settings",
@@ -76,10 +76,10 @@ vi.mock("@anypal/ui/icons", () =>
 );
 vi.mock("../ui/UserAvatar", () => ({ UserAvatar: () => null }));
 vi.mock("../ui/account-ui", () => ({ accountError: String }));
-vi.mock("@anypal/ui-runtime/preference-storage", () => ({
+vi.mock("@yomni/ui-runtime/preference-storage", () => ({
   preferenceKey: (key: string) => key,
 }));
-vi.mock("@anypal/ui-runtime/theme", () => ({
+vi.mock("@yomni/ui-runtime/theme", () => ({
   readThemePreferences: state.readPreferences,
   saveThemePreferences: vi.fn(),
   resolvedThemeMode: (mode: string) => mode,

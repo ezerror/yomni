@@ -1,4 +1,4 @@
-import { workspaceServices } from "@anypal/plugin-sdk/workspace-services";
+import { workspaceServices } from "@yomni/plugin-sdk/workspace-services";
 import { z } from "zod";
 import type {
   PluginModule,
@@ -6,24 +6,24 @@ import type {
   PluginServiceMethod,
   ServiceCallContext,
   ServiceCallScope,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ToolContext,
   ToolContribution,
   ToolDefinition,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   SKILL_CATALOG_CONTRACT,
   SKILL_INSTRUCTIONS_CONTRACT,
   SKILL_MANAGEMENT_CONTRACT,
   SKILL_EXECUTE_TOOL,
   SKILL_RESOURCE_TOOL,
-} from "@anypal/contracts/skills";
-import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@anypal/contracts/agent-support";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/skills";
+import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import manifest from "../pal-manifest.json";
 import { SkillsOwner } from "./owner";
 import { SkillInstaller } from "./installer";

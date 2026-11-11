@@ -2,13 +2,13 @@ import { expect, it } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import {
   PROJECT_CATALOG_CONTRACT,
   PROJECT_OPERATIONS_CONTRACT,
   type PluginContext,
   type ProjectCatalogEvent,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { projectOwnerSources } from "./fixtures/project-owner";
 
 it("gives project controls and external readers the same packaged project owner and committed events", async () => {

@@ -1,4 +1,4 @@
-import type { ChatMessage, ToolCall } from "@anypal/contracts";
+import type { ChatMessage, ToolCall } from "@yomni/contracts";
 
 export type ProcessItem =
   | { kind: "message"; id: string; message: ChatMessage }

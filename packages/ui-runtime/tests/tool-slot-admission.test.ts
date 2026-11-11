@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { RunEvent } from "@anypal/contracts";
+import type { RunEvent } from "@yomni/contracts";
 import { toolSlotAdmissionChanged } from "../src/features/plugin-ui/tool-slot-admission";
 
 const hooks = vi.hoisted(() => ({
@@ -8,13 +8,13 @@ const hooks = vi.hoisted(() => ({
   runs: new Set<(value: RunEvent) => void>(),
   ui: new Set<() => void>(),
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   observePluginChanges: (listener: () => void) => {
     hooks.ui.add(listener);
     return () => hooks.ui.delete(listener);
   },
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => (globalThis as any).palPlatform,
 }));
 vi.mock("react", async (importOriginal) => ({
@@ -25,8 +25,8 @@ vi.mock("react", async (importOriginal) => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
 }));
-vi.mock("@anypal/ui", () => ({ AgentResultProvider: () => null }));
-vi.mock("@anypal/plugin-sdk/slots", () => ({
+vi.mock("@yomni/ui", () => ({ AgentResultProvider: () => null }));
+vi.mock("@yomni/plugin-sdk/slots", () => ({
   createSlotsApi: () => ({ mount: async () => hooks.mount }),
 }));
 vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({

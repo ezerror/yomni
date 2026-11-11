@@ -1,4 +1,4 @@
-import type { ConnectorInstance } from "@anypal/contracts";
+import type { ConnectorInstance } from "@yomni/contracts";
 
 /** Distinguish existing same-name accounts without hiding or altering saved connections. */
 export function connectorInstanceLabels(

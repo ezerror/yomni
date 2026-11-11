@@ -8,7 +8,7 @@ import {
   snapshotProxyEnv,
   restoreProxyEnv,
   type NativeNetworkConfiguration,
-} from "@anypal/contracts/network-proxy";
+} from "@yomni/contracts/network-proxy";
 import type { NativeNetworkPorts } from "./network-source";
 /** Native process/session adapter. It neither loads nor interprets user preferences. */
 export class NativeNetworkAdapter implements NativeNetworkPorts {

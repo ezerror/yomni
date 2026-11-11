@@ -5,7 +5,7 @@ import type {
   ModelRequest,
   RunEvent,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 import { randomUUID } from "node:crypto";
 import { attachRunOwner } from "./fixtures/run-owner";

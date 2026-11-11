@@ -6,7 +6,8 @@ import { resolve } from "node:path";
 import assert from "node:assert/strict";
 import { bundledPluginPath } from "./bundled-plugins.mjs";
 const source = await readFile(
-  process.env.PAL_TEST_FILE_MODULE ??
+  process.env.YOMNI_TEST_FILE_MODULE ??
+    process.env.PAL_TEST_FILE_MODULE ??
     bundledPluginPath("filesystem", "dist/ui/write-result.js"),
   "utf8",
 );
@@ -27,7 +28,7 @@ const harness = await build({
     contents: `
   import * as React from "react";
   import { createRoot } from "react-dom/client";
-  import { UiProvider } from "@anypal/ui";
+  import { UiProvider } from "@yomni/ui";
   import { loadTrustedComponent } from "./../../plugins/workbench/src/frontend/features/plugin-ui/trusted-renderer-module";
   const Component = await loadTrustedComponent(await (await fetch("/component.js")).text());
   const shadow = document.getElementById("panel").attachShadow({mode:"open"});

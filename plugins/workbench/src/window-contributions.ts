@@ -1,5 +1,5 @@
-import { WORKSPACE_MODE_KIND, WORKSPACE_MODE_SLOT } from "@anypal/contracts";
-import { PLATFORM_MAIN_WINDOW_SLOT } from "@anypal/contracts/platform-window";
+import { WORKSPACE_MODE_KIND, WORKSPACE_MODE_SLOT } from "@yomni/contracts";
+import { PLATFORM_MAIN_WINDOW_SLOT } from "@yomni/contracts/platform-window";
 
 export const workspaceModeKinds = [
   {

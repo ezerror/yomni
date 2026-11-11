@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import type { ModelStreamEvent } from "@anypal/contracts";
+import type { ModelStreamEvent } from "@yomni/contracts";
 import { toolInputBatches } from "../src/tool-input-batches";
 
 const delta = (id: string, text: string, reset = false) => ({

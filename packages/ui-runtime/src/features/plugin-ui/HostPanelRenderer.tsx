@@ -4,21 +4,21 @@ import {
   observePublicInteractions as observeInteractions,
   observePluginChanges as observeChanges,
   scopedPlugins as pluginsFor,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import {
   ApplicationPlatformProvider,
   useApplicationPlatform,
-} from "@anypal/plugin-sdk/application-react-context";
+} from "@yomni/plugin-sdk/application-react-context";
 import { MessageFollowUp } from "./MessageFollowUp";
 import { HostPanelErrorBoundary } from "./HostPanelErrorBoundary";
-import { publicCommandId } from "@anypal/contracts";
+import { publicCommandId } from "@yomni/contracts";
 import {
   focusRingReset,
   publicDialogStyles,
-} from "@anypal/ui/public-dialog-styles";
+} from "@yomni/ui/public-dialog-styles";
 import { useTranslation } from "react-i18next";
-import { Button } from "@anypal/ui/primitives";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import { Button } from "@yomni/ui/primitives";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import {
   contributionPlatform,
   loadContributionComponent,
@@ -29,12 +29,12 @@ import {
   browserPanelClip,
   browserPanelLayout,
 } from "./browser-panel-layout";
-import scrollbarCss from "@anypal/ui/scroll-area.css?inline";
-import { mountPublicInteractions } from "@anypal/plugin-sdk/public-interaction-view";
-import { createPublicCapabilities } from "@anypal/plugin-sdk/public-capabilities";
-import { createSlotsApi } from "@anypal/plugin-sdk/slots";
-import { createFrontendServiceTransport } from "@anypal/plugin-sdk/frontend-services";
-import { loadPluginComponent } from "@anypal/ui/plugin-module";
+import scrollbarCss from "@yomni/ui/scroll-area.css?inline";
+import { mountPublicInteractions } from "@yomni/plugin-sdk/public-interaction-view";
+import { createPublicCapabilities } from "@yomni/plugin-sdk/public-capabilities";
+import { createSlotsApi } from "@yomni/plugin-sdk/slots";
+import { createFrontendServiceTransport } from "@yomni/plugin-sdk/frontend-services";
+import { loadPluginComponent } from "@yomni/ui/plugin-module";
 import * as React from "react";
 import { createPortal } from "react-dom";
 import type {
@@ -42,7 +42,7 @@ import type {
   PluginSurfaceSnapshot,
   PluginUiRequest,
   PanelWorkspaceApi,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { loadRenderer } from "./HostToolRenderer";
 import { usePluginUi } from "./PluginUiProvider";
 import {
@@ -71,7 +71,7 @@ type PanelProps = {
     readAsset(path: string): Promise<{ bytes: Uint8Array; mime: string }>;
     saveFile(file: { name: string; bytes: Uint8Array }): Promise<boolean>;
     workspace?: PanelWorkspaceApi;
-    documents: import("@anypal/contracts").SandboxDocumentFrontendApi;
+    documents: import("@yomni/contracts").SandboxDocumentFrontendApi;
     followUp?: ((prompt: string) => Promise<void>) | undefined;
     snapshot(): Promise<PluginSurfaceSnapshot>;
     onChanged(listener: () => void): () => void;
@@ -80,10 +80,10 @@ type PanelProps = {
     openConversation(sessionId: string): Promise<void>;
     menu: {
       show(
-        request: import("@anypal/contracts").PanelMenuRequest,
+        request: import("@yomni/contracts").PanelMenuRequest,
         onAction?: (
           action: string,
-        ) => Promise<import("@anypal/contracts").PanelMenuRequest | void>,
+        ) => Promise<import("@yomni/contracts").PanelMenuRequest | void>,
       ): Promise<string | null>;
       dismiss(): void;
       prepare(): Promise<void>;
@@ -142,7 +142,7 @@ export function HostPanelRenderer({
   loadingFallback?: React.ReactNode;
   active?: boolean;
   workspace?: PanelWorkspaceApi;
-  conversation?: import("@anypal/contracts").ConversationViewState;
+  conversation?: import("@yomni/contracts").ConversationViewState;
   request: PluginUiRequest;
   owner: string;
 }) {
@@ -430,7 +430,7 @@ export function HostPanelRenderer({
                   opened.token,
                   "web-command",
                   input,
-                )) as import("@anypal/contracts").WebPreviewState,
+                )) as import("@yomni/contracts").WebPreviewState,
               capture: async () =>
                 (await platform.ui.hostPanelCall(
                   opened.token,
@@ -731,7 +731,7 @@ function HostPanelInstance({
             : ((await call(
                 "interaction.list",
                 {},
-              )) as import("@anypal/contracts").InteractionRecord[]),
+              )) as import("@yomni/contracts").InteractionRecord[]),
         respond: (id, value) =>
           call("interaction.respond", { id, value }) as Promise<void>,
         action: (id, action) =>

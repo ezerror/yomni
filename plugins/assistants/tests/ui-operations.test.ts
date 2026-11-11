@@ -4,8 +4,8 @@ import type {
   PluginSlotSnapshot,
   ServiceCallContext,
   ToolContext,
-} from "@anypal/contracts";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import { assistantUi } from "../src/ui";
 import type { AssistantService } from "../src/assistant-service";
 import type { AssistantUiOperationReceipt } from "../shared/ui-operations";

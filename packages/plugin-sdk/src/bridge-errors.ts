@@ -1,4 +1,4 @@
-import { reviveHostBridgeError } from "@anypal/contracts";
+import { reviveHostBridgeError } from "@yomni/contracts";
 
 const facades = new WeakMap<object, object>();
 const sources = new WeakMap<object, object>();

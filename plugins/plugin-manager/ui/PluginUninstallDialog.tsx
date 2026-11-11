@@ -1,8 +1,8 @@
-import { Trash2 } from "@anypal/ui/icons";
+import { Trash2 } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { PluginStatus } from "@anypal/contracts";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
+import type { PluginStatus } from "@yomni/contracts";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { useState } from "react";
 import { PluginDataRemovalOption } from "./PluginDataRemovalOption";
 

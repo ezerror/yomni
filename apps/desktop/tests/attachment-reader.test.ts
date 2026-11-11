@@ -4,18 +4,18 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeAll, expect, test } from "vitest";
-import type { PluginSource } from "@anypal/plugin-host";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import type { Attachment, ToolContext } from "@anypal/contracts";
+import type { PluginSource } from "@yomni/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import type { Attachment, ToolContext } from "@yomni/contracts";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { registerAttachmentCapabilities } from "../src/main/plugins/commands/attachment-capabilities";
-import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
 import {
   attachmentOwnerSource,
   connectAttachmentClient,
 } from "./fixtures/attachment-owner";
 import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 import type { PluginService } from "../src/main/plugins/plugin-service";
 import { makeDocx, makePdf } from "./attachment-files";
 
@@ -427,7 +427,7 @@ test("attachment_read checks current and pending conversation ownership before p
           call: async (
             method: string,
             input: any,
-            scope: import("@anypal/contracts").ServiceCallScope,
+            scope: import("@yomni/contracts").ServiceCallScope,
           ) => {
             const client = h.attachments.withScope(scope!);
             return method === "read"

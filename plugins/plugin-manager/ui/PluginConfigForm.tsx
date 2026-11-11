@@ -5,9 +5,9 @@ import {
   type PluginManifest,
   type PluginConfigSnapshot,
   type PluginConfigValues,
-} from "@anypal/contracts";
-import { Button, Input, Select, Switch } from "@anypal/ui/primitives";
-import { DialogNotice } from "@anypal/ui/dialog";
+} from "@yomni/contracts";
+import { Button, Input, Select, Switch } from "@yomni/ui/primitives";
+import { DialogNotice } from "@yomni/ui/dialog";
 import { usePluginActions } from "./plugin-api";
 
 export function PluginConfigForm({ manifest }: { manifest: PluginManifest }) {

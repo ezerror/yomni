@@ -6,14 +6,14 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 it("keeps profiling silent by default and returns the operation result", async () => {
-  vi.stubEnv("PAL_STARTUP_PROFILE", "0");
+  vi.stubEnv("YOMNI_STARTUP_PROFILE", "0");
   const log = vi.spyOn(console, "info").mockImplementation(() => {});
   const value = {};
   expect(await profileStartup("fixture", () => value)).toBe(value);
   expect(log).not.toHaveBeenCalled();
 });
 it("records failed timing without logging or replacing the original error", async () => {
-  vi.stubEnv("PAL_STARTUP_PROFILE", "1");
+  vi.stubEnv("YOMNI_STARTUP_PROFILE", "1");
   const log = vi.spyOn(console, "info").mockImplementation(() => {});
   const failure = new Error("private payload");
   await expect(

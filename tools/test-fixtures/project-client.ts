@@ -3,7 +3,7 @@ import type {
   ProjectCatalogEvent,
   ProjectSnapshot,
   ServiceHandle,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 const clientError = (
   code: string,
   source: string,

@@ -25,7 +25,7 @@ const server = createServer(async (req, res) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({ headless: true, channel: "msedge" });
 const output =
-  process.env.PAL_BROWSER_SCREENSHOTS ??
+  (process.env.YOMNI_BROWSER_SCREENSHOTS ?? process.env.PAL_BROWSER_SCREENSHOTS) ??
   resolve(
     "../../apps/desktop/artifacts/plugin-common-functions/browser-settings",
   );

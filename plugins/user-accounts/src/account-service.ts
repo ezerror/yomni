@@ -6,7 +6,7 @@ import type {
   AccountSession,
   RegisterUserAccount,
   UserAccount,
-} from "@anypal/contracts/user-accounts";
+} from "@yomni/contracts/user-accounts";
 import type { AuthConfiguration } from "./auth-configuration";
 import { AuthStorage, type SessionCodec } from "./auth-storage";
 import { oauthCallback } from "./oauth-callback";
@@ -50,7 +50,7 @@ function publicUser(user: User): UserAccount {
     ].find(
       (value): value is string =>
         typeof value === "string" && value.trim().length > 0,
-    ) ?? "PAL";
+    ) ?? "Yomni";
   const avatar =
     meta.pal_avatar === null
       ? undefined

@@ -5,7 +5,7 @@ import type { Plugin } from "vite";
 /**
  * Emits the main process's own background workers.
  *
- * Plugin packages compile through @anypal/plugin-build and provide their own
+ * Plugin packages compile through @yomni/plugin-build and provide their own
  * distribution entries. The application build emits only its runtime workers;
  * bundled plugin artifacts are selected and verified by the package lock.
  */

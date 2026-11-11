@@ -3,8 +3,8 @@ import type {
   RunChangesContext,
   RunChangesContribution,
   RunChangesSummary,
-} from "@anypal/contracts";
-import { cancellable } from "@anypal/plugin-host";
+} from "@yomni/contracts";
+import { cancellable } from "@yomni/plugin-host";
 
 /** Optional presentation providers cannot fail or delay a run indefinitely. */
 export class RunChangesRegistry {

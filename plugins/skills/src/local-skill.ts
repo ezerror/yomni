@@ -1,4 +1,4 @@
-import { createDirectorySkillResources } from "@anypal/plugin-sdk/skill-source";
+import { createDirectorySkillResources } from "@yomni/plugin-sdk/skill-source";
 import { createHash } from "node:crypto";
 import {
   open,
@@ -6,7 +6,7 @@ import {
   readdir,
   lstat,
   stat,
-} from "@anypal/plugin-sdk/workspace-fs";
+} from "@yomni/plugin-sdk/workspace-fs";
 import {
   basename,
   dirname,
@@ -14,14 +14,14 @@ import {
   join,
   relative,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { parse } from "yaml";
 import type {
   SkillMetadata,
   SkillResourcePage,
   SkillResourceTree,
   SkillValidationReference,
-} from "@anypal/contracts/skills";
+} from "@yomni/contracts/skills";
 
 export interface LocalSkill {
   readonly metadata: SkillMetadata;

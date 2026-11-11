@@ -1,12 +1,12 @@
-import { scopedComposer as scopedComposerForPlatform } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainUiRequest } from "../../app/project-scope";
 import { conversationWorkspace } from "../../app/conversation-workspace";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "../../app/project-scope";
 import { recordWorkbenchTiming } from "../../app/timing";
-import type { ConversationWorkflowSnapshot as Conversation } from "@anypal/contracts/conversation-workflow";
-import { applicationPlatform } from "@anypal/plugin-sdk/application";
+import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contracts/conversation-workflow";
+import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
 import { ConversationSourceBadges } from "./ConversationSourceBadges";
@@ -16,7 +16,7 @@ import {
   conversationModelLocked,
   saveConversationModel,
 } from "./conversation-model";
-import { ComposerEnvironment } from "@anypal/ui-runtime";
+import { ComposerEnvironment } from "@yomni/ui-runtime";
 import {
   useCallback,
   useEffect,
@@ -39,9 +39,9 @@ import {
   ChatMessageList,
   ChatTopbar,
   ChatToolbarButton,
-} from "@anypal/ui/chat";
-import { MessageScroller } from "@anypal/ui/message-scroller";
-import { Tooltip } from "@anypal/ui/tooltip";
+} from "@yomni/ui/chat";
+import { MessageScroller } from "@yomni/ui/message-scroller";
+import { Tooltip } from "@yomni/ui/tooltip";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type {
@@ -49,9 +49,9 @@ import type {
   ChatMessage,
   ModelProfile,
   ModelSelection,
-} from "@anypal/contracts";
-import { localizeMetadata, unwrapHostResult } from "@anypal/contracts";
-import { modelEfforts } from "@anypal/model-catalog";
+} from "@yomni/contracts";
+import { localizeMetadata, unwrapHostResult } from "@yomni/contracts";
+import { modelEfforts } from "@yomni/model-catalog";
 import { ChatComposer } from "./ChatComposer";
 import { WorkbenchExecutionSettings } from "./WorkbenchExecutionSettings";
 import { WorkbenchSessionPicker } from "./WorkbenchSessionPicker";
@@ -85,21 +85,21 @@ import {
   X,
   Target,
   ArrowRight,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { GoalElapsed } from "./GoalElapsed";
-import { usePanels } from "@anypal/ui-runtime";
-import { PanelLayoutControls } from "@anypal/ui-runtime";
-import { PluginOverlaySlot } from "@anypal/ui-runtime";
-import { PluginHeaderSlot } from "@anypal/ui-runtime";
-import { usePluginUi, useUiPosition } from "@anypal/ui-runtime";
-import { MessageFollowUp } from "@anypal/ui-runtime";
-import { HostPanelRenderer } from "@anypal/ui-runtime";
+import { usePanels } from "@yomni/ui-runtime";
+import { PanelLayoutControls } from "@yomni/ui-runtime";
+import { PluginOverlaySlot } from "@yomni/ui-runtime";
+import { PluginHeaderSlot } from "@yomni/ui-runtime";
+import { usePluginUi, useUiPosition } from "@yomni/ui-runtime";
+import { MessageFollowUp } from "@yomni/ui-runtime";
+import { HostPanelRenderer } from "@yomni/ui-runtime";
 import { conversationViewState } from "./conversation-view-state";
 import {
   conversationActor,
   displayMessageContent,
-} from "@anypal/plugin-sdk/conversation-content";
-import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, composerSkillMarker, useComposerDrafts, useComposerDraft } from "@anypal/plugin-sdk/composer-ui";
+} from "@yomni/plugin-sdk/conversation-content";
+import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, composerSkillMarker, useComposerDrafts, useComposerDraft } from "@yomni/plugin-sdk/composer-ui";
 
 interface Props {
   readonly presentation?:
@@ -110,11 +110,11 @@ interface Props {
   readonly projectName?: string | undefined;
   readonly attentionTarget?: { sessionId: string; key: number } | undefined;
   readonly workbenchView?:
-    | import("@anypal/contracts").PluginUiDescriptor
+    | import("@yomni/contracts").PluginUiDescriptor
     | undefined;
   readonly workbenchBusy?: boolean;
   readonly onOpenConversation: (
-    id: import("@anypal/contracts").SessionId,
+    id: import("@yomni/contracts").SessionId,
   ) => Promise<void>;
   readonly onOpenScheduledTask: (
     source: NonNullable<Conversation["scheduledSource"]>,
@@ -125,7 +125,7 @@ interface Props {
   readonly onBranch: (
     messageId: string,
     editContent?: string,
-  ) => Promise<import("@anypal/contracts").SessionId | undefined>;
+  ) => Promise<import("@yomni/contracts").SessionId | undefined>;
   readonly onRefresh: () => Promise<void>;
   readonly onNewConversation: () => void;
   readonly projectId: string;
@@ -144,10 +144,10 @@ interface Props {
     content: string,
     selection: ModelSelection,
     attachmentIds?: readonly string[],
-    contextMode?: import("@anypal/contracts").StartRunInput["contextMode"],
+    contextMode?: import("@yomni/contracts").StartRunInput["contextMode"],
     contextInput?: string,
-    draftBinding?: import("@anypal/contracts").NativeComposerDraftBinding,
-    executionMode?: import("@anypal/contracts").StartRunInput["executionMode"],
+    draftBinding?: import("@yomni/contracts").NativeComposerDraftBinding,
+    executionMode?: import("@yomni/contracts").StartRunInput["executionMode"],
     hidden?: boolean,
     workspace?: {
       path?: string | undefined;
@@ -195,7 +195,7 @@ export function ChatWorkspace({
   const { readComposerDraft, updateComposerDraft, reconcileUnsentComposerDrafts, claimComposerDraftStart, composerDraftStartBlocked, readComposerDraftReceipt, recordComposerDraftReceipt, registerComposerSubmit } = drafts;
   const [executionMode, setExecutionMode] =
     useState<
-      NonNullable<import("@anypal/contracts").StartRunInput["executionMode"]>
+      NonNullable<import("@yomni/contracts").StartRunInput["executionMode"]>
     >("default");
   useEffect(() => {
     setExecutionMode(
@@ -220,7 +220,7 @@ export function ChatWorkspace({
     workspaceKey: string;
   }>();
   const [activeComposerDraft, setActiveComposerDraft] =
-    useState<import("@anypal/contracts").NativeComposerDraftBinding>();
+    useState<import("@yomni/contracts").NativeComposerDraftBinding>();
   const activeComposerDraftRef = useRef(activeComposerDraft);
   activeComposerDraftRef.current = activeComposerDraft;
   const [draftComposerHost, setDraftComposerHost] = useState<{
@@ -286,7 +286,7 @@ export function ChatWorkspace({
       refreshWorkbenchModel((value) => value + 1);
   }, [executionDraftKey, workbenchModel, selectedModel]);
   const [workspaceLocation, setWorkspaceLocation] =
-    useState<import("@anypal/contracts").ConversationWorkspace>();
+    useState<import("@yomni/contracts").ConversationWorkspace>();
   const [workspaceFailure, setWorkspaceFailure] = useState("");
   const workspaceSessionId = activeComposerDraft ? undefined : conversation?.id;
   useEffect(() => {
@@ -363,7 +363,7 @@ export function ChatWorkspace({
   const followupContexts = useRef<
     NonNullable<
       NonNullable<
-        import("@anypal/contracts").PluginUiView["conversationView"]
+        import("@yomni/contracts").PluginUiView["conversationView"]
       >["followupContexts"]
     >
   >([]);
@@ -731,7 +731,7 @@ export function ChatWorkspace({
   const pendingRef = useRef(false);
   const followupStageAttempt = useRef("");
   function followupStageKey(
-    values: readonly import("@anypal/contracts").ComposerContextReference[],
+    values: readonly import("@yomni/contracts").ComposerContextReference[],
   ) {
     const source = followupDraftState.current;
     const graph = followupContexts.current.find(
@@ -758,8 +758,8 @@ export function ChatWorkspace({
     ]);
   }
   async function synchronizeDraftReferences(
-    draft: import("@anypal/contracts").NativeComposerDraftBinding,
-    values: readonly import("@anypal/contracts").ComposerContextReference[],
+    draft: import("@yomni/contracts").NativeComposerDraftBinding,
+    values: readonly import("@yomni/contracts").ComposerContextReference[],
   ) {
     const actionId = workbenchView?.conversationView?.draftReferencesAction;
     if (!actionId || !workbenchView) return draft;
@@ -815,7 +815,7 @@ export function ChatWorkspace({
     return binding;
   }
   async function changeReferences(
-    values: readonly import("@anypal/contracts").ComposerContextReference[],
+    values: readonly import("@yomni/contracts").ComposerContextReference[],
   ) {
     if (pendingRef.current) return;
     const draft = activeComposerDraft;
@@ -1014,7 +1014,7 @@ export function ChatWorkspace({
           if (!workbenchView) return;
           pendingFocus.current = value;
           void onOpenConversation(
-            value.sessionId as import("@anypal/contracts").SessionId,
+            value.sessionId as import("@yomni/contracts").SessionId,
           ).catch((cause) => setError(String(cause)));
           return;
         }
@@ -1223,7 +1223,7 @@ export function ChatWorkspace({
 
   async function resolveReferences(
     content: string,
-    values: readonly import("@anypal/contracts").ComposerContextReference[],
+    values: readonly import("@yomni/contracts").ComposerContextReference[],
   ): Promise<string> {
     return resolveContextReferences(
       content,
@@ -1251,7 +1251,7 @@ export function ChatWorkspace({
     );
   }
   const nativeRequestGuard = useRef<
-    (request: import("@anypal/contracts").NativeConversationRequest) => void
+    (request: import("@yomni/contracts").NativeConversationRequest) => void
   >(() => {});
   const nativeRequestSelection = useRef(nextModel);
   nativeRequestSelection.current = nextModel;
@@ -1308,7 +1308,7 @@ export function ChatWorkspace({
   };
   const nativeRequestHandler = useRef<
     (
-      request: import("@anypal/contracts").NativeConversationRequest,
+      request: import("@yomni/contracts").NativeConversationRequest,
     ) => Promise<void>
   >(async () => {});
   const activeRoleScope = useRef(workbenchBinding);
@@ -1318,9 +1318,9 @@ export function ChatWorkspace({
     selected: ModelSelection,
     attachmentIds: readonly string[],
     _fresh: boolean,
-    contextMode?: import("@anypal/contracts").StartRunInput["contextMode"],
+    contextMode?: import("@yomni/contracts").StartRunInput["contextMode"],
     contextInput?: string,
-    draftBinding?: import("@anypal/contracts").NativeComposerDraftBinding,
+    draftBinding?: import("@yomni/contracts").NativeComposerDraftBinding,
     mode = executionMode,
     hidden = false,
     workspace?: {
@@ -1413,7 +1413,7 @@ export function ChatWorkspace({
   async function send(
     override?: string,
     timing: "after-turn" | "steer" = "after-turn",
-    modeOverride?: import("@anypal/contracts").StartRunInput["executionMode"],
+    modeOverride?: import("@yomni/contracts").StartRunInput["executionMode"],
     throwOnFailure = false,
   ): Promise<void> {
     if (conversationPending) {
@@ -3180,7 +3180,7 @@ export function ChatWorkspace({
               onCommandMessage={async (id) => {
                 if (id !== conversation?.id)
                   await onOpenConversation(
-                    id as import("@anypal/contracts").SessionId,
+                    id as import("@yomni/contracts").SessionId,
                   );
                 await onRefresh();
               }}

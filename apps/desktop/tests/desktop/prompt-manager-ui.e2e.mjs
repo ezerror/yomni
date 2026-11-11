@@ -1,5 +1,5 @@
 // Browser acceptance of the shipped plugin UI with its real backend and isolated storage.
-// PAL_PLUGINS_DIR is required; build prompt-manager and default-agent first.
+// YOMNI_PLUGINS_DIR is required; build prompt-manager and default-agent first.
 import { chromium, expect } from "@playwright/test";
 import { createRequire } from "node:module";
 import { createServer } from "node:http";
@@ -83,7 +83,10 @@ let browser;
 try {
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   browser = await chromium.launch({
-    channel: process.env.PAL_TEST_BROWSER ?? "msedge",
+    channel:
+      process.env.YOMNI_TEST_BROWSER ??
+      process.env.PAL_TEST_BROWSER ??
+      "msedge",
     headless: true,
   });
   const page = await browser.newPage({
@@ -128,7 +131,7 @@ try {
     name: "编辑提示词: pal.default-agent",
   });
   const project = page.getByRole("group", { name: "编辑提示词: AGENTS.md" });
-  await expect(base).toContainText("你是 PAL");
+  await expect(base).toContainText("你是 Yomni");
   await expect(page.getByRole("complementary")).toHaveCount(0);
   await base.click({ position: { x: 140, y: 260 } });
   await expect(page.getByRole("complementary")).toContainText("默认智能体");
@@ -138,7 +141,9 @@ try {
       "1",
   );
   const output =
-    process.env.PAL_VISUAL_OUTPUT ?? resolve("artifacts/prompt-manager");
+    process.env.YOMNI_VISUAL_OUTPUT ??
+    process.env.PAL_VISUAL_OUTPUT ??
+    resolve("artifacts/prompt-manager");
   await mkdir(output, { recursive: true });
   const documentBounds = await page.locator(".prompt-document").boundingBox();
   const annotationBounds = await page.getByRole("complementary").boundingBox();

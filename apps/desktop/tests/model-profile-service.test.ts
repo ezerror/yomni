@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { modelInferenceAdapter } from "@anypal/plugin-sdk/model-inference";
+import { modelInferenceAdapter } from "@yomni/plugin-sdk/model-inference";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";

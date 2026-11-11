@@ -1,6 +1,6 @@
-import { observeServiceEvents, useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { observeServiceEvents, useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { ModelProfile } from "@anypal/contracts";
+import type { ModelProfile } from "@yomni/contracts";
 
 export function useModelProfiles() {
   const services = useApplicationServices();

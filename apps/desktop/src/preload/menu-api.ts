@@ -1,5 +1,5 @@
 import { ipcRenderer } from "electron";
-import type { NativeMenuApi } from "@anypal/contracts/native-menu";
+import type { NativeMenuApi } from "@yomni/contracts/native-menu";
 export function createNativeMenuApi(): NativeMenuApi {
   return {
     action: (id, action) => ipcRenderer.invoke("panel-menu:action", id, action),

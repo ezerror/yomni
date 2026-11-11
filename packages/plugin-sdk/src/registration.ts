@@ -8,7 +8,7 @@ import type {
   PluginSlotDefinition,
   PluginSlotContribution,
   PluginPermissionDefinition,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import { withPalRegistration } from "./pal-binding";
 
 /** A callable command uses the same contract in registration and host dispatch. */
@@ -38,10 +38,10 @@ export interface PluginRegistration<
   readonly command: { register(command: RegisteredCommand): void };
   readonly providers: {
     define(
-      capability: import("@anypal/contracts/plugin").PluginCapabilityDefinition,
+      capability: import("@yomni/contracts/plugin").PluginCapabilityDefinition,
     ): void;
     register(
-      provider: import("@anypal/contracts/plugin").PluginProviderContribution,
+      provider: import("@yomni/contracts/plugin").PluginProviderContribution,
     ): void;
   };
   readonly kinds: { define(kind: PluginKindDefinition): void };
@@ -61,15 +61,15 @@ export interface PluginRegistration<
 /** Registration is activation-owned; the host publishes and validates the collected entries. */
 export function definePlugin<Context extends PluginContext = PluginContext>(
   setup: (
-    pal: PluginRegistration<Context>,
+    yomni: PluginRegistration<Context>,
   ) => void | PluginContributions | Promise<void | PluginContributions>,
 ): PluginModule<Context> {
   return {
     async activate(context) {
       const commands: PluginCommandContribution[] = [];
-      const capabilities: import("@anypal/contracts/plugin").PluginCapabilityDefinition[] =
+      const capabilities: import("@yomni/contracts/plugin").PluginCapabilityDefinition[] =
         [];
-      const providers: import("@anypal/contracts/plugin").PluginProviderContribution[] =
+      const providers: import("@yomni/contracts/plugin").PluginProviderContribution[] =
         [];
       const permissions: PluginPermissionDefinition[] = [];
       const ui: PluginUiContribution[] = [];

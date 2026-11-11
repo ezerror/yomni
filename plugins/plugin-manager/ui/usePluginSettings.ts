@@ -1,16 +1,16 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 import { readPluginCatalog } from "./catalog";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { localizeMetadata } from "@anypal/contracts";
+import { localizeMetadata } from "@yomni/contracts";
 
 export function usePluginSettings(projectId: string, sessionId?: string) {
   const platform = useApplicationPlatform();
   const { i18n: language } = useTranslation();
   const [snapshot, setSnapshot] = useState<
-    import("@anypal/contracts/plugin-catalog").PluginCatalogSnapshot
+    import("@yomni/contracts/plugin-catalog").PluginCatalogSnapshot
   >({ plugins: [], errors: [] });
   const [globalOperations, setGlobalOperations] = useState(0);
   const pendingPlugins = useRef(new Set<string>());

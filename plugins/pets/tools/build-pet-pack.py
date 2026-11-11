@@ -1,4 +1,4 @@
-"""Build a PAL pet package from a directory containing pet.json and referenced assets."""
+"""Build a Yomni pet package from a directory containing pet.json and referenced assets."""
 import argparse
 import json
 from pathlib import Path

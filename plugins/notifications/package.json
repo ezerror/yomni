@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-notifications",
+  "name": "@yomni/plugin-notifications",
   "version": "0.1.1",
   "type": "module",
   "files": [
@@ -8,30 +8,30 @@
     "LICENSE"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "release": "npm publish",
     "dev": "node ../../tools/workspace.mjs dev --plugin notifications",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:backend": "pal-plugin-build ."
+    "build:backend": "yomni-plugin-build ."
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
     "vitest": "^3.2.7",
-    "@anypal/plugin-host": "0.1.0",
+    "@yomni/plugin-host": "0.1.0",
     "typescript": "^5.9.2",
     "@types/node": "^24.3.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "react-i18next": "^17.0.13",
     "i18next": "^26.4.2",
-    "@anypal/ui-runtime": "0.1.0"
+    "@yomni/ui-runtime": "0.1.0"
   },
   "license": "MIT",
   "pal": {

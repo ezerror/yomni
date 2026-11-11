@@ -13,11 +13,11 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "baseUrl": "../..",
     "paths": {
-      "@anypal/contracts": ["packages/contracts/src/index.ts"],
-      "@anypal/plugin-sdk": ["packages/plugin-sdk/src/index.ts"],
-      "@anypal/ui": ["packages/ui/src/index.ts"],
-      "@anypal/contracts/*": ["../../packages/contracts/src/*"],
-      "@anypal/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
+      "@yomni/contracts": ["packages/contracts/src/index.ts"],
+      "@yomni/plugin-sdk": ["packages/plugin-sdk/src/index.ts"],
+      "@yomni/ui": ["packages/ui/src/index.ts"],
+      "@yomni/contracts/*": ["../../packages/contracts/src/*"],
+      "@yomni/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
     }
   },
   "include": ["ui/**/*.tsx", "ui/**/*.d.ts"]

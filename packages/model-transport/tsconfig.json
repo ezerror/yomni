@@ -12,8 +12,8 @@
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
-      "@anypal/contracts": ["../../packages/contracts/src/index.ts"],
-      "@anypal/contracts/*": ["../../packages/contracts/src/*"]
+      "@yomni/contracts": ["../../packages/contracts/src/index.ts"],
+      "@yomni/contracts/*": ["../../packages/contracts/src/*"]
     }
   },
   "include": ["src"]

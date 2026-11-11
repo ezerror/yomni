@@ -1,12 +1,12 @@
-import type { RunId, SessionId } from "@anypal/contracts";
+import type { RunId, SessionId } from "@yomni/contracts";
 import type {
   ConversationWorkflowSnapshot as NativeConversation,
   ConversationWorkflowSummary as NativeConversationSummary,
-} from "@anypal/contracts/conversation-workflow";
-import type { ConversationExecutorRef } from "@anypal/contracts";
-import type { DelegateDefinition } from "@anypal/contracts";
-import type { ModelSelection } from "@anypal/contracts";
-import type { HostResult } from "@anypal/contracts";
+} from "@yomni/contracts/conversation-workflow";
+import type { ConversationExecutorRef } from "@yomni/contracts";
+import type { DelegateDefinition } from "@yomni/contracts";
+import type { ModelSelection } from "@yomni/contracts";
+import type { HostResult } from "@yomni/contracts";
 
 /** Long-lived identity. Execution defaults use the same role contract as other agents. */
 export interface AssistantSummary {

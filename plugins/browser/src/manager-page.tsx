@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { pal } from "@anypal/plugin-sdk";
+import { yomni } from "@yomni/plugin-sdk";
 import {
   Button,
   Checkbox,
@@ -15,9 +15,9 @@ import {
   PopoverMorph,
   Tooltip,
   type CollectionColumn,
-} from "@anypal/ui";
-import { FileTreeView } from "@anypal/ui/files";
-import { Form, SettingsDisclosure, SettingsPage } from "@anypal/ui/settings";
+} from "@yomni/ui";
+import { FileTreeView } from "@yomni/ui/files";
+import { Form, SettingsDisclosure, SettingsPage } from "@yomni/ui/settings";
 import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
 import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
 import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
@@ -79,7 +79,7 @@ function ManagerContent({ kind, s }: { kind: ManagerKind; s: Settings }) {
     anchor: HTMLElement | { x: number; y: number };
   }>();
   const [confirm, setConfirm] = useState<"selected" | "all">();
-  const notify = (text: string) => pal.toast.show({ level: "success", text });
+  const notify = (text: string) => yomni.toast.show({ level: "success", text });
   const run = async (task: () => Promise<void>) => {
     if (working) return;
     setWorking(true);
@@ -112,7 +112,7 @@ function ManagerContent({ kind, s }: { kind: ManagerKind; s: Settings }) {
     );
   const importFile = () =>
     void run(async () => {
-      const path = await pal.settings.pickFile();
+      const path = await yomni.settings.pickFile();
       if (!path) return;
       const result = await browserData<{ imported: number; skipped: number }>(
         kind === "cookies" ? "importCookieJson" : "importPasswordCsv",

@@ -1,10 +1,10 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   BrowserAnnotationOperations,
   BrowserAnnotationRemove,
   BrowserAnnotationSubmit,
-} from "@anypal/contracts/browser-annotations";
-export * from "@anypal/contracts/browser-annotations";
+} from "@yomni/contracts/browser-annotations";
+export * from "@yomni/contracts/browser-annotations";
 
 export class BrowserAnnotationsClient implements BrowserAnnotationOperations {
   constructor(

@@ -1,11 +1,11 @@
 import React, { StrictMode, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
-import { UiProvider } from "@anypal/ui/provider";
-import { SettingsWorkspace } from "@anypal/ui/settings-workspace";
-import { Box } from "@anypal/ui/icons";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog } from "@anypal/ui/dialog";
-import "@anypal/ui/styles.css";
+import { UiProvider } from "@yomni/ui/provider";
+import { SettingsWorkspace } from "@yomni/ui/settings-workspace";
+import { Box } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog } from "@yomni/ui/dialog";
+import "@yomni/ui/styles.css";
 import { SettingsNavigation } from "../../../../plugins/settings/ui/SettingsNavigation";
 import "../../../../plugins/settings/ui/settings.css";
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChatSidebar } from "@anypal/ui/chat";
+import { ChatSidebar } from "@yomni/ui/chat";
 
 /** Sidebar frame only. Navigation and domain sections are supplied by contributors. */
 export function Sidebar({ children }: { readonly children: ReactNode }) {

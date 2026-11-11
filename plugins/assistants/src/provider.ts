@@ -1,6 +1,6 @@
-import { declaredTool } from "@anypal/plugin-sdk/agent";
-import { runDelegationClient } from "@anypal/plugin-sdk/run-execution";
-import { createExecutorSource } from "@anypal/plugin-sdk/executors";
+import { declaredTool } from "@yomni/plugin-sdk/agent";
+import { runDelegationClient } from "@yomni/plugin-sdk/run-execution";
+import { createExecutorSource } from "@yomni/plugin-sdk/executors";
 
 import manifest from "../pal-manifest.json";
 import { createHash } from "node:crypto";
@@ -17,7 +17,7 @@ import {
   type SessionId,
   type ToolContext,
   type ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   ASSISTANTS_CONTRACT,
   ASSISTANT_MEMORY_READ_OPERATIONS,
@@ -29,7 +29,7 @@ import type {
   PluginContext,
   PluginContributions,
   PluginCommandExecution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { AssistantService } from "./assistant-service";
 import type { AssistantMemorySource } from "./assistant-memory-service";
 

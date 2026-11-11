@@ -16,7 +16,7 @@ import {
   type LibraryFileItem,
   type LibraryFileView,
   type MenuItem,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import {
   ArrowLeft,
   BookOpen,

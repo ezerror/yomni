@@ -5,13 +5,13 @@ import type {
   PluginService,
   PluginServiceMethod,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   ToolContext,
   RunChangesCapture,
   RunChangesSummary,
-} from "@anypal/contracts/agent";
-import type { PromptSectionDeclaration } from "@anypal/contracts";
+} from "@yomni/contracts/agent";
+import type { PromptSectionDeclaration } from "@yomni/contracts";
 import {
   AGENT_SUPPORT_PERMISSIONS as permissions,
   AGENT_SUPPORT_PROVIDER_CONTRACTS as contracts,
@@ -29,7 +29,7 @@ import {
   type AgentSupportSchedule,
   type AgentSupportWorkspaceContext,
   type AgentSupportWorkspaceEvent,
-} from "@anypal/contracts/agent-support";
+} from "@yomni/contracts/agent-support";
 import { withPalOperationContext } from "./pal-binding";
 import { runObservationGenerator } from "./run-execution";
 
@@ -182,11 +182,11 @@ export function agentSupportContributions(
           const request = scoped<AgentSupportContextRequest>(input, context);
           if (!Number.isFinite(request.maxChars)) return [];
           let remaining = Math.max(0, Math.floor(request.maxChars));
-          const snippets: import("@anypal/contracts").ContextSnippet[] = [];
+          const snippets: import("@yomni/contracts").ContextSnippet[] = [];
           for (const provider of contextProviders ?? []) {
             if (!remaining) break;
             let values: readonly Omit<
-              import("@anypal/contracts").ContextSnippet,
+              import("@yomni/contracts").ContextSnippet,
               "owner"
             >[];
             try {

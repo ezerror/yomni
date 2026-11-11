@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { z } from "zod";
-import type { PluginSlotRequest } from "@anypal/contracts";
+import type { PluginSlotRequest } from "@yomni/contracts";
 import { slotRequestSchema } from "../../../packages/plugin-host/src/slots/request-schema";
 
 const mount = "11111111-1111-4111-8111-111111111111";

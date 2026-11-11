@@ -1,6 +1,6 @@
 import { client } from "./client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { unwrapHostResult } from "@anypal/contracts";
+import { unwrapHostResult } from "@yomni/contracts";
 import {
   type AssistantInput,
   type AssistantMemoryRecord,

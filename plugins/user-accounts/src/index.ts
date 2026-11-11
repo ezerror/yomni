@@ -5,18 +5,18 @@ import type {
   PluginServiceMethod,
   PluginPermissionDefinition,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   USER_ACCOUNTS_SESSION_CONTRACT,
   USER_ACCOUNTS_AUTHENTICATION_CONTRACT,
   type UserAccountSessionSnapshot,
-} from "@anypal/contracts/user-accounts";
+} from "@yomni/contracts/user-accounts";
 import type {
   SecureStorageCiphertext,
   SecureStoragePlaintext,
-} from "@anypal/contracts/secure-storage";
-import type { ImageCodecTransformResult } from "@anypal/contracts/image-codec";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts/secure-storage";
+import type { ImageCodecTransformResult } from "@yomni/contracts/image-codec";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { UserAccountService, accountFailure } from "./account-service";
 import { authConfiguration } from "./auth-configuration";
 import manifest from "../pal-manifest.json";
@@ -131,7 +131,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   return {
     slots: manifest.declarations.provides.slots,
     slotContributions: manifest.declarations.consumes
-      .slots as import("@anypal/contracts").PluginSlotContribution[],
+      .slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {

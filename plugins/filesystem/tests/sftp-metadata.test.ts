@@ -1,6 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { createHash } from "node:crypto";
-import { installRemoteWorkspaceTransport } from "@anypal/plugin-sdk/workspace-transport";
+import { installRemoteWorkspaceTransport } from "@yomni/plugin-sdk/workspace-transport";
 import { snapshot } from "../src/file-snapshot";
 let uninstall: (() => void) | undefined;
 afterEach(() => uninstall?.());

@@ -1,5 +1,5 @@
-import type { ConversationWorkflowRun as RunSnapshot } from "@anypal/contracts/conversation-workflow";
-import type { RunEvent } from "@anypal/contracts";
+import type { ConversationWorkflowRun as RunSnapshot } from "@yomni/contracts/conversation-workflow";
+import type { RunEvent } from "@yomni/contracts";
 
 /** Subscribe before reading; replay only events newer than the host snapshot. */
 export function subscribeRuns(

@@ -2,7 +2,7 @@ import { afterEach, expect, test } from "vitest";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, isAbsolute } from "node:path";
-import { PluginRuntime } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
 import {
   SSH_CATALOG,
   SSH_MANAGEMENT,
@@ -10,8 +10,8 @@ import {
   SshClient,
   workspaceUri,
   remotePath,
-} from "@anypal/plugin-sdk/ssh";
-import { SECURE_STORAGE_CONTRACT } from "@anypal/contracts/secure-storage";
+} from "@yomni/plugin-sdk/ssh";
+import { SECURE_STORAGE_CONTRACT } from "@yomni/contracts/secure-storage";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {

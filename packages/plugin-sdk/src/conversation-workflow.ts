@@ -1,4 +1,4 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import { isServiceCancellation } from "./abort";
 import {
   CONVERSATION_WORKFLOW_QUERY_METHODS,
@@ -8,26 +8,26 @@ import {
   type ConversationWorkflowOperations,
   type ConversationWorkflowChange,
   type ConversationWorkflowSnapshot,
-} from "@anypal/contracts/conversation-workflow";
-export * from "@anypal/contracts/conversation-workflow";
+} from "@yomni/contracts/conversation-workflow";
+export * from "@yomni/contracts/conversation-workflow";
 export function conversationCleanupClient(
   handle: ServiceHandle,
   scope?: ServiceCallScope,
-): import("@anypal/contracts/conversation-workflow").ConversationCleanupOperations & {
+): import("@yomni/contracts/conversation-workflow").ConversationCleanupOperations & {
   changes(): AsyncIterableIterator<
-    import("@anypal/contracts/conversation-workflow").ConversationCleanupChange
+    import("@yomni/contracts/conversation-workflow").ConversationCleanupChange
   >;
 } {
   return {
     pending: () =>
       handle.call("pending", {}, scope) as Promise<
-        readonly import("@anypal/contracts/conversation-workflow").ConversationWorkflowDeleted[]
+        readonly import("@yomni/contracts/conversation-workflow").ConversationWorkflowDeleted[]
       >,
     acknowledge: (sessionId, owner) =>
       handle.call("acknowledge", { sessionId, owner }, scope).then(() => {}),
     changes: () =>
       handle.subscribe("changed", scope) as AsyncIterableIterator<
-        import("@anypal/contracts/conversation-workflow").ConversationCleanupChange
+        import("@yomni/contracts/conversation-workflow").ConversationCleanupChange
       >,
   };
 }

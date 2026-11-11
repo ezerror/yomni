@@ -4,12 +4,12 @@ import {
   Clock,
   Folder,
   MessagesSquare,
-} from "@anypal/ui/icons";
-import { PopoverMorph } from "@anypal/ui/popover-morph";
-import { MenuPanel, MenuAction } from "@anypal/ui/menu";
+} from "@yomni/ui/icons";
+import { PopoverMorph } from "@yomni/ui/popover-morph";
+import { MenuPanel, MenuAction } from "@yomni/ui/menu";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { ProjectSnapshot } from "@anypal/contracts";
+import type { ProjectSnapshot } from "@yomni/contracts";
 
 export function ConversationScopePicker({
   value,

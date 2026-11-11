@@ -2,7 +2,7 @@ import type {
   CatalogModel,
   ModelProfile,
   ReasoningEffort,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export const REASONING_EFFORTS: readonly ReasoningEffort[] = [
   "none",

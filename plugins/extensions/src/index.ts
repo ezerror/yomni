@@ -4,13 +4,13 @@ import type {
   ToolContext,
   ToolContribution,
   SessionId,
-} from "@anypal/contracts";
-import { AttachmentClient } from "@anypal/plugin-sdk/attachments";
-import { McpClient } from "@anypal/plugin-sdk/connectors";
-import { conversationWorkflowClient } from "@anypal/plugin-sdk/conversation-workflow";
-import { SkillsClient } from "@anypal/plugin-sdk/skills";
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/contracts";
+import { AttachmentClient } from "@yomni/plugin-sdk/attachments";
+import { McpClient } from "@yomni/plugin-sdk/connectors";
+import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
+import { SkillsClient } from "@yomni/plugin-sdk/skills";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import manifest from "../pal-manifest.json";
 
 interface Input {

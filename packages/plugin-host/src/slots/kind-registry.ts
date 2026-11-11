@@ -1,6 +1,6 @@
-import { PLUGIN_UI_POSITIONS, UI_DESCRIPTOR_KIND } from "@anypal/contracts";
+import { PLUGIN_UI_POSITIONS, UI_DESCRIPTOR_KIND } from "@yomni/contracts";
 import Ajv, { type ValidateFunction } from "ajv";
-import type { PluginKindDefinition, PluginKindRef } from "@anypal/contracts";
+import type { PluginKindDefinition, PluginKindRef } from "@yomni/contracts";
 const key = (ref: PluginKindRef) => `${ref.id}@${ref.version}`;
 export const schema = (
   properties: Record<string, unknown>,

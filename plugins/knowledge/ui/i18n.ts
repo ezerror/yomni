@@ -1,4 +1,4 @@
-import { useUi } from "@anypal/ui";
+import { useUi } from "@yomni/ui";
 
 const zh: Record<string, string> = {
   "All libraries": "全部知识库",

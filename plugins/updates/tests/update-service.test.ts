@@ -10,7 +10,7 @@ import {
   compareAppVersions,
   parseAppRelease,
 } from "../src/release";
-import type { AppRelease } from "@anypal/contracts/updates";
+import type { AppRelease } from "@yomni/contracts/updates";
 const roots: string[] = [];
 afterEach(async () => {
   for (const path of roots.splice(0))
@@ -32,8 +32,8 @@ async function fixture() {
     assets: [
       {
         platform: "win32-x64",
-        filename: "PAL-Setup-0.1.1-x64.exe",
-        url: `https://github.com/${APP_REPOSITORY}/releases/download/v0.1.1/PAL-Setup-0.1.1-x64.exe`,
+        filename: "Yomni-Setup-0.1.1-x64.exe",
+        url: `https://github.com/${APP_REPOSITORY}/releases/download/v0.1.1/Yomni-Setup-0.1.1-x64.exe`,
         bytes: bytes.length,
         sha256: createHash("sha256").update(bytes).digest("hex"),
       },

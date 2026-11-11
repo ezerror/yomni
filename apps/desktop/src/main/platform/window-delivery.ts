@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { WebContents } from "electron";
-import type { PlatformWindowDelivery } from "@anypal/contracts/platform-window";
+import type { PlatformWindowDelivery } from "@yomni/contracts/platform-window";
 
 /** Opaque request/ack transport for an actual application window. */
 export class WindowDelivery {

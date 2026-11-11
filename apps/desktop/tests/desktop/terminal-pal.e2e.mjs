@@ -53,7 +53,7 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: renderer?.resolvedUrls.local[0] ?? "",
     },
   });
@@ -184,10 +184,10 @@ try {
   assert.equal(snapshot.view.title, "终端");
   assert.equal(snapshot.view.data.binding.projectId, "default");
   assert.equal(await page.locator(".terminal-binding").count(), 0);
-  await call("input", { tabId: a, data: "echo PAL_A_PROCESS\r" });
+  await call("input", { tabId: a, data: "echo YOMNI_A_PROCESS\r" });
   await expect
     .poll(async () => (await call("read", { tabId: a })).raw)
-    .toContain("PAL_A_PROCESS");
+    .toContain("YOMNI_A_PROCESS");
   await call("resize", { tabId: a, cols: 111, rows: 31 });
   assert.equal((await call("read", { tabId: a })).cols, 111);
   // The terminal is now in the host DOM: exercise live dock resizing, not native view bounds.
@@ -236,13 +236,13 @@ try {
   assert.notEqual(b, a);
   assert.equal((await call("read", { tabId: b })).cwd, roots[1]);
   await assert.rejects(call("read", { tabId: a }));
-  await call("input", { tabId: b, data: "echo PAL_B_PROCESS\r" });
+  await call("input", { tabId: b, data: "echo YOMNI_B_PROCESS\r" });
   await expect
     .poll(async () => (await call("read", { tabId: b })).raw)
-    .toContain("PAL_B_PROCESS");
+    .toContain("YOMNI_B_PROCESS");
   token = first;
   assert.equal(
-    (await call("read", { tabId: a })).raw.includes("PAL_B_PROCESS"),
+    (await call("read", { tabId: a })).raw.includes("YOMNI_B_PROCESS"),
     false,
   );
   const alive = (pid) =>
@@ -348,7 +348,7 @@ try {
   });
   await expect.poll(() => alive(finalPid)).toBe(false);
   console.log(
-    "PAL terminal: real PTYs, command input/resize, pinned A/B, cross-session denial, close, scope disable/re-enable and cleanup passed.",
+    "Yomni terminal: real PTYs, command input/resize, pinned A/B, cross-session denial, close, scope disable/re-enable and cleanup passed.",
   );
 } catch (error) {
   console.error(logs.slice(-10000));

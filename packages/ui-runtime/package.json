@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/ui-runtime",
+  "name": "@yomni/ui-runtime",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -34,9 +34,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0"
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0"
   },
   "peerDependencies": {
     "react": "^19.1.1",

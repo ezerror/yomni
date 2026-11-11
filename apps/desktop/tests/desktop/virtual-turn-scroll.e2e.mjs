@@ -10,7 +10,9 @@ const root = resolve(import.meta.dirname, "../..");
 const artifacts = join(root, "artifacts/render-performance");
 await mkdir(artifacts, { recursive: true });
 const temporary = await mkdtemp(join(artifacts, "virtual-scroll-"));
-const baseline = process.env.PAL_VIRTUAL_SCROLL_BASELINE === "1";
+const baseline =
+  (process.env.YOMNI_VIRTUAL_SCROLL_BASELINE ??
+    process.env.PAL_VIRTUAL_SCROLL_BASELINE) === "1";
 const count = 160;
 const sample =
   "\n\nA paragraph with **formatted text** and details.\n\n```typescript\nconst value = 42;\n```\n\n";
@@ -59,8 +61,8 @@ window.metrics=()=>({mounts:window.mounts,unmounts:window.unmounts,mounted:docum
             ),
             loader: "tsx",
           }));
-        b.onResolve({ filter: /^@anypal\/ui(?:\/|$)/ }, ({ path }) => {
-          const suffix = path.slice("@anypal/ui".length);
+        b.onResolve({ filter: /^@yomni\/ui(?:\/|$)/ }, ({ path }) => {
+          const suffix = path.slice("@yomni/ui".length);
           return {
             path: resolve(
               root,

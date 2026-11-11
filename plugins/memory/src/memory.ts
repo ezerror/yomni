@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type {
   CompletedRunObservation,
   ContextRequest,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { sourceId, type MemoryEngine } from "./engine.ts";
 import { Store } from "./store.ts";
 import { assertedObservation } from "./observation-text.ts";

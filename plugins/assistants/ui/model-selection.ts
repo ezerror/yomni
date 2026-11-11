@@ -1,6 +1,6 @@
 import { currentSnapshot } from "./client";
-import { modelEfforts, modelDefaultEffort } from "@anypal/model-catalog";
-import type { ModelProfile, ModelSelection } from "@anypal/contracts";
+import { modelEfforts, modelDefaultEffort } from "@yomni/model-catalog";
+import type { ModelProfile, ModelSelection } from "@yomni/contracts";
 export function readModelSelection(): ModelSelection {
   return currentSnapshot().selection;
 }

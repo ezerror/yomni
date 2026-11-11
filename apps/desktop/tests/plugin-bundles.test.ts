@@ -7,8 +7,8 @@ import {
   parsePluginPackage,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
-import { resolveBundleMembers, type PluginManifest } from "@anypal/contracts";
+} from "@yomni/plugin-host";
+import { resolveBundleMembers, type PluginManifest } from "@yomni/contracts";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { PluginMarket } from "../src/main/plugins/plugin-market";
 import { offlineFixture } from "./fixtures/offline-package.mjs";

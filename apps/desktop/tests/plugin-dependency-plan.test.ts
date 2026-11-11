@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PluginManifest, ServiceBindings } from "@anypal/contracts";
+import type { PluginManifest, ServiceBindings } from "@yomni/contracts";
 import {
   dependencyImpact,
   resolvePluginDependencyPlan,

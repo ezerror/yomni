@@ -71,10 +71,10 @@ try {
     ],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_PLUGINS_DIR: pluginRoot,
-      PAL_TRUSTED_CORE_PLUGINS_DIR: pluginRoot,
-      PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
+      YOMNI_TEST_DATA: data,
+      YOMNI_PLUGINS_DIR: pluginRoot,
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: pluginRoot,
+      YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
       ELECTRON_RENDERER_URL: "",
     },
   });
@@ -104,10 +104,7 @@ try {
       profileId: profile.id,
     };
   }, `http://127.0.0.1:${server.address().port}/v1`);
-  await page.evaluate(
-    (id) => window.pal.projects.select(id),
-    setup.projectId,
-  );
+  await page.evaluate((id) => window.pal.projects.select(id), setup.projectId);
   await page.reload();
   await page.waitForFunction(() => !!window.pal);
   await page.locator(".project-select").filter({ hasText: "project" }).click();
@@ -185,10 +182,7 @@ try {
     .getByRole("button", { name: "在此创建分支", exact: true })
     .click();
   await expect(panel).toContainText("pal/desktop-test");
-  assert.equal(
-    await git(path, "branch", "--show-current"),
-    "pal/desktop-test",
-  );
+  assert.equal(await git(path, "branch", "--show-current"), "pal/desktop-test");
   await page.screenshot({ path: join(artifacts, "chat-worktree.png") });
   await git(path, "add", ".");
   await git(path, "commit", "-qm", "task changes");
@@ -225,9 +219,7 @@ try {
   await expect
     .poll(
       async () => {
-        const pending = await page.evaluate(() =>
-          window.pal.approvals.list(),
-        );
+        const pending = await page.evaluate(() => window.pal.approvals.list());
         for (const item of pending) {
           assert.equal(item.call.name, "worktree_draft");
           await page.evaluate(

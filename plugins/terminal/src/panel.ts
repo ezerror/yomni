@@ -1,26 +1,26 @@
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
 import manifest from "../pal-manifest.json";
 import {
   operationErrorDetail,
   type PluginCommandDeclaration,
-} from "@anypal/contracts";
-import type { PluginRegistration, PluginUiRequest } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
+} from "@yomni/contracts";
+import type { PluginRegistration, PluginUiRequest } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import type { TerminalControl } from "./control";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
 /** One registration source; stream output remains on the existing PTY port. */
 export function registerTerminalPanel(
-  pal: PluginRegistration<DomainPluginContext>,
+  yomni: PluginRegistration<DomainPluginContext>,
   control: TerminalControl,
 ) {
   for (const definition of manifest.declarations.provides.commands.filter(
     (c) => !c.id.startsWith("pal.terminal.presentation."),
   )) {
-    pal.command.register({
+    yomni.command.register({
       ...(definition as PluginCommandDeclaration),
       inputSchema: definition.inputSchema,
       requiredPermissions: definition.requiredPermissions,
@@ -81,7 +81,7 @@ export function registerTerminalPanel(
       },
     });
   }
-  if (!pal.context.resourcePath) return;
+  if (!yomni.context.resourcePath) return;
   // A new availability generation must not join revoked startup work.
   const scopes = new WeakMap<
     AbortSignal,
@@ -91,9 +91,9 @@ export function registerTerminalPanel(
     }
   >();
   const stateFor = (context: ToolContext) => {
-    const signal = pal.context.resources?.signal(context) ?? pal.context.signal;
+    const signal = yomni.context.resources?.signal(context) ?? yomni.context.signal;
     signal.throwIfAborted();
-    pal.context.signal.throwIfAborted();
+    yomni.context.signal.throwIfAborted();
     let state = scopes.get(signal);
     if (!state) {
       state = { tabs: new Map(), pending: new Map() };
@@ -154,7 +154,7 @@ export function registerTerminalPanel(
       if (pending.get(scope) === opening) pending.delete(scope);
     }
   };
-  pal.ui.register({
+  yomni.ui.register({
     id: "pal.terminal.panel",
     slot: "pal.ui.panel",
     scope: "conversation",
@@ -204,7 +204,7 @@ export function registerTerminalPanel(
       };
       try {
         const tabId = await ensureTab(request, context);
-        const config = (await pal.context.config?.read())?.values ?? {};
+        const config = (await yomni.context.config?.read())?.values ?? {};
         // Configuration may await I/O while this instance is closed or revoked.
         const terminal = control.read({ tabId }, context);
         return {

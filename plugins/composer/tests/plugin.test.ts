@@ -4,22 +4,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 import type {
   PluginContext,
   PluginService,
   PluginPermissionDefinition,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   ComposerClient,
   COMPOSER_DRAFTS_CONTRACT,
-} from "@anypal/plugin-sdk/composer-drafts";
+} from "@yomni/plugin-sdk/composer-drafts";
 import {
   UI_FRAMES_CONTRACT,
   type PluginUiFrameSnapshot,
-} from "@anypal/contracts/ui-frames";
-import type { NativeComposerDraftBinding } from "@anypal/contracts";
+} from "@yomni/contracts/ui-frames";
+import type { NativeComposerDraftBinding } from "@yomni/contracts";
 const require = createRequire(import.meta.url),
   cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {

@@ -24,7 +24,7 @@ const artifacts = join(
 const profile = join(artifacts, "profile");
 const extensionRoot = join(artifacts, "unpacked-extension");
 const extensionName = `Local acceptance extension ${Date.now()}`;
-const marker = `PAL_EXTENSION_${Date.now()}`;
+const marker = `YOMNI_EXTENSION_${Date.now()}`;
 await mkdir(profile, { recursive: true });
 await mkdir(extensionRoot, { recursive: true });
 const manifest = {
@@ -127,13 +127,13 @@ async function capture(name, target = page) {
 async function launch(phase) {
   const env = {
     ...process.env,
-    PAL_TEST_DATA: profile,
-    PAL_DATA_DIR: profile,
+    YOMNI_TEST_DATA: profile,
+    YOMNI_DATA_DIR: profile,
     ELECTRON_RENDERER_URL: "",
   };
   delete env.ELECTRON_RUN_AS_NODE;
-  delete env.PAL_PLUGINS_DIR;
-  delete env.PAL_TRUSTED_CORE_PLUGINS_DIR;
+  delete env.YOMNI_PLUGINS_DIR;
+  delete env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
   step(`${phase}: launch production bootstrap`);
   application = await electron.launch({
     args: [join(desktop, "tests/desktop/bootstrap.mjs")],

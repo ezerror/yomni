@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import { AgentPluginRuntime as PluginRuntime } from "@yomni/agent-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import { settingsRequestSchema } from "../src/main/plugin-surfaces/policy";
 
 it("accepts the built-in project ID for settings and leaves existence validation to the host", () => {

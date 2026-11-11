@@ -21,7 +21,7 @@ const adapters = {
     builder.onResolve(
       {
         filter:
-          /^@anypal\/plugin-sdk\/(application-clients|application-react-context)$/,
+          /^@yomni\/plugin-sdk\/(application-clients|application-react-context)$/,
       },
       (args) => ({ path: args.path, namespace: "scope-fixture" }),
     );
@@ -36,7 +36,7 @@ const adapters = {
       path: "i18n",
       namespace: "scope-fixture-extra",
     }));
-    builder.onResolve({ filter: /^@anypal\/ui-runtime\/theme$/ }, () => ({
+    builder.onResolve({ filter: /^@yomni\/ui-runtime\/theme$/ }, () => ({
       path: "theme",
       namespace: "scope-fixture-extra",
     }));
@@ -62,7 +62,7 @@ import React,{act,createContext} from 'react';
 import {createRoot} from 'react-dom/client';
 import {NotificationPresenter} from ${JSON.stringify(absolute("plugins/notifications/ui/NotificationPresenter.tsx"))};
 import {NotificationsClient} from ${JSON.stringify(absolute("packages/plugin-sdk/src/notifications.ts"))};
-import {RemoteHostError} from '@anypal/contracts';
+import {RemoteHostError} from '@yomni/contracts';
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;
 const Context=globalThis.__scopeContext=createContext(undefined);
 const check=(condition,message)=>{if(!condition)throw new Error(message);};

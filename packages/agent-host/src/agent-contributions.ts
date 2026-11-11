@@ -5,13 +5,13 @@ import type {
   ToolContext,
   ToolContribution,
   PluginContributions,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   cancellable,
   type PluginRuntimeEntry,
   type PluginRuntimeExtension,
-} from "@anypal/plugin-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
+} from "@yomni/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
 import { SkillRegistry } from "./skill-registry";
 import { ContextRegistry } from "./context-registry";
 import { PromptSectionRegistry } from "./prompt-section-registry";
@@ -21,22 +21,22 @@ import { RunHookRegistry } from "./run-hook-registry";
 import { validateAgentContributions } from "./validate-agent-contributions";
 interface Entry extends PluginRuntimeEntry {
   validateSkillSource?: NonNullable<
-    import("@anypal/contracts").PluginContributions["validateSkillSource"]
+    import("@yomni/contracts").PluginContributions["validateSkillSource"]
   >;
   sessionDeleted?: NonNullable<
-    import("@anypal/contracts").PluginContributions["sessionDeleted"]
+    import("@yomni/contracts").PluginContributions["sessionDeleted"]
   >;
   runCompleted?: NonNullable<
-    import("@anypal/contracts").PluginContributions["runCompleted"]
+    import("@yomni/contracts").PluginContributions["runCompleted"]
   >;
   observationSchedule?: NonNullable<
-    import("@anypal/contracts").PluginContributions["observationSchedule"]
+    import("@yomni/contracts").PluginContributions["observationSchedule"]
   >;
 }
 
 export class AgentContributions implements PluginRuntimeExtension {
   declaredContributions(
-    manifest: import("@anypal/contracts").PluginManifest,
+    manifest: import("@yomni/contracts").PluginManifest,
   ): readonly string[] {
     return [
       ...(manifest.tools?.length ? ["tools"] : []),
@@ -64,7 +64,7 @@ export class AgentContributions implements PluginRuntimeExtension {
   private readonly background = new Map<
     string,
     {
-      task: import("@anypal/contracts").BackgroundTask;
+      task: import("@yomni/contracts").BackgroundTask;
       signal: AbortSignal;
     }
   >();
@@ -79,12 +79,12 @@ export class AgentContributions implements PluginRuntimeExtension {
     private readonly isAvailable: (id: string, projectId?: string) => boolean,
     private readonly enabled: (id: string, projectId?: string) => boolean,
     private readonly changed: (
-      event: import("@anypal/contracts").PluginUiChange,
+      event: import("@yomni/contracts").PluginUiChange,
     ) => void,
     runChangeCommands?: (
       owner: string,
-      context: import("@anypal/contracts").RunChangesContext,
-    ) => NonNullable<import("@anypal/contracts").RunChangesContext["command"]>,
+      context: import("@yomni/contracts").RunChangesContext,
+    ) => NonNullable<import("@yomni/contracts").RunChangesContext["command"]>,
     runChangeScopeSignal?: (owner: string, projectId?: string) => AbortSignal,
     private readonly operationSignal: (
       context: Partial<ToolContext>,
@@ -130,7 +130,7 @@ export class AgentContributions implements PluginRuntimeExtension {
       },
     );
   }
-  backgroundTasks(): readonly import("@anypal/contracts").BackgroundTask[] {
+  backgroundTasks(): readonly import("@yomni/contracts").BackgroundTask[] {
     return [...this.background.values()].map(({ task, signal }) => ({
       ...task,
       stopping: signal.aborted,
@@ -246,7 +246,7 @@ export class AgentContributions implements PluginRuntimeExtension {
 
   async cleanupSession(
     owner: string,
-    event: import("@anypal/contracts").SessionDeletedEvent,
+    event: import("@yomni/contracts").SessionDeletedEvent,
     shutdown: AbortSignal,
   ): Promise<boolean> {
     const entry = this.entries.get(owner);
@@ -276,8 +276,8 @@ export class AgentContributions implements PluginRuntimeExtension {
     }
   }
   async observeRun(
-    event: import("@anypal/contracts").CompletedRunObservation,
-    generate: import("@anypal/contracts").ObservationGenerator,
+    event: import("@yomni/contracts").CompletedRunObservation,
+    generate: import("@yomni/contracts").ObservationGenerator,
     sourceSignal?: AbortSignal,
     owner?: string,
   ): Promise<"done" | "retry"> {
@@ -377,7 +377,7 @@ export class AgentContributions implements PluginRuntimeExtension {
 
   context(
     entry: PluginRuntimeEntry,
-  ): import("@anypal/contracts/agent").AgentPluginCapabilities {
+  ): import("@yomni/contracts/agent").AgentPluginCapabilities {
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
     return {
@@ -443,7 +443,7 @@ export class AgentContributions implements PluginRuntimeExtension {
             ...(hook.guard
               ? {
                   guard: (
-                    request: import("@anypal/contracts").ToolHookRequest,
+                    request: import("@yomni/contracts").ToolHookRequest,
                   ) =>
                     this.tools.withContext(request.context, () =>
                       hook.guard!(request),
@@ -452,7 +452,7 @@ export class AgentContributions implements PluginRuntimeExtension {
               : {}),
             ...(hook.result
               ? {
-                  result: (event: import("@anypal/contracts").ToolHookResult) =>
+                  result: (event: import("@yomni/contracts").ToolHookResult) =>
                     this.tools.withContext(event.context, () =>
                       hook.result!(event),
                     ),
@@ -487,7 +487,7 @@ export class AgentContributions implements PluginRuntimeExtension {
             ...(hook.beforePrompt
               ? {
                   beforePrompt: (
-                    request: import("@anypal/contracts").PromptHookRequest,
+                    request: import("@yomni/contracts").PromptHookRequest,
                   ) =>
                     this.tools.withContext(request, () =>
                       hook.beforePrompt!(request),
@@ -497,7 +497,7 @@ export class AgentContributions implements PluginRuntimeExtension {
             ...(hook.sessionCreated
               ? {
                   sessionCreated: (
-                    event: import("@anypal/contracts").SessionCreatedHookEvent,
+                    event: import("@yomni/contracts").SessionCreatedHookEvent,
                   ) =>
                     this.tools.withContext(event, () =>
                       hook.sessionCreated!(event),
@@ -507,7 +507,7 @@ export class AgentContributions implements PluginRuntimeExtension {
             ...(hook.runFinished
               ? {
                   runFinished: (
-                    event: import("@anypal/contracts").RunFinishedHookEvent,
+                    event: import("@yomni/contracts").RunFinishedHookEvent,
                   ) =>
                     this.tools.withContext(event, () =>
                       hook.runFinished!(event),
@@ -677,7 +677,7 @@ export class AgentContributions implements PluginRuntimeExtension {
           ? {
               hasWorkspaceEffects: (
                 input: unknown,
-                context: import("@anypal/contracts").ToolContext,
+                context: import("@yomni/contracts").ToolContext,
               ) => {
                 controller.signal.throwIfAborted();
                 if (!this.isAvailable(id, context.projectId)) return true;
@@ -689,7 +689,7 @@ export class AgentContributions implements PluginRuntimeExtension {
           ? {
               prepare: async (
                 input: unknown,
-                context: import("@anypal/contracts").ToolContext,
+                context: import("@yomni/contracts").ToolContext,
               ) => {
                 if (!this.isAvailable(id, context.projectId))
                   throw new Error("PLUGIN_DISABLED");

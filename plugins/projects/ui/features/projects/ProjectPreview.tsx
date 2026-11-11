@@ -1,5 +1,5 @@
-import { Tooltip } from "@anypal/ui/tooltip";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { reportOperationError } from "../errors/operation-error-events";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -7,9 +7,9 @@ import {
   MessageCircle,
   Settings,
   ArrowUpRight,
-} from "@anypal/ui/icons";
-import { PopoverMorph } from "@anypal/ui/popover-morph";
-import { type ProjectSnapshot } from "@anypal/contracts";
+} from "@yomni/ui/icons";
+import { PopoverMorph } from "@yomni/ui/popover-morph";
+import { type ProjectSnapshot } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 
 export function ProjectPreview({

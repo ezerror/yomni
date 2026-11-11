@@ -1,6 +1,6 @@
 import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import { builtOwnerSource } from "../../../tools/test-fixtures/agent-tools-runtime";
 import { expect, it } from "vitest";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";

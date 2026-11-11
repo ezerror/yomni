@@ -4,8 +4,8 @@ import { ToolSlotService } from "../src/main/plugin-surfaces/tool-slot-service";
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
 import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
-import type { AgentToolView } from "@anypal/contracts/agent-tools";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
+import type { AgentToolView } from "@yomni/contracts/agent-tools";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
 
 function fixture() {
   const snapshot: AgentToolView = {

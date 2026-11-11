@@ -2,7 +2,7 @@
   "title": "Development tools",
   "icon": "code",
   "category": "development",
-  "author": "PAL",
+  "author": "Yomni",
   "requiresHost": { "pal.plugins.bundle": 1 },
   "locales": {
     "zh": {

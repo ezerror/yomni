@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import type { ChatMessage, SessionId } from "@anypal/contracts";
+import type { ChatMessage, SessionId } from "@yomni/contracts";
 import { inspectConversationRuntime } from "./fixtures/conversation-runtime";
 
 let bundleRoot: string;

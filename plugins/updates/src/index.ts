@@ -6,17 +6,17 @@ import type {
   PluginPermissionDefinition,
   ServiceCallContext,
   TaskHandle,
-} from "@anypal/contracts/plugin";
-import { requiredHostCapabilities } from "@anypal/contracts";
+} from "@yomni/contracts/plugin";
+import { requiredHostCapabilities } from "@yomni/contracts";
 import {
   APP_UPDATE_QUERY_CONTRACT,
   APP_UPDATE_OPERATIONS_CONTRACT,
   type AppUpdateState,
-} from "@anypal/contracts/updates";
-import type { PlatformApplicationInfo } from "@anypal/contracts/platform-window";
-import type { PluginCatalogSnapshot } from "@anypal/contracts/plugin-catalog";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
-import { runExecutionClient } from "@anypal/plugin-sdk/run-execution";
+} from "@yomni/contracts/updates";
+import type { PlatformApplicationInfo } from "@yomni/contracts/platform-window";
+import type { PluginCatalogSnapshot } from "@yomni/contracts/plugin-catalog";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
+import { runExecutionClient } from "@yomni/plugin-sdk/run-execution";
 import { AppUpdateService } from "./update-service";
 import {
   installedWindowsApplication,
@@ -123,7 +123,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
   });
   return {
-    slotContributions: manifest.declarations.consumes.slots as import("@anypal/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {

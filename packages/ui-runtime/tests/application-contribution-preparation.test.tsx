@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
-import type { PluginSlotItem } from "@anypal/contracts";
+import type { PluginSlotItem } from "@yomni/contracts";
 
 const runtime = vi.hoisted(() => ({
   state: undefined as any,
@@ -23,14 +23,14 @@ vi.mock("react", async (original) => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: "en" } }),
 }));
-vi.mock("@anypal/plugin-sdk/slots", () => ({ createSlotsApi: () => ({}) }));
-vi.mock("@anypal/plugin-sdk/slot-react", () => ({
+vi.mock("@yomni/plugin-sdk/slots", () => ({ createSlotsApi: () => ({}) }));
+vi.mock("@yomni/plugin-sdk/slot-react", () => ({
   useSlots: () => runtime.state,
 }));
-vi.mock("@anypal/plugin-sdk/application-clients", () => ({
+vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   observePluginChanges: () => () => {},
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
   useApplicationPlatform: () => ({}),
 }));
 vi.mock("../src/contribution-platform", () => ({

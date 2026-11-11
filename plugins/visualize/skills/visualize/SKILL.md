@@ -21,7 +21,7 @@ Read this file in full before authoring. Reread truncated ranges in smaller call
 
 ### File
 
-- For each new or updated visualization, choose a concise ASCII lowercase-hyphenated title and write `<title>.html` in the host-issued conversation artifact directory supplied at the end of this skill. It is outside the project. Use its complete local `file://` URI with filesystem tools, even in SSH workspaces. Create the complete fragment in one write. Never write these sources into the project or edit PAL-managed snapshots.
+- For each new or updated visualization, choose a concise ASCII lowercase-hyphenated title and write `<title>.html` in the host-issued conversation artifact directory supplied at the end of this skill. It is outside the project. Use its complete local `file://` URI with filesystem tools, even in SSH workspaces. Create the complete fragment in one write. Never write these sources into the project or edit Yomni-managed snapshots.
 - Never save inline visualization fragments to Library; they are response content, not user-facing file deliverables.
 - When `ui_read` returns `createSource: true`, the revision was inherited from a branch. Create a complete new source file at its returned `sourcePath` using the returned HTML before editing or publishing; never edit the parent conversation's source file.
 - Never add `sandbox:` links to inline visualization HTML unless the user specifically requests a download.
@@ -36,7 +36,7 @@ Read this file in full before authoring. Reread truncated ranges in smaller call
 - Keep CSS and JavaScript in the fragment only when base classes are insufficient. Load static resources only from the CDN allowlist. Never use `fetch`, XHR, WebSocket, or other API calls.
 - Give the fragment root a unique ID and select it with `document.getElementById(...)`. Never derive the root from `document.currentScript`; scripts may sit outside the root.
 - Keep visualizations under 1 MB. Aggregate, bin, downsample, reduce precision, or drop unused fields from large inline datasets.
-- Check that JavaScript has no undefined identifiers, every queried element exists, and the primary interaction updates the visual. In PAL, use `ui_preview` with the host-authorized source path when a preview would help with layout, theme, or runtime behavior. It returns a screenshot, visible controls, layout diagnostics and runtime errors. Its `width`, `appearance`, `actions` and `waitMs` options can check affected narrow-screen, theme or interaction behavior in the actual sandbox; choose checks relevant to the visual rather than repeating every variant mechanically. Fix concrete defects and stop when the relevant checks pass. Preview state stays in memory and follow-ups are recorded without sending a conversation message. Do not start another server, navigate to the raw file, search for browsers, install browser packages or create browser/CDP wrappers for this check. The bundled `scripts/render.py` remains available for explicitly requested standalone exports, not PAL runtime verification.
+- Check that JavaScript has no undefined identifiers, every queried element exists, and the primary interaction updates the visual. In Yomni, use `ui_preview` with the host-authorized source path when a preview would help with layout, theme, or runtime behavior. It returns a screenshot, visible controls, layout diagnostics and runtime errors. Its `width`, `appearance`, `actions` and `waitMs` options can check affected narrow-screen, theme or interaction behavior in the actual sandbox; choose checks relevant to the visual rather than repeating every variant mechanically. Fix concrete defects and stop when the relevant checks pass. Preview state stays in memory and follow-ups are recorded without sending a conversation message. Do not start another server, navigate to the raw file, search for browsers, install browser packages or create browser/CDP wrappers for this check. The bundled `scripts/render.py` remains available for explicitly requested standalone exports, not Yomni runtime verification.
 
 ### Content and response
 
@@ -65,7 +65,7 @@ Read this file in full before authoring. Reread truncated ranges in smaller call
 
 - Keep the fragment as the editable inline source. When the user explicitly asks to save, export, or publish a visualization that is already shown in the conversation, render it with `python3 scripts/render.py <absolute-fragment-path> <destination>.html`.
 - Apply this export flow only when the user explicitly asks to turn the existing inline source or visualization into a website. For a general website request, build a new responsive site in the output directory or open project, using Sites when appropriate, without applying this skill's guidance.
-- Keep only `window.openai.widgetState` and `window.openai.setWidgetState` calls from window\.openai.\* when exporting: the standalone wrapper supplies fallback state storage. Replace other host-only interactions before using the standalone HTML outside PAL.
+- Keep only `window.openai.widgetState` and `window.openai.setWidgetState` calls from window\.openai.\* when exporting: the standalone wrapper supplies fallback state storage. Replace other host-only interactions before using the standalone HTML outside Yomni.
 - When the user asks to publish or host an existing visualization and the `sites` skill is available, use it to choose the project, write the rendered standalone document as `index.html`, and publish it.
 - If Sites is unavailable, offer the standalone HTML without claiming it was published.
 
@@ -99,7 +99,7 @@ Read this file in full before authoring. Reread truncated ranges in smaller call
 Choose the smallest composition that fits.
 
 - Prefer interaction detail over permanent panels, toolbars, repeated legends, or long stacks. Add only requested controls, use one mechanism per state, and never invent search, filter, or reset controls.
-- Keep filters, selections, and other presentation-only interactions local. For drill-down actions that ask PAL to investigate or explain selected data, call `await window.openai.sendFollowUpMessage({ prompt, title })`, where the optional `title` is a concise confirmation-dialog heading of up to 250 characters. Include the selected values and requested investigation in the prompt, and label the action clearly.
+- Keep filters, selections, and other presentation-only interactions local. For drill-down actions that ask Yomni to investigate or explain selected data, call `await window.openai.sendFollowUpMessage({ prompt, title })`, where the optional `title` is a concise confirmation-dialog heading of up to 250 characters. Include the selected values and requested investigation in the prompt, and label the action clearly.
 - Show only metrics that explain the requested behavior. Put live values in control headers or on the visual before cards. Treat maxima as ceilings, not targets. Never invent qualitative scores, status cards, or secondary fact grids to fill space.
 
 ### Remembering inline interaction state
@@ -271,6 +271,6 @@ Choose the smallest composition that fits.
 - Use visibly labeled buttons and inputs for small interactions. Keep all presentation-only interaction local to the fragment and make the first render useful before input changes.
 - Use semantic controls, realistic spacing, and restrained chrome for mockups. Never fake product screenshots when inspectable UI is needed.
 
-## Modify an existing visual in PAL
+## Modify an existing visual in Yomni
 
 Call `ui_read` with the published path and follow `nextOffset` to read the complete source. The result includes the editable source path and saved `modelContent`, never `privateContent`. Change the authorized source, verify the affected behavior when needed, and call `ui_publish` again. Include the returned new directive in this turn's final reply; previous messages retain their original revision.

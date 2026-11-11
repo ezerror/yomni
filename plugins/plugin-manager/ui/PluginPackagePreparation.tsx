@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { LoaderCircle } from "@anypal/ui/icons";
-import { Button } from "@anypal/ui/primitives";
-import { Dialog } from "@anypal/ui/dialog";
+import { LoaderCircle } from "@yomni/ui/icons";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog } from "@yomni/ui/dialog";
 import type {
   PluginInstallPlan,
   PluginPackagePreparation,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { usePluginActions } from "./plugin-api";
 
 export function usePluginPackagePreparation() {

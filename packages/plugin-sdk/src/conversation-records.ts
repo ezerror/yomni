@@ -1,4 +1,4 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   ConversationRecordChange,
   ConversationRecordCommit,
@@ -14,7 +14,7 @@ import type {
   ConversationRecordTarget,
   ConversationRecordHistoryBase,
   ConversationRecordMessage,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 
 export interface ConversationRecordsClient {
   list(

@@ -2,10 +2,10 @@ import type {
   Attachment,
   ChatMessage,
   ComposerContextReference,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { z } from "zod";
 import { workbenchSelectionSchema } from "./model-selection-schema";
-import { composerDraftKey, composerScopedDraftKey, restoreFailedDraft, type ComposerDraft, type ComposerWorkspaceDraftScope, type ComposerDraftController } from "@anypal/plugin-sdk/composer-ui";
+import { composerDraftKey, composerScopedDraftKey, restoreFailedDraft, type ComposerDraft, type ComposerWorkspaceDraftScope, type ComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
 import { createComposerStartJournal } from "./composer-draft-start";
 
 const executionSchema = z

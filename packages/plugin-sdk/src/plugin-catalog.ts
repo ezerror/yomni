@@ -2,8 +2,8 @@ import {
   UI_DESCRIPTOR_KIND,
   uiPositionKind,
   type PluginUiDescriptor,
-} from "@anypal/contracts";
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+} from "@yomni/contracts";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   PluginCatalogOperations,
   PluginConfigurationOperations,
@@ -12,8 +12,8 @@ import type {
   PluginCatalogChange,
   PlatformInteractionOperations,
   PlatformTaskOperations,
-} from "@anypal/contracts/plugin-catalog";
-export * from "@anypal/contracts/plugin-catalog";
+} from "@yomni/contracts/plugin-catalog";
+export * from "@yomni/contracts/plugin-catalog";
 type Operation = { input: unknown; output: unknown };
 type Input<T> = T extends Operation ? T["input"] : never;
 type Output<T> = T extends Operation ? T["output"] : never;
@@ -94,7 +94,7 @@ export class PluginCatalogClient {
   ): Promise<Output<PluginCatalogOperations["ui"]>> {
     return this.uiDirectory();
   }
-  slotCatalog(kind: import("@anypal/contracts").PluginKindRef): Promise<import("@anypal/contracts").PluginSlotCatalogSnapshot> {
+  slotCatalog(kind: import("@yomni/contracts").PluginKindRef): Promise<import("@yomni/contracts").PluginSlotCatalogSnapshot> {
     return this.invoke("catalog", "slotCatalog", { kind });
   }
   /** Legacy descriptors and mounted positions read the same SlotRegistry directory. */

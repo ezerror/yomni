@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
-import type { PluginContext } from "@anypal/plugin-sdk";
-import type { ProcessReadResult } from "@anypal/plugin-sdk/desktop";
+import type { PluginContext } from "@yomni/plugin-sdk";
+import type { ProcessReadResult } from "@yomni/plugin-sdk/desktop";
 import { runHookCommand } from "../src/runner";
 import type { HookRule } from "../src/store";
 

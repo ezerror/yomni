@@ -88,10 +88,10 @@ try {
       ],
       env: {
         ...process.env,
-        PAL_TEST_DATA: data,
-        PAL_PLUGINS_DIR: bundledPluginPath(""),
-        PAL_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
-        PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
+        YOMNI_TEST_DATA: data,
+        YOMNI_PLUGINS_DIR: bundledPluginPath(""),
+        YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
+        YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
         ELECTRON_RENDERER_URL: "",
       },
     });
@@ -251,8 +251,7 @@ try {
   );
   const persisted = await page.evaluate(async () => {
     const projects = await window.pal.projects.list();
-    const list = (await window.pal.conversations.list(projects.activeId))
-      .value;
+    const list = (await window.pal.conversations.list(projects.activeId)).value;
     const child = list.find((item) => item.delegationSource);
     return {
       child: (await window.pal.conversations.get(child.id)).value,

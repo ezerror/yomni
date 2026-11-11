@@ -1,13 +1,13 @@
 import {
   useApplicationServices,
   observeAccountSession,
-} from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+} from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { chooseUserAvatar } from "./avatar-selection";
 import { useEffect, useState } from "react";
-import { Button } from "@anypal/ui/primitives";
-import { SettingsPage, SettingsPanel } from "@anypal/ui/settings";
-import type { UserAccount } from "@anypal/contracts/user-accounts";
+import { Button } from "@yomni/ui/primitives";
+import { SettingsPage, SettingsPanel } from "@yomni/ui/settings";
+import type { UserAccount } from "@yomni/contracts/user-accounts";
 import { AccountField, useAccountError, useAccountText } from "./account-ui";
 import { UserAvatar } from "./UserAvatar";
 import "./accounts.css";

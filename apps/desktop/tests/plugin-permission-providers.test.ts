@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
-import type { PluginManifest, ServiceHandle } from "@anypal/contracts";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
+import type { PluginManifest, ServiceHandle } from "@yomni/contracts";
 
 const permission = "example.data.read";
 const definition = {

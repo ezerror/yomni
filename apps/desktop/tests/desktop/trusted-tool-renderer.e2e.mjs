@@ -40,9 +40,9 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_PLUGINS_DIR: plugins,
-      PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
+      YOMNI_TEST_DATA: data,
+      YOMNI_PLUGINS_DIR: plugins,
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
       ELECTRON_RENDERER_URL: "",
     },
   });

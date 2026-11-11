@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import "./media.css";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { X } from "@anypal/ui/icons";
+import { X } from "@yomni/ui/icons";
 
 /** The browser top layer makes the whole workbench inert, including plugin panes. */
 export function ImagePreview({

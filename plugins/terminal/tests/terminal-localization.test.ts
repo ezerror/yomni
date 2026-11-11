@@ -1,4 +1,4 @@
-import { localizeMetadata, type ToolDefinition } from "@anypal/contracts";
+import { localizeMetadata, type ToolDefinition } from "@yomni/contracts";
 import { describe, expect, it } from "vitest";
 import manifest from "../pal-manifest.json";
 

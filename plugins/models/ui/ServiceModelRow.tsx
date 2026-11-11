@@ -1,10 +1,10 @@
 import { useTranslation } from "react-i18next";
-import { Input } from "@anypal/ui/primitives";
-import { ModelCard, ModelCardSection } from "@anypal/ui/model-card";
-import { ModelCapabilities } from "@anypal/ui/model-capabilities";
-import type { CatalogModel } from "@anypal/contracts";
-import { modelInputModalities } from "@anypal/model-catalog";
-import { ModelBrandIcon } from "@anypal/ui/model-brand-icon";
+import { Input } from "@yomni/ui/primitives";
+import { ModelCard, ModelCardSection } from "@yomni/ui/model-card";
+import { ModelCapabilities } from "@yomni/ui/model-capabilities";
+import type { CatalogModel } from "@yomni/contracts";
+import { modelInputModalities } from "@yomni/model-catalog";
+import { ModelBrandIcon } from "@yomni/ui/model-brand-icon";
 import { ModelBudgetFields } from "./ModelBudgetFields";
 import { ModelConfigurationFields } from "./ModelConfigurationFields";
 import type { useServiceProfileForm } from "./useServiceProfileForm";

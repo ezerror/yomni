@@ -1,4 +1,4 @@
-import { AreaChart, BarChart, ColumnChart, DonutChart, useUi } from "@anypal/ui";
+import { AreaChart, BarChart, ColumnChart, DonutChart, useUi } from "@yomni/ui";
 
 const data = Array.from({ length: 14 }, (_, i) => ({ label: `2026-09-${String(i+1).padStart(2, "0")}`, value: 16000 + Math.round((Math.sin(i*.9)+1)*9000) }));
 const models = [{ label: "Atlas", value: 430000 }, { label: "North", value: 280000 }, { label: "DeepSeek", value: 190000 }];

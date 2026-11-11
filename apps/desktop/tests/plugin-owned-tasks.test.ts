@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
-import { PluginRuntime } from "@anypal/plugin-host";
-import { TaskGateway } from "@anypal/plugin-host";
+import { PluginRuntime } from "@yomni/plugin-host";
+import { TaskGateway } from "@yomni/plugin-host";
 import type { PublicSource } from "../src/main/public-capabilities/source";
 
 it.each([false, true])(

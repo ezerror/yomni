@@ -91,8 +91,14 @@ for (const name of ["file-manager", "filesystem"]) {
     recursive: true,
   });
 }
-if (process.env.PAL_TEST_FILE_MANAGER_DIRECTORY) {
-  const source = resolve(process.env.PAL_TEST_FILE_MANAGER_DIRECTORY);
+if (
+  process.env.YOMNI_TEST_FILE_MANAGER_DIRECTORY ??
+  process.env.PAL_TEST_FILE_MANAGER_DIRECTORY
+) {
+  const source = resolve(
+    process.env.YOMNI_TEST_FILE_MANAGER_DIRECTORY ??
+      process.env.PAL_TEST_FILE_MANAGER_DIRECTORY,
+  );
   await Promise.all(
     ["package.json", "pal-manifest.json"].map((file) =>
       cp(join(source, `${file}`), join(data, `plugins/file-manager/${file}`)),
@@ -318,8 +324,8 @@ let hostLogs = "";
 try {
   const env = {
     ...process.env,
-    PAL_TEST_DATA: data,
-    PAL_PLUGINS_DIR: join(data, "plugins"),
+    YOMNI_TEST_DATA: data,
+    YOMNI_PLUGINS_DIR: join(data, "plugins"),
     ELECTRON_RENDERER_URL: "",
   };
   delete env.ELECTRON_RUN_AS_NODE;

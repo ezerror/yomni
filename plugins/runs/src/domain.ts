@@ -1,13 +1,13 @@
-export * from "@anypal/contracts";
+export * from "@yomni/contracts";
 export type {
   ConversationWorkflowSnapshot as Conversation,
   ConversationWorkflowRun as RunSnapshot,
-} from "@anypal/contracts/conversation-workflow";
-import type * as Legacy from "@anypal/contracts";
+} from "@yomni/contracts/conversation-workflow";
+import type * as Legacy from "@yomni/contracts";
 export type StartRunInput =
-  import("@anypal/contracts/run-execution").RunExecutionInput;
+  import("@yomni/contracts/run-execution").RunExecutionInput;
 export type ScheduledRunTarget =
-  import("@anypal/contracts/run-execution").RunExecutionTarget;
+  import("@yomni/contracts/run-execution").RunExecutionTarget;
 export type CompletedRunObservation = Omit<
   Legacy.CompletedRunObservation,
   "projectId"

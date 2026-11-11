@@ -1,4 +1,4 @@
-import type { RunEvent } from "@anypal/contracts";
+import type { RunEvent } from "@yomni/contracts";
 
 /** Only authoritative record changes can make a previously missing slot admissible. */
 export function toolSlotAdmissionChanged(

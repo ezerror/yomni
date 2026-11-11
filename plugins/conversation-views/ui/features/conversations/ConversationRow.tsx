@@ -1,4 +1,4 @@
-import type { ConversationWorkflowSummary as ConversationSummary } from "@anypal/contracts/conversation-workflow";
+import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
 import { SidebarRowStatus } from "../../app/SidebarRowStatus";
 import {
   LoaderCircle,
@@ -13,14 +13,14 @@ import {
   Eye,
   EyeOff,
   MessageSquare,
-} from "@anypal/ui/icons";
-import { Menu, type MenuItem } from "@anypal/ui/menu";
+} from "@yomni/ui/icons";
+import { Menu, type MenuItem } from "@yomni/ui/menu";
 import { useTranslation } from "react-i18next";
 
 import { ConversationTitle } from "./ConversationTitle";
 import { InlineConversationTitle } from "./InlineConversationTitle";
 import { BackgroundTasks } from "./BackgroundTasks";
-import type { TaskSnapshot } from "@anypal/contracts";
+import type { TaskSnapshot } from "@yomni/contracts";
 
 export type ConversationAction =
   | "pin"

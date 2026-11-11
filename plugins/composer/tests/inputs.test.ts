@@ -9,18 +9,18 @@ import {
   PluginRuntime,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
-import { readPluginManifest } from "@anypal/plugin-host/testing";
-import type { PluginContext, PluginService } from "@anypal/contracts/plugin";
+} from "@yomni/plugin-host";
+import { readPluginManifest } from "@yomni/plugin-host/testing";
+import type { PluginContext, PluginService } from "@yomni/contracts/plugin";
 import {
   ComposerInputsClient,
   COMPOSER_QUERY_CONTRACT,
   COMPOSER_OPERATIONS_CONTRACT,
-} from "@anypal/plugin-sdk/composer";
+} from "@yomni/plugin-sdk/composer";
 import {
   composerSourceContributions,
   COMPOSER_SOURCE_CONTRACT,
-} from "@anypal/plugin-sdk/composer-source";
+} from "@yomni/plugin-sdk/composer-source";
 const require = createRequire(import.meta.url),
   cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {

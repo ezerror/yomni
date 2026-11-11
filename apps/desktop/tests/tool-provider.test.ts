@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PluginRuntime, ResourceLifetime } from "@anypal/plugin-host";
+import { PluginRuntime, ResourceLifetime } from "@yomni/plugin-host";
 import type {
   PluginContext,
   ServiceCallContext,
   ServiceCallerAuthority,
   ToolContribution,
   ToolContext,
-} from "@anypal/contracts";
-import { TOOL_PROVIDER_CONTRACT } from "@anypal/contracts";
+} from "@yomni/contracts";
+import { TOOL_PROVIDER_CONTRACT } from "@yomni/contracts";
 import {
   createToolProvider,
   toolProviderContributions,
@@ -17,7 +17,7 @@ import {
 import {
   TOOL_AUTHORIZATIONS_CONTRACT,
   TOOL_AUTHORIZATION_PERMISSION,
-} from "@anypal/contracts/tool-provider";
+} from "@yomni/contracts/tool-provider";
 import { randomUUID } from "node:crypto";
 import { inferToolProviderMetadata } from "../../../packages/plugin-build/src/tool-provider-metadata.mjs";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
@@ -70,7 +70,7 @@ function fixture(
       apiVersion: 1,
       call: async (_method, input) => {
         const claim =
-          input as import("@anypal/contracts/tool-provider").ToolAuthorizationClaim;
+          input as import("@yomni/contracts/tool-provider").ToolAuthorizationClaim;
         const token = tokens.get(claim.authorization);
         if (!token || token.fingerprint !== toolAuthorizationFingerprint(claim))
           throw new Error("Authorization mismatch");
@@ -137,7 +137,7 @@ function fixture(
       ...input,
       phase: name,
       ...(operationInput === undefined ? {} : { input: operationInput }),
-    } as unknown as import("@anypal/contracts/tool-provider").ToolAuthorizationClaim;
+    } as unknown as import("@yomni/contracts/tool-provider").ToolAuthorizationClaim;
     tokens.set(authorization, {
       fingerprint: toolAuthorizationFingerprint(claim),
       budget: scope.callerAuthority?.permissionBudget ?? grants,
@@ -253,7 +253,7 @@ describe("standard tool provider adapter", () => {
           toolProviderContributions(host, { tools: providerTools }),
       }),
     });
-    let handle!: import("@anypal/contracts").ServiceHandle;
+    let handle!: import("@yomni/contracts").ServiceHandle;
     runtime.add({
       manifest: {
         apiVersion: 1,
@@ -657,7 +657,7 @@ describe("tool provider metadata inference", () => {
           version: "1.0.0",
           type: "module",
           exports: "./dist/index.cjs",
-          devDependencies: { "@anypal/plugin-sdk": "0.1.0" },
+          devDependencies: { "@yomni/plugin-sdk": "0.1.0" },
           pal: {
             id: "example.built-tools",
             apiVersion: 1,
@@ -672,7 +672,7 @@ describe("tool provider metadata inference", () => {
       );
       await writeFile(
         join(root, "src/index.ts"),
-        `import {toolProviderContributions} from '@anypal/plugin-sdk/tool-provider';export const activate=async(host)=>toolProviderContributions(host,{tools:[{definition:${JSON.stringify(declaration.tools[0])},execute:async(input)=>input}]});`,
+        `import {toolProviderContributions} from '@yomni/plugin-sdk/tool-provider';export const activate=async(host)=>toolProviderContributions(host,{tools:[{definition:${JSON.stringify(declaration.tools[0])},execute:async(input)=>input}]});`,
       );
       const { buildPlugin } = await import(
         "../../../packages/plugin-build/dist/build.mjs"

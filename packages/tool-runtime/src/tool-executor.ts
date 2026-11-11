@@ -7,7 +7,7 @@ import type {
   ToolCall,
   ToolContext,
   ToolContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { ToolRegistry, type RegisteredTool } from "./tool-registry";
 import { ToolResultStore, resultReadDefinition } from "./tool-result-store";
 import {
@@ -58,9 +58,9 @@ export class ToolExecutor implements AgentToolExecutor {
       content: string;
       at: number;
       toolProvenance?: NonNullable<
-        import("@anypal/contracts").ChatMessage["toolProvenance"]
+        import("@yomni/contracts").ChatMessage["toolProvenance"]
       >;
-      images?: readonly import("@anypal/contracts").ToolImage[];
+      images?: readonly import("@yomni/contracts").ToolImage[];
     }
   >();
   completedCall(sessionId: string, callId: string) {
@@ -308,8 +308,8 @@ export class ToolExecutor implements AgentToolExecutor {
     call = { ...call, name: this.registry.resolveName(call.name) ?? call.name };
     const key = JSON.stringify([context.sessionId, call.id]);
     let hooks = this.registry.hooks.list(call.name, context);
-    let images: import("@anypal/contracts").ToolImage[] | undefined;
-    let toolProvenance: import("@anypal/contracts").ChatMessage["toolProvenance"];
+    let images: import("@yomni/contracts").ToolImage[] | undefined;
+    let toolProvenance: import("@yomni/contracts").ChatMessage["toolProvenance"];
     const finish = async (content: string) => {
       this.completed.set(key, {
         call,

@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
-import { loadUiComponents } from "@anypal/ui/component-loaders";
-import { Button } from "@anypal/ui/primitives";
-import { UiProvider, useUi } from "@anypal/ui/provider";
+import { loadUiComponents } from "@yomni/ui/component-loaders";
+import { Button } from "@yomni/ui/primitives";
+import { UiProvider, useUi } from "@yomni/ui/provider";
 
 it("loads only requested public exports and shares the existing component and theme identities", async () => {
   const loaded = await loadUiComponents([

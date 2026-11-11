@@ -4,7 +4,7 @@ import {
   type PluginSlotRequest,
   type PluginUiRequest,
   type ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { afterEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { EventEmitter } from "node:events";
@@ -29,7 +29,7 @@ import {
   FrontendServiceBroker,
   PluginRuntime,
   ServiceError,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import { registerSurfaces } from "../src/main/plugin-surfaces/register-surfaces";
 import { SurfaceService } from "../src/main/plugin-surfaces/surface-service";
 import { PanelBinding } from "../src/main/plugin-surfaces/panel-binding";
@@ -37,7 +37,7 @@ import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import { unwrapHostPanelReply } from "../src/shared/host-panel-transport";
 import { unwrapToolSlotReply } from "../src/shared/tool-slot-transport";
 import { currentNativeWindow } from "../src/main/platform/native-window-context";
-import { AGENT_TOOL_PRESENTATION_SLOTS } from "@anypal/contracts/agent-tools";
+import { AGENT_TOOL_PRESENTATION_SLOTS } from "@yomni/contracts/agent-tools";
 import {
   createFrontendServiceHandle,
   createFrontendServiceTransport,

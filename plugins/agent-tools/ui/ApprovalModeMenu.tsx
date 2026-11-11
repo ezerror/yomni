@@ -1,14 +1,14 @@
-import { MenuSurface } from "@anypal/ui/menu";
-import { Tooltip } from "@anypal/ui/tooltip";
+import { MenuSurface } from "@yomni/ui/menu";
+import { Tooltip } from "@yomni/ui/tooltip";
 import {
   Check,
   ChevronDown,
   Hand,
   ShieldAlert,
   ShieldCheck,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { useEffect, useRef } from "react";
-import type { ApprovalMode } from "@anypal/contracts";
+import type { ApprovalMode } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import { useApprovalMode } from "./useApprovalMode";
 import { FullAccessConfirmation } from "./FullAccessConfirmation";
@@ -96,7 +96,7 @@ export function ApprovalModeMenu() {
         </Tooltip>
         <MenuSurface className="approval-mode-popover">
           <p>
-            {zh ? "应如何批准 PAL 操作？" : "How should PAL approve actions?"}
+            {zh ? "应如何批准 Yomni 操作？" : "How should Yomni approve actions?"}
           </p>
           {options.map((item) => {
             const Icon = item.icon;

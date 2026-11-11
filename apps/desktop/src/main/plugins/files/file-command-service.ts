@@ -6,10 +6,10 @@ import {
   FILE_COMMAND_DEFINITIONS,
   FILE_PERMISSION_DEFINITIONS,
   type PluginCommandExecution,
-} from "@anypal/contracts";
-import type { PluginRuntime } from "@anypal/plugin-host";
-import * as fs from "@anypal/plugin-sdk/workspace-fs";
-import { remoteTransport } from "@anypal/plugin-sdk/workspace-transport";
+} from "@yomni/contracts";
+import type { PluginRuntime } from "@yomni/plugin-host";
+import * as fs from "@yomni/plugin-sdk/workspace-fs";
+import { remoteTransport } from "@yomni/plugin-sdk/workspace-transport";
 import {
   basename,
   dirname,
@@ -18,7 +18,7 @@ import {
   join,
   relative,
   resolve,
-} from "@anypal/plugin-sdk/workspace-path";
+} from "@yomni/plugin-sdk/workspace-path";
 import { readDirectoryMetadata } from "./directory-metadata";
 import { FileGrantStore } from "./file-grant-store";
 import { FileAccessPolicy } from "./file-access-policy";
@@ -41,7 +41,7 @@ export class FileCommandService {
     fingerprint: (owner: string) => string | undefined,
     private readonly importChatFile?: (
       path: string,
-    ) => Promise<import("@anypal/contracts").Attachment>,
+    ) => Promise<import("@yomni/contracts").Attachment>,
     additionalRoots?: (
       context: PluginCommandExecution["context"],
     ) => Promise<readonly string[]>,

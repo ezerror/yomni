@@ -5,7 +5,7 @@ import type {
   PluginUiRequest,
   ToolContext,
   WebPreviewState,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   Surface,
   SurfaceService,

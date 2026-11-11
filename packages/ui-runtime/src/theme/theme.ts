@@ -1,8 +1,8 @@
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import {
   applicationServices,
   observeServiceEvents,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { reportOperationError } from "../features/errors/operation-error-events";
 import { preferenceKey, readPreference } from "./preference-storage";
 import { codexThemeSeed, codexThemeColors } from "./codex-themes";
@@ -17,7 +17,7 @@ import {
   typographyCodeFontFamilies,
   type Appearance,
   type AppearancePreset,
-} from "@anypal/ui/appearance";
+} from "@yomni/ui/appearance";
 export type ThemeMode = "system" | "light" | "dark";
 export type UiFont = "system" | "noto" | "yahei";
 export type ContentFont = "ui" | "noto" | "yahei";
@@ -116,7 +116,7 @@ export function themeAccent(
     : preferences.accent;
 }
 export function isAvailableThemePlugin(
-  item: import("@anypal/contracts").PluginStatus,
+  item: import("@yomni/contracts").PluginStatus,
 ): boolean {
   return (
     !!item.manifest.theme && item.effectiveEnabled && item.state === "active"
@@ -124,7 +124,7 @@ export function isAvailableThemePlugin(
 }
 let activeThemePlugin: {
   id: string;
-  definition: import("@anypal/contracts").PluginThemeDefinition;
+  definition: import("@yomni/contracts").PluginThemeDefinition;
   backgroundUrl: string | null;
 } | null = null;
 
@@ -188,7 +188,7 @@ export async function resolveThemePlugin(
 /** Resolve the same appearance tokens sent to isolated plugin views, without probing the DOM. */
 export function pluginThemeSnapshot(
   preferences = readThemePreferences(),
-): import("@anypal/contracts").PluginSurfaceTheme {
+): import("@yomni/contracts").PluginSurfaceTheme {
   const mode = resolvedThemeMode(preferences.mode);
   const variables = appearanceVariables(
     themeAppearance(preferences, mode),
@@ -533,7 +533,7 @@ export function mountAppearancePreferences(
   let revision = -1;
   let active = true;
   const accept = (
-    snapshot: import("@anypal/contracts/application-appearance").ApplicationAppearanceSnapshot,
+    snapshot: import("@yomni/contracts/application-appearance").ApplicationAppearanceSnapshot,
   ) => {
     if (!active || snapshot.revision < revision) return;
     revision = snapshot.revision;

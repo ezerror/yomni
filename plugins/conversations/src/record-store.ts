@@ -21,7 +21,7 @@ import type {
   ConversationRecordReceipt,
   ConversationRecordSnapshot,
   ConversationRecordSummary,
-} from "@anypal/contracts/conversation-records";
+} from "@yomni/contracts/conversation-records";
 
 const id = z.string().uuid();
 const references = z.array(z.string().min(1));

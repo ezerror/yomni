@@ -1,11 +1,11 @@
 import { mkdir, readFile, lstat } from "node:fs/promises";
 import { join, relative } from "node:path";
-import type { PluginLifetime } from "@anypal/contracts/plugin-lifetime";
+import type { PluginLifetime } from "@yomni/contracts/plugin-lifetime";
 import type {
   DirectoryGrantLease,
   DirectoryGrantScope,
-} from "@anypal/contracts/directory-grants";
-import { DirectoryGrantsClient } from "@anypal/plugin-sdk/directory-grants";
+} from "@yomni/contracts/directory-grants";
+import { DirectoryGrantsClient } from "@yomni/plugin-sdk/directory-grants";
 import { directoryId } from "./directories";
 import { writeAtomicText } from "./files";
 

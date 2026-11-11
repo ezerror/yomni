@@ -2,7 +2,7 @@ import type {
   PluginKindDefinition,
   PluginSlotDefinition,
   PluginSlotContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   KindRegistry,
   registerBuiltinKinds,
@@ -162,9 +162,9 @@ export class SlotRegistry {
   }
   /** Read-only kind directory; Native sessions and command capabilities remain separate. */
   catalog(
-    ref: import("@anypal/contracts").PluginKindRef,
+    ref: import("@yomni/contracts").PluginKindRef,
     projectId = "",
-  ): import("@anypal/contracts").PluginSlotCatalogSnapshot {
+  ): import("@yomni/contracts").PluginSlotCatalogSnapshot {
     const kind = this.kinds.resolve(ref);
     if (
       !kind ||

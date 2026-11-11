@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { loadPluginComponent } from "@anypal/ui/plugin-module";
-import type { PluginSlotSnapshot, ToolContext } from "@anypal/contracts";
+import { loadPluginComponent } from "@yomni/ui/plugin-module";
+import type { PluginSlotSnapshot, ToolContext } from "@yomni/contracts";
 import {
   WORKSPACE_MODE_SLOT,
   requiredHostCapabilities,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-registry";
 import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";

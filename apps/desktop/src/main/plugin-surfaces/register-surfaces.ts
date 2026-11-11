@@ -4,11 +4,11 @@ import {
   frontendServiceCallSchema,
   frontendServiceOpenSchema,
   frontendServiceChannelSchema,
-} from "@anypal/plugin-host";
+} from "@yomni/plugin-host";
 import {
   FRONTEND_COMMAND_DEFINITIONS,
   isFrontendCommand,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerPanelMenu, type PanelMenuFrontends } from "./panel-menu";
 import { BrowserWindow, ipcMain } from "electron";
@@ -449,7 +449,7 @@ export function registerSurfaces(
         z.string().uuid().parse(id),
         composerWorkbenchCallSchema.parse(
           call,
-        ) as import("@anypal/contracts").ComposerWorkbenchCall,
+        ) as import("@yomni/contracts").ComposerWorkbenchCall,
       ),
   );
   handle(
@@ -458,7 +458,7 @@ export function registerSurfaces(
       const value = composerDraftBindingSchema.parse(binding);
       return service.commitComposerDraft(
         parent(event),
-        value as import("@anypal/contracts").NativeComposerDraftBinding,
+        value as import("@yomni/contracts").NativeComposerDraftBinding,
         z
           .object({ sessionId: z.string().uuid(), runId: z.string().uuid() })
           .strict()
@@ -476,8 +476,8 @@ export function registerSurfaces(
     service.mount(
       parent(event),
       z.union([surfaceRequestSchema, settingsRequestSchema]).parse(input) as
-        | import("@anypal/contracts").PluginUiRequest
-        | import("@anypal/contracts").PluginSettingsRequest,
+        | import("@yomni/contracts").PluginUiRequest
+        | import("@yomni/contracts").PluginSettingsRequest,
     ),
   );
   handle("surfaces:layout", (event, id: unknown, bounds: unknown) =>
@@ -493,7 +493,7 @@ export function registerSurfaces(
       z.string().uuid().parse(id),
       surfaceRequestSchema.parse(
         input,
-      ) as import("@anypal/contracts").PluginUiRequest,
+      ) as import("@yomni/contracts").PluginUiRequest,
     ),
   );
   handle("surfaces:suspend-panel", (event, id: unknown) =>

@@ -1,14 +1,14 @@
 import { pluginPath } from "../workspace-paths.mjs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
-import { ResourceLifetime } from "@anypal/plugin-host";
+import { ResourceLifetime } from "@yomni/plugin-host";
 import type {
   AgentEvent,
   AgentRuntime,
   AgentRuntimeDependencies,
   ModelRequest,
   PluginModule,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 /** Evaluation consumes the same independently built artifact as the desktop. */
 export class AgentLoop implements AgentRuntime {

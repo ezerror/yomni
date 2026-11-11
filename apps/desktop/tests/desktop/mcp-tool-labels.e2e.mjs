@@ -13,11 +13,11 @@ import React, { useState } from "react";
 import { createRoot } from "react-dom/client";
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import { UiProvider } from "@anypal/ui";
+import { UiProvider } from "@yomni/ui";
 import { PluginUiProvider } from "./src/renderer/src/features/plugin-ui/PluginUiProvider";
 import { ToolTimeline } from "./src/renderer/src/features/chat/ToolTimeline";
 import { zhCN } from "./src/renderer/src/i18n/locales/zh-CN";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 await i18n.use(initReactI18next).init({ lng: "zh-CN", resources: { "zh-CN": { core: zhCN } }, defaultNS: "core" });
 const id = "mcp_01234567890123456789012345678901";
 const native = { id: "native_read", title: "读取文件", description: "", inputSchema: {}, requiredPermissions: [] };
@@ -81,8 +81,11 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...(process.env.PAL_TEST_BROWSER
-      ? { executablePath: process.env.PAL_TEST_BROWSER }
+    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+      ? {
+          executablePath:
+            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+        }
       : process.platform === "win32"
         ? { channel: "msedge" }
         : {}),

@@ -1,5 +1,5 @@
-import type { RunDiagnostic, DiagnosticSink } from "@anypal/contracts";
-export type { RunDiagnostic, DiagnosticSink } from "@anypal/contracts";
+import type { RunDiagnostic, DiagnosticSink } from "@yomni/contracts";
+export type { RunDiagnostic, DiagnosticSink } from "@yomni/contracts";
 
 export function reportDiagnostic(
   sink: DiagnosticSink | undefined,

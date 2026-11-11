@@ -4,15 +4,15 @@ import {
   ToolCatalogExecutor,
   ToolExecutor,
   ToolRegistry,
-} from "@anypal/tool-runtime";
+} from "@yomni/tool-runtime";
 import type { AssistantMessage, Model } from "@earendil-works/pi-ai";
 import { streamSimple as anthropicStreamSimple } from "@earendil-works/pi-ai/api/anthropic-messages";
 import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
-import type { ModelAdapter, ModelRequest } from "@anypal/model-transport";
-import type { ModelInferenceOutputEvent as ModelStreamEvent } from "@anypal/contracts/model-inference";
+import type { ModelAdapter, ModelRequest } from "@yomni/model-transport";
+import type { ModelInferenceOutputEvent as ModelStreamEvent } from "@yomni/contracts/model-inference";
 import { createApiModelAdapter, piApiModel } from "../src/pi-api-adapter";
-import { PiModelAdapter, type PiStreamSource } from "@anypal/model-transport";
-import { piMessages, piReplay } from "@anypal/model-transport";
+import { PiModelAdapter, type PiStreamSource } from "@yomni/model-transport";
+import { piMessages, piReplay } from "@yomni/model-transport";
 import {
   anthropicDone,
   anthropicStart,

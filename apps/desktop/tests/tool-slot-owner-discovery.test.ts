@@ -5,10 +5,10 @@ import type {
   PluginSlotSnapshot,
   ToolContext,
   ServiceCallScope,
-} from "@anypal/contracts";
-import type { AgentToolViewInput } from "@anypal/contracts/agent-tools";
-import type { PluginSource } from "@anypal/plugin-host";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/contracts";
+import type { AgentToolViewInput } from "@yomni/contracts/agent-tools";
+import type { PluginSource } from "@yomni/plugin-host";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import { PluginService } from "../src/main/plugins/plugin-service";
 import { ToolSlotService } from "../src/main/plugin-surfaces/tool-slot-service";
 import { agentToolsRuntime } from "../../../tools/test-fixtures/agent-tools-runtime";

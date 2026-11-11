@@ -6,7 +6,7 @@ import type {
   PluginSlotItem,
   PluginSlotComponentApi,
   PluginSlotServiceRequest,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { createFrontendServiceTransport } from "./frontend-services";
 /** Transport-neutral client. Source identity and scope are never client arguments. */
 export function createSlotsApi(

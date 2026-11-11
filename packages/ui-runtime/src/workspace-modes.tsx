@@ -3,19 +3,19 @@ import type {
   PluginSlotItem,
   PluginSlotMount,
   PluginWorkspaceModeProps,
-} from "@anypal/contracts";
-import { Button } from "@anypal/ui/primitives";
-import { Tabs, TabsList, TabsTrigger, Tooltip } from "@anypal/ui";
-import { DialogNotice } from "@anypal/ui/dialog";
+} from "@yomni/contracts";
+import { Button } from "@yomni/ui/primitives";
+import { Tabs, TabsList, TabsTrigger, Tooltip } from "@yomni/ui";
+import { DialogNotice } from "@yomni/ui/dialog";
 import { usePanels } from "./features/panels/PanelProvider";
 import { usePluginUi } from "./features/plugin-ui/PluginUiProvider";
 import { useStableEvent } from "./hooks/useStableEvent";
-import type { WorkspaceModeEntry } from "@anypal/contracts/application-ui";
+import type { WorkspaceModeEntry } from "@yomni/contracts/application-ui";
 import { panelIcon } from "./features/panels/panel-icons";
 export type {
   WorkspaceModeEntry,
   WorkspaceModes,
-} from "@anypal/contracts/application-ui";
+} from "@yomni/contracts/application-ui";
 
 export function workspaceModeEntries(
   mount: PluginSlotMount,

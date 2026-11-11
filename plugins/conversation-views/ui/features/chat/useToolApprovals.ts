@@ -1,6 +1,6 @@
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
-import type { ToolApprovalRequest } from "@anypal/contracts";
+import type { ToolApprovalRequest } from "@yomni/contracts";
 export function useToolApprovals() {
   const [requests, setRequests] = useState<readonly ToolApprovalRequest[]>([]);
   const [error, setError] = useState("");

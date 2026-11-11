@@ -1,13 +1,13 @@
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Dialog } from "@anypal/ui/dialog";
-import { Button } from "@anypal/ui/primitives";
-import type { SshHostKeyChallenge } from "@anypal/contracts/ssh";
+import { Dialog } from "@yomni/ui/dialog";
+import { Button } from "@yomni/ui/primitives";
+import type { SshHostKeyChallenge } from "@yomni/contracts/ssh";
 import {
   observePluginChanges,
   useApplicationServices,
-} from "@anypal/plugin-sdk/application-clients";
+} from "@yomni/plugin-sdk/application-clients";
 import { reportOperationError } from "../errors/operation-error-events";
 import "./ssh-host-key.css";
 

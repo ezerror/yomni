@@ -4,7 +4,7 @@ import type {
   ModelSelection,
   ConversationExecutorCatalog,
   ConversationExecutorRef,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   Button,
   IconButton,
@@ -26,7 +26,7 @@ import {
   UiProvider,
   Tooltip,
   Menu,
-} from "@anypal/ui";
+} from "@yomni/ui";
 import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
 import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
 import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
@@ -35,7 +35,7 @@ import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
 import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
 import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
-import uiCss from "@anypal/ui/styles.css";
+import uiCss from "@yomni/ui/styles.css";
 import css from "./style.css";
 import { useSnapshot } from "./use-snapshot";
 import { ChannelIcon } from "./channel-icon";
@@ -577,8 +577,8 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
           }}
           title={t("Remove channel", "移除通道")}
           description={t(
-            "The connection will stop. Existing PAL conversations will remain available.",
-            "连接将停止，已有的 PAL 对话仍会保留。",
+            "The connection will stop. Existing Yomni conversations will remain available.",
+            "连接将停止，已有的 Yomni 对话仍会保留。",
           )}
           size="compact"
           footer={

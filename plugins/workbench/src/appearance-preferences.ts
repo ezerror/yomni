@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 import type {
   ApplicationAppearanceSnapshot,
   ApplicationThemeMode,
-} from "@anypal/contracts/application-appearance";
+} from "@yomni/contracts/application-appearance";
 
 export class AppearancePreferences {
   private value: ApplicationAppearanceSnapshot = {

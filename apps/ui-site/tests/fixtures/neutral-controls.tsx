@@ -22,10 +22,10 @@ import {
   TabsList,
   TabsTrigger,
   UiProvider,
-} from "@anypal/ui";
-import { ReasoningEffortControl, type ReasoningEffort } from "@anypal/ui/agent";
-import { File } from "@anypal/ui/icons";
-import css from "@anypal/ui/styles.css?inline";
+} from "@yomni/ui";
+import { ReasoningEffortControl, type ReasoningEffort } from "@yomni/ui/agent";
+import { File } from "@yomni/ui/icons";
+import css from "@yomni/ui/styles.css?inline";
 
 function Preview() {
   const params = new URLSearchParams(location.search);

@@ -1,7 +1,7 @@
 import type {
   CliInstallation,
   ConnectionAdapterDescriptor,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { resolveLaunch, resolveLaunchCandidates } from "./transport/launch";
 import { probeCli } from "./transport/probe";
 

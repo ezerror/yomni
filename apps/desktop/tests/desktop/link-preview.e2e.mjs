@@ -5,7 +5,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import assert from "node:assert/strict";
 
-// Exercise the shipped shared component in PAL's own Electron/Chromium version.
+// Exercise the shipped shared component in Yomni's own Electron/Chromium version.
 const root = resolve(import.meta.dirname, "../../../..");
 const directory = resolve(root, "artifacts/link-preview");
 await mkdir(directory, { recursive: true });
@@ -28,7 +28,7 @@ createRoot(document.getElementById('root')).render(<App/>);document.body.style.m
 );
 await writeFile(
   resolve(directory, "bootstrap.cjs"),
-  `const {app,BrowserWindow}=require('electron');app.whenReady().then(()=>{const w=globalThis.previewWindow=new BrowserWindow({width:760,height:620,show:false,webPreferences:{contextIsolation:true}});w.loadURL(process.env.PAL_PREVIEW_URL)});app.on('window-all-closed',()=>app.quit());`,
+  `const {app,BrowserWindow}=require('electron');app.whenReady().then(()=>{const w=globalThis.previewWindow=new BrowserWindow({width:760,height:620,show:false,webPreferences:{contextIsolation:true}});w.loadURL(process.env.YOMNI_PREVIEW_URL)});app.on('window-all-closed',()=>app.quit());`,
 );
 console.log("Bundling preview fixture");
 await build({
@@ -67,7 +67,7 @@ try {
     args: [resolve(directory, "bootstrap.cjs")],
     env: {
       ...process.env,
-      PAL_PREVIEW_URL: `http://127.0.0.1:${port}/artifacts/link-preview/index.html`,
+      YOMNI_PREVIEW_URL: `http://127.0.0.1:${port}/artifacts/link-preview/index.html`,
     },
   });
   console.log("Electron connected");

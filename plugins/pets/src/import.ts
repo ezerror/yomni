@@ -425,7 +425,7 @@ export async function importPet(
   if (!data || typeof data !== "object" || Array.isArray(data))
     throw new Error("宠物清单必须是对象");
   if (data.format !== undefined && (data.format !== "pal.pet" || data.formatVersion !== 1))
-    throw new Error("不支持的 PAL 宠物包版本");
+    throw new Error("不支持的 Yomni 宠物包版本");
   for (const field of ["id", "displayName", "spritesheetPath"])
     if (
       data[field] !== undefined &&

@@ -1,5 +1,5 @@
 import type { Page } from "puppeteer-core";
-import { webUrl } from "@anypal/plugin-sdk";
+import { webUrl } from "@yomni/plugin-sdk";
 import { readSiteFavicon } from "./page-icon";
 import { observeBingSearch } from "./bing-diagnostics";
 export type EngineId = "duckduckgo" | "bing";

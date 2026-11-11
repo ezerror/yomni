@@ -1,9 +1,9 @@
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 import { domainProjectId } from "../../app/project-scope";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Trash2 } from "@anypal/ui/icons";
-import { unwrapHostResult, type SessionId } from "@anypal/contracts";
+import { Trash2 } from "@yomni/ui/icons";
+import { unwrapHostResult, type SessionId } from "@yomni/contracts";
 import { messageDeletionErrorKey } from "./message-deletion-error";
 
 export interface MessageDeletionContext {

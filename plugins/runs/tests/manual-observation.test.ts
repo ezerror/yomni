@@ -1,6 +1,6 @@
 import { it, expect, vi } from "vitest";
 import { RunObservationService } from "../src/run-observation-service";
-import type { Conversation, SessionId } from "@anypal/contracts";
+import type { Conversation, SessionId } from "@yomni/contracts";
 
 it("bounds manual evidence, isolates projects, rejects duplicates and cancels deletion", async () => {
   const sessionId = "s" as SessionId;

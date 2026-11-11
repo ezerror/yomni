@@ -239,7 +239,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
   }
 });
 
-test("PAL file-manager identity resolves to its independent repository", async () => {
+test("Yomni file-manager identity resolves to its independent repository", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-dev-test-"));
   try {
     const host = root;

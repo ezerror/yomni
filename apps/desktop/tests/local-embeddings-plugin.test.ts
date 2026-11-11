@@ -12,11 +12,11 @@ import { tmpdir } from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import type { ServiceHandle, PluginManifest } from "@anypal/contracts/plugin";
-import { PluginRuntime } from "@anypal/plugin-host";
+import type { ServiceHandle, PluginManifest } from "@yomni/contracts/plugin";
+import { PluginRuntime } from "@yomni/plugin-host";
 import { createPublicCapabilities } from "../../../packages/plugin-sdk/src/public-capabilities";
 import { LocalEmbeddingsClient } from "../../../packages/plugin-sdk/src/local-embeddings";
-import { TaskGateway } from "@anypal/plugin-host";
+import { TaskGateway } from "@yomni/plugin-host";
 import type { PublicSource } from "../src/main/public-capabilities/source";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 

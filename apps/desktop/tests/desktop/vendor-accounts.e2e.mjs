@@ -8,7 +8,7 @@ let app;
 try {
   app = await electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
-    env: { ...process.env, PAL_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
+    env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
   await page.waitForFunction(() => Boolean(window.pal));
@@ -26,9 +26,7 @@ try {
     picker.getByRole("button", { name: /OpenAI \(ChatGPT Plus\/Pro\)/ }),
   ).toBeVisible();
   await expect(picker.getByRole("button", { name: /Anthropic/ })).toBeVisible();
-  const providers = await page.evaluate(() =>
-    window.pal.vendorAccounts.list(),
-  );
+  const providers = await page.evaluate(() => window.pal.vendorAccounts.list());
   expect(providers.length).toBeGreaterThanOrEqual(7);
   console.log(
     "Vendor account picker and provider catalog passed (no live sign-in).",

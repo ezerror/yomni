@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-development-tools",
+  "name": "@yomni/plugin-development-tools",
   "version": "1.0.0",
   "type": "module",
   "description": "Files, search, terminal, Git and remote development tools.",
@@ -8,12 +8,12 @@
     "pal-manifest.json"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack ."
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack ."
   },
   "dependencies": {},
   "devDependencies": {
-    "@anypal/plugin-build": "0.1.0"
+    "@yomni/plugin-build": "0.1.0"
   },
   "pal": {
     "id": "pal.development-tools",

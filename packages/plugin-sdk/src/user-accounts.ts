@@ -1,12 +1,12 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   AccountSession,
   AccountLoginProvider,
   RegisterUserAccount,
   UserAccount,
   UserAccountSessionSnapshot,
-} from "@anypal/contracts/user-accounts";
-export * from "@anypal/contracts/user-accounts";
+} from "@yomni/contracts/user-accounts";
+export * from "@yomni/contracts/user-accounts";
 
 /** Personal account operations. Tokens belong to the provider, never its callers. */
 export class UserAccountsClient {

@@ -1,8 +1,8 @@
 import { domainUiRequest } from "../../scope";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { PluginUiRequest, PluginUiView } from "@anypal/contracts";
+import type { PluginUiRequest, PluginUiView } from "@yomni/contracts";
 import { usePluginUi } from "./PluginUiProvider";
 
 function cancelled(cause: unknown): boolean {

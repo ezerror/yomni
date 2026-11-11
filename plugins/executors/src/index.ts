@@ -3,12 +3,12 @@ import type {
   PluginModule,
   PluginPermissionDefinition,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   EXECUTOR_CATALOG_CONTRACT,
   EXECUTOR_READ_PERMISSION,
-} from "@anypal/contracts";
-import { assertServiceCallPermissions } from "@anypal/plugin-sdk";
+} from "@yomni/contracts";
+import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { ExecutorCatalog } from "./owner";
 import manifest from "../pal-manifest.json";
 

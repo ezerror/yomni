@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { ToolExecution, toolInputTarget } from "@anypal/ui";
+import { ToolExecution, toolInputTarget } from "@yomni/ui";
 
 it.each([
   { query: "Today's headlines" },

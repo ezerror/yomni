@@ -1,4 +1,4 @@
-import type { ModelProtocol } from "@anypal/contracts";
+import type { ModelProtocol } from "@yomni/contracts";
 export * from "./catalog-parser";
 export * from "./model-configuration";
 export * from "./catalog-budget";

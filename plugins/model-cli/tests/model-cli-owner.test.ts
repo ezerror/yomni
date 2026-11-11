@@ -16,28 +16,28 @@ import {
   PluginRuntime,
   parsePluginManifest,
   type PluginSource,
-} from "@anypal/plugin-host";
-import { __bindPluginModule } from "@anypal/plugin-sdk";
+} from "@yomni/plugin-host";
+import { __bindPluginModule } from "@yomni/plugin-sdk";
 import {
   ModelCliClient,
   modelCliRuntime,
   ModelConnectionTasksClient,
-} from "@anypal/plugin-sdk/model-cli";
-import { ModelProfilesClient } from "@anypal/plugin-sdk/model-profiles";
+} from "@yomni/plugin-sdk/model-cli";
+import { ModelProfilesClient } from "@yomni/plugin-sdk/model-profiles";
 import {
   MODEL_CLI_CATALOG_CONTRACT,
   MODEL_CLI_OPERATIONS_CONTRACT,
   MODEL_CLI_RUNTIME_CONTRACT,
   MODEL_CONNECTION_TASKS_CONTRACT,
-} from "@anypal/contracts/model-cli";
-import type { PluginContext, PluginModule } from "@anypal/contracts/plugin";
+} from "@yomni/contracts/model-cli";
+import type { PluginContext, PluginModule } from "@yomni/contracts/plugin";
 import type {
   ChatMessage,
   ModelRequest,
   SessionId,
   RunId,
   StartRunInput,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { activate } from "../src/index";
 import pkg from "../package.json";
 import manifest from "../pal-manifest.json";

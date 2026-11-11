@@ -1,10 +1,10 @@
-import { applicationPlatform } from "@anypal/plugin-sdk/application";
-import { createFrontendServiceHandle } from "@anypal/plugin-sdk/frontend-services";
+import { applicationPlatform } from "@yomni/plugin-sdk/application";
+import { createFrontendServiceHandle } from "@yomni/plugin-sdk/frontend-services";
 import {
   NotificationsClient,
   type NotificationSnapshot,
   type NotificationPresentation,
-} from "@anypal/plugin-sdk/notifications";
+} from "@yomni/plugin-sdk/notifications";
 
 export interface NotificationOverlayInput {
   readonly clientId: string;

@@ -6,14 +6,14 @@ import {
   RotateCcw,
   Settings2,
   UserRound,
-} from "@anypal/ui/icons";
-import { ChatToolbarButton } from "@anypal/ui/chat";
-import { Dialog, DialogSection } from "@anypal/ui/dialog";
+} from "@yomni/ui/icons";
+import { ChatToolbarButton } from "@yomni/ui/chat";
+import { Dialog, DialogSection } from "@yomni/ui/dialog";
 import type {
   ConversationWorkspace,
   ModelProfile,
   ModelSelection,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { ModelMenu } from "./ModelMenu";
 
 interface Props {

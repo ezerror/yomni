@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { readPluginManifest } from "./fixtures/plugin-package";
-import { collectPluginAccess } from "@anypal/ui/plugin-access-catalog";
+import { collectPluginAccess } from "@yomni/ui/plugin-access-catalog";
 
 const directory = fileURLToPath(new URL("../../../plugins", import.meta.url));
 const manifests = readdirSync(directory, { withFileTypes: true })

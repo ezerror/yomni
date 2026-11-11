@@ -9,7 +9,7 @@ const artifacts = resolve("artifacts/desktop", `theme-settings-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
+  YOMNI_TEST_DATA: data,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

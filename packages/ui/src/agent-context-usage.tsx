@@ -13,7 +13,7 @@ export { contextUsageComposition } from "./context-usage-composition.js";
 
 /** Last request counts. Cache is already included in provider inputTokens. */
 export interface AgentContextMetrics {
-  breakdown?: import("@anypal/contracts").ContextBreakdown;
+  breakdown?: import("@yomni/contracts").ContextBreakdown;
   inputTokens: number;
   inputBudget: number;
   outputTokens?: number;

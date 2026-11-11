@@ -1,6 +1,6 @@
 import { type InputHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
-import { Input } from "@anypal/ui/primitives";
+import { Input } from "@yomni/ui/primitives";
 import en from "./locales/en.json";
 import zh from "./locales/zh.json";
 

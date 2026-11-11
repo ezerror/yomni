@@ -1,6 +1,6 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
-import type { HistorySearchPage } from "@anypal/contracts/history-search";
-export * from "@anypal/contracts/history-search";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import type { HistorySearchPage } from "@yomni/contracts/history-search";
+export * from "@yomni/contracts/history-search";
 
 export class HistorySearchClient {
   constructor(private readonly handle: ServiceHandle) {}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ToolContribution } from "@anypal/contracts";
-import { ToolRegistry } from "@anypal/tool-runtime";
+import type { ToolContribution } from "@yomni/contracts";
+import { ToolRegistry } from "@yomni/tool-runtime";
 
 const tool: ToolContribution = {
   definition: {

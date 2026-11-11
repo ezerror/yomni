@@ -1,6 +1,6 @@
 import { stubFrontendServiceCall } from "../../../tools/test-fixtures/frontend-service";
 import { afterEach, expect, it, vi } from "vitest";
-import { RemoteHostError } from "@anypal/contracts";
+import { RemoteHostError } from "@yomni/contracts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { usePluginActions } from "../ui/plugin-api";

@@ -2,11 +2,11 @@ import type {
   PluginContext,
   PluginService,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   NOTIFICATION_ACTIONS,
   type NotificationActionInvocation,
-} from "@anypal/contracts/notifications-entry";
+} from "@yomni/contracts/notifications-entry";
 import { assertServiceCallPermissions } from "./service-authority";
 import { withPalOperationContext } from "./pal-binding";
 

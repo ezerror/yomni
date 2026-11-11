@@ -50,10 +50,10 @@ try {
     args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_DATA_DIR: data,
-      PAL_PLUGINS_DIR: bundled,
-      PAL_TRUSTED_CORE_PLUGINS_DIR: bundled,
+      YOMNI_TEST_DATA: data,
+      YOMNI_DATA_DIR: data,
+      YOMNI_PLUGINS_DIR: bundled,
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundled,
       ELECTRON_RENDERER_URL: renderer?.resolvedUrls.local[0] ?? "",
     },
   });

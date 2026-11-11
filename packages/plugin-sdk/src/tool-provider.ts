@@ -18,7 +18,7 @@ import {
   type ToolProviderCatalog,
   type ToolAuthorizationGrant,
   type ToolAuthorizationPhase,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   PluginContext,
   PluginContributions,
@@ -29,7 +29,7 @@ import type {
   ToolContribution,
   ToolContext,
   ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export { TOOL_PROVIDER_CONTRACT, toolProviderServiceId };
 export {
@@ -132,7 +132,7 @@ export function createToolProviderState(
   host: PluginContext,
   contributions: readonly ToolContribution[],
   options: {
-    readonly lifetime?: import("@anypal/contracts").PluginLifetime;
+    readonly lifetime?: import("@yomni/contracts").PluginLifetime;
     readonly revision?: string;
   } = {},
 ): { readonly service: PluginService; settled(): Promise<void> } {

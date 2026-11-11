@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
-import type { PluginUiRequest } from "@anypal/plugin-sdk";
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
-import { definePlugin } from "@anypal/plugin-sdk";
+import type { PluginUiRequest } from "@yomni/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
+import { definePlugin } from "@yomni/plugin-sdk";
 import { registerTerminalPresentation } from "../src/presentation";
-import type { PluginContext } from "@anypal/plugin-sdk";
+import type { PluginContext } from "@yomni/plugin-sdk";
 import { InteractiveCommands } from "../src/interactive";
 import type { TerminalSessions } from "../src/sessions";
 
@@ -27,8 +27,8 @@ async function fixture() {
     snapshot: vi.fn(),
     snapshotForCall: vi.fn(),
   } as unknown as TerminalSessions;
-  const registered = await definePlugin((pal) =>
-    registerTerminalPresentation(pal, sessions, interactive),
+  const registered = await definePlugin((yomni) =>
+    registerTerminalPresentation(yomni, sessions, interactive),
   ).activate({ signal: context.signal } as PluginContext);
   const command = registered!.commands!.find(
     (item) => item.id === "pal.terminal.presentation.read",

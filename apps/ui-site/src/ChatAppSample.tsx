@@ -13,8 +13,8 @@ import {
   Settings2,
   Sparkles,
   Trash2,
-} from "@anypal/ui/icons";
-import { PalLogo } from "@anypal/ui";
+} from "@yomni/ui/icons";
+import { YomniLogo } from "@yomni/ui";
 import lucaIcon from "./assets/luca.png";
 import WebResult from "../../../plugins/websearch/ui/web-result";
 import {
@@ -55,7 +55,7 @@ import {
   ScrollArea,
   useUi,
   type Locale,
-} from "@anypal/ui";
+} from "@yomni/ui";
 
 type Stage =
   | "thinking"
@@ -646,8 +646,8 @@ export default function ChatAppSample({ locale }: { locale: Locale }) {
     <AnimatedSidebar aria-label={t("会话侧栏", "Conversation sidebar")}>
       <AnimatedSidebarContent className="sample-chat-sidebar-content">
         <AnimatedSidebarHeader className="sample-chat-brand">
-          <PalLogo className="sample-chat-mascot" />
-          <strong>PAL</strong>
+          <YomniLogo className="sample-chat-mascot" />
+          <strong>Yomni</strong>
         </AnimatedSidebarHeader>
         <AnimatedSidebarItem
           icon={<MessageSquarePlus size={16} />}
@@ -988,7 +988,7 @@ export default function ChatAppSample({ locale }: { locale: Locale }) {
             </ChatMessageList>
           ) : (
             <ChatEmptyState
-              icon={<PalLogo />}
+              icon={<YomniLogo />}
               title={t("我们要做些什么?", "What shall we do?")}
               description={t(
                 "核心保持精简，具体能力通过明确授权的插件提供。",
@@ -1041,8 +1041,8 @@ export default function ChatAppSample({ locale }: { locale: Locale }) {
             onValueChange={setDraft}
             onSubmit={send}
             placeholder={t(
-              "告诉 PAL 你想完成什么……",
-              "Tell PAL what you want to do…",
+              "告诉 Yomni 你想完成什么……",
+              "Tell Yomni what you want to do…",
             )}
             submitLabel={t("发送消息", "Send message")}
             options={

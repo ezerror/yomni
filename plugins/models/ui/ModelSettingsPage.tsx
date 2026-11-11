@@ -1,16 +1,16 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import type { LocalEmbeddingsClient } from "@anypal/plugin-sdk/local-embeddings";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import type { LocalEmbeddingsClient } from "@yomni/plugin-sdk/local-embeddings";
 
 import "./models.css";
 import { AgentConnectionsSection } from "./AgentConnectionsSection";
 import { useEffect, useState } from "react";
-import { Plus, Search } from "@anypal/ui/icons";
-import { Button, Input } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
-import { Tabs, TabsList, TabsTrigger } from "@anypal/ui/tabs";
-import { SettingsPage } from "@anypal/ui/settings";
+import { Plus, Search } from "@yomni/ui/icons";
+import { Button, Input } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { Tabs, TabsList, TabsTrigger } from "@yomni/ui/tabs";
+import { SettingsPage } from "@yomni/ui/settings";
 import { useTranslation } from "react-i18next";
-import type { ModelProfile } from "@anypal/contracts";
+import type { ModelProfile } from "@yomni/contracts";
 import { ServiceProfileCard } from "./ServiceProfileCard";
 import { ServiceProfileDialog } from "./ServiceProfileDialog";
 import { EmbeddingServiceDialog } from "./EmbeddingServiceDialog";
@@ -172,8 +172,8 @@ export function ModelSettingsPage({
               : page === "cli"
                 ? t("connections.description")
                 : label(
-                    "使用厂商账户额度，由 PAL 执行对话和工具。",
-                    "Use your provider account with PAL's conversation and tools.",
+                    "使用厂商账户额度，由 Yomni 执行对话和工具。",
+                    "Use your provider account with Yomni's conversation and tools.",
                   )
         }
         actions={

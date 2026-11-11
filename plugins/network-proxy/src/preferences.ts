@@ -8,7 +8,7 @@ import {
   type NetworkProxyTestResult,
   type NativeNetworkConfiguration,
   type NativeNetworkStatus,
-} from "@anypal/contracts/network-proxy";
+} from "@yomni/contracts/network-proxy";
 import { readJson, writeJson } from "./private-json";
 export class NetworkPreferences {
   private settings: NetworkProxySettings = { mode: "system" };

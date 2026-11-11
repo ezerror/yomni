@@ -1,10 +1,10 @@
 import {
   COMPOSER_ATTACHMENT_DRAFT_TOPIC,
   type ComposerAttachmentDraft,
-} from "@anypal/contracts/composer-attachments";
-import type { ApplicationPlatform } from "@anypal/contracts/platform-window";
-import type { ComposerDraftController } from "@anypal/plugin-sdk/composer-ui";
-import { composerDraftKey } from "@anypal/plugin-sdk/composer-ui";
+} from "@yomni/contracts/composer-attachments";
+import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
+import type { ComposerDraftController } from "@yomni/plugin-sdk/composer-ui";
+import { composerDraftKey } from "@yomni/plugin-sdk/composer-ui";
 
 /** The source scope is supplied by the host, independently of the currently visible chat. */
 export function mountComposerAttachments(controller: ComposerDraftController, platform: ApplicationPlatform): () => void {

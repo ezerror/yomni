@@ -7,8 +7,8 @@ import {
   TabsList,
   TabsTrigger,
   Tooltip,
-} from "@anypal/ui";
-import { Plus, Trash2 } from "@anypal/ui/icons";
+} from "@yomni/ui";
+import { Plus, Trash2 } from "@yomni/ui/icons";
 import {
   conditionCases,
   conditionElseId,

@@ -5,8 +5,8 @@ import { nextOccurrence, type Recurrence } from "./recurrence";
 import type {
   RunExecutionTarget as ScheduledRunTarget,
   RunSchedulingOperations as PluginSchedulingApi,
-} from "@anypal/contracts/run-execution";
-import type { CompletedRunObservation } from "@anypal/plugin-sdk/agent";
+} from "@yomni/contracts/run-execution";
+import type { CompletedRunObservation } from "@yomni/plugin-sdk/agent";
 
 export interface ScheduledJob {
   id: string;

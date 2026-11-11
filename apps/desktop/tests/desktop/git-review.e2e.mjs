@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const ordinary = process.env.PAL_REVIEW_PLAIN === "1";
+const ordinary =
+  (process.env.YOMNI_REVIEW_PLAIN ?? process.env.PAL_REVIEW_PLAIN) === "1";
 const data = await mkdtemp(join(tmpdir(), "pal-review-"));
 const workspace = join(data, "workspace"),
   artifacts = resolve(
@@ -60,9 +61,9 @@ try {
     args: ["--disable-gpu", resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
-      PAL_PLUGINS_DIR: bundledPluginPath(""),
-      PAL_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
+      YOMNI_TEST_DATA: data,
+      YOMNI_PLUGINS_DIR: bundledPluginPath(""),
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
       ELECTRON_RENDERER_URL: "",
     },
   });

@@ -1,23 +1,23 @@
-import type { ModelAdapter } from "@anypal/contracts/agent";
+import type { ModelAdapter } from "@yomni/contracts/agent";
 import type {
   ModelSelection,
   ModelProviderReference,
-} from "@anypal/contracts/model-profiles";
+} from "@yomni/contracts/model-profiles";
 import type {
   ServiceHandle,
   ServiceContract,
   ServiceBinding,
-} from "@anypal/contracts/plugin";
-import { MODEL_INFERENCE_CONTRACT } from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/plugin";
+import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
 import {
   modelInferenceAdapter,
   type ModelInferenceClientOptions,
-} from "@anypal/plugin-sdk/model-inference";
+} from "@yomni/plugin-sdk/model-inference";
 export {
   modelInferenceAdapter,
   modelInferenceError,
-} from "@anypal/plugin-sdk/model-inference";
-export type { ModelInferenceClientOptions } from "@anypal/plugin-sdk/model-inference";
+} from "@yomni/plugin-sdk/model-inference";
+export type { ModelInferenceClientOptions } from "@yomni/plugin-sdk/model-inference";
 
 /** Transitional host connection. Workflow plugins use an ordinary declared handle instead. */
 export function connectModelInference(

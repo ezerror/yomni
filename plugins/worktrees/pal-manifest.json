@@ -1,6 +1,6 @@
 {
   "title": "Worktrees",
-  "author": "PAL",
+  "author": "Yomni",
   "category": "development",
   "icon": "git-branch",
   "workspaceTargets": ["local"],

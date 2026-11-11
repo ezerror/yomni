@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type {
   PluginUiDescriptor,
   PluginUiContribution,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 import { usePluginComposerModes } from "../ui/features/chat/usePluginComposerModes";
 
@@ -15,8 +15,8 @@ const ui = vi.hoisted(() => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ i18n: { language: ui.locale } }),
 }));
-vi.mock("@anypal/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({}) }));
-vi.mock("@anypal/ui-runtime", () => ({
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({}) }));
+vi.mock("@yomni/ui-runtime", () => ({
   useUiPosition: () => ui.descriptors,
   usePluginUi: () => ({
     projectId: "project",

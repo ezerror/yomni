@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { SessionId } from "@anypal/contracts";
+import type { SessionId } from "@yomni/contracts";
 import { RunService } from "../src/run-service";
 
 it.each([false, true])(

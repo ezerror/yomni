@@ -6,10 +6,10 @@ import {
   ModelCard,
   ModelSelector,
   UiProvider,
-} from "@anypal/ui";
-import { ReasoningEffortControl, type ReasoningEffort } from "@anypal/ui/agent";
-import { Brain } from "@anypal/ui/icons";
-import "@anypal/ui/styles.css";
+} from "@yomni/ui";
+import { ReasoningEffortControl, type ReasoningEffort } from "@yomni/ui/agent";
+import { Brain } from "@yomni/ui/icons";
+import "@yomni/ui/styles.css";
 
 function Preview() {
   const [dark, setDark] = useState(false);

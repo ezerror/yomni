@@ -12,8 +12,8 @@ await mkdir(directory);
 const renderer = await createTestRenderer(data);
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_DATA_DIR: data,
+  YOMNI_TEST_DATA: data,
+  YOMNI_DATA_DIR: data,
   ELECTRON_RENDERER_URL: renderer.resolvedUrls.local[0],
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -28,7 +28,8 @@ try {
   });
   app.process().stderr?.on("data", (chunk) => {
     stderr.push(String(chunk));
-    if (process.env.PAL_E2E_VERBOSE === "1") process.stderr.write(chunk);
+    if ((process.env.YOMNI_E2E_VERBOSE ?? process.env.PAL_E2E_VERBOSE) === "1")
+      process.stderr.write(chunk);
   });
   const account = await app.firstWindow();
   await account.waitForFunction(() => !!window.pal?.userAccounts);

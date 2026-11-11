@@ -40,7 +40,7 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
     });
     const execute = (
       input: unknown,
-      context: import("@anypal/contracts").ToolContext,
+      context: import("@yomni/contracts").ToolContext,
     ) => provider.invoke("todo_manage", input, context);
     const context = {
       sessionId: "s",

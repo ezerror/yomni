@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { ProjectSnapshot } from "@anypal/contracts";
+import type { ProjectSnapshot } from "@yomni/contracts";
 
 /** A pending view is not an empty catalog and cannot invalidate saved navigation. */
 export function useProjectScopeRestore({

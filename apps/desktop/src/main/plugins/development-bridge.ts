@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { samePluginApproval, type PluginManifest } from "@anypal/contracts";
+import { samePluginApproval, type PluginManifest } from "@yomni/contracts";
 import { localPluginSource } from "./local-plugin-source";
 import { developmentPackageDigest } from "./packages/development-package";
 import type { PluginService } from "./plugin-service";
@@ -17,7 +17,8 @@ export async function startDevelopmentBridge(options: {
   const token = randomBytes(32).toString("hex");
   const sessionId = randomUUID();
   const approvals = new Map<string, PluginManifest>();
-  const launch = process.env.PAL_DEV_SESSION_ID;
+  const launch =
+    process.env.YOMNI_DEV_SESSION_ID ?? process.env.PAL_DEV_SESSION_ID;
   const approvalsFile =
     launch && /^[a-zA-Z0-9-]{1,80}$/.test(launch)
       ? join(options.directory, `approvals-${launch}.json`)

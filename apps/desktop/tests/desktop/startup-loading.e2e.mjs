@@ -95,12 +95,16 @@ const server = createServer(async (request, response) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const env = {
   ...process.env,
-  PAL_DATA_DIR: data,
-  PAL_TEST_DATA: data,
-  PAL_TEST_CLOSE_DIALOG: "1",
-  PAL_DEFAULT_CONFIG: resolve("config/default.yml"),
-  PAL_TRUSTED_CORE_PLUGINS_DIR: process.env.PAL_PLUGINS_DIR,
-  ELECTRON_RENDERER_URL: process.env.PAL_STARTUP_RENDERER_URL ?? "",
+  YOMNI_DATA_DIR: data,
+  YOMNI_TEST_DATA: data,
+  YOMNI_TEST_CLOSE_DIALOG: "1",
+  YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR:
+    process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR,
+  ELECTRON_RENDERER_URL:
+    process.env.YOMNI_STARTUP_RENDERER_URL ??
+    process.env.PAL_STARTUP_RENDERER_URL ??
+    "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
 let app;
@@ -141,7 +145,10 @@ try {
     }),
   );
   let page;
-  if (process.env.PAL_STARTUP_RENDERER_URL) {
+  if (
+    process.env.YOMNI_STARTUP_RENDERER_URL ??
+    process.env.PAL_STARTUP_RENDERER_URL
+  ) {
     await expect
       .poll(
         () =>
@@ -152,7 +159,10 @@ try {
                 !candidate.isClosed() &&
                 candidate
                   .url()
-                  .startsWith(process.env.PAL_STARTUP_RENDERER_URL) &&
+                  .startsWith(
+                    process.env.YOMNI_STARTUP_RENDERER_URL ??
+                      process.env.PAL_STARTUP_RENDERER_URL,
+                  ) &&
                 !candidate.url().includes("#"),
             ),
         { timeout: 60000 },
@@ -163,7 +173,12 @@ try {
       .find(
         (candidate) =>
           !candidate.isClosed() &&
-          candidate.url().startsWith(process.env.PAL_STARTUP_RENDERER_URL) &&
+          candidate
+            .url()
+            .startsWith(
+              process.env.YOMNI_STARTUP_RENDERER_URL ??
+                process.env.PAL_STARTUP_RENDERER_URL,
+            ) &&
           !candidate.url().includes("#"),
       );
   } else page = await workspacePage(app);
@@ -181,7 +196,10 @@ try {
     );
   // A cold workspace must fill its surface before any optional page supplies CSS.
   await verifyWorkspaceLayout(page, "cold-start-before-settings");
-  if (process.env.PAL_STARTUP_RENDERER_URL)
+  if (
+    process.env.YOMNI_STARTUP_RENDERER_URL ??
+    process.env.PAL_STARTUP_RENDERER_URL
+  )
     for (const name of initial)
       assert(
         !/SettingsPage\.tsx|PluginSettingsPage\.tsx|ConnectorWorkbench\.tsx|file-icon-assets|rehype-highlight/.test(

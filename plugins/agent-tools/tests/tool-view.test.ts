@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import type { PluginSource } from "@anypal/plugin-host";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+import type { PluginSource } from "@yomni/plugin-host";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import { conversationOwner } from "../../../tools/test-fixtures/conversation-owner";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 

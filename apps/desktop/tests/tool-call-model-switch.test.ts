@@ -20,20 +20,20 @@ import type {
   RunEvent,
   SessionEvent,
   SessionId,
-} from "@anypal/contracts";
-import type { ToolContribution } from "@anypal/contracts";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/contracts";
+import type { ToolContribution } from "@yomni/contracts";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import { attachRunOwner } from "./fixtures/run-owner";
 import {
   PiModelAdapter,
   modelInferenceService,
   streamModelInference,
-} from "@anypal/model-transport";
-import { parsePluginManifest } from "@anypal/plugin-host";
+} from "@yomni/model-transport";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import {
   MODEL_INFERENCE_CONTRACT,
   type ModelInferenceRequest,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import { modelOwnerFixture } from "./fixtures/model-owner";
 import {
   startConversationRuntime,

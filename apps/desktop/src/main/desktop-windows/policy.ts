@@ -1,4 +1,4 @@
-import type { PluginDesktopWindowOptions } from "@anypal/contracts";
+import type { PluginDesktopWindowOptions } from "@yomni/contracts";
 
 export function validateDesktopWindow(value: PluginDesktopWindowOptions): void {
   if (

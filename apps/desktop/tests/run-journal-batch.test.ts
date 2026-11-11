@@ -1,8 +1,8 @@
 import { expect, it, vi } from "vitest";
 import { ServiceRegistry } from "../../../packages/plugin-host/src/service-registry";
 import { runStateClient } from "../../../packages/plugin-sdk/src/run-state";
-import { RUN_JOURNAL_WRITE } from "@anypal/contracts/run-state";
-import type { PluginService, SessionEvent } from "@anypal/contracts";
+import { RUN_JOURNAL_WRITE } from "@yomni/contracts/run-state";
+import type { PluginService, SessionEvent } from "@yomni/contracts";
 
 function client(methods: PluginService["methods"]) {
   const registry = new ServiceRegistry(() => true);

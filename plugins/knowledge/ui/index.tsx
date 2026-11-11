@@ -1,7 +1,7 @@
 import React from "react";
 import { App } from "./workbench.tsx";
-import uiCss from "@anypal/ui/styles.css";
-import markdownCss from "@anypal/ui/markdown.css";
+import uiCss from "@yomni/ui/styles.css";
+import markdownCss from "@yomni/ui/markdown.css";
 import editorCss from "@blocknote/mantine/style.css";
 import workbenchCss from "./style.css";
 import type { WorkbenchApi } from "./host-api.ts";

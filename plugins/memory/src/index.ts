@@ -1,15 +1,15 @@
-import { agentSupportContributions } from "@anypal/plugin-sdk/agent-support-provider";
-import { toolProviderContributions } from "@anypal/plugin-sdk/tool-provider";
-import type { PluginContext } from "@anypal/contracts/plugin";
-import type { AgentPluginCapabilities } from "@anypal/plugin-sdk/agent";
-import type { DesktopPluginCapabilities } from "@anypal/plugin-sdk/desktop";
+import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
+import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
+import type { PluginContext } from "@yomni/contracts/plugin";
+import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
+import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
-import type { PluginModule, ToolDefinition } from "@anypal/contracts";
+import type { PluginModule, ToolDefinition } from "@yomni/contracts";
 import manifest from "../pal-manifest.json";
 import { EngineRuntime } from "./engine.ts";
 import { Memory } from "./memory.ts";
 import { Store } from "./store.ts";
-import { BackgroundModelsClient } from "@anypal/plugin-sdk/background-models";
+import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models";
 import type { MemoryConfig, MemoryRow, MemoryView } from "./types.ts";
 
 type DomainPluginContext = PluginContext &

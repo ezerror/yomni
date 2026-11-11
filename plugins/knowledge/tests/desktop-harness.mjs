@@ -14,7 +14,7 @@ export async function startDesktop({
 } = {}) {
   const root = resolve(import.meta.dirname, ".."),
     host = resolve(
-      process.env.PAL_HOST_WORKSPACE || resolve(root, "../.."),
+      (process.env.YOMNI_HOST_WORKSPACE ?? process.env.PAL_HOST_WORKSPACE) || resolve(root, "../.."),
       "apps/desktop",
     );
   const hostRequire = createRequire(join(host, "package.json"));
@@ -135,10 +135,10 @@ export async function startDesktop({
       args: ["--disable-gpu", join(host, "tests/desktop/bootstrap.mjs")],
       env: {
         ...process.env,
-        PAL_TEST_DATA: data,
-        PAL_DATA_DIR: data,
-        PAL_PLUGINS_DIR: join(data, "plugins"),
-        PAL_TRUSTED_CORE_PLUGINS_DIR: join(data, "plugins"),
+        YOMNI_TEST_DATA: data,
+        YOMNI_DATA_DIR: data,
+        YOMNI_PLUGINS_DIR: join(data, "plugins"),
+        YOMNI_TRUSTED_CORE_PLUGINS_DIR: join(data, "plugins"),
         ELECTRON_RENDERER_URL: renderer.resolvedUrls.local[0],
       },
     });

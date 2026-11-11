@@ -17,17 +17,31 @@ import { createCases } from "./all-tools-cases.mjs";
 // Run from any directory. No user profile, external model, or mutable plugin root is used.
 const desktop = fileURLToPath(new URL("../../", import.meta.url));
 const artifacts = resolve(
-  process.env.PAL_ALL_TOOLS_ARTIFACTS ||
+  (process.env.YOMNI_ALL_TOOLS_ARTIFACTS ??
+    process.env.PAL_ALL_TOOLS_ARTIFACTS) ||
     join(desktop, "artifacts/desktop", `all-tools-${Date.now()}`),
 );
 const profile = join(artifacts, "profile");
 const workspace = join(artifacts, "workspace");
 let plugins =
-  process.env.PAL_E2E_PLUGINS && resolve(process.env.PAL_E2E_PLUGINS);
-const hostOut = resolve(process.env.PAL_E2E_HOST_OUT || join(desktop, "out"));
-const timeout = Number(process.env.PAL_ALL_TOOLS_TIMEOUT_MS || 45000);
-const focusedBrowser = process.env.PAL_ALL_TOOLS_FOCUSED_BROWSER === "1";
-const requestedCases = process.env.PAL_ALL_TOOLS_CASES?.split(",")
+  (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) &&
+  resolve(process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS);
+const hostOut = resolve(
+  (process.env.YOMNI_E2E_HOST_OUT ?? process.env.PAL_E2E_HOST_OUT) ||
+    join(desktop, "out"),
+);
+const timeout = Number(
+  (process.env.YOMNI_ALL_TOOLS_TIMEOUT_MS ??
+    process.env.PAL_ALL_TOOLS_TIMEOUT_MS) ||
+    45000,
+);
+const focusedBrowser =
+  (process.env.YOMNI_ALL_TOOLS_FOCUSED_BROWSER ??
+    process.env.PAL_ALL_TOOLS_FOCUSED_BROWSER) === "1";
+const requestedCases = (
+  process.env.YOMNI_ALL_TOOLS_CASES ?? process.env.PAL_ALL_TOOLS_CASES
+)
+  ?.split(",")
   .map((value) => value.trim())
   .filter(Boolean);
 if (!plugins) {
@@ -252,7 +266,7 @@ async function modelRequest(request, response) {
       !userText(item).startsWith("[Subagent report:"),
   );
   const content = userText(user);
-  const marker = active && `PAL_ALL_TOOLS_CASE:${active.spec.id}`;
+  const marker = active && `YOMNI_ALL_TOOLS_CASE:${active.spec.id}`;
   const row = {
     at: Date.now(),
     model: body.model,
@@ -834,7 +848,8 @@ try {
   const bootstrap = join(artifacts, "bootstrap.mjs");
   const observerFile = join(artifacts, "terminal-ipc.jsonl");
   const observer =
-    process.env.PAL_ALL_TOOLS_TERMINAL_DIAGNOSTICS !== "0"
+    (process.env.YOMNI_ALL_TOOLS_TERMINAL_DIAGNOSTICS ??
+      process.env.PAL_ALL_TOOLS_TERMINAL_DIAGNOSTICS) !== "0"
       ? `const {installTerminalIpcObserver}=await import(${JSON.stringify(new URL("./all-tools-terminal-observer.mjs", import.meta.url).href)});\nglobalThis.__allToolsTerminalObserver=await installTerminalIpcObserver({ipcMain,outputPath:${JSON.stringify(observerFile)}});\n`
       : "";
   result.terminalObserver = observer ? observerFile : null;
@@ -860,23 +875,27 @@ try {
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
   const env = {
     ...process.env,
-    PAL_TEST_DATA: profile,
-    PAL_DATA_DIR: profile,
-    PAL_DEFAULT_CONFIG: join(desktop, "config/default.yml"),
-    PAL_PLUGINS_DIR: plugins,
-    PAL_TRUSTED_CORE_PLUGINS_DIR: plugins,
+    YOMNI_TEST_DATA: profile,
+    YOMNI_DATA_DIR: profile,
+    YOMNI_DEFAULT_CONFIG: join(desktop, "config/default.yml"),
+    YOMNI_PLUGINS_DIR: plugins,
+    YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
     ELECTRON_RENDERER_URL: "",
   };
   delete env.ELECTRON_RUN_AS_NODE;
-  delete env.PAL_DEV_BRIDGE_DIR;
-  delete env.PAL_CONFIG;
+  delete env.YOMNI_DEV_BRIDGE_DIR;
+  delete env.YOMNI_CONFIG;
   app = await electron.launch({
     args: [bootstrap],
     env,
     cwd: desktop,
     timeout: 60000,
-    ...(process.env.PAL_E2E_ELECTRON
-      ? { executablePath: resolve(process.env.PAL_E2E_ELECTRON) }
+    ...((process.env.YOMNI_E2E_ELECTRON ?? process.env.PAL_E2E_ELECTRON)
+      ? {
+          executablePath: resolve(
+            process.env.YOMNI_E2E_ELECTRON ?? process.env.PAL_E2E_ELECTRON,
+          ),
+        }
       : {}),
   });
   child = app.process();
@@ -1372,7 +1391,7 @@ try {
         const editor = page.locator(".composer textarea");
         await expect(editor).toBeEditable();
         await editor.fill(
-          `PAL_ALL_TOOLS_CASE:${spec.id}\nCreate a browser tab for the local fixture and take a screenshot.`,
+          `YOMNI_ALL_TOOLS_CASE:${spec.id}\nCreate a browser tab for the local fixture and take a screenshot.`,
         );
         const send = page.getByRole("button", { name: /^(发送|Send)$/ });
         await send.evaluate((button) =>
@@ -1435,7 +1454,7 @@ try {
             {
               projectId: project.id,
               sessionId: conversation.id,
-              content: `PAL_ALL_TOOLS_CASE:${spec.id}\nExecute the deterministic local acceptance steps.`,
+              content: `YOMNI_ALL_TOOLS_CASE:${spec.id}\nExecute the deterministic local acceptance steps.`,
               selection,
               ...(state.executor ? { executor: state.executor } : {}),
               ...(state.attachmentIds
@@ -1457,7 +1476,7 @@ try {
         await expect(
           page
             .locator('[data-message-role="user"]')
-            .filter({ hasText: `PAL_ALL_TOOLS_CASE:${spec.id}` }),
+            .filter({ hasText: `YOMNI_ALL_TOOLS_CASE:${spec.id}` }),
         ).toBeVisible();
         await expect(page.locator(".composer textarea")).toBeEditable();
         await page.evaluate(

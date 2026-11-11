@@ -4,11 +4,11 @@ import {
   parseCompositionDocument,
   resolveComposition,
   dumpComposition,
-} from "@anypal/plugin-host";
-import { AgentPluginRuntime as PluginRuntime } from "@anypal/agent-host";
-import type { PluginSource } from "@anypal/plugin-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import type { ServiceHandle, PluginManifest } from "@anypal/contracts";
+} from "@yomni/plugin-host";
+import { AgentPluginRuntime as PluginRuntime } from "@yomni/agent-host";
+import type { PluginSource } from "@yomni/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import type { ServiceHandle, PluginManifest } from "@yomni/contracts";
 
 const contract = "example.text-transform";
 const manifest = (id: string, extra: Partial<PluginManifest> = {}) =>

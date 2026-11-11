@@ -1,12 +1,12 @@
 import type { Model } from "@earendil-works/pi-ai";
-import type { ServiceHandle } from "@anypal/contracts/plugin";
-import type { ModelInferenceRequest } from "@anypal/contracts/model-inference";
-import { modelInferenceAdapter } from "@anypal/agent-host";
+import type { ServiceHandle } from "@yomni/contracts/plugin";
+import type { ModelInferenceRequest } from "@yomni/contracts/model-inference";
+import { modelInferenceAdapter } from "@yomni/agent-host";
 import {
   PiModelAdapter,
   streamModelInference,
   type PiStreamSource,
-} from "@anypal/model-transport";
+} from "@yomni/model-transport";
 
 /** A fixed protocol benchmark, independent of the application data owners. The key stays in memory. */
 export function evaluationModelAdapter(

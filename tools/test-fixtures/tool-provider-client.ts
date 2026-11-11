@@ -7,16 +7,16 @@ import type {
   ServiceCallContext,
   ServiceCallerAuthority,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   ToolAuthorizationClaim,
   ToolProviderCatalog,
   ToolProviderPreparation,
-} from "@anypal/contracts/tool-provider";
-import { TOOL_AUTHORIZATION_PERMISSION } from "@anypal/contracts/tool-provider";
-import { toolAuthorizationFingerprint } from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/contracts/tool-provider";
+import { TOOL_AUTHORIZATION_PERMISSION } from "@yomni/contracts/tool-provider";
+import { toolAuthorizationFingerprint } from "@yomni/plugin-sdk/tool-provider";
 import { ResourceLifetime } from "../../packages/plugin-host/src/resource-lifetime";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { parsePluginManifest } from "@yomni/plugin-host";
 export { readPluginManifest } from "../../packages/plugin-host/src/testing";
 
 /**
@@ -242,7 +242,7 @@ export async function toolProviderFixture(
         context,
       );
       return service.methods.validate!.call(request, scope(context)) as Promise<
-        import("@anypal/contracts/tool-provider").ToolProviderValidation
+        import("@yomni/contracts/tool-provider").ToolProviderValidation
       >;
     },
     async invoke(id: string, input: unknown, context: ToolContext) {

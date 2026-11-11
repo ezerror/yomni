@@ -4,8 +4,8 @@ import { createRequire } from "node:module";
 import { isAbsolute, join, relative } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { PluginRuntime } from "@anypal/plugin-host";
-import type { PluginContext, PluginManifest } from "@anypal/contracts/plugin";
+import { PluginRuntime } from "@yomni/plugin-host";
+import type { PluginContext, PluginManifest } from "@yomni/contracts/plugin";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 import {
   writePluginPackage,
@@ -56,7 +56,7 @@ it("runs a compiled CJS task after its launch RPC closes with its original scope
     declarations: {},
   });
   try {
-    const dependencies = join(root, "node_modules/@anypal/plugin-sdk");
+    const dependencies = join(root, "node_modules/@yomni/plugin-sdk");
     await mkdir(dependencies, { recursive: true });
     await cp(join(sdk, "package.json"), join(dependencies, "package.json"));
     await cp(join(sdk, "dist"), join(dependencies, "dist"), {
@@ -76,12 +76,12 @@ it("runs a compiled CJS task after its launch RPC closes with its original scope
       declarations: { provides: { commands: [read, write] } },
     });
     await writePluginMetadata(root, {
-      devDependencies: { "@anypal/plugin-sdk": "0.1.0" },
+      devDependencies: { "@yomni/plugin-sdk": "0.1.0" },
     });
     await writeFile(
       join(root, "src/index.ts"),
       `
-      import { pal } from "@anypal/plugin-sdk";
+      import { pal } from "@yomni/plugin-sdk";
       const tasks = new Map(); let writes = 0;
       export const activate = async (host) => ({
         commands: [

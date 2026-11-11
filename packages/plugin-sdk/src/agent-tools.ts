@@ -4,8 +4,8 @@ import type {
   ToolContext,
   ToolDefinition,
   ToolInputPreview,
-} from "@anypal/contracts";
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+} from "@yomni/contracts";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type {
   AgentToolsApprovalSnapshot,
   AgentToolsExecutionEvent,
@@ -15,8 +15,8 @@ import type {
   AgentToolsSettings,
   AgentToolsPreferenceScope,
   AgentToolsPresentation,
-} from "@anypal/contracts/agent-tools";
-import type { ToolLoadingMode } from "@anypal/contracts";
+} from "@yomni/contracts/agent-tools";
+import type { ToolLoadingMode } from "@yomni/contracts";
 
 export interface AgentToolsClientHandles {
   readonly catalog?: ServiceHandle;
@@ -96,14 +96,14 @@ export class AgentToolsClient {
     ) as Promise<AgentToolsApprovalSnapshot>;
   }
   view(
-    input: import("@anypal/contracts/agent-tools").AgentToolViewInput,
+    input: import("@yomni/contracts/agent-tools").AgentToolViewInput,
     scope?: ServiceCallScope,
-  ): Promise<import("@anypal/contracts/agent-tools").AgentToolView> {
+  ): Promise<import("@yomni/contracts/agent-tools").AgentToolView> {
     return this.handle("catalog").call("view", input, {
       ...this.scope,
       ...scope,
       sessionId: input.sessionId,
-    }) as Promise<import("@anypal/contracts/agent-tools").AgentToolView>;
+    }) as Promise<import("@yomni/contracts/agent-tools").AgentToolView>;
   }
   presentation(
     sessionId: string,

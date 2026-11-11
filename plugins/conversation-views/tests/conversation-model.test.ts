@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import type { Conversation, ModelSelection } from "@anypal/contracts";
+import type { Conversation, ModelSelection } from "@yomni/contracts";
 import {
   conversationModel,
   conversationModelLocked,
@@ -38,11 +38,11 @@ test("existing conversations retain independent choices without changing new con
       conversationModel(
         {
           ...first,
-          id: "history" as import("@anypal/contracts").SessionId,
+          id: "history" as import("@yomni/contracts").SessionId,
           pendingObservations: [
             {
               selection: changed,
-              runId: "run" as import("@anypal/contracts").RunId,
+              runId: "run" as import("@yomni/contracts").RunId,
               startMessageId: "start",
               endMessageId: "end",
             },

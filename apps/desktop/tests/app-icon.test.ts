@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import icon from "../assets/pal-icon.json";
+import icon from "../assets/yomni-icon.json";
 const mocks = vi.hoisted(() => ({
   theme: {
     shouldUseDarkColors: false,

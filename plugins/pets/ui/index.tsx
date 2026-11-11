@@ -1,12 +1,12 @@
-import { pal } from "@anypal/plugin-sdk";
+import { yomni } from "@yomni/plugin-sdk";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Dialog, DialogNotice, Input, UiProvider } from "@anypal/ui";
-import { SettingsPage } from "@anypal/ui/settings";
+import { Button, Dialog, DialogNotice, Input, UiProvider } from "@yomni/ui";
+import { SettingsPage } from "@yomni/ui/settings";
 import {
   mountPlugin,
   usePluginSnapshot,
-} from "@anypal/plugin-sdk/react";
-import "@anypal/ui/styles.css";
+} from "@yomni/plugin-sdk/react";
+import "@yomni/ui/styles.css";
 import "./pets.css";
 
 interface Pet {
@@ -36,7 +36,7 @@ function loadPreview(id: string, animated = false): Promise<Preview> {
     let mimeType = "";
     const chunks: string[] = [];
     for (let count = 0; count < 350; count++) {
-      const result = await pal.command.execute<PreviewChunk>("pal.pets.preview", { id, offset, animated });
+      const result = await yomni.command.execute<PreviewChunk>("pal.pets.preview", { id, offset, animated });
       if (!result?.chunk || !["image", "spritesheet"].includes(result.kind) ||
           !["image/png", "image/webp"].includes(result.mimeType))
         throw new Error("预览数据无效");
@@ -127,7 +127,7 @@ function PetSettings() {
     setBusy(true);
     setActionError("");
     try {
-      const result = await pal.command.execute<PetSnapshot>(
+      const result = await yomni.command.execute<PetSnapshot>(
         `pal.pets.${action}`,
         action === "import"
           ? { source: value }
@@ -140,14 +140,14 @@ function PetSettings() {
     } catch (cause) {
       const text = cause instanceof Error && cause.message ? cause.message : "操作未完成，请检查宠物资源后重试。";
       setActionError(text);
-      if (action !== "import") await pal.toast.show({ text, level: "error" }).catch(() => {});
+      if (action !== "import") await yomni.toast.show({ text, level: "error" }).catch(() => {});
       return false;
     } finally {
       setBusy(false);
     }
   }, []);
   useEffect(() => {
-    void pal
+    void yomni
       .ready()
       .catch(() => {});
   }, []);
@@ -158,7 +158,7 @@ function PetSettings() {
     setBusy(true);
     setActionError("");
     try {
-      const path = await pal.settings.pickFile();
+      const path = await yomni.settings.pickFile();
       if (path) setFileSource(path);
     } catch (cause) {
       const text = t(

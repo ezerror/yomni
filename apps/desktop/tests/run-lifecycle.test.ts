@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Conversation, RunId, SessionId } from "@anypal/contracts";
+import type { Conversation, RunId, SessionId } from "@yomni/contracts";
 import { conversationOwner } from "./fixtures/conversation-owner";
 
 const id = "00000000-0000-0000-0000-000000000101" as SessionId;

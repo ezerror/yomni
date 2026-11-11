@@ -1,7 +1,7 @@
-import { Tooltip } from "@anypal/ui/tooltip";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { Tooltip } from "@yomni/ui/tooltip";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { relocateProject } from "../../app/project-actions";
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { SidebarRowStatus } from "../../app/SidebarRowStatus";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -15,16 +15,16 @@ import {
   Archive,
   EyeOff,
   ListChecks,
-} from "@anypal/ui/icons";
-import { Menu, type MenuItem } from "@anypal/ui/menu";
+} from "@yomni/ui/icons";
+import { Menu, type MenuItem } from "@yomni/ui/menu";
 import { useTranslation } from "react-i18next";
-import type { ProjectSnapshot } from "@anypal/contracts";
+import type { ProjectSnapshot } from "@yomni/contracts";
 import { ProjectPreview } from "./ProjectPreview";
 import { ProjectRenameDialog } from "./ProjectRenameDialog";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
 import { projectApi } from "../../app/project-api";
 import { projectLabel } from "./project-label";
-import { unwrapHostResult } from "@anypal/contracts";
+import { unwrapHostResult } from "@yomni/contracts";
 
 export function ProjectRow({
   unread,

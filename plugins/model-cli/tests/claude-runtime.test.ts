@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { PassThrough, Writable } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { expect, it } from "vitest";
-import type { ModelRequest } from "@anypal/contracts";
+import type { ModelRequest } from "@yomni/contracts";
 import { ClaudeRuntime } from "../src/protocols/claude-runtime";
 import { ClaudeChannel } from "../src/protocols/claude-channel";
 import type { ThreadBinding } from "../src/adapter";

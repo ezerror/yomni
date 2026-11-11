@@ -1,15 +1,15 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { observeVendorLogin } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { observeVendorLogin } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Check, ExternalLink, LoaderCircle } from "@anypal/ui/icons";
-import { Button, Input, Select } from "@anypal/ui/primitives";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
+import { Check, ExternalLink, LoaderCircle } from "@yomni/ui/icons";
+import { Button, Input, Select } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import type {
   VendorAccountProvider,
   VendorLoginEvent,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export function VendorLoginDialog({
   vendor,

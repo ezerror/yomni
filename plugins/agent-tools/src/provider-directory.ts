@@ -3,12 +3,12 @@ import type {
   ToolContribution,
   ToolContext,
   ToolDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   PluginCatalogEntry,
   PluginContext,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import {
   TOOL_PROVIDER_CONTRACT,
   type ToolProviderCatalog,
@@ -16,14 +16,14 @@ import {
   type ToolProviderExecutionEvent,
   type ToolProviderPreparation,
   type ToolProviderValidation,
-} from "@anypal/contracts/tool-provider";
+} from "@yomni/contracts/tool-provider";
 import {
   ToolRegistry,
   validateToolDefinition,
   type RegisteredTool,
-} from "@anypal/tool-runtime";
+} from "@yomni/tool-runtime";
 import type { ToolAuthorizations } from "./authorizations";
-import type { ToolAuthorizationPhase } from "@anypal/contracts/tool-provider";
+import type { ToolAuthorizationPhase } from "@yomni/contracts/tool-provider";
 interface Provider {
   readonly owner: string;
   readonly version: string;

@@ -1,6 +1,6 @@
 import { Worker } from "node:worker_threads";
 import { z } from "zod";
-import type { Attachment, AttachmentExtraction } from "@anypal/contracts";
+import type { Attachment, AttachmentExtraction } from "@yomni/contracts";
 import { attachmentTextRevision } from "./attachment-text";
 import { annotationSchema } from "./attachment-schema";
 
@@ -115,7 +115,7 @@ export class AttachmentTextClient {
               ...(browserAnnotation !== undefined
                 ? {
                     browserAnnotation:
-                      browserAnnotation as import("@anypal/contracts").BrowserAnnotationMetadata,
+                      browserAnnotation as import("@yomni/contracts").BrowserAnnotationMetadata,
                   }
                 : {}),
             },

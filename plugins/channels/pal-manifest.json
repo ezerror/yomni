@@ -1,6 +1,6 @@
 {
   "title": "Channels",
-  "author": "PAL",
+  "author": "Yomni",
   "category": "communication",
   "icon": "messages-square",
   "workspaceTargets": [
@@ -24,7 +24,7 @@
   "locales": {
     "zh-CN": {
       "name": "通道",
-      "description": "将微信、QQ、飞书等消息通道连接到 PAL 对话。"
+      "description": "将微信、QQ、飞书等消息通道连接到 Yomni 对话。"
     }
   },
   "hostRenderers": {
@@ -81,7 +81,7 @@
         },
         {
           "id": "pal.runs.execute",
-          "reason": "Run channel messages in PAL"
+          "reason": "Run channel messages in Yomni"
         },
         {
           "id": "pal.runs.read",

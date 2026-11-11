@@ -17,7 +17,7 @@ export interface PageAnnotationSelection {
   commentId?: string;
   comment?: string;
   styles?: Record<string, string>;
-  styleChanges?: import("@anypal/contracts").AnnotationStyleChange[];
+  styleChanges?: import("@yomni/contracts").AnnotationStyleChange[];
 }
 export interface PageAnnotationComment extends PageAnnotationSelection {
   id: string;

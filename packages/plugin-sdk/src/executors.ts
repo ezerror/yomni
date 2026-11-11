@@ -4,17 +4,17 @@ import type {
   PluginContext,
   PluginService,
   ServiceCallScope,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   EXECUTOR_READ_PERMISSION,
   EXECUTOR_SOURCE_CONTRACT,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { assertServiceCallPermissions } from "./service-authority";
 import { withPalOperationContext } from "./pal-binding";
 export {
   EXECUTOR_READ_PERMISSION,
   EXECUTOR_SOURCE_CONTRACT,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export interface ExecutorSource {
   /** Announce changes affecting list or resolve in this scope; static sources may omit. */
@@ -57,7 +57,7 @@ export function createExecutorSource(
           requiredPermissions: [EXECUTOR_READ_PERMISSION],
           async call(
             input: unknown,
-            context: import("@anypal/contracts").ServiceCallContext,
+            context: import("@yomni/contracts").ServiceCallContext,
           ) {
             assertServiceCallPermissions(context, [EXECUTOR_READ_PERMISSION], {
               readOnly: true,

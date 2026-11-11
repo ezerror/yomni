@@ -1,11 +1,11 @@
-PAL pet package v1
+Yomni pet package v1
 ==================
 
 A .palpet file is a ZIP archive. It contains one pet.json and the PNG/WebP
 assets referenced by that manifest. Files may be at the archive root or under
 one enclosing directory. Asset paths are relative to pet.json.
 
-The manifest has these PAL fields:
+The manifest has these Yomni fields:
 
   "format": "pal.pet"
   "formatVersion": 1
@@ -25,4 +25,4 @@ Create a package:
   python tools/build-pet-pack.py PATH_TO_PET_DIRECTORY output.palpet
 
 The .palpet file is a pet resource package. The .tgz produced by npm pack is
-the PAL plugin installer; it can contain the built-in .palpet.
+the Yomni plugin installer; it can contain the built-in .palpet.

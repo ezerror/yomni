@@ -25,8 +25,14 @@ await writeFile(join(workspace, "help.md"), "# Help\r\nUpdated text\r\n");
 const bundled = await prepareBundledPlugins(["pal.git"], join(data, "bundle"));
 await mkdir(join(data, "plugins"));
 await cp(join(bundled, "git"), join(data, "plugins/git"), { recursive: true });
-if (process.env.PAL_TEST_REVIEW_DIRECTORY) {
-  const source = resolve(process.env.PAL_TEST_REVIEW_DIRECTORY);
+if (
+  process.env.YOMNI_TEST_REVIEW_DIRECTORY ??
+  process.env.PAL_TEST_REVIEW_DIRECTORY
+) {
+  const source = resolve(
+    process.env.YOMNI_TEST_REVIEW_DIRECTORY ??
+      process.env.PAL_TEST_REVIEW_DIRECTORY,
+  );
   await Promise.all(
     ["package.json", "pal-manifest.json"].map((file) =>
       cp(join(source, `${file}`), join(data, `plugins/git/${file}`)),
@@ -200,13 +206,13 @@ await writeFile(
 const bootstrap = join(data, "bootstrap.mjs");
 await writeFile(
   bootstrap,
-  `import {app,BrowserWindow} from "electron";app.setPath("userData",process.env.PAL_TEST_DATA);app.on("browser-window-created",(_,window)=>window.webContents.setBackgroundThrottling(false));BrowserWindow.prototype.show=function(){};BrowserWindow.prototype.showInactive=function(){};await import(${JSON.stringify(pathToFileURL(resolve("out/main/index.js")).href)});`,
+  `import {app,BrowserWindow} from "electron";app.setPath("userData",process.env.YOMNI_TEST_DATA);app.on("browser-window-created",(_,window)=>window.webContents.setBackgroundThrottling(false));BrowserWindow.prototype.show=function(){};BrowserWindow.prototype.showInactive=function(){};await import(${JSON.stringify(pathToFileURL(resolve("out/main/index.js")).href)});`,
 );
 const env = {
   ...process.env,
-  PAL_TEST_DATA: data,
-  PAL_PLUGINS_DIR: join(data, "plugins"),
-  PAL_CONFIG: "",
+  YOMNI_TEST_DATA: data,
+  YOMNI_PLUGINS_DIR: join(data, "plugins"),
+  YOMNI_CONFIG: "",
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;

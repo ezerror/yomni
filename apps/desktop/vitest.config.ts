@@ -1,26 +1,28 @@
 import { defineConfig, configDefaults } from "vitest/config";
 import integration from "./tests/integration-tests.json";
 import { fileURLToPath } from "node:url";
-const withPlugins = process.env.PAL_INTEGRATION === "1";
+const withPlugins =
+  (process.env.YOMNI_INTEGRATION ?? process.env.PAL_INTEGRATION) === "1";
 if (
   withPlugins &&
-  (!process.env.PAL_PLUGINS_DIR || !process.env.PAL_EXAMPLES_DIR)
+  (!(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR) ||
+    !(process.env.YOMNI_EXAMPLES_DIR ?? process.env.PAL_EXAMPLES_DIR))
 )
   throw new Error(
-    "Integration tests require PAL_PLUGINS_DIR and PAL_EXAMPLES_DIR",
+    "Integration tests require YOMNI_PLUGINS_DIR and YOMNI_EXAMPLES_DIR",
   );
 export default defineConfig({
   resolve: {
     dedupe: ["react", "react-dom"],
     alias: [
       ...["contracts", "agent-host", "plugin-host"].map((name) => ({
-        find: new RegExp(`^@anypal/${name}$`),
+        find: new RegExp(`^@yomni/${name}$`),
         replacement: fileURLToPath(
           new URL(`../../packages/${name}/src/index.ts`, import.meta.url),
         ),
       })),
       {
-        find: /^@anypal\/ui(?=\/|$)/,
+        find: /^@yomni\/ui(?=\/|$)/,
         replacement: fileURLToPath(
           new URL("../../packages/ui/dist", import.meta.url),
         ),

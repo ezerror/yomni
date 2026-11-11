@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import type { CredentialStore, MutableModels } from "@earendil-works/pi-ai";
-import type { VendorLoginEvent } from "@anypal/contracts";
+import type { VendorLoginEvent } from "@yomni/contracts";
 import { AccountStore } from "../src/account-store";
 import { AccountService } from "../src/account-service";
 
@@ -28,7 +28,7 @@ it("reads stored profiles without preparing provider SDKs", async () => {
   }
 });
 
-it("keeps two vendor accounts isolated and streams through the PAL model adapter", async () => {
+it("keeps two vendor accounts isolated and streams through the Yomni model adapter", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-vendor-"));
   try {
     const path = join(root, "accounts.json");

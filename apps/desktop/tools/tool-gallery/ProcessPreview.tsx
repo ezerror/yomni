@@ -1,7 +1,7 @@
 import data from "./.generated/fixtures.json";
-import type { ToolDefinition } from "@anypal/contracts";
+import type { ToolDefinition } from "@yomni/contracts";
 import { useEffect, useState } from "react";
-import type { ChatMessage, RunMetrics } from "@anypal/contracts";
+import type { ChatMessage, RunMetrics } from "@yomni/contracts";
 import { ConversationMessages } from "../../../../plugins/conversation-views/ui/features/chat/ConversationMessages";
 const message = (
   id: string,

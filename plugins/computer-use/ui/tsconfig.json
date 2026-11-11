@@ -4,8 +4,8 @@
     "customConditions": ["browser"],
     "baseUrl": ".",
     "paths": {
-      "@anypal/contracts/*": ["../../../packages/contracts/src/*"],
-      "@anypal/plugin-sdk/*": ["../../../packages/plugin-sdk/src/*"]
+      "@yomni/contracts/*": ["../../../packages/contracts/src/*"],
+      "@yomni/plugin-sdk/*": ["../../../packages/plugin-sdk/src/*"]
     }
   },
   "include": ["*.tsx"]

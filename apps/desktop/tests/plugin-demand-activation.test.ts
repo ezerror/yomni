@@ -1,11 +1,11 @@
 import { expect, it, vi } from "vitest";
-import { parsePluginManifest, PluginRuntime } from "@anypal/plugin-host";
+import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import type {
   PluginContext,
   PluginManifest,
   PluginModule,
   ServiceHandle,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 
 const records = { contract: "example.records", apiVersion: 1 } as const;
 const suggestions = { contract: "example.suggestions", apiVersion: 1 } as const;

@@ -1,13 +1,13 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
-import { observePluginChanges } from "@anypal/plugin-sdk/application-clients";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import { observePluginChanges } from "@yomni/plugin-sdk/application-clients";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ConnectorCatalogEntry,
   ConnectorInstance,
   McpServerStatus,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { readPluginCatalog } from "./catalog";
 
 export function useConnectors(

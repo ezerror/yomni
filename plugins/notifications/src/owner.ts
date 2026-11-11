@@ -4,7 +4,7 @@ import { z } from "zod";
 import type {
   PluginContext,
   ServiceCallContext,
-} from "@anypal/contracts/plugin";
+} from "@yomni/contracts/plugin";
 import type {
   NotificationActionValues,
   NotificationChanged,
@@ -14,11 +14,11 @@ import type {
   NotificationRecord,
   NotificationViewContext,
   NativeNotificationEvent,
-} from "@anypal/contracts/notifications-entry";
+} from "@yomni/contracts/notifications-entry";
 import {
   NATIVE_NOTIFICATIONS,
   NOTIFICATION_ACTIONS,
-} from "@anypal/contracts/notifications-entry";
+} from "@yomni/contracts/notifications-entry";
 import { NotificationService } from "./notification-service";
 import { NotificationStore } from "./notification-store";
 import { NotificationPresentations } from "./presentations";
@@ -430,7 +430,7 @@ export class NotificationsOwner {
     await handle.call("show", {
       id: notice.id,
       title: notice.title,
-      body: `${notice.sourceLabel} · Open PAL for details`,
+      body: `${notice.sourceLabel} · Open Yomni for details`,
       silent: !snapshot.preferences.sound,
     });
     this.native.set(notice.id, notice.pending);

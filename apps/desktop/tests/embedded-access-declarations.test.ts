@@ -9,14 +9,14 @@ import { storageSource } from "../src/main/platform/storage-source";
 import { uiFramesSource } from "../src/main/platform/ui-frames-source";
 import { pluginPlatformSource } from "../src/main/platform/plugin-platform-source";
 import { describe, expect, it } from "vitest";
-import { parsePluginManifest } from "@anypal/plugin-host";
+import { parsePluginManifest } from "@yomni/plugin-host";
 import { electronPlatformSource } from "../src/main/platform/electron-platform-source";
 import { readPluginManifest } from "./fixtures/plugin-package";
 import { fileURLToPath } from "node:url";
 import { readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { collectPluginAccess } from "@anypal/ui/plugin-access-catalog";
-import type { PluginStatus } from "@anypal/contracts";
+import { collectPluginAccess } from "@yomni/ui/plugin-access-catalog";
+import type { PluginStatus } from "@yomni/contracts";
 const interaction = readPluginManifest(
   fileURLToPath(new URL("../../../plugins/interaction", import.meta.url)),
 );

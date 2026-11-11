@@ -1,10 +1,10 @@
 import { z } from "zod";
-import type { PluginSource } from "@anypal/plugin-host";
+import type { PluginSource } from "@yomni/plugin-host";
 import type {
   ServiceCallContext,
   PluginCommandDescriptor,
   PluginAccessDefinition,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   COMMANDS_QUERY_CONTRACT,
   COMMANDS_INVOCATIONS_CONTRACT,
@@ -12,7 +12,7 @@ import {
   COMMANDS_INVOKE_PERMISSION as INVOKE,
   type CommandInvocation,
   type CommandMenuInvocation,
-} from "@anypal/contracts/commands";
+} from "@yomni/contracts/commands";
 export const COMMANDS_OWNER = "pal.commands";
 export function commandsSource(ports: {
   list(context: ServiceCallContext): readonly PluginCommandDescriptor[];

@@ -49,8 +49,8 @@ const server = createServer(async (request, response) => {
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const env = {
   ...process.env,
-  PAL_DATA_DIR: data,
-  PAL_CONFIG: overlay,
+  YOMNI_DATA_DIR: data,
+  YOMNI_CONFIG: overlay,
   NODE_PATH: "",
   ELECTRON_RENDERER_URL: "",
 };
@@ -59,7 +59,7 @@ let app,
   held = false;
 async function launch() {
   app = await electron.launch({
-    executablePath: join(product, "PAL.exe"),
+    executablePath: join(product, "Yomni.exe"),
     args: [],
     cwd: data,
     env,

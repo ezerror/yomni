@@ -1,5 +1,5 @@
-import type { ToolContext } from "@anypal/plugin-sdk/agent";
-import type { PluginCommandExecution } from "@anypal/plugin-sdk";
+import type { ToolContext } from "@yomni/plugin-sdk/agent";
+import type { PluginCommandExecution } from "@yomni/plugin-sdk";
 import { searchProject, type SearchInput } from "./ripgrep";
 
 export interface ResearchInput {

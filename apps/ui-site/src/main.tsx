@@ -1,8 +1,8 @@
 import { StrictMode, useEffect, useState, type ComponentType, type CSSProperties } from "react";
 import { createRoot } from "react-dom/client";
-import { Blocks, Bot, Check, Copy, LayoutGrid, Monitor, Moon, Palette, Settings2, Sun, X } from "@anypal/ui/icons";
-import { appearancePresets, resolveAppearance, type Appearance, AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarGroup, AnimatedSidebarItem, AnimatedSidebarProvider, Tabs, TabsList, TabsTrigger, UiProvider, type Density, type Locale, type Theme } from "@anypal/ui";
-import { catalog, compoundApiSections, type ComponentDoc } from "@anypal/ui/catalog";
+import { Blocks, Bot, Check, Copy, LayoutGrid, Monitor, Moon, Palette, Settings2, Sun, X } from "@yomni/ui/icons";
+import { appearancePresets, resolveAppearance, type Appearance, AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarGroup, AnimatedSidebarItem, AnimatedSidebarProvider, Tabs, TabsList, TabsTrigger, UiProvider, type Density, type Locale, type Theme } from "@yomni/ui";
+import { catalog, compoundApiSections, type ComponentDoc } from "@yomni/ui/catalog";
 import Sample from "./Sample";
 import ThemeSample from "./ThemeSample";
 import TerminalSample from "./TerminalSample";
@@ -30,7 +30,7 @@ import generalSource from "./GeneralSample.tsx?raw";
 import modelSource from "./ModelSample.tsx?raw";
 import usageSource from "./UsageSample.tsx?raw";
 import chatSource from "./ChatAppSample.tsx?raw";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 import "./site.css";
 
 const demos: Record<string, { default: ComponentType }> = { ...import.meta.glob<{ default: ComponentType }>("./demos/*.tsx", { eager: true }), ...import.meta.glob<{ default: ComponentType }>("./components/previews/motion/*.preview.tsx", { eager: true }) };
@@ -120,7 +120,7 @@ function App() {
   const sampleCodeLabel = chatSample ? "ChatAppSample.tsx" : generalSample ? "GeneralSample.tsx" : pluginSample ? "PluginSample.tsx" : modelSample ? "ModelSample.tsx" : usageSample ? "UsageSample.tsx" : browserSample ? "BrowserSample.tsx" : terminalSample ? "TerminalSample.tsx" : themeSample ? "ThemeSample.tsx" : "Sample.tsx";
   const samplePreview = chatSample ? <div className="sample-surface"><ChatAppSample locale={locale} /></div> : generalSample ? <GeneralSample locale={locale} /> : pluginSample ? <PluginSample locale={locale} /> : modelSample ? <ModelSample locale={locale} /> : usageSample ? <UsageSample locale={locale} /> : browserSample ? <BrowserSample locale={locale} /> : terminalSample ? <TerminalSample locale={locale} /> : themeSample ? <ThemeSample locale={locale} theme={theme} onThemeChange={setTheme} panelVariant={panelVariant} tabsVariant={tabsVariant} density={density} onDensityChange={setDensity} accent={accent} onAccentChange={setAccent} /> : <Sample locale={locale} panelVariant={panelVariant} buttonVariant={buttonVariant} />;
   return <UiProvider accent={accent} onThemeConfigurationChange={configuration => { setTheme(configuration.mode); setAccent(configuration.accent); setAppearance(configuration.appearance); }} appearance={appearance} onAppearanceChange={setAppearance} theme={theme} density={density} locale={locale} style={{ "--mu-accent": accent } as CSSProperties} className="site-root">
-    <header className="site-top"><a className="site-logo" href="#/components">PAL <span>UI</span></a><nav aria-label={t("主导航", "Main navigation")}>{nav("/components", "Components")}{nav("/components/tools", "Tools")}{nav("/sample", "Sample")}</nav><div className="site-preferences">
+    <header className="site-top"><a className="site-logo" href="#/components">Yomni <span>UI</span></a><nav aria-label={t("主导航", "Main navigation")}>{nav("/components", "Components")}{nav("/components/tools", "Tools")}{nav("/sample", "Sample")}</nav><div className="site-preferences">
       <Tabs variant="segment" value={theme} onValueChange={(value) => setTheme(value as Theme)} className="site-header-tabs"><TabsList aria-label={t("外观模式", "Appearance mode")}>{([["light", Sun, t("浅色", "Light")], ["dark", Moon, t("深色", "Dark")], ["system", Monitor, t("跟随系统", "System")]] as const).map(([mode, Icon, label]) => <TabsTrigger key={mode} value={mode} aria-label={label}><Icon size={15} aria-hidden="true" /></TabsTrigger>)}</TabsList></Tabs>
       <Tabs variant="segment" value={locale} onValueChange={(value) => setLocale(value as Locale)} className="site-header-tabs site-header-language"><TabsList aria-label={t("语言", "Language")}><TabsTrigger value="zh-CN">中文</TabsTrigger><TabsTrigger value="en">EN</TabsTrigger></TabsList></Tabs>
       <button type="button" className="site-customize-trigger" title={t("自定义", "Customize")} aria-label={t("自定义", "Customize")} aria-expanded={customize} onClick={() => setCustomize(true)}><Palette size={16} /></button>

@@ -54,8 +54,8 @@ try {
   await mkdir(join(data, "plugins"));
   const env = {
     ...process.env,
-    PAL_TEST_DATA: data,
-    PAL_PLUGINS_DIR: join(data, "plugins"),
+    YOMNI_TEST_DATA: data,
+    YOMNI_PLUGINS_DIR: join(data, "plugins"),
     ELECTRON_RENDERER_URL: "",
   };
   delete env.ELECTRON_RUN_AS_NODE;
@@ -71,11 +71,7 @@ try {
     .click();
   const missing = await page.evaluate(
     (id) =>
-      window.pal.conversations.previewMessageDeletion(
-        id,
-        "default",
-        "missing",
-      ),
+      window.pal.conversations.previewMessageDeletion(id, "default", "missing"),
     id,
   );
   expect(missing).toMatchObject({
@@ -170,8 +166,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) =>
-          window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.pal.conversations.get(id).then((result) => result.value),
         id,
       )
     ).messages,

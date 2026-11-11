@@ -6,11 +6,11 @@ const hooks = vi.hoisted(() => ({
   remotePty: vi.fn(),
 }));
 vi.mock("node-pty", () => ({ spawn: hooks.pty }));
-vi.mock("@anypal/plugin-sdk/workspace-process", () => ({
+vi.mock("@yomni/plugin-sdk/workspace-process", () => ({
   spawn: hooks.spawn,
   isRemoteProcess: (child: { palRemote?: boolean }) => !!child.palRemote,
 }));
-vi.mock("@anypal/plugin-sdk/workspace-transport", () => ({
+vi.mock("@yomni/plugin-sdk/workspace-transport", () => ({
   remoteTransport: () => ({ pty: hooks.remotePty }),
 }));
 import {

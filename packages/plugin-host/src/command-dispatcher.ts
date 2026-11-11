@@ -3,9 +3,9 @@ import type {
   PluginPermission,
   PluginUiRequest,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type { ValidateFunction } from "ajv";
-import { isInteractionPresenterCommand } from "@anypal/contracts";
+import { isInteractionPresenterCommand } from "@yomni/contracts";
 import { cancellable } from "./lifecycle";
 import { AsyncLocalStorage } from "node:async_hooks";
 
@@ -26,7 +26,7 @@ export interface ProviderCall {
 }
 export interface CommandCall {
   readonly provider?: ProviderCall;
-  readonly task?: import("@anypal/contracts").TaskContext | undefined;
+  readonly task?: import("@yomni/contracts").TaskContext | undefined;
   readonly awaitSettlement?: boolean | undefined;
   readonly hostCaller?: boolean;
   readonly acceptResult?: (result: unknown) => void;
@@ -95,7 +95,7 @@ export class CommandDispatcher {
     ) => readonly PluginPermission[],
     private readonly resourceSignal?: (
       owner: string,
-      context: import("@anypal/contracts").ToolContext,
+      context: import("@yomni/contracts").ToolContext,
     ) => AbortSignal,
     private readonly mayCall: (owner: string, id: string) => boolean = () =>
       true,

@@ -1,7 +1,9 @@
-import { parsePluginPackage } from "@anypal/plugin-host";
+import { parsePluginPackage } from "@yomni/plugin-host";
 import { expect, it, vi } from "vitest";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
+import { build } from "esbuild";
+import { fileURLToPath } from "node:url";
 import { parsePluginManifest } from "../../../packages/plugin-host/src/manifest";
 import {
   HOST_CAPABILITIES,
@@ -9,7 +11,7 @@ import {
 } from "../../../packages/contracts/src/host-capabilities";
 import { lightweightModule } from "../../../packages/plugin-host/src/lightweight";
 const example = new URL(
-  "../../../packages/create-pal-plugin/examples/empty-files/",
+  "../../../packages/create-yomni-plugin/examples/empty-files/",
   import.meta.url,
 );
 const deferred = () => {
@@ -65,8 +67,16 @@ async function page(execute) {
     copyText: async () => {},
   };
   const events = {};
-  const source = await readFile(new URL("ui/index.js", example), "utf8");
-  await runInNewContext("(async()=>{\n" + source + "\n})()", {
+  const bundle = await build({
+    entryPoints: [fileURLToPath(new URL("ui/index.js", example))],
+    bundle: true,
+    platform: "browser",
+    format: "iife",
+    write: false,
+    logLevel: "silent",
+  });
+  await runInNewContext(bundle.outputFiles[0].text, {
+    palPlugin: api,
     window: {
       palPlugin: api,
       addEventListener: (name, fn) => {

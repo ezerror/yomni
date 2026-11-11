@@ -9,12 +9,12 @@ import {
   backendCommandClient,
   parsePluginManifest,
   parsePluginPackage,
-} from "@anypal/plugin-host";
-import type { PluginContext } from "@anypal/contracts/plugin";
+} from "@yomni/plugin-host";
+import type { PluginContext } from "@yomni/contracts/plugin";
 import {
   FilesystemClient,
   FILESYSTEM_BYTES_CONTRACT,
-} from "@anypal/plugin-sdk/filesystem";
+} from "@yomni/plugin-sdk/filesystem";
 import { FileCommandService } from "../src/main/plugins/files/file-command-service";
 
 it("reads projectless Markdown image bytes from the actual filesystem package using its bound workspace", async () => {

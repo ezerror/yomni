@@ -1,6 +1,6 @@
 import { it, expect } from "vitest";
 import { buildRunObservation } from "../src/run-observation";
-import type { ChatMessage } from "@anypal/contracts";
+import type { ChatMessage } from "@yomni/contracts";
 const scope = { projectId: "p", sessionId: "s", runId: "r" };
 const message = (
   id: string,

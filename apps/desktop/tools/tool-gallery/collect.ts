@@ -1,7 +1,7 @@
 import Ajv from "ajv";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { parsePluginPackage } from "@anypal/plugin-host";
+import { parsePluginPackage } from "@yomni/plugin-host";
 import { samples, extraSamples, markdown } from "./samples";
 export async function collect(pluginsRoot: string) {
   // Read only public package declarations. Previewing a tool never loads its backend.

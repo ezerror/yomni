@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import type { Attachment, ChatMessage, ComposerContextReference, ConversationExecutorRef, ModelSelection, ModelProfile, NativeComposerDraftBinding } from "@anypal/contracts";
+import type { Attachment, ChatMessage, ComposerContextReference, ConversationExecutorRef, ModelSelection, ModelProfile, NativeComposerDraftBinding } from "@yomni/contracts";
 export type ComposerSkill = { id: string; name: string };
 export const composerSkillMarker = "\uFFFC";
 export type ComposerDraft = { executor?: ConversationExecutorRef | undefined; input: string; attachments: readonly Attachment[]; references?: readonly ComposerContextReference[]; skill?: ComposerSkill | undefined; execution?: { selection: ModelSelection; roleId?: string | undefined } };
@@ -170,23 +170,23 @@ export interface ChatComposerProps {
   readonly onSkill: (
     skill: ComposerSkill | undefined,
   ) => void;
-  readonly references: readonly import("@anypal/contracts").ComposerContextReference[];
+  readonly references: readonly import("@yomni/contracts").ComposerContextReference[];
   readonly onReferences: (
-    references: readonly import("@anypal/contracts").ComposerContextReference[],
+    references: readonly import("@yomni/contracts").ComposerContextReference[],
   ) => void;
   readonly projectId: string;
   readonly sessionId?: string | undefined;
   readonly autoFocus?: boolean;
   readonly focusRequest?: number;
   readonly inputHistory?: readonly string[];
-  readonly attachments?: readonly import("@anypal/contracts").Attachment[];
+  readonly attachments?: readonly import("@yomni/contracts").Attachment[];
   readonly onAttachments?: (
-    files: readonly import("@anypal/contracts").Attachment[],
+    files: readonly import("@yomni/contracts").Attachment[],
   ) => void;
   readonly onAttachmentError?: (error: string) => void;
-  readonly context?: import("@anypal/contracts").RunMetrics["context"];
+  readonly context?: import("@yomni/contracts").RunMetrics["context"];
   readonly liveStartedAt?: number | undefined;
-  readonly liveMetrics?: import("@anypal/contracts").RunMetrics | undefined;
+  readonly liveMetrics?: import("@yomni/contracts").RunMetrics | undefined;
   readonly runKey?: string | undefined;
   readonly runActivity?: "waiting" | "generating" | "tool";
   readonly runOutcome?: "completed" | "cancelled" | "failed" | undefined;
@@ -203,11 +203,11 @@ export interface ChatComposerProps {
   readonly onSend: () => void;
   readonly onCommandMessage?: (sessionId: string) => void | Promise<void>;
   readonly executionMode: NonNullable<
-    import("@anypal/contracts").StartRunInput["executionMode"]
+    import("@yomni/contracts").StartRunInput["executionMode"]
   >;
   readonly onExecutionMode: (
     mode: NonNullable<
-      import("@anypal/contracts").StartRunInput["executionMode"]
+      import("@yomni/contracts").StartRunInput["executionMode"]
     >,
   ) => void;
   readonly advancedModeAvailable: boolean;

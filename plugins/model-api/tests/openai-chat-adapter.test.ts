@@ -1,7 +1,7 @@
 import { transportRequest } from "./fixtures/transport-request";
 import { createApiModelAdapter } from "../src/pi-api-adapter";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ModelInferenceMessage } from "@anypal/contracts/model-inference";
+import type { ModelInferenceMessage } from "@yomni/contracts/model-inference";
 
 afterEach(() => vi.unstubAllGlobals());
 

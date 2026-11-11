@@ -5,16 +5,16 @@ import type {
   ConversationWorkflowChange as ConversationCatalogEvent,
   UnstartedRunReconciliation,
   ConversationWorkflowOperations,
-} from "@anypal/contracts/conversation-workflow";
-import type { ConversationRecordsClient } from "@anypal/plugin-sdk/conversation-records";
+} from "@yomni/contracts/conversation-workflow";
+import type { ConversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
 import {
   runCommitCoordinator,
   type RunStateClient,
-} from "@anypal/plugin-sdk/run-state";
+} from "@yomni/plugin-sdk/run-state";
 import {
   recordHistoryBase,
   matchesRecordHistory,
-} from "@anypal/plugin-sdk/conversation-records";
+} from "@yomni/plugin-sdk/conversation-records";
 import {
   composeConversation,
   recordFields,
@@ -26,12 +26,12 @@ import {
   WorkflowAttachmentLifetime,
   messageAttachmentIds,
 } from "./attachment-lifetime";
-import type { RunSessionData } from "@anypal/contracts/run-state";
+import type { RunSessionData } from "@yomni/contracts/run-state";
 import type { WorkflowCleanupStore } from "./cleanup-store";
 import { randomUUID } from "node:crypto";
 import { resolve } from "node:path";
-import { editedMessageContent } from "@anypal/plugin-sdk/conversation-content";
-import { displayMessageContent } from "@anypal/plugin-sdk/conversation-content";
+import { editedMessageContent } from "@yomni/plugin-sdk/conversation-content";
+import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 import {
   deletionHistory,
   messageHistoryRevision,
@@ -56,7 +56,7 @@ import type {
   RunLifecycleStatus,
   SessionId,
   RunId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 
 export interface ConversationWorkflowPorts {
   readonly records: ConversationRecordsClient;
@@ -70,12 +70,12 @@ export interface ConversationWorkflowPorts {
 export class ConversationWorkflow implements ConversationWorkflowOperations {
   private readonly cleanupListeners = new Set<
     (
-      change: import("@anypal/contracts/conversation-workflow").ConversationCleanupChange,
+      change: import("@yomni/contracts/conversation-workflow").ConversationCleanupChange,
     ) => void
   >();
   onCleanupChanged(
     listener: (
-      change: import("@anypal/contracts/conversation-workflow").ConversationCleanupChange,
+      change: import("@yomni/contracts/conversation-workflow").ConversationCleanupChange,
     ) => void,
   ): () => void {
     this.cleanupListeners.add(listener);
@@ -215,7 +215,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     id: SessionId,
     projectId: string | undefined,
     messageId: string,
-    change: import("@anypal/contracts/run-state").RunQueueChange,
+    change: import("@yomni/contracts/run-state").RunQueueChange,
   ): Promise<void> {
     return this.serialize(id, async () => {
       const current = await this.get(id);
@@ -650,7 +650,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         raw && typeof raw === "object" && !Array.isArray(raw)
           ? (raw as Record<
               string,
-              import("@anypal/contracts/conversation-records").ConversationRecordJson
+              import("@yomni/contracts/conversation-records").ConversationRecordJson
             >)
           : {};
       const bookmarks = Array.isArray(workflow.bookmarkedMessageIds)
@@ -877,7 +877,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
         editContent !== undefined
           ? editedMessageContent(selected, editContent)
           : undefined;
-      const copies = new Map<string, import("@anypal/contracts").Attachment>();
+      const copies = new Map<string, import("@yomni/contracts").Attachment>();
       const branchId = randomUUID() as SessionId;
       try {
         const messages: ChatMessage[] = [];
@@ -992,7 +992,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
   async scheduledWorkspace(
     id: string,
     projectId: string | undefined,
-  ): Promise<import("@anypal/contracts").ScheduledTaskWorkspace | undefined> {
+  ): Promise<import("@yomni/contracts").ScheduledTaskWorkspace | undefined> {
     const conversation = await this.get(id as SessionId);
     if (conversation && conversation.projectId !== projectId)
       throw new Error("Conversation belongs to another project");
@@ -1232,7 +1232,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     run: RunLifecycle,
     queuedMessageId?: string,
     expectedWorkspaceResourceId?: string | null,
-    executionBinding?: import("@anypal/contracts").ConversationExecutionBinding,
+    executionBinding?: import("@yomni/contracts").ConversationExecutionBinding,
   ): Promise<Conversation> {
     if (run.startMessageId !== undefined && run.startMessageId !== message.id)
       throw new Error(
@@ -1395,7 +1395,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     status: "completed" | "cancelled" | "failed",
     message?: ChatMessage,
     error?: string,
-    observation?: import("@anypal/contracts").PendingRunObservation,
+    observation?: import("@yomni/contracts").PendingRunObservation,
   ): Promise<void> {
     return this.serialize(id, async () => {
       await this.recoverPrepared(id);
@@ -1470,12 +1470,12 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
   }
 
   async pendingObservationIntents(): Promise<
-    (import("@anypal/contracts").PendingRunObservation & {
+    (import("@yomni/contracts").PendingRunObservation & {
       sessionId: SessionId;
       projectId?: string;
     })[]
   > {
-    const result: (import("@anypal/contracts").PendingRunObservation & {
+    const result: (import("@yomni/contracts").PendingRunObservation & {
       sessionId: SessionId;
       projectId?: string;
     })[] = [];
@@ -1832,9 +1832,9 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
   }
 
   async pendingPluginCleanups(): Promise<
-    readonly import("@anypal/contracts/conversation-workflow").ConversationWorkflowDeleted[]
+    readonly import("@yomni/contracts/conversation-workflow").ConversationWorkflowDeleted[]
   > {
-    const pending: import("@anypal/contracts/conversation-workflow").ConversationWorkflowDeleted[] =
+    const pending: import("@yomni/contracts/conversation-workflow").ConversationWorkflowDeleted[] =
       [];
     for (const { completed, ...item } of await this.ports.cleanup.list()) {
       if (!item.owners.length) continue;
@@ -2095,7 +2095,7 @@ export class ConversationWorkflow implements ConversationWorkflowOperations {
     claim = true,
     limit?: number,
     mode: "all" | "steer" = "all",
-  ): Promise<import("@anypal/contracts/run-state").RunQueueRead> {
+  ): Promise<import("@yomni/contracts/run-state").RunQueueRead> {
     return this.serialize(id, async () => {
       const result = await this.ports.runs.queue.read(id, {
         claim,

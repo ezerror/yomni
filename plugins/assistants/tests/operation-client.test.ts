@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type {
   PluginWorkspaceModeProps,
   WorkspaceModeSnapshot,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { executeAssistantOperation } from "../ui/operation-client";
 import { client, configureClient } from "../ui/client";
 

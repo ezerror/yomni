@@ -1,4 +1,4 @@
-import { applicationServices } from "@anypal/plugin-sdk/application-clients";
+import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 
 export const WINDOW_PREFERENCES_OWNER = "pal.app-conversations";
 export type CloseBehavior = "ask" | "hide" | "exit";

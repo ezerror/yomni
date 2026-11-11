@@ -1,5 +1,5 @@
-import { lstat, opendir, realpath } from "@anypal/plugin-sdk/workspace-fs";
-import { isAbsolute, join, relative } from "@anypal/plugin-sdk/workspace-path";
+import { lstat, opendir, realpath } from "@yomni/plugin-sdk/workspace-fs";
+import { isAbsolute, join, relative } from "@yomni/plugin-sdk/workspace-path";
 
 export function workspaceRelativePath(path: string): string {
   if (

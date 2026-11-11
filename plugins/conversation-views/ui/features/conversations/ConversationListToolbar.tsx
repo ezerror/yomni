@@ -1,5 +1,5 @@
-import { Menu, type MenuItem } from "@anypal/ui/menu";
-import { Tooltip } from "@anypal/ui/tooltip";
+import { Menu, type MenuItem } from "@yomni/ui/menu";
+import { Tooltip } from "@yomni/ui/tooltip";
 import {
   PanelLeft,
   List,
@@ -18,7 +18,7 @@ import {
   Eye,
   EyeOff,
   ArrowLeft,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 
 export type BatchAction = "pin" | "unpin" | "archive" | "delete";

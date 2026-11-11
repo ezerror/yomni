@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import "@anypal/ui/styles.css";
+import "@yomni/ui/styles.css";
 import { NotificationOverlay } from "./notification-overlay";
 
 const root = document.getElementById("root");

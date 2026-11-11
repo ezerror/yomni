@@ -3,7 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import type {
   ModelSelection,
   ConversationExecutorCatalog,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   ChannelAccount,
   ChannelAdapter,
@@ -351,8 +351,8 @@ export class ChannelRuntime {
           account.id,
           message,
           this.t(
-            "The action could not finish. Check PAL and try again.",
-            "操作未完成，请在 PAL 中检查后重试。",
+            "The action could not finish. Check Yomni and try again.",
+            "操作未完成，请在 Yomni 中检查后重试。",
           ),
         );
       }
@@ -384,8 +384,8 @@ export class ChannelRuntime {
               account.id,
               message,
               this.t(
-                "The reply could not finish. Check this conversation in PAL before sending again.",
-                "回复未完成，请先在 PAL 中检查此对话，再重新发送。",
+                "The reply could not finish. Check this conversation in Yomni before sending again.",
+                "回复未完成，请先在 Yomni 中检查此对话，再重新发送。",
               ),
             );
           }
@@ -523,8 +523,8 @@ export class ChannelRuntime {
         account.id,
         message,
         this.t(
-          "This request has expired or belongs to another sender. Check PAL for pending requests.",
-          "请求已失效或属于其他发送者，请在 PAL 中查看待处理请求。",
+          "This request has expired or belongs to another sender. Check Yomni for pending requests.",
+          "请求已失效或属于其他发送者，请在 Yomni 中查看待处理请求。",
         ),
       );
     let value: string | boolean | null = command === "deny" ? false : true;
@@ -774,8 +774,8 @@ export class ChannelRuntime {
                 )?.placeholder_texts
                 ? placeholderText(behavior)
                 : this.t(
-                    "The run failed. Open this conversation in PAL to review it.",
-                    "运行失败，请在 PAL 中打开此对话查看。",
+                    "The run failed. Open this conversation in Yomni to review it.",
+                    "运行失败，请在 Yomni 中打开此对话查看。",
                   )
               : snapshot.status === "cancelled"
                 ? this.t("Stopped.", "已停止。")

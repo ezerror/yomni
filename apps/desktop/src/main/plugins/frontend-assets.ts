@@ -1,6 +1,6 @@
 import { open, realpath } from "node:fs/promises";
 import { extname, isAbsolute, join, relative } from "node:path";
-import type { PluginManifest } from "@anypal/contracts";
+import type { PluginManifest } from "@yomni/contracts";
 const types: Record<string, string> = {
   ".html": "text/html",
   ".js": "text/javascript",

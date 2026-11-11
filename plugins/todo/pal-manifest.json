@@ -6,7 +6,7 @@
     "pal.agent-support.manage"
   ],
   "contributions": ["services"],
-  "author": "PAL",
+  "author": "Yomni",
   "category": "tasks",
   "icon": "tasks",
   "extensions": ["pal.conversation.before-composer"],

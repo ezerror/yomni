@@ -2,14 +2,14 @@ import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
-import { PluginRuntime, type PluginSource } from "@anypal/plugin-host";
-import { AgentToolsClient } from "@anypal/plugin-sdk/agent-tools";
-import { AgentSupportClient } from "@anypal/plugin-sdk/agent-support";
-import { SkillsClient } from "@anypal/plugin-sdk/skills";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+import { PluginRuntime, type PluginSource } from "@yomni/plugin-host";
+import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
+import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
+import { SkillsClient } from "@yomni/plugin-sdk/skills";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import { AgentLoop } from "../../../tools/test-fixtures/default-agent";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
-import type { SessionId, RunId, ToolContribution } from "@anypal/contracts";
+import type { SessionId, RunId, ToolContribution } from "@yomni/contracts";
 
 it("discovers a CLI install before the next model snapshot and supports instruction-driven forwarding", async () => {
   const root = await mkdtemp(join(tmpdir(), "pal-skill-cli-loop-"));

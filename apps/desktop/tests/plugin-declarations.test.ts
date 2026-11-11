@@ -4,10 +4,10 @@ import type {
   PluginContributions,
   PluginManifest,
   PluginUiContribution,
-} from "@anypal/contracts";
-import { PluginRuntime, parsePluginManifest } from "@anypal/plugin-host";
-import { ToolRegistry } from "@anypal/tool-runtime";
-import { AgentPluginRuntime } from "@anypal/agent-host";
+} from "@yomni/contracts";
+import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
+import { ToolRegistry } from "@yomni/tool-runtime";
+import { AgentPluginRuntime } from "@yomni/agent-host";
 import { validateContributionDeclarations } from "../../../packages/plugin-host/src/contribution-declarations";
 import { validateAgentContributions } from "../../../packages/agent-host/src/validate-agent-contributions";
 

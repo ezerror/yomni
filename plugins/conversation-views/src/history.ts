@@ -4,13 +4,13 @@ import type {
   PluginConversationSnapshot,
   RunEvent,
   SessionId,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import type {
   PluginContext,
   PluginContributions,
-} from "@anypal/contracts/plugin";
-import { runExecutionClient } from "@anypal/plugin-sdk/run-execution";
-import type { ConversationWorkflowClient as ConversationService } from "@anypal/plugin-sdk/conversation-workflow";
+} from "@yomni/contracts/plugin";
+import { runExecutionClient } from "@yomni/plugin-sdk/run-execution";
+import type { ConversationWorkflowClient as ConversationService } from "@yomni/plugin-sdk/conversation-workflow";
 import { inheritedConversationOrigins } from "./inherited-origins";
 import { conversationClient } from "./conversation-clients";
 

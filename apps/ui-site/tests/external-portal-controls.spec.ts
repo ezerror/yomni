@@ -12,8 +12,8 @@ const result = buildSync({
     contents: `
       import React, {useState} from "react";
       import {createRoot} from "react-dom/client";
-      import {Button, Combobox, Dialog, Menu, MultiSelect, Select, UiProvider} from "@anypal/ui";
-      import "@anypal/ui/styles.css";
+      import {Button, Combobox, Dialog, Menu, MultiSelect, Select, UiProvider} from "@yomni/ui";
+      import "@yomni/ui/styles.css";
       const source=document.querySelector("#source").attachShadow({mode:"open"});
       const overlay=document.querySelector("#overlay").attachShadow({mode:"open"});
       for(const root of [source,overlay]){const style=document.createElement("style");style.textContent=window.fixtureCss;root.append(style);}

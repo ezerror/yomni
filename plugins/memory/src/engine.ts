@@ -8,7 +8,7 @@ import {
   sdk,
 } from "@vectorize-io/hindsight-client";
 import type { MemoryConfig, MemoryRow, Source } from "./types.ts";
-import type { ModelWorkerTransportLease as PluginBackgroundModelLease } from "@anypal/contracts/background-models";
+import type { ModelWorkerTransportLease as PluginBackgroundModelLease } from "@yomni/contracts/background-models";
 
 export const bankId = (project: string) =>
   `pal-${createHash("sha256").update(project).digest("hex").slice(0, 32)}`;
@@ -243,7 +243,7 @@ export class EngineRuntime {
             "intfloat/multilingual-e5-small",
           HINDSIGHT_API_RERANKER_PROVIDER: "rrf",
         };
-        // A daemon left from an interrupted PAL process still has its old
+        // A daemon left from an interrupted Yomni process still has its old
         // model endpoint and lease token. Restart it with this activation's env.
         await this.command(
           ["daemon", "--profile", bankId(this.storageIdentity), "stop"],

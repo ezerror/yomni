@@ -24,7 +24,7 @@ const bundle = await build({
         builder.onResolve(
           {
             filter:
-              /^(\.\/PanelProvider|\.\/DockTreeView|\.\/PersistentTabContent|\.\/use-bottom-panel-toggle|@anypal\/ui|react-i18next)$/,
+              /^(\.\/PanelProvider|\.\/DockTreeView|\.\/PersistentTabContent|\.\/use-bottom-panel-toggle|@yomni\/ui|react-i18next)$/,
           },
           ({ path }) => ({ path, namespace: "fixture" }),
         );

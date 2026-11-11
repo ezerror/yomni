@@ -5,8 +5,8 @@ import {
   parseToolOutput,
   type AskUserQuestion,
   type AskUserAnswer,
-} from "@anypal/ui";
-import type { PluginToolRendererProps } from "@anypal/plugin-sdk/agent";
+} from "@yomni/ui";
+import type { PluginToolRendererProps } from "@yomni/plugin-sdk/agent";
 import type { Question, Answer } from "../src/questions";
 
 export default function QuestionResult({

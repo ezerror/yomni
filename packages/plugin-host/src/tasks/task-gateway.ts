@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { cancellable } from "../lifecycle";
 import type { PluginRuntime } from "../runtime";
-import type { TaskSnapshot, TaskSubmit } from "@anypal/contracts";
-import type { PluginUiRequest, ToolContext } from "@anypal/contracts";
+import type { TaskSnapshot, TaskSubmit } from "@yomni/contracts";
+import type { PluginUiRequest, ToolContext } from "@yomni/contracts";
 import type { CommandAuthority } from "../command-dispatcher";
 export interface TaskGatewaySource {
   readonly id: string;

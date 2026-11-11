@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Building2, ChevronRight, ChevronsUpDown, CircleUserRound, Command, Inbox, LayoutGrid, ListTodo, NotebookTabs, Search, Sparkles, Target, Workflow } from "@anypal/ui/icons";
-import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarFooter, AnimatedSidebarGroup, AnimatedSidebarHeader, AnimatedSidebarInset, AnimatedSidebarItem, AnimatedSidebarProvider, AnimatedSidebarTrigger, useUi } from "@anypal/ui";
+import { Building2, ChevronRight, ChevronsUpDown, CircleUserRound, Command, Inbox, LayoutGrid, ListTodo, NotebookTabs, Search, Sparkles, Target, Workflow } from "@yomni/ui/icons";
+import { AnimatedSidebar, AnimatedSidebarContent, AnimatedSidebarFooter, AnimatedSidebarGroup, AnimatedSidebarHeader, AnimatedSidebarInset, AnimatedSidebarItem, AnimatedSidebarProvider, AnimatedSidebarTrigger, useUi } from "@yomni/ui";
 
 export default function AnimatedSidebarPreview() {
   const [active, setActive] = useState("People");

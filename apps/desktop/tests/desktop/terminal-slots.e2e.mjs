@@ -84,10 +84,10 @@ try {
     args: [resolve("tests/desktop/bootstrap.mjs")],
     env: {
       ...process.env,
-      PAL_TEST_DATA: data,
+      YOMNI_TEST_DATA: data,
       ELECTRON_RENDERER_URL: "",
-      PAL_PLUGINS_DIR: pluginRoot,
-      PAL_TRUSTED_CORE_PLUGINS_DIR: pluginRoot,
+      YOMNI_PLUGINS_DIR: pluginRoot,
+      YOMNI_TRUSTED_CORE_PLUGINS_DIR: pluginRoot,
     },
   });
   app.process().stdout.on("data", (b) => {

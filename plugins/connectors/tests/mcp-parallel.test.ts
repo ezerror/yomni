@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { expect, it } from "vitest";
 import { McpConnection } from "../src/mcp-connection";
-import type { RunId, SessionId } from "@anypal/contracts";
+import type { RunId, SessionId } from "@yomni/contracts";
 
 it("preserves MCP descriptions and read metadata, and executes declared read tools concurrently", async () => {
   let release!: () => void;

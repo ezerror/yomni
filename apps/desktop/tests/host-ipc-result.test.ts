@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { HostError } from "../src/main/infrastructure/host-error";
 import { hostIpcResult } from "../src/main/ipc/host-ipc-result";
-import { RemoteHostError, unwrapHostResult } from "@anypal/contracts";
-import { ResourceLifetime, ServiceError } from "@anypal/plugin-host";
+import { RemoteHostError, unwrapHostResult } from "@yomni/contracts";
+import { ResourceLifetime, ServiceError } from "@yomni/plugin-host";
 
 describe("host IPC result", () => {
   it("preserves successful values across the run boundary", async () => {

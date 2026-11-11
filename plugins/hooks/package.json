@@ -1,5 +1,5 @@
 {
-  "name": "@anypal/plugin-hooks",
+  "name": "@yomni/plugin-hooks",
   "version": "0.1.0",
   "type": "module",
   "license": "MIT",
@@ -8,17 +8,17 @@
     "dist"
   ],
   "scripts": {
-    "build": "pal-plugin-build .",
-    "pack": "pal-plugin pack .",
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack .",
     "test": "vitest run tests",
     "typecheck": "tsc --noEmit && tsc --noEmit -p ui/tsconfig.json",
     "dev": "node ../../tools/workspace.mjs dev --plugin hooks"
   },
   "devDependencies": {
-    "@anypal/contracts": "0.1.0",
-    "@anypal/plugin-build": "0.1.0",
-    "@anypal/plugin-sdk": "0.1.0",
-    "@anypal/ui": "0.1.0",
+    "@yomni/contracts": "0.1.0",
+    "@yomni/plugin-build": "0.1.0",
+    "@yomni/plugin-sdk": "0.1.0",
+    "@yomni/ui": "0.1.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "typescript": "^5.9.2",
@@ -31,7 +31,7 @@
     "manifest": "./pal-manifest.json"
   },
   "exports": "./dist/index.cjs",
-  "description": "Configure lifecycle command hooks for PAL projects.",
+  "description": "Configure lifecycle command hooks for Yomni projects.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ezerror/pal.git",

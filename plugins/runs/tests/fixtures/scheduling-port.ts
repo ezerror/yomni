@@ -1,4 +1,4 @@
-import type { PluginSchedulingApi } from "@anypal/contracts";
+import type { PluginSchedulingApi } from "@yomni/contracts";
 
 /** Internal desktop assembly port. Callers supply the host-resolved resource owner. */
 export type ScheduledRunHostApi = Omit<
@@ -22,21 +22,21 @@ export type ScheduledRunHostApi = Omit<
   ): ReturnType<PluginSchedulingApi["start"]>;
   workspace?(
     owner: string,
-    target: import("@anypal/contracts").ScheduledRunTarget,
-  ): Promise<import("@anypal/contracts").ScheduledTaskWorkspace | undefined>;
+    target: import("@yomni/contracts").ScheduledRunTarget,
+  ): Promise<import("@yomni/contracts").ScheduledTaskWorkspace | undefined>;
   archiveWorkspace?(
     owner: string,
-    target: import("@anypal/contracts").ScheduledRunTarget,
+    target: import("@yomni/contracts").ScheduledRunTarget,
   ): Promise<{ branch?: string }>;
   workspaceStatus?(
     owner: string,
-    target: import("@anypal/contracts").ScheduledRunTarget,
+    target: import("@yomni/contracts").ScheduledRunTarget,
   ): ReturnType<NonNullable<PluginSchedulingApi["workspaceStatus"]>>;
   createWorkspaceBranch?(
     owner: string,
-    target: import("@anypal/contracts").ScheduledRunTarget,
+    target: import("@yomni/contracts").ScheduledRunTarget,
     name: string,
-  ): Promise<import("@anypal/contracts").ScheduledTaskWorkspace>;
+  ): Promise<import("@yomni/contracts").ScheduledTaskWorkspace>;
   snapshot?(
     owner: string,
     ...args: Parameters<NonNullable<PluginSchedulingApi["snapshot"]>>
@@ -58,7 +58,7 @@ export type ScheduledRunHostApi = Omit<
     ...args: Parameters<NonNullable<PluginSchedulingApi["result"]>>
   ): ReturnType<NonNullable<PluginSchedulingApi["result"]>>;
   inspect(
-    target: import("@anypal/contracts").ScheduledRunTarget,
+    target: import("@yomni/contracts").ScheduledRunTarget,
     runId?: string,
     owner?: string,
   ): ReturnType<PluginSchedulingApi["inspect"]>;

@@ -11,9 +11,9 @@ const app = await electron.launch({
   args: ["--disable-gpu", resolve("tests/desktop/bootstrap.mjs")],
   env: {
     ...process.env,
-    PAL_TEST_DATA: data,
-    PAL_PLUGINS_DIR: bundledPluginPath(""),
-    PAL_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
+    YOMNI_TEST_DATA: data,
+    YOMNI_PLUGINS_DIR: bundledPluginPath(""),
+    YOMNI_TRUSTED_CORE_PLUGINS_DIR: bundledPluginPath(""),
     ELECTRON_RENDERER_URL: "",
   },
 });
@@ -77,7 +77,7 @@ try {
     await busy;
     let forbidden=false;
     try{await api.terminal.write(crypto.randomUUID(),'');}catch{forbidden=true;}
-    await api.terminal.write(info.id,'echo PAL_STREAM_ECHO\\r');
+    await api.terminal.write(info.id,'echo YOMNI_STREAM_ECHO\\r');
     return {times,forbidden};
   })()`);
   assert.ok(
@@ -90,7 +90,7 @@ try {
   );
   await expect
     .poll(() => guestEval(`window.streamEvents.map(e=>e.data).join('')`))
-    .toContain("PAL_STREAM_ECHO");
+    .toContain("YOMNI_STREAM_ECHO");
   const terminalPage = app
     .context()
     .pages()
@@ -102,11 +102,11 @@ try {
   const keyboardStart = Date.now();
   await terminalPage
     .locator(".xterm-helper-textarea")
-    .pressSequentially("echo PAL_KEYBOARD_ECHO", { delay: 5 });
+    .pressSequentially("echo YOMNI_KEYBOARD_ECHO", { delay: 5 });
   await terminalPage.locator(".xterm-helper-textarea").press("Enter");
   await expect
     .poll(() => guestEval(`window.streamEvents.map(e=>e.data).join('')`))
-    .toContain("PAL_KEYBOARD_ECHO");
+    .toContain("YOMNI_KEYBOARD_ECHO");
   assert.ok(
     Date.now() - keyboardStart < 2000,
     "continuous typing must not accumulate one-second queue stalls",
@@ -126,7 +126,7 @@ try {
     JSON.stringify(timings.times.map(Math.round)),
   );
   await guestEval(
-    `window.palPlugin.action('write',JSON.stringify({data:'echo PAL_FAST_ECHO\\r',cursor:0}))`,
+    `window.palPlugin.action('write',JSON.stringify({data:'echo YOMNI_FAST_ECHO\\r',cursor:0}))`,
   );
   await expect
     .poll(() =>
@@ -134,7 +134,7 @@ try {
         `window.palPlugin.action('refresh',JSON.stringify({cursor:0})).then(x=>x.view.data.terminal.raw)`,
       ),
     )
-    .toContain("PAL_FAST_ECHO");
+    .toContain("YOMNI_FAST_ECHO");
   const delta = await guestEval(`(async()=>{
     const full=await window.palPlugin.action('refresh',JSON.stringify({cursor:0}));
     const cursor=full.view.data.terminal.nextCursor;

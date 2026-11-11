@@ -5,7 +5,7 @@ import type {
   PluginSlotComponentApi,
   PluginSlotRequest,
   ServiceCallContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { PluginRuntime } from "../../../packages/plugin-host/src/runtime";
 import { slotRequestSchema } from "../../../packages/plugin-host/src/slots/request-schema";
 import { createSlotsApi } from "../../../packages/plugin-sdk/src/slots";

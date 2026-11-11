@@ -1,4 +1,4 @@
-import type { WorkspaceResourceClient } from "@anypal/plugin-sdk/workspace-resources";
+import type { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { WorktreeManager } from "./worktrees";
 
 /** Git keeps its own worktree metadata; directory identity belongs to the resource registry. */

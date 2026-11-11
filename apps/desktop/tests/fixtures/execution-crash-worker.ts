@@ -1,12 +1,8 @@
 import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type {
-  ModelAdapter,
-  SessionId,
-  ToolDefinition,
-} from "@anypal/contracts";
-import type { PluginSource } from "@anypal/plugin-host";
-import { createToolProvider } from "@anypal/plugin-sdk/tool-provider";
+import type { ModelAdapter, SessionId, ToolDefinition } from "@yomni/contracts";
+import type { PluginSource } from "@yomni/plugin-host";
+import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import { createRunOwnerFixture } from "../../../../tools/test-fixtures/run-owner";
 
 async function main() {

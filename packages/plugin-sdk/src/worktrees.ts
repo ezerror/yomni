@@ -1,6 +1,6 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
-import type { WorktreeOperations } from "@anypal/contracts/worktrees";
-export * from "@anypal/contracts/worktrees";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
+import type { WorktreeOperations } from "@yomni/contracts/worktrees";
+export * from "@yomni/contracts/worktrees";
 
 export class WorktreesClient implements WorktreeOperations {
   constructor(

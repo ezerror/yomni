@@ -11,10 +11,10 @@ import {
   ModelRequestFailedError,
   ModelStreamInterruptedError,
   isContextLimit,
-} from "@anypal/contracts/model-inference";
+} from "@yomni/contracts/model-inference";
 import type { ModelAdapter, ModelRequest } from "./types";
-import type { ModelInferenceOutputEvent as ModelStreamEvent } from "@anypal/contracts/model-inference";
-import type { ReasoningEffort } from "@anypal/contracts/model-profiles";
+import type { ModelInferenceOutputEvent as ModelStreamEvent } from "@yomni/contracts/model-inference";
+import type { ReasoningEffort } from "@yomni/contracts/model-profiles";
 import { fetchModel, readModelChunk } from "./model-transport";
 import { fetchChatCompletion } from "./chat-completion-request";
 import { piMessages, piReplay, piUsage } from "./pi-messages";
@@ -31,7 +31,7 @@ export interface PiStreamSource {
   ): AsyncIterable<AssistantMessageEvent>;
 }
 
-/** One PAL bridge for API keys and account-authenticated pi-ai providers. */
+/** One Yomni bridge for API keys and account-authenticated pi-ai providers. */
 export class PiModelAdapter implements ModelAdapter {
   constructor(
     private readonly source: PiStreamSource,

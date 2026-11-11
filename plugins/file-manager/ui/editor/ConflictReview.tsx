@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Button, Tooltip } from "@anypal/ui";
+import { Button, Tooltip } from "@yomni/ui";
 import {
   File,
   FileDiff,
@@ -12,7 +12,7 @@ import {
   type FileContents,
   type FileDiffMetadata,
 } from "@pierre/diffs";
-import { pierreThemeStyles, pierreThemeVariables } from "@anypal/ui/files";
+import { pierreThemeStyles, pierreThemeVariables } from "@yomni/ui/files";
 import type { FileTab } from "../state/file-tabs";
 import { conflictReview, type ConflictAction } from "../state/file-conflict";
 import { conflictText } from "../state/conflict-messages";

@@ -4,13 +4,13 @@ import type {
   ServiceCallContext,
   ToolDefinition,
   ToolContext,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import {
   TOOL_AUTHORIZATION_PERMISSION,
   type ToolAuthorizationClaim,
   type ToolAuthorizationGrant,
-} from "@anypal/contracts/tool-provider";
-import { toolAuthorizationFingerprint } from "@anypal/plugin-sdk/tool-provider";
+} from "@yomni/contracts/tool-provider";
+import { toolAuthorizationFingerprint } from "@yomni/plugin-sdk/tool-provider";
 
 interface Record {
   readonly owner: string;

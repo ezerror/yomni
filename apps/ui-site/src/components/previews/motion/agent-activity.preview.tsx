@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AgentActivity, AgentQuestion, AgentWebResults, AgentDocumentResult, Button, useUi, type AgentQuestionProps, type AgentActivityItem } from "@anypal/ui";
+import { AgentActivity, AgentQuestion, AgentWebResults, AgentDocumentResult, Button, useUi, type AgentQuestionProps, type AgentActivityItem } from "@yomni/ui";
 export default function AgentActivityPreview() {
   const { locale } = useUi();
   const en = locale === "en";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TranslationRegistry } from "@anypal/plugin-host";
+import { TranslationRegistry } from "@yomni/plugin-host";
 
 describe("TranslationRegistry", () => {
   it("registers and removes a plugin-owned namespace", () => {

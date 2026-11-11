@@ -1,5 +1,5 @@
-import { useApplicationServices } from "@anypal/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@anypal/plugin-sdk/application-react-context";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 
 import { readPluginCatalog } from "./catalog";
 import { PluginPresentation, PluginInformation } from "./PluginPresentation";
@@ -11,7 +11,7 @@ import {
   Search,
   Check,
   Trash2,
-} from "@anypal/ui/icons";
+} from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import {
   localizeMetadata,
@@ -19,7 +19,7 @@ import {
   type PluginMarketEntry,
   type PluginPackageRecord,
   type PluginInstallPlan,
-} from "@anypal/contracts";
+} from "@yomni/contracts";
 import { usePluginSettings } from "./usePluginSettings";
 import { usePluginActions } from "./plugin-api";
 import { PluginInstallDialog } from "./PluginInstallDialog";
@@ -31,11 +31,11 @@ import { newlyInstalledPlugins } from "./plugin-install-result";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
 import { PluginOperationNotice } from "./PluginOperationNotice";
 import { ExtensionIcon } from "./ExtensionVisuals";
-import { Button, Input } from "@anypal/ui/primitives";
-import { CatalogCard, CollectionToolbar } from "@anypal/ui/collection";
-import { CardGrid } from "@anypal/ui/card";
-import { Dialog, DialogNotice } from "@anypal/ui/dialog";
-import { Form, FormItem, SettingsPage } from "@anypal/ui/settings";
+import { Button, Input } from "@yomni/ui/primitives";
+import { CatalogCard, CollectionToolbar } from "@yomni/ui/collection";
+import { CardGrid } from "@yomni/ui/card";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { Form, FormItem, SettingsPage } from "@yomni/ui/settings";
 
 const version = (a: string, b: string) => {
   const aa = a.split(".").map(Number),

@@ -1,4 +1,4 @@
-import type { ServiceCallScope, ServiceHandle } from "@anypal/contracts/plugin";
+import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 
 /** Resolve a current declared handle at the start of each operation; never cache provider state. */
 export function currentServiceHandle(

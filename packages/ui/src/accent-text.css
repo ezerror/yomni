@@ -1,6 +1,6 @@
 /* Codex app-theme dark textAccent: sRGB mix with white, rounded per channel.
    Its normalized contrast is c/100 + (c-60)/60*.7, doubled above .6.
-   PAL uses Codex's default dark contrast (60), overridable as a scoped token. */
+   Yomni uses Codex's default dark contrast (60), overridable as a scoped token. */
 :where(.mu-scope, .mu-file-reference, .mu-web-reference) {
   --mu-accent-contrast-normalized: calc(var(--mu-accent-contrast, 60) / 100 + (var(--mu-accent-contrast, 60) - 60) / 60 * .7);
   --mu-accent-contrast-effective: calc(var(--mu-accent-contrast-normalized) + max(0, var(--mu-accent-contrast-normalized) - .6));

@@ -1,5 +1,5 @@
-import type { ChatMessage } from "@anypal/contracts";
-import { displayMessageContent } from "@anypal/plugin-sdk/conversation-content";
+import type { ChatMessage } from "@yomni/contracts";
+import { displayMessageContent } from "@yomni/plugin-sdk/conversation-content";
 
 /** Export visible message content only; do not disclose internal reasoning or paths. */
 export function messageMarkdown(message: ChatMessage): string {
