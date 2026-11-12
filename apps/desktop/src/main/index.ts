@@ -60,7 +60,7 @@ import { registerSurfaces } from "./plugin-surfaces/register-surfaces";
 import { registerWebPreview } from "./web-preview/register-web-preview";
 import { TerminalService } from "./terminal/terminal-service";
 import { registerTerminal } from "./terminal/register-terminal";
-import { appIcon } from "./window/app-icon";
+import { appIcon, configureAppTaskbarIcon } from "./window/app-icon";
 import { desktopConversationClient } from "./services/conversation-service";
 import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import { currentServiceHandle } from "./plugins/current-service-handle";
@@ -208,6 +208,7 @@ function createWindow(): BrowserWindow {
     },
   });
 
+  configureAppTaskbarIcon(window);
   if (restored?.maximized) window.maximize();
   trackWorkspaceWindow(window);
   mainWindows.add(window);
