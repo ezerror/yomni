@@ -1028,13 +1028,6 @@
   padding: 0;
   background: transparent;
 }
-.composer-project-bar-context > .mu-inline-choice {
-  font-size: 12px !important;
-}
-.composer-project-bar-context > .mu-inline-choice > span {
-  max-width: 150px;
-  text-decoration: none;
-}
 .composer-project-bar > .mu-button {
   flex-shrink: 0;
   width: 28px;

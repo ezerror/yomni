@@ -117,7 +117,7 @@ try {
     .toBeLessThan(2);
   await page
     .locator(".composer-project-options")
-    .getByRole("button", { name: "Picker test", exact: true })
+    .getByRole("menuitem", { name: "Picker test", exact: true })
     .click();
   await expect(page.locator(".composer-project-trigger")).toHaveText(
     "Picker test",
@@ -125,7 +125,7 @@ try {
   await page.locator(".composer-project-trigger").click();
   await page
     .locator(".composer-project-options")
-    .getByRole("button", { name: "默认项目", exact: true })
+    .getByRole("menuitem", { name: "默认项目", exact: true })
     .click();
   await expect(page.locator(".composer-project-trigger")).toHaveText(
     "默认项目",
@@ -144,7 +144,7 @@ try {
   await page.locator(".composer-project-trigger").click();
   await page
     .locator(".composer-project-options")
-    .getByRole("button", { name: "添加项目…", exact: true })
+    .getByRole("menuitem", { name: "添加项目…", exact: true })
     .click();
   await expect(page.locator(".composer-project-trigger")).toHaveText(
     "Imported project",
@@ -155,7 +155,7 @@ try {
   await page.locator(".composer-project-trigger").click();
   await page
     .locator(".composer-project-options")
-    .getByRole("button", { name: "默认项目", exact: true })
+    .getByRole("menuitem", { name: "默认项目", exact: true })
     .click();
   await expect(page.locator(".composer-project-trigger")).toHaveText(
     "默认项目",

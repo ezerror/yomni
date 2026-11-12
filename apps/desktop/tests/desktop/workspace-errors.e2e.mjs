@@ -76,7 +76,7 @@ try {
   await page.locator(".composer-project-trigger").click();
   await page
     .locator(".composer-project-options")
-    .getByRole("button", { name: "Missing project", exact: true })
+    .getByRole("menuitem", { name: "Missing project", exact: true })
     .click();
   await expect(page.locator(".composer-project-trigger")).toContainText(
     "Missing project",

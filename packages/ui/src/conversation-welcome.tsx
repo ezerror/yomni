@@ -46,6 +46,9 @@ export function InlineChoiceTrigger({
   onOpenChange,
   buttonRef,
   popup = "menu",
+  variant = "inline",
+  icon,
+  className,
 }: {
   label: string;
   children: ReactNode;
@@ -54,12 +57,16 @@ export function InlineChoiceTrigger({
   onOpenChange(open: boolean): void;
   buttonRef?: Ref<HTMLButtonElement>;
   popup?: "menu" | "dialog";
+  variant?: "inline" | "compact";
+  icon?: ReactNode;
+  className?: string | undefined;
 }) {
   return (
     <Button
       ref={buttonRef}
       variant="quiet"
-      className="mu-inline-choice"
+      className={cx("mu-inline-choice", className)}
+      data-variant={variant}
       aria-label={label}
       aria-haspopup={popup}
       aria-expanded={open}
@@ -72,7 +79,12 @@ export function InlineChoiceTrigger({
         }
       }}
     >
-      <span>{children}</span>
+      {icon && (
+        <span className="mu-inline-choice-icon" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      <span className="mu-inline-choice-label">{children}</span>
       <ChevronDown size={14} />
     </Button>
   );
@@ -88,6 +100,8 @@ export function InlineChoice({
   loading,
   placeholder = "选择",
   error,
+  variant = "inline",
+  icon,
 }: {
   label: string;
   value?: string | undefined;
@@ -98,6 +112,8 @@ export function InlineChoice({
   loading?: boolean;
   placeholder?: string;
   error?: string;
+  variant?: "inline" | "compact";
+  icon?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -123,6 +139,8 @@ export function InlineChoice({
         open={open}
         disabled={disabled || loading}
         onOpenChange={setOpen}
+        variant={variant}
+        icon={variant === "compact" ? (selected?.icon ?? icon) : undefined}
       >
         {loading ? "…" : (selected?.label ?? placeholder)}
       </InlineChoiceTrigger>
@@ -131,10 +149,14 @@ export function InlineChoice({
         open={open}
         onOpenChange={setOpen}
         align="start"
-        className="mu-inline-choice-popover mu-menu-popover mu-menu-dropdown"
+        className={cx(
+          "mu-inline-choice-popover mu-menu-popover mu-menu-dropdown",
+          variant === "compact" && "mu-inline-choice-compact-popover",
+        )}
       >
         <div
           ref={menu}
+          className="mu-inline-choice-content"
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();

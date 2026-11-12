@@ -1373,7 +1373,7 @@ try {
         await projectPicker.click();
         await page
           .locator(".composer-project-options:visible")
-          .getByRole("button", { name: project.name, exact: true })
+          .getByRole("menuitem", { name: project.name, exact: true })
           .click();
         await expect(projectPicker).toContainText(project.name);
         const selectedProject = (await call("projects", "snapshot")).snapshot;

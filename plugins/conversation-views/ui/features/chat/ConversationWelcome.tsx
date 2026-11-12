@@ -106,6 +106,7 @@ export function ConversationWelcome({
               <>
                 {projectSelector && <span>{zh ? "用" : "with"}</span>}
                 <ConversationExecutorPicker
+                  variant="inline"
                   projectId={projectId}
                   sessionId={sessionId}
                   disabled={disabled}

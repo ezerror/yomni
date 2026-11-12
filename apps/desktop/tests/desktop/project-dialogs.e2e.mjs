@@ -123,7 +123,7 @@ const openCreate = async () => {
     await page.locator(".composer-project-trigger").first().click();
     await page
       .locator(".composer-project-options")
-      .getByRole("button", { name: /Add project|添加项目/ })
+      .getByRole("menuitem", { name: /Add project|添加项目/ })
       .click();
   }
   await expect(page.locator(".project-create-dialog")).toBeVisible();
@@ -480,7 +480,7 @@ try {
   await page.locator(".composer-project-trigger").first().click();
   await page
     .locator(".composer-project-options")
-    .getByRole("button", { name: "Add project…", exact: true })
+    .getByRole("menuitem", { name: "Add project…", exact: true })
     .click();
   await expect(
     dialog.getByRole("button", { name: "Add SSH remote folder", exact: true }),

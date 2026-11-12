@@ -61,7 +61,7 @@ try {
   await page.locator(".composer-project-trigger").click();
   await page
     .locator(".composer-project-options")
-    .getByRole("button", { name: "project", exact: true })
+    .getByRole("menuitem", { name: "project", exact: true })
     .click();
   const input = page.locator(".composer textarea");
   await input.fill("/worktree");

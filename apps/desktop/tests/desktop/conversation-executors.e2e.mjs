@@ -238,7 +238,7 @@ try {
   await projectChoices.nth(0).click();
   await page
     .locator(".composer-project-options:visible")
-    .getByRole("button", { name: "默认项目", exact: true })
+    .getByRole("menuitem", { name: "默认项目", exact: true })
     .click();
   await expect(projectChoices.nth(0)).toHaveText("默认项目");
   await expect(projectChoices.nth(1)).toHaveText("默认项目");

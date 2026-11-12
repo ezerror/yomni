@@ -21,10 +21,12 @@ export function ConversationExecutorPicker({
   projectId,
   sessionId,
   disabled,
+  variant = "compact",
 }: {
   projectId: string;
   sessionId?: string | undefined;
   disabled?: boolean | undefined;
+  variant?: "inline" | "compact";
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
@@ -86,6 +88,8 @@ export function ConversationExecutorPicker({
       );
   return (
     <InlineChoice
+      variant={variant}
+      icon={<Bot size={15} />}
       label={zh ? "选择智能体或团队" : "Choose an assistant or team"}
       value={value}
       options={options}

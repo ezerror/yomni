@@ -1,9 +1,9 @@
 import { ProjectCreateDialog } from "./ProjectCreateDialog";
 import { useRef, useState } from "react";
-import { Check, ChevronDown, Folder, Plus, X, Search } from "@yomni/ui/icons";
+import { Check, Folder, Plus, X, Search } from "@yomni/ui/icons";
 import { InlineChoiceTrigger } from "@yomni/ui/conversation-welcome";
 import { PopoverMorph } from "@yomni/ui/popover-morph";
-import { MenuSurface } from "@yomni/ui/menu";
+import { MenuAction, MenuPanel, MenuSurface } from "@yomni/ui/menu";
 import type { ProjectSnapshot } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import "./projects.css";
@@ -33,116 +33,102 @@ export function ComposerProjectPicker({
     (project) => project.id === snapshot.activeId,
   );
   const independent = snapshot.activeId === "independent";
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
   return (
     <div className="composer-project-picker">
-      {variant === "inline" ? (
-        <InlineChoiceTrigger
-          buttonRef={trigger}
-          disabled={busy}
-          label={t("project.conversationLocation")}
-          popup="dialog"
-          open={open}
-          onOpenChange={setOpen}
-        >
-          {independent
-            ? t("project.choose")
-            : active
-              ? projectLabel(active, t)
-              : t("project.choose")}
-        </InlineChoiceTrigger>
-      ) : (
-        <button
-          ref={trigger}
-          type="button"
-          className="composer-project-trigger"
-          disabled={busy}
-          aria-label={t("project.conversationLocation")}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <Folder size={16} />
-          <span>
-            {independent
-              ? t("project.choose")
-              : active
-                ? projectLabel(active, t)
-                : t("project.choose")}
-          </span>
-          <ChevronDown size={14} />
-        </button>
-      )}
+      <InlineChoiceTrigger
+        buttonRef={trigger}
+        disabled={busy}
+        label={t("project.conversationLocation")}
+        popup="dialog"
+        className={
+          variant === "composer" ? "composer-project-trigger" : undefined
+        }
+        variant={variant === "composer" ? "compact" : "inline"}
+        icon={variant === "composer" ? <Folder size={15} /> : undefined}
+        open={open}
+        onOpenChange={setOpen}
+      >
+        {independent
+          ? t("project.choose")
+          : active
+            ? projectLabel(active, t)
+            : t("project.choose")}
+      </InlineChoiceTrigger>
       <PopoverMorph
         open={open}
         onOpenChange={setOpen}
         anchor={trigger.current}
         align="start"
-        className="composer-project-popover mu-menu-popover mu-menu-dropdown"
+        className={`composer-project-popover mu-inline-choice-popover mu-menu-popover mu-menu-dropdown${variant === "composer" ? " mu-inline-choice-compact-popover" : ""}`}
       >
         <MenuSurface
+          className="composer-project-options"
           role="dialog"
           aria-label={t("project.conversationLocation")}
-          className="composer-project-options"
         >
-          <label className="composer-project-search">
-            <Search size={16} />
-            <input
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder={t("project.search")}
-              aria-label={t("project.search")}
-            />
-          </label>
-          <hr className="composer-project-divider" />
-          {snapshot.items
-            .filter((project) =>
-              projectLabel(project, t)
-                .toLocaleLowerCase()
-                .includes(search.toLocaleLowerCase()),
-            )
-            .map((project) => (
-              <button
-                key={project.id}
-                type="button"
-                disabled={busy}
-                aria-pressed={project.id === snapshot.activeId}
-                onClick={() => {
-                  setOpen(false);
-                  trigger.current?.focus();
-                  onSelectProject(project.id);
-                }}
-              >
-                <Folder size={16} />
-                <span>{projectLabel(project, t)}</span>
-                {project.id === snapshot.activeId && <Check size={16} />}
-              </button>
-            ))}
-          <hr className="composer-project-divider" />
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              setOpen(false);
-              trigger.current?.focus();
-              setAdding(true);
-            }}
-          >
-            <Plus size={16} />
-            <span>{t("project.add")}</span>
-          </button>
-          {!independent && (
-            <button
-              type="button"
+          <MenuPanel label={t("project.conversationLocation")}>
+            <label className="composer-project-search">
+              <Search size={16} />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t("project.search")}
+                aria-label={t("project.search")}
+              />
+            </label>
+            <div className="mu-menu-separator" role="separator" />
+            {snapshot.items
+              .filter((project) =>
+                projectLabel(project, t)
+                  .toLocaleLowerCase()
+                  .includes(search.toLocaleLowerCase()),
+              )
+              .map((project) => (
+                <MenuAction
+                  key={project.id}
+                  icon={<Folder size={15} />}
+                  trailing={
+                    project.id === snapshot.activeId ? (
+                      <Check size={14} />
+                    ) : undefined
+                  }
+                  disabled={busy}
+                  onSelect={() => {
+                    close();
+                    onSelectProject(project.id);
+                  }}
+                >
+                  {projectLabel(project, t)}
+                </MenuAction>
+              ))}
+            <div className="mu-menu-separator" role="separator" />
+            <MenuAction
+              icon={<Plus size={15} />}
               disabled={busy}
-              onClick={() => {
-                setOpen(false);
-                onSelectProject("independent");
+              onSelect={() => {
+                close();
+                setAdding(true);
               }}
             >
-              <X size={16} />
-              <span>{t("project.noProject")}</span>
-            </button>
-          )}
+              {t("project.add")}
+            </MenuAction>
+            {!independent && (
+              <MenuAction
+                icon={<X size={15} />}
+                disabled={busy}
+                onSelect={() => {
+                  close();
+                  onSelectProject("independent");
+                }}
+              >
+                {t("project.noProject")}
+              </MenuAction>
+            )}
+          </MenuPanel>
         </MenuSurface>
       </PopoverMorph>
       {adding && (
