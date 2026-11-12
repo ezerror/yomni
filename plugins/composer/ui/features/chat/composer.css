@@ -997,10 +997,24 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 14px -8px;
-  padding: 4px 7px 10px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--mu-line);
+  border-bottom: 0;
   border-radius: 12px 12px 0 0;
-  background: var(--mu-soft);
+  background: color-mix(in srgb, var(--mu-page) 60%, var(--mu-soft));
+}
+.composer-with-accessory:has(> .composer-project-bar)
+  .composer-stack
+  > .composer {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  border-color: var(--mu-line);
+}
+.composer-with-accessory:has(> .composer-project-bar)
+  .composer
+  :is(textarea, .composer-rich-input) {
+  min-height: 48px;
 }
 .composer-project-bar-context {
   display: flex;

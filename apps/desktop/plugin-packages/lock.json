@@ -236,11 +236,11 @@
       }
     },
     {
-      "sha256": "bcce510bd57ed91039dcef7bf80b5a9349cbccd6bb0f1402bc3e796b4041e4ae",
-      "generation": "e5bf62296bb215fa8c47637c68eaf8c602bae45b1aca1de010de147c7051e246",
+      "sha256": "88eca3813e3d698dd9acae864428110570c0e9f9deca4de0cefe25618df0b7a9",
+      "generation": "eb1e6ea5320c66d8ad9db54e0e4ed713ef0a2908ddae1ec7aa1ee4a9862491ef",
       "id": "pal.composer",
       "version": "1.0.0",
-      "package": "pal.composer-1.0.0-win32-x64-149-e5bf62296bb2.pal.tgz",
+      "package": "pal.composer-1.0.0-win32-x64-149-eb1e6ea5320c.pal.tgz",
       "packageName": "@yomni/plugin-composer",
       "platform": "win32",
       "arch": "x64",
@@ -249,7 +249,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/composer",
-        "commit": "a5c76605694b358ee1ace8f6591fdbccb1180454",
+        "commit": "c0ba7063d888ff07a8aa9851dd798503d0def012",
         "dirty": true
       }
     },
