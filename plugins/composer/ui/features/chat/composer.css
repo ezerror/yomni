@@ -993,25 +993,41 @@
   min-width: 0;
 }
 
-.composer-workspace-context {
+.composer-project-bar {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 8px;
+  margin: 0 14px -8px;
+  padding: 4px 7px 10px;
+  border-radius: 12px 12px 0 0;
+  background: var(--mu-soft);
+}
+.composer-project-bar-context {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
   min-width: 0;
 }
-.composer-workspace-context .composer-project-picker {
+.composer-project-bar .composer-project-picker {
   margin: 0;
   padding: 0;
   background: transparent;
 }
-.composer-workspace-context > .mu-button {
+.composer-project-bar-context > .mu-inline-choice {
+  font-size: 12px !important;
+}
+.composer-project-bar-context > .mu-inline-choice > span {
+  max-width: 150px;
+  text-decoration: none;
+}
+.composer-project-bar > .mu-button {
   flex-shrink: 0;
   width: 28px;
   height: 28px;
   min-height: 28px;
 }
-.composer-workspace-context
-  > .composer-environment-trigger:hover:not(:disabled) {
+.composer-project-bar > .composer-environment-trigger:hover:not(:disabled) {
   border-color: transparent;
   background: var(--mu-soft);
   color: var(--mu-ink);

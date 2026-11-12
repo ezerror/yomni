@@ -1,5 +1,5 @@
 import { Tooltip } from "@yomni/ui/tooltip";
-import { Home, Settings } from "@yomni/ui/icons";
+import { MessageSquarePlus, Settings } from "@yomni/ui/icons";
 import type { PluginUiDescriptor } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,7 +13,7 @@ export function ActivityBar({
   hasUnread = false,
   items,
   active,
-  onHome,
+  onNewConversation,
   onSettings,
   onWorkbench,
   showNotifications = true,
@@ -34,12 +34,12 @@ export function ActivityBar({
   showNotifications?: boolean;
   items: readonly PluginUiDescriptor[];
   active: string;
-  onHome(): void;
+  onNewConversation(): void;
   onSettings(): void;
   onWorkbench(id: string): void;
 }) {
   const { i18n, t } = useTranslation("core");
-  const home = i18n.language.startsWith("zh") ? "主页" : "Home";
+  const newConversation = t("conversation.new");
   return (
     <nav
       className="activity-bar"
@@ -52,14 +52,13 @@ export function ActivityBar({
         sidebar={false}
         onMove={(id, sidebar) => onMove?.(id, sidebar)}
       >
-        <Tooltip content={home} side="right">
+        <Tooltip content={newConversation} side="right">
           <button
             type="button"
-            aria-label={home}
-            aria-current={active === "home" ? "page" : undefined}
-            onClick={onHome}
+            aria-label={newConversation}
+            onClick={onNewConversation}
           >
-            <Home size={18} selected={active === "home"} />
+            <MessageSquarePlus size={18} />
             {hasUnread && (
               <span
                 className="conversation-unread-dot activity-unread-dot"

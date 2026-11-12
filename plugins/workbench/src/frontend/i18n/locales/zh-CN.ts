@@ -129,7 +129,6 @@ export const zhCN = {
   "navigation.merged": "合并显示",
   "navigation.chatSort": "聊天排序方式",
   "navigation.searchConversations": "搜索对话",
-  "navigation.home": "主页",
   "navigation.openSettings": "打开设置",
   "navigation.collapseSidebar": "收起侧栏",
   "navigation.newInProject": "新对话归属：{{project}}",

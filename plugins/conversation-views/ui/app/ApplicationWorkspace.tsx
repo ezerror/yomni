@@ -2,7 +2,7 @@ import { useProjectScopeRestore } from "./use-project-scope-restore";
 import { useApplicationContributions } from "@yomni/ui-runtime";
 import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
 import type { NotificationNavigation } from "@yomni/contracts/notifications-entry";
-import { Blocks, Home, Plug } from "@yomni/ui/icons";
+import { Blocks, Plug } from "@yomni/ui/icons";
 import type {
   ApplicationLayoutRegions,
   WorkspaceModes,
@@ -1893,7 +1893,9 @@ function ProjectApp({
               <NotificationEntry clientId={notificationClientId} />
             }
             active={settings ? "settings" : workbench}
-            onHome={() => {
+            onNewConversation={() => {
+              setSourceTarget(undefined);
+              void newDraft(projectId);
               setSidebarCollapsed(false);
               setWorkbench("home");
               setSettings(null);
@@ -1924,24 +1926,6 @@ function ProjectApp({
             sidebar
             onMove={moveWorkbenchNavigation}
           >
-            <WorkbenchEntry
-              entry={{
-                id: "home",
-                title: t("navigation.home"),
-                icon: (
-                  <Home
-                    size={15}
-                    selected={!settings && workbench === "home"}
-                  />
-                ),
-              }}
-              active={settings ? "settings" : workbench}
-              sidebar
-              onOpen={() => {
-                setWorkbench("home");
-                setSettings(null);
-              }}
-            />
             {sidebarWorkbenchIds
               .filter(
                 (id) =>

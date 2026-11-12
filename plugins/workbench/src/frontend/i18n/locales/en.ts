@@ -137,7 +137,6 @@ export const en: Record<keyof typeof zhCN, string> = {
   "navigation.merged": "Merged list",
   "navigation.chatSort": "Chat sort order",
   "navigation.searchConversations": "Search chats",
-  "navigation.home": "Home",
   "navigation.openSettings": "Open settings",
   "navigation.collapseSidebar": "Collapse sidebar",
   "navigation.newInProject": "New chat in: {{project}}",

@@ -1,8 +1,5 @@
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
-import {
-  ApplicationPlatformProvider,
-  useApplicationPlatform,
-} from "@yomni/plugin-sdk/application-react-context";
+import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { domainUiRequest } from "../../app/project-scope";
 import { conversationWorkspace } from "../../app/conversation-workspace";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
@@ -12,6 +9,7 @@ import type { ConversationWorkflowSnapshot as Conversation } from "@yomni/contra
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { conversationAgentIdentity } from "./agent-identity";
 import { ConversationWelcome } from "./ConversationWelcome";
+import { ConversationExecutorPicker } from "./ConversationExecutorPicker";
 import { ConversationSourceBadges } from "./ConversationSourceBadges";
 import { useStableEvent } from "./useStableEvent";
 import {
@@ -1917,6 +1915,13 @@ export function ChatWorkspace({
     ],
   );
   const showWelcome = !optimisticMessages.length && !running && !pending;
+  const showComposerContextBar =
+    !workbenchView && !conversation && showWelcome && !!projectSelector;
+  const executorEnabled =
+    !presentation.executor &&
+    !workbenchView &&
+    !activeComposerDraft &&
+    !conversation?.executionBinding;
   const centered =
     !activeConversationView &&
     showWelcome &&
@@ -2818,12 +2823,7 @@ export function ChatWorkspace({
                   projectId={projectId}
                   sessionId={conversation?.id}
                   draftGeneration={draftGeneration}
-                  executorEnabled={
-                    !presentation.executor &&
-                    !workbenchView &&
-                    !activeComposerDraft &&
-                    !conversation?.executionBinding
-                  }
+                  executorEnabled={executorEnabled && !showComposerContextBar}
                   actions={presentation.welcomeActions}
                   contributionsEnabled={
                     presentation.showWelcomeContributions ?? true
@@ -2831,6 +2831,23 @@ export function ChatWorkspace({
                   disabled={conversationPending || pending || running}
                 />
               </>
+            )}
+            {showComposerContextBar && (
+              <div className="composer-project-bar">
+                <div className="composer-project-bar-context">
+                  {projectSelector?.("composer")}
+                  {executorEnabled && (
+                    <ConversationExecutorPicker
+                      projectId={projectId}
+                      disabled={conversationPending || pending || running}
+                    />
+                  )}
+                </div>
+                <ComposerEnvironment
+                  projectId={domainProjectId(projectId) ?? ""}
+                  disabled={running || pending}
+                />
+              </div>
             )}
             {workbenchView &&
               !activeComposerDraft &&
@@ -3114,22 +3131,6 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
-              toolbarContext={
-                !workbenchView &&
-                !conversation &&
-                showWelcome &&
-                projectSelector ? (
-                  <div className="composer-workspace-context">
-                    <ApplicationPlatformProvider platform={platform}>
-                      {projectSelector("composer")}
-                    </ApplicationPlatformProvider>
-                    <ComposerEnvironment
-                      projectId={domainProjectId(projectId) ?? ""}
-                      disabled={running || pending}
-                    />
-                  </div>
-                ) : undefined
-              }
               accountKey={accountKey}
               showPluginSurfaces={!activeComposerDraft}
               showMetrics={presentation.showMetrics ?? true}
