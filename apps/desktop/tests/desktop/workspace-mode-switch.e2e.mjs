@@ -48,6 +48,7 @@ const result = {
   screenshots: [],
   pageErrors: [],
   consoleErrors: [],
+  mainLogs: [],
 };
 let app, page;
 const switcher = () =>
@@ -111,6 +112,8 @@ try {
     cwd: desktop,
     timeout: 60000,
   });
+  for (const stream of [app.process().stdout, app.process().stderr])
+    stream?.on("data", (chunk) => result.mainLogs.push(String(chunk)));
   page = await workbenchPage(app);
   page.setDefaultTimeout(20000);
   page.on("pageerror", (error) => result.pageErrors.push(error.message));
@@ -125,6 +128,35 @@ try {
   await expect(switcher().getByRole("tab")).toHaveCount(2);
   await sharedShell();
   await capture("coding-dark-zh");
+  await page.evaluate(() => {
+    const shell = document.querySelector(".application-layout");
+    const sidebar = document.querySelector(".app-sidebar");
+    const audit = {
+      frames: 0,
+      emptyFrames: 0,
+      emptyContentFrames: 0,
+      replaced: false,
+      observer: null,
+      frame: 0,
+    };
+    audit.observer = new MutationObserver(() => {
+      if (!shell.isConnected || !sidebar.isConnected) audit.replaced = true;
+    });
+    audit.observer.observe(document.body, { childList: true, subtree: true });
+    const sample = () => {
+      audit.frames++;
+      if (!document.querySelector(".application-layout")) audit.emptyFrames++;
+      if (
+        !document.querySelector(
+          ".mu-chat-app-main .content-slot, .mu-chat-app-main .assistant-plugin-content",
+        )
+      )
+        audit.emptyContentFrames++;
+      audit.frame = requestAnimationFrame(sample);
+    };
+    audit.frame = requestAnimationFrame(sample);
+    globalThis.__modeTransitionAudit = audit;
+  });
 
   const general = switcher().getByRole("tab", { name: "助理", exact: true });
   await expect(general).toHaveText("");
@@ -176,6 +208,34 @@ try {
   await page.keyboard.press("Escape");
   result.checks.push(
     "Assistant mode keeps the shared brand, search dialog, new chat, navigation and account menu",
+  );
+  for (let round = 0; round < 3; round++) {
+    await switcher().getByRole("tab", { name: "编程", exact: true }).click();
+    await expect(page.locator(".project-picker").first()).toBeVisible();
+    await switcher().getByRole("tab", { name: "助理", exact: true }).click();
+    await expect(page.locator(".mu-assistant-list")).toBeVisible();
+  }
+  for (let round = 0; round < 4; round++) {
+    await switcher().getByRole("tab", { name: "编程", exact: true }).click();
+    await switcher().getByRole("tab", { name: "助理", exact: true }).click();
+  }
+  await expect(page.locator(".mu-assistant-list")).toBeVisible();
+  result.transition = await page.evaluate(() => {
+    const audit = globalThis.__modeTransitionAudit;
+    audit.observer.disconnect();
+    cancelAnimationFrame(audit.frame);
+    return {
+      frames: audit.frames,
+      emptyFrames: audit.emptyFrames,
+      emptyContentFrames: audit.emptyContentFrames,
+      replaced: audit.replaced,
+    };
+  });
+  expect(result.transition.replaced).toBe(false);
+  expect(result.transition.emptyFrames).toBe(0);
+  expect(result.transition.emptyContentFrames).toBe(0);
+  result.checks.push(
+    "The same application shell and sidebar remain mounted through cold and repeated mode switches, with zero blank frames",
   );
   await page.reload();
   await selected("助理");
@@ -282,7 +342,14 @@ try {
 } catch (error) {
   result.passed = false;
   result.error = String(error.stack ?? error);
-  if (page) await capture("failure").catch(() => {});
+  page ??= app?.windows()[0];
+  if (page) {
+    await capture("failure").catch(() => {});
+    await writeFile(
+      join(artifacts, "failure-dom.html"),
+      await page.content(),
+    ).catch(() => {});
+  }
   process.exitCode = 1;
 } finally {
   await writeFile(

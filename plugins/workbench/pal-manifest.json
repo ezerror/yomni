@@ -14,9 +14,7 @@
     "pal.app-shell.appearance.read",
     "pal.app-shell.appearance.write"
   ],
-  "optionalPermissions": [
-    "pal.plugins.read"
-  ],
+  "optionalPermissions": ["pal.plugins.read"],
   "requiresHost": {
     "pal.frontend.services": 1,
     "pal.plugin.slots": 2,
@@ -45,9 +43,7 @@
                 "type": "string"
               }
             },
-            "required": [
-              "locale"
-            ]
+            "required": ["locale"]
           },
           "contentSchema": {
             "type": "object",
@@ -73,6 +69,9 @@
               "conversationSource": {
                 "const": "project"
               },
+              "layout": {
+                "const": "shared"
+              },
               "locales": {
                 "type": "object"
               },
@@ -89,20 +88,13 @@
                     "minLength": 1
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object"
               }
             },
-            "required": [
-              "title",
-              "component",
-              "props"
-            ]
+            "required": ["title", "component", "props"]
           }
         },
         {
@@ -148,20 +140,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -207,20 +193,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -266,20 +246,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -325,20 +299,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -384,20 +352,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -443,20 +405,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -502,20 +458,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -561,20 +511,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -620,20 +564,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -679,20 +617,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -738,20 +670,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         },
         {
@@ -797,20 +723,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ]
+                "required": ["module", "export"]
               },
               "props": {
                 "type": "object",
                 "additionalProperties": true
               }
             },
-            "required": [
-              "component",
-              "props"
-            ]
+            "required": ["component", "props"]
           }
         }
       ],

@@ -2246,6 +2246,14 @@ function ProjectApp({
         >
           <WorkspaceModeRenderer
             entry={modes.active}
+            entries={modes.entries}
+            renderSharedLayout={(content) =>
+              nativeContent(
+                <ApplicationPlatformProvider platform={platform}>
+                  {renderWorkspaceLayout(content)}
+                </ApplicationPlatformProvider>,
+              )
+            }
             props={modeProps(defaultLayout, renderNativeConversation)}
           />
         </div>

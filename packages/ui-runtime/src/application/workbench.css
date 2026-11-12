@@ -28,6 +28,16 @@
   min-width: 0;
   overflow: hidden;
 }
+.workspace-mode-main-region {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.workspace-mode-sidebar-region {
+  min-width: 0;
+}
 .workspace-mode-switch.mu-tabs {
   width: fit-content;
   min-width: 0;

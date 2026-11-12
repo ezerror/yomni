@@ -685,6 +685,7 @@
           },
           "content": {
             "title": "Coding",
+            "layout": "shared",
             "icon": "terminal",
             "order": 0,
             "default": true,

@@ -1,5 +1,6 @@
 import { it, expect } from "vitest";
-import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
+import Ajv from "ajv";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +15,31 @@ import { inferHostRequirements } from "../../../packages/plugin-build/dist/requi
 
 const routingCapability = "pal.ui.workspace-mode.conversation-routing";
 const layoutCapability = "pal.ui.workspace-mode.layout";
+it("requires shared-layout support for a mode opting into a persistent shell", () => {
+  const shared = mode({ layout: "shared" });
+  expect(requiredHostCapabilities(shared)[layoutCapability]).toBe(2);
+  const oldHost = { ...HOST_CAPABILITIES };
+  oldHost[layoutCapability] = 1;
+  expect(hostCompatibilityIssues(shared, oldHost)).toContain(
+    `Unsupported host capability: ${layoutCapability}@2`,
+  );
+  expect(hostCompatibilityIssues(mode(), oldHost)).toEqual([]);
+});
+it("admits shared and legacy mode content through the published workspace kind", async () => {
+  const manifest = JSON.parse(
+    await readFile(
+      new URL("../../../plugins/workbench/pal-manifest.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const kind = manifest.declarations.provides.kinds.find(
+    (item) => item.id === WORKSPACE_MODE_KIND,
+  );
+  const validate = new Ajv({ strict: false }).compile(kind.contentSchema);
+  const content = mode().declarations.consumes.slots[0].content;
+  expect(validate(content)).toBe(true);
+  expect(validate({ ...content, layout: "shared" })).toBe(true);
+});
 const mode = (
   content = {},
   target = { slot: WORKSPACE_MODE_SLOT, version: 1 },
@@ -165,7 +191,9 @@ it.each([
   async (source) => {
     await sourceFixture(source, async (root) => {
       const requirements = inferHostRequirements(root, mode());
-      expect(requirements[layoutCapability]).toBe(1);
+      expect(requirements[layoutCapability]).toBe(
+        HOST_CAPABILITIES[layoutCapability],
+      );
       const oldHost = { ...HOST_CAPABILITIES };
       delete oldHost[layoutCapability];
       expect(
@@ -173,7 +201,9 @@ it.each([
           { ...mode(), requiresHost: requirements },
           oldHost,
         ),
-      ).toContain(`Unsupported host capability: ${layoutCapability}@1`);
+      ).toContain(
+        `Unsupported host capability: ${layoutCapability}@${requirements[layoutCapability]}`,
+      );
       expect(hostCompatibilityIssues(mode(), oldHost)).toEqual([]);
     });
   },

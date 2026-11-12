@@ -1128,6 +1128,7 @@
           },
           "content": {
             "title": "Assistant",
+            "layout": "shared",
             "icon": "bot",
             "order": 20,
             "locales": {
@@ -1239,7 +1240,7 @@
   "requiresHost": {
     "pal.ui.workspace-mode": 1,
     "pal.ui.workspace-mode.conversation-routing": 1,
-    "pal.ui.workspace-mode.layout": 1,
+    "pal.ui.workspace-mode.layout": 2,
     "pal.conversations.executors.policy-mode": 1,
     "pal.conversations.executors.resolve": 1,
     "pal.services.callerAuthority": 1,

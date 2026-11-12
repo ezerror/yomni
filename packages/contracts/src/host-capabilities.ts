@@ -11,7 +11,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.ui.workbench.openConversation": 1,
   "pal.ui.workspace-mode": 1,
   "pal.ui.workspace-mode.conversation-routing": 1,
-  "pal.ui.workspace-mode.layout": 1,
+  "pal.ui.workspace-mode.layout": 2,
   "pal.plugin.connectors": 1,
   "pal.conversations.history.inheritedOrigins": 1,
   "pal.conversations.executors": 1,
@@ -260,6 +260,8 @@ export function requiredHostCapabilities(
         : entry.target.kind === WORKSPACE_MODE_KIND,
     ) ?? [];
   if (workspaceModes.length) result["pal.ui.workspace-mode"] = 1;
+  if (workspaceModes.some((entry) => entry.content.layout === "shared"))
+    result["pal.ui.workspace-mode.layout"] = 2;
   if (
     workspaceModes.some((entry) =>
       ["resolveConversation", "conversationSource"].some((field) =>

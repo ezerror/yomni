@@ -12,6 +12,7 @@ import { usePluginUi } from "./features/plugin-ui/PluginUiProvider";
 import { useStableEvent } from "./hooks/useStableEvent";
 import type { WorkspaceModeEntry } from "@yomni/contracts/application-ui";
 import { panelIcon } from "./features/panels/panel-icons";
+import { WorkspaceModeLayoutFrame } from "./workspace-mode-layout";
 export type {
   WorkspaceModeEntry,
   WorkspaceModes,
@@ -102,10 +103,16 @@ export function WorkspaceModePicker({
 
 export function WorkspaceModeRenderer({
   entry,
+  entries,
   props,
+  renderSharedLayout,
 }: {
   entry?: WorkspaceModeEntry | undefined;
+  entries?: readonly WorkspaceModeEntry[];
   props: PluginWorkspaceModeProps<React.ReactNode>;
+  renderSharedLayout?: (
+    content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
+  ) => React.ReactNode;
 }) {
   const panels = usePanels();
   const { descriptors } = usePluginUi();
@@ -131,44 +138,85 @@ export function WorkspaceModeRenderer({
     }),
     [props.api, openPanel],
   );
-  const [loaded, setLoaded] = React.useState<{
-    handle: string;
-    component: React.ComponentType<PluginWorkspaceModeProps<React.ReactNode>>;
-  }>();
+  const pending = React.useRef(
+    new Map<
+      string,
+      {
+        mount: PluginSlotMount;
+        promise: Promise<unknown>;
+      }
+    >(),
+  );
+  const [loaded, setLoaded] = React.useState(
+    new Map<
+      string,
+      {
+        mount: PluginSlotMount;
+        component: React.ComponentType<
+          PluginWorkspaceModeProps<React.ReactNode>
+        >;
+      }
+    >(),
+  );
   const [failed, setFailed] = React.useState("");
-  const [attempt, retry] = React.useReducer((value: number) => value + 1, 0);
+  const [attempt, nextAttempt] = React.useReducer(
+    (value: number) => value + 1,
+    0,
+  );
+  const retry = () => {
+    if (entry) pending.current.delete(entry.item.handle);
+    nextAttempt();
+  };
   React.useEffect(() => {
     let alive = true;
     setFailed("");
-    if (entry)
-      void entry.mount.loadComponent!(entry.item)
+    for (const candidate of entries ?? (entry ? [entry] : [])) {
+      let request = pending.current.get(candidate.item.handle);
+      if (!request || request.mount !== candidate.mount) {
+        request = {
+          mount: candidate.mount,
+          promise: candidate.mount.loadComponent!(candidate.item),
+        };
+        pending.current.set(candidate.item.handle, request);
+      }
+      void request.promise
         .then((value) => {
           if (alive)
-            setLoaded({
-              handle: entry.item.handle,
-              component: value as React.ComponentType<
-                PluginWorkspaceModeProps<React.ReactNode>
-              >,
+            setLoaded((previous) => {
+              if (
+                previous.get(candidate.item.handle)?.component === value &&
+                previous.get(candidate.item.handle)?.mount === candidate.mount
+              )
+                return previous;
+              return new Map(previous).set(candidate.item.handle, {
+                mount: candidate.mount,
+                component: value as React.ComponentType<
+                  PluginWorkspaceModeProps<React.ReactNode>
+                >,
+              });
             });
         })
         .catch((error) => {
           if (!alive) return;
           console.warn("Workspace mode component unavailable", error);
-          setFailed(entry.item.handle);
+          if (candidate.item.handle === entry?.item.handle)
+            setFailed(candidate.item.handle);
         });
+    }
     return () => {
       alive = false;
     };
-  }, [entry?.mount, entry?.item.handle, attempt]);
+  }, [entry?.mount, entry?.item.handle, entries, attempt]);
   if (!entry) return <>{props.defaultLayout}</>;
   const Component =
-    loaded && loaded.handle === entry.item.handle
-      ? loaded.component
+    loaded.get(entry.item.handle)?.mount === entry.mount
+      ? loaded.get(entry.item.handle)!.component
       : undefined;
+  const shared = entry.item.content.layout === "shared" && !!renderSharedLayout;
   const zh = props.snapshot.locale.startsWith("zh");
   const fallback = (
     <div className="workspace-mode-status">
-      {props.modeSwitcher}
+      {!shared && props.modeSwitcher}
       <DialogNotice>
         {zh
           ? "无法打开此工作模式。请重试，或切换到其他模式。"
@@ -177,16 +225,32 @@ export function WorkspaceModeRenderer({
       <Button onClick={retry}>{zh ? "重试" : "Retry"}</Button>
     </div>
   );
-  if (failed === entry.item.handle) return fallback;
-  return Component ? (
-    <WorkspaceModeBoundary
-      key={`${entry.item.handle}:${attempt}`}
-      fallback={fallback}
-    >
-      <Component {...props} api={api} />
-    </WorkspaceModeBoundary>
+  const renderMode = (viewProps: PluginWorkspaceModeProps<React.ReactNode>) => {
+    if (failed === entry.item.handle)
+      return shared
+        ? viewProps.renderLayout({ sidebar: null, main: fallback })
+        : fallback;
+    return Component ? (
+      <WorkspaceModeBoundary
+        key={`${entry.item.handle}:${attempt}`}
+        fallback={
+          shared
+            ? viewProps.renderLayout({ sidebar: null, main: fallback })
+            : fallback
+        }
+      >
+        <Component {...viewProps} api={api} />
+      </WorkspaceModeBoundary>
+    ) : shared ? null : (
+      <div className="workspace-mode-status">{props.modeSwitcher}</div>
+    );
+  };
+  return shared ? (
+    <WorkspaceModeLayoutFrame renderLayout={renderSharedLayout!}>
+      {(layoutProps) => renderMode({ ...props, ...layoutProps })}
+    </WorkspaceModeLayoutFrame>
   ) : (
-    <div className="workspace-mode-status">{props.modeSwitcher}</div>
+    renderMode(props)
   );
 }
 

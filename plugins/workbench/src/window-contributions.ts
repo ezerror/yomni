@@ -22,6 +22,7 @@ export const workspaceModeKinds = [
         default: { type: "boolean" },
         resolveConversation: { type: "string", minLength: 1 },
         conversationSource: { const: "project" },
+        layout: { const: "shared" },
         locales: { type: "object" },
         component: {
           type: "object",
