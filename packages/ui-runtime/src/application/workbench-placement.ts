@@ -30,12 +30,21 @@ export function moveWorkbenchEntry(
   return ids.filter((entry) => entry !== id);
 }
 
-export function useWorkbenchPlacement() {
+/** Keep saved order while including newly contributed navigation entries. */
+export function resolveWorkbenchOrder(
+  saved: readonly string[],
+  available: readonly string[],
+): string[] {
+  const known = new Set(available);
+  return [...new Set([...saved.filter((id) => known.has(id)), ...available])];
+}
+
+export function useWorkbenchPlacement(available?: readonly string[]) {
   const [ids, setIds] = useState(() =>
     parseWorkbenchPlacement(localStorage.getItem(WORKBENCH_PLACEMENT_KEY)),
   );
   return [
-    ids,
+    available ? resolveWorkbenchOrder(ids, available) : ids,
     (
       id: string,
       sidebar: boolean,
@@ -43,7 +52,10 @@ export function useWorkbenchPlacement() {
       edge: SidebarDropEdge = "before",
     ) => {
       setIds((previous) => {
-        const moved = moveWorkbenchEntry(previous, id, sidebar);
+        const current = available
+          ? [...new Set([...previous, ...available])]
+          : previous;
+        const moved = moveWorkbenchEntry(current, id, sidebar);
         const next =
           sidebar && target
             ? insertSidebarEntry(moved, id, target, edge)

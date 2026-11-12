@@ -8,11 +8,20 @@
   min-width: 0;
 }
 .app-sidebar-logo {
-  display: block;
-  width: 132px;
-  height: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   max-width: 100%;
-  color: light-dark(#201c1a, #fff9f0);
+  color: var(--mu-ink);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.35px;
+}
+.app-sidebar-logo > svg {
+  flex: none;
+}
+.app-sidebar-mode {
+  padding: 0 4px 12px;
 }
 .app-sidebar-header-action,
 .app-sidebar-collapse {
@@ -68,7 +77,7 @@
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  padding-top: 0;
+  padding-top: 22px;
 }
 .sidebar-section {
   position: relative;
@@ -93,7 +102,7 @@
 .app-sidebar-workbenches {
   flex: none;
   min-height: 10px;
-  max-height: 35%;
+  max-height: 38%;
   overflow-y: auto;
   border-radius: 7px;
 }
@@ -199,6 +208,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding-block: 8px;
 }
 .app-sidebar-navigation-footer > .app-sidebar-new {
   flex: 1;

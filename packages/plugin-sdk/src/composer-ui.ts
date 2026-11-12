@@ -1,10 +1,33 @@
 import { useSyncExternalStore } from "react";
-import type { Attachment, ChatMessage, ComposerContextReference, ConversationExecutorRef, ModelSelection, ModelProfile, NativeComposerDraftBinding } from "@yomni/contracts";
+import type {
+  Attachment,
+  ChatMessage,
+  ComposerContextReference,
+  ConversationExecutorRef,
+  ModelSelection,
+  ModelProfile,
+  NativeComposerDraftBinding,
+} from "@yomni/contracts";
 export type ComposerSkill = { id: string; name: string };
 export const composerSkillMarker = "\uFFFC";
-export type ComposerDraft = { executor?: ConversationExecutorRef | undefined; input: string; attachments: readonly Attachment[]; references?: readonly ComposerContextReference[]; skill?: ComposerSkill | undefined; execution?: { selection: ModelSelection; roleId?: string | undefined } };
-export type ComposerDraftStartScope = Pick<NativeComposerDraftBinding, "projectId" | "workbenchId" | "workspaceKey" | "draftId" | "revision">;
-export interface ComposerDraftReceipt { revision: number; state: "started"; sessionId: string; runId: string }
+export type ComposerDraft = {
+  executor?: ConversationExecutorRef | undefined;
+  input: string;
+  attachments: readonly Attachment[];
+  references?: readonly ComposerContextReference[];
+  skill?: ComposerSkill | undefined;
+  execution?: { selection: ModelSelection; roleId?: string | undefined };
+};
+export type ComposerDraftStartScope = Pick<
+  NativeComposerDraftBinding,
+  "projectId" | "workbenchId" | "workspaceKey" | "draftId" | "revision"
+>;
+export interface ComposerDraftReceipt {
+  revision: number;
+  state: "started";
+  sessionId: string;
+  runId: string;
+}
 export interface ComposerDraftController {
   readonly ready: boolean;
   readonly signal: AbortSignal;
@@ -12,19 +35,47 @@ export interface ComposerDraftController {
   subscribeComposerDraft(key: string, listener: () => void): () => void;
   composerDraftRevision(key: string): number;
   readComposerDraft(key: string): ComposerDraft;
-  updateComposerDraft(key: string, patch: Partial<ComposerDraft>, expectedRevision?: number): boolean;
-  discardUnsentComposerDraft(projectId: string, scope: ComposerWorkspaceDraftScope & { draftId: string }): void;
-  reconcileUnsentComposerDrafts(projectId: string, scope: Pick<ComposerWorkspaceDraftScope,"contributionId"|"workspaceKey">, activeIds: readonly string[]): void;
+  updateComposerDraft(
+    key: string,
+    patch: Partial<ComposerDraft>,
+    expectedRevision?: number,
+  ): boolean;
+  discardUnsentComposerDraft(
+    projectId: string,
+    scope: ComposerWorkspaceDraftScope & { draftId: string },
+  ): void;
+  reconcileUnsentComposerDrafts(
+    projectId: string,
+    scope: Pick<ComposerWorkspaceDraftScope, "contributionId" | "workspaceKey">,
+    activeIds: readonly string[],
+  ): void;
   removeComposerDraft(projectId: string, sessionId: string): void;
-  resetNewComposerDraft(projectId: string, scope?: ComposerWorkspaceDraftScope): void;
+  resetNewComposerDraft(
+    projectId: string,
+    scope?: ComposerWorkspaceDraftScope,
+  ): void;
   discardProjectComposerDrafts(projectId: string): void;
-  persistQueueDraft(projectId: string, sessionId: string, messages: readonly ChatMessage[], scope?: ComposerWorkspaceDraftScope): void;
+  persistQueueDraft(
+    projectId: string,
+    sessionId: string,
+    messages: readonly ChatMessage[],
+    scope?: ComposerWorkspaceDraftScope,
+  ): void;
   moveNewComposerDraft(projectId: string, sessionId: string): void;
-  readComposerDraftReceipt(scope: ComposerDraftStartScope): ComposerDraftReceipt | undefined;
-  recordComposerDraftReceipt(scope: ComposerDraftStartScope, started: {sessionId:string;runId:string}): void;
+  readComposerDraftReceipt(
+    scope: ComposerDraftStartScope,
+  ): ComposerDraftReceipt | undefined;
+  recordComposerDraftReceipt(
+    scope: ComposerDraftStartScope,
+    started: { sessionId: string; runId: string },
+  ): void;
   composerDraftStartBlocked(scope: ComposerDraftStartScope): boolean;
   claimComposerDraftStart(scope: ComposerDraftStartScope): void;
-  registerComposerSubmit(projectId: string, sessionId: string, handler: () => Promise<void>): () => void;
+  registerComposerSubmit(
+    projectId: string,
+    sessionId: string,
+    handler: () => Promise<void>,
+  ): () => void;
   requestComposerSubmit(projectId: string, sessionId: string): Promise<void>;
 }
 
@@ -109,23 +160,36 @@ export function restoreFailedDraft(
   };
 }
 
-
-
-interface ComposerDraftLink { current?: ComposerDraftController | undefined; listeners: Set<() => void> }
+interface ComposerDraftLink {
+  current?: ComposerDraftController | undefined;
+  listeners: Set<() => void>;
+}
 /** The shared SDK retains references only. Draft data and storage belong to the publishing owner. */
 function link(accountKey: string): ComposerDraftLink {
-  const global = globalThis as typeof globalThis & { __palTrustedRenderer?: { composerDraftLinks?: Map<string, ComposerDraftLink> } };
+  const global = globalThis as typeof globalThis & {
+    __palTrustedRenderer?: {
+      composerDraftLinks?: Map<string, ComposerDraftLink>;
+    };
+  };
   const shared = (global.__palTrustedRenderer ??= {});
   const links = (shared.composerDraftLinks ??= new Map());
   let value = links.get(accountKey);
-  if (!value) { value = { listeners: new Set() }; links.set(accountKey, value); }
+  if (!value) {
+    value = { listeners: new Set() };
+    links.set(accountKey, value);
+  }
   return value;
 }
-export function getComposerDraftController(accountKey: string): ComposerDraftController | undefined {
+export function getComposerDraftController(
+  accountKey: string,
+): ComposerDraftController | undefined {
   const current = link(accountKey).current;
   return current?.signal.aborted ? undefined : current;
 }
-export function publishComposerDraftController(accountKey: string, controller: ComposerDraftController): () => void {
+export function publishComposerDraftController(
+  accountKey: string,
+  controller: ComposerDraftController,
+): () => void {
   controller.signal.throwIfAborted();
   const value = link(accountKey);
   value.current = controller;
@@ -141,35 +205,57 @@ export function publishComposerDraftController(accountKey: string, controller: C
 }
 const unavailableSignal = AbortSignal.abort(new Error("Composer unavailable"));
 const emptyDraft: ComposerDraft = Object.freeze({ input: "", attachments: [] });
-const missing = () => { throw new Error("Composer unavailable"); };
+const missing = () => {
+  throw new Error("Composer unavailable");
+};
 const unavailable: ComposerDraftController = {
-  ready: false, signal: unavailableSignal, retain: () => () => {},
-  subscribeComposerDraft: () => () => {}, composerDraftRevision: () => 0,
-  readComposerDraft: () => emptyDraft, updateComposerDraft: () => false,
-  discardUnsentComposerDraft: () => {}, reconcileUnsentComposerDrafts: () => {},
-  removeComposerDraft: () => {}, resetNewComposerDraft: () => {}, discardProjectComposerDrafts: () => {},
-  persistQueueDraft: missing, moveNewComposerDraft: () => {},
-  readComposerDraftReceipt: () => undefined, recordComposerDraftReceipt: missing,
-  composerDraftStartBlocked: () => true, claimComposerDraftStart: missing,
-  registerComposerSubmit: () => () => {}, requestComposerSubmit: async () => missing(),
+  ready: false,
+  signal: unavailableSignal,
+  retain: () => () => {},
+  subscribeComposerDraft: () => () => {},
+  composerDraftRevision: () => 0,
+  readComposerDraft: () => emptyDraft,
+  updateComposerDraft: () => false,
+  discardUnsentComposerDraft: () => {},
+  reconcileUnsentComposerDrafts: () => {},
+  removeComposerDraft: () => {},
+  resetNewComposerDraft: () => {},
+  discardProjectComposerDrafts: () => {},
+  persistQueueDraft: missing,
+  moveNewComposerDraft: () => {},
+  readComposerDraftReceipt: () => undefined,
+  recordComposerDraftReceipt: missing,
+  composerDraftStartBlocked: () => true,
+  claimComposerDraftStart: missing,
+  registerComposerSubmit: () => () => {},
+  requestComposerSubmit: async () => missing(),
 };
 export function useComposerDrafts(accountKey = ""): ComposerDraftController {
   const value = link(accountKey);
   const snapshot = () => getComposerDraftController(accountKey) ?? unavailable;
-  return useSyncExternalStore(listener => { value.listeners.add(listener); return () => { value.listeners.delete(listener); }; }, snapshot, snapshot);
+  return useSyncExternalStore(
+    (listener) => {
+      value.listeners.add(listener);
+      return () => {
+        value.listeners.delete(listener);
+      };
+    },
+    snapshot,
+    snapshot,
+  );
 }
 
 export interface ChatComposerProps {
+  /** Workspace controls rendered before the composer's approval control. */
+  readonly toolbarContext?: import("react").ReactNode;
   readonly showPluginSurfaces?: boolean;
   readonly accountKey?: string;
-  readonly onDrafts?: ((controller: ComposerDraftController | undefined) => void) | undefined;
-  readonly showMetrics?: boolean;
-  readonly skill?:
-    | ComposerSkill
+  readonly onDrafts?:
+    | ((controller: ComposerDraftController | undefined) => void)
     | undefined;
-  readonly onSkill: (
-    skill: ComposerSkill | undefined,
-  ) => void;
+  readonly showMetrics?: boolean;
+  readonly skill?: ComposerSkill | undefined;
+  readonly onSkill: (skill: ComposerSkill | undefined) => void;
   readonly references: readonly import("@yomni/contracts").ComposerContextReference[];
   readonly onReferences: (
     references: readonly import("@yomni/contracts").ComposerContextReference[],

@@ -1,8 +1,8 @@
 .desktop-appearance {
-  --workspace-header-height: 52px;
+  --workspace-header-height: 44px;
   min-height: 0;
-  height: calc(100dvh - 44px);
-  margin-top: 8px;
+  height: calc(100dvh - 36px);
+  margin-top: 0;
   font-family: var(--font-ui-family);
   font-size: var(--font-ui);
   font-weight: var(--font-ui-weight, 430);
@@ -22,7 +22,7 @@
 .desktop-appearance .shell {
   grid-template-columns: var(--mu-chat-sidebar-width) minmax(0, 1fr);
   gap: var(--mu-chat-panel-gap);
-  padding: var(--mu-chat-outer-spacing);
+  padding: 0 9px 9px 0;
   height: 100%;
 }
 .desktop-appearance .shell > .sidebar,
@@ -97,6 +97,7 @@
     )
   );
   margin-inline: auto;
+  padding-inline: 0;
 }
 .desktop-appearance
   .workspace.new-conversation:not(.immersive-stage)
@@ -170,8 +171,8 @@
   font-size: var(--font-ui, 14px);
 }
 .desktop-appearance .mu-chat-topbar-title > strong {
-  font-size: var(--font-ui, 14px);
-  font-weight: 600;
+  font-size: calc(var(--font-ui, 14px) - 1px);
+  font-weight: 500;
   line-height: 20px;
 }
 .desktop-appearance .mu-chat-topbar-actions {
@@ -219,6 +220,9 @@
 
 .workspace {
   container: conversation / inline-size;
+  --conversation-width: calc(
+    var(--mu-conversation-width) - 2 * var(--mu-conversation-padding)
+  );
 }
 @container conversation (max-width: 640px) {
   .conversation-scroller,

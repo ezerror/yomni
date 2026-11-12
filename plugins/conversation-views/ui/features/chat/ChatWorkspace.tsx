@@ -1,5 +1,8 @@
 import { scopedComposer as scopedComposerForPlatform } from "@yomni/plugin-sdk/application-clients";
-import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
+import {
+  ApplicationPlatformProvider,
+  useApplicationPlatform,
+} from "@yomni/plugin-sdk/application-react-context";
 import { domainUiRequest } from "../../app/project-scope";
 import { conversationWorkspace } from "../../app/conversation-workspace";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
@@ -99,7 +102,14 @@ import {
   conversationActor,
   displayMessageContent,
 } from "@yomni/plugin-sdk/conversation-content";
-import { composerDraftKey, composerNodeDraftKey, composerScopedDraftKey, composerSkillMarker, useComposerDrafts, useComposerDraft } from "@yomni/plugin-sdk/composer-ui";
+import {
+  composerDraftKey,
+  composerNodeDraftKey,
+  composerScopedDraftKey,
+  composerSkillMarker,
+  useComposerDrafts,
+  useComposerDraft,
+} from "@yomni/plugin-sdk/composer-ui";
 
 interface Props {
   readonly presentation?:
@@ -189,10 +199,20 @@ export function ChatWorkspace({
   const { t, i18n } = useTranslation("core");
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
-  const scopedComposer = (projectId?: string, sessionId?: string) => scopedComposerForPlatform(projectId, sessionId, platform);
+  const scopedComposer = (projectId?: string, sessionId?: string) =>
+    scopedComposerForPlatform(projectId, sessionId, platform);
 
   const drafts = useComposerDrafts(accountKey);
-  const { readComposerDraft, updateComposerDraft, reconcileUnsentComposerDrafts, claimComposerDraftStart, composerDraftStartBlocked, readComposerDraftReceipt, recordComposerDraftReceipt, registerComposerSubmit } = drafts;
+  const {
+    readComposerDraft,
+    updateComposerDraft,
+    reconcileUnsentComposerDrafts,
+    claimComposerDraftStart,
+    composerDraftStartBlocked,
+    readComposerDraftReceipt,
+    recordComposerDraftReceipt,
+    registerComposerSubmit,
+  } = drafts;
   const [executionMode, setExecutionMode] =
     useState<
       NonNullable<import("@yomni/contracts").StartRunInput["executionMode"]>
@@ -211,7 +231,10 @@ export function ChatWorkspace({
   const headerItems = useUiPosition("pal.conversation.header");
   const panelItems = useUiPosition("pal.ui.panel");
   const stageItems = useUiPosition("pal.conversation.stage");
-  const descriptors = useMemo(() => [...workbenchItems, ...headerItems, ...panelItems, ...stageItems], [workbenchItems, headerItems, panelItems, stageItems]);
+  const descriptors = useMemo(
+    () => [...workbenchItems, ...headerItems, ...panelItems, ...stageItems],
+    [workbenchItems, headerItems, panelItems, stageItems],
+  );
   const [workbenchHasContent, setWorkbenchHasContent] = useState(false);
   const workbenchWorkspace = useRef<string | undefined>(undefined);
   const [workbenchBinding, setWorkbenchBinding] = useState<{
@@ -1706,12 +1729,11 @@ export function ChatWorkspace({
             attachments: message.attachments ?? [],
           },
         );
-        const preview =
-          await services.conversations.previewMessageDeletion(
-            conversation.id,
-            domainProjectId(projectId),
-            message.id,
-          );
+        const preview = await services.conversations.previewMessageDeletion(
+          conversation.id,
+          domainProjectId(projectId),
+          message.id,
+        );
         await services.conversations.deleteMessageTurn(
           conversation.id,
           domainProjectId(projectId),
@@ -1902,9 +1924,7 @@ export function ChatWorkspace({
     !conversation?.toolExecution;
   const nativeEmpty =
     !!activeConversationView &&
-    (workbenchView
-      ? !workbenchHasContent && !pending
-      : showWelcome);
+    (workbenchView ? !workbenchHasContent && !pending : showWelcome);
   const previewSource =
     focusedNativeMessage ||
     conversation?.messages.filter((message) => message.role === "user").at(-1)
@@ -2804,7 +2824,6 @@ export function ChatWorkspace({
                     !activeComposerDraft &&
                     !conversation?.executionBinding
                   }
-                  projectSelector={projectSelector}
                   actions={presentation.welcomeActions}
                   contributionsEnabled={
                     presentation.showWelcomeContributions ?? true
@@ -2812,17 +2831,6 @@ export function ChatWorkspace({
                   disabled={conversationPending || pending || running}
                 />
               </>
-            )}
-            {!workbenchView && !conversation && showWelcome && projectSelector && (
-              <div className="composer-project-bar">
-                <div className="composer-project-bar-project">
-                  {projectSelector?.("composer")}
-                </div>
-                <ComposerEnvironment
-                  projectId={domainProjectId(projectId) ?? ""}
-                  disabled={running || pending}
-                />
-              </div>
             )}
             {workbenchView &&
               !activeComposerDraft &&
@@ -3106,6 +3114,22 @@ export function ChatWorkspace({
                 </div>
               )}
             <ChatComposer
+              toolbarContext={
+                !workbenchView &&
+                !conversation &&
+                showWelcome &&
+                projectSelector ? (
+                  <div className="composer-workspace-context">
+                    <ApplicationPlatformProvider platform={platform}>
+                      {projectSelector("composer")}
+                    </ApplicationPlatformProvider>
+                    <ComposerEnvironment
+                      projectId={domainProjectId(projectId) ?? ""}
+                      disabled={running || pending}
+                    />
+                  </div>
+                ) : undefined
+              }
               accountKey={accountKey}
               showPluginSurfaces={!activeComposerDraft}
               showMetrics={presentation.showMetrics ?? true}

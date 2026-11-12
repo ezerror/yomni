@@ -129,6 +129,7 @@ export const zhCN = {
   "navigation.merged": "合并显示",
   "navigation.chatSort": "聊天排序方式",
   "navigation.searchConversations": "搜索对话",
+  "navigation.home": "主页",
   "navigation.openSettings": "打开设置",
   "navigation.collapseSidebar": "收起侧栏",
   "navigation.newInProject": "新对话归属：{{project}}",
@@ -639,7 +640,7 @@ export const zhCN = {
   "stats.speedHint": "平均速度 = 输出 Token ÷ 总耗时（包含等待响应）。",
   "brand.name": "Yomni",
   "conversation.new": "新对话",
-  "conversation.emptyTitle": "我们要做些什么？",
+  "conversation.emptyTitle": "今天，想完成什么？",
   "conversation.emptyDescription":
     "核心保持精简，具体能力通过明确授权的插件提供。",
   "conversation.inputLabel": "消息",

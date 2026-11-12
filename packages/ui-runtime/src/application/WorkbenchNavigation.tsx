@@ -40,12 +40,14 @@ export function WorkbenchEntry({
   active: string;
   sidebar?: boolean;
   onOpen(id: string): void;
-  onMove(
-    id: string,
-    sidebar: boolean,
-    target?: string,
-    edge?: SidebarDropEdge,
-  ): void;
+  onMove?:
+    | ((
+        id: string,
+        sidebar: boolean,
+        target?: string,
+        edge?: SidebarDropEdge,
+      ) => void)
+    | undefined;
 }) {
   const { i18n } = useTranslation("core");
   const id = item?.id ?? entry?.id;
@@ -93,6 +95,14 @@ export function WorkbenchEntry({
       {sidebar && <span>{title}</span>}
     </button>
   );
+  if (!onMove)
+    return sidebar ? (
+      button
+    ) : (
+      <Tooltip content={title} side="right">
+        {button}
+      </Tooltip>
+    );
   return (
     <Menu
       className={`workbench-entry-menu${sidebar ? " workbench-entry-sidebar" : ""}`}

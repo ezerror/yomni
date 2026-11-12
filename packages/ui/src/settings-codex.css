@@ -1,6 +1,6 @@
 /* Optional settings skin. Mirrors the shipped Codex section/group/row hierarchy. */
 .mu-scope.mu-settings-codex {
-  --mu-settings-content-width: 896px;
+  --mu-settings-content-width: 800px;
   --mu-settings-wide-width: 1120px;
   --mu-settings-control-short: 96px;
   --mu-settings-control-long: 360px;
@@ -34,11 +34,11 @@
   gap: 2px;
 }
 .mu-scope.mu-settings-codex .mu-animated-sidebar-item {
-  min-height: 36px;
-  padding: 7px 10px;
+  min-height: 30px;
+  padding: 5px 10px;
   gap: 9px;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   color: var(--mu-ink);
 }
@@ -121,8 +121,8 @@
 }
 .mu-scope.mu-settings-codex .mu-settings-panel-body {
   padding: 0;
-  border: 1px solid var(--mu-settings-divider);
-  border-radius: 16px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   overflow: visible;
 }
@@ -164,9 +164,9 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  min-height: 48px;
+  min-height: 55px;
   gap: 24px;
-  padding: 10px 16px;
+  padding: 11px 0;
   border: 0;
   border-radius: 0;
   background: transparent;

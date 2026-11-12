@@ -740,7 +740,7 @@ export function ConversationList({
                 aria-hidden="true"
               />
             )}
-            {!groups.length && (
+            {!groups.length && (archived || (!flat && !compact)) && (
               <p className="conversation-empty">
                 {t(
                   archived

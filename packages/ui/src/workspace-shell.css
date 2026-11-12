@@ -1,12 +1,14 @@
 /* Desktop workspace presentation shared by every ChatApp workspace mode. */
 .mu-chat-app[data-variant="workspace"] {
-  --mu-sidebar-font-size: var(--font-ui, var(--mu-ui-size, 14px));
+  --mu-sidebar-font-size: calc(var(--font-ui, var(--mu-ui-size, 14px)) - 1px);
   --mu-sidebar-font-weight: var(
     --font-ui-weight,
     var(--mu-font-ui-weight, 430)
   );
   --mu-sidebar-row-height: 30px;
-  --mu-sidebar-row-radius: 12.5px;
+  --mu-sidebar-row-radius: 5px;
+  --mu-conversation-width: 764px;
+  --mu-conversation-padding: 42px;
   --mu-sidebar-hover: color-mix(in srgb, var(--mu-ink) 8%, transparent);
   --mu-sidebar-selected: var(--mu-sidebar-hover);
   --mu-sidebar-selected-color: color-mix(
@@ -21,10 +23,66 @@
   min-width: 0;
   background: transparent;
 }
+
+/* A quiet writing surface, shared by product workspaces and UI previews. */
+.mu-chat-app[data-variant="workspace"] .mu-conversation-welcome {
+  align-items: flex-start;
+  text-align: left;
+  padding: 0;
+}
+.mu-chat-app[data-variant="workspace"] .mu-chat-empty-icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 23px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+}
+.mu-chat-app[data-variant="workspace"] .mu-chat-empty-icon > :is(svg, img) {
+  width: 40px;
+  height: 40px;
+}
+.mu-chat-app[data-variant="workspace"] .mu-conversation-welcome h2 {
+  font-size: calc(var(--mu-ui-size, 14px) + 16px);
+  font-weight: 550;
+  line-height: 1.45;
+  letter-spacing: -0.025em;
+}
+.mu-chat-app[data-variant="workspace"] .mu-welcome-context {
+  justify-content: flex-start;
+  margin-top: 10px;
+  font-size: calc(var(--mu-ui-size, 14px) - 1px);
+}
+.mu-chat-app[data-variant="workspace"] .mu-prompt-input {
+  padding: 16px 14px 11px;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.025);
+}
+.mu-chat-app[data-variant="workspace"] .mu-prompt-input-toolbar {
+  gap: 5px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.mu-chat-app[data-variant="workspace"] .mu-prompt-input-submit {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+.mu-chat-app[data-variant="workspace"] .mu-prompt-input-submit:disabled {
+  opacity: 1;
+  color: var(--mu-muted);
+  background: var(--mu-soft);
+}
+@container (max-width: 800px) {
+  .mu-chat-app[data-variant="workspace"] .mu-conversation-welcome h2 {
+    font-size: calc(var(--mu-ui-size, 14px) + 12px);
+  }
+}
 .mu-chat-app[data-variant="workspace"] > .mu-chat-app-sidebar {
   background: var(
     --mu-theme-sidebar,
-    var(--navigation-sidebar-surface, var(--mu-chrome-sidebar, var(--mu-page)))
+    var(--mu-chrome-under, var(--navigation-sidebar-surface, var(--mu-page)))
   );
   transition: width 500ms cubic-bezier(0.22, 1.12, 0.28, 1);
 }
@@ -43,25 +101,21 @@
     width 500ms cubic-bezier(0.22, 1.12, 0.28, 1),
     visibility 0s 500ms;
 }
-:where(.mu-scope[data-layout="connected"])
-  .mu-chat-app[data-variant="workspace"] {
-  padding: 0;
+.mu-chat-app[data-variant="workspace"] {
+  padding: 0 9px 9px 0;
   gap: 0;
-  border-top-left-radius: 12px;
+  border-top-left-radius: 0;
   overflow: hidden;
 }
-:where(.mu-scope[data-layout="connected"])
-  .mu-chat-app[data-variant="workspace"]
-  > .mu-chat-app-sidebar {
+.mu-chat-app[data-variant="workspace"] > .mu-chat-app-sidebar {
   border: 0;
-  box-shadow: inset -1px 0 var(--mu-line);
+  box-shadow: none;
   border-radius: 0;
 }
-:where(.mu-scope[data-layout="connected"])
-  .mu-chat-app[data-variant="workspace"]
-  > .mu-chat-app-main {
-  border: 0;
-  border-radius: 0;
+.mu-chat-app[data-variant="workspace"] > .mu-chat-app-main {
+  border: 1px solid var(--mu-line);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--mu-page) 99%, var(--mu-ink));
 }
 .mu-chat-app[data-variant="workspace"] .mu-workspace-sidebar {
   --conversation-hover-surface: var(--mu-sidebar-hover);
@@ -79,16 +133,16 @@
   box-sizing: border-box;
   overflow: hidden;
   gap: 0;
-  padding: 0 8px;
+  padding: 0 12px;
 }
 .mu-chat-app[data-variant="workspace"]
   .mu-workspace-sidebar
   .mu-animated-sidebar-header {
   flex: none;
   margin: 0;
-  height: var(--workspace-header-height, 52px);
-  min-height: var(--workspace-header-height, 52px);
-  padding: 0 4px 0 8px;
+  height: 51px;
+  min-height: 51px;
+  padding: 0 0 0 6px;
   gap: 6px;
 }
 .mu-workspace-sidebar-scroll {

@@ -74,20 +74,20 @@
       }
     },
     {
-      "sha256": "f819f92c233420b5028154b8c2767e3600e9e15a110cf02df3afabb32954430a",
-      "generation": "421715552d2284e32341aa73e0803abcbca64b36cfd7a83b56d3590d409bd7a0",
       "id": "pal.app-conversations",
       "version": "1.0.0",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-421715552d22.pal.tgz",
+      "directory": "app-conversations",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-38ccf2b0fabd.pal.tgz",
       "packageName": "@yomni/plugin-conversation-views",
+      "sha256": "ff59c3deb9a54453c44490c0699dd7340b56aade8ea8fb68fe867cf2d462cf91",
+      "generation": "38ccf2b0fabd3a8637fd359b3c436b4e2c2c9daae0e9f07b3fdf5454fdf22144",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
-        "commit": "eb00f7630d7b0208d97e1f513094632b57260a60",
+        "commit": "d38619129eb2196d7efb68aa5f296d5c67143f54",
         "dirty": true
       }
     },
@@ -110,20 +110,20 @@
       }
     },
     {
-      "sha256": "3461269ec4521b646d99f39d65fc01218f189f58d09efcbca2c96e84f17d5a0f",
-      "generation": "edad8ba8c347ef0df181f87f6a34fa7500fdb02a5a0a52e791da5ce3dd24ff69",
       "id": "pal.app-shell",
       "version": "1.0.0",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-edad8ba8c347.pal.tgz",
+      "directory": "app-shell",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-77fbf8ce02e8.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
+      "sha256": "bcaaacc4f048e80e33967e672cfc37cf2d41938166469a90e125cf432273ad65",
+      "generation": "77fbf8ce02e8ba2a781b3f06174ba26390dd0ba0daa3db8983e06b94d81bf4b4",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-shell",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "e9a7dea3015a7731ce521a73a91851dba16fa706",
+        "commit": "d38619129eb2196d7efb68aa5f296d5c67143f54",
         "dirty": true
       }
     },
@@ -239,17 +239,17 @@
       "id": "pal.composer",
       "version": "1.0.0",
       "directory": "composer",
-      "package": "pal.composer-1.0.0-win32-x64-149-2b5bf1080292.pal.tgz",
+      "package": "pal.composer-1.0.0-win32-x64-149-52b78b929664.pal.tgz",
       "packageName": "@yomni/plugin-composer",
-      "sha256": "7eb3156dfa127914cd38967984adc5cd8e00c99826ae0c819c2d722dadd14b36",
-      "generation": "2b5bf1080292b22858499608787a39aaa50be938d182834f7c6ecf4bfe029f31",
+      "sha256": "5d8c469eb4e043d52a250baee1fb153502c07d22fc7db335e5cb69bd3072f387",
+      "generation": "52b78b92966405be964388ceee7e073374d0e91a2b29aa511799b34f7025902a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/composer",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "d38619129eb2196d7efb68aa5f296d5c67143f54",
         "dirty": true
       }
     },
@@ -920,20 +920,20 @@
       }
     },
     {
+      "sha256": "e997318d14149e74eb3d49eb980717d54ff290ced54024f93fdc8dd2b2f7ec56",
+      "generation": "b01504e6436b24e088f4a3a4142a73fdabd81ded3d0e752f719b1a292f80ab6b",
       "id": "pal.settings",
       "version": "1.0.0",
-      "directory": "settings",
-      "package": "pal.settings-1.0.0-win32-x64-149-44e4e9fb5e83.pal.tgz",
+      "package": "pal.settings-1.0.0-win32-x64-149-b01504e6436b.pal.tgz",
       "packageName": "@yomni/plugin-settings",
-      "sha256": "bc7ba19d6214905a688f82731322492c49621bc103c4d1da5a559d8947e654ba",
-      "generation": "44e4e9fb5e8334bce990de04d6fa8c1c4588ff1280091450d986e02afbda30e8",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "settings",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/settings",
-        "commit": "af3a9658dffd4c8d9090a26e37cf15df1b2f8f05",
+        "commit": "d38619129eb2196d7efb68aa5f296d5c67143f54",
         "dirty": true
       }
     },

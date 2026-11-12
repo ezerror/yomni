@@ -141,6 +141,12 @@
 .desktop-appearance .shell.workbench-mode > .mu-chat-app-sidebar {
   display: none;
 }
+.desktop-appearance
+  .navigation-merged
+  .shell.workbench-mode
+  > .mu-chat-app-sidebar {
+  display: flex;
+}
 .workbench-home {
   display: flex;
   flex: 1;

@@ -1,6 +1,6 @@
-// Content sidebar width measured from the Codex runtime; the 52px rail is separate.
-export const LEFT_SIDEBAR_MIN_WIDTH = 240;
-export const LEFT_SIDEBAR_DEFAULT_WIDTH = 320;
+// One integrated desktop sidebar; collapse restores the compact navigation rail.
+export const LEFT_SIDEBAR_MIN_WIDTH = 200;
+export const LEFT_SIDEBAR_DEFAULT_WIDTH = 232;
 export const LEFT_SIDEBAR_MAX_WIDTH = 520;
 export const RIGHT_PANEL_MIN_WIDTH = 325;
 export const MAIN_CONTENT_MIN_WIDTH = 480;

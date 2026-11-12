@@ -2,9 +2,23 @@ import { describe, expect, it } from "vitest";
 import {
   parseWorkbenchPlacement,
   moveWorkbenchEntry,
+  resolveWorkbenchOrder,
 } from "../src/application/workbench-placement";
 
 describe("workbench navigation preferences", () => {
+  it("keeps contributed navigation visible after restoring legacy rail preferences", () => {
+    const available = ["workflow", "knowledge", "plugins", "connectors"];
+    expect(resolveWorkbenchOrder([], available)).toEqual(available);
+    expect(
+      resolveWorkbenchOrder(
+        ["plugins", "disabled-plugin", "workflow"],
+        available,
+      ),
+    ).toEqual(["plugins", "workflow", "knowledge", "connectors"]);
+    expect(resolveWorkbenchOrder(["workflow", "workflow"], available)).toEqual(
+      available,
+    );
+  });
   it("recovers invalid storage without hiding navigation", () => {
     for (const value of [null, "broken", "{}", "false"]) {
       expect(parseWorkbenchPlacement(value)).toEqual([]);

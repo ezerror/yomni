@@ -207,7 +207,6 @@ export function ThemeSettings(): React.JSX.Element {
   return (
     <SettingsPage
       title={t("theme.title")}
-      description={t("theme.description")}
       actions={
         <Button
           variant="outline"

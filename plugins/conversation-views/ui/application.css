@@ -625,6 +625,10 @@ body:has(.native-workbench) {
   min-height: 0;
   margin: 0 0 28px;
 }
+.workspace.new-conversation .composer textarea,
+.workspace.new-conversation .composer-rich-input {
+  min-height: 65px;
+}
 .run-error,
 .form-status.error {
   color: var(--danger);

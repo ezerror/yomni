@@ -2,7 +2,7 @@ import { useProjectScopeRestore } from "./use-project-scope-restore";
 import { useApplicationContributions } from "@yomni/ui-runtime";
 import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
 import type { NotificationNavigation } from "@yomni/contracts/notifications-entry";
-import { Blocks, Plug } from "@yomni/ui/icons";
+import { Blocks, Home, Plug } from "@yomni/ui/icons";
 import type {
   ApplicationLayoutRegions,
   WorkspaceModes,
@@ -852,20 +852,11 @@ function ProjectApp({
         : "home",
     );
   }, [publishedWorkbenches]);
-  const [sidebarWorkbenchIds, moveWorkbench] = useWorkbenchPlacement();
-  const railWorkbenches = workbenches.filter(
-    (item) => !sidebarWorkbenchIds.includes(item.id),
-  );
-  const sidebarWorkbenches = sidebarWorkbenchIds.flatMap((id) => {
-    const item = workbenches.find((entry) => entry.id === id);
-    return item ? [item] : [];
-  });
-  const sidebarPlugins = sidebarWorkbenchIds.includes("plugins");
-  const sidebarConnectors = sidebarWorkbenchIds.includes("connectors");
-  const mergedNavigation =
-    sidebarPlugins && sidebarConnectors && railWorkbenches.length === 0;
-  const hasSidebarNavigation =
-    sidebarPlugins || sidebarConnectors || sidebarWorkbenches.length > 0;
+  const [sidebarWorkbenchIds, moveWorkbench] = useWorkbenchPlacement([
+    ...workbenches.map((item) => item.id),
+    "plugins",
+    "connectors",
+  ]);
   const moveWorkbenchNavigation = (
     id: string,
     sidebar: boolean,
@@ -877,7 +868,7 @@ function ProjectApp({
       !workbenches.some((item) => item.id === id)
     )
       return;
-    moveWorkbench(id, sidebar, target, edge);
+    moveWorkbench(id, true, target, edge);
     if (sidebar) setSidebarCollapsed(false);
   };
   const openWorkbenchNavigation = (id: string) => {
@@ -1190,12 +1181,8 @@ function ProjectApp({
     };
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
   const sidebarVisible =
-    !pageSettings &&
-    !(sidebarCollapsed && sidebarDragWidth === null) &&
-    (mergedNavigation ||
-      hasSidebarNavigation ||
-      !(activeWorkbench || builtinWorkbenchPage));
-  const showActivityBar = !sidebarVisible || !mergedNavigation;
+    !pageSettings && !(sidebarCollapsed && sidebarDragWidth === null);
+  const showActivityBar = !sidebarVisible;
   const modeLifetime = useRef<
     { key: string; controller: AbortController; users: number } | undefined
   >(undefined);
@@ -1856,8 +1843,8 @@ function ProjectApp({
     [services, drafts],
   );
   const defaultLayout = renderLayout({
-    navigationMerged: mergedNavigation && sidebarVisible,
-    navigationDocked: hasSidebarNavigation,
+    navigationMerged: sidebarVisible,
+    navigationDocked: true,
     sidebarWidth: sidebarDragWidth ?? visibleSidebarWidth,
     className: `shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`,
     navigation: (
@@ -1873,9 +1860,9 @@ function ProjectApp({
             }
             hasUnread={unreadCount > 0}
             showNotifications={!sidebarVisible}
-            items={railWorkbenches}
+            items={workbenches}
             entries={[
-              ...(!sidebarPlugins
+              ...(!sidebarVisible
                 ? [
                     {
                       id: "plugins",
@@ -1886,7 +1873,7 @@ function ProjectApp({
                     },
                   ]
                 : []),
-              ...(!sidebarConnectors
+              ...(!sidebarVisible
                 ? [
                     {
                       id: "connectors",
@@ -1905,7 +1892,6 @@ function ProjectApp({
             notificationEntry={
               <NotificationEntry clientId={notificationClientId} />
             }
-            onMove={moveWorkbenchNavigation}
             active={settings ? "settings" : workbench}
             onHome={() => {
               setSidebarCollapsed(false);
@@ -1938,6 +1924,24 @@ function ProjectApp({
             sidebar
             onMove={moveWorkbenchNavigation}
           >
+            <WorkbenchEntry
+              entry={{
+                id: "home",
+                title: t("navigation.home"),
+                icon: (
+                  <Home
+                    size={15}
+                    selected={!settings && workbench === "home"}
+                  />
+                ),
+              }}
+              active={settings ? "settings" : workbench}
+              sidebar
+              onOpen={() => {
+                setWorkbench("home");
+                setSettings(null);
+              }}
+            />
             {sidebarWorkbenchIds
               .filter(
                 (id) =>
@@ -1966,13 +1970,12 @@ function ProjectApp({
                   active={settings ? "settings" : workbench}
                   sidebar
                   onOpen={openWorkbenchNavigation}
-                  onMove={moveWorkbenchNavigation}
                 />
               ))}
           </WorkbenchDropZone>
         }
         footer={
-          mergedNavigation ? (
+          sidebarVisible ? (
             <div className="app-sidebar-navigation-footer">
               <AccountMenu
                 expanded

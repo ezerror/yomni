@@ -168,6 +168,7 @@ function uploadName(file: File, index: number): string {
 
 import type { ChatComposerProps as Props } from "@yomni/plugin-sdk/composer-ui";
 export function ChatComposer({
+  toolbarContext,
   showMetrics = true,
   skill,
   onSkill,
@@ -207,7 +208,8 @@ export function ChatComposer({
   onSettings,
 }: Props): React.JSX.Element {
   const platform = useApplicationPlatform();
-  const { services, scopedComposer, scopedPlugins, observePluginChanges } = useComposerServices();
+  const { services, scopedComposer, scopedPlugins, observePluginChanges } =
+    useComposerServices();
   const { t, i18n } = useTranslation("core");
   const [caret, setCaret] = useState(input.length);
   const beforeCaret = input.slice(0, caret);
@@ -476,9 +478,7 @@ export function ChatComposer({
           ),
         ),
       ];
-      const added = ids.length
-        ? await services.attachments.resolve(ids)
-        : [];
+      const added = ids.length ? await services.attachments.resolve(ids) : [];
       const merged = [
         ...new Map(
           [...attachments, ...added].map((file) => [file.id, file]),
@@ -1438,7 +1438,11 @@ export function ChatComposer({
               ))}
             </div>
           </details>
-          <ApplicationContribution slot="pal.composer.approval-menu" context={{}} />
+          {toolbarContext}
+          <ApplicationContribution
+            slot="pal.composer.approval-menu"
+            context={{}}
+          />
           {executionMode !== "default" && (
             <span className="composer-mode-chip">
               <Target size={14} aria-hidden="true" />
@@ -1566,11 +1570,7 @@ export function ChatComposer({
               }
               onClick={running ? onCancel : onSend}
             >
-              {running ? (
-                <Square size={14} />
-              ) : (
-                <ArrowUp size={17} />
-              )}
+              {running ? <Square size={14} /> : <ArrowUp size={17} />}
             </PromptInputSubmit>
           </PromptInputActions>
         </PromptInputToolbar>

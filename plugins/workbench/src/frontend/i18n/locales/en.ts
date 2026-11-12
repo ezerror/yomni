@@ -137,6 +137,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "navigation.merged": "Merged list",
   "navigation.chatSort": "Chat sort order",
   "navigation.searchConversations": "Search chats",
+  "navigation.home": "Home",
   "navigation.openSettings": "Open settings",
   "navigation.collapseSidebar": "Collapse sidebar",
   "navigation.newInProject": "New chat in: {{project}}",
@@ -685,7 +686,7 @@ export const en: Record<keyof typeof zhCN, string> = {
     "Average speed = output tokens / total duration, including response latency.",
   "brand.name": "Yomni",
   "conversation.new": "New conversation",
-  "conversation.emptyTitle": "What should we build?",
+  "conversation.emptyTitle": "What would you like to work on today?",
   "conversation.emptyDescription":
     "The core stays small. Explicitly authorized plugins provide capabilities.",
   "conversation.inputLabel": "Message",

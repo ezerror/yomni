@@ -174,7 +174,7 @@ export function ConversationWelcome({
           )}
           {executorEnabled && (
             <>
-              <span>{zh ? "用" : "with"}</span>
+              {projectSelector && <span>{zh ? "用" : "with"}</span>}
               <InlineChoice
                 label={zh ? "选择智能体或团队" : "Choose an assistant or team"}
                 value={value}
@@ -224,7 +224,9 @@ export function ConversationWelcome({
                   { label: zh ? "刷新列表" : "Refresh", onSelect: reload },
                 ]}
               />
-              <span>{zh ? "开始工作" : "start something"}</span>
+              {projectSelector && (
+                <span>{zh ? "开始工作" : "start something"}</span>
+              )}
             </>
           )}
           {render(slot("context"))}

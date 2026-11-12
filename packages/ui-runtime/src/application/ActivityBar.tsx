@@ -30,7 +30,7 @@ export function ActivityBar({
   tasksEntry?: React.ReactNode;
   notificationEntry?: React.ReactNode;
   updatesEntry?: React.ReactNode;
-  onMove(id: string, sidebar: boolean): void;
+  onMove?: ((id: string, sidebar: boolean) => void) | undefined;
   showNotifications?: boolean;
   items: readonly PluginUiDescriptor[];
   active: string;
@@ -50,7 +50,7 @@ export function ActivityBar({
       <WorkbenchDropZone
         className="activity-bar-primary"
         sidebar={false}
-        onMove={onMove}
+        onMove={(id, sidebar) => onMove?.(id, sidebar)}
       >
         <Tooltip content={home} side="right">
           <button
