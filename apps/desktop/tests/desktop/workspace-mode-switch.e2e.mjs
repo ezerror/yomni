@@ -1,7 +1,9 @@
 import { _electron as electron, expect } from "@playwright/test";
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parse, stringify } from "yaml";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   expectNativeWorkbenchViewport,
@@ -13,7 +15,7 @@ import {
   workbenchPage,
 } from "./native-services.mjs";
 
-const desktop = fileURLToPath(new URL("../../", import.meta.url));
+const desktop = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 const artifacts = join(
   desktop,
   "artifacts/desktop",
@@ -22,15 +24,17 @@ const artifacts = join(
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
 const plugins = await prepareBundledPlugins();
-const bootstrap = join(artifacts, "bootstrap.mjs");
-await writeFile(
-  bootstrap,
-  `import {app} from 'electron';\napp.setPath('userData',${JSON.stringify(profile)});\nawait import(${JSON.stringify(pathToFileURL(join(desktop, "out/main/index.js")).href)});\n`,
+const fixture = await localAuthFixture();
+const config = parse(
+  await readFile(join(desktop, "config/default.yml"), "utf8"),
 );
+config.profiles.default.plugins["pal.user-accounts"].config = fixture.config;
+const configFile = join(artifacts, "fixture.yml");
+await writeFile(configFile, stringify(config));
 const env = {
   ...process.env,
   YOMNI_DATA_DIR: profile,
-  YOMNI_DEFAULT_CONFIG: join(desktop, "config/default.yml"),
+  YOMNI_DEFAULT_CONFIG: configFile,
   YOMNI_PLUGINS_DIR: plugins,
   YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
   ELECTRON_RENDERER_URL: "",
@@ -78,9 +82,31 @@ const appearance = async (locale, mode, width = 1180) => {
     mode,
   );
 };
+const sharedShell = async () => {
+  await expect(page.locator(".application-layout")).toHaveCount(1);
+  await expect(page.locator(".mu-chat-app")).toHaveCount(1);
+  const sidebar = page.locator(".app-sidebar");
+  await expect(sidebar.locator(".app-sidebar-brand")).toHaveText("Yomni");
+  await expect(
+    sidebar.getByRole("button", { name: "搜索对话", exact: true }),
+  ).toBeVisible();
+  await expect(
+    sidebar.getByRole("button", { name: "新对话", exact: true }),
+  ).toBeVisible();
+  await expect(
+    sidebar.getByRole("button", { name: "插件", exact: true }),
+  ).toBeVisible();
+  await expect(
+    sidebar.getByRole("button", { name: "连接器", exact: true }),
+  ).toBeVisible();
+  await expect(
+    sidebar.locator(".account-menu button[aria-haspopup]").first(),
+  ).toBeVisible();
+  return sidebar;
+};
 try {
   app = await electron.launch({
-    args: [bootstrap],
+    args: [desktop],
     env,
     cwd: desktop,
     timeout: 60000,
@@ -91,50 +117,88 @@ try {
   page.on("console", (message) => {
     if (message.type() === "error") result.consoleErrors.push(message.text());
   });
-  await prepareAccount(page);
+  await prepareAccount(page, fixture.credentials);
   await expect(switcher()).toBeVisible({ timeout: 60000 });
   await appearance("zh-CN", "dark");
   await selected("编程");
   await expect(page.locator(".project-picker").first()).toBeVisible();
   await expect(switcher().getByRole("tab")).toHaveCount(2);
+  await sharedShell();
   await capture("coding-dark-zh");
 
-  const general = switcher().getByRole("tab", { name: "通用", exact: true });
+  const general = switcher().getByRole("tab", { name: "助理", exact: true });
   await expect(general).toHaveText("");
   await expect(async () => {
     await page.mouse.move(600, 20);
     await general.locator(".workspace-mode-option").first().hover();
     await expect(
-      page.getByRole("tooltip", { name: "通用", exact: true }),
+      page.getByRole("tooltip", { name: "助理", exact: true }),
     ).toBeVisible({ timeout: 1200 });
   }).toPass({ timeout: 10000, intervals: [500] });
   await page.keyboard.press("Escape");
   await expect(page.getByRole("tooltip")).toHaveCount(0);
   await general.click();
-  await selected("通用");
-  await expect(page.locator(".assistant-plugin-layout")).toBeVisible();
-  await capture("general-dark-zh");
+  await selected("助理");
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
+  await expect(
+    page.locator(".app-sidebar-work-scroll .mu-assistant-list"),
+  ).toBeVisible();
+  await expect(page.locator(".project-picker:visible")).toHaveCount(0);
+  const sidebar = await sharedShell();
+  await capture("assistant-dark-zh");
+  await sidebar.getByRole("button", { name: "插件", exact: true }).click();
+  await expect(page.locator(".plugins-workbench")).toBeVisible();
+  await sharedShell();
+  await capture("assistant-plugins-navigation");
+  await sidebar.getByRole("button", { name: "新对话", exact: true }).click();
+  await expect(page.locator(".plugins-workbench:visible")).toHaveCount(0);
+  await expect(page.locator(".assistant-plugin-native")).toBeVisible();
+  await page
+    .locator(".assistant-plugin-content")
+    .getByRole("button", { name: "个人档案", exact: true })
+    .first()
+    .click();
+  await expect(page.locator(".mu-assistant-profile")).toBeVisible();
+  await sharedShell();
+  await capture("assistant-profile");
+  await sidebar.getByRole("button", { name: "新对话", exact: true }).click();
+  await expect(page.locator(".mu-assistant-profile:visible")).toHaveCount(0);
+  await expect(page.locator(".assistant-plugin-native")).toBeVisible();
+  await sidebar.locator(".account-menu button[aria-haspopup]").first().click();
+  await expect(
+    page.getByRole("menuitem", { name: /^(设置|Settings)/ }),
+  ).toBeVisible();
+  await capture("assistant-account-menu");
+  await page.keyboard.press("Escape");
+  await sidebar.getByRole("button", { name: "搜索对话", exact: true }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await capture("assistant-search-menu");
+  await page.keyboard.press("Escape");
+  result.checks.push(
+    "Assistant mode keeps the shared brand, search dialog, new chat, navigation and account menu",
+  );
   await page.reload();
-  await selected("通用");
-  await expect(page.locator(".assistant-plugin-layout")).toBeVisible();
+  await selected("助理");
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
+  await sharedShell();
   result.checks.push(
     "Pointer switching, icon tooltip/Escape, and existing mode identity persisted through reload",
   );
 
-  await switcher().getByRole("tab", { name: "通用", exact: true }).focus();
+  await switcher().getByRole("tab", { name: "助理", exact: true }).focus();
   await page.keyboard.press("ArrowLeft");
   await selected("编程");
   await expect(page.locator(".project-picker").first()).toBeVisible();
-  await switcher().getByRole("tab", { name: "通用", exact: true }).focus();
+  await switcher().getByRole("tab", { name: "助理", exact: true }).focus();
   await page.keyboard.press("Enter");
-  await selected("通用");
+  await selected("助理");
   result.checks.push(
     "Arrow keys and Enter switch the actual project and assistant workspaces",
   );
 
   await appearance("en", "light");
-  await selected("General");
-  await capture("general-light-en");
+  await selected("Assistant");
+  await capture("assistant-light-en");
   await switcher().getByRole("tab", { name: "Coding", exact: true }).click();
   await selected("Coding");
   await capture("coding-light-en");
@@ -153,9 +217,26 @@ try {
     ),
   ).toBe(false);
   await capture("coding-light-zh-narrow");
-  await switcher().getByRole("tab", { name: "通用", exact: true }).click();
-  await selected("通用");
-  await capture("general-light-zh-narrow");
+  await switcher().getByRole("tab", { name: "助理", exact: true }).click();
+  await selected("助理");
+  await sharedShell();
+  await capture("assistant-light-zh-narrow");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+  ).toBe(false);
+  await page.getByRole("button", { name: "切换侧边栏", exact: true }).click();
+  await expect(page.locator(".activity-bar:visible")).toHaveCount(1);
+  await expect(page.locator(".mu-assistant-list:visible")).toHaveCount(0);
+  await capture("assistant-sidebar-collapsed");
+  await page.getByRole("button", { name: "新对话", exact: true }).click();
+  await sharedShell();
+  await expect(page.locator(".mu-assistant-list")).toBeVisible();
+  await selected("助理");
+  result.checks.push(
+    "Shared collapse/restore and new chat keep the assistant mode and sidebar contents",
+  );
   result.checks.push(
     "Compact control and both workspaces fit a narrow window without horizontal page overflow",
   );
@@ -189,7 +270,7 @@ try {
       window?.show();
       window?.focus();
     });
-    await capture("preview-general-dark-zh");
+    await capture("preview-assistant-dark-zh");
     console.log("PREVIEW_READY", JSON.stringify({ artifacts }));
     await writeFile(
       join(artifacts, "result.json"),
@@ -210,4 +291,6 @@ try {
   );
   console.log(JSON.stringify(result, null, 2));
   await app?.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  await fixture.close();
 }
+process.exit(process.exitCode ?? 0);

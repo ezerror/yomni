@@ -4,13 +4,7 @@ import {
   type PluginWorkspaceModeProps,
   type SessionId,
 } from "@yomni/contracts";
-import {
-  AnimatedSidebarHeader,
-  Button,
-  ChatApp,
-  ChatSidebar,
-  DialogNotice,
-} from "@yomni/ui";
+import { Button, DialogNotice } from "@yomni/ui";
 import { Bot } from "@yomni/ui/icons";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { AssistantList } from "./assistant-components";
@@ -52,8 +46,7 @@ export default function AssistantMode(
 function AssistantWorkspace({
   api,
   snapshot,
-  modeSwitcher,
-  accountFooter,
+  renderLayout,
   renderNativeConversation,
 }: PluginWorkspaceModeProps<React.ReactNode>) {
   const { t } = useTranslation("assistants");
@@ -258,9 +251,6 @@ function AssistantWorkspace({
     [api],
   );
 
-  const newConversation = React.useCallback(async () => {
-    if (activeId.current) await openAssistant(activeId.current, true);
-  }, [openAssistant]);
   const unownedConversation = Boolean(
     snapshot.sessionId &&
       ownership?.identity === null &&
@@ -268,24 +258,6 @@ function AssistantWorkspace({
   );
   const contextAssistant =
     unownedConversation && !navigation.current.opening ? undefined : active;
-  React.useEffect(() => {
-    if (contextAssistant)
-      api.setContext({
-        key: contextAssistant.id,
-        executor: contextAssistant.executor,
-        defaultSelection: contextAssistant.selection,
-        newConversation,
-      });
-    else api.setContext(null);
-  }, [
-    api,
-    contextAssistant?.id,
-    contextAssistant?.executor,
-    contextAssistant?.selection,
-    newConversation,
-  ]);
-  React.useEffect(() => () => api.setContext(null), [api]);
-
   const openHistory = React.useCallback(
     async (id: string) => {
       const attempt = navigation.current.begin(
@@ -344,6 +316,28 @@ function AssistantWorkspace({
     overviewOpen,
     onToggleOverview: () => setOverviewOpen((value) => !value),
   });
+  const newConversation = React.useCallback(async () => {
+    controls.closeProfile();
+    setOverviewOpen(false);
+    if (activeId.current) await openAssistant(activeId.current, true);
+  }, [openAssistant, controls.closeProfile]);
+  React.useEffect(() => {
+    if (contextAssistant)
+      api.setContext({
+        key: contextAssistant.id,
+        executor: contextAssistant.executor,
+        defaultSelection: contextAssistant.selection,
+        newConversation,
+      });
+    else api.setContext(null);
+  }, [
+    api,
+    contextAssistant?.id,
+    contextAssistant?.executor,
+    contextAssistant?.selection,
+    newConversation,
+  ]);
+  React.useEffect(() => () => api.setContext(null), [api]);
   React.useEffect(() => {
     if (
       externalLocation.current === locationKey ||
@@ -362,154 +356,141 @@ function AssistantWorkspace({
     }
   }, [pendingProfile, active?.id]);
   const home = snapshot.view === "conversation";
-  return (
-    <div className="assistant-plugin-layout">
-      <ChatApp
-        variant="workspace"
-        className="assistant-plugin-shell"
-        sidebar={
-          <ChatSidebar>
-            <AnimatedSidebarHeader>{modeSwitcher}</AnimatedSidebarHeader>
-            <div className="mu-workspace-sidebar-scroll">
-              <AssistantList
-                items={assistants.items.map((item) => ({
-                  id: item.id,
-                  name: item.name,
-                }))}
-                activeId={active?.id}
-                onSelect={(id) => {
-                  controls.closeProfile();
-                  void openAssistant(id);
-                }}
-                onCreate={controls.openCreate}
-                onNewConversation={(id) => {
-                  controls.closeProfile();
-                  if (active?.id === id) void openAssistant(id, true);
-                  else {
-                    setSelected(id);
-                    void openAssistant(id, true);
-                  }
-                }}
-                onOpenProfile={(id) => {
-                  if (id === active?.id) controls.openProfile("general");
-                  else {
-                    setPendingProfile(id);
-                    void openAssistant(id);
-                  }
-                }}
-                conversations={controls.history}
-                activeConversationId={snapshot.sessionId}
-                conversationsLoading={controls.historyLoading}
-                conversationsError={
-                  controls.historyFailed ? t("historyFailed") : undefined
-                }
-                onRetryConversations={() => {
-                  void controls.refreshHistory();
-                }}
-                onSelectConversation={(id) => {
-                  controls.closeProfile();
-                  void openHistory(id);
-                }}
-                busy={assistants.busy || opening}
-                loading={assistants.loading}
-                error={assistants.loadError ? t("loadFailed") : undefined}
-                onRetry={() => {
-                  void assistants.refresh().catch(() => {});
-                }}
-                labels={{
-                  title: t("assistants"),
-                  create: t("create"),
-                  empty: t("empty"),
-                  loading: t("loading"),
-                  retry: t("retry"),
-                  profile: t("profile"),
-                  newConversation: t("newChat"),
-                  conversations: t("history"),
-                  emptyConversations: t("noHistory"),
-                  showMore: t("showMoreChats"),
-                  showLess: t("showFewerChats"),
-                }}
-              />
-            </div>
-            {accountFooter}
-          </ChatSidebar>
-        }
-      >
-        <div className="assistant-plugin-content">
-          <div
-            className="assistant-plugin-chat"
-            hidden={home && controls.profileOpen}
-          >
-            {renderNativeConversation({
-              title: active?.name,
-              icon: <Bot size={15} />,
-              welcomeIcon: <Bot size={24} />,
-              headerActions: controls.header,
-              welcomeActions: controls.welcomeActions,
-              executor: contextAssistant?.executor,
-              defaultSelection: contextAssistant?.selection,
-              hidden: home && controls.profileOpen,
-              pending:
-                opening ||
-                !active ||
-                !assistantConversationReady(
-                  snapshot,
-                  ownership,
-                  active.executor,
-                ),
-              showProjectSelector: false,
-              showSourceBadge: false,
-              showMetrics: false,
-              showWelcomeContributions: false,
-              className: "assistant-plugin-native",
-            })}
-            {home && active && overviewOpen && !controls.profileOpen && (
-              <div className="assistant-plugin-overview">
-                {controls.overview}
-              </div>
-            )}
-          </div>
-          {home && controls.profile}
-          {openFailed && (
-            <DialogNotice>
-              {t("openFailed")}{" "}
-              <Button
-                variant="quiet"
-                onClick={() => {
-                  if (active) void openAssistant(active.id);
-                }}
-              >
-                {t("retry")}
-              </Button>
-            </DialogNotice>
-          )}
-          {workspaceFailed && (
-            <DialogNotice>
-              {t("workspaceUnavailable")}{" "}
-              <Button
-                variant="quiet"
-                onClick={() => {
-                  void api
-                    .openFile(".")
-                    .then(() => setWorkspaceFailed(false))
-                    .catch(reportOperationError);
-                }}
-              >
-                {t("retry")}
-              </Button>
-            </DialogNotice>
-          )}
-          {operationFailed && !openFailed && !workspaceFailed && (
-            <DialogNotice>
-              {t("openFailed")}{" "}
-              <Button variant="quiet" onClick={() => setOperationFailed(false)}>
-                {t("close")}
-              </Button>
-            </DialogNotice>
-          )}
-          {controls.dialogs}
-        </div>
-      </ChatApp>
-    </div>
+  // Each mode-owned region keeps its translations inside the shared shell.
+  const ownContent = (content: React.ReactNode) => (
+    <I18nextProvider i18n={i18n}>{content}</I18nextProvider>
   );
+  return renderLayout({
+    sidebar: ownContent(
+      <AssistantList
+        items={assistants.items.map((item) => ({
+          id: item.id,
+          name: item.name,
+        }))}
+        activeId={active?.id}
+        onSelect={(id) => {
+          controls.closeProfile();
+          void openAssistant(id);
+        }}
+        onCreate={controls.openCreate}
+        onNewConversation={(id) => {
+          controls.closeProfile();
+          if (active?.id === id) void openAssistant(id, true);
+          else {
+            setSelected(id);
+            void openAssistant(id, true);
+          }
+        }}
+        onOpenProfile={(id) => {
+          if (id === active?.id) controls.openProfile("general");
+          else {
+            setPendingProfile(id);
+            void openAssistant(id);
+          }
+        }}
+        conversations={controls.history}
+        activeConversationId={snapshot.sessionId}
+        conversationsLoading={controls.historyLoading}
+        conversationsError={
+          controls.historyFailed ? t("historyFailed") : undefined
+        }
+        onRetryConversations={() => {
+          void controls.refreshHistory();
+        }}
+        onSelectConversation={(id) => {
+          controls.closeProfile();
+          void openHistory(id);
+        }}
+        busy={assistants.busy || opening}
+        loading={assistants.loading}
+        error={assistants.loadError ? t("loadFailed") : undefined}
+        onRetry={() => {
+          void assistants.refresh().catch(() => {});
+        }}
+        labels={{
+          title: t("assistants"),
+          create: t("create"),
+          empty: t("empty"),
+          loading: t("loading"),
+          retry: t("retry"),
+          profile: t("profile"),
+          newConversation: t("newChat"),
+          conversations: t("history"),
+          emptyConversations: t("noHistory"),
+          showMore: t("showMoreChats"),
+          showLess: t("showFewerChats"),
+        }}
+      />,
+    ),
+    main: ownContent(
+      <div className="assistant-plugin-content">
+        <div
+          className="assistant-plugin-chat"
+          hidden={home && controls.profileOpen}
+        >
+          {renderNativeConversation({
+            title: active?.name,
+            icon: <Bot size={15} />,
+            welcomeIcon: <Bot size={24} />,
+            headerActions: controls.header,
+            welcomeActions: controls.welcomeActions,
+            executor: contextAssistant?.executor,
+            defaultSelection: contextAssistant?.selection,
+            hidden: home && controls.profileOpen,
+            pending:
+              opening ||
+              !active ||
+              !assistantConversationReady(snapshot, ownership, active.executor),
+            showProjectSelector: false,
+            showSourceBadge: false,
+            showMetrics: false,
+            showWelcomeContributions: false,
+            className: "assistant-plugin-native",
+          })}
+          {home && active && overviewOpen && !controls.profileOpen && (
+            <div className="assistant-plugin-overview">{controls.overview}</div>
+          )}
+        </div>
+        {home && controls.profile}
+        {openFailed && (
+          <DialogNotice>
+            {t("openFailed")}{" "}
+            <Button
+              variant="quiet"
+              onClick={() => {
+                if (active) void openAssistant(active.id);
+              }}
+            >
+              {t("retry")}
+            </Button>
+          </DialogNotice>
+        )}
+        {workspaceFailed && (
+          <DialogNotice>
+            {t("workspaceUnavailable")}{" "}
+            <Button
+              variant="quiet"
+              onClick={() => {
+                void api
+                  .openFile(".")
+                  .then(() => setWorkspaceFailed(false))
+                  .catch(reportOperationError);
+              }}
+            >
+              {t("retry")}
+            </Button>
+          </DialogNotice>
+        )}
+        {operationFailed && !openFailed && !workspaceFailed && (
+          <DialogNotice>
+            {t("openFailed")}{" "}
+            <Button variant="quiet" onClick={() => setOperationFailed(false)}>
+              {t("close")}
+            </Button>
+          </DialogNotice>
+        )}
+        {controls.dialogs}
+      </div>,
+    ),
+  });
 }

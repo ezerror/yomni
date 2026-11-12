@@ -260,12 +260,12 @@ try {
     .first()
     .click();
   await page.getByRole("option", { name: /^(助理|Assistants)$/ }).click();
-  await expect(page.locator(".assistant-plugin-shell")).toBeVisible({
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible({
     timeout: 30000,
   });
   await page.screenshot({ path: join(artifacts, "09-assistant-mode.png") });
   await page.reload();
-  await expect(page.locator(".assistant-plugin-shell")).toBeVisible({
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible({
     timeout: 30000,
   });
   await page

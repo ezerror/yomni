@@ -1477,6 +1477,12 @@ function ProjectApp({
         {defaultLayout}
       </ApplicationPlatformProvider>,
     ),
+    renderLayout: (content) =>
+      nativeContent(
+        <ApplicationPlatformProvider platform={platform}>
+          {renderWorkspaceLayout(content)}
+        </ApplicationPlatformProvider>,
+      ),
     renderNativeConversation,
   });
   const renderSettings = () => (
@@ -1842,320 +1848,339 @@ function ProjectApp({
     }),
     [services, drafts],
   );
-  const defaultLayout = renderLayout({
-    navigationMerged: sidebarVisible,
-    navigationDocked: true,
-    sidebarWidth: sidebarDragWidth ?? visibleSidebarWidth,
-    className: `shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`,
-    navigation: (
-      <>
-        {showActivityBar && (
-          <ActivityBar
-            accountMenu={
-              <AccountMenu
-                projectId={projectId}
-                sessionId={uiSessionId}
-                onSettings={setSettings}
-              />
-            }
-            hasUnread={unreadCount > 0}
-            showNotifications={!sidebarVisible}
-            items={workbenches}
-            entries={[
-              ...(!sidebarVisible
-                ? [
-                    {
-                      id: "plugins",
-                      title: t("plugins.title"),
-                      icon: (
-                        <Blocks size={18} selected={workbench === "plugins"} />
-                      ),
-                    },
-                  ]
-                : []),
-              ...(!sidebarVisible
-                ? [
-                    {
-                      id: "connectors",
-                      title: i18n.language.startsWith("zh")
-                        ? "连接器"
-                        : "Connectors",
-                      icon: (
-                        <Plug size={18} selected={workbench === "connectors"} />
-                      ),
-                    },
-                  ]
-                : []),
-            ]}
-            tasksEntry={<PublicTasks />}
-            updatesEntry={<AppUpdateEntry />}
-            notificationEntry={
-              <NotificationEntry clientId={notificationClientId} />
-            }
-            active={settings ? "settings" : workbench}
-            onNewConversation={() => {
-              setSourceTarget(undefined);
-              void newDraft(projectId);
-              setSidebarCollapsed(false);
-              setWorkbench("home");
-              setSettings(null);
-            }}
-            onSettings={() => setSettings("general")}
-            onWorkbench={openWorkbenchNavigation}
-          />
-        )}
-      </>
-    ),
-    sidebar: (
-      <Sidebar
-        modeControl={
-          <WorkspaceModePicker
-            entries={modes.entries}
-            active={modes.active}
-            onSelect={onModeChange}
-            locale={i18n.language}
-          />
-        }
-        projectId={projectId}
-        sessionId={conversations.active?.id ?? ""}
-        notificationClientId={notificationClientId}
-        showNotifications={sidebarVisible}
-        navigation={
-          <WorkbenchDropZone
-            className="app-sidebar-workbenches"
-            sidebar
-            onMove={moveWorkbenchNavigation}
-          >
-            {sidebarWorkbenchIds
-              .filter(
-                (id) =>
-                  ["plugins", "connectors"].includes(id) ||
-                  workbenches.some((item) => item.id === id),
-              )
-              .map((id) => (
-                <WorkbenchEntry
-                  key={id}
-                  entry={{
-                    id,
-                    title:
-                      id === "connectors"
-                        ? i18n.language.startsWith("zh")
+  const renderWorkspaceLayout = (
+    content?: import("@yomni/contracts").WorkspaceModeLayout<React.ReactNode>,
+  ) =>
+    renderLayout({
+      navigationMerged: sidebarVisible,
+      navigationDocked: true,
+      sidebarWidth: sidebarDragWidth ?? visibleSidebarWidth,
+      className: `shell${sidebarCollapsed && sidebarDragWidth === null ? " sidebar-collapsed" : ""}${sidebarDragWidth !== null ? " sidebar-dragging" : ""}${activeWorkbench || pageSettings || builtinWorkbenchPage ? " workbench-mode" : ""}${pageSettings ? " settings-page-mode" : ""}`,
+      navigation: (
+        <>
+          {showActivityBar && (
+            <ActivityBar
+              accountMenu={
+                <AccountMenu
+                  projectId={projectId}
+                  sessionId={uiSessionId}
+                  onSettings={setSettings}
+                />
+              }
+              hasUnread={unreadCount > 0}
+              showNotifications={!sidebarVisible}
+              items={workbenches}
+              entries={[
+                ...(!sidebarVisible
+                  ? [
+                      {
+                        id: "plugins",
+                        title: t("plugins.title"),
+                        icon: (
+                          <Blocks
+                            size={18}
+                            selected={workbench === "plugins"}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
+                ...(!sidebarVisible
+                  ? [
+                      {
+                        id: "connectors",
+                        title: i18n.language.startsWith("zh")
                           ? "连接器"
-                          : "Connectors"
-                        : t("plugins.title"),
-                    icon:
-                      id === "connectors" ? (
-                        <Plug size={15} selected={workbench === id} />
-                      ) : (
-                        <Blocks size={15} selected={workbench === id} />
-                      ),
-                  }}
-                  item={workbenches.find((item) => item.id === id)}
-                  active={settings ? "settings" : workbench}
-                  sidebar
-                  onOpen={openWorkbenchNavigation}
-                />
-              ))}
-          </WorkbenchDropZone>
-        }
-        footer={
-          sidebarVisible ? (
-            <div className="app-sidebar-navigation-footer">
-              <AccountMenu
-                expanded
-                projectId={projectId}
-                sessionId={uiSessionId}
-                onSettings={setSettings}
-              />
-              <PublicTasks />
-              <AppUpdateEntry />
-            </div>
-          ) : undefined
-        }
-        onAttention={(id) => {
-          const item = conversations.items.find((item) => item.id === id);
-          if (item) onOpenConversation(item, true);
-        }}
-        busy={projectBusy}
-        onCollapse={() => setSidebarCollapsed(true)}
-        resetKey={conversations.draftGeneration}
-        projectLabels={Object.fromEntries(
-          projectItems.map((item) => [item.id, projectLabel(item, t)]),
-        )}
-        projects={(statusIds, presentation) =>
-          picker(
-            (id, request) => (
-              <ApplicationPlatformProvider platform={platform}>
-                <ConversationList
-                  allItems={conversations.items}
-                  projectLabels={Object.fromEntries(
-                    projectItems.map((item) => [
-                      item.id,
-                      projectLabel(item, t),
-                    ]),
-                  )}
-                  managementRequest={request}
-                  onAttention={(selectedId) => {
-                    const item = conversations.items.find(
-                      (item) => item.id === selectedId,
-                    );
-                    if (item) onOpenConversation(item, true);
-                  }}
-                  compact
-                  initialLimit={5}
-                  scopeKey={id}
-                  scopeLabel={t("navigation.projectWork")}
-                  items={conversations.items.filter(
-                    (item) =>
-                      (id === "__merged_projects__"
-                        ? !!item.projectId
-                        : item.projectId === domainProjectId(id)) &&
-                      !item.hidden &&
-                      !item.archived &&
-                      !item.deletedAt,
-                  )}
-                  activeId={
-                    settings !== null ? undefined : conversations.active?.id
-                  }
-                  archived={false}
-                  onArchiveView={() => {}}
-                  onSelect={(selectedId) => {
-                    const item = conversations.items.find(
-                      (item) => item.id === selectedId,
-                    );
-                    if (item) onOpenConversation(item);
-                  }}
-                  onUpdate={conversations.update}
-                  onDelete={conversations.remove}
-                />
-              </ApplicationPlatformProvider>
-            ),
-            (id) => {
-              setSourceTarget(undefined);
-              void newDraft(id);
-              setSettings(null);
-            },
-            conversations.items,
-            statusIds,
-            presentation,
-          )
-        }
-        items={conversations.items}
-        activeId={conversations.active?.id}
-        settingsOpen={settings !== null || workbench !== "home"}
-        archived={conversations.archived}
-        onArchiveView={conversations.setArchived}
-        onUpdate={conversations.update}
-        onDelete={conversations.remove}
-        newProjectLabel={newProject ? projectLabel(newProject, t) : undefined}
-        onNew={() => {
-          setSourceTarget(undefined);
-          void newDraft(projectId);
-          setWorkbench("home");
-          setSettings(null);
-        }}
-        onNewIndependent={() => {
-          setSourceTarget(undefined);
-          void newDraft();
-          setWorkbench("home");
-          setSettings(null);
-        }}
-        onSearch={() =>
-          window.dispatchEvent(new Event("pal.open-command-palette"))
-        }
-        onSelect={(id) => {
-          setSourceTarget(undefined);
-          setAttentionTarget(undefined);
-          const item = conversations.items.find((item) => item.id === id);
-          if (item) void onOpenConversation(item);
-          else void onOpenConversation({ id });
-          setWorkbench("home");
-          setSettings(null);
-        }}
-        onSettings={() => setSettings("general")}
-      />
-    ),
-    main: (
-      <>
-        {!sidebarCollapsed &&
-          !activeWorkbench &&
-          !pageSettings &&
-          !builtinWorkbenchPage && (
-            <div
-              className="sidebar-resize-handle"
-              role="separator"
-              aria-label={t("navigation.resizeSidebar", {
-                defaultValue: "调整侧栏宽度",
-              })}
-              aria-orientation="vertical"
-              tabIndex={0}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-                  event.preventDefault();
-                  setSidebarWidth((value) => {
-                    const next = leftSidebarWidth(
-                      leftSidebarWidth(value, shellWidth) +
-                        (event.key === "ArrowLeft" ? -16 : 16),
-                      shellWidth,
-                    );
-                    localStorage.setItem("pal.sidebar.width", String(next));
-                    return next;
-                  });
-                }
+                          : "Connectors",
+                        icon: (
+                          <Plug
+                            size={18}
+                            selected={workbench === "connectors"}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+              tasksEntry={<PublicTasks />}
+              updatesEntry={<AppUpdateEntry />}
+              notificationEntry={
+                <NotificationEntry clientId={notificationClientId} />
+              }
+              active={settings ? "settings" : workbench}
+              onNewConversation={() => {
+                setSourceTarget(undefined);
+                void newDraft(projectId);
+                setSidebarCollapsed(false);
+                setWorkbench("home");
+                setSettings(null);
               }}
-              onPointerDown={(event) => {
-                if (event.button !== 0) return;
-                event.preventDefault();
-                event.currentTarget.setPointerCapture(event.pointerId);
-                const start = event.clientX;
-                const width = visibleSidebarWidth;
-                const pointerId = event.pointerId;
-                let requested = width;
-                const move = (next: PointerEvent) => {
-                  if (next.pointerId !== pointerId) return;
-                  requested = width + next.clientX - start;
-                  setSidebarDragWidth(
-                    leftSidebarDragWidth(requested, shellWidth),
-                  );
-                };
-                const end = (next: Event) => {
-                  if (
-                    next instanceof PointerEvent &&
-                    next.pointerId !== pointerId
-                  )
-                    return;
-                  if (next.type === "pointerup") {
-                    setSidebarCollapsed(
-                      requested <= LEFT_SIDEBAR_MIN_WIDTH / 2,
-                    );
-                    if (requested > LEFT_SIDEBAR_MIN_WIDTH / 2)
-                      setSidebarWidth(leftSidebarWidth(requested, shellWidth));
-                  }
-                  setSidebarDragWidth(null);
-                  window.removeEventListener("pointermove", move);
-                  window.removeEventListener("pointerup", end);
-                  window.removeEventListener("pointercancel", end);
-                  window.removeEventListener("blur", end);
-                };
-                window.addEventListener("pointermove", move);
-                window.addEventListener("pointerup", end);
-                window.addEventListener("pointercancel", end);
-                window.addEventListener("blur", end);
-              }}
+              onSettings={() => setSettings("general")}
+              onWorkbench={openWorkbenchNavigation}
             />
           )}
-        <HostInjections
-          projectId={projectId}
-          sessionId={
-            !pageSettings && workbench === "home"
-              ? (conversations.active?.id ?? "")
-              : ""
+        </>
+      ),
+      sidebar: (
+        <Sidebar
+          workspaceContent={content?.sidebar}
+          modeControl={
+            <WorkspaceModePicker
+              entries={modes.entries}
+              active={modes.active}
+              onSelect={onModeChange}
+              locale={i18n.language}
+            />
           }
+          projectId={projectId}
+          sessionId={conversations.active?.id ?? ""}
+          notificationClientId={notificationClientId}
+          showNotifications={sidebarVisible}
+          navigation={
+            <WorkbenchDropZone
+              className="app-sidebar-workbenches"
+              sidebar
+              onMove={moveWorkbenchNavigation}
+            >
+              {sidebarWorkbenchIds
+                .filter(
+                  (id) =>
+                    ["plugins", "connectors"].includes(id) ||
+                    workbenches.some((item) => item.id === id),
+                )
+                .map((id) => (
+                  <WorkbenchEntry
+                    key={id}
+                    entry={{
+                      id,
+                      title:
+                        id === "connectors"
+                          ? i18n.language.startsWith("zh")
+                            ? "连接器"
+                            : "Connectors"
+                          : t("plugins.title"),
+                      icon:
+                        id === "connectors" ? (
+                          <Plug size={15} selected={workbench === id} />
+                        ) : (
+                          <Blocks size={15} selected={workbench === id} />
+                        ),
+                    }}
+                    item={workbenches.find((item) => item.id === id)}
+                    active={settings ? "settings" : workbench}
+                    sidebar
+                    onOpen={openWorkbenchNavigation}
+                  />
+                ))}
+            </WorkbenchDropZone>
+          }
+          footer={
+            sidebarVisible ? (
+              <div className="app-sidebar-navigation-footer">
+                <AccountMenu
+                  expanded
+                  projectId={projectId}
+                  sessionId={uiSessionId}
+                  onSettings={setSettings}
+                />
+                <PublicTasks />
+                <AppUpdateEntry />
+              </div>
+            ) : undefined
+          }
+          onAttention={(id) => {
+            const item = conversations.items.find((item) => item.id === id);
+            if (item) onOpenConversation(item, true);
+          }}
+          busy={projectBusy}
+          onCollapse={() => setSidebarCollapsed(true)}
+          resetKey={conversations.draftGeneration}
+          projectLabels={Object.fromEntries(
+            projectItems.map((item) => [item.id, projectLabel(item, t)]),
+          )}
+          projects={(statusIds, presentation) =>
+            picker(
+              (id, request) => (
+                <ApplicationPlatformProvider platform={platform}>
+                  <ConversationList
+                    allItems={conversations.items}
+                    projectLabels={Object.fromEntries(
+                      projectItems.map((item) => [
+                        item.id,
+                        projectLabel(item, t),
+                      ]),
+                    )}
+                    managementRequest={request}
+                    onAttention={(selectedId) => {
+                      const item = conversations.items.find(
+                        (item) => item.id === selectedId,
+                      );
+                      if (item) onOpenConversation(item, true);
+                    }}
+                    compact
+                    initialLimit={5}
+                    scopeKey={id}
+                    scopeLabel={t("navigation.projectWork")}
+                    items={conversations.items.filter(
+                      (item) =>
+                        (id === "__merged_projects__"
+                          ? !!item.projectId
+                          : item.projectId === domainProjectId(id)) &&
+                        !item.hidden &&
+                        !item.archived &&
+                        !item.deletedAt,
+                    )}
+                    activeId={
+                      settings !== null ? undefined : conversations.active?.id
+                    }
+                    archived={false}
+                    onArchiveView={() => {}}
+                    onSelect={(selectedId) => {
+                      const item = conversations.items.find(
+                        (item) => item.id === selectedId,
+                      );
+                      if (item) onOpenConversation(item);
+                    }}
+                    onUpdate={conversations.update}
+                    onDelete={conversations.remove}
+                  />
+                </ApplicationPlatformProvider>
+              ),
+              (id) => {
+                setSourceTarget(undefined);
+                void newDraft(id);
+                setSettings(null);
+              },
+              conversations.items,
+              statusIds,
+              presentation,
+            )
+          }
+          items={conversations.items}
+          activeId={conversations.active?.id}
+          settingsOpen={settings !== null || workbench !== "home"}
+          archived={conversations.archived}
+          onArchiveView={conversations.setArchived}
+          onUpdate={conversations.update}
+          onDelete={conversations.remove}
+          newProjectLabel={
+            content
+              ? undefined
+              : newProject
+                ? projectLabel(newProject, t)
+                : undefined
+          }
+          onNew={() => {
+            setSourceTarget(undefined);
+            void newDraft(projectId);
+            setWorkbench("home");
+            setSettings(null);
+          }}
+          onNewIndependent={() => {
+            setSourceTarget(undefined);
+            void newDraft();
+            setWorkbench("home");
+            setSettings(null);
+          }}
+          onSearch={() =>
+            window.dispatchEvent(new Event("pal.open-command-palette"))
+          }
+          onSelect={(id) => {
+            setSourceTarget(undefined);
+            setAttentionTarget(undefined);
+            const item = conversations.items.find((item) => item.id === id);
+            if (item) void onOpenConversation(item);
+            else void onOpenConversation({ id });
+            setWorkbench("home");
+            setSettings(null);
+          }}
+          onSettings={() => setSettings("general")}
         />
-        {renderNativeConversation()}
-      </>
-    ),
-  });
+      ),
+      main: (
+        <>
+          {!sidebarCollapsed &&
+            !activeWorkbench &&
+            !pageSettings &&
+            !builtinWorkbenchPage && (
+              <div
+                className="sidebar-resize-handle"
+                role="separator"
+                aria-label={t("navigation.resizeSidebar", {
+                  defaultValue: "调整侧栏宽度",
+                })}
+                aria-orientation="vertical"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+                    event.preventDefault();
+                    setSidebarWidth((value) => {
+                      const next = leftSidebarWidth(
+                        leftSidebarWidth(value, shellWidth) +
+                          (event.key === "ArrowLeft" ? -16 : 16),
+                        shellWidth,
+                      );
+                      localStorage.setItem("pal.sidebar.width", String(next));
+                      return next;
+                    });
+                  }
+                }}
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return;
+                  event.preventDefault();
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  const start = event.clientX;
+                  const width = visibleSidebarWidth;
+                  const pointerId = event.pointerId;
+                  let requested = width;
+                  const move = (next: PointerEvent) => {
+                    if (next.pointerId !== pointerId) return;
+                    requested = width + next.clientX - start;
+                    setSidebarDragWidth(
+                      leftSidebarDragWidth(requested, shellWidth),
+                    );
+                  };
+                  const end = (next: Event) => {
+                    if (
+                      next instanceof PointerEvent &&
+                      next.pointerId !== pointerId
+                    )
+                      return;
+                    if (next.type === "pointerup") {
+                      setSidebarCollapsed(
+                        requested <= LEFT_SIDEBAR_MIN_WIDTH / 2,
+                      );
+                      if (requested > LEFT_SIDEBAR_MIN_WIDTH / 2)
+                        setSidebarWidth(
+                          leftSidebarWidth(requested, shellWidth),
+                        );
+                    }
+                    setSidebarDragWidth(null);
+                    window.removeEventListener("pointermove", move);
+                    window.removeEventListener("pointerup", end);
+                    window.removeEventListener("pointercancel", end);
+                    window.removeEventListener("blur", end);
+                  };
+                  window.addEventListener("pointermove", move);
+                  window.addEventListener("pointerup", end);
+                  window.addEventListener("pointercancel", end);
+                  window.addEventListener("blur", end);
+                }}
+              />
+            )}
+          <HostInjections
+            projectId={projectId}
+            sessionId={
+              !pageSettings && workbench === "home"
+                ? (conversations.active?.id ?? "")
+                : ""
+            }
+          />
+          {content ? content.main : renderNativeConversation()}
+        </>
+      ),
+    });
+  const defaultLayout = renderWorkspaceLayout();
   return (
     <PluginUiProvider
       accountKey={accountKey}

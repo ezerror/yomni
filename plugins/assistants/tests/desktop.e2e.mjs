@@ -233,7 +233,7 @@ try {
   await page.reload();
   await page.getByRole("combobox", { name: "工作模式", exact: true }).click();
   await page.getByRole("option", { name: "助理", exact: true }).click();
-  await expect(page.locator(".assistant-plugin-layout")).toBeVisible();
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(
     page.locator(".assistant-plugin-native .composer textarea"),
   ).toBeEditable();
@@ -393,7 +393,7 @@ try {
   );
   await page.getByRole("combobox", { name: "工作模式", exact: true }).click();
   await page.getByRole("option", { name: "项目", exact: true }).click();
-  await expect(page.locator(".assistant-plugin-layout")).toHaveCount(0);
+  await expect(page.locator(".assistant-plugin-content")).toHaveCount(0);
   const projectComposer = page.locator(".workspace .composer textarea");
   await expect(projectComposer).toBeEditable();
   await projectComposer.fill("Ordinary project provenance check");
@@ -416,10 +416,10 @@ try {
     return chat;
   });
   await openSearchedConversation(sourceChatA.id, "Assistant A source check");
-  await expect(page.locator(".assistant-plugin-layout")).toBeVisible();
+  await expect(page.locator(".assistant-plugin-content")).toBeVisible();
   await expect(textbox).toHaveValue("Unsent draft for source A");
   await openSearchedConversation(projectChat.id, "Project source check");
-  await expect(page.locator(".assistant-plugin-layout")).toHaveCount(0);
+  await expect(page.locator(".assistant-plugin-content")).toHaveCount(0);
   await expect(
     page.locator(".workspace .message-row.user").first(),
   ).toContainText("Ordinary project provenance check");
@@ -545,14 +545,14 @@ try {
   await page.screenshot({ path: join(artifacts, "memory-narrow.png") });
   assert.equal(
     await page
-      .locator(".assistant-plugin-layout")
+      .locator(".assistant-plugin-content")
       .evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
     true,
   );
   record("Dark theme and narrow desktop layout checked");
   await page.getByRole("combobox", { name: "工作模式", exact: true }).click();
   await page.getByRole("option", { name: "项目", exact: true }).click();
-  await expect(page.locator(".assistant-plugin-layout")).toHaveCount(0);
+  await expect(page.locator(".assistant-plugin-content")).toHaveCount(0);
   await page.getByRole("combobox", { name: "工作模式", exact: true }).click();
   await page.getByRole("option", { name: "助理", exact: true }).click();
   await expect(
@@ -562,7 +562,7 @@ try {
   await page.evaluate(() =>
     window.pal.plugins.setEnabled("pal.app-assistants", false),
   );
-  await expect(page.locator(".assistant-plugin-layout")).toHaveCount(0);
+  await expect(page.locator(".assistant-plugin-content")).toHaveCount(0);
   await expect(
     page.getByRole("combobox", { name: "工作模式", exact: true }),
   ).toContainText("项目");

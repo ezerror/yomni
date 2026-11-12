@@ -100,6 +100,7 @@ export function inferHostRequirements(directory, manifest) {
               owner === "WorkspaceModeSnapshot"
             ) {
               requirements["pal.ui.workspace-mode"] = 1;
+              requireExactMember(owner, name);
               continue;
             }
             if (

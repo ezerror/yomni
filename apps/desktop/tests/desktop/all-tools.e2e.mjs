@@ -1111,7 +1111,7 @@ try {
       await item.waitFor({ state: "visible", timeout: 15000 });
       await item.click();
       await page
-        .locator(".assistant-plugin-layout")
+        .locator(".assistant-plugin-content")
         .waitFor({ state: "visible", timeout: 15000 });
       await expect(item).toHaveAttribute("aria-current", "page");
       return opened;

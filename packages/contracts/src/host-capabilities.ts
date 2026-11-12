@@ -11,6 +11,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "pal.ui.workbench.openConversation": 1,
   "pal.ui.workspace-mode": 1,
   "pal.ui.workspace-mode.conversation-routing": 1,
+  "pal.ui.workspace-mode.layout": 1,
   "pal.plugin.connectors": 1,
   "pal.conversations.history.inheritedOrigins": 1,
   "pal.conversations.executors": 1,
@@ -376,6 +377,7 @@ export const HOST_CAPABILITY_TYPES: Readonly<
 export const HOST_CAPABILITY_MEMBERS: Readonly<
   Record<string, readonly string[]>
 > = {
+  "PluginWorkspaceModeProps.renderLayout": ["pal.ui.workspace-mode.layout"],
   "PluginContext.tasks": ["pal.tasks.start"],
   ...Object.fromEntries(
     ["title", "context", "scope", "signal", "run"].map((name) => [

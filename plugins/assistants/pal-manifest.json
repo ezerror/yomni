@@ -1127,12 +1127,12 @@
             "version": 1
           },
           "content": {
-            "title": "General",
+            "title": "Assistant",
             "icon": "bot",
             "order": 20,
             "locales": {
               "zh-CN": {
-                "title": "通用"
+                "title": "助理"
               }
             },
             "component": {
@@ -1239,6 +1239,7 @@
   "requiresHost": {
     "pal.ui.workspace-mode": 1,
     "pal.ui.workspace-mode.conversation-routing": 1,
+    "pal.ui.workspace-mode.layout": 1,
     "pal.conversations.executors.policy-mode": 1,
     "pal.conversations.executors.resolve": 1,
     "pal.services.callerAuthority": 1,

@@ -13,6 +13,7 @@ import {
 import { inferHostRequirements } from "../../../packages/plugin-build/dist/requirements.mjs";
 
 const routingCapability = "pal.ui.workspace-mode.conversation-routing";
+const layoutCapability = "pal.ui.workspace-mode.layout";
 const mode = (
   content = {},
   target = { slot: WORKSPACE_MODE_SLOT, version: 1 },
@@ -154,3 +155,26 @@ it("does not require routing for ordinary workspace snapshot access", async () =
     },
   );
 });
+
+it.each([
+  'import type { PluginWorkspaceModeProps } from "@yomni/contracts"; export const render = (props: PluginWorkspaceModeProps) => props.renderLayout({sidebar: null, main: null});',
+  'import type { PluginWorkspaceModeProps } from "@yomni/contracts"; export const render = ({renderLayout}: PluginWorkspaceModeProps) => renderLayout({sidebar: null, main: null});',
+  'import type { PluginWorkspaceModeProps } from "@yomni/contracts"; export const render = (props: PluginWorkspaceModeProps) => props["renderLayout"]({sidebar: null, main: null});',
+])(
+  "requires shared-layout support only for modes using that renderer",
+  async (source) => {
+    await sourceFixture(source, async (root) => {
+      const requirements = inferHostRequirements(root, mode());
+      expect(requirements[layoutCapability]).toBe(1);
+      const oldHost = { ...HOST_CAPABILITIES };
+      delete oldHost[layoutCapability];
+      expect(
+        hostCompatibilityIssues(
+          { ...mode(), requiresHost: requirements },
+          oldHost,
+        ),
+      ).toContain(`Unsupported host capability: ${layoutCapability}@1`);
+      expect(hostCompatibilityIssues(mode(), oldHost)).toEqual([]);
+    });
+  },
+);

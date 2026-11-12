@@ -76,6 +76,12 @@ export interface WorkspaceModeSnapshot {
   readonly navigation?: WorkspaceModeNavigation | undefined;
 }
 
+/** A mode replaces domain content while the application retains its navigation and chrome. */
+export interface WorkspaceModeLayout<TNode = unknown> {
+  readonly sidebar: TNode;
+  readonly main: TNode;
+}
+
 /** Same trusted UI-module lifecycle as existing host renderers. TNode is the host framework's node. */
 export interface PluginWorkspaceModeProps<TNode = unknown> {
   readonly api: {
@@ -96,6 +102,8 @@ export interface PluginWorkspaceModeProps<TNode = unknown> {
   readonly modeSwitcher: TNode;
   readonly accountFooter: TNode;
   readonly defaultLayout: TNode;
+  /** Reuse the application's shell, menus, footer and resizing with mode-owned content. */
+  renderLayout(content: WorkspaceModeLayout<TNode>): TNode;
   renderNativeConversation(
     options?: NativeConversationPresentation<TNode>,
   ): TNode;
