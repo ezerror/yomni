@@ -6,6 +6,15 @@
   padding: 10px;
   background: var(--app-bg);
 }
+.workspace.conversation-restoring {
+  grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr);
+}
+.conversation-restoring-state {
+  display: grid;
+  place-items: center;
+  color: var(--mu-muted);
+  font-size: var(--font-ui, 14px);
+}
 .sidebar,
 .workspace {
   min-height: 0;

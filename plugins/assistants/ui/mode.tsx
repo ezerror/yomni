@@ -329,13 +329,15 @@ function AssistantWorkspace({
         defaultSelection: contextAssistant.selection,
         newConversation,
       });
-    else api.setContext(null);
+    else if (unownedConversation || !assistants.loading) api.setContext(null);
   }, [
     api,
     contextAssistant?.id,
     contextAssistant?.executor,
     contextAssistant?.selection,
     newConversation,
+    unownedConversation,
+    assistants.loading,
   ]);
   React.useEffect(() => () => api.setContext(null), [api]);
   React.useEffect(() => {

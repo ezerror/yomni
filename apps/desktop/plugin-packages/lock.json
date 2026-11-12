@@ -59,35 +59,35 @@
       "id": "pal.app-assistants",
       "version": "1.0.0",
       "directory": "app-assistants",
-      "package": "pal.app-assistants-1.0.0-win32-x64-149-513cd516f753.pal.tgz",
+      "package": "pal.app-assistants-1.0.0-win32-x64-149-5eb7e759dfed.pal.tgz",
       "packageName": "@yomni/plugin-assistants",
-      "sha256": "c3b19084c0f7fc58bb8a1e5cf275a014b1629cc756477de66f6cd106928567b1",
-      "generation": "513cd516f75349db175a5abc890a0c7583872a7b04c26418b45a130a1132a147",
+      "sha256": "6ebdfb8e1995cd2f9748e19639b408f699e9abd80be8bf71ba29d7e6a4fa91ce",
+      "generation": "5eb7e759dfed535d85a123354b25198e25d70da0374b6c64570baf1c07210bfa",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/assistants",
-        "commit": "f828ddcb5b89045fbef63886414d4ef2b0be2ac5",
+        "commit": "15374f6019856ed23ca89b8aed69fc851dce327d",
         "dirty": true
       }
     },
     {
+      "sha256": "6c174bf8375bff35e821b4d310661ed8abc84e15922fbbf40b4c237d45723846",
+      "generation": "e316a0af1c1df19fd22169ff067ff7e4dda2f0072e5b6c4deb595f039557b2db",
       "id": "pal.app-conversations",
       "version": "1.0.0",
-      "directory": "app-conversations",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-a3bd7f161135.pal.tgz",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-e316a0af1c1d.pal.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "6dcf55dbc8c26ea797f37941d777085f467873579120020c887ca88de7c24a7f",
-      "generation": "a3bd7f161135dd9cc55c8bc5d244afca2e77d8644fd9c1752010beb4cf4c8dcb",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
-        "commit": "f828ddcb5b89045fbef63886414d4ef2b0be2ac5",
+        "commit": "15374f6019856ed23ca89b8aed69fc851dce327d",
         "dirty": true
       }
     },
@@ -110,20 +110,20 @@
       }
     },
     {
-      "sha256": "e84e0cb96f63fb309a7e374ea82db944a768f06155d6ad3617cd9df1c28fe1f2",
-      "generation": "ab56789d0f41c14f0a3f3905e431b4d9c4e3aed93fc111200e0f823146bd0b5e",
       "id": "pal.app-shell",
       "version": "1.0.0",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-ab56789d0f41.pal.tgz",
+      "directory": "app-shell",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-f9335313a9e1.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
+      "sha256": "b94c2eb46410d1d9a9f9e5efbf4ab6e450d892101465d99d0ac10f88e6ac3dd9",
+      "generation": "f9335313a9e1cbc76980cd2bcab79c574832e27f7ee3cb97ae3b03cb58f9c02e",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-shell",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "f828ddcb5b89045fbef63886414d4ef2b0be2ac5",
+        "commit": "15374f6019856ed23ca89b8aed69fc851dce327d",
         "dirty": true
       }
     },

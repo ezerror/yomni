@@ -2030,6 +2030,16 @@ export function ChatWorkspace({
         ))}
       </div>
     ) : null;
+  // A saved selection still loading is not a new conversation.
+  if (conversationPending && !conversation && !workbenchView)
+    return (
+      <section className="workspace conversation-restoring" aria-busy="true">
+        <ChatTopbar className="topbar" title="" />
+        <div className="conversation-restoring-state" role="status">
+          {t("conversation.restoring")}
+        </div>
+      </section>
+    );
   // Native task chat bypasses the owning workbench's conversation surface.
   if (taskSource && taskWorkbench && conversation && !taskTranscript)
     return (

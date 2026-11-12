@@ -1,4 +1,5 @@
 export const zhCN = {
+  "conversation.restoring": "正在打开对话…",
   "ssh.hostKeyTitle": "信任此 SSH 服务器？",
   "ssh.hostKeyChanged": "SSH 服务器身份已更改",
   "ssh.hostKeyDescription": "连接前，请将此指纹与服务器的身份信息进行核对。",

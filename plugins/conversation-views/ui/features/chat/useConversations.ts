@@ -11,8 +11,17 @@ import { coalescedRefresh } from "./coalesced-refresh";
 import { useTranslation } from "react-i18next";
 import { reconcileMessages } from "./stable-messages";
 import { saveConversationModel } from "./conversation-model";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { composerDraftKey, useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import {
+  composerDraftKey,
+  useComposerDrafts,
+} from "@yomni/plugin-sdk/composer-ui";
 import { runApi } from "../../app/run-api";
 import { conversationApi } from "../../app/conversation-api";
 import type {
@@ -37,7 +46,8 @@ export function useConversations(
   const { t } = useTranslation("core");
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
-  const scopedComposer = (projectId?: string, sessionId?: string) => scopedComposerForPlatform(projectId, sessionId, platform);
+  const scopedComposer = (projectId?: string, sessionId?: string) =>
+    scopedComposerForPlatform(projectId, sessionId, platform);
 
   const refreshQueue = useRef(coalescedRefresh());
   const reportError = (cause: unknown) => {
@@ -45,7 +55,12 @@ export function useConversations(
     setError(t("conversation.refreshFailed"));
   };
   const drafts = useComposerDrafts(account);
-  const { moveNewComposerDraft, removeComposerDraft, resetNewComposerDraft, readComposerDraft } = drafts;
+  const {
+    moveNewComposerDraft,
+    removeComposerDraft,
+    resetNewComposerDraft,
+    readComposerDraft,
+  } = drafts;
   const modeKey = mode?.key;
   const selectionKey = modeKey
     ? `pal:last-mode-conversation:${JSON.stringify([account, modeKey, projectId])}`
@@ -53,6 +68,8 @@ export function useConversations(
   const draftScope = modeKey ? `mode:${modeKey}` : projectId;
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
+  const [restoring, setRestoring] = useState(false);
+  const restoration = useRef<Promise<void> | undefined>(undefined);
   const [draftGeneration, setDraftGeneration] = useState(0);
   const [selectionGeneration, setSelectionGeneration] = useState(0);
   const [error, setError] = useState("");
@@ -80,12 +97,21 @@ export function useConversations(
   projectRef.current = projectId;
   const scopeRef = useRef(selectionKey);
   scopeRef.current = selectionKey;
-  useEffect(() => {
+  const activeScope = useRef(selectionKey);
+  const scopeSelections = useRef(new Map<string, SessionId | null>());
+  useLayoutEffect(() => {
+    if (
+      activeScope.current !== selectionKey &&
+      (activeRef.current || !restoration.current)
+    )
+      scopeSelections.current.set(
+        activeScope.current,
+        activeRef.current?.id ?? null,
+      );
+    activeScope.current = selectionKey;
     refreshVersion.current += 1;
     selectionVersion.current += 1;
-    activeRef.current = null;
     adoptedDraft.current = undefined;
-    setActive(null);
     setArchived(false);
     setError("");
     setSelectionError("");
@@ -95,26 +121,63 @@ export function useConversations(
     let alive = true;
     let saved: string | null = null;
     try {
-      saved = localStorage.getItem(selectionKey);
+      saved = scopeSelections.current.has(selectionKey)
+        ? (scopeSelections.current.get(selectionKey) ?? null)
+        : localStorage.getItem(selectionKey);
     } catch {}
-    if (saved)
-      void conversationApi
+    const cached = saved ? cache.current.get(saved) : undefined;
+    const restored =
+      cached &&
+      !cached.deletedAt &&
+      !cached.archived &&
+      cached.projectId === domainProjectId(projectId)
+        ? cached
+        : null;
+    activeRef.current = restored;
+    setActive(restored);
+    setRestoring(Boolean(saved && !restored));
+    restoration.current = undefined;
+    if (saved) {
+      const request = conversationApi
         .get(saved as SessionId)
         .then((conversation) => {
+          if (!alive || version !== selectionVersion.current) return;
           if (
-            !alive ||
-            version !== selectionVersion.current ||
             !conversation ||
             conversation.deletedAt ||
             conversation.archived ||
             conversation.projectId !== domainProjectId(projectId)
-          )
+          ) {
+            cache.current.delete(saved!);
+            activeRef.current = null;
+            setActive(null);
             return;
-          remember(conversation);
-          activeRef.current = conversation;
-          setActive(conversation);
+          }
+          const restored = {
+            ...conversation,
+            messages: reconcileMessages(
+              activeRef.current?.id === conversation.id
+                ? activeRef.current.messages
+                : [],
+              conversation.messages,
+            ),
+          };
+          remember(restored);
+          activeRef.current = restored;
+          setActive(restored);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (!alive || version !== selectionVersion.current) return;
+          failedSelectionId.current = saved as SessionId;
+          setSelectionError(t("conversation.refreshFailed"));
+        })
+        .finally(() => {
+          if (!alive || version !== selectionVersion.current) return;
+          setRestoring(false);
+          if (restoration.current === request) restoration.current = undefined;
+        });
+      restoration.current = request;
+    }
     return () => {
       alive = false;
     };
@@ -122,6 +185,7 @@ export function useConversations(
   useEffect(() => {
     if (
       !active ||
+      activeRef.current?.id !== active.id ||
       active.projectId !== domainProjectId(projectId) ||
       !active.messages.length
     )
@@ -216,6 +280,8 @@ export function useConversations(
   }, [projectId, listProjectIds, modeKey, refresh]);
 
   function newDraft(targetProjectId = projectId): void {
+    restoration.current = undefined;
+    setRestoring(false);
     adoptedDraft.current = undefined;
     try {
       localStorage.removeItem(
@@ -274,12 +340,14 @@ export function useConversations(
     setSelectionError("");
     failedSelectionId.current = undefined;
     if (!retrying && activeRef.current?.id === id) {
+      setRestoring(false);
       setSelectionGeneration((value) => value + 1);
       return;
     }
     const version = ++selectionVersion.current;
     refreshVersion.current += 1;
     const cached = cache.current.get(id);
+    setRestoring(!cached && !activeRef.current);
     if (cached) {
       activeRef.current = cached;
       setActive(cached);
@@ -326,6 +394,12 @@ export function useConversations(
       console.warn("Conversation selection failed", cause);
       failedSelectionId.current = id;
       setSelectionError(t("conversation.refreshFailed"));
+    } finally {
+      if (
+        version === selectionVersion.current &&
+        scopeRef.current === selectionKey
+      )
+        setRestoring(false);
     }
   }
   function createDraft(hidden = false): Promise<Conversation> {
@@ -349,6 +423,14 @@ export function useConversations(
     },
     executorDefault?: ConversationExecutorRef,
   ): Promise<{ sessionId: string; runId: string }> {
+    const restoringVersion = selectionVersion.current;
+    if (!activeRef.current && restoration.current) await restoration.current;
+    if (
+      restoringVersion !== selectionVersion.current ||
+      scopeRef.current !== selectionKey ||
+      failedSelectionId.current
+    )
+      throw new Error(t("conversation.refreshFailed"));
     const traceId = crypto.randomUUID();
     let stageAt = performance.now();
     const stage = (phase: string, sessionId?: string) => {
@@ -469,6 +551,14 @@ export function useConversations(
     return { sessionId: target.id, runId: started.runId };
   }
   async function ensureSession(): Promise<void> {
+    const restoringVersion = selectionVersion.current;
+    if (!activeRef.current && restoration.current) await restoration.current;
+    if (
+      restoringVersion !== selectionVersion.current ||
+      scopeRef.current !== selectionKey ||
+      failedSelectionId.current
+    )
+      throw new Error(t("conversation.refreshFailed"));
     if (activeRef.current) return;
     const version = selectionVersion.current;
     const draft = await createDraft();
@@ -480,6 +570,7 @@ export function useConversations(
       return;
     if (modeKey) moveNewComposerDraft(draftScope, draft.id);
     adoptedDraft.current = draft.id;
+    remember(draft);
     activeRef.current = draft;
     setActive(draft);
   }
@@ -525,6 +616,7 @@ export function useConversations(
     update,
     remove,
     active,
+    restoring,
     adoptedDraftSessionId:
       active?.id === adoptedDraft.current ? active?.id : undefined,
     draftGeneration,

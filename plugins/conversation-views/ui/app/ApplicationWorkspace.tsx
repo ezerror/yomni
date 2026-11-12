@@ -228,6 +228,8 @@ export function ApplicationWorkspace({
     },
   );
   const [independentWorkspace, setIndependentWorkspace] = useState(false);
+  const [modeProject, setModeProject] = useState<string>();
+  const modeProjectRequest = useRef<number | undefined>(undefined);
   const projects = {
     ...projectState,
     async perform(action: () => Promise<void>) {
@@ -242,9 +244,9 @@ export function ApplicationWorkspace({
     },
     snapshot: projectState.snapshot && {
       ...projectState.snapshot,
-      activeId: independentWorkspace
-        ? "independent"
-        : projectState.snapshot.activeId,
+      activeId:
+        modeProject ??
+        (independentWorkspace ? "independent" : projectState.snapshot.activeId),
     },
   };
   const account = accountKey;
@@ -472,7 +474,8 @@ export function ApplicationWorkspace({
     },
   );
   async function changeMode(id: string) {
-    routing.current.cancel();
+    const request = routing.current.begin();
+    modeProjectRequest.current = request.id;
     setRoutingBusy(false);
     setRoutingFailure(undefined);
     if (modes.active && projects.snapshot)
@@ -486,16 +489,31 @@ export function ApplicationWorkspace({
         JSON.stringify([...modeLocations.current]),
       );
     } catch {}
-    modes.select(id);
-    setNavigation(undefined);
     const previous = modeLocations.current.get(id);
-    if (previous) {
-      if (domainProjectId(previous.projectId))
-        await projects.perform(async () => {
-          await services.projects.select(previous.projectId);
-        });
-      setIndependentWorkspace(!domainProjectId(previous.projectId));
-      setScope(previous.scope);
+    setModeProject(projects.snapshot.activeId);
+    try {
+      if (previous && domainProjectId(previous.projectId)) {
+        let selected = false;
+        await routing.current.selectProject(request.signal, () =>
+          projects.perform(async () => {
+            request.signal.throwIfAborted();
+            await services.projects.select(previous.projectId);
+            selected = true;
+          }),
+        );
+        if (!selected) return;
+      }
+      request.signal.throwIfAborted();
+      if (previous) {
+        setIndependentWorkspace(!domainProjectId(previous.projectId));
+        setScope(previous.scope);
+      }
+      modes.select(id);
+      setNavigation(undefined);
+    } catch (error) {
+      if (!request.signal.aborted) reportOperationError(error);
+    } finally {
+      if (modeProjectRequest.current === request.id) setModeProject(undefined);
     }
   }
   useEffect(
@@ -720,10 +738,28 @@ function ProjectApp({
   const modeId = modes.active?.item.id ?? "";
   const [boundContext, setBoundContext] = useState<{
     mode: string;
-    value: WorkspaceModeContext;
+    handle: string;
+    signal: AbortSignal;
+    value: WorkspaceModeContext | null;
   }>();
-  const modeContext =
-    boundContext?.mode === modeId ? boundContext.value : undefined;
+  const modeContexts = useRef(
+    new Map<string, { handle: string; value: WorkspaceModeContext }>(),
+  );
+  const liveContext =
+    boundContext?.mode === modeId &&
+    boundContext.handle === modes.active?.item.handle &&
+    !boundContext.signal.aborted
+      ? boundContext
+      : undefined;
+  const rememberedContext = modeContexts.current.get(modeId);
+  const rememberedModeContext =
+    rememberedContext?.handle === modes.active?.item.handle
+      ? rememberedContext?.value
+      : undefined;
+  const modeContext = liveContext
+    ? (liveContext.value ?? undefined)
+    : rememberedModeContext;
+  const contextRestoring = !liveContext && !!rememberedModeContext;
   const customMode = !!modeContext;
   const conversations = useConversations(
     projectId,
@@ -766,8 +802,9 @@ function ProjectApp({
   async function newDraft(targetProject = "independent"): Promise<void> {
     onCancelNavigation();
     if (projectBusy) return;
-    if (modeContext?.newConversation) {
-      await modeContext.newConversation();
+    if (contextRestoring) return;
+    if (liveContext?.value?.newConversation) {
+      await liveContext.value.newConversation();
       return;
     }
     if (navigation) completedNavigation.current = navigation.key;
@@ -1286,10 +1323,28 @@ function ProjectApp({
       setSettingsPage("");
     }
   });
+  const bindModeContext = (value: WorkspaceModeContext | null) => {
+    if (value)
+      modeContexts.current.set(modeId, {
+        handle: modeHandle,
+        value: {
+          key: value.key,
+          executor: value.executor,
+          defaultSelection: value.defaultSelection,
+        },
+      });
+    else modeContexts.current.delete(modeId);
+    return {
+      mode: modeId,
+      handle: modeHandle,
+      signal: modeController.signal,
+      value,
+    };
+  };
   const updateModeContext = useStableEvent(
     (value: WorkspaceModeContext | null) => {
       if (modeController.signal.aborted) return;
-      setBoundContext(value ? { mode: modeId, value } : undefined);
+      setBoundContext(bindModeContext(value));
     },
   );
   const workspaceApi = useMemo<
@@ -1345,23 +1400,25 @@ function ProjectApp({
       },
       selectExecutor: (executor) => {
         modeController.signal.throwIfAborted();
-        setBoundContext((current) => ({
-          mode: modeId,
-          value: {
-            ...(current?.mode === modeId ? current.value : { key: modeId }),
+        setBoundContext((current) =>
+          bindModeContext({
+            ...(current?.mode === modeId && !current.signal.aborted
+              ? (current.value ?? { key: modeId })
+              : (rememberedModeContext ?? { key: modeId })),
             executor: executor ?? undefined,
-          },
-        }));
+          }),
+        );
       },
       setDefaultSelection: (defaultSelection) => {
         modeController.signal.throwIfAborted();
-        setBoundContext((current) => ({
-          mode: modeId,
-          value: {
-            ...(current?.mode === modeId ? current.value : { key: modeId }),
+        setBoundContext((current) =>
+          bindModeContext({
+            ...(current?.mode === modeId && !current.signal.aborted
+              ? (current.value ?? { key: modeId })
+              : (rememberedModeContext ?? { key: modeId })),
             defaultSelection: defaultSelection ?? undefined,
-          },
-        }));
+          }),
+        );
       },
     }),
     [
@@ -1648,6 +1705,8 @@ function ProjectApp({
                   routingBusy ||
                   projectBusy ||
                   conversationNavigationPending ||
+                  conversations.restoring ||
+                  contextRestoring ||
                   !!presentation.pending
                 }
                 presentation={{
@@ -1742,7 +1801,16 @@ function ProjectApp({
                 sourceTarget={sourceTarget}
                 attentionTarget={attentionTarget}
                 streamStore={streamStore}
-                conversation={uiSessionId ? conversations.active : null}
+                conversation={
+                  presentation.pending &&
+                  !liveContext &&
+                  !rememberedModeContext &&
+                  modes.active?.item.content.conversationSource !== "project"
+                    ? null
+                    : uiSessionId
+                      ? conversations.active
+                      : null
+                }
                 draftGeneration={conversations.draftGeneration}
                 selectionGeneration={conversations.selectionGeneration}
                 profiles={api.enabledProfiles}

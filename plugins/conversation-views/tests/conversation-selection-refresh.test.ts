@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
   start: vi.fn(),
 }));
 vi.mock("react", async (original) => ({
-  ...await original<typeof import("react")>(),
+  ...(await original<typeof import("react")>()),
   useState(initial: unknown) {
     const index = state.cursor++;
     if (!(index in state.slots))
@@ -53,25 +53,49 @@ vi.mock("react", async (original) => ({
       });
     }
   },
+  useLayoutEffect(effect: () => (() => void) | void, deps: unknown[]) {
+    const index = state.cursor++;
+    const previous = state.slots[index];
+    if (
+      !previous ||
+      deps.some((value, i) => !Object.is(value, previous.deps[i]))
+    ) {
+      const entry = { deps, cleanup: undefined as (() => void) | undefined };
+      state.slots[index] = entry;
+      state.effects.push(() => {
+        previous?.cleanup?.();
+        entry.cleanup = effect() || undefined;
+      });
+    }
+  },
 }));
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-vi.mock("@yomni/plugin-sdk/application-react-context", () => ({ useApplicationPlatform: () => ({}) }));
+vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
+  useApplicationPlatform: () => ({}),
+}));
 vi.mock("../ui/app/conversation-api", () => ({
   conversationApi: { create: state.create, get: state.get, list: state.list },
 }));
 vi.mock("../ui/app/run-api", () => ({ runApi: { start: state.start } }));
 vi.mock("../ui/app/timing", () => ({ recordWorkbenchTiming: async () => {} }));
-vi.mock("@yomni/plugin-sdk/application-clients", async original => ({
-  ...await original<typeof import("@yomni/plugin-sdk/application-clients")>(),
+vi.mock("@yomni/plugin-sdk/application-clients", async (original) => ({
+  ...(await original<typeof import("@yomni/plugin-sdk/application-clients")>()),
   scopedComposer: () => ({ list: async () => [] }),
-  useApplicationServices: () => ({ conversations: { onChanged: () => () => {} } }),
+  useApplicationServices: () => ({
+    conversations: { onChanged: () => () => {} },
+  }),
 }));
-vi.mock("@yomni/plugin-sdk/composer-ui", async original => ({
-  ...await original<typeof import("@yomni/plugin-sdk/composer-ui")>(),
+vi.mock("@yomni/plugin-sdk/composer-ui", async (original) => ({
+  ...(await original<typeof import("@yomni/plugin-sdk/composer-ui")>()),
   // This selection race test consumes only the public draft projection.
-  useComposerDrafts: () => ({ moveNewComposerDraft() {}, removeComposerDraft() {}, resetNewComposerDraft() {}, readComposerDraft: () => ({ input: "", attachments: [] }) }),
+  useComposerDrafts: () => ({
+    moveNewComposerDraft() {},
+    removeComposerDraft() {},
+    resetNewComposerDraft() {},
+    readComposerDraft: () => ({ input: "", attachments: [] }),
+  }),
 }));
 import { useConversations } from "../ui/features/chat/useConversations";
 
@@ -162,14 +186,120 @@ it("does not restore saved history after an explicit selection in the new contex
 it("marks the conversation created by the first send for panel adoption", async () => {
   let hook = render();
   await hook.refresh();
-  await hook.send(
-    "first message",
-    { profileId: "profile", model: "model", reasoningEffort: "none" },
-  );
+  await hook.send("first message", {
+    profileId: "profile",
+    model: "model",
+    reasoningEffort: "none",
+  });
   hook = render();
   expect(hook.active?.id).toBe("created");
   expect(hook.adoptedDraftSessionId).toBe("created");
 
   await hook.select("history" as SessionId);
   expect(render().adoptedDraftSessionId).toBeUndefined();
+});
+
+it("restores cached history before paint and never saves the outgoing chat into the incoming scope", async () => {
+  const storage = new Map<string, string>();
+  vi.mocked(localStorage.getItem).mockImplementation(
+    (key) => storage.get(key) ?? null,
+  );
+  vi.mocked(localStorage.setItem).mockImplementation((key, value) => {
+    storage.set(key, value);
+  });
+  const history = (id: string) =>
+    ({
+      ...row(id),
+      messages: [{ id: id + "-message", role: "user", content: id }],
+    }) as Conversation;
+  state.get.mockImplementation(async (id) => history(id));
+  let hook = render("coding");
+  await hook.select("coding-chat" as SessionId);
+  render("coding");
+  render("assistant");
+  expect(
+    storage.has(
+      'pal:last-mode-conversation:["account","assistant","independent"]',
+    ),
+  ).toBe(false);
+  hook = render("assistant");
+  await hook.select("assistant-chat" as SessionId);
+  render("assistant");
+  const refresh = deferred<Conversation | null>();
+  state.get.mockImplementation(() => refresh.promise);
+  render("coding");
+  hook = render("coding");
+  expect(hook.active?.id).toBe("coding-chat");
+  expect(hook.restoring).toBe(false);
+  expect(
+    storage.get(
+      'pal:last-mode-conversation:["account","coding","independent"]',
+    ),
+  ).toBe("coding-chat");
+  refresh.resolve(history("coding-chat"));
+  await Promise.resolve();
+});
+
+it("keeps an uncached saved selection pending and cancels it for an explicit new draft", async () => {
+  const pending = deferred<Conversation | null>();
+  vi.mocked(localStorage.getItem).mockReturnValue("saved-chat");
+  state.get.mockImplementation(() => pending.promise);
+  render();
+  let hook = render();
+  expect(hook.restoring).toBe(true);
+  expect(hook.active).toBeNull();
+  hook.newDraft();
+  pending.resolve(row("saved-chat"));
+  await Promise.resolve();
+  hook = render();
+  expect(hook.restoring).toBe(false);
+  expect(hook.active).toBeNull();
+});
+
+it("waits for saved history before allocating a session for a panel", async () => {
+  const pending = deferred<Conversation | null>();
+  vi.mocked(localStorage.getItem).mockReturnValue("saved-chat");
+  state.get.mockImplementation(() => pending.promise);
+  render();
+  const hook = render();
+  const ensured = hook.ensureSession();
+  expect(state.create).not.toHaveBeenCalled();
+  pending.resolve(row("saved-chat"));
+  await ensured;
+  expect(render().active?.id).toBe("saved-chat");
+  expect(state.create).not.toHaveBeenCalled();
+});
+
+it("does not send into a new draft after the pending restored selection was cancelled", async () => {
+  const pending = deferred<Conversation | null>();
+  vi.mocked(localStorage.getItem).mockReturnValue("saved-chat");
+  state.get.mockImplementation(() => pending.promise);
+  render();
+  const hook = render();
+  const sent = hook.send("queued", {
+    profileId: "profile",
+    model: "model",
+    reasoningEffort: "none",
+  });
+  const rejected = expect(sent).rejects.toThrow("conversation.refreshFailed");
+  hook.newDraft();
+  pending.resolve(row("saved-chat"));
+  await rejected;
+  expect(state.create).not.toHaveBeenCalled();
+  expect(state.start).not.toHaveBeenCalled();
+});
+
+it("retains a newly selected empty conversation rather than reopening the last persisted history", async () => {
+  vi.mocked(localStorage.getItem).mockImplementation((key) =>
+    key.includes('"mode-a"') ? "old-history" : null,
+  );
+  let hook = render("mode-a");
+  await hook.select("old-history" as SessionId);
+  hook = render("mode-a");
+  await hook.select("new-empty" as SessionId);
+  render("mode-a");
+  render("mode-b");
+  render("mode-b");
+  render("mode-a");
+  expect(render("mode-a").active?.id).toBe("new-empty");
 });

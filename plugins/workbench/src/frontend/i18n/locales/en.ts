@@ -1,6 +1,7 @@
 import type { zhCN } from "./zh-CN";
 
 export const en: Record<keyof typeof zhCN, string> = {
+  "conversation.restoring": "Opening conversation…",
   "ssh.hostKeyTitle": "Trust this SSH server?",
   "ssh.hostKeyChanged": "SSH server identity changed",
   "ssh.hostKeyDescription":
