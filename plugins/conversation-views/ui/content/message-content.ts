@@ -24,7 +24,10 @@ export function messageContentParts(content: string): MessageContentPart[] {
     const match =
       !fence &&
       count < 12 &&
-      /^([a-z][a-z0-9-]{0,50})(\{[^\r\n]*\})\s*$/.exec(line.trimEnd());
+      (/^:::yomni:([a-z][a-z0-9-]{0,50}) +(\{[^\r\n]*\})\s*$/.exec(
+        line.trimEnd(),
+      ) ??
+        /^([a-z][a-z0-9-]{0,50})(\{[^\r\n]*\})\s*$/.exec(line.trimEnd()));
     if (match && match[2]!.length <= 4000) {
       try {
         JSON.parse(match[2]!);
