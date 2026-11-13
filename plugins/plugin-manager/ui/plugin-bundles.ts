@@ -1,5 +1,18 @@
 import { resolveBundleMembers, type PluginStatus } from "@yomni/contracts";
 
+/** Bundles and independent plugins share one catalog; members live in details. */
+export function pluginCatalogEntries(
+  plugins: readonly PluginStatus[],
+): PluginStatus[] {
+  const standaloneIds = new Set(
+    standalonePlugins(plugins).map((item) => item.manifest.id),
+  );
+  return plugins.filter(
+    (item) =>
+      Boolean(item.manifest.bundle) || standaloneIds.has(item.manifest.id),
+  );
+}
+
 /** Catalog grouping follows membership even while a bundle or member is disabled. */
 export function standalonePlugins(
   plugins: readonly PluginStatus[],

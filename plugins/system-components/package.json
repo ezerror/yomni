@@ -1,0 +1,24 @@
+{
+  "name": "@yomni/plugin-system-components",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Application shell, core services and native platform components.",
+  "license": "GPL-3.0-only",
+  "files": [
+    "pal-manifest.json"
+  ],
+  "scripts": {
+    "build": "yomni-plugin-build .",
+    "pack": "yomni-plugin pack ."
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@yomni/plugin-build": "0.1.0"
+  },
+  "pal": {
+    "id": "pal.system-components",
+    "apiVersion": 1,
+    "runtime": "bundle",
+    "manifest": "./pal-manifest.json"
+  }
+}

@@ -1,0 +1,175 @@
+{
+  "title": "System components",
+  "icon": "box",
+  "category": "system",
+  "author": "Yomni",
+  "requiresHost": {
+    "pal.plugins.bundle": 1
+  },
+  "locales": {
+    "zh": {
+      "name": "系统组件",
+      "description": "应用外壳、核心服务与原生平台组件。"
+    }
+  },
+  "bundle": {
+    "members": [
+      {
+        "id": "pal.agent-support",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.agent-tools",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.app-conversations",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.app-projects",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.app-shell",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.app-workspaces",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.commands",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.composer",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.configuration",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.content",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.conversation-workflow",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.conversations",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.desktop-composer-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.desktop-content-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.desktop-data-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.desktop-models-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.desktop-tools-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.desktop-workspace-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.extensions",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.history-search",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.link-preview",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.native-browser",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.native-directory-grants",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.native-network",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.native-storage",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.native-workspace",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.platform-electron",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.platform-native-notifications",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.plugin-manager",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.plugins",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.run-state",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.runs",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.settings",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.skills",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.storage-usage",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.ui-frames",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.updates",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.user-accounts",
+        "version": "1.0.0"
+      },
+      {
+        "id": "pal.workspace-resources",
+        "version": "1.0.0"
+      }
+    ]
+  }
+}

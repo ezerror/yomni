@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { _electron as electron, expect } from "@playwright/test";
+import { parse, stringify } from "yaml";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 import {
   nativeContributionCall,
@@ -19,6 +22,11 @@ const artifacts = join(
 );
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
+const auth = await localAuthFixture();
+const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
+config.profiles.default.plugins["pal.user-accounts"].config = auth.config;
+const configFile = join(artifacts, "default.yml");
+await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
 const env = {
   ...process.env,
@@ -26,7 +34,7 @@ const env = {
   YOMNI_TEST_DATA: profile,
   YOMNI_PLUGINS_DIR: plugins,
   YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
-  YOMNI_DEFAULT_CONFIG: join(host, "config/default.yml"),
+  YOMNI_DEFAULT_CONFIG: configFile,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -54,7 +62,7 @@ async function launch() {
   );
   page = await workbenchPage(app);
   page.setDefaultTimeout(20000);
-  await prepareAccount(page);
+  await prepareAccount(page, auth.credentials);
   await expect(page.locator(".application-layout")).toBeVisible();
 }
 async function quit() {
@@ -81,6 +89,7 @@ const bundleGroups = [
   ["模型与连接", "Models and connections", 8],
   ["自动化与消息", "Automation and messaging", 6],
   ["创作与个性化", "Creation and personalization", 4],
+  ["系统组件", "System components", 39],
 ];
 const memberIds = (state) =>
   new Set(
@@ -88,50 +97,54 @@ const memberIds = (state) =>
       (item) => item.manifest.bundle?.members.map((member) => member.id) ?? [],
     ),
   );
-async function checkStandaloneTab(english = false) {
+async function checkPluginTab(english = false) {
   const state = await catalog();
   const members = memberIds(state);
   const standalone = state.plugins.filter(
     (item) =>
-      !item.manifest.bundle &&
       item.manifest.kind !== "skill" &&
-      !members.has(item.manifest.id),
+      (item.manifest.bundle || !members.has(item.manifest.id)),
   );
   const tab = page.getByRole("tab", {
     name: english ? /^Plugins \d/ : /^插件 \d/,
   });
+  await expect(
+    page.locator('.extension-collection-toolbar [role="tab"]'),
+  ).toHaveCount(2);
+  await expect(
+    page.getByRole("tab", {
+      name: english ? /^All |^Bundles/ : /^全部|^插件包/,
+    }),
+  ).toHaveCount(0);
   await expect(tab).toContainText(String(standalone.length));
   await tab.click();
   await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
     standalone.length,
   );
   if (!result.standaloneScreenshot) {
-    await capture("standalone-plugins-tab");
+    await capture("plugins-tab");
     result.standaloneScreenshot = true;
   }
   const search = page.getByRole("textbox");
   await search.fill("pal.git");
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(0);
-  await page
-    .getByRole("tab", { name: english ? /^Bundles/ : /^插件包/ })
-    .click();
   await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
   await expect(
     card(english ? "Development tools" : "开发工具包"),
   ).toBeVisible();
-  await page
-    .getByRole("tab", { name: english ? /^All \d/ : /^全部 \d/ })
-    .click();
-  await expect(card(english ? "Change Review" : "变更审查")).toBeVisible();
+  await expect(card(english ? "Change Review" : "变更审查")).toHaveCount(0);
+  await search.fill("pal.native-storage");
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
+  await expect(card(english ? "System components" : "系统组件")).toBeVisible();
+  await search.fill("no-matching-extension");
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(0);
   await search.fill("");
+  await page.getByRole("tab", { name: english ? /^Skills/ : /^技能/ }).click();
   await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
-    state.plugins.length,
+    state.plugins.filter((item) => item.manifest.kind === "skill").length,
   );
-  await page
-    .getByRole("tab", { name: english ? /^Bundles/ : /^插件包/ })
-    .click();
+  await tab.click();
   await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
-    bundleGroups.length,
+    standalone.length,
   );
   return standalone.length;
 }
@@ -149,14 +162,36 @@ async function theme(dark) {
 }
 try {
   await launch();
-  const window = await app.browserWindow(page);
-  await window.evaluate((window) => window.setSize(1280, 900));
+  await resizeNativeWorkbench(app, page, 1280, 900);
   await page.locator('[data-workbench-id="plugins"]').click();
-  await expect(page.getByRole("tab", { name: /^插件包/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^插件 \d/ })).toBeVisible();
   await expect(card("开发工具包")).toBeVisible();
-  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(7);
+  await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(8);
   const initial = await catalog();
-  assert.equal(memberIds(initial).size, 38);
+  assert.equal(memberIds(initial).size, 77);
+  const system = initial.plugins.find(
+    (item) => item.manifest.id === "pal.system-components",
+  );
+  assert.equal(system.manifest.bundle.members.length, 39);
+  assert.ok(
+    system.manifest.bundle.members.every((member) =>
+      initial.plugins.some(
+        (item) =>
+          item.manifest.id === member.id &&
+          item.manifest.version === member.version,
+      ),
+    ),
+  );
+  assert.equal(
+    initial.plugins.filter(
+      (item) =>
+        item.origin === "bundled" &&
+        !item.manifest.bundle &&
+        item.manifest.kind !== "skill" &&
+        !memberIds(initial).has(item.manifest.id),
+    ).length,
+    0,
+  );
   assert.equal(
     initial.plugins.find((item) => item.manifest.id === "pal.computer-use")
       .enabled,
@@ -166,13 +201,10 @@ try {
   await capture("bundles-initial");
   for (const dark of [false, true]) {
     await theme(dark);
-    for (const width of [1280, 900]) {
-      await window.evaluate(
-        (window, width) => window.setSize(width, 850),
-        width,
-      );
+    for (const width of [1280, 760]) {
+      await resizeNativeWorkbench(app, page, width, 850);
       const prefix = `${dark ? "dark" : "light"}-${width}`;
-      const standaloneCount = await checkStandaloneTab();
+      const standaloneCount = await checkPluginTab();
       await capture(`${prefix}-overview`);
       if (width === 1280) {
         await page
@@ -224,17 +256,8 @@ try {
       );
       await page.locator(".mu-extension-back").click();
       await expect(card("开发工具包")).toBeVisible();
-      await page.getByRole("button", { name: /^独立插件/ }).click();
-      const grouped = memberIds(state);
-      const individual = state.plugins.filter(
-        (item) =>
-          !item.manifest.bundle &&
-          item.manifest.kind !== "skill" &&
-          !grouped.has(item.manifest.id) &&
-          !(item.origin === "bundled" && item.removable === false),
-      );
       await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(
-        7 + individual.length,
+        standaloneCount,
       );
       assert.equal(
         await page.evaluate(
@@ -242,13 +265,30 @@ try {
         ),
         true,
       );
-      await capture(`${prefix}-individual`);
-      await page.getByRole("button", { name: /^独立插件/ }).click();
+      await card("系统组件").getByText("系统组件", { exact: true }).click();
+      await expect(
+        page.locator(".extension-list .mu-extension-catalog-item"),
+      ).toHaveCount(39);
+      await page
+        .locator(".mu-extension-identity-copy h1")
+        .scrollIntoViewIfNeeded();
+      await capture(`${prefix}-system-components`);
+      const component = page.locator(".mu-extension-catalog-item").first();
+      const componentName = await component.locator("strong").textContent();
+      await component.press("Enter");
+      await expect(page.locator(".mu-extension-identity-copy h1")).toHaveText(
+        componentName,
+      );
+      await page.locator(".mu-extension-back").click();
+      await expect(page.locator(".mu-extension-identity-copy h1")).toHaveText(
+        "系统组件",
+      );
+      await page.locator(".mu-extension-back").click();
       result.cases.push({
         dark,
         width,
         memberCount: 8,
-        bundleCount: 7,
+        bundleCount: 8,
         standaloneCount,
         partial: true,
         memberBack: true,
@@ -266,7 +306,7 @@ try {
     await capture(`detail-${count}-${name}`);
     await page.locator(".mu-extension-back").click();
   }
-  result.otherBundleDetails = 6;
+  result.otherBundleDetails = 7;
   // The global package and each member still use the ordinary management transport.
   await card("开发工具包").getByText("开发工具包", { exact: true }).click();
   await page
@@ -305,7 +345,7 @@ try {
   );
   result.restartRestored = true;
   await page.locator(".mu-extension-back").click();
-  await checkStandaloneTab();
+  await checkPluginTab();
   assert.equal(
     (await catalog()).plugins.find(
       (item) => item.manifest.id === "pal.computer-use",
@@ -318,9 +358,9 @@ try {
   await page.getByRole("menuitem", { name: "English", exact: true }).click();
   await page.mouse.click(700, 70);
   await page.locator('[data-workbench-id="plugins"]').click();
-  await expect(page.getByRole("tab", { name: /^Bundles/ })).toBeVisible();
+  await expect(page.getByRole("tab", { name: /^Plugins \d/ })).toBeVisible();
   await expect(card("Development tools")).toBeVisible();
-  await checkStandaloneTab(true);
+  await checkPluginTab(true);
   for (const [, name] of bundleGroups) await expect(card(name)).toBeVisible();
   await capture("english-bundles");
   result.english = true;
@@ -338,6 +378,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (app) await quit().catch(() => {});
+  await auth.close();
   await writeFile(
     join(artifacts, "result.json"),
     JSON.stringify(result, null, 2),

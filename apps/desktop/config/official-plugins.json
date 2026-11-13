@@ -2,6 +2,12 @@
   "format": 1,
   "plugins": [
     {
+      "id": "pal.system-components",
+      "directory": "system-components",
+      "repository": "ezerror/pal",
+      "sourceDirectory": "plugins/system-components"
+    },
+    {
       "id": "pal.web-computer-tools",
       "directory": "web-computer-tools",
       "repository": "ezerror/pal",

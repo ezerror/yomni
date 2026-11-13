@@ -797,17 +797,17 @@
       "id": "pal.plugin-manager",
       "version": "1.0.0",
       "directory": "plugin-manager",
-      "package": "pal.plugin-manager-1.0.0-win32-x64-149-5b157f76af89.pal.tgz",
+      "package": "pal.plugin-manager-1.0.0-win32-x64-149-3027f6caf2b8.pal.tgz",
       "packageName": "@yomni/plugin-plugin-manager",
-      "sha256": "0b6f4c591610eb990d44197e30e4aa6d952163540b2919a38dfc83d0fb8c1b26",
-      "generation": "5b157f76af896c3b29ebd738718306ee6ae3acf3aa901cf24bd0e976904b3ea8",
+      "sha256": "81b3a8df0d41bab9fc509c4a3a513fa35a4f2946b027b2af44da0be25e1dec55",
+      "generation": "3027f6caf2b8e4ad85975584ec0fd40cdd2da22c546b0121d508938e49823970",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/plugin-manager",
-        "commit": "b741a619e36873d3a78e7359e28b98eca5954314",
+        "commit": "4b8d653b9d3f2863d3847040c3d4ed4cc6c388ea",
         "dirty": true
       }
     },
@@ -988,6 +988,24 @@
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/storage-usage",
         "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "dirty": true
+      }
+    },
+    {
+      "id": "pal.system-components",
+      "version": "1.0.0",
+      "directory": "system-components",
+      "package": "pal.system-components-1.0.0-win32-x64-149-bce8f821842e.pal.tgz",
+      "packageName": "@yomni/plugin-system-components",
+      "sha256": "76eedff90487fceb5c552c61a6990c047a93944be85862abd43ae0ef625155c0",
+      "generation": "bce8f821842e0c9a4ae8e8e345bfffe3b3eb74ce27e22231f2087798257b4f3d",
+      "platform": "win32",
+      "arch": "x64",
+      "modules": "149",
+      "source": {
+        "repository": "https://github.com/ezerror/pal.git",
+        "directory": "plugins/system-components",
+        "commit": "4b8d653b9d3f2863d3847040c3d4ed4cc6c388ea",
         "dirty": true
       }
     },

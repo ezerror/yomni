@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import type { PluginManifest, PluginStatus } from "@yomni/contracts";
-import { standalonePlugins, bundleMembers } from "../ui/plugin-bundles";
+import {
+  standalonePlugins,
+  pluginCatalogEntries,
+  bundleMembers,
+} from "../ui/plugin-bundles";
 
 function status(
   id: string,
@@ -40,6 +44,20 @@ function bundle(id: string, members: string[], enabled = true) {
 }
 const ids = (plugins: readonly PluginStatus[]) =>
   plugins.map((item) => item.manifest.id);
+
+it("lists packages beside independent plugins and keeps disabled members inside their package", () => {
+  const root = bundle("example.system", ["example.component"], false);
+  const member = status("example.component", {}, false);
+  const independent = status("example.independent");
+  const skill = status("example.skill", { kind: "skill" });
+  const catalog = [root, member, independent, skill];
+  expect(pluginCatalogEntries(catalog)).toEqual([root, independent]);
+  expect(bundleMembers(root, catalog)).toEqual([member]);
+  expect(pluginCatalogEntries([member, independent, skill])).toEqual([
+    member,
+    independent,
+  ]);
+});
 
 it("keeps bundled members in their package when disabled without mutating the full catalog", () => {
   const member = status("example.member", {}, false);

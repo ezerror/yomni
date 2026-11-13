@@ -25,9 +25,8 @@ import { PluginTrustDialog } from "./PluginTrustDialog";
 import {
   bundleMembers,
   bundleEnabled,
-  standalonePlugins,
+  pluginCatalogEntries,
 } from "./plugin-bundles";
-import { ExtensionCatalogGroup } from "@yomni/ui/extension-presentation";
 import "./plugins.css";
 import { PluginMarketPage } from "./PluginMarketPage";
 import { PluginUninstallDialog } from "./PluginUninstallDialog";
@@ -37,7 +36,7 @@ import { SettingsPage } from "@yomni/ui/settings";
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import { usePluginActions } from "./plugin-api";
 
-type Tab = "all" | "plugin" | "skill";
+type Tab = "plugin" | "skill";
 export function PluginSettingsPage({
   projectId = "",
   sessionId,
@@ -132,7 +131,7 @@ function InstalledPluginsPage({
   const { snapshot, busy, pendingPluginIds, errorCause, clearError, perform } =
     usePluginSettings(projectId, sessionId);
   const configurationScope = { projectId: null };
-  const [tab, setTab] = useState<Tab | "bundle">("bundle");
+  const [tab, setTab] = useState<Tab>("plugin");
   const [query, setQuery] = useState("");
   const [uninstallTarget, setUninstallTarget] = useState<{
     id: string;
@@ -219,11 +218,10 @@ function InstalledPluginsPage({
     selected?.kind === "plugin"
       ? snapshot.plugins.find((item) => item.manifest.id === selected.id)
       : undefined;
-  const standalone = standalonePlugins(snapshot.plugins);
-  const standaloneIds = new Set(standalone.map((item) => item.manifest.id));
+  const catalogEntries = pluginCatalogEntries(snapshot.plugins);
+  const catalogIds = new Set(catalogEntries.map((item) => item.manifest.id));
   const counts = {
-    all: snapshot.plugins.length,
-    plugin: standalone.length,
+    plugin: catalogEntries.length,
     skill: snapshot.plugins.filter((item) => item.manifest.kind === "skill")
       .length,
   };
@@ -238,12 +236,9 @@ function InstalledPluginsPage({
       .includes(query.trim().toLowerCase());
   const plugins = snapshot.plugins.filter(
     (item) =>
-      (tab === "all" ||
-        (tab === "bundle"
-          ? Boolean(item.manifest.bundle)
-          : tab === "plugin"
-            ? standaloneIds.has(item.manifest.id)
-            : item.manifest.kind === "skill")) &&
+      (tab === "plugin"
+        ? catalogIds.has(item.manifest.id)
+        : item.manifest.kind === "skill") &&
       (matches(
         item.manifest.id,
         item.manifest.name,
@@ -256,15 +251,6 @@ function InstalledPluginsPage({
             member.manifest.description,
           ),
         )),
-  );
-  const ungroupedPlugins = standalone.filter((item) =>
-    matches(item.manifest.name, item.manifest.description, item.manifest.id),
-  );
-  const systemComponents = ungroupedPlugins.filter(
-    (item) => item.origin === "bundled" && item.removable === false,
-  );
-  const individualPlugins = ungroupedPlugins.filter(
-    (item) => !systemComponents.includes(item),
   );
   return (
     <SettingsPage
@@ -643,24 +629,16 @@ function InstalledPluginsPage({
                 value={tab}
                 onValueChange={(value) => setTab(value as Tab)}
               >
-                <TabsList aria-label={t("extensions.tab.all")}>
-                  {(["bundle", "all", "plugin", "skill"] as const).map(
-                    (value) => (
-                      <TabsTrigger
-                        key={value}
-                        value={value}
-                        count={
-                          value === "bundle"
-                            ? snapshot.plugins.filter(
-                                (item) => item.manifest.bundle,
-                              ).length
-                            : counts[value]
-                        }
-                      >
-                        {t(`extensions.tab.${value}`)}
-                      </TabsTrigger>
-                    ),
-                  )}
+                <TabsList aria-label={t("plugins.title")}>
+                  {(["plugin", "skill"] as const).map((value) => (
+                    <TabsTrigger
+                      key={value}
+                      value={value}
+                      count={counts[value]}
+                    >
+                      {t(`extensions.tab.${value}`)}
+                    </TabsTrigger>
+                  ))}
                 </TabsList>
               </Tabs>
             }
@@ -757,40 +735,6 @@ function InstalledPluginsPage({
             onSelect={setSelected}
             onTogglePlugin={toggle}
           />
-          {tab === "bundle" && (
-            <>
-              <ExtensionCatalogGroup
-                label={t("extensions.individualPlugins")}
-                count={individualPlugins.length}
-                expanded={Boolean(query.trim())}
-              >
-                <ExtensionList
-                  plugins={individualPlugins}
-                  catalog={snapshot.plugins}
-                  busy={busy}
-                  pendingPluginIds={pendingPluginIds}
-                  enabled={enabled}
-                  onSelect={setSelected}
-                  onTogglePlugin={toggle}
-                />
-              </ExtensionCatalogGroup>
-              <ExtensionCatalogGroup
-                label={t("extensions.systemComponents")}
-                count={systemComponents.length}
-                expanded={Boolean(query.trim())}
-              >
-                <ExtensionList
-                  plugins={systemComponents}
-                  catalog={snapshot.plugins}
-                  busy={busy}
-                  pendingPluginIds={pendingPluginIds}
-                  enabled={enabled}
-                  onSelect={setSelected}
-                  onTogglePlugin={toggle}
-                />
-              </ExtensionCatalogGroup>
-            </>
-          )}
           {!plugins.length && (
             <DialogNotice>{t("extensions.empty")}</DialogNotice>
           )}

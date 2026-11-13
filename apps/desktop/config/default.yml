@@ -9,6 +9,7 @@ profiles:
         agent:
           { provider: pal.default-agent, service: pal.default-agent.runtime }
     plugins:
+      pal.system-components: { enabled: true }
       pal.development-tools: { enabled: true }
       pal.web-computer-tools: { enabled: true }
       pal.knowledge-tools: { enabled: true }
