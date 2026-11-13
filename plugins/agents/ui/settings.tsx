@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
+import { agentText, agentErrorMessage } from "../src/localization.ts";
 import { yomni } from "@yomni/plugin-sdk";
 import {
   Button,
@@ -41,7 +42,6 @@ import type { Profile } from "../src/store.ts";
 import {
   availableReasoningEfforts,
   isSelectionAvailable,
-  MODEL_SELECTION_UNAVAILABLE_MESSAGE,
   reasoningEffortLabel,
   selectAgentModel,
 } from "../src/model-selection.ts";
@@ -71,12 +71,12 @@ const icons = {
   users: Users,
 };
 const iconNames = {
-  bot: "助手",
-  code: "代码",
-  compass: "探索",
-  book: "研究",
-  sparkles: "创意",
-  users: "团队",
+  bot: "Assistant",
+  code: "Code",
+  compass: "Explore",
+  book: "Research",
+  sparkles: "Creative",
+  users: "Team",
 };
 function Avatar({ profile }: { profile: Profile }) {
   const Icon =
@@ -87,26 +87,14 @@ const clean = (row: Row): Profile => {
   const { scope: _, ...profile } = row;
   return profile;
 };
-const messageOf = (error: unknown, locale: string) => {
-  const text = error instanceof Error ? error.message : "";
-  if (text.includes(MODEL_SELECTION_UNAVAILABLE_MESSAGE))
-    return locale.startsWith("zh")
-      ? "请选择可用模型及其支持的推理强度后保存。"
-      : MODEL_SELECTION_UNAVAILABLE_MESSAGE;
-  const expected = text.match(
-    /(?:配置已|请|此配置|工具配置|模型配置|执行限制|智能体数量)[^\n]*/,
-  )?.[0];
-  return (
-    expected?.slice(0, 180) ??
-    "未能完成操作，请重试；若仍然失败，请检查插件是否已启用。"
-  );
-};
+const messageOf = (error: unknown, locale: string) =>
+  agentErrorMessage(error, locale);
 
 function AgentSettings() {
   const { snapshot, error: bridgeError } = usePluginSnapshot();
   const locale = snapshot?.locale ?? "en";
-  const t = (english: string, chinese: string) =>
-    locale.startsWith("zh") ? chinese : english;
+  const t = (english: string, chinese?: string) =>
+    agentText(locale, english, chinese);
   const [state, setState] = useState<State>();
   const [editing, setEditing] = useState<Editing>();
   const [busy, setBusy] = useState(false);
@@ -148,7 +136,7 @@ function AgentSettings() {
             Array.isArray(stored.profile?.members)
           ) {
             setEditing(stored);
-            setNotice("已恢复未保存的修改");
+            setNotice(t("Restored unsaved changes"));
           }
         } catch {
           /* Ignore an obsolete or incomplete local draft. */
@@ -173,7 +161,11 @@ function AgentSettings() {
         );
       else localStorage.removeItem("agents-settings-draft-v1");
     } catch {
-      setError("无法保留未保存的草稿，请先保存更改再关闭设置。");
+      setError(
+        t(
+          "Could not retain the draft. Save your changes before closing settings.",
+        ),
+      );
     }
   }, [editing, dirty, !!state]);
   useEffect(() => {
@@ -215,7 +207,9 @@ function AgentSettings() {
       icon: kind === "team" ? "users" : "bot",
       prompt:
         kind === "team"
-          ? "协调团队成员完成用户任务。通过 agent_roles 查看成员，使用 agent_spawn 分配范围明确的子任务，核验报告后交付。"
+          ? t(
+              "Coordinate team members to complete the task. Use agent_roles to inspect members and agent_spawn to assign scoped tasks. Verify reports before delivery.",
+            )
           : "",
       members: [],
       archived: false,
@@ -244,11 +238,11 @@ function AgentSettings() {
       return;
     }
     if (!editing.profile.name.trim() || !editing.profile.prompt.trim()) {
-      setError("请填写名称和工作指令后保存。");
+      setError(t("Enter a name and instructions before saving."));
       return;
     }
     if (editing.profile.kind === "team" && !editing.profile.members.length) {
-      setError("请至少选择一位团队成员。");
+      setError(t("Choose at least one team member."));
       return;
     }
     setBusy(true);
@@ -270,7 +264,7 @@ function AgentSettings() {
           revision: next.revision,
           isNew: false,
         });
-      setNotice("已保存，将在新会话中生效");
+      setNotice(t("Saved. Applies to new conversations."));
       setDiscard(false);
     } catch (e) {
       setError(messageOf(e, locale));
@@ -306,7 +300,9 @@ function AgentSettings() {
           isNew: false,
         });
       else setEditing(undefined);
-      setNotice(kind === "copy" ? "已创建副本" : "已更新配置");
+      setNotice(
+        kind === "copy" ? t("Created a copy") : t("Configuration updated"),
+      );
       setOperation(undefined);
     } catch (e) {
       setError(messageOf(e, locale));
@@ -344,7 +340,10 @@ function AgentSettings() {
   }));
   for (const id of Array.isArray(profile?.tools) ? profile.tools : [])
     if (!tools.some((tool) => tool.value === id))
-      tools.push({ value: id, label: "不可用工具（请移除或重新启用）" });
+      tools.push({
+        value: id,
+        label: t("Unavailable tool (remove or enable it)"),
+      });
   const members = (state?.rows ?? [])
     .filter((row) => row.kind === "agent" && !row.archived)
     .map((row) => ({
@@ -356,7 +355,7 @@ function AgentSettings() {
     if (!members.some((row) => row.value === id))
       members.push({
         value: id,
-        label: "不可用成员（请移除或恢复）",
+        label: t("Unavailable member (remove or restore it)"),
         description: "",
       });
   const updateLimit = (
@@ -371,10 +370,10 @@ function AgentSettings() {
   };
   const errorNotice = (error || bridgeError) && (
     <DialogNotice tone="error">
-      {error || "设置页面连接中断，请重新打开设置。"}
+      {t(error || "Settings connection interrupted. Reopen settings.")}
       {!editing && (
         <Button variant="ghost" onClick={() => void load()} disabled={busy}>
-          重试
+          {t("Retry")}
         </Button>
       )}
     </DialogNotice>
@@ -407,24 +406,24 @@ function AgentSettings() {
           disabled={busy}
           title={
             profile.name ||
-            (profile.kind === "team" ? "新建团队" : "新建智能体")
+            (profile.kind === "team" ? t("New team") : t("New agent"))
           }
           subtitle={
             editing.scope === "project"
-              ? "当前项目的独立配置"
-              : "个人配置，可在所有项目中使用"
+              ? t("Project configuration")
+              : t("Personal configuration, available in all projects")
           }
           icon={<Avatar profile={profile} />}
-          backLabel="智能体与团队"
+          backLabel={t("Agents and teams")}
           onBack={back}
           actions={
             !editing.isNew && (
               <>
-                <Tooltip content="复制配置">
+                <Tooltip content={t("Copy configuration")}>
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label="复制配置"
+                    aria-label={t("Copy configuration")}
                     disabled={busy || dirty}
                     onClick={() => void mutate("copy")}
                   >
@@ -432,12 +431,16 @@ function AgentSettings() {
                   </Button>
                 </Tooltip>
                 <Tooltip
-                  content={profile.archived ? "恢复智能体" : "归档智能体"}
+                  content={
+                    profile.archived ? t("Restore agent") : t("Archive agent")
+                  }
                 >
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={profile.archived ? "恢复智能体" : "归档智能体"}
+                    aria-label={
+                      profile.archived ? t("Restore agent") : t("Archive agent")
+                    }
                     disabled={busy || dirty}
                     onClick={() => setOperation("archive")}
                   >
@@ -454,11 +457,13 @@ function AgentSettings() {
           footer={
             <>
               <span role="status">
-                {dirty ? "有未保存的修改" : notice || "修改将在新会话中生效"}
+                {dirty
+                  ? t("Unsaved changes")
+                  : t(notice || "Changes apply to new conversations")}
               </span>
               <div>
                 <Button variant="ghost" onClick={back} disabled={busy}>
-                  取消
+                  {t("Cancel")}
                 </Button>
                 <Button
                   variant="primary"
@@ -466,7 +471,7 @@ function AgentSettings() {
                   loading={busy}
                   onClick={() => void save()}
                 >
-                  保存更改
+                  {t("Save changes")}
                 </Button>
               </div>
             </>
@@ -474,22 +479,22 @@ function AgentSettings() {
         >
           {errorNotice}
           <SettingsEditorSection
-            title="基本信息"
-            description="给它一个明确的身份，让你随时知道该找谁。"
+            title={t("Basic information")}
+            description={t("Give it a clear identity so you know whom to ask.")}
           >
             <div
               className="mu-editor-icon-choices"
               role="group"
-              aria-label="智能体图标"
+              aria-label={t("Agent icon")}
             >
               {Object.entries(icons).map(([key, Icon]) => (
                 <Tooltip
                   key={key}
-                  content={iconNames[key as keyof typeof icons]}
+                  content={t(iconNames[key as keyof typeof icons])}
                 >
                   <Button
                     variant="outline"
-                    aria-label={`图标：${iconNames[key as keyof typeof icons]}`}
+                    aria-label={`${t("Icon")}: ${t(iconNames[key as keyof typeof icons])}`}
                     aria-pressed={
                       (profile.icon ??
                         (profile.kind === "team" ? "users" : "bot")) === key
@@ -502,45 +507,51 @@ function AgentSettings() {
               ))}
             </div>
             <Input
-              label="名称"
+              label={t("Name")}
               value={profile.name}
               placeholder={
                 profile.kind === "team"
-                  ? "例如：产品研发团队"
-                  : "例如：代码审查员"
+                  ? t("For example: Product engineering team")
+                  : t("For example: Code reviewer")
               }
               maxLength={120}
               onChange={(name) => patch({ name })}
             />
             <Input
-              label="简介"
+              label={t("Description")}
               value={profile.description}
-              placeholder="用一句话说明它擅长什么"
+              placeholder={t("Describe what it does well")}
               maxLength={2000}
               onChange={(description) => patch({ description })}
             />
           </SettingsEditorSection>
           <SettingsEditorSection
-            title="工作指令"
+            title={t("Instructions")}
             description={
               profile.kind === "team"
-                ? "定义协调者的职责、分工方式和交付要求。"
-                : "定义职责、处理步骤和输出要求。越具体，协作越稳定。"
+                ? t(
+                    "Define the coordinator role, responsibilities and delivery requirements.",
+                  )
+                : t("Define responsibilities, steps and output requirements.")
             }
           >
             <Textarea
-              label="工作指令"
+              label={t("Instructions")}
               hideLabel
               value={profile.prompt}
               maxLength={32000}
               rows={8}
               spellCheck={false}
-              placeholder="描述这个智能体如何工作，以及需要遵循的约定…"
+              placeholder={t(
+                "Describe how this agent works and the rules it should follow…",
+              )}
               onChange={(e) => patch({ prompt: e.target.value })}
             />
             <p className="mu-editor-hint">
-              {profile.prompt.length.toLocaleString()} / 32,000
-              字符。项目约定与宿主权限仍然生效。
+              {profile.prompt.length.toLocaleString()}
+              {t(
+                "/ 32,000 characters. Project rules and host permissions still apply.",
+              )}
             </p>
           </SettingsEditorSection>
           <SettingsEditorSection
@@ -624,7 +635,7 @@ function AgentSettings() {
               </DialogNotice>
             )}
             <Select
-              label="工具范围"
+              label={t("Tool scope")}
               value={
                 profile.tools === "inherit"
                   ? "inherit"
@@ -633,9 +644,9 @@ function AgentSettings() {
                     : "read"
               }
               options={[
-                { value: "read", label: "只读工具" },
-                { value: "inherit", label: "继承当前可用工具" },
-                { value: "custom", label: "自定义工具" },
+                { value: "read", label: t("Read-only tools") },
+                { value: "inherit", label: t("Inherit available tools") },
+                { value: "custom", label: t("Custom tools") },
               ]}
               onValueChange={(value) =>
                 patch({
@@ -650,51 +661,58 @@ function AgentSettings() {
             />
             {Array.isArray(profile.tools) && (
               <MultiSelect
-                label="允许使用的工具"
-                placeholder="搜索并选择工具"
+                label={t("Allowed tools")}
+                placeholder={t("Search and select tools")}
                 value={profile.tools}
                 options={tools}
                 onValueChange={(tools) => patch({ tools })}
               />
             )}
             <p className="mu-editor-hint">
-              工具范围限制可调用的能力，不会跳过宿主审批。仅支持由宿主运行的 API
-              模型。
+              {t(
+                "Tool scope limits capabilities without bypassing approval. Only host-run API models are supported.",
+              )}
             </p>
           </SettingsEditorSection>
           {profile.kind === "team" && (
             <SettingsEditorSection
-              title="团队成员"
-              description="协调者会读取成员配置，将范围明确的任务分配给合适的人。"
+              title={t("Team members")}
+              description={t(
+                "The coordinator assigns scoped tasks using member configurations.",
+              )}
             >
               <MultiSelect
-                label="选择成员"
-                placeholder="搜索智能体"
+                label={t("Select members")}
+                placeholder={t("Search agents")}
                 value={profile.members}
                 options={members}
                 onValueChange={(members) => patch({ members })}
               />
               <p className="mu-editor-hint">
-                最多四个子任务同时运行。成员共享项目目录，指令中应明确文件分工。
+                {t(
+                  "Up to four child tasks run at once. Members share the project directory; define file ownership in their instructions.",
+                )}
               </p>
             </SettingsEditorSection>
           )}
           <SettingsEditorSection
-            title="执行限制"
-            description="留空时主会话和子任务均不设累计上限。填写后才限制步数、时长或 Token；Token 按各轮输入和输出累计。配置会在新会话创建时固定。"
+            title={t("Execution limits")}
+            description={t(
+              "Leave blank for no cumulative limits. Optional limits apply to steps, duration or total input and output tokens across turns. Configuration is fixed when a conversation starts.",
+            )}
           >
             <div className="mu-editor-three-columns">
               <Input
-                label="最大步数"
+                label={t("Maximum steps")}
                 type="number"
                 min={1}
                 step={1}
                 value={profile.limits?.maxSteps ?? ""}
-                placeholder="默认"
+                placeholder={t("Default")}
                 onChange={(v) => updateLimit("maxSteps", v)}
               />
               <Input
-                label="最长时间（秒）"
+                label={t("Maximum duration (seconds)")}
                 type="number"
                 min={1}
                 step={1}
@@ -703,28 +721,32 @@ function AgentSettings() {
                     ? ""
                     : profile.limits.maxDurationMs / 1000
                 }
-                placeholder="默认"
+                placeholder={t("Default")}
                 onChange={(v) => updateLimit("maxDurationMs", v, 1000)}
               />
               <Input
-                label="Token 上限"
+                label={t("Token limit")}
                 type="number"
                 min={1}
                 step={1}
                 value={profile.limits?.maxTokens ?? ""}
-                placeholder="默认"
+                placeholder={t("Default")}
                 onChange={(v) => updateLimit("maxTokens", v)}
               />
             </div>
           </SettingsEditorSection>
           <SettingsEditorSection
-            title="配置范围"
-            description="项目覆盖只影响当前项目，其他项目继续使用个人配置。"
+            title={t("Configuration scope")}
+            description={t(
+              "Project overrides affect this project only. Other projects use the personal configuration.",
+            )}
           >
             <div className="mu-editor-note">
               <Folder size={15} />
-              {editing.scope === "project" ? "当前项目覆盖" : "个人配置"}
-              {profile.archived && "，已归档"}
+              {editing.scope === "project"
+                ? t("Project override")
+                : t("Personal configuration")}
+              {profile.archived && t(", archived")}
             </div>
             {state?.projectId && !editing.isNew && (
               <div>
@@ -738,11 +760,13 @@ function AgentSettings() {
                   }
                 >
                   {editing.scope === "personal"
-                    ? "为当前项目创建覆盖"
-                    : "移除项目覆盖"}
+                    ? t("Create project override")
+                    : t("Remove project override")}
                 </Button>
                 {dirty && (
-                  <p className="mu-editor-hint">保存更改后可调整配置范围。</p>
+                  <p className="mu-editor-hint">
+                    {t("Save changes before changing the scope.")}
+                  </p>
                 )}
               </div>
             )}
@@ -750,15 +774,17 @@ function AgentSettings() {
         </SettingsRecordEditor>
       ) : (
         <SettingsRecords
-          title="智能体与团队"
-          description="把常用的工作方式保存下来，让合适的智能体接手任务。"
+          title={t("Agents and teams")}
+          description={t(
+            "Save reusable ways of working and assign tasks to the right agents.",
+          )}
           actions={
             <>
-              <Tooltip content="刷新列表">
+              <Tooltip content={t("Refresh list")}>
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label="刷新列表"
+                  aria-label={t("Refresh list")}
                   disabled={busy}
                   onClick={() => void load()}
                 >
@@ -771,7 +797,7 @@ function AgentSettings() {
                 onClick={() => create("team")}
               >
                 <Users size={15} />
-                新建团队
+                {t("New team")}
               </Button>
               <Button
                 variant="primary"
@@ -779,16 +805,16 @@ function AgentSettings() {
                 onClick={() => create("agent")}
               >
                 <Plus size={15} />
-                新建智能体
+                {t("New agent")}
               </Button>
             </>
           }
           toolbar={
             <>
               <Input
-                label="搜索智能体"
+                label={t("Search agents")}
                 hideLabel
-                placeholder="搜索名称或简介"
+                placeholder={t("Search names or descriptions")}
                 leftIcon={<Search size={15} />}
                 value={query}
                 onChange={setQuery}
@@ -798,12 +824,12 @@ function AgentSettings() {
                 value={filter}
                 onValueChange={(value) => setFilter(value as typeof filter)}
               >
-                <TabsList aria-label="智能体筛选">
+                <TabsList aria-label={t("Filter agents")}>
                   {[
-                    ["all", "全部"],
-                    ["agent", "智能体"],
-                    ["team", "团队"],
-                    ["archived", "已归档"],
+                    ["all", t("All")],
+                    ["agent", t("Agent")],
+                    ["team", t("Team")],
+                    ["archived", t("Archived")],
                   ].map(([value, label]) => (
                     <TabsTrigger key={value} value={value!}>
                       {label}
@@ -817,12 +843,12 @@ function AgentSettings() {
           {errorNotice}
           {notice && (
             <p className="mu-editor-hint" role="status">
-              <Check size={12} /> {notice}
+              <Check size={12} /> {t(notice)}
             </p>
           )}
           {!state ? (
             <div className="mu-records-empty" role="status">
-              {busy ? "正在读取智能体…" : "无法加载智能体，请重试。"}
+              {busy ? t("Loading agents…") : t("Could not load agents. Retry.")}
             </div>
           ) : (
             (() => {
@@ -843,17 +869,17 @@ function AgentSettings() {
                     title={row.name}
                     description={row.description}
                     icon={<Avatar profile={row} />}
-                    metadata={`${row.kind === "team" ? `${row.members.length} 位成员` : "智能体"} · ${row.scope === "project" ? "当前项目" : "个人"}`}
+                    metadata={`${row.kind === "team" ? `${row.members.length} ${t("members")}` : t("Agent")} · ${row.scope === "project" ? t("Current project") : t("Personal")}`}
                     onOpen={() => edit(row)}
                   />
                 ))
               ) : (
                 <div className="mu-records-empty">
                   {query
-                    ? "没有匹配的智能体，试试其他关键词。"
+                    ? t("No matching agents. Try another search.")
                     : filter === "archived"
-                      ? "没有已归档的智能体。"
-                      : "这里还没有配置，创建一个开始吧。"}
+                      ? t("No archived agents.")
+                      : t("Create a configuration to get started.")}
                 </div>
               );
             })()
@@ -863,13 +889,15 @@ function AgentSettings() {
       <Dialog
         open={discard}
         onOpenChange={setDiscard}
-        title="保留这次修改？"
-        description="你还有未保存的配置，可以保存后返回，或者继续编辑。"
+        title={t("Keep these changes?")}
+        description={t(
+          "You have unsaved changes. Save before returning or continue editing.",
+        )}
         size="compact"
         footer={
           <>
             <Button variant="ghost" onClick={() => setDiscard(false)}>
-              继续编辑
+              {t("Continue editing")}
             </Button>
             <Button
               onClick={() => {
@@ -878,19 +906,21 @@ function AgentSettings() {
                 setError("");
               }}
             >
-              放弃修改
+              {t("Discard changes")}
             </Button>
             <Button
               variant="primary"
               loading={busy}
               onClick={() => void save(true)}
             >
-              保存并返回
+              {t("Save and return")}
             </Button>
           </>
         }
       >
-        <p className="mu-editor-hint">已有会话始终保留启动时的配置。</p>
+        <p className="mu-editor-hint">
+          {t("Existing conversations keep their original configuration.")}
+        </p>
       </Dialog>
       <Dialog
         open={!!operation}
@@ -899,22 +929,28 @@ function AgentSettings() {
         }}
         title={
           operation === "reset"
-            ? "移除项目覆盖？"
+            ? t("Remove project override?")
             : profile?.archived
-              ? "恢复智能体？"
-              : "归档智能体？"
+              ? t("Restore agent?")
+              : t("Archive agent?")
         }
         description={
           operation === "reset"
-            ? "恢复使用个人配置，已有会话不受影响。"
+            ? t(
+                "Use the personal configuration again. Existing conversations are unaffected.",
+              )
             : profile?.archived
-              ? "恢复后可以在新会话中选择。"
-              : "归档后不再出现在新会话选择中，已有会话保留配置。"
+              ? t("Restored agents are available in new conversations.")
+              : t(
+                  "Archived agents are hidden from new conversation choices. Existing conversations retain their configuration.",
+                )
         }
         size="compact"
         footer={
           <>
-            <Button onClick={() => setOperation(undefined)}>取消</Button>
+            <Button onClick={() => setOperation(undefined)}>
+              {t("Cancel")}
+            </Button>
             <Button
               data-tone={
                 operation === "reset"
@@ -927,12 +963,14 @@ function AgentSettings() {
               loading={busy}
               onClick={() => operation && void mutate(operation)}
             >
-              确认
+              {t("Confirm")}
             </Button>
           </>
         }
       >
-        <p className="mu-editor-hint">此操作可以在设置中撤销。</p>
+        <p className="mu-editor-hint">
+          {t("You can undo this action in settings.")}
+        </p>
       </Dialog>
     </UiProvider>
   );

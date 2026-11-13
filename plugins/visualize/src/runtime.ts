@@ -17,7 +17,7 @@ export function visualizationTheme(
   const token = (name: string, fallback: string) =>
     tokens[`--mu-${name}`] || fallback;
   const ink = token("ink", dark ? "#ecedf0" : "#191b20"),
-    accent = token("accent", "#ef6624");
+    accent = token("accent", "#4141fd");
   const soft = token("soft", dark ? "#292b30" : "#f2f2f3"),
     line = token("line", dark ? "#44474e" : "#d9dbe0");
   const variables: Record<string, string> = {

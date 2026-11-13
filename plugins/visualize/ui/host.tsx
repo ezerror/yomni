@@ -24,7 +24,7 @@ export default function VisualizationPanel({
     <>
       <style>
         {css +
-          `:host{color-scheme:${snapshot.theme?.mode ?? "light"};${palette}--mu-accent:${snapshot.theme?.accent ?? "#ef6624"};}`}
+          `:host{color-scheme:${snapshot.theme?.mode ?? "light"};${palette}--mu-accent:${snapshot.theme?.accent ?? "#4141fd"};}`}
       </style>
       <VisualizationFrame
         reference={data.reference}

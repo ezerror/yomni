@@ -150,7 +150,7 @@ test("settings mutations respect personal versus project sources and retain inde
   await store.save("a", scope, 1, { ...project, name: "项目审查员" });
   await store.mutate("a", "personal", 2, original.id, "copy");
   const copied = store.snapshot(null).rows.at(-1);
-  assert.equal(copied.name, `${original.name} 副本`);
+  assert.equal(copied.name, `${original.name} Copy`);
   assert.notEqual(copied.id, original.id);
   assert.equal(store.snapshot("a").rows[0].name, "项目审查员");
   await store.mutate("a", "project", 3, original.id, "archive");
@@ -166,6 +166,14 @@ test("settings mutations respect personal versus project sources and retain inde
     store.mutate("a", "personal", 5, original.id, "reset"),
     /不是项目覆盖/,
   );
+});
+
+test("copy naming follows the operation locale without rewriting original content", async (t) => {
+  const { store } = await fixture(t);
+  const original = store.snapshot(null).rows[0];
+  await store.mutate(null, "personal", 0, original.id, "copy", "zh-CN");
+  assert.equal(store.snapshot(null).rows.at(-1).name, `${original.name} 副本`);
+  assert.deepEqual(store.snapshot(null).rows[0], original);
 });
 
 test("settings commands surface failures instead of reporting success and read options before writing", async (t) => {
@@ -214,12 +222,19 @@ test("settings commands surface failures instead of reporting success and read o
   assert.equal(invalidations, 1);
   await assert.rejects(
     commands[1].run({ revision: 0, scope, profile }, { context }),
+    /Configuration changed in another window/,
+  );
+  await assert.rejects(
+    commands[1].run(
+      { revision: 0, scope, profile },
+      { context, request: { locale: "zh-CN" } },
+    ),
     /配置已在其他窗口更新/,
   );
   failOptions = true;
   await assert.rejects(
     commands[1].run({ revision: 1, scope, profile }, { context }),
-    /未能读取或保存配置/,
+    /Could not complete the action/,
   );
   assert.equal(store.snapshot(null).revision, 1);
   assert.equal(store.snapshot(null).rows[0].name, "已保存");

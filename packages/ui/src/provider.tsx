@@ -34,7 +34,7 @@ const defaultContext: {
   portal: null,
   externalPortal: false,
   theme: "system",
-  accent: "#ef6624",
+  accent: "#4141fd",
   locale: "zh-CN",
   density: "comfortable",
   motion: "system",

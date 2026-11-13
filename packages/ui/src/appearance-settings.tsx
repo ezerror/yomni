@@ -66,7 +66,7 @@ export function AppearanceSettings({
   const swatches: Record<AppearancePreset, readonly [string, string, string]> =
     {
       neutral: ["#667085", "#ffffff", "#18191b"],
-      pal: ["#ef6624", "#ffffff", "#17191d"],
+      pal: ["#4141fd", "#ffffff", "#17191d"],
       "warm-ink": ["#c4492d", "#faf6ee", "#201c19"],
       codex: ["#10a37f", "#f4f4f4", "#212121"],
       compact: ["#7c6cf2", "#eceff3", "#1d2026"],

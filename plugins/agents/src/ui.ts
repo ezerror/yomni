@@ -9,6 +9,7 @@ import {
   MODEL_SELECTION_UNAVAILABLE_MESSAGE,
 } from "./model-selection.ts";
 import { delegation } from "./delegation.ts";
+import { agentErrorMessage, agentText } from "./localization.ts";
 
 type DomainPluginContext = PluginContext;
 
@@ -41,6 +42,7 @@ export function settingsCommands(
     ...definition,
     async run(input, execution): Promise<SettingsSnapshot> {
       const projectId = execution.context.projectId ?? null;
+      const locale = execution.request?.locale ?? "en";
       try {
         // Resolve metadata before committing, so a metadata failure never makes a saved edit look failed.
         const options = await delegation(host, execution.context).options(
@@ -68,6 +70,7 @@ export function settingsCommands(
             value.revision,
             value.id,
             value.operation,
+            locale,
           );
         }
         if (definition.id !== "pal.agents.settings.read") host.invalidateUi?.();
@@ -75,16 +78,13 @@ export function settingsCommands(
       } catch (error) {
         console.warn("Agent settings operation failed", error);
         if (execution.context.signal.aborted)
-          throw new Error("操作已取消，请重新打开智能体设置后重试");
-        const message =
-          error instanceof Error &&
-          (error.message === MODEL_SELECTION_UNAVAILABLE_MESSAGE ||
-            /^(配置已|请|此配置|智能体数量|工具配置|图标无效|模型配置|运行限制|当前项目)/.test(
-              error.message,
-            ))
-            ? error.message
-            : "未能读取或保存配置，请刷新智能体设置后重试";
-        throw new Error(message);
+          throw new Error(
+            agentText(
+              locale,
+              "This operation was cancelled. Reopen agent settings and retry.",
+            ),
+          );
+        throw new Error(agentErrorMessage(error, locale));
       }
     },
   }));

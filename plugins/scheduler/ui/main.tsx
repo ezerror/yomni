@@ -273,7 +273,7 @@ function Scheduler({
     <UiProvider
       inheritTheme
       theme={snapshot?.theme?.mode ?? "light"}
-      accent={snapshot?.theme?.accent ?? "#ef6624"}
+      accent={snapshot?.theme?.accent ?? "#4141fd"}
       density="compact"
       locale={zh ? "zh-CN" : "en"}
       style={style}

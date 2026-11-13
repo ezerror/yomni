@@ -14,17 +14,7 @@ import {
 } from "@yomni/contracts";
 import { SettingsWorkspace } from "@yomni/ui/settings-workspace";
 import { UiProvider } from "@yomni/ui/provider";
-import {
-  Box,
-  Bell,
-  Palette,
-  Plug,
-  SlidersHorizontal,
-  Users,
-  Folder,
-  Globe2,
-  ShieldCheck,
-} from "@yomni/ui/icons";
+import { Palette, SlidersHorizontal, resolveAppIcon } from "@yomni/ui/icons";
 import {
   PluginFrontend,
   PluginSettingsItemSlot,
@@ -56,16 +46,6 @@ export interface SettingsProps {
   onBack?: (() => void) | undefined;
   onClose?: (() => void) | undefined;
 }
-const icons = {
-  bell: Bell,
-  palette: Palette,
-  plug: Plug,
-  settings: SlidersHorizontal,
-  users: Users,
-  folder: Folder,
-  globe: Globe2,
-  shield: ShieldCheck,
-};
 const sectionId = (item: PluginSlotItem) => {
   const props = item.content.props as Record<string, unknown> | undefined;
   return typeof props?.sectionId === "string" ? props.sectionId : item.id;
@@ -188,8 +168,7 @@ export function SettingsPage(props: SettingsProps) {
         },
         locale,
       );
-      const Icon =
-        icons[String(item.content.icon) as keyof typeof icons] ?? Box;
+      const Icon = resolveAppIcon(String(item.content.icon ?? "box"));
       return {
         id: `slot:${item.id}`,
         section: sectionId(item),
@@ -197,12 +176,15 @@ export function SettingsPage(props: SettingsProps) {
         icon: <Icon size={16} />,
       };
     }),
-    ...pages.map((page) => ({
-      id: `page:${page.id}`,
-      section: `plugin:${page.id}`,
-      label: localizeMetadata(page, locale).title,
-      icon: <Box size={16} />,
-    })),
+    ...pages.map((page) => {
+      const Icon = resolveAppIcon(page.icon);
+      return {
+        id: `page:${page.id}`,
+        section: `plugin:${page.id}`,
+        label: localizeMetadata(page, locale).title,
+        icon: <Icon size={16} />,
+      };
+    }),
   ];
   const sidebar = (
     <SettingsNavigation

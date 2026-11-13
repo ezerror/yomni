@@ -7,6 +7,7 @@ import {
   WorkbenchDropZone,
   type WorkbenchNavigationItem,
 } from "./WorkbenchNavigation";
+import { resolveWorkbenchOrder } from "./workbench-placement";
 export { workbenchTitle } from "./WorkbenchNavigation";
 
 export function ActivityBar({
@@ -23,10 +24,12 @@ export function ActivityBar({
   updatesEntry,
   onMove,
   accountMenu,
+  order,
 }: {
   hasUnread?: boolean;
   accountMenu?: React.ReactNode;
   entries?: readonly WorkbenchNavigationItem[];
+  order?: readonly string[];
   tasksEntry?: React.ReactNode;
   notificationEntry?: React.ReactNode;
   updatesEntry?: React.ReactNode;
@@ -69,28 +72,27 @@ export function ActivityBar({
             )}
           </button>
         </Tooltip>
-        {items.map((item) => (
-          <WorkbenchEntry
-            key={item.id}
-            item={item}
-            active={active}
-            onOpen={onWorkbench}
-            onMove={onMove}
-          />
-        ))}
-        {entries.map((entry) => (
-          <WorkbenchEntry
-            key={entry.id}
-            entry={entry}
-            active={active}
-            onOpen={onWorkbench}
-            onMove={onMove}
-          />
-        ))}
+        {resolveWorkbenchOrder(order ?? [], [
+          ...items.map((item) => item.id),
+          ...entries.map((entry) => entry.id),
+        ]).map((id) => {
+          const item = items.find((item) => item.id === id);
+          const entry = entries.find((entry) => entry.id === id);
+          return item || entry ? (
+            <WorkbenchEntry
+              key={id}
+              item={item}
+              entry={entry}
+              active={active}
+              onOpen={onWorkbench}
+              onMove={onMove}
+            />
+          ) : null;
+        })}
       </WorkbenchDropZone>
       <div className="activity-bar-footer">
-        {updatesEntry}
         {tasksEntry}
+        {updatesEntry}
         {showNotifications && notificationEntry}
         {accountMenu ?? (
           <Tooltip content={t("navigation.settings")} side="right">

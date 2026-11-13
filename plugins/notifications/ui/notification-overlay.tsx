@@ -202,7 +202,7 @@ export function NotificationOverlay() {
   return (
     <UiProvider
       theme={theme}
-      accent={input?.theme?.accent ?? "#ef6624"}
+      accent={input?.theme?.accent ?? "#4141fd"}
       inheritTheme
       locale={zh ? "zh-CN" : "en"}
       className="notification-overlay-ui"

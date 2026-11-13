@@ -105,7 +105,7 @@ function Settings() {
       className="computer-settings mu-settings-codex"
     >
       <SettingsPage
-        title={t("电脑控制", "Computer Use")}
+        title={t("电脑操控", "Computer Use")}
         description={t(
           "让助手读取与操作原生应用窗口。网页任务优先使用浏览器插件。",
           "Let the assistant inspect and operate native app windows. Prefer the browser plugin for web tasks.",

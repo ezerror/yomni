@@ -279,7 +279,7 @@ export const defaultThemePreferences: ThemePreferences = {
   lightThemeId: "pal",
   darkThemeId: "pal",
   mode: "system",
-  accent: "#ef6624",
+  accent: "#4141fd",
   ...defaultTypography,
   appearance: {
     ...appearancePresets.pal,
@@ -343,7 +343,7 @@ export function readThemePreferences(): ThemePreferences {
       !stored.themePluginId &&
       !(
         (legacyPreset ?? "pal") === "pal" &&
-        stored.accent?.toLowerCase() === "#3978f6"
+        ["#3978f6", "#ef6624"].includes(stored.accent?.toLowerCase() ?? "")
       ) &&
       /^#[0-9a-f]{6}$/i.test(stored.accent ?? "") &&
       stored.accent!.toLowerCase() !==

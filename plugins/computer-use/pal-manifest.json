@@ -16,7 +16,7 @@
   ],
   "locales": {
     "zh-CN": {
-      "name": "电脑控制",
+      "name": "电脑操控",
       "description": "通过 Cua Driver 观察与操作原生桌面窗口，支持截图、无障碍树、后台输入和停止控制。"
     }
   },
@@ -82,7 +82,7 @@
     "waitForReady": true,
     "locales": {
       "zh-CN": {
-        "title": "电脑控制"
+        "title": "电脑操控"
       }
     }
   },
@@ -118,7 +118,7 @@
       "workspaceEffects": "none",
       "locales": {
         "zh-CN": {
-          "title": "电脑控制状态"
+          "title": "电脑操控状态"
         }
       },
       "presentation": {

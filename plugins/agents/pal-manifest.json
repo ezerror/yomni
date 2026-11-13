@@ -2,7 +2,7 @@
   "title": "Agents",
   "author": "Yomni",
   "category": "productivity",
-  "icon": "box",
+  "icon": "bot",
   "permissions": [
     "pal.storage.read",
     "pal.storage.write",
@@ -29,7 +29,7 @@
     {
       "id": "agent_roles",
       "contextCategory": "agents",
-      "title": "查看团队成员",
+      "title": "List team members",
       "description": "Read the frozen team member catalog for this conversation. Choose a team in a new conversation before delegating.",
       "requiredPermissions": ["pal.runs.delegate"],
       "inputSchema": {
@@ -37,12 +37,17 @@
         "properties": {},
         "required": [],
         "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "查看团队成员"
+        }
       }
     },
     {
       "id": "agent_spawn",
       "contextCategory": "agents",
-      "title": "委派子任务",
+      "title": "Delegate task",
       "description": "Start an independent child with a role returned by agent_roles. Maximum four concurrent children. Prefer background for independent tasks. Child reports are delivered by the host; never fabricate their results.",
       "requiredPermissions": ["pal.runs.delegate"],
       "inputSchema": {
@@ -63,12 +68,17 @@
         },
         "required": ["roleId", "task"],
         "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "委派子任务"
+        }
       }
     },
     {
       "id": "agent_list",
       "contextCategory": "agents",
-      "title": "查看子任务",
+      "title": "List child tasks",
       "description": "Read child statuses in this conversation.",
       "requiredPermissions": ["pal.runs.delegate"],
       "inputSchema": {
@@ -76,12 +86,17 @@
         "properties": {},
         "required": [],
         "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "查看子任务"
+        }
       }
     },
     {
       "id": "agent_wait",
       "contextCategory": "agents",
-      "title": "等待子任务",
+      "title": "Wait for child tasks",
       "description": "Wait until any selected child settles, up to 60 seconds. Results arrive through the host.",
       "requiredPermissions": ["pal.runs.delegate"],
       "inputSchema": {
@@ -105,12 +120,17 @@
         },
         "required": ["ids"],
         "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "等待子任务"
+        }
       }
     },
     {
       "id": "agent_stop",
       "contextCategory": "agents",
-      "title": "停止子任务",
+      "title": "Stop child task",
       "description": "Cancel a child owned by this conversation.",
       "requiredPermissions": ["pal.runs.delegate"],
       "inputSchema": {
@@ -123,6 +143,11 @@
         },
         "required": ["id"],
         "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "停止子任务"
+        }
       }
     }
   ],
@@ -680,10 +705,15 @@
     }
   },
   "settings": {
-    "title": "智能体",
+    "title": "Agents",
     "frontend": "settings",
     "width": "wide",
-    "waitForReady": true
+    "waitForReady": true,
+    "locales": {
+      "zh-CN": {
+        "title": "智能体"
+      }
+    }
   },
   "frontends": {
     "settings": {

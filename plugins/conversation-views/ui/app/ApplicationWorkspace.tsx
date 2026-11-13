@@ -995,11 +995,11 @@ function ProjectApp({
         detail: {
           back: state.index > 0,
           forward: state.index < state.entries.length - 1,
-          sidebar: settings === null && workbench === "home",
+          sidebar: !pageSettings,
         },
       }),
     );
-  }, [routeKey]);
+  }, [routeKey, pageSettings]);
   useEffect(() => {
     const move = (delta: number) => {
       const state = history.current,
@@ -1934,6 +1934,7 @@ function ProjectApp({
               hasUnread={unreadCount > 0}
               showNotifications={!sidebarVisible}
               items={workbenches}
+              order={sidebarWorkbenchIds}
               entries={[
                 ...(!sidebarVisible
                   ? [

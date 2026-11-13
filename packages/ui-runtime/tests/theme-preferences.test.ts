@@ -15,13 +15,13 @@ import { codexThemePresets } from "../src/theme/codex-themes";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("theme preference migration", () => {
-  it("defaults both modes to monochrome Yomni with the original accent", () => {
+  it("defaults both modes to monochrome Yomni with the icon accent", () => {
     vi.stubGlobal("localStorage", { getItem: () => null });
     for (const mode of ["light", "dark"] as const) {
       const preferences = { ...readThemePreferences(), mode };
-      expect(preferences.accent).toBe("#ef6624");
-      expect(themeAccent(preferences)).toBe("#ef6624");
-      expect(pluginThemeSnapshot(preferences).accent).toBe("#ef6624");
+      expect(preferences.accent).toBe("#4141fd");
+      expect(themeAccent(preferences)).toBe("#4141fd");
+      expect(pluginThemeSnapshot(preferences).accent).toBe("#4141fd");
       expect(pluginThemeSnapshot(preferences).colors).toMatchObject(
         mode === "light"
           ? { page: "#ffffff", ink: "#191b20", muted: "#777d87" }
@@ -56,19 +56,23 @@ describe("theme preference migration", () => {
     }
   });
 
-  it("replaces the old implicit blue default but preserves explicit overrides", () => {
+  it("replaces old implicit default accents but preserves explicit overrides", () => {
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", accent: "#3978F6" }),
     });
-    expect(themeAccent(readThemePreferences())).toBe("#ef6624");
+    expect(themeAccent(readThemePreferences())).toBe("#4141fd");
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", accent: "#ef6624" }),
     });
-    expect(themeAccent(readThemePreferences())).toBe("#ef6624");
+    expect(themeAccent(readThemePreferences())).toBe("#4141fd");
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", lightAccent: "#3978F6" }),
     });
     expect(themeAccent(readThemePreferences())).toBe("#3978F6");
+    vi.stubGlobal("localStorage", {
+      getItem: () => JSON.stringify({ mode: "light", lightAccent: "#ef6624" }),
+    });
+    expect(themeAccent(readThemePreferences())).toBe("#ef6624");
     vi.stubGlobal("localStorage", {
       getItem: () => JSON.stringify({ mode: "light", accent: "#123456" }),
     });

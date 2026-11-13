@@ -6,6 +6,7 @@ import type {
   ConversationExecutorDefinition,
 } from "@yomni/contracts";
 import { isReasoningEffort } from "./model-selection.ts";
+import { agentText } from "./localization.ts";
 
 export interface Profile {
   id: string;
@@ -269,6 +270,7 @@ export class AgentStore {
     revision: number,
     id: string,
     operation: "copy" | "archive" | "override" | "reset",
+    locale = "en",
   ) {
     if (
       (operation === "override" ||
@@ -297,7 +299,7 @@ export class AgentStore {
           rows.push({
             ...structuredClone(source),
             id: randomUUID(),
-            name: `${source.name.slice(0, 114)} 副本`,
+            name: `${source.name.slice(0, 114)} ${agentText(locale, "Copy")}`,
             archived: false,
           });
         } else if (operation === "override") {

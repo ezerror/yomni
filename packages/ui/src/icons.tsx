@@ -199,7 +199,11 @@ export interface AppIconProps extends SVGProps<SVGSVGElement> {
   alt?: string;
 }
 export type AppIcon = ReturnType<typeof createIcon>;
-function createIcon(Glyph: ComponentType<AppIconProps>, name: string, rotation = 0) {
+function createIcon(
+  Glyph: ComponentType<AppIconProps>,
+  name: string,
+  rotation = 0,
+) {
   const Icon = forwardRef<SVGSVGElement, AppIconProps>(function AppIcon(
     { selected, weight, size = 24, ...props },
     ref,
@@ -213,7 +217,9 @@ function createIcon(Glyph: ComponentType<AppIconProps>, name: string, rotation =
     return (
       <Glyph
         {...props}
-        style={rotation ? { rotate: `${rotation}deg`, ...props.style } : props.style}
+        style={
+          rotation ? { rotate: `${rotation}deg`, ...props.style } : props.style
+        }
         mirrored={props.mirrored ?? name.startsWith("panel-right")}
         ref={ref}
         size={size}
@@ -508,3 +514,54 @@ import { SignOutIcon as SignOutGlyph } from "@phosphor-icons/react/dist/csr/Sign
 export const LogOut = createIcon(SignOutGlyph, "log-out");
 import { PawPrintIcon as PawPrintGlyph } from "@phosphor-icons/react/dist/csr/PawPrint";
 export const PawPrint = createIcon(PawPrintGlyph, "paw-print");
+
+/** Resolve public icon declarations without coupling presentation to a plugin ID. */
+export function resolveAppIcon(name?: string): AppIcon {
+  return (
+    (
+      {
+        box: Box,
+        bot: Bot,
+        brain: Brain,
+        users: Users,
+        user: UserRound,
+        compass: Compass,
+        camera: Camera,
+        file: FileText,
+        key: KeyRound,
+        keyboard: Keyboard,
+        "message-square": MessageSquare,
+        lightbulb: Lightbulb,
+        bell: Bell,
+        palette: Palette,
+        plug: Plug,
+        folder: Folder,
+        globe: Globe2,
+        shield: ShieldCheck,
+        settings: SlidersHorizontal,
+        terminal: Terminal,
+        monitor: Monitor,
+        "mouse-pointer": MousePointer2,
+        "mouse-pointer-2": MousePointer2,
+        "paw-print": PawPrint,
+        "chart-no-axes-column-increasing": BarChart3,
+        "bar-chart3": BarChart3,
+        image: ImageIcon,
+        "image-icon": ImageIcon,
+        sparkles: Sparkles,
+        "file-text": FileText,
+        "scroll-text": FileText,
+        workflow: Workflow,
+        webhook: Waypoints,
+        clock: Clock,
+        calendar: CalendarDays,
+        database: Database,
+        cpu: Cpu,
+        network: Network,
+        braces: Braces,
+        search: Search,
+        "book-open": BookOpen,
+      } as Record<string, AppIcon>
+    )[name ?? "box"] ?? Box
+  );
+}

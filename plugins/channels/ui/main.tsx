@@ -196,7 +196,7 @@ export default function ChannelsWorkbench(props: PluginHostWorkbenchProps) {
       <UiProvider
         inheritTheme
         theme={snapshot.theme?.mode ?? "light"}
-        accent={snapshot.theme?.accent ?? "#ef6624"}
+        accent={snapshot.theme?.accent ?? "#4141fd"}
         locale={zh ? "zh-CN" : "en"}
         density="compact"
         portalContainer={props.overlayRoot}
