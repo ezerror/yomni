@@ -26,17 +26,41 @@ function setup(repository: ProjectRepository) {
 }
 
 describe("project catalog persistence boundaries", () => {
+  it("persists an empty catalog without allocating a workspace", async () => {
+    const save = vi.fn(async (_state: ProjectCatalogState) => {});
+    const { service, workspaces } = setup({
+      load: async () => undefined,
+      save,
+    });
+    await service.initialize();
+    expect(service.snapshot()).toEqual({ activeId: "", items: [] });
+    expect(save).toHaveBeenCalledWith({ activeId: "", items: [] });
+    expect(workspaces.allocate).not.toHaveBeenCalled();
+    expect(workspaces.register).not.toHaveBeenCalled();
+  });
+
+  it("selects a remaining project after removal and allows removing the last one", async () => {
+    const { service, workspaces } = setup({
+      load: async () => undefined,
+      save: async () => {},
+    });
+    await service.initialize();
+    await service.importDirectory("/one");
+    const first = service.snapshot().activeId;
+    workspaces.register.mockResolvedValueOnce({ ...resource, path: "/two" });
+    await service.importDirectory("/two");
+    const second = service.snapshot().activeId;
+    await service.remove(second);
+    expect(service.snapshot().activeId).toBe(first);
+    expect(service.snapshot().items.map((item) => item.id)).toEqual([first]);
+    await service.remove(first);
+    expect(service.snapshot()).toEqual({ activeId: "", items: [] });
+  });
+
   it("loads persisted resource references without allocating or probing directories", async () => {
     const saved: ProjectCatalogState = {
       activeId: "remote",
       items: [
-        {
-          id: "default",
-          name: "Default",
-          path: resource.path,
-          resourceId: resource.id,
-          source: "builtin",
-        },
         {
           id: "remote",
           name: "Remote",
@@ -75,8 +99,8 @@ describe("project catalog persistence boundaries", () => {
     await expect(service.importDirectory("/code")).rejects.toThrow(
       "storage unavailable",
     );
-    expect(service.snapshot().activeId).toBe("default");
-    expect(service.snapshot().items).toHaveLength(1);
+    expect(service.snapshot().activeId).toBe("");
+    expect(service.snapshot().items).toHaveLength(0);
     expect(changed).not.toHaveBeenCalled();
   });
 
@@ -99,10 +123,13 @@ describe("project catalog persistence boundaries", () => {
       },
     });
     await service.initialize();
+    await service.importDirectory("/code");
+    const id = service.snapshot().activeId;
+    workspaces.register.mockClear();
     block = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const write = service.rename("default", "Saved before close");
+    const write = service.rename(id, "Saved before close");
     await started;
     let closed = false;
     const closing = service.close().then(() => {
@@ -115,8 +142,6 @@ describe("project catalog persistence boundaries", () => {
     release();
     await Promise.all([write, closing]);
     expect(saved?.items[0]?.name).toBe("Saved before close");
-    await expect(service.rename("default", "too late")).rejects.toThrow(
-      "closed",
-    );
+    await expect(service.rename(id, "too late")).rejects.toThrow("closed");
   });
 });

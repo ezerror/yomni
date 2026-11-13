@@ -60,7 +60,6 @@ import {
 } from "../features/chat/useRunStreams";
 import { useGlobalModel } from "./useGlobalModel";
 import { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
-import { projectLabel } from "./project-label";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { PanelProvider } from "@yomni/ui-runtime";
 import { useStableEvent } from "../features/chat/useStableEvent";
@@ -1567,7 +1566,7 @@ function ProjectApp({
         <CommandPalette
           projectIds={[...projectItems.map((item) => item.id), "independent"]}
           projectLabels={Object.fromEntries(
-            projectItems.map((item) => [item.id, projectLabel(item, t)]),
+            projectItems.map((item) => [item.id, item.name]),
           )}
           onConversation={onOpenConversation}
           projectId={projectId}
@@ -1645,8 +1644,8 @@ function ProjectApp({
             ...projectItems.map((item) => ({
               id: `builtin.project.${item.id}`,
               title: i18n.language.startsWith("zh")
-                ? `打开项目：${projectLabel(item, t)}`
-                : `Open project: ${projectLabel(item, t)}`,
+                ? `打开项目：${item.name}`
+                : `Open project: ${item.name}`,
               category: i18n.language.startsWith("zh") ? "项目" : "Projects",
               keywords: [item.name, item.path, "project", "项目"],
               kind: "navigation" as const,
@@ -1722,10 +1721,7 @@ function ProjectApp({
                 }}
                 projectName={
                   Object.fromEntries(
-                    projectItems.map((item) => [
-                      item.id,
-                      projectLabel(item, t),
-                    ]),
+                    projectItems.map((item) => [item.id, item.name]),
                   )[conversations.active?.projectId ?? ""]
                 }
                 workbenchView={
@@ -2064,7 +2060,7 @@ function ProjectApp({
           onCollapse={() => setSidebarCollapsed(true)}
           resetKey={conversations.draftGeneration}
           projectLabels={Object.fromEntries(
-            projectItems.map((item) => [item.id, projectLabel(item, t)]),
+            projectItems.map((item) => [item.id, item.name]),
           )}
           projects={(statusIds, presentation) =>
             picker(
@@ -2073,10 +2069,7 @@ function ProjectApp({
                   <ConversationList
                     allItems={conversations.items}
                     projectLabels={Object.fromEntries(
-                      projectItems.map((item) => [
-                        item.id,
-                        projectLabel(item, t),
-                      ]),
+                      projectItems.map((item) => [item.id, item.name]),
                     )}
                     managementRequest={request}
                     onAttention={(selectedId) => {
@@ -2132,11 +2125,7 @@ function ProjectApp({
           onUpdate={conversations.update}
           onDelete={conversations.remove}
           newProjectLabel={
-            content
-              ? undefined
-              : newProject
-                ? projectLabel(newProject, t)
-                : undefined
+            content ? undefined : newProject ? newProject.name : undefined
           }
           onNew={() => {
             setSourceTarget(undefined);

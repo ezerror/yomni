@@ -5,19 +5,19 @@ import { ProjectClient } from "../../../tools/test-fixtures/project-client";
 const snapshot = (revision: number, name: string): ProjectCatalogEvent => ({
   revision,
   snapshot: {
-    activeId: "default",
+    activeId: "project",
     items: [
       {
-        id: "default",
+        id: "project",
         name,
         path: "/work",
         resourceId: "workspace",
-        source: "builtin",
+        source: "local",
       },
     ],
   },
 });
-function fixture(initial = snapshot(0, "Default")) {
+function fixture(initial = snapshot(0, "Work")) {
   let current = initial;
   const queue: unknown[] = [];
   let wake: (() => void) | undefined;
@@ -83,12 +83,12 @@ describe("project service read projection", () => {
     await client.disconnect();
     expect(client.isConnected()).toBe(false);
     expect(client.snapshot()).toEqual({ activeId: "", items: [] });
-    expect(() => client.get("default")).toThrow("catalog unavailable");
+    expect(() => client.get("project")).toThrow("catalog unavailable");
     const next = fixture(snapshot(0, "Replacement"));
     await client.connect(next.catalog, next.operations);
     expect(client.isConnected()).toBe(true);
-    expect(changes).toEqual(["Default", "Replacement"]);
-    expect(client.get("default").name).toBe("Replacement");
+    expect(changes).toEqual(["Work", "Replacement"]);
+    expect(client.get("project").name).toBe("Replacement");
     await client.close();
   });
 
@@ -100,7 +100,7 @@ describe("project service read projection", () => {
     const oldDisconnect = client.disconnect();
     const connecting = client.connect(next.catalog, next.operations);
     await Promise.all([oldDisconnect, connecting]);
-    expect(client.get("default").name).toBe("Replacement");
+    expect(client.get("project").name).toBe("Replacement");
     await client.close();
   });
   it("keeps only the most recent connection requested in the same turn", async () => {
@@ -111,20 +111,20 @@ describe("project service read projection", () => {
     const rejected = expect(previous).rejects.toThrow("superseded");
     await client.connect(next.catalog, next.operations);
     await rejected;
-    expect(client.get("default").name).toBe("New owner");
+    expect(client.get("project").name).toBe("New owner");
     await client.close();
   });
   it("connects using only handles and refreshes after a public write", async () => {
     const source = fixture();
     const client = new ProjectClient();
     await client.connect(source.catalog, source.operations);
-    expect(client.get("default").name).toBe("Default");
-    await client.rename("default", "Renamed");
-    expect(client.get("default").name).toBe("Renamed");
+    expect(client.get("project").name).toBe("Work");
+    await client.rename("project", "Renamed");
+    expect(client.get("project").name).toBe("Renamed");
     const copy = client.snapshot();
     expect(copy).not.toBe(client.snapshot());
     await client.close();
-    await expect(client.rename("default", "After close")).rejects.toThrow(
+    await expect(client.rename("project", "After close")).rejects.toThrow(
       "unavailable",
     );
   });
@@ -140,14 +140,14 @@ describe("project service read projection", () => {
           release = resolve;
         }),
     );
-    const writing = client.rename("default", "Older response");
+    const writing = client.rename("project", "Older response");
     await Promise.resolve();
     source.emit(snapshot(3, "Newer event"));
     await Promise.resolve();
     await Promise.resolve();
     release?.(snapshot(1, "Older response"));
     await writing;
-    expect(client.get("default").name).toBe("Newer event");
+    expect(client.get("project").name).toBe("Newer event");
     await client.close();
   });
 
@@ -170,9 +170,9 @@ describe("project service read projection", () => {
     await client.connect(next.catalog, next.operations);
     release?.(snapshot(9, "Old owner"));
     await rejected;
-    expect(client.get("default").name).toBe("New owner");
-    await client.rename("default", "Still active");
-    expect(client.get("default").name).toBe("Still active");
+    expect(client.get("project").name).toBe("New owner");
+    await client.rename("project", "Still active");
+    expect(client.get("project").name).toBe("Still active");
     await client.close();
   });
 });

@@ -7,7 +7,7 @@ import type { ProjectCatalogState, ProjectRepository } from "./project-service";
 
 const stateSchema = z
   .object({
-    activeId: z.string().min(1).max(80),
+    activeId: z.string().max(80),
     items: z.array(
       z
         .object({
@@ -15,7 +15,7 @@ const stateSchema = z
           name: z.string().min(1).max(80),
           path: z.string().min(1).max(4096),
           resourceId: z.string().min(1).max(200),
-          source: z.enum(["builtin", "local", "ssh"]),
+          source: z.enum(["local", "ssh"]),
         })
         .strict(),
     ),
@@ -28,13 +28,7 @@ const stateSchema = z
     if (
       ids.size !== state.items.length ||
       resources.size !== state.items.length ||
-      !ids.has(state.activeId) ||
-      !state.items.some(
-        (item) => item.id === "default" && item.source === "builtin",
-      ) ||
-      state.items.some(
-        (item) => item.id !== "default" && item.source === "builtin",
-      )
+      (state.items.length ? !ids.has(state.activeId) : state.activeId !== "")
     )
       context.addIssue({
         code: z.ZodIssueCode.custom,

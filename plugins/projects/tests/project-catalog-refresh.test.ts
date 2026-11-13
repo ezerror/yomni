@@ -157,7 +157,7 @@ it("releases a disabled project binding and subscribes again after a real provid
   expect(state.stopProjects).toHaveBeenCalledTimes(1);
   expect(state.projectListeners.size).toBe(0);
   expect(state.setters[0]).toHaveBeenLastCalledWith({
-    activeId: "independent",
+    activeId: "",
     items: [],
   });
   expect(state.projects).toHaveBeenCalledTimes(1);

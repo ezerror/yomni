@@ -79,7 +79,7 @@ it("lets the actual project owner remove its record and clear scoped configurati
     );
     expect(
       JSON.parse(
-        await readFile(join(root, "pal.app-projects/projects.json"), "utf8"),
+        await readFile(join(root, "pal.app-projects/catalog.json"), "utf8"),
       ).pendingPluginCleanupIds,
     ).toEqual([]);
   } finally {

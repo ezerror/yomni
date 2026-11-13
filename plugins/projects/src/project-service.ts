@@ -36,7 +36,7 @@ export class ProjectService {
   versionedSnapshot(): ProjectCatalogEvent {
     return { revision: this.revision, snapshot: this.snapshot() };
   }
-  private state: ProjectCatalogState = { activeId: "default", items: [] };
+  private state: ProjectCatalogState = { activeId: "", items: [] };
   private queue = Promise.resolve();
   private initializing: Promise<void> | undefined;
   private initialized = false;
@@ -45,7 +45,7 @@ export class ProjectService {
     private readonly repository: ProjectRepository,
     private readonly workspaces: Pick<
       WorkspaceResourceClient,
-      "allocate" | "register" | "create" | "resolve"
+      "register" | "create" | "resolve"
     >,
   ) {}
 
@@ -69,18 +69,9 @@ export class ProjectService {
       this.state = loaded;
       return;
     }
-    const resource = await this.workspaces.allocate({ label: "Default" });
     const initial: ProjectCatalogState = {
-      activeId: "default",
-      items: [
-        {
-          id: "default",
-          name: "Default",
-          path: resource.path,
-          resourceId: resource.id,
-          source: "builtin",
-        },
-      ],
+      activeId: "",
+      items: [],
     };
     await this.repository.save(initial);
     this.state = initial;
@@ -270,17 +261,12 @@ export class ProjectService {
   }
   private removeProject(id: string, queueCleanup: boolean): Promise<void> {
     return this.update((state) => {
-      if (this.get(id).source === "builtin")
-        throw new ProjectError(
-          "INVALID_STATE",
-          "project-catalog",
-          "默认项目不能移除",
-          false,
-        );
+      this.get(id);
+      const items = state.items.filter((item) => item.id !== id);
       return {
         ...state,
-        activeId: state.activeId === id ? "default" : state.activeId,
-        items: state.items.filter((item) => item.id !== id),
+        activeId: state.activeId === id ? (items[0]?.id ?? "") : state.activeId,
+        items,
         ...(queueCleanup
           ? {
               pendingPluginCleanupIds: [

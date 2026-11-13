@@ -31,7 +31,7 @@ export const activate: PluginModule["activate"] = async (host) => {
   if (!resources)
     throw new Error("Enable the workspace resource provider to use projects");
   const projects = new ProjectService(
-    new JsonProjectRepository(join(host.storagePath, "projects.json")),
+    new JsonProjectRepository(join(host.storagePath, "catalog.json")),
     new WorkspaceResourceClient(resources),
   );
   const removals = new ProjectRemovalService(projects, {

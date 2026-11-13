@@ -47,7 +47,7 @@ export interface ProjectAccess {
 export class ProjectClient implements ProjectAccess {
   private current: ProjectProjection = {
     revision: -1,
-    snapshot: { activeId: "default", items: [] },
+    snapshot: { activeId: "", items: [] },
   };
   private readonly listeners = new Set<(event: ProjectCatalogEvent) => void>();
   private catalog: ServiceHandle | undefined;
@@ -69,7 +69,7 @@ export class ProjectClient implements ProjectAccess {
     this.operations = operations;
     this.current = {
       revision: -1,
-      snapshot: { activeId: "default", items: [] },
+      snapshot: { activeId: "", items: [] },
     };
     const events = catalog.subscribe("changed", { signal: connection.signal });
     this.observing = (async () => {

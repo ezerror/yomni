@@ -476,7 +476,6 @@ export const en: Record<keyof typeof zhCN, string> = {
   "project.import": "Import existing folder",
   "project.add": "Add project…",
   "project.independent": "Independent chats",
-  "project.default": "Default",
   "conversation.scheduledSource": "Scheduled task",
   "conversation.openTaskSource": "Open {{name}}",
   "conversation.roleTaskSource": "Task role",

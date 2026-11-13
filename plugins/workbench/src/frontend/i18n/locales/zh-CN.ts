@@ -442,7 +442,6 @@ export const zhCN = {
   "project.import": "导入已有文件夹",
   "project.add": "添加项目…",
   "project.independent": "独立对话",
-  "project.default": "默认项目",
   "conversation.scheduledSource": "定时任务触发",
   "conversation.openTaskSource": "打开{{name}}",
   "conversation.roleTaskSource": "任务角色",

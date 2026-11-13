@@ -74,11 +74,11 @@
       }
     },
     {
-      "sha256": "6c174bf8375bff35e821b4d310661ed8abc84e15922fbbf40b4c237d45723846",
-      "generation": "e316a0af1c1df19fd22169ff067ff7e4dda2f0072e5b6c4deb595f039557b2db",
+      "sha256": "1ff68d3222e8f4f77840375e4143bb0651fcea7829bd7b00ff71c82bb41e9eea",
+      "generation": "395e8982b230ce8fb72e2feeae45da847b22e9b1d836da13a841c2fd0a7e81e1",
       "id": "pal.app-conversations",
       "version": "1.0.0",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-e316a0af1c1d.pal.tgz",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-395e8982b230.pal.tgz",
       "packageName": "@yomni/plugin-conversation-views",
       "platform": "win32",
       "arch": "x64",
@@ -87,7 +87,7 @@
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
-        "commit": "15374f6019856ed23ca89b8aed69fc851dce327d",
+        "commit": "45c31591ad0924abf7c9c718a3f24e3ee66fc5a5",
         "dirty": true
       }
     },
@@ -95,17 +95,17 @@
       "id": "pal.app-projects",
       "version": "1.0.0",
       "directory": "app-projects",
-      "package": "pal.app-projects-1.0.0-win32-x64-149-096d06783492.pal.tgz",
+      "package": "pal.app-projects-1.0.0-win32-x64-149-f7f1326157d9.pal.tgz",
       "packageName": "@yomni/plugin-projects",
-      "sha256": "e87d09887fb04642a5b87cb29d722a44c8776acf56098fe7614b46b36b5352f5",
-      "generation": "096d067834927fb599118112f4d67311c66d5b57f569c397129cb71b34e4c9a7",
+      "sha256": "58e6d94ba85d96b1dd9abd688a244d655cc0cf021acc9cc8ce84d9f486c625b4",
+      "generation": "f7f1326157d97f3afc702a6ee67f2eaf72a85749191d8561686a6d4c33f62601",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/projects",
-        "commit": "f828ddcb5b89045fbef63886414d4ef2b0be2ac5",
+        "commit": "45c31591ad0924abf7c9c718a3f24e3ee66fc5a5",
         "dirty": true
       }
     },
@@ -113,17 +113,17 @@
       "id": "pal.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-f9335313a9e1.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-8a6fd0979f0a.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "b94c2eb46410d1d9a9f9e5efbf4ab6e450d892101465d99d0ac10f88e6ac3dd9",
-      "generation": "f9335313a9e1cbc76980cd2bcab79c574832e27f7ee3cb97ae3b03cb58f9c02e",
+      "sha256": "f0f4a87b7c42664393dd521c0313c351bbe1abdbce15974ba60fcc37ef7771a8",
+      "generation": "8a6fd0979f0a1c023b597006f1115af394e86269d878579211e8b8f3ae52981f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "15374f6019856ed23ca89b8aed69fc851dce327d",
+        "commit": "45c31591ad0924abf7c9c718a3f24e3ee66fc5a5",
         "dirty": true
       }
     },
@@ -887,17 +887,17 @@
       "id": "pal.scheduler",
       "version": "0.1.0",
       "directory": "scheduler",
-      "package": "pal.scheduler-0.1.0-win32-x64-149-396ee173c1bd.pal.tgz",
+      "package": "pal.scheduler-0.1.0-win32-x64-149-205ad168cb0b.pal.tgz",
       "packageName": "@yomni/plugin-scheduler",
-      "sha256": "d415992f18fa7fa48dc68e28a604a29069fc6f0208e5e1be310ca405de602870",
-      "generation": "396ee173c1bd41983ab9146f0d9327c23a1fc0b00c6707551c66052a6ffb1fbc",
+      "sha256": "9856762302edaec8e1302764d661d96c32760cd2408b42c50dd9cf52da39c1a1",
+      "generation": "205ad168cb0bdbe317cd89a96ef211bedbaf23ff3a76de8e6cf687aa0118b968",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/scheduler",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "45c31591ad0924abf7c9c718a3f24e3ee66fc5a5",
         "dirty": true
       }
     },

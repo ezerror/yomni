@@ -140,21 +140,7 @@ function Scheduler({
     [remove, setRemove] = useState<ScheduledJob | null>(null);
   const zh = !snapshot?.locale.startsWith("en"),
     t = (en: string, cn: string) => (zh ? cn : en);
-  const rawData = snapshot?.view.data as Data | undefined;
-  const data = rawData && {
-    ...rawData,
-    ...(rawData.projects
-      ? {
-          projects: rawData.projects.map((project) => ({
-            ...project,
-            name:
-              zh && project.id === "default" && project.name === "Default"
-                ? "默认项目"
-                : project.name,
-          })),
-        }
-      : {}),
-  };
+  const data = snapshot?.view.data as Data | undefined;
   const jobs = data?.jobs ?? [];
   useEffect(() => {
     if (data?.selectedJobId) {

@@ -23,7 +23,6 @@ import { ProjectPreview } from "./ProjectPreview";
 import { ProjectRenameDialog } from "./ProjectRenameDialog";
 import { ProjectRemoveDialog } from "./ProjectRemoveDialog";
 import { projectApi } from "../../app/project-api";
-import { projectLabel } from "./project-label";
 import { unwrapHostResult } from "@yomni/contracts";
 
 export function ProjectRow({
@@ -146,7 +145,7 @@ export function ProjectRow({
       label: t("project.remove"),
       icon: X,
       separatorBefore: true,
-      disabled: busy || project.source === "builtin",
+      disabled: busy,
       danger: true,
       onSelect: () => setRemoving(true),
     },
@@ -208,7 +207,7 @@ export function ProjectRow({
           ) : (
             <Folder size={16} />
           )}
-          <span>{projectLabel(project, t)}</span>
+          <span>{project.name}</span>
         </button>
         {unread && (
           <SidebarRowStatus>
@@ -223,7 +222,7 @@ export function ProjectRow({
         {onNew && (
           <Tooltip
             content={t("navigation.newInProject", {
-              project: projectLabel(project, t),
+              project: project.name,
             })}
           >
             <button
@@ -231,7 +230,7 @@ export function ProjectRow({
               className="project-new"
               disabled={busy}
               aria-label={t("navigation.newInProject", {
-                project: projectLabel(project, t),
+                project: project.name,
               })}
               onClick={() => onNew(project.id)}
             >

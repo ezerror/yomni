@@ -12,9 +12,7 @@ afterEach(async () => {
 });
 async function fixture() {
   const root = await mkdtemp(join(tmpdir(), "pal-project-removal-"));
-  const file = join(root, "projects.json");
-  const defaultPath = join(root, "default");
-  await mkdir(defaultPath);
+  const file = join(root, "catalog.json");
   const repository = new JsonProjectRepository(file);
   let failSave = false;
   const projects = new ProjectService(
@@ -26,12 +24,6 @@ async function fixture() {
       },
     },
     {
-      allocate: async () => ({
-        id: "default-resource",
-        path: defaultPath,
-        managed: true,
-        createdAt: "",
-      }),
       register: async ({ path }) => ({
         id: "imported-resource",
         path,
@@ -105,15 +97,17 @@ it("does not run lifecycle cleanup if project removal cannot be persisted", asyn
 it("removes the project without any session lookup dependency", async () => {
   const { projects, id, plugins, removal } = await fixture();
   await removal.remove(id);
-  expect(projects.snapshot().items.map((item) => item.id)).toEqual(["default"]);
+  expect(projects.snapshot().items.map((item) => item.id)).toEqual([]);
   expect(plugins.forgetProject).toHaveBeenCalledWith(id);
 });
 
 it("removes only the project record and then forgets plugin project state", async () => {
-  const { projects, id, plugins, removal } = await fixture();
+  const { projects, file, id, plugins, removal } = await fixture();
   await removal.remove(id);
-  expect(projects.snapshot().items.map((item) => item.id)).toEqual(["default"]);
-  expect(projects.snapshot().activeId).toBe("default");
+  expect(projects.snapshot().items.map((item) => item.id)).toEqual([]);
+  expect(projects.snapshot().activeId).toBe("");
+  const reopened = await new JsonProjectRepository(file).load();
+  expect(reopened).toMatchObject({ activeId: "", items: [] });
   expect(plugins.forgetProject).toHaveBeenCalledWith(id);
   expect(projects.pendingPluginCleanupIds()).toEqual([]);
 });
@@ -124,9 +118,7 @@ it("keeps failed plugin cleanup pending and replays it without restoring the pro
   plugins.forgetProject.mockRejectedValueOnce(new Error("storage unavailable"));
   try {
     await removal.remove(id);
-    expect(projects.snapshot().items.map((item) => item.id)).toEqual([
-      "default",
-    ]);
+    expect(projects.snapshot().items.map((item) => item.id)).toEqual([]);
     expect(projects.pendingPluginCleanupIds()).toEqual([id]);
     await removal.replayPending();
     expect(plugins.forgetProject).toHaveBeenCalledTimes(2);
@@ -136,12 +128,11 @@ it("keeps failed plugin cleanup pending and replays it without restoring the pro
   }
 });
 
-it("preserves the builtin project protection", async () => {
-  const { projects, plugins, removal } = await fixture();
-  await expect(removal.remove("default")).rejects.toMatchObject({
-    code: "INVALID_STATE",
+it("rejects missing projects without running plugin cleanup", async () => {
+  const { plugins, removal } = await fixture();
+  await expect(removal.remove("missing")).rejects.toMatchObject({
+    code: "NOT_FOUND",
     source: "project-catalog",
   });
-  expect(projects.get("default").id).toBe("default");
   expect(plugins.forgetProject).not.toHaveBeenCalled();
 });

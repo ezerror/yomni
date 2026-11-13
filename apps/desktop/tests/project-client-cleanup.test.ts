@@ -73,7 +73,7 @@ it("reconnects the read projection with durable cleanup intact and acknowledges 
     await projects.markPluginCleanupDone(id);
     expect(
       JSON.parse(
-        await readFile(join(root, "pal.app-projects/projects.json"), "utf8"),
+        await readFile(join(root, "pal.app-projects/catalog.json"), "utf8"),
       ).pendingPluginCleanupIds,
     ).toEqual([]);
     expect(projects.pendingPluginCleanupIds()).toEqual([]);

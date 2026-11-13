@@ -4,9 +4,10 @@ export interface Project {
   readonly path: string;
   /** Directory identity owned by the workspace-resource provider. */
   readonly resourceId: import("./workspace-resources").WorkspaceResourceId;
-  readonly source: "builtin" | "local" | "ssh";
+  readonly source: "local" | "ssh";
 }
 export interface ProjectSnapshot {
+  /** Empty when the catalog has no projects. */
   readonly activeId: string;
   readonly items: readonly Project[];
 }

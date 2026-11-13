@@ -7,7 +7,6 @@ import { MenuAction, MenuPanel, MenuSurface } from "@yomni/ui/menu";
 import type { ProjectSnapshot } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import "./projects.css";
-import { projectLabel } from "./project-label";
 
 /** Shares the sidebar's project state and selection operation. */
 export function ComposerProjectPicker({
@@ -32,7 +31,7 @@ export function ComposerProjectPicker({
   const active = snapshot.items.find(
     (project) => project.id === snapshot.activeId,
   );
-  const independent = snapshot.activeId === "independent";
+  const independent = !active;
   const close = () => {
     setOpen(false);
     trigger.current?.focus();
@@ -55,7 +54,7 @@ export function ComposerProjectPicker({
         {independent
           ? t("project.choose")
           : active
-            ? projectLabel(active, t)
+            ? active.name
             : t("project.choose")}
       </InlineChoiceTrigger>
       <PopoverMorph
@@ -83,7 +82,7 @@ export function ComposerProjectPicker({
             <div className="mu-menu-separator" role="separator" />
             {snapshot.items
               .filter((project) =>
-                projectLabel(project, t)
+                project.name
                   .toLocaleLowerCase()
                   .includes(search.toLocaleLowerCase()),
               )
@@ -102,7 +101,7 @@ export function ComposerProjectPicker({
                     onSelectProject(project.id);
                   }}
                 >
-                  {projectLabel(project, t)}
+                  {project.name}
                 </MenuAction>
               ))}
             <div className="mu-menu-separator" role="separator" />

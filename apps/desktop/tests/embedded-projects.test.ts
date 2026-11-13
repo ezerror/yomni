@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
@@ -70,16 +70,21 @@ it("gives project controls and external readers the same packaged project owner 
     await expect(
       read.call("get", { id: "default" }, { projectId: "other" }),
     ).rejects.toThrow("scope mismatch");
+    const directory = join(root, "project");
+    await mkdir(directory);
+    await write.call("importDirectory", { path: directory });
+    const catalog = (await read.call("list", {})) as { activeId: string };
+    const id = catalog.activeId;
     const stream = read.subscribe("changed");
     const change = stream.next();
-    await write.call("rename", { id: "default", name: "Renamed" });
+    await write.call("rename", { id, name: "Renamed" });
     expect((await change).value as ProjectCatalogEvent).toMatchObject({
-      revision: 1,
+      revision: 2,
       snapshot: { items: [{ name: "Renamed" }] },
     });
     expect(
       JSON.parse(
-        await readFile(join(root, "pal.app-projects", "projects.json"), "utf8"),
+        await readFile(join(root, "pal.app-projects", "catalog.json"), "utf8"),
       ).items[0].name,
     ).toBe("Renamed");
     const pending = stream.next().then(
@@ -89,7 +94,7 @@ it("gives project controls and external readers the same packaged project owner 
     await runtime.reconcile(new Set(["example.shell", "example.reader"]));
     expect(await pending).toBe("revoked");
     await expect(
-      write.call("rename", { id: "default", name: "Stopped" }),
+      write.call("rename", { id, name: "Stopped" }),
     ).rejects.toThrow();
   } finally {
     await runtime.close();

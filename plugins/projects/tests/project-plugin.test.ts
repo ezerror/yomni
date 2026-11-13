@@ -149,22 +149,14 @@ const selected = async (owner: Awaited<ReturnType<typeof fixture>>) => {
 };
 
 describe("project catalog with independent workspace resource owner", () => {
-  it("allocates one Default resource, persists actual references and reopens without reallocating", async () => {
+  it("starts empty, persists imported references and reopens without allocating", async () => {
     const first = await fixture();
     expect(
       first.runtime.available(first.projectId),
       JSON.stringify(first.runtime.list()),
     ).toBe(true);
-    const defaultProject = await selected(first);
-    expect(defaultProject).toMatchObject({ id: "default", source: "builtin" });
-    expect(
-      await first.resources.resolve(defaultProject.resourceId),
-    ).toMatchObject({ path: defaultProject.path, managed: true });
-    expect(
-      defaultProject.path.startsWith(
-        join(first.root, first.workspaceId, "workspaces"),
-      ),
-    ).toBe(true);
+    expect(await snapshot(first)).toEqual({ activeId: "", items: [] });
+    expect(await first.resources.list()).toEqual([]);
     const imported = join(first.root, "imported");
     await mkdir(imported);
     await first.operations.call("importDirectory", {
@@ -173,11 +165,11 @@ describe("project catalog with independent workspace resource owner", () => {
     });
     const project = await selected(first);
     await first.operations.call("importDirectory", { path: imported });
-    expect((await snapshot(first)).items).toHaveLength(2);
-    expect(await first.resources.list()).toHaveLength(2);
+    expect((await snapshot(first)).items).toHaveLength(1);
+    expect(await first.resources.list()).toHaveLength(1);
     const allocationRoot = join(first.root, first.workspaceId, "workspaces");
     const allocations = await readdir(allocationRoot);
-    const catalogFile = join(first.storage, "projects.json");
+    const catalogFile = join(first.storage, "catalog.json");
     const saved = await readFile(catalogFile, "utf8");
     await first.runtime.close();
     await expect(
@@ -185,20 +177,17 @@ describe("project catalog with independent workspace resource owner", () => {
     ).rejects.toThrow();
     const next = await fixture(first.root);
     expect(await selected(next)).toEqual(project);
-    expect(await next.catalog.call("get", { id: "default" })).toEqual(
-      defaultProject,
-    );
     expect(await readdir(allocationRoot)).toEqual(allocations);
     expect(await readFile(catalogFile, "utf8")).toBe(saved);
     await expect(
       next.catalog.call("get", { id: "independent" }),
     ).rejects.toThrow();
     await expect(
-      next.catalog.call("workspacePath", { id: "default" }),
+      next.catalog.call("workspacePath", { id: project.id }),
     ).rejects.toThrow();
     await expect(
       next.operations.call("ensureWorkspace", {
-        id: "default",
+        id: project.id,
         sessionId: "old",
       }),
     ).rejects.toThrow();
@@ -209,6 +198,10 @@ describe("project catalog with independent workspace resource owner", () => {
 
   it("revokes old capabilities when the required provider stops and reconnects to the same saved resources", async () => {
     const owner = await fixture();
+    await owner.operations.call("createDirectory", {
+      parent: owner.root,
+      name: "code",
+    });
     const project = await selected(owner);
     const lease = await owner.resources.acquire(project.resourceId);
     await owner.runtime.reconcile(new Set([owner.projectId, READER]));
@@ -237,8 +230,8 @@ describe("project catalog with independent workspace resource owner", () => {
         owner.operations.call("createDirectory", { parent: owner.root, name }),
       ),
     );
-    expect((await snapshot(owner)).items).toHaveLength(3);
-    expect(await owner.resources.list()).toHaveLength(3);
+    expect((await snapshot(owner)).items).toHaveLength(2);
+    expect(await owner.resources.list()).toHaveLength(2);
     await expect(
       owner.operations.call("createDirectory", {
         parent: owner.root,
@@ -246,9 +239,9 @@ describe("project catalog with independent workspace resource owner", () => {
       }),
     ).rejects.toThrow();
     expect(
-      JSON.parse(await readFile(join(owner.storage, "projects.json"), "utf8"))
+      JSON.parse(await readFile(join(owner.storage, "catalog.json"), "utf8"))
         .items,
-    ).toHaveLength(3);
+    ).toHaveLength(2);
   });
 
   it("relocates a reference without changing project identity or deleting either directory", async () => {
@@ -282,11 +275,16 @@ describe("project catalog with independent workspace resource owner", () => {
         path: join(owner.root, "missing"),
       }),
     ).rejects.toThrow();
-    const defaultProject = (await snapshot(owner)).items[0]!;
+    await owner.operations.call("createDirectory", {
+      parent: owner.root,
+      name: "other",
+    });
+    const otherProject = await selected(owner);
+    await owner.operations.call("select", { id: before.id });
     await expect(
       owner.operations.call("relocate", {
         id: before.id,
-        path: defaultProject.path,
+        path: otherProject.path,
       }),
     ).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await selected(owner)).toEqual(after);
@@ -310,7 +308,7 @@ describe("project catalog with independent workspace resource owner", () => {
       owner.resources.remove(project.resourceId),
     ).rejects.toMatchObject({ code: "BUSY" });
     await owner.operations.call("remove", { id: project.id });
-    expect((await snapshot(owner)).items).toHaveLength(1);
+    expect((await snapshot(owner)).items).toHaveLength(0);
     expect(await owner.catalog.call("pendingCleanup", {})).toEqual([
       project.id,
     ]);
@@ -339,7 +337,7 @@ describe("project catalog with independent workspace resource owner", () => {
           : "pal.workspace-resources",
       );
       await expect(
-        readFile(join(owner.storage, "projects.json"), "utf8"),
+        readFile(join(owner.storage, "catalog.json"), "utf8"),
       ).rejects.toMatchObject({ code: "ENOENT" });
     },
   );
@@ -367,15 +365,13 @@ describe("project catalog with independent workspace resource owner", () => {
     await events.return?.();
   });
 
-  it("rejects old or corrupt catalog data without allocating a replacement resource", async () => {
+  it("rejects corrupt catalog data without allocating a replacement resource", async () => {
     const root = await mkdtemp(join(tmpdir(), "pal-project-invalid-"));
     await mkdir(join(root, "pal.app-projects"));
-    const file = join(root, "pal.app-projects", "projects.json");
+    const file = join(root, "pal.app-projects", "catalog.json");
     const old = JSON.stringify({
-      activeId: "default",
-      items: [
-        { id: "default", name: "Default", path: "/old", source: "builtin" },
-      ],
+      activeId: "missing",
+      items: [],
     });
     await writeFile(file, old);
     const owner = await fixture(root);
@@ -388,6 +384,11 @@ describe("project catalog with independent workspace resource owner", () => {
 
   it("retains its writer until an upper-domain finalizer commits through a completion lease", async () => {
     const owner = await fixture();
+    await owner.operations.call("createDirectory", {
+      parent: owner.root,
+      name: "finalizer",
+    });
+    const project = await selected(owner);
     const finisher: PluginManifest = {
       id: "example.project-finalizer",
       name: "Finalizer",
@@ -413,7 +414,7 @@ describe("project catalog with independent workspace resource owner", () => {
             lease.assertActive();
             await context.services!.operations!.call(
               "rename",
-              { id: "default", name: "Finalized project" },
+              { id: project.id, name: "Finalized project" },
               { signal: lease.signal },
             );
           });
@@ -427,7 +428,7 @@ describe("project catalog with independent workspace resource owner", () => {
         ?.error,
     ).toBeUndefined();
     expect(
-      JSON.parse(await readFile(join(owner.storage, "projects.json"), "utf8"))
+      JSON.parse(await readFile(join(owner.storage, "catalog.json"), "utf8"))
         .items[0].name,
     ).toBe("Finalized project");
   });

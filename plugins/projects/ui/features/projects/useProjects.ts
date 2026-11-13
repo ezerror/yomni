@@ -12,7 +12,7 @@ import metadata from "../../../package.json";
 import { reportOperationError } from "../errors/operation-error-events";
 
 const independentSnapshot: ProjectSnapshot = {
-  activeId: "independent",
+  activeId: "",
   items: [],
 };
 
