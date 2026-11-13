@@ -32,9 +32,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         const options = await settings(host, context.projectId);
         trace("start", {
           engine: options.engine,
-          proxyEnabled: !!options.proxy,
-          proxySource: options.proxy ? options.proxySource : "direct",
-          proxyAddress: options.proxy ? new URL(options.proxy).origin : null,
+          proxySource: "application",
           timeoutMs: options.timeoutMs,
           scope: context.projectId ?? "global",
         });
@@ -58,7 +56,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
               ),
             {
               dynamic: true,
-              proxy: options.proxy,
+              resolveProxy: options.resolveProxy,
               blocked: options.blocked,
               trace,
             },
@@ -105,9 +103,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         const trace = diagnostics.operation("fetch");
         const options = await settings(host, context.projectId);
         trace("start", {
-          proxyEnabled: !!options.proxy,
-          proxySource: options.proxy ? options.proxySource : "direct",
-          proxyAddress: options.proxy ? new URL(options.proxy).origin : null,
+          proxySource: "application",
           timeoutMs: options.timeoutMs,
         });
         const signal = AbortSignal.any([
@@ -127,7 +123,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
               ),
             {
               dynamic: true,
-              proxy: options.proxy,
+              resolveProxy: options.resolveProxy,
               blocked: options.blocked,
               trace,
             },

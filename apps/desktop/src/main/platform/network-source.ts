@@ -19,6 +19,7 @@ export interface NativeNetworkPorts {
   start(): void;
   close(): Promise<void>;
   status(): Promise<NativeNetworkStatus>;
+  resolveProxy(url: string): Promise<string>;
   configure(
     value: NativeNetworkConfiguration,
     signal: AbortSignal,
@@ -139,6 +140,13 @@ export function networkSource(ports: NativeNetworkPorts): PluginSource {
                   "read",
                 ],
                 [
+                  "resolve",
+                  NATIVE_NETWORK_STATUS_CONTRACT.contract,
+                  "Resolve native proxy routing",
+                  "解析原生代理路由",
+                  "read",
+                ],
+                [
                   "configure",
                   NATIVE_NETWORK_PROXY_CONTRACT.contract,
                   "Apply native proxy configuration",
@@ -179,6 +187,16 @@ export function networkSource(ports: NativeNetworkPorts): PluginSource {
             "pal.native-network.status": {
               ...NATIVE_NETWORK_STATUS_CONTRACT,
               methods: {
+                resolve: {
+                  requiredPermissions: [read],
+                  call: async (input) => {
+                    const { url } = z
+                      .object({ url: z.string().url() })
+                      .strict()
+                      .parse(input);
+                    return ports.resolveProxy(url);
+                  },
+                },
                 status: {
                   requiredPermissions: [read],
                   call: async (input) => {

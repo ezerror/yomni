@@ -125,7 +125,7 @@
         {
           "id": "pal.plugin-manager.settings.providers",
           "target": {
-            "slot": "pal.settings.sections",
+            "slot": "pal.settings.general.panels",
             "version": 1
           },
           "content": {

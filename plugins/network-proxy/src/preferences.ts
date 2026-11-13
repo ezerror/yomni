@@ -19,6 +19,7 @@ export class NetworkPreferences {
     storage: string,
     private readonly native: {
       status(): Promise<NativeNetworkStatus>;
+      resolveProxy(url: string): Promise<string>;
       configure(value: NativeNetworkConfiguration): Promise<void>;
       probe(value: {
         proxy: NativeNetworkConfiguration["proxy"];
@@ -44,6 +45,22 @@ export class NetworkPreferences {
       settings: structuredClone(this.settings),
       platform: this.platform,
     };
+  }
+  async resolve(url: string): Promise<string> {
+    await this.queue;
+    if (this.settings.mode === "direct") return "";
+    const routes = await this.native.resolveProxy(url);
+    const route = routes.split(";")[0]?.trim() ?? "";
+    if (route === "DIRECT") return "";
+    const match = /^(PROXY|HTTPS|SOCKS5?|SOCKS5H)\s+(.+)$/i.exec(route);
+    if (!match)
+      throw new Error(
+        "The application proxy route is unavailable. Check Network settings.",
+      );
+    // Chromium applies bypass/PAC rules. Restore credentials only for our custom endpoint.
+    if (this.settings.mode === "custom") return this.settings.url!;
+    const scheme = match[1]!.toUpperCase();
+    return `${scheme === "PROXY" ? "http" : scheme === "HTTPS" ? "https" : "socks5"}://${match[2]}`;
   }
   save(input: unknown): Promise<NetworkProxySettings> {
     const value = validateNetworkProxy(input);

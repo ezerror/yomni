@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   defaultSettingsNavigation,
+  migrateSettingsNavigation,
   moveSettingsNavigation,
   parseSettingsNavigation,
   removeSettingsNavigationGroup,
@@ -19,7 +20,7 @@ test("settings owner supplies defaults; ordinary pages do not need category decl
   const layout = defaultSettingsNavigation(entries);
   assert.deepEqual(
     layout.groups.map((group) => group.items),
-    [["general"], ["network"], [], ["terminal", "browser"]],
+    [["general", "network"], [], [], ["terminal", "browser"]],
   );
 });
 test("moves within and across categories without changing page identity", () => {
@@ -34,7 +35,7 @@ test("moves within and across categories without changing page identity", () => 
     moved.groups.map((group) => group.items),
     [["general"], [], [], ["browser", "network", "terminal"]],
   );
-  assert.deepEqual(layout.groups[1].items, ["network"]);
+  assert.deepEqual(layout.groups[0].items, ["general", "network"]);
 });
 test("disabled pages retain their position even when other pages are rearranged", () => {
   const saved = moveSettingsNavigation(
@@ -53,6 +54,7 @@ test("disabled pages retain their position even when other pages are rearranged"
   assert.deepEqual(restored.groups[0].items, [
     "general",
     "terminal",
+    "network",
     "browser",
   ]);
 });
@@ -111,8 +113,6 @@ test("application pages use finer owner-defined defaults", () => {
     "connectors",
     "network",
     "plugins",
-    "providers",
-    "approvals",
     "plugin:terminal",
   ];
   assert.deepEqual(
@@ -120,12 +120,33 @@ test("application pages use finer owner-defined defaults", () => {
       sections.map((section) => ({ id: section, section })),
     ).groups.map((group) => [group.id, group.items]),
     [
-      ["application", ["theme", "accounts", "storage", "notifications"]],
-      ["models", ["models", "connectors", "network"]],
-      ["plugins", ["plugins", "providers", "approvals"]],
+      [
+        "application",
+        ["theme", "accounts", "storage", "notifications", "network"],
+      ],
+      ["models", ["models", "connectors"]],
+      ["plugins", ["plugins"]],
       ["other", ["plugin:terminal"]],
     ],
   );
+});
+
+test("upgrades existing product groups while preserving custom categories and unrelated order", () => {
+  const saved = {
+    groups: [
+      { id: "application", items: ["general"] },
+      { id: "plugins", items: ["network"] },
+      { id: "other", items: ["browser"] },
+      { id: "custom:work", name: "Work", items: ["terminal"] },
+    ],
+  };
+  const upgraded = migrateSettingsNavigation(saved, entries);
+  assert.deepEqual(
+    upgraded.groups.map((group) => group.items),
+    [["general", "network"], [], ["browser"], ["terminal"]],
+  );
+  const custom = moveSettingsNavigation(saved, "network", "custom:work");
+  assert.deepEqual(migrateSettingsNavigation(custom, entries), custom);
 });
 
 test("existing two-group custom arrangements are preserved until explicit reset", () => {

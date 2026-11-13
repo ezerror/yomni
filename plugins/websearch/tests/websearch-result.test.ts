@@ -1,8 +1,16 @@
-import { it, expect } from "vitest";
+import { it, expect, vi } from "vitest";
 import { searchView } from "../ui/search-view";
-const searchUi = { id: "pal.websearch.result", toolNames:["web_search"], render: searchView };
+const searchUi = {
+  id: "pal.websearch.result",
+  toolNames: ["web_search"],
+  render: searchView,
+};
 import { fetchView } from "../ui/fetch-view";
-const fetchUi = { id: "pal.websearch.result", toolNames:["web_fetch"], render: fetchView };
+const fetchUi = {
+  id: "pal.websearch.result",
+  toolNames: ["web_fetch"],
+  render: fetchView,
+};
 import { settings } from "../src/config";
 const context = {
   sessionId: "s",
@@ -28,11 +36,13 @@ it.each([searchUi, fetchUi])(
       );
     expect(await render()).toMatchObject({
       live: true,
-      data: { pending: true, message: expect.stringContaining("正在") }, children: [],
+      data: { pending: true, message: expect.stringContaining("正在") },
+      children: [],
     });
-    expect(
-      (await render('{"error":"connect ETIMEDOUT"}')).data,
-    ).toMatchObject({ message: "connect ETIMEDOUT", failed: true });
+    expect((await render('{"error":"connect ETIMEDOUT"}')).data).toMatchObject({
+      message: "connect ETIMEDOUT",
+      failed: true,
+    });
     expect(
       (await render('{"truncated":true,"preview":"partial"}')).data,
     ).toMatchObject({ message: expect.stringContaining("预览") });
@@ -44,7 +54,9 @@ it.each([searchUi, fetchUi])(
       '{"results":null}',
       '{"title":"x","url":"file:///secret","text":"secret","truncated":false}',
     ]) {
-      expect((await render(raw)).data).toMatchObject({ message: expect.stringContaining("格式无法识别") });
+      expect((await render(raw)).data).toMatchObject({
+        message: expect.stringContaining("格式无法识别"),
+      });
     }
   },
 );
@@ -72,4 +84,34 @@ it("defaults to Bing without overriding an explicit engine choice", async () => 
       })
     ).engine,
   ).toBe("duckduckgo");
+});
+
+it("uses the declared application network service even when legacy search proxy values remain", async () => {
+  let endpoint = "http://app.example:8080";
+  const call = vi.fn(async () => endpoint);
+  const host = {
+    pluginId: "example.search-consumer",
+    storagePath: "",
+    signal: context.signal,
+    grantedPermissions: new Set<never>(),
+    services: { networkQuery: { call } },
+    config: {
+      read: async () => ({
+        values: { proxyEnabled: true, proxyUrl: "http://legacy.example:7890" },
+      }),
+    },
+  };
+  const options = await settings(host as never, "project");
+  expect(await options.resolveProxy("https://example.com/")).toBe(endpoint);
+  expect(call).toHaveBeenLastCalledWith(
+    "resolve",
+    { url: "https://example.com/" },
+    { projectId: "project" },
+  );
+  endpoint = "";
+  expect(await options.resolveProxy("https://example.com/")).toBe("");
+  call.mockRejectedValueOnce(new Error("network unavailable"));
+  await expect(options.resolveProxy("https://example.com/")).rejects.toThrow(
+    "network unavailable",
+  );
 });

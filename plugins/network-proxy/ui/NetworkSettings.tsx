@@ -3,7 +3,12 @@ import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button, Input, Select } from "@yomni/ui/primitives";
-import { Form, FormItem, SettingsPanel } from "@yomni/ui/settings";
+import {
+  Form,
+  FormItem,
+  SettingsPage,
+  SettingsPanel,
+} from "@yomni/ui/settings";
 import type { NetworkProxyMode, NetworkProxySettings } from "@yomni/contracts";
 
 const DEFAULT_BYPASS = "localhost,127.0.0.1,::1,<local>";
@@ -36,7 +41,14 @@ export function NetworkSettings(): React.JSX.Element {
         setLoaded(true);
       })
       .catch(() => {
-        if (alive) setLoaded(true);
+        if (alive)
+          setStatus({
+            ok: false,
+            message: label(
+              "无法加载网络设置，请重新打开设置后重试。",
+              "Could not load network settings. Reopen settings and retry.",
+            ),
+          });
       });
     return () => {
       alive = false;
@@ -74,14 +86,20 @@ export function NetworkSettings(): React.JSX.Element {
           ok: result.ok,
           message: result.ok
             ? label("代理连接正常", "Proxy connection works")
-            : (result.error ??
-              label("代理连接失败", "Proxy connection failed")),
+            : label(
+                "连接失败，请检查代理地址和网络后重试。",
+                "Connection failed. Check the proxy address and network, then retry.",
+              ),
         });
       }
     } catch (error) {
+      console.warn("Network settings action failed", error);
       setStatus({
         ok: false,
-        message: error instanceof Error ? error.message : String(error),
+        message: label(
+          "无法保存或测试网络设置，请检查代理地址后重试。",
+          "Could not save or test network settings. Check the proxy address and retry.",
+        ),
       });
     } finally {
       setBusy(false);
@@ -89,89 +107,78 @@ export function NetworkSettings(): React.JSX.Element {
   };
 
   return (
-    <SettingsPanel title={label("网络代理", "Network proxy")}>
-      <Form>
-        <FormItem
-          variant="inline"
-          label={label("代理模式", "Proxy mode")}
-          description={label(
-            "选择“使用系统代理”时，沿用操作系统的代理设置。",
-            "Choose “System proxy” to reuse the operating system's proxy settings.",
-          )}
-        >
-          <Select
-            label={label("代理模式", "Proxy mode")}
-            width="compact"
-            disabled={!loaded || busy}
-            value={mode}
-            options={[
-              { value: "system", label: label("使用系统代理", "System proxy") },
-              {
-                value: "direct",
-                label: label("直连（不使用代理）", "Direct (no proxy)"),
-              },
-              { value: "custom", label: label("自定义代理", "Custom proxy") },
-            ]}
-            onValueChange={(value) => setMode(value as NetworkProxyMode)}
-          />
-        </FormItem>
-        {mode === "custom" && (
-          <>
-            <FormItem
-              variant="inline"
-              label={label("代理地址", "Proxy URL")}
-              description={label(
-                "支持 http、https、socks5，可包含账号密码，例如 http://user:pass@host:7890。",
-                "Supports http, https and socks5, with optional credentials, e.g. http://user:pass@host:7890.",
-              )}
-            >
-              <Input
-                label={label("代理地址", "Proxy URL")}
-                value={url}
-                placeholder="http://127.0.0.1:7890"
-                disabled={!loaded || busy}
-                onChange={setUrl}
-              />
-            </FormItem>
-            <FormItem
-              variant="inline"
-              label={label("不使用代理的地址", "Bypass list")}
-              description={label(
-                "逗号分隔，留空则使用默认值。",
-                "Comma-separated; leave empty for the default.",
-              )}
-            >
-              <Input
+    <SettingsPage title={label("网络设置", "Network settings")}>
+      <SettingsPanel title={label("代理", "Proxy")}>
+        <Form>
+          <FormItem variant="inline" label={label("代理模式", "Proxy mode")}>
+            <Select
+              label={label("代理模式", "Proxy mode")}
+              width="compact"
+              disabled={!loaded || busy}
+              value={mode}
+              options={[
+                {
+                  value: "system",
+                  label: label("使用系统代理", "System proxy"),
+                },
+                {
+                  value: "direct",
+                  label: label("直连（不使用代理）", "Direct (no proxy)"),
+                },
+                { value: "custom", label: label("自定义代理", "Custom proxy") },
+              ]}
+              onValueChange={(value) => setMode(value as NetworkProxyMode)}
+            />
+          </FormItem>
+          {mode === "custom" && (
+            <>
+              <FormItem variant="inline" label={label("代理地址", "Proxy URL")}>
+                <Input
+                  label={label("代理地址", "Proxy URL")}
+                  hideLabel
+                  value={url}
+                  placeholder="http://127.0.0.1:7890"
+                  disabled={!loaded || busy}
+                  onChange={setUrl}
+                />
+              </FormItem>
+              <FormItem
+                variant="inline"
                 label={label("不使用代理的地址", "Bypass list")}
-                value={bypass}
-                placeholder={DEFAULT_BYPASS}
-                disabled={!loaded || busy}
-                onChange={setBypass}
-              />
-            </FormItem>
-          </>
+              >
+                <Input
+                  label={label("不使用代理的地址", "Bypass list")}
+                  hideLabel
+                  value={bypass}
+                  placeholder={DEFAULT_BYPASS}
+                  disabled={!loaded || busy}
+                  onChange={setBypass}
+                />
+              </FormItem>
+            </>
+          )}
+        </Form>
+        <div className="settings-actions">
+          <Button
+            variant="outline"
+            disabled={!loaded || busy}
+            onClick={() => void run("test")}
+          >
+            {label("测试连接", "Test connection")}
+          </Button>
+          <Button disabled={!loaded || busy} onClick={() => void run("save")}>
+            {label("保存", "Save")}
+          </Button>
+        </div>
+        {status && (
+          <p
+            role={status.ok ? "status" : "alert"}
+            className="settings-description"
+          >
+            {status.message}
+          </p>
         )}
-      </Form>
-      <div className="settings-actions">
-        <Button
-          variant="outline"
-          disabled={!loaded || busy}
-          onClick={() => void run("test")}
-        >
-          {label("测试连接", "Test connection")}
-        </Button>
-        <Button disabled={!loaded || busy} onClick={() => void run("save")}>
-          {label("保存", "Save")}
-        </Button>
-      </div>
-      {status && (
-        <p
-          role={status.ok ? "status" : "alert"}
-          className="settings-description"
-        >
-          {status.message}
-        </p>
-      )}
-    </SettingsPanel>
+      </SettingsPanel>
+    </SettingsPage>
   );
 }

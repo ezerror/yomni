@@ -48,6 +48,7 @@ export class BrowserDriver {
       trace?: (phase: string, details?: Record<string, unknown>) => void;
       dynamic?: boolean;
       proxy?: string;
+      resolveProxy?: (url: string) => Promise<string>;
       blocked?: readonly RegExp[];
     } = {},
   ): Promise<T> {
@@ -83,6 +84,7 @@ export class BrowserDriver {
             options.proxy,
             options.blocked,
             options.trace,
+            options.resolveProxy,
           );
         context = await this.browser.createBrowserContext({
           ...(egress

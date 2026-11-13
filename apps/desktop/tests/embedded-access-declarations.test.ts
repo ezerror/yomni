@@ -35,6 +35,7 @@ const sources = [
     close: async () => {},
     status: async () => ({ platform: "test", systemProxy: "" }),
     configure: async () => {},
+    resolveProxy: async () => "DIRECT",
     probe: async () => ({ status: 200 }),
     fetch,
   }),

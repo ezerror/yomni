@@ -24,6 +24,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     transport = host.services!.nativeTransport!;
   const service = new NetworkPreferences(host.storagePath, {
     status: () => status.call("status", {}) as never,
+    resolveProxy: (url) => status.call("resolve", { url }) as Promise<string>,
     configure: async (value) => {
       await proxy.call("configure", value);
     },
@@ -33,13 +34,29 @@ export const activate: PluginModule["activate"] = async (host) => {
   host.lifetime.defer(() => service.flush());
   await service.initialize();
   return {
-    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
+    slotContributions: manifest.declarations.consumes
+      .slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
       "pal.network-proxy.query": {
         ...NETWORK_PROXY_QUERY_CONTRACT,
         methods: {
+          resolve: {
+            requiredPermissions: ["pal.network-proxy.read"],
+            call: async (input, context) => {
+              assertServiceCallPermissions(
+                context,
+                ["pal.network-proxy.read"],
+                { readOnly: true },
+              );
+              const { url } = z
+                .object({ url: z.string().url() })
+                .strict()
+                .parse(input);
+              return service.resolve(url);
+            },
+          },
           snapshot: {
             requiredPermissions: ["pal.network-proxy.read"],
             call: async (input, context) => {

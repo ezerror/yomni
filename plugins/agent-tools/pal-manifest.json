@@ -772,20 +772,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ],
+                "required": ["module", "export"],
                 "additionalProperties": false
               },
               "props": {
                 "type": "object"
               }
             },
-            "required": [
-              "component",
-              "props"
-            ],
+            "required": ["component", "props"],
             "additionalProperties": false
           }
         }
@@ -802,7 +796,7 @@
         {
           "id": "pal.agent-tools.settings",
           "target": {
-            "slot": "pal.settings.sections",
+            "slot": "pal.settings.general.panels",
             "version": 1
           },
           "content": {
@@ -853,11 +847,7 @@
     "pal.conversation-workflow.read",
     "pal.app-projects.read"
   ],
-  "contributions": [
-    "permissions",
-    "services",
-    "slots"
-  ],
+  "contributions": ["permissions", "services", "slots"],
   "hostRenderers": {
     "settings": {
       "root": "dist/ui",

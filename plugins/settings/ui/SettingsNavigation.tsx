@@ -31,7 +31,7 @@ export interface SettingsNavigationItem extends SettingsNavigationEntry {
 const messages = {
   en: {
     settings: "Settings",
-    application: "General settings",
+    application: "Personal",
     models: "Models and connections",
     plugins: "Plugins and execution",
     other: "Other settings",
@@ -50,7 +50,7 @@ const messages = {
   },
   zh: {
     settings: "设置",
-    application: "通用设置",
+    application: "个人",
     models: "模型与连接",
     plugins: "插件与运行",
     other: "其他设置",

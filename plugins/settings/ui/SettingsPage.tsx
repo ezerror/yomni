@@ -103,6 +103,11 @@ export function SettingsPage(props: SettingsProps) {
     slot: "pal.settings.sections",
     context,
   });
+  const generalPanels = useApplicationContributions({
+    slot: "pal.settings.general.panels",
+    context,
+    active: section === "general",
+  });
   useEffect(() => {
     const refresh = createLatestRefresh(async (isCurrent) => {
       try {
@@ -222,7 +227,9 @@ export function SettingsPage(props: SettingsProps) {
         <div
           className={`settings-content ${pluginPage ? `plugin-settings-content${pluginPage.width === "wide" ? " plugin-settings-wide" : ""}` : "settings-content-ui"}`}
         >
-          {(error || sections.error) && (
+          {(error ||
+            sections.error ||
+            (section === "general" && generalPanels.error)) && (
             <p role="alert">
               {locale.startsWith("zh")
                 ? "部分设置页不可用，请重新打开设置。"
@@ -231,7 +238,16 @@ export function SettingsPage(props: SettingsProps) {
           )}
           {section === "general" && (
             <>
-              <GeneralSettings />
+              <GeneralSettings>
+                {generalPanels.render(
+                  [...generalPanels.items].sort(
+                    (a, b) =>
+                      Number(a.content.order ?? 0) -
+                      Number(b.content.order ?? 0),
+                  ),
+                  { locale, projectId, sessionId },
+                )}
+              </GeneralSettings>
               <PluginSettingsItemSlot section="general" />
             </>
           )}

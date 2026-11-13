@@ -76,6 +76,7 @@ async function fixture(html = false) {
           configurations.push(value);
           signals.push(signal);
         },
+        resolveProxy: async () => "PROXY system.example:8080",
         probe: async () => ({ status: 200 }),
         fetch: request as typeof fetch,
       }),
@@ -173,7 +174,13 @@ it("loads and applies owned preferences before publishing the transport and rest
     proxy: { proxyRules: "http://system.example:8080" },
     environment: { HTTPS_PROXY: "http://system.example:8080" },
   });
+  expect(await f.client.resolve("https://example.com/")).toBe(
+    "http://system.example:8080",
+  );
   await f.client.save({ mode: "custom", url: "http://custom.example:7890" });
+  expect(await f.client.resolve("https://example.com/")).toBe(
+    "http://custom.example:7890",
+  );
   expect(
     JSON.parse(
       await readFile(

@@ -1,5 +1,5 @@
 {
-  "title": "Network proxy",
+  "title": "Network settings",
   "category": "system",
   "permissions": [
     "pal.network-proxy.read",
@@ -244,6 +244,33 @@
             "contract": "pal.network.transport",
             "operation": "fetch"
           }
+        },
+        {
+          "id": "pal.network-proxy.resolve",
+          "title": "Resolve application proxy routing",
+          "description": "Resolve application proxy routing",
+          "group": {
+            "id": "pal.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "解析应用代理路由",
+              "description": "解析应用代理路由"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.network-proxy.query",
+            "operation": "resolve"
+          }
         }
       ]
     },
@@ -256,12 +283,12 @@
             "version": 1
           },
           "content": {
-            "title": "Network proxy",
+            "title": "Network settings",
             "icon": "globe",
             "order": 70,
             "locales": {
               "zh-CN": {
-                "title": "网络代理"
+                "title": "网络设置"
               }
             },
             "component": {

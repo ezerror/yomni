@@ -23,6 +23,14 @@ export class NetworkProxyClient {
       this.scope,
     ) as Promise<NetworkProxySnapshot>;
   }
+  /** Resolve one destination through the application's active proxy policy. */
+  resolve(url: string) {
+    return this.handles.query.call(
+      "resolve",
+      { url },
+      this.scope,
+    ) as Promise<string>;
+  }
   save(settings: NetworkProxySettings) {
     return this.management().call(
       "save",

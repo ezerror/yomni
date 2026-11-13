@@ -1,25 +1,6 @@
-import { systemProxy } from "@yomni/plugin-sdk/browser";
+import { NetworkProxyClient } from "@yomni/plugin-sdk/network-proxy";
 import type { PluginConfigField, PluginContext } from "@yomni/plugin-sdk";
 export const config: Record<string, PluginConfigField> = {
-  proxyEnabled: {
-    type: "boolean",
-    title: "Custom HTTP proxy",
-    default: false,
-    description: "When disabled, use the system proxy. Enable to override it.",
-    locales: {
-      "zh-CN": {
-        title: "自定义 HTTP 代理",
-        description: "关闭时继承系统代理，开启后使用下方地址。",
-      },
-    },
-  },
-  proxyUrl: {
-    type: "string",
-    title: "HTTP proxy URL",
-    default: "http://127.0.0.1:7890",
-    maxLength: 2000,
-    locales: { "zh-CN": { title: "HTTP 代理地址" } },
-  },
   blockedSites: {
     type: "string",
     title: "Blocked hosts (one per line)",
@@ -68,18 +49,20 @@ export const config: Record<string, PluginConfigField> = {
 };
 export async function settings(host: PluginContext, projectId?: string) {
   const values = (await host.config?.read())?.values ?? {};
-  if (values.proxyEnabled && !String(values.proxyUrl ?? "").trim())
-    throw new Error("HTTP proxy URL is required when proxy is enabled");
   return {
     engine:
       values.searchEngine === "duckduckgo"
         ? ("duckduckgo" as const)
         : ("bing" as const),
     browserPath: String(values.browserPath ?? ""),
-    proxy: values.proxyEnabled
-      ? String(values.proxyUrl ?? "")
-      : await systemProxy(),
-    proxySource: values.proxyEnabled ? "custom" : "system",
+    resolveProxy: (url: string) => {
+      const query = host.services?.networkQuery;
+      if (!query)
+        throw new Error("Connect the application network service and retry.");
+      return new NetworkProxyClient({ query })
+        .withScope({ ...(projectId ? { projectId } : {}) })
+        .resolve(url);
+    },
     blocked: String(values.blockedSites ?? "")
       .split(/\s+/)
       .filter(Boolean)

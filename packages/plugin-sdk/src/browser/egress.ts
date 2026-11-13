@@ -2,6 +2,7 @@ import { createServer, request } from "node:http";
 import { connect, type Socket } from "node:net";
 import { lookup } from "node:dns/promises";
 import { publicAddress, webUrl } from "../net";
+import { proxyTunnel } from "./proxy-tunnel";
 
 /** Chromium uses this per-operation proxy so public-address validation applies to the actual socket. */
 export async function browserEgress(
@@ -9,17 +10,9 @@ export async function browserEgress(
   upstream = "",
   blocked: readonly RegExp[] = [],
   trace?: (phase: string, details?: Record<string, unknown>) => void,
+  resolveProxy?: (url: string) => Promise<string>,
 ) {
   const sockets = new Set<Socket>();
-  const proxy = upstream ? new URL(upstream) : undefined;
-  if (
-    proxy &&
-    (proxy.protocol !== "http:" ||
-      proxy.username ||
-      proxy.password ||
-      proxy.pathname !== "/")
-  )
-    throw new Error("Proxy must be an HTTP proxy URL without credentials");
   const track = (socket: Socket) => {
     sockets.add(socket);
     socket.once("close", () => sockets.delete(socket));
@@ -30,9 +23,15 @@ export async function browserEgress(
     if (blocked.some((rule) => rule.test(url.href)))
       throw new Error("SITE_BLOCKED");
     webUrl(url.href);
+    const endpoint = resolveProxy ? await resolveProxy(url.href) : upstream;
+    const proxy = endpoint ? new URL(endpoint) : undefined;
     if (proxy) {
       trace?.("dns.delegated", { host: url.hostname });
-      return { address: url.hostname.replace(/^\[|\]$/g, ""), family: 0 };
+      return {
+        address: url.hostname.replace(/^\[|\]$/g, ""),
+        family: 0,
+        proxy,
+      };
     }
     trace?.("dns.start", { host: url.hostname });
     const addresses = await lookup(url.hostname.replace(/^\[|\]$/g, ""), {
@@ -48,13 +47,20 @@ export async function browserEgress(
       addresses.some((item) => !publicAddress(item.address))
     )
       throw new Error("ADDRESS_BLOCKED");
-    return addresses.find((item) => item.family === 4) ?? addresses[0]!;
+    return {
+      ...(addresses.find((item) => item.family === 4) ?? addresses[0]!),
+      proxy,
+    };
   };
-  const tunnel = async (address: string, port: number): Promise<Socket> => {
+  const tunnel = async (
+    address: string,
+    port: number,
+    proxy?: URL,
+  ): Promise<Socket> => {
     trace?.("socket.connect", {
       address,
       port,
-      route: proxy ? "http-proxy" : "direct",
+      route: proxy ? proxy.protocol : "direct",
     });
     if (!proxy)
       return new Promise((resolve, reject) => {
@@ -65,34 +71,17 @@ export async function browserEgress(
           resolve(socket);
         });
       });
-    return new Promise((resolve, reject) => {
-      const destination = `${address.includes(":") ? `[${address}]` : address}:${port}`;
-      const req = request(proxy, {
-        method: "CONNECT",
-        path: destination,
-        headers: { Host: destination },
-        signal,
-        agent: false,
-      });
-      req.once("connect", (res, socket, head) => {
-        track(socket);
-        if (res.statusCode !== 200) {
-          socket.destroy();
-          reject(new Error(`PROXY_CONNECT_${res.statusCode}`));
-        } else {
-          if (head.length) socket.unshift(head);
-          resolve(socket);
-        }
-      });
-      req.once("error", reject);
-      req.end();
-    });
+    return proxyTunnel(proxy, address, port, signal, track);
   };
   const server = createServer(async (incoming, outgoing) => {
     try {
       const url = webUrl(incoming.url ?? "");
       const address = await target(url);
-      const socket = await tunnel(address.address, Number(url.port || 80));
+      const socket = await tunnel(
+        address.address,
+        Number(url.port || 80),
+        address.proxy,
+      );
       signal.throwIfAborted();
       const headers = { ...incoming.headers };
       delete headers["proxy-authorization"];
@@ -128,7 +117,11 @@ export async function browserEgress(
     try {
       const url = new URL(`https://${req.url ?? ""}`);
       const address = await target(url);
-      const socket = await tunnel(address.address, Number(url.port || 443));
+      const socket = await tunnel(
+        address.address,
+        Number(url.port || 443),
+        address.proxy,
+      );
       if (signal.aborted || client.destroyed) {
         socket.destroy();
         return;

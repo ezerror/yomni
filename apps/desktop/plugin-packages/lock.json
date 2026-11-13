@@ -23,17 +23,17 @@
       "id": "pal.agent-tools",
       "version": "1.0.0",
       "directory": "agent-tools",
-      "package": "pal.agent-tools-1.0.0-win32-x64-149-4ab02ee63336.pal.tgz",
+      "package": "pal.agent-tools-1.0.0-win32-x64-149-d66bd13c2d7a.pal.tgz",
       "packageName": "@yomni/plugin-agent-tools",
-      "sha256": "35d76f61ac2103ef1660baab07eb72aca243a8b94e36f4d3b21a127b7d90ddc4",
-      "generation": "4ab02ee6333641b161c5f79c5ce969956e0b41937b33a602a3f4b6e928bfacab",
+      "sha256": "eaf2ed6ebf1a0f19eae4c22f59cdd5a520cd579bac01274e572f88670eaabc25",
+      "generation": "d66bd13c2d7aa2cbc00721277fd67abf63d21340eb7908df76a5d3fb10f341b5",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/agent-tools",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "b741a619e36873d3a78e7359e28b98eca5954314",
         "dirty": true
       }
     },
@@ -74,16 +74,16 @@
       }
     },
     {
-      "sha256": "1ff68d3222e8f4f77840375e4143bb0651fcea7829bd7b00ff71c82bb41e9eea",
-      "generation": "395e8982b230ce8fb72e2feeae45da847b22e9b1d836da13a841c2fd0a7e81e1",
       "id": "pal.app-conversations",
       "version": "1.0.0",
+      "directory": "app-conversations",
       "package": "pal.app-conversations-1.0.0-win32-x64-149-395e8982b230.pal.tgz",
       "packageName": "@yomni/plugin-conversation-views",
+      "sha256": "1ff68d3222e8f4f77840375e4143bb0651fcea7829bd7b00ff71c82bb41e9eea",
+      "generation": "395e8982b230ce8fb72e2feeae45da847b22e9b1d836da13a841c2fd0a7e81e1",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
@@ -740,20 +740,20 @@
       }
     },
     {
+      "sha256": "588209c3b0a21a9a09b39ba41c4d7253e5bfc4dd8591646acdc9afca629af002",
+      "generation": "bc42160bab030de0243be10da7c31cc6f15e8c4faae2a24d0d26450868fd54b2",
       "id": "pal.network-proxy",
       "version": "1.0.0",
-      "directory": "network-proxy",
-      "package": "pal.network-proxy-1.0.0-win32-x64-149-5020e8282808.pal.tgz",
+      "package": "pal.network-proxy-1.0.0-win32-x64-149-bc42160bab03.pal.tgz",
       "packageName": "@yomni/plugin-network-proxy",
-      "sha256": "3122b8888aa0d74386a8817b4d2b6350cfac8491db8293c45e3345a753543b35",
-      "generation": "5020e8282808026c00f2c90313bbaa1dcf7268eb1587ffdf3303c24919e9c61f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "network-proxy",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/network-proxy",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "b741a619e36873d3a78e7359e28b98eca5954314",
         "dirty": true
       }
     },
@@ -797,17 +797,17 @@
       "id": "pal.plugin-manager",
       "version": "1.0.0",
       "directory": "plugin-manager",
-      "package": "pal.plugin-manager-1.0.0-win32-x64-149-ede0d7a3159a.pal.tgz",
+      "package": "pal.plugin-manager-1.0.0-win32-x64-149-5b157f76af89.pal.tgz",
       "packageName": "@yomni/plugin-plugin-manager",
-      "sha256": "1f5acdc82e99e8311955d85dc34fd2f4204dc7e6212566c06c3af30cb76e0b7d",
-      "generation": "ede0d7a3159a4b3b83530a9ba3539d3f93a8896986f2fe388144a9e80e6aaa84",
+      "sha256": "0b6f4c591610eb990d44197e30e4aa6d952163540b2919a38dfc83d0fb8c1b26",
+      "generation": "5b157f76af896c3b29ebd738718306ee6ae3acf3aa901cf24bd0e976904b3ea8",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/plugin-manager",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "b741a619e36873d3a78e7359e28b98eca5954314",
         "dirty": true
       }
     },
@@ -923,17 +923,17 @@
       "id": "pal.settings",
       "version": "1.0.0",
       "directory": "settings",
-      "package": "pal.settings-1.0.0-win32-x64-149-b01504e6436b.pal.tgz",
+      "package": "pal.settings-1.0.0-win32-x64-149-c244c32daf84.pal.tgz",
       "packageName": "@yomni/plugin-settings",
-      "sha256": "e997318d14149e74eb3d49eb980717d54ff290ced54024f93fdc8dd2b2f7ec56",
-      "generation": "b01504e6436b24e088f4a3a4142a73fdabd81ded3d0e752f719b1a292f80ab6b",
+      "sha256": "183161c22bb784d604c95065cfa64a41364d80d78615d4a73265ad31b5f9ec59",
+      "generation": "c244c32daf848338f310e8ef16f8e801dffef1b9486d11796b292c90f707022d",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/settings",
-        "commit": "d38619129eb2196d7efb68aa5f296d5c67143f54",
+        "commit": "b741a619e36873d3a78e7359e28b98eca5954314",
         "dirty": true
       }
     },
@@ -1100,16 +1100,16 @@
       }
     },
     {
-      "sha256": "e0e9d5ab95ba407ef6b2077d0fa1601a34f579f428a9489ce5dfe8b2e0174717",
-      "generation": "56ec86d7a764d51c7125b640a026e3c1d8602df58bb576a626cb5f9e0e7ebb57",
       "id": "pal.voice-input",
       "version": "0.1.1",
+      "directory": "voice-input",
       "package": "pal.voice-input-0.1.1-win32-x64-149-56ec86d7a764.pal.tgz",
       "packageName": "@yomni/plugin-voice-input",
+      "sha256": "e0e9d5ab95ba407ef6b2077d0fa1601a34f579f428a9489ce5dfe8b2e0174717",
+      "generation": "56ec86d7a764d51c7125b640a026e3c1d8602df58bb576a626cb5f9e0e7ebb57",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "voice-input",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/voice-input",
@@ -1139,17 +1139,17 @@
       "id": "pal.websearch",
       "version": "0.1.2",
       "directory": "websearch",
-      "package": "pal.websearch-0.1.2-win32-x64-149-4573bd23b34e.pal.tgz",
+      "package": "pal.websearch-0.1.2-win32-x64-149-b0f0a2542aaf.pal.tgz",
       "packageName": "@yomni/plugin-websearch",
-      "sha256": "bb7ed5d54a3d1455981d1ca1ee2062355438cf11ec79c30ca457028e60e7f014",
-      "generation": "4573bd23b34ea67bdcacbb175951a511e7f3d64076d4c9790e9e8af2589bd83c",
+      "sha256": "f3e93929193720bbe8f8f55a632526ff43be0717cdbee0d7942cc145aa5c5a05",
+      "generation": "b0f0a2542aaf35dccc7758fd74311f367be85cbbd45b3f5dc27cc459105e6dcc",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/websearch",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "b741a619e36873d3a78e7359e28b98eca5954314",
         "dirty": true
       }
     },

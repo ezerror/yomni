@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import {
   parseSettingsNavigation,
+  migrateSettingsNavigation,
   resolveSettingsNavigation,
   type SettingsNavigationEntry,
   type SettingsNavigationLayout,
 } from "./settings-navigation-layout";
 
-const key = "pal.settings.navigation.v1";
+const key = "pal.settings.navigation.v2";
+const legacyKey = "pal.settings.navigation.v1";
 const changed = "pal.settings.navigation.changed";
 const read = () => parseSettingsNavigation(localStorage.getItem(key));
 
@@ -15,6 +17,21 @@ export function useSettingsNavigation(
   entries: readonly SettingsNavigationEntry[],
 ) {
   const [saved, setSaved] = useState(read);
+  useEffect(() => {
+    if (
+      localStorage.getItem(key) ||
+      !entries.some((entry) => entry.section === "network")
+    )
+      return;
+    const migrated = migrateSettingsNavigation(
+      parseSettingsNavigation(localStorage.getItem(legacyKey)),
+      entries,
+    );
+    if (migrated) {
+      localStorage.setItem(key, JSON.stringify(migrated));
+      setSaved(migrated);
+    }
+  }, [entries]);
   useEffect(() => {
     const update = () => setSaved(read());
     const storage = (event: StorageEvent) => {
@@ -29,7 +46,10 @@ export function useSettingsNavigation(
   }, []);
   const save = (layout: SettingsNavigationLayout | null) => {
     if (layout) localStorage.setItem(key, JSON.stringify(layout));
-    else localStorage.removeItem(key);
+    else {
+      localStorage.removeItem(key);
+      localStorage.removeItem(legacyKey);
+    }
     setSaved(layout);
     window.dispatchEvent(new Event(changed));
   };

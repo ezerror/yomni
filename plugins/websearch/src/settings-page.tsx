@@ -7,7 +7,6 @@ import {
   DialogNotice,
   Input,
   Select,
-  Switch,
   Textarea,
   UiProvider,
 } from "@yomni/ui";
@@ -41,11 +40,7 @@ export function SearchSettings() {
       className="search-settings-ui mu-settings-codex"
     >
       <SettingsPage
-        title={t("代理和搜索引擎", "Proxy and search engines")}
-        description={t(
-          "配置网络连接与网页搜索，应用于所有项目。",
-          "Configure network access and web search for all projects.",
-        )}
+        title={t("搜索引擎设置", "Search engine settings")}
         actions={
           <span
             className="settings-save-feedback"
@@ -63,38 +58,8 @@ export function SearchSettings() {
         ) : (
           <>
             <SettingsColumns columns={1}>
-              <SettingsPanel title={t("连接与搜索", "Connection and search")}>
+              <SettingsPanel title={t("搜索引擎", "Search engine")}>
                 <Form columns={2}>
-                  <FormItem
-                    variant="inline"
-                    span="full"
-                    label={t("自定义 HTTP 代理", "Custom HTTP proxy")}
-                    description={t(
-                      "关闭时自动继承系统代理",
-                      "Uses the system proxy when disabled",
-                    )}
-                  >
-                    <Switch
-                      label={t("自定义 HTTP 代理", "Custom HTTP proxy")}
-                      checked={!!s.values.proxyEnabled}
-                      onCheckedChange={(value) => change("proxyEnabled", value)}
-                    />
-                  </FormItem>
-                  <FormItem
-                    variant="inline"
-                    controlWidth="long"
-                    span="full"
-                    label={t("代理地址", "Proxy URL")}
-                  >
-                    <Input
-                      label={t("代理地址", "Proxy URL")}
-                      hideLabel
-                      disabled={!s.values.proxyEnabled || s.busy}
-                      placeholder="http://127.0.0.1:7890"
-                      value={String(s.values.proxyUrl ?? "")}
-                      onChange={(value) => change("proxyUrl", value)}
-                    />
-                  </FormItem>
                   <FormItem
                     variant="inline"
                     label={t("搜索引擎", "Search engine")}

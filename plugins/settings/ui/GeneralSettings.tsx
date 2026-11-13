@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { ReactNode } from "react";
 import { resolveLocale } from "@yomni/contracts";
 import { Select } from "@yomni/ui/primitives";
 import {
@@ -17,7 +18,7 @@ const languages = [
   { value: "en", label: "English" },
   { value: "zh-CN", label: "简体中文" },
 ];
-export function GeneralSettings() {
+export function GeneralSettings({ children }: { children?: ReactNode }) {
   const { t, i18n } = useTranslation("core");
   const zh = i18n.language.startsWith("zh");
   const presentation = useSettingsPresentation();
@@ -59,6 +60,7 @@ export function GeneralSettings() {
           </FormItem>
         </Form>
       </SettingsPanel>
+      {children}
     </SettingsPage>
   );
 }

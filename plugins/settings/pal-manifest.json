@@ -85,21 +85,14 @@
                     "type": "string"
                   }
                 },
-                "required": [
-                  "module",
-                  "export"
-                ],
+                "required": ["module", "export"],
                 "additionalProperties": false
               },
               "props": {
                 "type": "object"
               }
             },
-            "required": [
-              "title",
-              "component",
-              "props"
-            ],
+            "required": ["title", "component", "props"],
             "additionalProperties": false
           }
         }
@@ -107,6 +100,14 @@
       "slots": [
         {
           "id": "pal.settings.sections",
+          "version": 1,
+          "kind": {
+            "id": "pal.settings.section",
+            "version": 1
+          }
+        },
+        {
+          "id": "pal.settings.general.panels",
           "version": 1,
           "kind": {
             "id": "pal.settings.section",

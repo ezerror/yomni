@@ -44,6 +44,10 @@ export class NativeNetworkAdapter implements NativeNetworkPorts {
       systemProxy: await resolveSystemProxy(this.originalEnvironment),
     };
   }
+  async resolveProxy(url: string) {
+    await this.queue;
+    return session.defaultSession.resolveProxy(url);
+  }
   configure(
     value: NativeNetworkConfiguration,
     signal: AbortSignal,
