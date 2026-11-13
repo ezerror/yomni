@@ -113,17 +113,17 @@
       "id": "pal.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-8a6fd0979f0a.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-61597a21c204.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "f0f4a87b7c42664393dd521c0313c351bbe1abdbce15974ba60fcc37ef7771a8",
-      "generation": "8a6fd0979f0a1c023b597006f1115af394e86269d878579211e8b8f3ae52981f",
+      "sha256": "e0b92b8e64624b0779f65e606a46e9f670a1b48713812a3dc67c5b7fb5769cab",
+      "generation": "61597a21c204720cf1f2e01b1c99f3361aacd43a71dfb06fab89c641f40ee51a",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
-        "commit": "45c31591ad0924abf7c9c718a3f24e3ee66fc5a5",
+        "commit": "e120f54d529113f3712e0ddf5d0eb5951c4b9d50",
         "dirty": true
       }
     },
@@ -509,17 +509,17 @@
       "id": "pal.hooks",
       "version": "0.1.0",
       "directory": "hooks",
-      "package": "pal.hooks-0.1.0-win32-x64-149-c8df896268ca.pal.tgz",
+      "package": "pal.hooks-0.1.0-win32-x64-149-20d5402beca2.pal.tgz",
       "packageName": "@yomni/plugin-hooks",
-      "sha256": "b7af9be87953eea6f701a10317ba080d7b3fe360b2c0bc4601e99c9af61876ca",
-      "generation": "c8df896268ca1f19291268dc24e1ecdb5e2cc6370430570b605acce3a144609e",
+      "sha256": "4c1bd69dbb598b5662bd22e29552821c316e9d7512354e523bee9c21a2456ac2",
+      "generation": "20d5402beca2f71873c04261de62b9b613afb5688c2d2767254980b40227ba23",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/hooks",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "e120f54d529113f3712e0ddf5d0eb5951c4b9d50",
         "dirty": true
       }
     },
@@ -740,20 +740,20 @@
       }
     },
     {
-      "sha256": "588209c3b0a21a9a09b39ba41c4d7253e5bfc4dd8591646acdc9afca629af002",
-      "generation": "bc42160bab030de0243be10da7c31cc6f15e8c4faae2a24d0d26450868fd54b2",
       "id": "pal.network-proxy",
       "version": "1.0.0",
-      "package": "pal.network-proxy-1.0.0-win32-x64-149-bc42160bab03.pal.tgz",
+      "directory": "network-proxy",
+      "package": "pal.network-proxy-1.0.0-win32-x64-149-d579eb094037.pal.tgz",
       "packageName": "@yomni/plugin-network-proxy",
+      "sha256": "10989bfeae5e15d9b17b060d3a69e4aad7d572e3b861d8e4d673745beeb76d1d",
+      "generation": "d579eb0940372015a208967cb379895b2b627dea419794a87dfae8298160130c",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "network-proxy",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/network-proxy",
-        "commit": "b741a619e36873d3a78e7359e28b98eca5954314",
+        "commit": "e120f54d529113f3712e0ddf5d0eb5951c4b9d50",
         "dirty": true
       }
     },
@@ -761,17 +761,17 @@
       "id": "pal.notifications",
       "version": "0.1.1",
       "directory": "notifications",
-      "package": "pal.notifications-0.1.1-win32-x64-149-e8277cd1dd27.pal.tgz",
+      "package": "pal.notifications-0.1.1-win32-x64-149-51862f5f19c4.pal.tgz",
       "packageName": "@yomni/plugin-notifications",
-      "sha256": "93019e7ae274ca6518a657b3e6d279771239018fe6bd971ddcbd1cc350837729",
-      "generation": "e8277cd1dd2788cd36aefd7f45baf66908b0a60b0e84770da69a7badf1027c33",
+      "sha256": "4815711ccbd3bde6be3dde1e0079a3058b902e8cbefd6a85b986dd663167608f",
+      "generation": "51862f5f19c4cc698ac54141068aaac18e869a26fdf02be9af12f24be8da3a2b",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/notifications",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "e120f54d529113f3712e0ddf5d0eb5951c4b9d50",
         "dirty": true
       }
     },
@@ -920,20 +920,20 @@
       }
     },
     {
+      "sha256": "5e1474ce20f3e9ec7dae57530d471fdee210d4dee4fb487ddb24eac1fd95f3cf",
+      "generation": "11d1704f1166e95d4220746d19f3207b12dcc08c9134e3067707ecadd816bea3",
       "id": "pal.settings",
       "version": "1.0.0",
-      "directory": "settings",
-      "package": "pal.settings-1.0.0-win32-x64-149-c244c32daf84.pal.tgz",
+      "package": "pal.settings-1.0.0-win32-x64-149-11d1704f1166.pal.tgz",
       "packageName": "@yomni/plugin-settings",
-      "sha256": "183161c22bb784d604c95065cfa64a41364d80d78615d4a73265ad31b5f9ec59",
-      "generation": "c244c32daf848338f310e8ef16f8e801dffef1b9486d11796b292c90f707022d",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "settings",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/settings",
-        "commit": "b741a619e36873d3a78e7359e28b98eca5954314",
+        "commit": "e120f54d529113f3712e0ddf5d0eb5951c4b9d50",
         "dirty": true
       }
     },

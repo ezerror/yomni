@@ -107,7 +107,7 @@ export function NetworkSettings(): React.JSX.Element {
   };
 
   return (
-    <SettingsPage title={label("网络设置", "Network settings")}>
+    <SettingsPage title={label("网络", "Network")}>
       <SettingsPanel title={label("代理", "Proxy")}>
         <Form>
           <FormItem variant="inline" label={label("代理模式", "Proxy mode")}>

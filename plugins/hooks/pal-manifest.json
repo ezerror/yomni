@@ -1,10 +1,10 @@
 {
-  "title": "Lifecycle hooks",
+  "title": "Hooks",
   "category": "automation",
   "icon": "terminal",
   "locales": {
     "zh-CN": {
-      "name": "生命周期钩子",
+      "name": "Hooks",
       "description": "为消息、工具和会话事件配置项目命令钩子。"
     }
   },
@@ -25,13 +25,13 @@
     }
   },
   "settings": {
-    "title": "Lifecycle hooks",
+    "title": "Hooks",
     "frontend": "settings",
     "waitForReady": true,
     "width": "wide",
     "locales": {
       "zh-CN": {
-        "title": "生命周期钩子"
+        "title": "Hooks"
       }
     }
   },

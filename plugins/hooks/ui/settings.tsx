@@ -187,7 +187,7 @@ function HookSettings() {
       className="hooks-settings-ui mu-settings-codex"
     >
       <SettingsPage
-        title={t("生命周期钩子", "Lifecycle hooks")}
+        title={t("Hooks", "Hooks")}
         description={t(
           "在项目工作区执行命令。事件以 JSON 写入标准输入。修改后保存，下一次事件生效。",
           "Run commands in the project workspace. Events arrive as JSON on stdin. Save changes for the next event.",

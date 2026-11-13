@@ -18,7 +18,7 @@ import {
   MODELS_GROUP,
   PLUGINS_GROUP,
   OTHER_GROUP,
-  isDefaultSettingsGroup,
+  UNGROUPED,
   moveSettingsNavigation,
   removeSettingsNavigationGroup,
   type SettingsNavigationEntry,
@@ -32,9 +32,9 @@ const messages = {
   en: {
     settings: "Settings",
     application: "Personal",
-    models: "Models and connections",
-    plugins: "Plugins and execution",
-    other: "Other settings",
+    models: "Connections",
+    plugins: "Integrations",
+    other: "Plugin provided",
     organize: "Organize settings",
     create: "New category",
     rename: "Rename category",
@@ -42,7 +42,8 @@ const messages = {
     reset: "Restore default layout",
     resetNotice:
       "Restore the default categories and order? Your settings values will stay the same.",
-    removeNotice: "Pages in this category will move to Other settings.",
+    removeNotice:
+      "Only the category is removed. Its settings pages remain available in Plugin provided or without a category.",
     name: "Category name",
     save: "Save",
     cancel: "Cancel",
@@ -51,16 +52,16 @@ const messages = {
   zh: {
     settings: "设置",
     application: "个人",
-    models: "模型与连接",
-    plugins: "插件与运行",
-    other: "其他设置",
+    models: "连接",
+    plugins: "集成",
+    other: "插件提供",
     organize: "整理设置",
     create: "新建分类",
     rename: "重命名分类",
     remove: "删除分类",
     reset: "恢复默认布局",
     resetNotice: "恢复默认分类和顺序？已保存的设置值保持不变。",
-    removeNotice: "此分类中的页面将移至“其他设置”。",
+    removeNotice: "仅删除分类，其中的设置页会保留在“插件提供”或无分类列表中。",
     name: "分类名称",
     save: "保存",
     cancel: "取消",
@@ -76,34 +77,41 @@ export function SettingsNavigation({
   section,
   locale,
   onSelect,
+  ready = true,
 }: {
   entries: readonly SettingsNavigationItem[];
   section: string;
   locale: string;
   onSelect(section: string): void;
+  ready?: boolean;
 }) {
   const labels = messages[locale.startsWith("zh") ? "zh" : "en"];
-  const { layout, save } = useSettingsNavigation(entries);
+  const { layout, save } = useSettingsNavigation(entries, ready);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [name, setName] = useState("");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const byId = new Map(entries.map((entry) => [entry.id, entry]));
-  const groups = layout.groups.map((group) => ({
-    id: group.id,
-    label:
-      group.name ??
-      (group.id === APPLICATION_GROUP
-        ? labels.application
-        : group.id === MODELS_GROUP
-          ? labels.models
-          : group.id === PLUGINS_GROUP
-            ? labels.plugins
-            : group.id === OTHER_GROUP
-              ? labels.other
-              : ""),
-    items: group.items.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
-  }));
+  const groups = layout.groups
+    .map((group) => ({
+      id: group.id,
+      label:
+        group.name ??
+        (group.id === APPLICATION_GROUP
+          ? labels.application
+          : group.id === MODELS_GROUP
+            ? labels.models
+            : group.id === PLUGINS_GROUP
+              ? labels.plugins
+              : group.id === OTHER_GROUP
+                ? labels.other
+                : ""),
+      items: group.items.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
+    }))
+    .filter(
+      (group) =>
+        ![OTHER_GROUP, UNGROUPED].includes(group.id) || group.items.length > 0,
+    );
   const openName = (kind: "create" | "rename", groupId?: string) => {
     setName(groups.find((group) => group.id === groupId)?.label ?? "");
     setEditor({ kind, ...(groupId ? { groupId } : {}) });
@@ -182,8 +190,9 @@ export function SettingsNavigation({
               )
             }
             groupActions={(group) =>
-              editor?.kind === "rename" &&
-              editor.groupId === group.id ? null : (
+              group.id === UNGROUPED ||
+              (editor?.kind === "rename" &&
+                editor.groupId === group.id) ? null : (
                 <Tooltip
                   content={labels.actions}
                   open={openMenu === group.id || !!editor ? false : undefined}
@@ -200,18 +209,11 @@ export function SettingsNavigation({
                           label: labels.rename,
                           onSelect: () => openName("rename", group.id),
                         },
-                        ...(!isDefaultSettingsGroup(group.id)
-                          ? [
-                              {
-                                label: labels.remove,
-                                onSelect: () =>
-                                  setEditor({
-                                    kind: "remove",
-                                    groupId: group.id,
-                                  }),
-                              },
-                            ]
-                          : []),
+                        {
+                          label: labels.remove,
+                          onSelect: () =>
+                            setEditor({ kind: "remove", groupId: group.id }),
+                        },
                       ]}
                     />
                   </span>

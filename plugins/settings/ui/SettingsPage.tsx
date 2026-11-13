@@ -87,6 +87,7 @@ export function SettingsPage(props: SettingsProps) {
   };
   const close = props.onClose ?? props.onBack;
   const [pages, setPages] = useState<readonly PluginSettingsDescriptor[]>([]);
+  const [pagesReady, setPagesReady] = useState(false);
   const [themeIds, setThemeIds] = useState<readonly string[]>([]);
   const [activeTheme, setActiveTheme] = useState(() =>
     themePluginIdFor(readThemePreferences()),
@@ -117,6 +118,7 @@ export function SettingsPage(props: SettingsProps) {
         ]);
         if (!isCurrent()) return;
         setPages(found);
+        setPagesReady(true);
         setThemeIds(
           catalog.plugins
             .filter((item) => item.manifest.theme)
@@ -208,6 +210,7 @@ export function SettingsPage(props: SettingsProps) {
       section={section}
       locale={locale}
       onSelect={choose}
+      ready={pagesReady && sections.ready}
     />
   );
   return (

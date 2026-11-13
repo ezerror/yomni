@@ -599,7 +599,7 @@ export const en: Record<keyof typeof zhCN, string> = {
   "settings.generalDescription":
     "Manage interface preferences and model services.",
   "settings.language": "Interface language",
-  "theme.title": "Theme",
+  "theme.title": "Appearance",
   "theme.description":
     "Adjust appearance, fonts and reading density. Changes apply immediately.",
   "theme.reset": "Reset defaults",

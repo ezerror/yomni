@@ -44,7 +44,7 @@ export function NotificationSettings() {
   ];
   return (
     <SettingsPage
-      title={text("消息与通知", "Notifications")}
+      title={text("通知", "Notifications")}
       description={text(
         "所有项目共用。提醒关闭后，消息仍会保存在消息中心。",
         "Applies to every project. Muting reminders does not remove history.",

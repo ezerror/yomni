@@ -1,5 +1,5 @@
 {
-  "title": "Network settings",
+  "title": "Network",
   "category": "system",
   "permissions": [
     "pal.network-proxy.read",
@@ -283,12 +283,12 @@
             "version": 1
           },
           "content": {
-            "title": "Network settings",
+            "title": "Network",
             "icon": "globe",
             "order": 70,
             "locales": {
               "zh-CN": {
-                "title": "网络设置"
+                "title": "网络"
               }
             },
             "component": {

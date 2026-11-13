@@ -172,7 +172,7 @@ export function AnimatedSidebarGroup({
       className={cx("mu-animated-sidebar-group", className)}
       data-unread-collapsed={(!expanded && unread) || undefined}
     >
-      {open && (
+      {open && (label || labelContent || actions) && (
         <div className="mu-animated-sidebar-group-heading">
           {collapsible ? (
             <button

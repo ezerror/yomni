@@ -7,6 +7,7 @@ import {
   parseSettingsNavigation,
   removeSettingsNavigationGroup,
   resolveSettingsNavigation,
+  UNGROUPED,
 } from "../ui/settings-navigation-layout.ts";
 
 const entries = [
@@ -84,7 +85,11 @@ test("deleting a custom category returns pages to Other settings", () => {
     "terminal",
   ]);
   assert.equal(next.groups.length, 4);
-  assert.equal(removeSettingsNavigationGroup(next, "other"), next);
+  assert(
+    !removeSettingsNavigationGroup(next, "other").groups.some(
+      (group) => group.id === "other",
+    ),
+  );
 });
 test("saved layouts round-trip; reset recomputes current defaults", () => {
   const custom = moveSettingsNavigation(
@@ -99,7 +104,7 @@ test("saved layouts round-trip; reset recomputes current defaults", () => {
   );
 });
 test("unreadable preferences fall back to defaults rather than losing pages", () => {
-  for (const data of [null, "broken", "null", '{"groups":[]}'])
+  for (const data of [null, "broken", "null", '{"groups":{}}'])
     assert.equal(parseSettingsNavigation(data), null);
 });
 
@@ -122,10 +127,10 @@ test("application pages use finer owner-defined defaults", () => {
     [
       [
         "application",
-        ["theme", "accounts", "storage", "notifications", "network"],
+        ["theme", "notifications", "network", "accounts", "storage"],
       ],
-      ["models", ["models", "connectors"]],
-      ["plugins", ["plugins"]],
+      ["models", ["models", "plugins", "connectors"]],
+      ["plugins", []],
       ["other", ["plugin:terminal"]],
     ],
   );
@@ -143,10 +148,15 @@ test("upgrades existing product groups while preserving custom categories and un
   const upgraded = migrateSettingsNavigation(saved, entries);
   assert.deepEqual(
     upgraded.groups.map((group) => group.items),
-    [["general", "network"], [], ["browser"], ["terminal"]],
+    [["general", "network"], [], [], ["browser"], ["terminal"]],
   );
   const custom = moveSettingsNavigation(saved, "network", "custom:work");
-  assert.deepEqual(migrateSettingsNavigation(custom, entries), custom);
+  assert.deepEqual(
+    migrateSettingsNavigation(custom, entries).groups.find(
+      (group) => group.id === "custom:work",
+    ),
+    custom.groups.find((group) => group.id === "custom:work"),
+  );
 });
 
 test("existing two-group custom arrangements are preserved until explicit reset", () => {
@@ -162,5 +172,95 @@ test("existing two-group custom arrangements are preserved until explicit reset"
   assert.deepEqual(
     resolveSettingsNavigation(null, entries).groups.map((group) => group.id),
     ["application", "models", "plugins", "other"],
+  );
+});
+
+test("defaults follow the reference order regardless of contribution registration order", () => {
+  const ordered = [
+    [
+      "general",
+      "theme",
+      "notifications",
+      "network",
+      "accounts",
+      "plugin:pal.pets",
+      "storage",
+      "plugin:pal.usage",
+    ],
+    ["models", "plugins", "connectors"],
+    [
+      "plugin:pal.browser",
+      "plugin:pal.terminal",
+      "plugin:pal.agents",
+      "plugin:pal.imagegen",
+      "plugin:pal.computer-use",
+      "plugin:pal.prompt-manager",
+      "plugin:pal.hooks",
+    ],
+    ["plugin:example.external"],
+  ];
+  const pages = ordered
+    .flat()
+    .reverse()
+    .map((section) => ({ id: section, section }));
+  assert.deepEqual(
+    defaultSettingsNavigation(pages).groups.map((group) => group.items),
+    ordered,
+  );
+});
+
+test("every named category can be removed without losing pages or returning after reload", () => {
+  let layout = defaultSettingsNavigation(entries);
+  for (const id of ["application", "models", "plugins", "other"])
+    layout = removeSettingsNavigationGroup(layout, id);
+  assert.deepEqual(
+    layout.groups.map((group) => group.id),
+    [UNGROUPED],
+  );
+  assert.deepEqual(
+    new Set(layout.groups[0].items),
+    new Set(entries.map((entry) => entry.id)),
+  );
+  const restored = resolveSettingsNavigation(
+    parseSettingsNavigation(JSON.stringify(layout)),
+    [...entries, { id: "added", section: "plugin:example.added" }],
+  );
+  assert.deepEqual(
+    restored.groups.map((group) => group.id),
+    [UNGROUPED],
+  );
+  assert(restored.groups[0].items.includes("added"));
+  assert.deepEqual(parseSettingsNavigation('{"groups":[]}'), { groups: [] });
+});
+
+test("an available known page joins its product category while a deleted category remains deleted", () => {
+  const layout = defaultSettingsNavigation(entries);
+  const page = { id: "pet", section: "plugin:pal.pets" };
+  assert(
+    resolveSettingsNavigation(layout, [
+      ...entries,
+      page,
+    ]).groups[0].items.includes("pet"),
+  );
+  const deleted = removeSettingsNavigationGroup(layout, "application");
+  const result = resolveSettingsNavigation(deleted, [...entries, page]);
+  assert(!result.groups.some((group) => group.id === "application"));
+  assert(
+    result.groups.find((group) => group.id === "other").items.includes("pet"),
+  );
+});
+
+test("migration also relocates a disabled product page without losing its stored identity", () => {
+  const saved = {
+    groups: [
+      { id: "application", items: ["general"] },
+      { id: "other", items: ["page:pal.computer-use"] },
+    ],
+  };
+  const migrated = migrateSettingsNavigation(saved, entries);
+  assert(
+    migrated.groups
+      .find((group) => group.id === "plugins")
+      .items.includes("page:pal.computer-use"),
   );
 });

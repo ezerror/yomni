@@ -367,9 +367,9 @@ export const zhCN = {
   "tools.name": "工具名称",
   "tools.allowAlways": "同意且不再询问",
   "tools.remember.project":
-    "不再询问仅适用于当前项目中的此工具（包括不同参数）。可在通用设置中撤销。",
+    "不再询问仅适用于当前项目中的此工具（包括不同参数）。可在常规设置中撤销。",
   "tools.remember.session":
-    "不再询问仅适用于当前会话中的此工具（包括不同参数），重启后失效。可在通用设置中撤销。",
+    "不再询问仅适用于当前会话中的此工具（包括不同参数），重启后失效。可在常规设置中撤销。",
   "tools.remembered": "工具授权",
   "tools.rememberedDescription":
     "已选择不再询问的工具。撤销后，下次执行将重新请求确认。",
@@ -552,12 +552,12 @@ export const zhCN = {
     "确定删除“{{title}}”吗？将清除本地消息、摘要、日志及不再被其他会话使用的附件，无法恢复。",
   "settings.back": "返回对话",
   "settings.sections": "设置分类",
-  "settings.general": "通用设置",
+  "settings.general": "常规",
 
   "settings.scopeHint": "偏好设置与 API 配置",
   "settings.generalDescription": "管理界面与语言偏好。",
   "settings.language": "界面语言",
-  "theme.title": "主题设置",
+  "theme.title": "外观",
   "theme.description": "调整外观、字体和正文阅读密度，修改会立即生效。",
   "theme.reset": "恢复默认",
   "theme.mode": "外观",

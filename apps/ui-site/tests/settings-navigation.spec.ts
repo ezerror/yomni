@@ -58,8 +58,10 @@ for (const theme of ["light", "dark"])
       "general",
       "theme",
       "notifications",
+      "network",
     ]);
     expect(await ids(page, "other")).toEqual([
+      "approvals",
       "plugin:terminal",
       "plugin:browser",
     ]);
@@ -70,19 +72,19 @@ for (const theme of ["light", "dark"])
     );
     await expect
       .poll(() => ids(page, "other"))
-      .toEqual(["plugin:browser", "plugin:terminal"]);
+      .toEqual(["approvals", "plugin:browser", "plugin:terminal"]);
     await drag(
       page,
       "network",
-      group(page, "other").getByText("Other settings", { exact: true }),
+      group(page, "other").getByText("Plugin provided", { exact: true }),
     );
     await expect
       .poll(() => ids(page, "other"))
-      .toEqual(["plugin:browser", "plugin:terminal", "network"]);
+      .toEqual(["approvals", "plugin:browser", "plugin:terminal", "network"]);
     await page.reload();
     await expect
       .poll(() => ids(page, "other"))
-      .toEqual(["plugin:browser", "plugin:terminal", "network"]);
+      .toEqual(["approvals", "plugin:browser", "plugin:terminal", "network"]);
     await page
       .getByRole("button", { name: "Network proxy", exact: true })
       .click();
@@ -183,7 +185,12 @@ test("custom categories survive rename, disabled plugins and new pages; reset pr
   );
   await expect
     .poll(() => ids(page, "other"))
-    .toEqual(["plugin:terminal", "plugin:browser", "plugin:extra"]);
+    .toEqual([
+      "approvals",
+      "plugin:terminal",
+      "plugin:browser",
+      "plugin:extra",
+    ]);
 });
 
 test("supports keyboard movement, cancel, Chinese labels and synchronization between windows", async ({
@@ -202,20 +209,20 @@ test("supports keyboard movement, cancel, Chinese labels and synchronization bet
   }
   await expect
     .poll(() => ids(second, "other"))
-    .toEqual(["plugin:terminal", "plugin:browser", "general"]);
+    .toEqual(["approvals", "plugin:terminal", "plugin:browser", "general"]);
   await expect(
     page.getByRole("button", { name: "General", exact: true }),
   ).toBeFocused();
   await page.keyboard.press("Alt+ArrowUp");
   await expect
     .poll(() => ids(page, "other"))
-    .toEqual(["plugin:terminal", "general", "plugin:browser"]);
+    .toEqual(["approvals", "plugin:terminal", "general", "plugin:browser"]);
   await page.getByRole("button", { name: "New category", exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Language", exact: true }).click();
   await expect(
-    group(page, "application").getByText("通用设置", { exact: true }),
+    group(page, "application").getByText("个人", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "整理设置", exact: true }),
@@ -234,27 +241,25 @@ test("default category names persist across windows and languages; inline editin
   await category.hover();
   await category
     .getByRole("button", {
-      name: "Category actions: General settings",
+      name: "Category actions: Personal",
       exact: true,
     })
     .click();
   await expect(
     page.getByRole("menuitem", { name: "Delete category", exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   await page
     .getByRole("menuitem", { name: "Rename category", exact: true })
     .click();
   const input = page.getByRole("textbox", { name: "Category name" });
   await expect(input).toBeFocused();
-  await expect(input).toHaveValue("General settings");
+  await expect(input).toHaveValue("Personal");
   await input.fill("My preferences");
   await input.press("Escape");
-  await expect(
-    category.getByText("General settings", { exact: true }),
-  ).toBeVisible();
+  await expect(category.getByText("Personal", { exact: true })).toBeVisible();
   await category
     .getByRole("button", {
-      name: "Category actions: General settings",
+      name: "Category actions: Personal",
       exact: true,
     })
     .click();
@@ -272,7 +277,7 @@ test("default category names persist across windows and languages; inline editin
     category.getByText("My preferences", { exact: true }),
   ).toBeVisible();
   await expect(
-    group(page, "models").getByText("模型与连接", { exact: true }),
+    group(page, "models").getByText("连接", { exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "新建分类", exact: true }).click();
   await page.getByRole("textbox", { name: "分类名称" }).fill(" ");
@@ -291,9 +296,9 @@ test("default category names persist across windows and languages; inline editin
     .getByRole("dialog")
     .getByRole("button", { name: "恢复默认布局", exact: true })
     .click();
-  await expect(category.getByText("通用设置", { exact: true })).toBeVisible();
+  await expect(category.getByText("个人", { exact: true })).toBeVisible();
   await expect(
-    group(second, "application").getByText("General settings", { exact: true }),
+    group(second, "application").getByText("Personal", { exact: true }),
   ).toBeVisible();
   await second.close();
 });
@@ -320,7 +325,7 @@ test("inline Escape preserves the real settings dialog and its fixed footer", as
   ).toBeFocused();
   await dialog
     .getByRole("button", {
-      name: "Category actions: General settings",
+      name: "Category actions: Personal",
       exact: true,
     })
     .click();
@@ -331,7 +336,7 @@ test("inline Escape preserves the real settings dialog and its fixed footer", as
   await input.press("Escape");
   await expect(dialog).toBeVisible();
   await expect(
-    group(page, "application").getByText("General settings", { exact: true }),
+    group(page, "application").getByText("Personal", { exact: true }),
   ).toBeVisible();
   await dialog
     .getByRole("button", { name: "Organize settings", exact: true })
@@ -345,4 +350,63 @@ test("inline Escape preserves the real settings dialog and its fixed footer", as
   await page.keyboard.press("Escape");
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test("deletes default and fallback categories, preserving pages across reload and hiding an empty fallback", async ({
+  page,
+}, testInfo) => {
+  await open(page);
+  for (const id of ["application", "models", "plugins", "other"]) {
+    const category = group(page, id);
+    await category.hover();
+    await category.getByRole("button", { name: /^Category actions:/ }).click();
+    await page
+      .getByRole("menuitem", { name: "Delete category", exact: true })
+      .click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Delete category", exact: true })
+      .click();
+    await expect(category).toHaveCount(0);
+  }
+  await expect(page.locator("[data-sidebar-item]")).toHaveCount(7);
+  await expect(
+    group(page, "ungrouped").locator(".mu-animated-sidebar-group-heading"),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("[data-sidebar-item]")).toHaveCount(7);
+  await expect(group(page, "application")).toHaveCount(0);
+  await expect(group(page, "other")).toHaveCount(0);
+  await page.screenshot({
+    path: testInfo.outputPath("all-categories-deleted.png"),
+  });
+  await create(page, "All settings");
+  const custom = page.locator('[data-sidebar-group^="custom:"]');
+  for (const id of await ids(page, "ungrouped")) {
+    await page.locator(`[data-sidebar-item="${id}"]`).focus();
+    await page.keyboard.press("Alt+ArrowRight");
+  }
+  await expect(custom.locator("[data-sidebar-item]")).toHaveCount(7);
+  await expect(group(page, "ungrouped")).toHaveCount(0);
+});
+
+test("hides Plugin provided when its last visible item moves away and shows it for a newly installed page", async ({
+  page,
+}) => {
+  await open(page);
+  await create(page, "Extensions");
+  for (const id of await ids(page, "other")) {
+    await page.locator(`[data-sidebar-item="${id}"]`).focus();
+    await page.keyboard.press("Alt+ArrowRight");
+  }
+  await expect(group(page, "other")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Install extra", exact: true })
+    .click();
+  await expect(
+    group(page, "other").getByRole("button", {
+      name: "Extra plugin",
+      exact: true,
+    }),
+  ).toBeVisible();
 });

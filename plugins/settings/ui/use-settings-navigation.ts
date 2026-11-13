@@ -7,31 +7,32 @@ import {
   type SettingsNavigationLayout,
 } from "./settings-navigation-layout";
 
-const key = "pal.settings.navigation.v2";
-const legacyKey = "pal.settings.navigation.v1";
+const key = "pal.settings.navigation.v3";
+const legacyKeys = ["pal.settings.navigation.v2", "pal.settings.navigation.v1"];
 const changed = "pal.settings.navigation.changed";
-const read = () => parseSettingsNavigation(localStorage.getItem(key));
+const read = () =>
+  parseSettingsNavigation(
+    localStorage.getItem(key) ??
+      legacyKeys
+        .map((item) => localStorage.getItem(item))
+        .find((item) => item !== null) ??
+      null,
+  );
 
 /** A local profile preference, shared by settings windows and independent of projects. */
 export function useSettingsNavigation(
   entries: readonly SettingsNavigationEntry[],
+  ready = true,
 ) {
   const [saved, setSaved] = useState(read);
   useEffect(() => {
-    if (
-      localStorage.getItem(key) ||
-      !entries.some((entry) => entry.section === "network")
-    )
-      return;
-    const migrated = migrateSettingsNavigation(
-      parseSettingsNavigation(localStorage.getItem(legacyKey)),
-      entries,
-    );
+    if (localStorage.getItem(key) || !ready) return;
+    const migrated = migrateSettingsNavigation(read(), entries);
     if (migrated) {
       localStorage.setItem(key, JSON.stringify(migrated));
       setSaved(migrated);
     }
-  }, [entries]);
+  }, [entries, ready]);
   useEffect(() => {
     const update = () => setSaved(read());
     const storage = (event: StorageEvent) => {
@@ -48,7 +49,7 @@ export function useSettingsNavigation(
     if (layout) localStorage.setItem(key, JSON.stringify(layout));
     else {
       localStorage.removeItem(key);
-      localStorage.removeItem(legacyKey);
+      for (const legacyKey of legacyKeys) localStorage.removeItem(legacyKey);
     }
     setSaved(layout);
     window.dispatchEvent(new Event(changed));

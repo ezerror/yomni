@@ -122,7 +122,7 @@ try {
   await page.waitForTimeout(250);
   await settings();
   await expect(page.locator(".settings-nav")).toContainText("个人");
-  await expect(nav("网络设置")).toBeVisible();
+  await expect(nav("网络")).toBeVisible();
   await expect(nav("操作确认")).toHaveCount(0);
   await expect(nav("默认提供者")).toHaveCount(0);
   await expect(
@@ -132,7 +132,7 @@ try {
     page.getByRole("heading", { name: "默认提供者", exact: true }),
   ).toBeVisible();
   const migrated = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("pal.settings.navigation.v2")),
+    JSON.parse(localStorage.getItem("pal.settings.navigation.v3")),
   );
   assert(
     migrated.groups
@@ -152,7 +152,7 @@ try {
   await capture("approvals-dialog");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await nav("网络设置").click();
+  await nav("网络").click();
   await page.getByRole("combobox", { name: "代理模式" }).click();
   await page.getByRole("option", { name: "自定义代理", exact: true }).click();
   await page
@@ -172,7 +172,7 @@ try {
     "",
   );
   report.checks.push(
-    "Network settings saves through the public management service; native Chromium routing applies the proxy and bypass list",
+    "Network saves through the public management service; native Chromium routing applies the proxy and bypass list",
   );
   await capture("network-custom-light");
   await page.getByRole("combobox", { name: "代理模式" }).click();
@@ -220,15 +220,15 @@ try {
   await call("appearance", "setMode", { mode: "dark" });
   await resizeNativeWorkbench(app, page, 760, 780);
   await capture("search-dark-narrow");
-  await nav("通用设置").click();
+  await nav("常规").click();
   await capture("general-dark-narrow");
-  await nav("网络设置").click();
+  await nav("网络").click();
   await capture("network-dark-narrow");
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > innerWidth,
   );
   assert.equal(overflow, false);
-  await nav("通用设置").click();
+  await nav("常规").click();
   await page
     .getByRole("combobox", { name: "settings.language" })
     .count()
@@ -242,7 +242,7 @@ try {
   await page.waitForTimeout(250);
   await settings();
   await expect(page.locator(".settings-nav")).toContainText("Personal");
-  await expect(nav("Network settings")).toBeVisible();
+  await expect(nav("Network")).toBeVisible();
   await expect(nav("Search engine settings")).toBeVisible();
   await capture("general-english-dark");
   report.checks.push(

@@ -23,14 +23,9 @@
             "maxLength": 4000
           }
         },
-        "required": [
-          "title",
-          "body"
-        ]
+        "required": ["title", "body"]
       },
-      "requiredPermissions": [
-        "pal.notifications.show"
-      ]
+      "requiredPermissions": ["pal.notifications.show"]
     }
   ],
   "locales": {
@@ -895,9 +890,7 @@
           "title": "Publish notification",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": [
-            "pal.notifications.show"
-          ],
+          "requiredPermissions": ["pal.notifications.show"],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -912,10 +905,7 @@
                 "maxLength": 4000
               }
             },
-            "required": [
-              "title",
-              "body"
-            ]
+            "required": ["title", "body"]
           }
         }
       ],
@@ -948,7 +938,7 @@
             "order": 0,
             "locales": {
               "zh-CN": {
-                "title": "消息与通知"
+                "title": "通知"
               }
             },
             "component": {
@@ -1100,10 +1090,7 @@
       "transport": "reference"
     }
   },
-  "contributions": [
-    "services",
-    "permissions"
-  ],
+  "contributions": ["services", "permissions"],
   "permissions": [
     "pal.notifications.show",
     "pal.notifications.read",
