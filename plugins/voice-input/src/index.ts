@@ -323,7 +323,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           title: "安装本地语音模型",
           command: "pal.voice-input.install.run",
           input: {},
-          scope: context.sessionId ? "session" : "project",
+          scope: context.sessionId
+            ? "session"
+            : context.projectId
+              ? "project"
+              : "plugin",
           key: "speech-install",
           notify: "on-failure",
         });
