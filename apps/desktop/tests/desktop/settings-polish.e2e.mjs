@@ -77,20 +77,34 @@ async function openSettings() {
   );
   await expect(nav("General")).toBeVisible({ timeout: 30000 });
 }
-async function guestPage() {
+async function guestPage(locale = "en") {
   let guest;
   await expect
     .poll(
-      () => {
-        guest = app
+      async () => {
+        const candidates = app
           .context()
           .pages()
-          .find(
+          .filter(
             (item) =>
               item.url().startsWith("pal-plugin-ui:") &&
               item.url().includes("settings.html"),
           );
-        return !!guest;
+        for (const candidate of candidates.reverse()) {
+          if (
+            await candidate
+              .getByRole("button", {
+                name: locale.startsWith("zh") ? "新建智能体" : "New agent",
+                exact: true,
+              })
+              .isVisible()
+              .catch(() => false)
+          ) {
+            guest = candidate;
+            return true;
+          }
+        }
+        return false;
       },
       { timeout: 30000 },
     )
@@ -164,6 +178,9 @@ try {
   await openSettings();
   const icons = {};
   for (const [name, icon] of Object.entries({
+    Models: "cpu",
+    Plugins: "blocks",
+    Connectors: "network",
     Agents: "bot",
     "Browser settings": "compass",
     "Desktop pets": "paw-print",
@@ -174,6 +191,7 @@ try {
     const entry = nav(name);
     await expect(entry).toBeVisible();
     icons[name] = await entry.locator("svg").getAttribute("data-icon");
+    assert.equal(icons[name], icon);
   }
   assert.equal(icons.Agents, "bot");
   assert.equal(icons["Browser settings"], "compass");
@@ -247,7 +265,7 @@ try {
   );
   await expect(nav("电脑操控")).toBeVisible({ timeout: 30000 });
   await nav("智能体").click();
-  guest = await guestPage();
+  guest = await guestPage("zh-CN");
   await expect(
     guest.getByRole("button", { name: "新建智能体", exact: true }),
   ).toBeVisible({ timeout: 30000 });
@@ -280,6 +298,11 @@ try {
   await resizeNativeWorkbench(app, page, 1100, 900);
   await nav("常规").click();
   await capture("settings-icons-chinese-dark");
+  const connectionsPath = join(artifacts, "connections-icons-chinese-dark.png");
+  await page
+    .locator('[data-sidebar-group="models"]')
+    .screenshot({ path: connectionsPath, animations: "disabled" });
+  report.screenshots.push(connectionsPath);
   report.checks.push(
     "Distinct declared setting icons, icon-blue default accent, English and Chinese independent agent lists/editors/dialogs, save, preserved user content, dark/light and narrow views verified.",
   );

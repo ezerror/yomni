@@ -105,7 +105,7 @@
           },
           "content": {
             "title": "Plugins",
-            "icon": "plug",
+            "icon": "blocks",
             "order": 60,
             "locales": {
               "zh-CN": {

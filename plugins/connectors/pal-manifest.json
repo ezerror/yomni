@@ -1013,7 +1013,7 @@
           },
           "content": {
             "title": "Connectors",
-            "icon": "plug",
+            "icon": "network",
             "order": 40,
             "locales": {
               "zh-CN": {

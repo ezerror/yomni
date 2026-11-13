@@ -775,7 +775,7 @@
           },
           "content": {
             "title": "Models",
-            "icon": "plug",
+            "icon": "cpu",
             "order": 30,
             "locales": {
               "zh-CN": {

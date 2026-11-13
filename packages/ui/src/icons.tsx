@@ -521,6 +521,7 @@ export function resolveAppIcon(name?: string): AppIcon {
     (
       {
         box: Box,
+        blocks: Blocks,
         bot: Bot,
         brain: Brain,
         users: Users,
