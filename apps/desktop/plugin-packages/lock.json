@@ -74,16 +74,16 @@
       }
     },
     {
-      "sha256": "3e24341a4e330280c8cdf3783eb5ea40383b7ea41e9120cb51bd4c2006b14496",
-      "generation": "0ddd861010f95292bb57684a7e8d922011cc17859f30c6b4bd5c94a8691671ce",
       "id": "pal.app-conversations",
       "version": "1.0.0",
+      "directory": "app-conversations",
       "package": "pal.app-conversations-1.0.0-win32-x64-149-0ddd861010f9.pal.tgz",
       "packageName": "@yomni/plugin-conversation-views",
+      "sha256": "3e24341a4e330280c8cdf3783eb5ea40383b7ea41e9120cb51bd4c2006b14496",
+      "generation": "0ddd861010f95292bb57684a7e8d922011cc17859f30c6b4bd5c94a8691671ce",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/conversation-views",
@@ -110,16 +110,16 @@
       }
     },
     {
-      "sha256": "71dfee8dc37a99525fa4bf054a43469068b3dec588959b28626829c4a5affb40",
-      "generation": "a352feaf389c2167f9dd9b3b965b42a79b39c7517abc79783d207885ae7dd888",
       "id": "pal.app-shell",
       "version": "1.0.0",
+      "directory": "app-shell",
       "package": "pal.app-shell-1.0.0-win32-x64-149-a352feaf389c.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
+      "sha256": "71dfee8dc37a99525fa4bf054a43469068b3dec588959b28626829c4a5affb40",
+      "generation": "a352feaf389c2167f9dd9b3b965b42a79b39c7517abc79783d207885ae7dd888",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-shell",
       "source": {
         "repository": "https://github.com/ezerror/pal.git",
         "directory": "plugins/workbench",
@@ -1046,20 +1046,20 @@
       }
     },
     {
+      "sha256": "01d551e4cf1ffe8d644a57334f058817e1afe617631b1936918b2864d3c1fd31",
+      "generation": "871128da286b8f60a9f180175bafe44e21105d6ea0c07a2132733609ad4d06c6",
       "id": "pal.updates",
       "version": "1.0.0",
-      "directory": "updates",
-      "package": "pal.updates-1.0.0-win32-x64-149-6ec8dbc76527.pal.tgz",
+      "package": "pal.updates-1.0.0-win32-x64-149-871128da286b.pal.tgz",
       "packageName": "@yomni/plugin-updates",
-      "sha256": "52fcb66acbad6982957d66368a7a63ddebbcba2ca458c22ab8a18c2df81040dd",
-      "generation": "6ec8dbc765278987213197579b144eba31f97d0014953ec22b15292b237ede43",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "updates",
       "source": {
-        "repository": "https://github.com/ezerror/pal.git",
+        "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/updates",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "66b4843c88a085f543f573cc600a1dabfa9c91db",
         "dirty": true
       }
     },

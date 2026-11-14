@@ -34,7 +34,7 @@
   "description": "Offline speech recognition with an on-demand SenseVoice CPU model.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ezerror/pal.git",
+    "url": "git+https://github.com/ezerror/yomni.git",
     "directory": "plugins/voice-input"
   }
 }

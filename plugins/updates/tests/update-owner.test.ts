@@ -39,7 +39,7 @@ it("owns a checked download and its public task without projects, conversations 
   const hash = createHash("sha256").update(bytes).digest("hex");
   const release: AppRelease = {
     format: 1,
-    repository: "ezerror/pal",
+    repository: "ezerror/yomni",
     channel: "stable",
     version: "0.2.0",
     publishedAt: "2026-11-01T00:00:00.000Z",
@@ -50,7 +50,7 @@ it("owns a checked download and its public task without projects, conversations 
       {
         platform: "win32-x64",
         filename: "Yomni-Setup-0.2.0-x64.exe",
-        url: "https://github.com/ezerror/pal/releases/download/v0.2.0/Yomni-Setup-0.2.0-x64.exe",
+        url: "https://github.com/ezerror/yomni/releases/download/v0.2.0/Yomni-Setup-0.2.0-x64.exe",
         bytes: bytes.length,
         sha256: hash,
       },
@@ -61,7 +61,7 @@ it("owns a checked download and its public task without projects, conversations 
     vi.fn(
       async (url: unknown) =>
         new Response(
-          String(url).endsWith("app-release.json")
+          String(url).endsWith("app-release-yomni.json")
             ? JSON.stringify(release)
             : bytes,
         ),
@@ -163,7 +163,12 @@ it("owns a checked download and its public task without projects, conversations 
   expect(task!.binding).toEqual({});
   expect(
     await readFile(
-      join(root, "pal.updates", "downloads", `${hash}-Yomni-Setup-0.2.0-x64.exe`),
+      join(
+        root,
+        "pal.updates",
+        "downloads",
+        `${hash}-Yomni-Setup-0.2.0-x64.exe`,
+      ),
     ),
   ).toEqual(Buffer.from(bytes));
   expect(states).toContain("available");

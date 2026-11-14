@@ -36,7 +36,7 @@
   "exports": "./dist/index.cjs",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ezerror/pal.git",
+    "url": "git+https://github.com/ezerror/yomni.git",
     "directory": "plugins/todo"
   }
 }

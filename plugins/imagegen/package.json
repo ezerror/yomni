@@ -36,7 +36,7 @@
   "description": "Generate and edit images independently of the chat model using OpenAI API or Codex CLI.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ezerror/pal.git",
+    "url": "git+https://github.com/ezerror/yomni.git",
     "directory": "plugins/imagegen"
   },
   "dependencies": {

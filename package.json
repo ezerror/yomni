@@ -39,7 +39,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/ezerror/pal.git"
+    "url": "https://github.com/ezerror/yomni.git"
   },
   "devDependencies": {
     "patch-package": "8.0.1"

@@ -44,7 +44,7 @@
   "description": "Publish agent messages to the system notification center.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ezerror/pal.git",
+    "url": "git+https://github.com/ezerror/yomni.git",
     "directory": "plugins/notifications"
   },
   "dependencies": {

@@ -34,7 +34,7 @@
   "description": "Configure lifecycle command hooks for Yomni projects.",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ezerror/pal.git",
+    "url": "git+https://github.com/ezerror/yomni.git",
     "directory": "plugins/hooks"
   }
 }

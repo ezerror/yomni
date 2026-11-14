@@ -32,7 +32,7 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
     {
       id: "pal.scheduler",
       directory: "scheduler",
-      repository: "ezerror/pal",
+      repository: "ezerror/yomni",
       sourceDirectory: "plugins/scheduler",
     },
   ]);

@@ -241,15 +241,15 @@ if (
       const sourceRoot = git(["rev-parse", "--show-toplevel"]);
       if (
         resolve(sourceRoot) !== workspace ||
-        !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/pal(?:\.git)?$/.test(
+        !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/(?:yomni|pal)(?:\.git)?$/.test(
           repository,
         )
       )
         throw new Error(
-          "Bundled plugin sources must belong to the ezerror/pal monorepo",
+          "Bundled plugin sources must belong to the ezerror/yomni monorepo",
         );
       const source = {
-        repository: "https://github.com/ezerror/pal.git",
+        repository: "https://github.com/ezerror/yomni.git",
         directory: relative(workspace, directory).replaceAll("\\", "/"),
         commit: git(["rev-parse", "HEAD"]),
         // Generated lock/archive changes do not alter the plugin's source inputs.

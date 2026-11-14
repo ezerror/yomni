@@ -62,6 +62,23 @@ async function ready(service: AppUpdateService) {
   await expect.poll(() => service.snapshot().phase).toBe("ready");
 }
 describe("application updates", () => {
+  it("uses the renamed repository and still accepts existing release metadata", async () => {
+    const { release } = await fixture();
+    expect(APP_UPDATE_FEED).toContain("github.com/ezerror/yomni/");
+    expect(parseAppRelease(release).repository).toBe("ezerror/yomni");
+    const legacy = {
+      ...release,
+      repository: "ezerror/pal",
+      assets: release.assets.map((asset) => ({
+        ...asset,
+        url: asset.url.replace("ezerror/yomni/", "ezerror/pal/"),
+      })),
+    };
+    expect(parseAppRelease(legacy).repository).toBe("ezerror/pal");
+    expect(() =>
+      parseAppRelease({ ...legacy, assets: release.assets }),
+    ).toThrow();
+  });
   it("checks numerically and rejects foreign, malformed and duplicate releases", async () => {
     const { release } = await fixture();
     expect(compareAppVersions("0.10.0", "0.2.0")).toBeGreaterThan(0);

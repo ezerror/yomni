@@ -1,12 +1,12 @@
 import { z } from "zod";
 import type { AppRelease } from "@yomni/contracts/updates";
-export const APP_REPOSITORY = "ezerror/pal";
+export const APP_REPOSITORY = "ezerror/yomni";
 export const APP_UPDATE_FEED = `https://github.com/${APP_REPOSITORY}/releases/latest/download/app-release-yomni.json`;
 const version = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
 const releaseSchema = z
   .object({
     format: z.literal(1),
-    repository: z.literal(APP_REPOSITORY),
+    repository: z.enum([APP_REPOSITORY, "ezerror/pal"]),
     channel: z.literal("stable"),
     version,
     publishedAt: z.string().datetime(),
@@ -58,9 +58,12 @@ export function parseAppRelease(input: unknown): AppRelease {
   for (const asset of result.assets) {
     const filename = asset.filename;
     if (
-      ![`Yomni-Setup-${result.version}-x64.exe`, `PAL-Setup-${result.version}-x64.exe`].includes(filename) ||
+      ![
+        `Yomni-Setup-${result.version}-x64.exe`,
+        `PAL-Setup-${result.version}-x64.exe`,
+      ].includes(filename) ||
       asset.url !==
-        `https://github.com/${APP_REPOSITORY}/releases/download/v${result.version}/${filename}`
+        `https://github.com/${result.repository}/releases/download/v${result.version}/${filename}`
     )
       throw new Error(
         "Update asset must belong to the official versioned release",

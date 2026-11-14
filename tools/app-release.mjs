@@ -86,7 +86,7 @@ export async function createReleaseMetadata({
   const api = await releaseApi();
   return api.parseAppRelease({
     format: 1,
-    repository: "ezerror/pal",
+    repository: "ezerror/yomni",
     channel: "stable",
     version,
     publishedAt,
@@ -97,7 +97,7 @@ export async function createReleaseMetadata({
       {
         platform: "win32-x64",
         filename,
-        url: `https://github.com/ezerror/pal/releases/download/v${version}/${filename}`,
+        url: `https://github.com/ezerror/yomni/releases/download/v${version}/${filename}`,
         sha256: createHash("sha256").update(bytes).digest("hex"),
         bytes: bytes.length,
       },
@@ -109,12 +109,14 @@ export async function createReleaseMetadata({
 export async function writeReleaseAssets(output, installer, metadata) {
   await mkdir(output, { recursive: true });
   const legacyFilename = `${productBrand.legacyName}-Setup-${metadata.version}-x64.exe`;
+  const legacyRepository = "ezerror/pal";
   const legacy = {
     ...metadata,
+    repository: legacyRepository,
     assets: metadata.assets.map((asset) => ({
       ...asset,
       filename: legacyFilename,
-      url: `https://github.com/${metadata.repository}/releases/download/v${metadata.version}/${legacyFilename}`,
+      url: `https://github.com/${legacyRepository}/releases/download/v${metadata.version}/${legacyFilename}`,
     })),
   };
   const names = [metadata.assets[0].filename, legacyFilename];
@@ -202,7 +204,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       })
     ).stdout.trim();
     if (
-      !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/pal(?:\.git)?$/.test(
+      !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/(?:yomni|pal)(?:\.git)?$/.test(
         origin,
       )
     )
@@ -211,7 +213,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     try {
       const latest = JSON.parse(
         (
-          await exec(gh, ["api", "repos/ezerror/pal/releases/latest"], {
+          await exec(gh, ["api", "repos/ezerror/yomni/releases/latest"], {
             windowsHide: true,
           })
         ).stdout,
@@ -233,7 +235,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     ).stdout.trim();
     const remote = JSON.parse(
       (
-        await exec(gh, ["api", `repos/ezerror/pal/git/ref/heads/${branch}`], {
+        await exec(gh, ["api", `repos/ezerror/yomni/git/ref/heads/${branch}`], {
           windowsHide: true,
         })
       ).stdout,
@@ -334,7 +336,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
           id: item.id,
           source: item.source,
         })),
-        repository: "ezerror/pal",
+        repository: "ezerror/yomni",
       },
       null,
       2,
@@ -363,7 +365,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         ...releaseAssets.map((asset) => asset.file),
         join(output, "provenance.json"),
         "--repo",
-        "ezerror/pal",
+        "ezerror/yomni",
         "--target",
         distributionTarget,
         "--title",
@@ -377,7 +379,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     const published = releaseDraft(
       JSON.parse(
         (
-          await exec(gh, ["api", "repos/ezerror/pal/releases?per_page=100"], {
+          await exec(gh, ["api", "repos/ezerror/yomni/releases?per_page=100"], {
             windowsHide: true,
             maxBuffer: 4 * 1024 * 1024,
           })
@@ -406,7 +408,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
         "edit",
         `v${version}`,
         "--repo",
-        "ezerror/pal",
+        "ezerror/yomni",
         "--draft=false",
         "--latest",
       ],

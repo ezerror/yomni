@@ -43,6 +43,7 @@ it.runIf(process.platform === "win32")(
         expectedLock: fixture.lock,
       });
       expect(result.repository).toBe(api.APP_REPOSITORY);
+      expect(result.repository).toBe("ezerror/yomni");
       expect(result.assets[0].sha256).toHaveLength(64);
       expect(result.capabilities["pal.plugin.api"]).toBe(1);
       const output = join(root, "release-assets");
@@ -58,6 +59,10 @@ it.runIf(process.platform === "win32")(
         "PAL-Setup-0.1.0-x64.exe",
       );
       expect(api.parseAppRelease(canonical)).toEqual(result);
+      expect(legacy.repository).toBe("ezerror/pal");
+      expect(legacy.assets[0].url).toContain(
+        "https://github.com/ezerror/pal/releases/download/",
+      );
       expect(legacy.assets[0].url.endsWith("/PAL-Setup-0.1.0-x64.exe")).toBe(
         true,
       );

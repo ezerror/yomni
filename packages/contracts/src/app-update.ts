@@ -1,6 +1,6 @@
 export interface AppRelease {
   format: 1;
-  repository: "ezerror/pal";
+  repository: "ezerror/yomni" | "ezerror/pal";
   channel: "stable";
   version: string;
   publishedAt: string;
