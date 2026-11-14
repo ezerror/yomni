@@ -4,15 +4,15 @@
 
 ## 1. 工作区与代码归属
 
-- `yomni/` 是主体 Git 单仓：`apps/desktop/` 为 Electron 应用，`apps/ui-site/` 为公共 UI 预览与浏览器测试，`packages/` 为契约、SDK、运行时、公共 UI 与脚手架，`plugins/<name>/` 为内置插件源码，`tools/` 为工作区脚本。根 `package.json` 使用 npm workspaces 和同一份 `package-lock.json`。
+- `pal/` 是主体 Git 单仓：`apps/desktop/` 为 Electron 应用，`apps/ui-site/` 为公共 UI 预览与浏览器测试，`packages/` 为契约、SDK、运行时、公共 UI 与脚手架，`plugins/<name>/` 为内置插件源码，`tools/` 为工作区脚本。根 `package.json` 使用 npm workspaces 和同一份 `package-lock.json`。
 - `external-plugins/pal-<name>/` 是仓外插件目录；其中有独立 Git 仓库，也有未建 Git 仓库的目录。先检查目标目录的 Git 状态和脚本，不假定它们共享主体提交。`pal-backups/` 为迁移或实验备份，不接入构建。
-- 在功能所属位置修改源码、测试和依赖：宿主与公共包在 `yomni/`，内置插件在 `yomni/plugins/`，外部插件在 `external-plugins/`。内置插件依赖公开契约和 SDK，不因同仓而直接引用桌面内部服务。主体依赖变动提交根锁文件，不在子包创建独立锁。
-- 内置成品位于 `yomni/apps/desktop/plugin-packages/*.pal.tgz`，同目录 `lock.json` 记录版本、来源、摘要和运行目标。缺失成品可从同仓源码生成；源码改动后用 `npm run sync:plugins -- <name>` 显式同步。普通运行和产品构建使用锁定成品。外部插件通过安装包或开发路径接入，不进入内置清单。
+- 在功能所属位置修改源码、测试和依赖：宿主与公共包在 `pal/`，内置插件在 `pal/plugins/`，外部插件在 `external-plugins/`。内置插件依赖公开契约和 SDK，不因同仓而直接引用桌面内部服务。主体依赖变动提交根锁文件，不在子包创建独立锁。
+- 内置成品位于 `pal/apps/desktop/plugin-packages/*.pal.tgz`，同目录 `lock.json` 记录版本、来源、摘要和运行目标。缺失成品可从同仓源码生成；源码改动后用 `npm run sync:plugins -- <name>` 显式同步。普通运行和产品构建使用锁定成品。外部插件通过安装包或开发路径接入，不进入内置清单。
 - 当前文件插件 ID 是 `pal.filesystem`。同步内置成品时核对实现、配置、工具 ID、锁文件和集成行为；来源 `dirty: true` 表示成品来自未提交工作区，不能只凭记录的提交重建。现行安装机制见 `pal-docs/architecture/pal-npm-plugin-installation.md`。
 ## 2. 改动前的确认与范围
 
 - 开始修改代码前，先向用户复述需求、实施范围和验证方式，等待明确确认；只读排查可先做。当前或此前已确认的范围内继续实现、修复和构建，不重复询问；范围实质扩大时重新确认。
-- 涉及公共组件 UI 效果时，先确认是否下沉到 `yomni/packages/ui`。用户已确认下沉的范围，统一修改公共实现并检查相关宿主及独立插件接入。不要默认只在当前页面或插件打补丁。
+- 涉及公共组件 UI 效果时，先确认是否下沉到 `pal/packages/ui`。用户已确认下沉的范围，统一修改公共实现并检查相关宿主及独立插件接入。不要默认只在当前页面或插件打补丁。
 - 修改主体程序以支持插件时，先说明新增的宿主能力、接口或 UI 位置，是否有特判，以及哪些插件可使用；经用户确认后按通用契约实现。某个插件只能是通用能力的一个接入方。
 - 用户明确要求不运行测试时，不运行自动或界面测试；类型检查、边界检查、构建、成品同步与运行验收要分别记录，不能把构建成功表述为交互验收通过。
 
@@ -70,7 +70,7 @@
 
 ## 5. 文档位置与维护
 
-- 纯说明性文档统一放在工作区根目录 `pal-docs/`，由 `pal-docs/README.md` 导航；不要误放到 `yomni/docs/` 或程序源码目录。当前行为放 `development/`、`architecture/`、`plugins/`；未实现提案放 `design/` 并标明状态；长期决策放 `decisions/YYYY-MM-DD-<topic>.md`。
+- 纯说明性文档统一放在工作区根目录 `pal-docs/`，由 `pal-docs/README.md` 导航；不要误放到 `pal/docs/` 或程序源码目录。当前行为放 `development/`、`architecture/`、`plugins/`；未实现提案放 `design/` 并标明状态；长期决策放 `decisions/YYYY-MM-DD-<topic>.md`。
 - 新文档用有意义的 kebab-case 文件名，按功能内聚，不为小文件堆层级。新增或迁移时更新总索引和原有引用；文档间用相对链接，代码路径注明所属仓库。功能、命令、插件 ID、目录及默认行为变化时同步维护对应说明，避免复制多份相同内容。
 - 程序或工具必需文件保留原位：本 `AGENTS.md`、运行时加载的技能 `SKILL.md` 与资源、测试需要的 Markdown 样本，以及构建或分发实际读取的 `LICENSE`、`NOTICE` 和第三方授权文件。仅供阅读的授权说明放 `pal-docs/`；不迁移生成物或第三方依赖中的文档。
 - 文档区位于主体代码仓库外。交付时分别说明代码提交与共享文档的保存状态，不宣称代码提交自动包含文档区内容。
@@ -88,7 +88,7 @@
 
 - 若目标仓库根目录存在 `.codegraph/`，理解或定位代码时先用 CodeGraph 的 `codegraph_explore` 或 `codegraph explore`；没有索引则直接用 `rg` 等工具，是否建立索引由用户决定。
 - 参考项目优先查用户指定的参考目录；历史 旧参考目录 不能假定仍是当前工作区依赖。
-- 使用 Node.js 22.22.2 或更新版本。以下命令从 `D:\pals\yomni` 运行，具体脚本以根或目标 workspace 的 `package.json` 为准：
+- 使用 Node.js 22.22.2 或更新版本。以下命令从 `D:\pals\pal` 运行，具体脚本以根或目标 workspace 的 `package.json` 为准：
 
   | 目的 | 命令 |
   | --- | --- |
