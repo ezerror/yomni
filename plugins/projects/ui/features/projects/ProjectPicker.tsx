@@ -9,7 +9,7 @@ import {
 import { ProjectDragRow } from "./ProjectDragRow";
 import { SectionNameDialog } from "./SectionNameDialog";
 import { ProjectCreateDialog } from "./ProjectCreateDialog";
-import { Button } from "@yomni/ui/primitives";
+import { IconButton } from "@yomni/ui/primitives";
 import { SidebarReveal } from "@yomni/ui/animated-sidebar";
 import { useEffect, useState } from "react";
 import {
@@ -280,7 +280,7 @@ export function ProjectPicker({
                 <span />
               </Menu>
               <Tooltip content={t("project.add")}>
-                <Button
+                <IconButton
                   variant="ghost"
                   size="icon"
                   className="mu-chat-toolbar-button"
@@ -291,7 +291,7 @@ export function ProjectPicker({
                   onClick={() => setAdding(!adding)}
                 >
                   <Plus size={16} />
-                </Button>
+                </IconButton>
               </Tooltip>
             </>
           }
