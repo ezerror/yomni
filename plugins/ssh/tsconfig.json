@@ -8,8 +8,14 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "types": ["node"],
+    "types": ["node", "react", "react-dom"],
+    "baseUrl": ".",
+    "paths": {
+      "@yomni/plugin-sdk/*": ["../../packages/plugin-sdk/src/*"]
+    },
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "exactOptionalPropertyTypes": true
   },
-  "include": ["src"]
+  "include": ["src", "ui"]
 }

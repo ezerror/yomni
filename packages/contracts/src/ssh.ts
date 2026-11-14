@@ -130,3 +130,11 @@ export interface RemoteWorkspaceDirectoryInput {
   readonly input: string;
   readonly lifetime: AbortSignal;
 }
+
+/** Public pal.ssh.connection-editor v1 UI slot. Never passes credentials to consumers. */
+export interface SshConnectionEditorProps {
+  open: boolean;
+  profileId?: string | undefined;
+  onClose(): void;
+  onSaved(connectionId: string): void;
+}

@@ -628,6 +628,16 @@
             "operation": "cancelClone"
           }
         }
+      ],
+      "slots": [
+        {
+          "id": "pal.app-projects.connection-editor",
+          "version": 1,
+          "kind": {
+            "id": "pal.ssh.connection-editor-view",
+            "version": 1
+          }
+        }
       ]
     },
     "consumes": {

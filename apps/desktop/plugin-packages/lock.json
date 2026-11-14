@@ -92,11 +92,11 @@
       }
     },
     {
-      "sha256": "8569badf171f844429d0fa88fbd072a9847f3af06342b6d099707b6e08724056",
-      "generation": "47127e999efaf4e543024a4d287202ae315c6d695711eaa409a3a1c425bf61d8",
+      "sha256": "55c86fd618ac2a5571469b4c16564d4047eae5ede83cd0b27d478105b4e10525",
+      "generation": "3e71197274ad5296110a0ccb8693a77703ebc08690350d65f82b3000f1acb654",
       "id": "pal.app-projects",
       "version": "1.0.0",
-      "package": "pal.app-projects-1.0.0-win32-x64-149-47127e999efa.pal.tgz",
+      "package": "pal.app-projects-1.0.0-win32-x64-149-3e71197274ad.pal.tgz",
       "packageName": "@yomni/plugin-projects",
       "platform": "win32",
       "arch": "x64",
@@ -105,7 +105,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/projects",
-        "commit": "90e789b1dca89217b7238a2deb2387b6fb3de825",
+        "commit": "e43f13cd9ce70072d3ff42e6ec33467b2f4f8005",
         "dirty": true
       }
     },
@@ -959,17 +959,17 @@
       "id": "pal.ssh",
       "version": "1.0.0",
       "directory": "ssh",
-      "package": "pal.ssh-1.0.0-win32-x64-149-4892762777d9.pal.tgz",
+      "package": "pal.ssh-1.0.0-win32-x64-149-490371dd00bb.pal.tgz",
       "packageName": "@yomni/plugin-ssh",
-      "sha256": "d20b851bbf512f8c123d5dc54499a8cf521e27c447781539b74ecc333ea4e882",
-      "generation": "4892762777d963d1effcf97b2c8bef7fe52cba54375bf9104143810766267f38",
+      "sha256": "a6d422091f0629462f5336aff33e58da95f7c405cfe4f99e32953d94a3584c8b",
+      "generation": "490371dd00bb90c899ba6047f82984f335410b5706f3049639b243b287eaf59e",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
-        "repository": "https://github.com/ezerror/pal.git",
+        "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/ssh",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "e43f13cd9ce70072d3ff42e6ec33467b2f4f8005",
         "dirty": true
       }
     },

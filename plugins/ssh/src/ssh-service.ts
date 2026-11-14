@@ -563,7 +563,7 @@ export class SshService implements RemoteWorkspaceTransport {
     if (profile.authMethod === "password" && !secret)
       throw Object.assign(
         new Error(
-          "SSH_AUTH_REQUIRED：此连接没有可用密码。重启后未保存的密码需要重新输入；请打开「添加项目 → SSH 远程连接」，输入密码后点击连接。勾选加密保存可在下次启动时恢复。",
+          "SSH_AUTH_REQUIRED：此连接没有可用密码。重启后未保存的密码需要重新输入；请打开「设置 → 远程连接」，编辑连接并输入密码后保存，再点击连接。勾选加密保存可在下次启动时恢复。",
         ),
         { code: "SSH_AUTH_REQUIRED" },
       );

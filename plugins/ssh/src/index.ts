@@ -131,6 +131,12 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
   });
   return {
+    kinds: manifest.declarations.provides
+      .kinds as import("@yomni/contracts").PluginKindDefinition[],
+    slots: manifest.declarations.provides
+      .slots as import("@yomni/contracts").PluginSlotDefinition[],
+    slotContributions: manifest.declarations.consumes
+      .slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {

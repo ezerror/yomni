@@ -1,14 +1,14 @@
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Dialog } from "@yomni/ui/dialog";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Button } from "@yomni/ui/primitives";
 import type { SshHostKeyChallenge } from "@yomni/contracts/ssh";
 import {
   observePluginChanges,
   useApplicationServices,
 } from "@yomni/plugin-sdk/application-clients";
-import { reportOperationError } from "../errors/operation-error-events";
+
 import "./ssh-host-key.css";
 
 /** Connection identity prompts belong to this application, including connects started outside settings. */
@@ -19,6 +19,7 @@ export function SshHostKeyRequests() {
   const { t } = useTranslation("core");
   const [revision, setRevision] = useState(0);
   const [requests, setRequests] = useState<readonly SshHostKeyChallenge[]>([]);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(
     () =>
@@ -57,7 +58,7 @@ export function SshHostKeyRequests() {
     try {
       await services.ssh.trust(request.id, accepted);
     } catch {
-      reportOperationError(new Error(t("ssh.hostKeyExpired")));
+      setFailed(true);
     } finally {
       setRequests((current) =>
         current.filter((value) => value.id !== request.id),
@@ -90,6 +91,9 @@ export function SshHostKeyRequests() {
         </>
       }
     >
+      {failed && (
+        <DialogNotice tone="error">{t("ssh.hostKeyExpired")}</DialogNotice>
+      )}
       {request && (
         <dl className="ssh-host-key-identity">
           <dt>{t("ssh.hostKeyHost")}</dt>

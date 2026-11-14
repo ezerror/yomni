@@ -20,12 +20,13 @@
     "pal.storage.read",
     "pal.storage.write"
   ],
-  "contributions": ["services", "permissions"],
+  "contributions": ["services", "permissions", "kinds", "slots"],
   "requiresHost": {
     "pal.context.lifetime": 2,
     "pal.context.catalog": 1,
     "pal.context.selectService": 1,
-    "pal.services.callerAuthority": 1
+    "pal.services.callerAuthority": 1,
+    "pal.ui.workbench.hostRenderer": 2
   },
   "declarations": {
     "provides": {
@@ -506,6 +507,130 @@
             "operation": "directory"
           }
         }
+      ],
+      "kinds": [
+        {
+          "id": "pal.ssh.connection-editor-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "pal.ssh.connection-editor",
+          "version": 1,
+          "kind": {
+            "id": "pal.ssh.connection-editor-view",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "pal.ssh.editor",
+          "target": {
+            "kind": "pal.ssh.connection-editor-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "settings",
+              "export": "ConnectionDialog"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.ssh.settings",
+          "target": {
+            "slot": "pal.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Remote connections",
+            "icon": "network",
+            "order": 35,
+            "locales": {
+              "zh-CN": {
+                "title": "远程连接"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "remote"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "pal.ssh.host-key",
+          "target": {
+            "slot": "pal.app-conversations.project-state",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "settings",
+              "export": "SshHostKeyRequests"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
       ]
     }
   },
@@ -545,6 +670,36 @@
       "optional": true,
       "autoBind": true,
       "bindingMode": "dynamic"
+    },
+    "sshCatalog": {
+      "contract": "pal.ssh.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshManagement": {
+      "contract": "pal.ssh.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshOperations": {
+      "contract": "pal.ssh.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
     }
   }
 }

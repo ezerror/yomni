@@ -1,0 +1,144 @@
+import { useEffect, useState } from "react";
+import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import type { SshProfile } from "@yomni/contracts/ssh";
+import { SettingsPage } from "@yomni/ui/settings";
+import { Button } from "@yomni/ui/primitives";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { useTranslation } from "react-i18next";
+import { ConnectionDialog } from "./ConnectionDialog";
+import { useRemoteText } from "./text";
+import "./remote.css";
+export { ConnectionDialog };
+export default function RemoteSettings() {
+  const services = useApplicationServices(),
+    text = useRemoteText(),
+    { t } = useTranslation("core");
+  const [profiles, setProfiles] = useState<readonly SshProfile[]>([]),
+    [editor, setEditor] = useState<{ id?: string } | null>(null),
+    [remove, setRemove] = useState<string>(),
+    [busy, setBusy] = useState(false),
+    [failed, setFailed] = useState(false);
+  const refresh = async () => setProfiles(await services.ssh.list());
+  useEffect(() => {
+    const abort = new AbortController();
+    void refresh().catch(() => setFailed(true));
+    void (async () => {
+      try {
+        for await (const _ of services.ssh.changes(abort.signal)) {
+          if (!abort.signal.aborted) await refresh();
+        }
+      } catch {
+        if (!abort.signal.aborted) setFailed(true);
+      }
+    })();
+    return () => abort.abort();
+  }, [services]);
+  const perform = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await action();
+      await refresh();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SettingsPage
+      className="ssh-settings"
+      title={text("title")}
+      actions={<Button onClick={() => setEditor({})}>{text("create")}</Button>}
+    >
+      {failed && (
+        <DialogNotice tone="error">
+          {text("failed")}{" "}
+          <Button disabled={busy} onClick={() => void perform(refresh)}>
+            {text("retry")}
+          </Button>
+        </DialogNotice>
+      )}
+      {!profiles.length && <div className="ssh-empty">{text("empty")}</div>}
+      {profiles.map((p) => (
+        <div className="ssh-connection-row" key={p.id}>
+          <div>
+            <strong>{p.name}</strong>
+            <span>
+              {p.username}@{p.host}:{p.port}
+            </span>
+            <span>{t("ssh." + p.status)}</span>
+          </div>
+          <div className="ssh-row-actions">
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void perform(() =>
+                  p.status === "connected" ||
+                  p.status === "connecting" ||
+                  p.status === "reconnecting"
+                    ? services.ssh.disconnect(p.id)
+                    : services.ssh.connect(p.id),
+                )
+              }
+            >
+              {t(
+                p.status === "connected" ||
+                  p.status === "connecting" ||
+                  p.status === "reconnecting"
+                  ? "ssh.disconnect"
+                  : "ssh.connect",
+              )}
+            </Button>
+            <Button disabled={busy} onClick={() => setEditor({ id: p.id })}>
+              {text("edit")}
+            </Button>
+            <Button disabled={busy} onClick={() => setRemove(p.id)}>
+              {text("remove")}
+            </Button>
+          </div>
+        </div>
+      ))}
+      {editor && (
+        <ConnectionDialog
+          open
+          profileId={editor.id}
+          onClose={() => setEditor(null)}
+          onSaved={() => {
+            setEditor(null);
+            void perform(refresh);
+          }}
+        />
+      )}
+      <Dialog
+        open={!!remove}
+        onOpenChange={(open) => {
+          if (!open && !busy) setRemove(undefined);
+        }}
+        title={text("remove")}
+        footer={
+          <>
+            <Button disabled={busy} onClick={() => setRemove(undefined)}>
+              {text("cancel")}
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() =>
+                void perform(async () => {
+                  await services.ssh.remove(remove!);
+                  setRemove(undefined);
+                })
+              }
+            >
+              {text("confirm")}
+            </Button>
+          </>
+        }
+      >
+        {text("removeNotice")}
+      </Dialog>
+    </SettingsPage>
+  );
+}
+
+export { SshHostKeyRequests } from "./SshHostKeyRequests";

@@ -5,7 +5,6 @@ import type { ConversationWorkflowSummary } from "@yomni/contracts/conversation-
 import { useProjects } from "./features/projects/useProjects";
 import { ProjectPicker } from "./features/projects/ProjectPicker";
 import { ComposerProjectPicker } from "./features/projects/ComposerProjectPicker";
-import { SshHostKeyRequests } from "./features/projects/SshHostKeyRequests";
 import { projectApi } from "./app/project-api";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import {
@@ -58,7 +57,7 @@ export function ProjectState({ onSnapshot, onError }: ProjectUiProps) {
       error: state.error,
     });
   }, [onSnapshot, state.snapshot, state.busy, state.error]);
-  return <SshHostKeyRequests />;
+  return null;
 }
 
 export function ProjectNavigation(props: ProjectUiProps) {
