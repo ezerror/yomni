@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   defaultSettingsNavigation,
   migrateSettingsNavigation,
+  migrateRemoteConnectionsNavigation,
   moveSettingsNavigation,
   parseSettingsNavigation,
   removeSettingsNavigationGroup,
@@ -263,4 +264,37 @@ test("migration also relocates a disabled product page without losing its stored
       .find((group) => group.id === "plugins")
       .items.includes("page:pal.computer-use"),
   );
+});
+
+test("remote connections default beside models and migrate only its old uncategorized placement", () => {
+  const pages = [
+    { id: "models", section: "models" },
+    { id: "remote", section: "remote" },
+    { id: "extra", section: "plugin:extra" },
+  ];
+  assert.deepEqual(
+    defaultSettingsNavigation(pages).groups.find(
+      (group) => group.id === "models",
+    ).items,
+    ["models", "remote"],
+  );
+  const saved = {
+    groups: [
+      { id: "models", name: "My connections", items: ["models"] },
+      { id: "other", items: ["remote", "extra"] },
+      { id: "custom:test", name: "Custom", items: ["general"] },
+    ],
+  };
+  const migrated = migrateRemoteConnectionsNavigation(saved, pages);
+  assert.deepEqual(migrated.groups, [
+    { id: "models", name: "My connections", items: ["models", "remote"] },
+    { id: "other", items: ["extra"] },
+    { id: "custom:test", name: "Custom", items: ["general"] },
+  ]);
+  const customized = { groups: [{ id: "custom:test", items: ["remote"] }] };
+  assert.deepEqual(
+    migrateRemoteConnectionsNavigation(customized, pages),
+    customized,
+  );
+  assert.deepEqual(saved.groups[1].items, ["remote", "extra"]);
 });

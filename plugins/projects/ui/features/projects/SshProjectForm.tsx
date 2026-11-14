@@ -4,7 +4,7 @@ import { ApplicationContribution } from "@yomni/ui-runtime";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Input, Select } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
-import { Folder } from "@yomni/ui/icons";
+import { Folder, Plus, FolderOpen } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { SshProfile } from "@yomni/contracts";
 import { useProjectDialogText } from "./project-dialog-text";
@@ -149,6 +149,7 @@ export function SshProjectForm({
           options={profiles.map((p) => ({ value: p.id, label: p.name }))}
         />
         <Button disabled={busy || editor} onClick={() => setEditor(true)}>
+          <Plus size={14} aria-hidden />
           {t("ssh.new")}
         </Button>
       </div>
@@ -165,6 +166,7 @@ export function SshProjectForm({
               disabled={busy}
               onClick={() => void browse(selected, path || undefined)}
             >
+              <FolderOpen size={14} aria-hidden />
               {t("ssh.browse")}
             </Button>
           </div>

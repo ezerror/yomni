@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { SshProfile, SshProfileInput } from "@yomni/contracts/ssh";
 import type { SshConnectionEditorProps } from "@yomni/contracts/ssh";
+import { Check, Download } from "@yomni/ui/icons";
 import { Button, Input, Select, Switch } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { useTranslation } from "react-i18next";
@@ -115,6 +116,7 @@ export function ConnectionDialog({
               })
             }
           >
+            <Check size={14} aria-hidden />
             {t("ssh.save")}
           </Button>
         </>
@@ -137,6 +139,7 @@ export function ConnectionDialog({
                 });
               }}
             >
+              <Download size={14} aria-hidden />
               {t("ssh.importConfig")}
             </Button>
           </div>

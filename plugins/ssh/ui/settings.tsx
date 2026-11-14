@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import type { SshProfile } from "@yomni/contracts/ssh";
 import { SettingsPage } from "@yomni/ui/settings";
+import { Plus, Plug, Power, Pencil, Trash2, RefreshCw } from "@yomni/ui/icons";
 import { Button } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { useTranslation } from "react-i18next";
@@ -49,12 +50,18 @@ export default function RemoteSettings() {
     <SettingsPage
       className="ssh-settings"
       title={text("title")}
-      actions={<Button onClick={() => setEditor({})}>{text("create")}</Button>}
+      actions={
+        <Button onClick={() => setEditor({})}>
+          <Plus size={14} aria-hidden />
+          {text("create")}
+        </Button>
+      }
     >
       {failed && (
         <DialogNotice tone="error">
           {text("failed")}{" "}
           <Button disabled={busy} onClick={() => void perform(refresh)}>
+            <RefreshCw size={14} aria-hidden />
             {text("retry")}
           </Button>
         </DialogNotice>
@@ -82,6 +89,13 @@ export default function RemoteSettings() {
                 )
               }
             >
+              {p.status === "connected" ||
+              p.status === "connecting" ||
+              p.status === "reconnecting" ? (
+                <Power size={14} aria-hidden />
+              ) : (
+                <Plug size={14} aria-hidden />
+              )}
               {t(
                 p.status === "connected" ||
                   p.status === "connecting" ||
@@ -91,9 +105,11 @@ export default function RemoteSettings() {
               )}
             </Button>
             <Button disabled={busy} onClick={() => setEditor({ id: p.id })}>
+              <Pencil size={14} aria-hidden />
               {text("edit")}
             </Button>
             <Button disabled={busy} onClick={() => setRemove(p.id)}>
+              <Trash2 size={14} aria-hidden />
               {text("remove")}
             </Button>
           </div>
@@ -130,6 +146,7 @@ export default function RemoteSettings() {
                 })
               }
             >
+              <Trash2 size={14} aria-hidden />
               {text("confirm")}
             </Button>
           </>

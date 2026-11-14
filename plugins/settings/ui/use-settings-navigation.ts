@@ -2,13 +2,18 @@ import { useEffect, useState } from "react";
 import {
   parseSettingsNavigation,
   migrateSettingsNavigation,
+  migrateRemoteConnectionsNavigation,
   resolveSettingsNavigation,
   type SettingsNavigationEntry,
   type SettingsNavigationLayout,
 } from "./settings-navigation-layout";
 
-const key = "pal.settings.navigation.v3";
-const legacyKeys = ["pal.settings.navigation.v2", "pal.settings.navigation.v1"];
+const key = "pal.settings.navigation.v4";
+const legacyKeys = [
+  "pal.settings.navigation.v3",
+  "pal.settings.navigation.v2",
+  "pal.settings.navigation.v1",
+];
 const changed = "pal.settings.navigation.changed";
 const read = () =>
   parseSettingsNavigation(
@@ -27,7 +32,9 @@ export function useSettingsNavigation(
   const [saved, setSaved] = useState(read);
   useEffect(() => {
     if (localStorage.getItem(key) || !ready) return;
-    const migrated = migrateSettingsNavigation(read(), entries);
+    const migrated = localStorage.getItem("pal.settings.navigation.v3")
+      ? migrateRemoteConnectionsNavigation(read(), entries)
+      : migrateSettingsNavigation(read(), entries);
     if (migrated) {
       localStorage.setItem(key, JSON.stringify(migrated));
       setSaved(migrated);

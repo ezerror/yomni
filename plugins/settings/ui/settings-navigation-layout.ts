@@ -82,7 +82,7 @@ const defaultGroups = [
       "plugin:pal.usage",
     ],
   },
-  { id: MODELS_GROUP, sections: ["models", "plugins", "connectors"] },
+  { id: MODELS_GROUP, sections: ["models", "plugins", "connectors", "remote"] },
   {
     id: PLUGINS_GROUP,
     sections: [
@@ -231,5 +231,34 @@ export function removeSettingsNavigationGroup(
     }
     target.items.push(...removed.items);
   }
+  return { groups };
+}
+
+/** Move the previously uncategorized remote page without resetting customized groups. */
+export function migrateRemoteConnectionsNavigation(
+  layout: SettingsNavigationLayout | null,
+  entries: readonly SettingsNavigationEntry[],
+): SettingsNavigationLayout | null {
+  if (!layout) return null;
+  const remote = new Set(
+    entries
+      .filter((entry) => entry.section === "remote")
+      .map((entry) => entry.id),
+  );
+  const misplaced =
+    layout.groups
+      .find((group) => group.id === OTHER_GROUP)
+      ?.items.filter((id) => remote.has(id)) ?? [];
+  if (!misplaced.length) return layout;
+  const groups = layout.groups.map((group) => ({
+    ...group,
+    items: group.items.filter((id) => !misplaced.includes(id)),
+  }));
+  let target = groups.find((group) => group.id === MODELS_GROUP);
+  if (!target) {
+    target = { id: MODELS_GROUP, items: [] };
+    groups.push(target);
+  }
+  target.items.push(...misplaced);
   return { groups };
 }
