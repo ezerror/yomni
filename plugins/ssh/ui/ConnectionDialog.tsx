@@ -7,6 +7,7 @@ import { Button, Input, Select, Switch } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { useTranslation } from "react-i18next";
 import { useRemoteText } from "./text";
+import { SettingsDisclosure } from "@yomni/ui/settings";
 import "./remote.css";
 export function ConnectionDialog({
   open,
@@ -236,52 +237,54 @@ export function ConnectionDialog({
               />
             </>
           )}
-          <Input
-            label={t("ssh.jumpHost")}
-            value={input.jumpHost ?? ""}
-            onChange={(jumpHost) =>
-              setInput({ ...input, jumpHost, jumpProfileId: undefined })
-            }
-            placeholder="bastion"
-          />
-          <div className="mu-field">
-            <label>{t("ssh.jumpConnection")}</label>
-            <Select
-              label={t("ssh.jumpConnection")}
-              value={input.jumpProfileId ?? "none"}
-              disabled={busy}
-              onValueChange={(value) =>
-                setInput({
-                  ...input,
-                  jumpProfileId: value === "none" ? undefined : value,
-                  jumpHost: undefined,
-                })
+          <SettingsDisclosure title={text("advanced")}>
+            <Input
+              label={t("ssh.jumpHost")}
+              value={input.jumpHost ?? ""}
+              onChange={(jumpHost) =>
+                setInput({ ...input, jumpHost, jumpProfileId: undefined })
               }
-              options={[
-                { value: "none", label: t("ssh.noJumpConnection") },
-                ...profiles
-                  .filter(
-                    (profile) =>
-                      profile.id !== selected &&
-                      !profile.jumpHost &&
-                      !profile.jumpProfileId,
-                  )
-                  .map((profile) => ({
-                    value: profile.id,
-                    label: profile.name,
-                  })),
-              ]}
+              placeholder="bastion"
             />
-          </div>
-          <Switch
-            showLabel
-            label={t("ssh.forwardAgent")}
-            checked={input.forwardAgent ?? false}
-            disabled={busy}
-            onCheckedChange={(forwardAgent) =>
-              setInput({ ...input, forwardAgent })
-            }
-          />
+            <div className="mu-field">
+              <label>{t("ssh.jumpConnection")}</label>
+              <Select
+                label={t("ssh.jumpConnection")}
+                value={input.jumpProfileId ?? "none"}
+                disabled={busy}
+                onValueChange={(value) =>
+                  setInput({
+                    ...input,
+                    jumpProfileId: value === "none" ? undefined : value,
+                    jumpHost: undefined,
+                  })
+                }
+                options={[
+                  { value: "none", label: t("ssh.noJumpConnection") },
+                  ...profiles
+                    .filter(
+                      (profile) =>
+                        profile.id !== selected &&
+                        !profile.jumpHost &&
+                        !profile.jumpProfileId,
+                    )
+                    .map((profile) => ({
+                      value: profile.id,
+                      label: profile.name,
+                    })),
+                ]}
+              />
+            </div>
+            <Switch
+              showLabel
+              label={t("ssh.forwardAgent")}
+              checked={input.forwardAgent ?? false}
+              disabled={busy}
+              onCheckedChange={(forwardAgent) =>
+                setInput({ ...input, forwardAgent })
+              }
+            />
+          </SettingsDisclosure>
         </fieldset>
         {failed && (
           <DialogNotice tone="error">{text("saveFailed")}</DialogNotice>

@@ -959,17 +959,17 @@
       "id": "pal.ssh",
       "version": "1.0.0",
       "directory": "ssh",
-      "package": "pal.ssh-1.0.0-win32-x64-149-d5e49d01db6f.pal.tgz",
+      "package": "pal.ssh-1.0.0-win32-x64-149-77bee38b5534.pal.tgz",
       "packageName": "@yomni/plugin-ssh",
-      "sha256": "982743eb293e6eb4cf75fcd81a7897cc2dd0aebe09ac0c54fc74d9b801b64fce",
-      "generation": "d5e49d01db6f7e1ace258f7b2fa048aa23e52b47fe1da4808f03fc7c780aab41",
+      "sha256": "02536afc45bfde8e5d34839f5b2da3b23ca1cbc762abfd06515cee3b7c22e382",
+      "generation": "77bee38b55344b183a47d1291e51e6dc31a9da438750a0f8f94d7fefb139cdc1",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/ssh",
-        "commit": "8736bb440f543809d5becbe6603327e61f123a21",
+        "commit": "fadb95e0e5ff780fa09b84a4b77fae13f7e021cd",
         "dirty": true
       }
     },

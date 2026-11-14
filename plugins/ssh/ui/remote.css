@@ -50,6 +50,11 @@
   margin: 0;
   min-width: 0;
 }
+.ssh-connection-form .mu-settings-disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 .ssh-address-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 80px;

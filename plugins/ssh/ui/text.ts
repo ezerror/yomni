@@ -4,6 +4,7 @@ const en = {
   create: "New connection",
   edit: "Edit connection",
   cancel: "Cancel",
+  advanced: "Advanced settings",
   empty: "No remote connections",
   saveFailed:
     "Could not save the connection. Check the connection details and try again.",
@@ -20,6 +21,7 @@ const zh: typeof en = {
   create: "新建连接",
   edit: "编辑连接",
   cancel: "取消",
+  advanced: "高级设置",
   empty: "暂无远程连接",
   saveFailed: "无法保存连接，请检查连接信息后重试。",
   failed: "操作未完成，请检查连接和凭据后重试。",
