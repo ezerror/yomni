@@ -92,11 +92,11 @@
       }
     },
     {
-      "sha256": "11b0341a82c662aef02e272d7d0897938350cf02cab5aad0344abbfa6574259d",
-      "generation": "858a588c264134242093a3fccfffdc7be068f337084ecb7ec46da3a1d033293b",
+      "sha256": "dc8f8804e7ad6bfdfaa11f881fe99a28d72ca456db54bcec1a86c3e436c9e3fd",
+      "generation": "772f101855a950da686a2ed54181759a5646993108d04632a91e65c71b67bbae",
       "id": "pal.app-projects",
       "version": "1.0.0",
-      "package": "pal.app-projects-1.0.0-win32-x64-149-858a588c2641.pal.tgz",
+      "package": "pal.app-projects-1.0.0-win32-x64-149-772f101855a9.pal.tgz",
       "packageName": "@yomni/plugin-projects",
       "platform": "win32",
       "arch": "x64",
@@ -105,7 +105,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/projects",
-        "commit": "8736bb440f543809d5becbe6603327e61f123a21",
+        "commit": "efcce1dc01657648158a227f227d04942f4d6921",
         "dirty": true
       }
     },
