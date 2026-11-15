@@ -94,3 +94,4 @@ export * from "./library-browser.js";
 export * from "./library-file-browser.js";
 export * from "./editor-controls.js";
 export * from "./indexing-status.js";
+export * from "./icon-appearance.js";

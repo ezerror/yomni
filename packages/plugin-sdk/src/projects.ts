@@ -1,4 +1,9 @@
-import type { Project, ProjectCatalogEvent } from "@yomni/contracts";
+import type {
+  Project,
+  ProjectAppearance,
+  ProjectDetailsPatch,
+  ProjectCatalogEvent,
+} from "@yomni/contracts";
 import type { ServiceCallScope, ServiceHandle } from "@yomni/contracts/plugin";
 import type { TaskSnapshot } from "@yomni/contracts";
 
@@ -7,6 +12,7 @@ export interface ProjectCloneInput {
   parent: string;
   name: string;
   locale?: string;
+  appearance?: ProjectAppearance;
 }
 export interface ProjectCloneStatus extends Omit<TaskSnapshot, "error"> {
   path?: string;
@@ -65,10 +71,15 @@ export class ProjectsClient {
     path: string,
     displayName?: string,
     scope?: ServiceCallScope,
+    appearance?: ProjectAppearance,
   ): Promise<void> {
     await this.operations.call(
       "importDirectory",
-      { path, ...(displayName ? { displayName } : {}) },
+      {
+        path,
+        ...(displayName ? { displayName } : {}),
+        ...(appearance ? { appearance } : {}),
+      },
       scope,
     );
   }
@@ -76,8 +87,13 @@ export class ProjectsClient {
     parent: string,
     name: string,
     scope?: ServiceCallScope,
+    appearance?: ProjectAppearance,
   ): Promise<void> {
-    await this.operations.call("createDirectory", { parent, name }, scope);
+    await this.operations.call(
+      "createDirectory",
+      { parent, name, ...(appearance ? { appearance } : {}) },
+      scope,
+    );
   }
   cloneRepository(
     input: ProjectCloneInput,
@@ -111,6 +127,13 @@ export class ProjectsClient {
     scope?: ServiceCallScope,
   ): Promise<void> {
     await this.operations.call("rename", { id, name }, scope);
+  }
+  async update(
+    id: string,
+    patch: ProjectDetailsPatch,
+    scope?: ServiceCallScope,
+  ): Promise<void> {
+    await this.operations.call("update", { id, patch }, scope);
   }
   async relocate(
     id: string,

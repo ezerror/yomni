@@ -1,3 +1,4 @@
+import { AppearanceIcon } from "@yomni/ui/icon-appearance";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import { relocateProject } from "../../app/project-actions";
@@ -100,7 +101,7 @@ export function ProjectRow({
         ]
       : []),
     {
-      label: t("project.rename"),
+      label: t("project.edit"),
       icon: Settings,
       disabled: busy,
       onSelect: () => {
@@ -196,17 +197,22 @@ export function ProjectRow({
               : void perform(() => projectApi(services).select(project.id))
           }
         >
-          {(expanded ?? active) ? (
-            project.source === "ssh" ? (
-              <Server size={16} />
-            ) : (
-              <FolderOpen size={16} />
-            )
-          ) : project.source === "ssh" ? (
-            <Server size={16} />
-          ) : (
-            <Folder size={16} />
-          )}
+          <AppearanceIcon
+            value={project.appearance}
+            fallback={
+              (expanded ?? active) ? (
+                project.source === "ssh" ? (
+                  <Server size={16} />
+                ) : (
+                  <FolderOpen size={16} />
+                )
+              ) : project.source === "ssh" ? (
+                <Server size={16} />
+              ) : (
+                <Folder size={16} />
+              )
+            }
+          />
           <span>{project.name}</span>
         </button>
         {unread && (
@@ -243,6 +249,8 @@ export function ProjectRow({
         <ProjectRenameDialog
           projectId={project.id}
           initialName={project.name}
+          initialAppearance={project.appearance}
+          remote={project.source === "ssh"}
           close={() => setEditing(false)}
         />
       )}

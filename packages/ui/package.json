@@ -253,6 +253,10 @@
     "./plugin-module": {
       "types": "./dist/plugin-module.d.ts",
       "import": "./dist/plugin-module.js"
+    },
+    "./icon-appearance": {
+      "types": "./dist/icon-appearance.d.ts",
+      "import": "./dist/icon-appearance.js"
     }
   },
   "scripts": {

@@ -219,7 +219,12 @@ export class ProjectClones {
           );
           entry.path = path;
           signal.throwIfAborted();
-          await this.projects.importDirectory(path, input.name, signal);
+          await this.projects.importDirectory(
+            path,
+            input.name,
+            signal,
+            input.appearance,
+          );
           return { path };
         } catch (cause) {
           console.warn("Project clone task failed", cause);

@@ -15,6 +15,7 @@ import { JsonProjectRepository } from "./json-project-repository";
 import { ProjectService } from "./project-service";
 import { ProjectClones } from "./project-clones";
 import { validProjectDirectoryName } from "../shared/project-input";
+import { projectAppearanceSchema } from "../shared/project-appearance";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 
 const OWNER = "pal.app-projects";
@@ -172,6 +173,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 parent: path,
                 name: name.refine(validProjectDirectoryName),
                 locale: z.string().max(40).optional(),
+                appearance: projectAppearanceSchema.optional(),
               })
               .strict()
               .parse(input);
@@ -182,24 +184,34 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
           importDirectory: method(WRITE, async (input, context) => {
             const value = z
-              .object({ path, displayName: name.optional() })
+              .object({
+                path,
+                displayName: name.optional(),
+                appearance: projectAppearanceSchema.optional(),
+              })
               .strict()
               .parse(input);
             await projects.importDirectory(
               value.path,
               value.displayName,
               context.signal,
+              value.appearance,
             );
           }),
           createDirectory: method(WRITE, async (input, context) => {
             const value = z
-              .object({ parent: path, name })
+              .object({
+                parent: path,
+                name,
+                appearance: projectAppearanceSchema.optional(),
+              })
               .strict()
               .parse(input);
             await projects.createDirectory(
               value.parent,
               value.name,
               context.signal,
+              value.appearance,
             );
           }),
           select: method(WRITE, async (input, context) =>
@@ -210,6 +222,25 @@ export const activate: PluginModule["activate"] = async (host) => {
             await projects.rename(
               projectId({ id: value.id }, context),
               value.name,
+              context.signal,
+            );
+          }),
+          update: method(WRITE, async (input, context) => {
+            const value = z
+              .object({
+                id,
+                patch: z
+                  .object({
+                    name: name.optional(),
+                    appearance: projectAppearanceSchema.optional(),
+                  })
+                  .strict(),
+              })
+              .strict()
+              .parse(input);
+            await projects.updateDetails(
+              projectId({ id: value.id }, context),
+              value.patch,
               context.signal,
             );
           }),

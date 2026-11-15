@@ -41,18 +41,19 @@
 }
 .project-type-options {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 .mu-dialog.project-method-dialog .project-type-options .project-type-option {
   width: 100%;
-  min-height: 60px;
+  min-height: 84px;
   height: auto;
   justify-content: flex-start;
-  gap: 16px;
-  padding: 11px 16px;
+  gap: 12px;
+  padding: 14px;
   text-align: left;
   background: transparent;
-  border: 0;
+  border: 1px solid var(--mu-line);
   border-radius: 8px;
   box-shadow: none;
   color: var(--mu-ink);
@@ -107,4 +108,31 @@
 }
 .project-dialog-back {
   gap: 5px;
+}
+
+.project-identity-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  min-width: 0;
+}
+.project-identity-field > .mu-field {
+  flex: 1;
+  min-width: 0;
+}
+.project-identity-field .mu-appearance-trigger {
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  border-radius: 6px;
+}
+@media (max-width: 420px) {
+  .project-type-options {
+    grid-template-columns: 1fr;
+  }
+  .mu-dialog.project-method-dialog .project-type-options .project-type-option {
+    min-height: 54px;
+    padding: 10px 12px;
+  }
 }

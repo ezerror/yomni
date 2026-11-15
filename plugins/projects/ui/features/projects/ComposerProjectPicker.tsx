@@ -1,6 +1,7 @@
+import { AppearanceIcon } from "@yomni/ui/icon-appearance";
 import { ProjectCreateDialog } from "./ProjectCreateDialog";
 import { useRef, useState } from "react";
-import { Check, Folder, Plus, X, Search } from "@yomni/ui/icons";
+import { Check, Folder, Server, Plus, X, Search } from "@yomni/ui/icons";
 import { InlineChoiceTrigger } from "@yomni/ui/conversation-welcome";
 import { PopoverMorph } from "@yomni/ui/popover-morph";
 import { MenuAction, MenuPanel, MenuSurface } from "@yomni/ui/menu";
@@ -47,7 +48,21 @@ export function ComposerProjectPicker({
           variant === "composer" ? "composer-project-trigger" : undefined
         }
         variant={variant === "composer" ? "compact" : "inline"}
-        icon={variant === "composer" ? <Folder size={15} /> : undefined}
+        icon={
+          variant === "composer" ? (
+            <AppearanceIcon
+              value={active?.appearance}
+              size={15}
+              fallback={
+                active?.source === "ssh" ? (
+                  <Server size={15} />
+                ) : (
+                  <Folder size={15} />
+                )
+              }
+            />
+          ) : undefined
+        }
         open={open}
         onOpenChange={setOpen}
       >
@@ -89,7 +104,19 @@ export function ComposerProjectPicker({
               .map((project) => (
                 <MenuAction
                   key={project.id}
-                  icon={<Folder size={15} />}
+                  icon={
+                    <AppearanceIcon
+                      value={project.appearance}
+                      size={15}
+                      fallback={
+                        project.source === "ssh" ? (
+                          <Server size={15} />
+                        ) : (
+                          <Folder size={15} />
+                        )
+                      }
+                    />
+                  }
                   trailing={
                     project.id === snapshot.activeId ? (
                       <Check size={14} />

@@ -1,24 +1,34 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
-import { Button, Input } from "@yomni/ui/primitives";
+import { Button } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Pencil } from "@yomni/ui/icons";
 import { useProjectDialogText } from "./project-dialog-text";
 import { validProjectName } from "./project-dialog-validation";
+import { defaultIconAppearance } from "@yomni/ui/icon-appearance";
+import { ProjectIdentityField } from "./ProjectIdentityField";
+import type { ProjectAppearance } from "@yomni/contracts";
 import "./project-dialogs.css";
 
 export function ProjectRenameDialog({
   projectId,
   initialName,
+  initialAppearance,
+  remote,
   close,
 }: {
   projectId: string;
   initialName: string;
+  initialAppearance?: ProjectAppearance;
+  remote?: boolean;
   close(): void;
 }): React.JSX.Element {
   const services = useApplicationServices();
   const text = useProjectDialogText();
   const [name, setName] = useState(initialName);
+  const [appearance, setAppearance] = useState(
+    initialAppearance ?? { ...defaultIconAppearance },
+  );
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -36,7 +46,7 @@ export function ProjectRenameDialog({
       open
       size="form"
       className="project-name-dialog project-flow-dialog"
-      title={text("rename")}
+      title={text("edit")}
       icon={<Pencil size={16} />}
       onOpenChange={(open) => {
         if (!open && !pending.current) close();
@@ -68,7 +78,7 @@ export function ProjectRenameDialog({
           setBusy(true);
           setFailed(false);
           void services.projects
-            .rename(projectId, name.trim())
+            .update(projectId, { name: name.trim(), appearance })
             .then(close)
             .catch((cause) => {
               console.warn("Project rename failed", cause);
@@ -80,11 +90,13 @@ export function ProjectRenameDialog({
             });
         }}
       >
-        <Input
+        <ProjectIdentityField
           ref={input}
           label={text("name")}
           value={name}
-          maxLength={80}
+          appearance={appearance}
+          onAppearanceChange={setAppearance}
+          remote={remote}
           disabled={busy}
           onChange={(value) => {
             setName(value);

@@ -7,7 +7,6 @@ import { mkdir, writeFile, stat, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  prepareAccount,
   workbenchPage,
   nativeContributionCall,
   nativeServiceCall,
@@ -56,10 +55,18 @@ await writeFile(
   bootstrap,
   `import {app} from 'electron';\napp.setPath('userData',${JSON.stringify(profile)});\nawait import(${JSON.stringify(pathToFileURL(join(desktop, "out/main/index.js")).href)});\n`,
 );
+const config = join(artifacts, "default.yml");
+await writeFile(
+  config,
+  (await readFile(join(desktop, "config/default.yml"), "utf8")).replace(
+    "pal.user-accounts: { enabled: true }",
+    "pal.user-accounts: { enabled: false }",
+  ),
+);
 const env = {
   ...process.env,
   YOMNI_DATA_DIR: profile,
-  YOMNI_DEFAULT_CONFIG: join(desktop, "config/default.yml"),
+  YOMNI_DEFAULT_CONFIG: config,
   YOMNI_PLUGINS_DIR: plugins,
   YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
   ELECTRON_RENDERER_URL: "",
@@ -154,11 +161,6 @@ try {
     if (message.type() === "warning")
       result.consoleWarnings.push(message.text());
   });
-  await prepareAccount(page, {
-    username: "project-preview",
-    password: "isolated-project-preview-password",
-    displayName: "Project preview",
-  });
   await page
     .locator(".project-picker")
     .first()
@@ -171,10 +173,17 @@ try {
   ).toBeVisible();
   await expect(dialog.locator(".project-type-option")).toHaveCount(4);
   await expect(dialog.locator(".mu-dialog-footer")).toHaveCount(0);
-  await expect(dialog.locator(".project-type-option").first()).toHaveCSS(
-    "border-top-width",
-    "0px",
-  );
+  const cards = await dialog
+    .locator(".project-type-option")
+    .evaluateAll((items) =>
+      items.map((item) => {
+        const r = item.getBoundingClientRect();
+        return { x: r.x, y: r.y };
+      }),
+    );
+  assert.equal(cards[0].y, cards[1].y);
+  assert.equal(cards[2].y, cards[3].y);
+  assert(cards[2].y > cards[0].y && cards[1].x > cards[0].x);
   await capture("new-project-dark-en");
   await dialog
     .getByRole("button", { name: "Create project", exact: true })
@@ -222,6 +231,25 @@ try {
   await dialog
     .getByRole("textbox", { name: "Project name", exact: true })
     .fill("Project preview");
+  await dialog
+    .getByRole("button", { name: "Choose project icon and color", exact: true })
+    .click();
+  const appearance = page.locator(".mu-appearance-picker");
+  await appearance.getByRole("button", { name: "Rocket", exact: true }).click();
+  await appearance.getByRole("button", { name: "Teal", exact: true }).click();
+  result.popupMount = await appearance.evaluate((node) => ({
+    ownerDialog: !!node.closest('[data-ui-overlay="dialog"]'),
+    state: node.getAttribute("data-state"),
+    marker: node.getAttribute("data-ui-overlay"),
+    pointer: getComputedStyle(node).pointerEvents,
+  }));
+  await capture("appearance-picker-dark-en");
+  await page.keyboard.press("Escape");
+  await expect(appearance).toHaveCount(0);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('[data-appearance-icon="rocket"]')).toHaveCount(
+    1,
+  );
   await capture("create-project-dark-en");
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -230,6 +258,12 @@ try {
     (project) => project.name === "Project preview",
   );
   assert(created);
+  assert.deepEqual(created.appearance, { icon: "rocket", color: "teal" });
+  await expect(
+    page.locator(
+      `.project-tree[data-project-id="${created.id}"] [data-appearance-icon="rocket"]`,
+    ),
+  ).toBeVisible();
   result.checks.push(
     "Creates a real local directory through the project provider",
   );
@@ -238,10 +272,25 @@ try {
     .filter({ has: page.getByText("Project preview", { exact: true }) })
     .click({ button: "right" });
   await page
-    .getByRole("menuitem", { name: "Rename project", exact: true })
+    .getByRole("menuitem", { name: "Edit project", exact: true })
     .click();
   const rename = page.locator(".project-name-dialog");
   await expect(rename).toBeVisible();
+  await expect(rename.locator('[data-appearance-icon="rocket"]')).toHaveCount(
+    1,
+  );
+  await rename
+    .getByRole("button", { name: "Choose project icon and color", exact: true })
+    .click();
+  await page
+    .locator(".mu-appearance-picker")
+    .getByRole("button", { name: "Book", exact: true })
+    .click();
+  await page
+    .locator(".mu-appearance-picker")
+    .getByRole("button", { name: "Purple", exact: true })
+    .click();
+  await page.keyboard.press("Escape");
   await capture("rename-project-dark-en");
   await rename
     .getByRole("textbox", { name: "Project name", exact: true })
@@ -255,21 +304,69 @@ try {
   );
   assert.equal(renamed.name, "Renamed preview");
   assert.equal(renamed.path, created.path);
+  assert.deepEqual(renamed.appearance, { icon: "book", color: "purple" });
   assert((await stat(created.path)).isDirectory());
+  await page
+    .locator(".project-row")
+    .filter({ hasText: "Renamed preview" })
+    .hover();
+  const preview = page.locator(".project-preview");
+  await expect(preview.locator('[data-appearance-icon="book"]')).toBeVisible();
+  const assertRenderedColor = async (icon) => {
+    const rendered = await icon.evaluate((node) => ({
+      color: getComputedStyle(node).color,
+      glyph: getComputedStyle(node.querySelector("svg")).color,
+      mask: getComputedStyle(node).maskImage,
+      width: node.getBoundingClientRect().width,
+    }));
+    assert.equal(rendered.glyph, rendered.color);
+    assert.equal(rendered.mask, "none");
+    assert(rendered.width >= 14 && rendered.width <= 16);
+  };
+  await assertRenderedColor(preview.locator('[data-appearance-icon="book"]'));
+  await assertRenderedColor(
+    page.locator('.project-row [data-appearance-icon="book"]'),
+  );
+  await capture("project-preview-dark-en");
+  await preview
+    .getByRole("button", { name: "Edit project", exact: true })
+    .click();
+  await expect(
+    rename.locator('[data-appearance-color="purple"]'),
+  ).toBeVisible();
+  await rename.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.mouse.move(0, 0);
+  await page.locator(".composer-project-trigger").first().click();
+  await expect(
+    page.locator('.composer-project-options [data-appearance-icon="book"]'),
+  ).toBeVisible();
+  await capture("project-selector-dark-en");
+  await assertRenderedColor(
+    page.locator('.composer-project-options [data-appearance-icon="book"]'),
+  );
+  await page.keyboard.press("Escape");
   result.checks.push(
-    "Rename uses a dialog and Enter saves only the display name",
+    "Edit saves name and appearance atomically; preview and composer selector share the saved icon and color",
   );
   await openCreate();
+  await picker(null);
   await dialog
     .getByRole("button", { name: "Add local folder", exact: true })
     .click();
+  await expect(dialog.locator(".project-type-option")).toHaveCount(4);
   await picker(importedFolder);
   await dialog
-    .getByRole("button", { name: "Choose folder", exact: true })
+    .getByRole("button", { name: "Add local folder", exact: true })
     .click();
   await expect(
     dialog.getByRole("textbox", { name: "Project name", exact: true }),
   ).toHaveValue("Existing folder");
+  await dialog
+    .getByRole("button", { name: "Choose project icon and color", exact: true })
+    .click();
+  await appearance.getByRole("button", { name: "Code", exact: true }).click();
+  await appearance.getByRole("button", { name: "Blue", exact: true }).click();
+  await page.keyboard.press("Escape");
   await dialog
     .getByRole("textbox", { name: "Project name", exact: true })
     .fill("Imported preview");
@@ -277,7 +374,12 @@ try {
     .getByRole("button", { name: "Add project", exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
-  const count = (await snapshot()).items.length;
+  const afterImport = await snapshot();
+  assert.deepEqual(
+    afterImport.items.find((p) => p.name === "Imported preview").appearance,
+    { icon: "code", color: "blue" },
+  );
+  const count = afterImport.items.length;
   await openCreate();
   await dialog
     .getByRole("button", { name: "Add local folder", exact: true })
@@ -307,6 +409,14 @@ try {
     .getByRole("textbox", { name: "Folder name", exact: true })
     .fill("Cloned project");
   await dialog
+    .getByRole("button", { name: "Choose project icon and color", exact: true })
+    .click();
+  await appearance
+    .getByRole("button", { name: "Terminal", exact: true })
+    .click();
+  await appearance.getByRole("button", { name: "Orange", exact: true }).click();
+  await page.keyboard.press("Escape");
+  await dialog
     .getByRole("textbox", { name: "Save location", exact: true })
     .fill(workspace);
   await capture("clone-project-dark-en");
@@ -330,6 +440,10 @@ try {
     (project) => project.name === "Cloned project",
   );
   assert(cloneProject, "Successful clone must be registered as a real project");
+  assert.deepEqual(cloneProject.appearance, {
+    icon: "terminal",
+    color: "orange",
+  });
   assert.equal(
     (await readFile(join(cloneProject.path, "README.md"), "utf8")).replace(
       /\r\n/g,
@@ -456,26 +570,18 @@ try {
     .getByRole("button", { name: "Add SSH remote folder", exact: true })
     .click();
   await dialog
-    .getByRole("textbox", { name: "Host", exact: true })
-    .fill("preview.example");
-  await dialog.getByRole("button", { name: "Back", exact: true }).click();
-  await dialog
-    .getByRole("button", { name: "Add SSH remote folder", exact: true })
+    .getByRole("button", { name: "New connection", exact: true })
     .click();
-  await expect(
-    dialog.getByRole("textbox", { name: "Host", exact: true }),
-  ).toHaveValue("preview.example");
-  assert.equal(await page.locator('[role="dialog"]').count(), 1);
-  await dialog
-    .getByRole("combobox", { name: "Authentication", exact: true })
-    .click();
-  await capture("ssh-auth-menu-dark-en");
+  const connectionEditor = page.locator(".ssh-connection-dialog");
+  await expect(connectionEditor).toBeVisible();
+  await capture("ssh-connection-editor-dark-en");
   await page.keyboard.press("Escape");
+  await expect(connectionEditor).toHaveCount(0);
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   result.checks.push(
-    "SSH draft survives Back; one modal; Escape dismisses selector before dialog",
+    "SSH reuses the plugin connection editor; nested Escape preserves the project dialog",
   );
   await page.locator(".composer-project-trigger").first().click();
   await page
@@ -497,6 +603,17 @@ try {
   await dialog
     .getByRole("textbox", { name: "项目名称", exact: true })
     .fill("示例项目");
+  await dialog
+    .getByRole("button", { name: "选择项目图标和颜色", exact: true })
+    .click();
+  await appearance.getByRole("button", { name: "相机", exact: true }).click();
+  await appearance.getByRole("button", { name: "绿色", exact: true }).click();
+  await capture("appearance-picker-light-zh-narrow");
+  await appearance
+    .getByRole("button", { name: "恢复默认", exact: true })
+    .click();
+  await expect(dialog.locator('[data-appearance-icon="auto"]')).toHaveCount(1);
+  await page.keyboard.press("Escape");
   await capture("create-project-light-zh-narrow");
   const bounds = await dialog.boundingBox();
   assert(bounds.x >= 0 && bounds.x + bounds.width <= 681);
@@ -515,7 +632,10 @@ try {
     .filter({ has: page.getByText("Renamed preview", { exact: true }) })
     .click({ button: "right" });
   await capture("project-menu-light-zh");
-  await page.getByRole("menuitem", { name: "重命名项目", exact: true }).click();
+  await page.getByRole("menuitem", { name: "编辑项目", exact: true }).click();
+  await expect(
+    page.locator('.project-name-dialog [data-appearance-icon="book"]'),
+  ).toHaveCount(1);
   await capture("rename-project-light-zh-narrow");
   await page.keyboard.press("Escape");
   result.checks.push(
@@ -573,9 +693,31 @@ try {
   console.error(JSON.stringify(result, null, 2));
   throw error;
 } finally {
-  if (cloneServer) {
-    cloneServer.closeAllConnections();
-    await new Promise((done) => cloneServer.close(done));
+  if (app) {
+    const child = app.process();
+    let closeTimer;
+    try {
+      await Promise.race([
+        app.evaluate(({ app }) => app.exit(0)).catch(() => {}),
+        new Promise((done) => {
+          closeTimer = setTimeout(done, 3000);
+        }),
+      ]);
+      if (child.exitCode === null) {
+        if (process.platform === "win32")
+          await exec("taskkill", ["/PID", String(child.pid), "/T", "/F"], {
+            windowsHide: true,
+          });
+        else child.kill("SIGKILL");
+      }
+    } finally {
+      clearTimeout(closeTimer);
+    }
   }
-  if (app) await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  if (cloneServer) {
+    await new Promise((done) => {
+      cloneServer.close(done);
+      cloneServer.closeAllConnections();
+    });
+  }
 }

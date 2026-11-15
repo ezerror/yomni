@@ -3,6 +3,7 @@ import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
+import { projectAppearanceSchema } from "../shared/project-appearance";
 import type { ProjectCatalogState, ProjectRepository } from "./project-service";
 
 const stateSchema = z
@@ -16,6 +17,7 @@ const stateSchema = z
           path: z.string().min(1).max(4096),
           resourceId: z.string().min(1).max(200),
           source: z.enum(["local", "ssh"]),
+          appearance: projectAppearanceSchema.optional(),
         })
         .strict(),
     ),

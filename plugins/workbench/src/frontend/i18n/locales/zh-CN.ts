@@ -459,6 +459,7 @@ export const zhCN = {
   "project.conversationLocation": "对话归属",
   "project.joinProject": "加入项目",
   "project.create": "新建项目（选择父目录）",
+  "project.edit": "编辑项目",
   "project.rename": "重命名项目",
   "project.relocate": "重新选择文件夹",
   "project.remove": "移除项目",

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { useApplicationPlatform } from "@yomni/plugin-sdk/application-react-context";
 import type { ProjectCloneStatus } from "@yomni/plugin-sdk/projects";
+import type { ProjectAppearance } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
 import {
   repositoryFolderName,
@@ -9,7 +10,11 @@ import {
 } from "../../../shared/project-input";
 import type { ProjectDialogTextKey } from "./project-dialog-text";
 
-export function useProjectClone(added: () => Promise<void>, close: () => void) {
+export function useProjectClone(
+  added: () => Promise<void>,
+  close: () => void,
+  appearance: ProjectAppearance,
+) {
   const services = useApplicationServices();
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation("core");
@@ -127,6 +132,7 @@ export function useProjectClone(added: () => Promise<void>, close: () => void) {
             parent: parent.trim(),
             name: name.trim(),
             locale: i18n.language,
+            appearance,
           }),
         );
       } catch (cause) {

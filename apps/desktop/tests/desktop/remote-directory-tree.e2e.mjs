@@ -3,7 +3,11 @@ import { mkdir, writeFile, readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
-import { workbenchPage, nativeServiceCall } from "./native-services.mjs";
+import {
+  workbenchPage,
+  nativeServiceCall,
+  nativeContributionCall,
+} from "./native-services.mjs";
 import { resizeNativeWorkbench } from "./native-window.mjs";
 const desktop = fileURLToPath(new URL("../../", import.meta.url)),
   dir = join(
@@ -183,6 +187,21 @@ try {
   await tree.locator('[data-item-path="文件系统/"]').click();
   await expect(page.locator(".project-folder-field input")).toHaveValue("/");
   await tree.locator('[data-item-path="文件系统/home/test/"]').click();
+  await page
+    .getByRole("button", { name: "选择项目图标和颜色", exact: true })
+    .click();
+  await page
+    .locator(".mu-appearance-picker")
+    .getByRole("button", { name: "机器人", exact: true })
+    .click();
+  await page
+    .locator(".mu-appearance-picker")
+    .getByRole("button", { name: "蓝紫色", exact: true })
+    .click();
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: join(dir, "ssh-appearance-picker.png") });
+  await page.keyboard.press("Escape");
+  await expect(tree).toBeVisible();
   console.log("TREE", await tree.innerText());
   console.log("INITIAL READS", requests);
   expect(requests.filter((p) => p.includes("project-a"))).toHaveLength(0);
@@ -363,6 +382,17 @@ try {
   await expect(tree).toHaveAttribute("aria-busy", "false");
   await page.locator(".project-folder-field input").press("Escape");
   await page.locator(".project-create-dialog").waitFor({ state: "hidden" });
+  const projects = (
+    await nativeContributionCall(
+      page,
+      ["pal.app-shell.workspace"],
+      "projects",
+      "snapshot",
+    )
+  ).snapshot.items;
+  expect(
+    projects.find((project) => project.name === "project-b").appearance,
+  ).toEqual({ icon: "bot", color: "violet" });
   await writeFile(
     join(dir, "result.json"),
     JSON.stringify({ requests, captures, pageErrors }, null, 2),

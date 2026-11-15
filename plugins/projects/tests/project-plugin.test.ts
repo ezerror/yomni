@@ -1,3 +1,4 @@
+import { ProjectsClient } from "@yomni/plugin-sdk/projects";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   mkdtemp,
@@ -432,4 +433,27 @@ describe("project catalog with independent workspace resource owner", () => {
         .items[0].name,
     ).toBe("Finalized project");
   });
+});
+
+it("exposes project appearance through the public SDK and enforces the existing project scope", async () => {
+  const owner = await fixture();
+  const client = new ProjectsClient(owner.catalog, owner.operations);
+  await client.importDirectory(owner.root, "SDK project", undefined, {
+    icon: "rocket",
+    color: "teal",
+  });
+  const project = await selected(owner);
+  expect(project.appearance).toEqual({ icon: "rocket", color: "teal" });
+  await client.update(project.id, {
+    name: "Edited",
+    appearance: { icon: "book", color: "purple" },
+  });
+  expect(await client.get(project.id)).toMatchObject({
+    name: "Edited",
+    appearance: { icon: "book", color: "purple" },
+  });
+  await expect(
+    client.update(project.id, { name: "Wrong scope" }, { projectId: "other" }),
+  ).rejects.toThrow(/scope/i);
+  expect((await client.get(project.id)).name).toBe("Edited");
 });

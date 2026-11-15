@@ -8,6 +8,7 @@ import type {
   ProjectCatalogEvent,
 } from "@yomni/contracts";
 import { ProjectError } from "./project-error";
+import type { ProjectAppearance, ProjectDetailsPatch } from "@yomni/contracts";
 
 export interface ProjectRepository {
   load(): Promise<ProjectCatalogState | undefined>;
@@ -106,23 +107,25 @@ export class ProjectService {
         "项目不存在",
         false,
       );
-    return { ...project };
+    return structuredClone(project);
   }
 
   async importDirectory(
     path: string,
     displayName?: string,
     signal?: AbortSignal,
+    appearance?: ProjectAppearance,
   ): Promise<void> {
     this.assertOpen(signal);
     const resource = await this.workspaces.register({ path }, { signal });
-    await this.importResource(resource, displayName, signal);
+    await this.importResource(resource, displayName, signal, appearance);
   }
 
   private importResource(
     resource: WorkspaceResource,
     displayName?: string,
     signal?: AbortSignal,
+    appearance?: ProjectAppearance,
   ): Promise<void> {
     return this.update((state) => {
       const existing = state.items.find(
@@ -137,6 +140,7 @@ export class ProjectService {
         path: resource.path,
         resourceId: resource.id,
         source: resource.path.startsWith("ssh://") ? "ssh" : "local",
+        ...(appearance ? { appearance: { ...appearance } } : {}),
       };
       return {
         ...state,
@@ -150,6 +154,7 @@ export class ProjectService {
     parent: string,
     name: string,
     signal?: AbortSignal,
+    appearance?: ProjectAppearance,
   ): Promise<void> {
     this.assertOpen(signal);
     const segment = this.name(name);
@@ -157,7 +162,7 @@ export class ProjectService {
       { parent, name: segment },
       { signal },
     );
-    await this.importResource(resource, undefined, signal);
+    await this.importResource(resource, undefined, signal, appearance);
   }
 
   async assertLocalDirectory(id: string): Promise<void> {
@@ -241,6 +246,30 @@ export class ProjectService {
         ...state,
         items: state.items.map((item) =>
           item.id === id ? { ...item, name: title } : item,
+        ),
+      };
+    }, signal);
+  }
+  updateDetails(
+    id: string,
+    patch: ProjectDetailsPatch,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const name = patch.name === undefined ? undefined : this.name(patch.name);
+    return this.update((state) => {
+      this.get(id);
+      return {
+        ...state,
+        items: state.items.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                ...(name === undefined ? {} : { name }),
+                ...(patch.appearance
+                  ? { appearance: { ...patch.appearance } }
+                  : {}),
+              }
+            : item,
         ),
       };
     }, signal);

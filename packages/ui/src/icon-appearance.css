@@ -1,0 +1,76 @@
+.mu-appearance-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  line-height: 0;
+}
+.mu-button.mu-appearance-trigger {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--mu-soft);
+}
+.mu-appearance-picker {
+  box-sizing: border-box;
+  width: 240px;
+  max-width: calc(100vw - 24px);
+  padding: 9px;
+  color: var(--mu-ink);
+  background: var(--mu-panel, var(--mu-page));
+  border: 1px solid var(--mu-line);
+  border-radius: 10px;
+  box-shadow: var(--mu-shadow, 0 6px 24px #0002);
+  z-index: calc(var(--mu-z-popup, 1000) + 30);
+  outline: none;
+}
+.mu-appearance-grid,
+.mu-appearance-colors {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.mu-appearance-picker .mu-button {
+  width: 100%;
+  height: 30px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--mu-ink);
+  border-radius: 5px;
+}
+.mu-appearance-picker .mu-button:hover,
+.mu-appearance-picker .mu-button[aria-pressed="true"] {
+  background: var(--mu-soft);
+}
+.mu-appearance-picker .mu-button[aria-pressed="true"] {
+  border-color: var(--mu-line);
+}
+.mu-appearance-picker .mu-button:focus-visible,
+.mu-appearance-trigger:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.mu-appearance-colors {
+  border-top: 1px solid var(--mu-line);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.mu-appearance-dot {
+  display: block;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+}
+.mu-appearance-picker .mu-appearance-reset {
+  margin-top: 6px;
+  color: var(--mu-muted);
+  font-size: 12px;
+  height: 26px;
+  min-height: 26px;
+}

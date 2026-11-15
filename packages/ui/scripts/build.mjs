@@ -7,6 +7,7 @@ import "./verify-reference.mjs";
 import "./build-component-loaders.mjs";
 for (const file of [
   "activity-list.css",
+  "icon-appearance.css",
   "agent-identity.css",
   "settings-records.css",
   "accent-text.css",

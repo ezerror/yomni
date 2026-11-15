@@ -1,9 +1,12 @@
+import { AppearanceIcon } from "@yomni/ui/icon-appearance";
+import { Button } from "@yomni/ui/primitives";
 import { Tooltip } from "@yomni/ui/tooltip";
 import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
 import { reportOperationError } from "../errors/operation-error-events";
 import { useEffect, useRef, useState } from "react";
 import {
   Folder,
+  Server,
   MessageCircle,
   Settings,
   ArrowUpRight,
@@ -71,7 +74,17 @@ export function ProjectPreview({
         onMouseLeave={onClose}
       >
         <div className="project-preview-title">
-          <Folder size={15} />
+          <AppearanceIcon
+            value={project.appearance}
+            size={15}
+            fallback={
+              project.source === "ssh" ? (
+                <Server size={15} />
+              ) : (
+                <Folder size={15} />
+              )
+            }
+          />
           <strong>{project.name}</strong>
         </div>
         <div className="project-preview-count">
@@ -87,7 +100,8 @@ export function ProjectPreview({
                 : count + " chats"}
         </div>
         <Tooltip content={displayPath}>
-          <button
+          <Button
+            variant="quiet"
             className="project-preview-path"
             disabled={project.source === "ssh"}
             onClick={() => {
@@ -100,12 +114,12 @@ export function ProjectPreview({
             <Folder size={15} />
             <span>{displayPath}</span>
             {project.source !== "ssh" && <ArrowUpRight size={14} />}
-          </button>
+          </Button>
         </Tooltip>
-        <button onClick={onEdit}>
+        <Button variant="quiet" onClick={onEdit}>
           <Settings size={15} />
-          {t("project.rename")}
-        </button>
+          {t("project.edit")}
+        </Button>
       </div>
     </PopoverMorph>
   );

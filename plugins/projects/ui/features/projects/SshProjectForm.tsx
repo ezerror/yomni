@@ -6,7 +6,8 @@ import { Button, Input, Select } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
 import { Plus, FolderOpen } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
-import type { SshProfile } from "@yomni/contracts";
+import type { SshProfile, ProjectAppearance } from "@yomni/contracts";
+import { ProjectIdentityField } from "./ProjectIdentityField";
 import { useProjectDialogText } from "./project-dialog-text";
 import { validProjectName } from "./project-dialog-validation";
 import { SshDirectoryTree, type DirectoryLocation } from "./SshDirectoryTree";
@@ -16,10 +17,14 @@ export function SshProjectForm({
   close,
   added,
   children,
+  appearance,
+  onAppearanceChange,
 }: {
   active: boolean;
   close(): void;
   added(): Promise<void>;
+  appearance: ProjectAppearance;
+  onAppearanceChange(value: ProjectAppearance): void;
   children(state: {
     body: ReactNode;
     footer: ReactNode;
@@ -133,6 +138,8 @@ export function SshProjectForm({
           await services.projects.importDirectory(
             workspaceUri(selected, selectedPath),
             name,
+            undefined,
+            appearance,
           );
           await added();
           close();
@@ -196,11 +203,13 @@ export function SshProjectForm({
               onBusy={setTreeBusy}
             />
           </div>
-          <Input
+          <ProjectIdentityField
             label={text("name")}
             value={projectName}
             placeholder={name}
-            maxLength={80}
+            appearance={appearance}
+            onAppearanceChange={onAppearanceChange}
+            remote
             disabled={busy}
             onChange={setProjectName}
           />

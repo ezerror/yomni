@@ -305,6 +305,33 @@
           }
         },
         {
+          "id": "pal.app-projects.operations.update",
+          "group": {
+            "id": "pal.projects",
+            "title": "Projects",
+            "locales": {
+              "zh": {
+                "title": "项目"
+              }
+            }
+          },
+          "title": "Edit project details",
+          "description": "Update the project name, icon and color",
+          "locales": {
+            "zh": {
+              "title": "编辑项目",
+              "description": "修改项目名称、图标和颜色"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "pal.projects.operations",
+            "operation": "update"
+          }
+        },
+        {
           "id": "pal.app-projects.operations.relocate",
           "group": {
             "id": "pal.projects",

@@ -23,6 +23,8 @@ import {
 } from "./project-dialog-validation";
 import { Progress } from "@yomni/ui/tasks";
 import { useProjectClone } from "./useProjectClone";
+import { defaultIconAppearance } from "@yomni/ui/icon-appearance";
+import { ProjectIdentityField } from "./ProjectIdentityField";
 import "./project-dialogs.css";
 
 type ProjectKind = "create" | "import" | "clone" | "ssh";
@@ -37,6 +39,7 @@ export function ProjectCreateDialog({
   const services = useApplicationServices();
   const text = useProjectDialogText();
   const [kind, setKind] = useState<ProjectKind | null>(null);
+  const [appearance, setAppearance] = useState({ ...defaultIconAppearance });
   const [createName, setCreateName] = useState("");
   const [importName, setImportName] = useState("");
   const [parent, setParent] = useState("");
@@ -48,15 +51,22 @@ export function ProjectCreateDialog({
   const formId = useId();
   useLayoutEffect(() => {
     if (!kind || kind === "ssh") return;
-    const timer = requestAnimationFrame(() => nameInput.current?.focus());
+    const timer = requestAnimationFrame(() => {
+      let active = document.activeElement;
+      while (active?.shadowRoot?.activeElement)
+        active = active.shadowRoot.activeElement;
+      // A user may already have chosen another field before the shared input mounts.
+      if (active?.closest(".project-dialog-form")) return;
+      nameInput.current?.focus();
+    });
     return () => cancelAnimationFrame(timer);
   }, [kind]);
   const notifyAdded = async () => {
     const next = await services.projects.list();
     added?.(next.activeId);
   };
-  const clone = useProjectClone(notifyAdded, close);
-  const pick = async () => {
+  const clone = useProjectClone(notifyAdded, close, appearance);
+  const pick = async (method = kind) => {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);
@@ -64,7 +74,7 @@ export function ProjectCreateDialog({
     try {
       const path = (await platform.dialogs.pickPaths({ kind: "directory" }))[0];
       if (!path) return;
-      if (kind === "create") setParent(path);
+      if (method === "create") setParent(path);
       else {
         const previousDefault =
           folder
@@ -81,6 +91,7 @@ export function ProjectCreateDialog({
             ).slice(0, 80),
           );
         setFolder(path);
+        if (!kind) setKind("import");
       }
     } catch (cause) {
       console.warn("Project folder picker failed", cause);
@@ -107,8 +118,19 @@ export function ProjectCreateDialog({
     setError("");
     try {
       if (kind === "create")
-        await services.projects.createDirectory(parent.trim(), name.trim());
-      else await services.projects.importDirectory(folder.trim(), name.trim());
+        await services.projects.createDirectory(
+          parent.trim(),
+          name.trim(),
+          undefined,
+          appearance,
+        );
+      else
+        await services.projects.importDirectory(
+          folder.trim(),
+          name.trim(),
+          undefined,
+          appearance,
+        );
       await notifyAdded();
       close();
     } catch (cause) {
@@ -132,7 +154,13 @@ export function ProjectCreateDialog({
   };
   const Icon = kind ? icons[kind] : Plus;
   return (
-    <SshProjectForm active={kind === "ssh"} close={close} added={notifyAdded}>
+    <SshProjectForm
+      active={kind === "ssh"}
+      close={close}
+      added={notifyAdded}
+      appearance={appearance}
+      onAppearanceChange={setAppearance}
+    >
       {({ body, footer, busy: sshBusy }) => {
         const working = busy || sshBusy || clone.busy;
         return (
@@ -237,15 +265,17 @@ export function ProjectCreateDialog({
                         aria-label={text(value)}
                         className="project-type-option"
                         variant="ghost"
+                        disabled={working}
                         onClick={() => {
-                          setKind(value);
+                          if (value === "import" && !folder)
+                            void pick("import");
+                          else setKind(value);
                           setError("");
                         }}
                       >
                         <TypeIcon size={19} />
                         <span className="project-method-label">
                           <strong>{text(value)}</strong>
-                          <span>{text(`${value}Description`)}</span>
                         </span>
                       </Button>
                     );
@@ -271,10 +301,11 @@ export function ProjectCreateDialog({
                   onChange={clone.changeRepository}
                   placeholder="https://github.com/owner/repository.git"
                 />
-                <Input
+                <ProjectIdentityField
                   label={text("folderName")}
                   value={clone.name}
-                  maxLength={80}
+                  appearance={appearance}
+                  onAppearanceChange={setAppearance}
                   disabled={clone.busy}
                   onChange={clone.changeName}
                 />
@@ -315,11 +346,12 @@ export function ProjectCreateDialog({
                   void submit();
                 }}
               >
-                <Input
+                <ProjectIdentityField
                   ref={nameInput}
                   label={text("name")}
                   value={kind === "create" ? createName : importName}
-                  maxLength={80}
+                  appearance={appearance}
+                  onAppearanceChange={setAppearance}
                   disabled={working}
                   onChange={(value) => {
                     if (kind === "create") setCreateName(value);

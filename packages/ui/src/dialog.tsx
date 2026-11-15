@@ -108,7 +108,11 @@ export function Dialog({
               onEscapeKeyDown?.(event);
               // Let an open public popup consume Escape before dismissing the
               // dialog that contains it. Its ordinary key handler closes it.
-              if (layer?.querySelector(".mu-popover-morph:popover-open"))
+              if (
+                layer?.querySelector(
+                  '.mu-popover-morph:popover-open, [data-ui-overlay="popover"][data-state="open"]',
+                )
+              )
                 event.preventDefault();
             }}
             onOpenAutoFocus={(event) => {

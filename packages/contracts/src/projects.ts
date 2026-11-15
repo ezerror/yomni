@@ -1,3 +1,12 @@
+/** Stable presentation keys; renderers fall back for keys they do not recognize. */
+export interface ProjectAppearance {
+  readonly icon: string;
+  readonly color: string;
+}
+export interface ProjectDetailsPatch {
+  readonly name?: string;
+  readonly appearance?: ProjectAppearance;
+}
 export interface Project {
   readonly id: string;
   readonly name: string;
@@ -5,6 +14,7 @@ export interface Project {
   /** Directory identity owned by the workspace-resource provider. */
   readonly resourceId: import("./workspace-resources").WorkspaceResourceId;
   readonly source: "local" | "ssh";
+  readonly appearance?: ProjectAppearance;
 }
 export interface ProjectSnapshot {
   /** Empty when the catalog has no projects. */
