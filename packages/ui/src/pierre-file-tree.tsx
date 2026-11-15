@@ -19,12 +19,16 @@ export interface FileTreeEntry {
 export interface FileTreeViewProps {
   entries: readonly FileTreeEntry[];
   selected?: string;
+  /** Reveal and expand a directory without resetting other expanded branches. */
+  reveal?: { path: string; revision: number };
   cutPaths?: readonly string[];
   theme?: "light" | "dark";
   label?: string;
   initiallyOpen?: boolean;
   /** Allow directory selection to navigate collections such as bookmark folders. */
   selectDirectories?: boolean;
+  /** Select directory rows; reserve expansion for their chevron and arrow keys. */
+  directoryClickBehavior?: "select" | "toggle";
   flattenEmptyDirectories?: boolean;
   gitStatus?: readonly GitStatusEntry[];
   canMutate?: boolean;
@@ -276,6 +280,17 @@ function FileTreeModelView(
     [model],
   );
   useEffect(() => {
+    if (!props.reveal) return;
+    const parts = treePath(props.reveal.path).split("/");
+    for (let index = 1; index <= parts.length; index++) {
+      const item = model.getItem(parts.slice(0, index).join("/") + "/");
+      if (item && "expand" in item && !item.isExpanded()) item.expand();
+    }
+    model.scrollToPath(treePath(props.reveal.path) + "/", {
+      offset: "nearest",
+    });
+  }, [model, props.reveal]);
+  useEffect(() => {
     restoreSelection.current();
     if (props.selected) {
       const selected = treePath(props.selected);
@@ -336,6 +351,41 @@ function FileTreeModelView(
         model={model}
         aria-label={props.label ?? "Files"}
         data-theme={props.theme}
+        onClickCapture={(event) => {
+          if (props.directoryClickBehavior !== "select") return;
+          const elements = event.nativeEvent
+            .composedPath()
+            .filter(
+              (target): target is HTMLElement => target instanceof HTMLElement,
+            );
+          const row = elements.find((element) =>
+            element.hasAttribute("data-item-path"),
+          );
+          const path = row?.getAttribute("data-item-path");
+          if (
+            !path ||
+            currentEntries.current.get(treePath(path))?.kind !== "directory"
+          )
+            return;
+          if (
+            elements.some(
+              (element) =>
+                element.dataset.itemSection === "action" ||
+                element.matches("input, textarea"),
+            )
+          )
+            return;
+          const item = model.getItem(path);
+          if (!item || !("toggle" in item)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          item.focus();
+          if (
+            elements.some((element) => element.dataset.itemSection === "icon")
+          )
+            item.toggle();
+          else item.select();
+        }}
         onContextMenu={(event) => {
           if (event.defaultPrevented) event.stopPropagation();
         }}

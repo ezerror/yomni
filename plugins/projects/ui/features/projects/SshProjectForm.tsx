@@ -4,12 +4,12 @@ import { ApplicationContribution } from "@yomni/ui-runtime";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Input, Select } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
-import { ArrowUp, Plus, FolderOpen } from "@yomni/ui/icons";
+import { Plus, FolderOpen } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { SshProfile } from "@yomni/contracts";
 import { useProjectDialogText } from "./project-dialog-text";
 import { validProjectName } from "./project-dialog-validation";
-import { SshDirectoryTree } from "./SshDirectoryTree";
+import { SshDirectoryTree, type DirectoryLocation } from "./SshDirectoryTree";
 import "./ssh-connections.css";
 export function SshProjectForm({
   active,
@@ -33,23 +33,20 @@ export function SshProjectForm({
     [selected, setSelected] = useState("");
   const [editor, setEditor] = useState(false),
     [path, setPath] = useState(""),
+    [selectedPath, setSelectedPath] = useState(""),
     [projectName, setProjectName] = useState("");
-  const [directory, setDirectory] = useState<{
-      path: string;
-      directories: string[];
-    }>(),
-    [busy, setBusy] = useState(false),
+  const [saving, setBusy] = useState(false),
+    [treeBusy, setTreeBusy] = useState(false),
     [failed, setFailed] = useState(false),
     [listFailed, setListFailed] = useState(false);
-  const [treeRevision, setTreeRevision] = useState(0);
+  const [location, setLocation] = useState<DirectoryLocation>({ revision: 0 });
+  const busy = saving || treeBusy;
   const pending = useRef(false),
-    generation = useRef(0),
     mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      generation.current++;
     };
   }, []);
   useEffect(() => {
@@ -78,7 +75,6 @@ export function SshProjectForm({
     })();
     return () => {
       alive = false;
-      generation.current++;
       abort.abort();
     };
   }, [active, services]);
@@ -96,28 +92,29 @@ export function SshProjectForm({
       if (mounted.current) setBusy(false);
     }
   };
-  const browse = (id: string, target?: string) =>
-    perform(async () => {
-      const version = ++generation.current;
-      const result = await services.ssh.browse(id, target);
-      if (version === generation.current && mounted.current) {
-        setDirectory(result);
-        setTreeRevision((value) => value + 1);
-        setPath(result.path);
-      }
-    });
+  const browse = (target?: string) => {
+    setFailed(false);
+    setLocation((current) => ({
+      path: target,
+      revision: current.revision + 1,
+    }));
+  };
+  const choosePath = (value: string) => {
+    setSelectedPath(value);
+    setPath(value);
+  };
   const select = (id: string) => {
-    generation.current++;
     setSelected(id);
-    setDirectory(undefined);
     setPath("");
+    setSelectedPath("");
     setProjectName("");
     setFailed(false);
-    if (id) void browse(id);
+    setTreeBusy(!!id);
+    if (id) browse();
   };
   const name =
     projectName.trim() ||
-    path.replace(/\/+$/, "").split("/").pop() ||
+    selectedPath.replace(/\/+$/, "").split("/").pop() ||
     profiles.find((p) => p.id === selected)?.name ||
     "";
   const footer = (
@@ -125,12 +122,16 @@ export function SshProjectForm({
       variant="primary"
       loading={busy}
       disabled={
-        busy || !selected || !path.startsWith("/") || !validProjectName(name)
+        busy ||
+        !selected ||
+        !selectedPath.startsWith("/") ||
+        path.trim() !== selectedPath ||
+        !validProjectName(name)
       }
       onClick={() =>
         void perform(async () => {
           await services.projects.importDirectory(
-            workspaceUri(selected, path.trim()),
+            workspaceUri(selected, selectedPath),
             name,
           );
           await added();
@@ -164,41 +165,37 @@ export function SshProjectForm({
               value={path}
               disabled={busy}
               onChange={setPath}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  browse(path.trim() || undefined);
+                }
+              }}
             />
             <Button
               disabled={busy}
-              onClick={() => void browse(selected, path || undefined)}
+              onClick={() => browse(path.trim() || undefined)}
             >
               <FolderOpen size={14} aria-hidden />
-              {t("ssh.browse")}
+              {t("ssh.locateDirectory")}
             </Button>
           </div>
-          {directory && (
-            <div className="ssh-directory-browser">
-              <Button
-                variant="quiet"
-                size="small"
-                disabled={busy || path === "/"}
-                onClick={() =>
-                  void browse(selected, path.replace(/\/[^/]+\/?$/, "") || "/")
-                }
-              >
-                <ArrowUp size={14} aria-hidden />
-                {t("ssh.parentDirectory")}
-              </Button>
-              <SshDirectoryTree
-                key={selected + ":" + treeRevision}
-                connectionId={selected}
-                root={directory}
-                selectedPath={path}
-                disabled={busy}
-                label={t("ssh.directory")}
-                onSelect={setPath}
-                onError={() => setFailed(true)}
-                onLoaded={() => setFailed(false)}
-              />
-            </div>
-          )}
+          <div className="ssh-directory-browser">
+            <SshDirectoryTree
+              key={selected + ":" + i18n.language}
+              connectionId={selected}
+              location={location}
+              selectedPath={selectedPath}
+              disabled={busy}
+              label={t("ssh.directory")}
+              rootLabel={t("ssh.filesystem")}
+              onSelect={choosePath}
+              onError={() => setFailed(true)}
+              onLoaded={() => setFailed(false)}
+              onBusy={setTreeBusy}
+            />
+          </div>
           <Input
             label={text("name")}
             value={projectName}

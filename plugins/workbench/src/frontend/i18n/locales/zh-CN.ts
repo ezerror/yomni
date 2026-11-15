@@ -82,6 +82,8 @@ export const zhCN = {
   "ssh.new": "新建连接",
   "ssh.configAlias": "SSH 配置别名",
   "ssh.browse": "浏览远程目录",
+  "ssh.locateDirectory": "定位",
+  "ssh.filesystem": "文件系统",
   "ssh.parentDirectory": "上一级",
   "ssh.reconnecting": "正在重新连接",
   "ssh.jumpConnection": "使用已保存的连接作为跳板",

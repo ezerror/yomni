@@ -47,6 +47,8 @@ const key = generateKeyPairSync("rsa", {
 }).privateKey;
 const requests = [];
 const directories = {
+  "/": ["home", "etc", "var"],
+  "/etc": ["outside-home"],
   "/home/test": [
     "project-a",
     "project-b",
@@ -84,6 +86,10 @@ const server = new Server({ hostKeys: [key] }, (client) => {
         ftp.on("STAT", (id) => ftp.attrs(id, attrs));
         ftp.on("LSTAT", (id) => ftp.attrs(id, attrs));
         ftp.on("OPENDIR", (id, path) => {
+          if (path === "/missing") {
+            ftp.status(id, 2);
+            return;
+          }
           if (path.endsWith("/unavailable") && !failedOnce) {
             failedOnce = true;
             ftp.status(id, 3);
@@ -160,14 +166,28 @@ try {
   const tree = page.locator(".ssh-directory-tree");
   await tree.locator("file-tree-container").waitFor({ timeout: 30000 });
   await tree
-    .locator('[data-item-path="project-a"], [data-item-path="project-a/"]')
+    .locator('[data-item-path="文件系统/home/test/project-a/"]')
     .first()
     .waitFor();
+  await expect(
+    page.getByRole("button", { name: "上一级", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".project-folder-field input")).toHaveValue(
+    "/home/test",
+  );
+  await expect(
+    tree.locator('[data-item-path="文件系统/home/test/"]'),
+  ).toHaveAttribute("aria-selected", "true");
+  expect(requests.slice().sort()).toEqual(["/", "/home", "/home/test"].sort());
+  await page.screenshot({ path: join(dir, "home-located.png") });
+  await tree.locator('[data-item-path="文件系统/"]').click();
+  await expect(page.locator(".project-folder-field input")).toHaveValue("/");
+  await tree.locator('[data-item-path="文件系统/home/test/"]').click();
   console.log("TREE", await tree.innerText());
   console.log("INITIAL READS", requests);
   expect(requests.filter((p) => p.includes("project-a"))).toHaveLength(0);
   await tree
-    .locator('[data-item-path="project-a"], [data-item-path="project-a/"]')
+    .locator('[data-item-path="文件系统/home/test/project-a/"]')
     .first()
     .click();
   await expect(page.locator(".project-folder-field input")).toHaveValue(
@@ -175,29 +195,23 @@ try {
   );
   await page.keyboard.press("ArrowRight");
   await tree
-    .locator(
-      '[data-item-path="project-a/src"], [data-item-path="project-a/src/"]',
-    )
+    .locator('[data-item-path="文件系统/home/test/project-a/src/"]')
     .first()
     .waitFor();
   await tree
-    .locator(
-      '[data-item-path="project-a/src"], [data-item-path="project-a/src/"]',
-    )
+    .locator('[data-item-path="文件系统/home/test/project-a/src/"]')
     .first()
     .click();
   await page.keyboard.press("ArrowRight");
   await tree
-    .locator(
-      '[data-item-path="project-a/src/nested"], [data-item-path="project-a/src/nested/"]',
-    )
+    .locator('[data-item-path="文件系统/home/test/project-a/src/nested/"]')
     .first()
     .waitFor();
   await expect(page.locator(".project-folder-field input")).toHaveValue(
     "/home/test/project-a/src",
   );
   await tree
-    .locator('[data-item-path="unavailable"], [data-item-path="unavailable/"]')
+    .locator('[data-item-path="文件系统/home/test/unavailable/"]')
     .first()
     .click();
   await page.keyboard.press("ArrowRight");
@@ -206,25 +220,42 @@ try {
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("ArrowRight");
   await expect(page.getByText(/连接操作未完成/)).toHaveCount(0);
-  await page.getByRole("button", { name: "上一级", exact: true }).click();
-  await tree
-    .locator('[data-item-path="project-a"], [data-item-path="project-a/"]')
-    .first()
-    .click();
-  await page.keyboard.press("ArrowRight");
-  await tree
-    .locator(
-      '[data-item-path="project-a/src"], [data-item-path="project-a/src/"]',
-    )
-    .first()
-    .click();
-  await page.keyboard.press("ArrowRight");
-  await tree
-    .locator(
-      '[data-item-path="project-a/src/nested"], [data-item-path="project-a/src/nested/"]',
-    )
-    .first()
-    .waitFor();
+  // A path draft must not silently change the committed selection or import it.
+  const pathInput = page.locator(".project-folder-field input");
+  await pathInput.fill("/etc/outside-home");
+  await expect(
+    page.getByRole("button", { name: "添加项目", exact: true }).last(),
+  ).toBeDisabled();
+  await pathInput.press("Enter");
+  const outside = tree.locator('[data-item-path="文件系统/etc/outside-home/"]');
+  await expect(outside).toHaveAttribute("aria-selected", "true");
+  await expect(pathInput).toHaveValue("/etc/outside-home");
+  await page.screenshot({ path: join(dir, "outside-home-located.png") });
+  // Failed direct navigation retains the previous tree and selection.
+  await pathInput.fill("/missing");
+  await pathInput.press("Enter");
+  await page.getByText(/连接操作未完成/).waitFor();
+  await expect(outside).toHaveAttribute("aria-selected", "true");
+  await pathInput.fill("/home/test/project-a/src");
+  await pathInput.press("Enter");
+  await expect(pathInput).toHaveValue("/home/test/project-a/src");
+  await expect(page.getByText(/连接操作未完成/)).toHaveCount(0);
+  await expect(
+    tree.locator('[data-item-path="文件系统/home/test/project-a/src/nested/"]'),
+  ).toBeVisible();
+  await expect(outside).toBeVisible(); // Existing expansion survives a jump.
+  // Repeating Enter on a collapsed location reopens it, without a new SSH read.
+  const src = tree.locator(
+    '[data-item-path="文件系统/home/test/project-a/src/"]',
+  );
+  await src.click();
+  await page.keyboard.press("ArrowLeft");
+  const beforeLocate = requests.length;
+  await pathInput.press("Enter");
+  await expect(
+    tree.locator('[data-item-path="文件系统/home/test/project-a/src/nested/"]'),
+  ).toBeVisible();
+  expect(requests.length).toBe(beforeLocate);
   const captures = [];
   for (const [mode, width, height] of [
     ["light", 1180, 820],
@@ -242,7 +273,7 @@ try {
     captures.push(target);
   }
   await tree
-    .locator('[data-item-path="空目录"], [data-item-path="空目录/"]')
+    .locator('[data-item-path="文件系统/home/test/空目录/"]')
     .first()
     .click();
   await page.keyboard.press("ArrowRight");
@@ -251,9 +282,9 @@ try {
     "/home/test/空目录",
   );
   await page.screenshot({ path: join(dir, "empty-selected.png") });
-  await page.getByRole("button", { name: "上一级", exact: true }).click();
+  await tree.locator('[data-item-path="文件系统/home/test/"]').click();
   await tree
-    .locator('[data-item-path="project-a"], [data-item-path="project-a/"]')
+    .locator('[data-item-path="文件系统/home/test/project-a/"]')
     .first()
     .waitFor();
   await expect(page.locator(".project-folder-field input")).toHaveValue(
@@ -277,19 +308,25 @@ try {
   await second.getByRole("button", { name: "保存连接", exact: true }).click();
   await second.waitFor({ state: "hidden" });
   await tree
-    .locator('[data-item-path="project-a"], [data-item-path="project-a/"]')
+    .locator('[data-item-path="文件系统/home/test/project-a/"]')
     .first()
     .waitFor();
-  await expect(tree.locator('[data-item-path="project-a/src"]')).toHaveCount(0);
+  await expect(
+    tree.locator('[data-item-path="文件系统/home/test/project-a/src/"]'),
+  ).toHaveCount(0);
   await page.locator(".ssh-project-connection").getByRole("combobox").click();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(dir, "connection-menu.png") });
   await page.getByRole("option", { name: "Local SSH", exact: true }).click();
   await tree
-    .locator('[data-item-path="project-a"], [data-item-path="project-a/"]')
+    .locator('[data-item-path="文件系统/home/test/project-a/"]')
     .first()
     .waitFor();
+  await expect(tree).toHaveAttribute("aria-busy", "false");
+  await page.waitForTimeout(350);
   await page.screenshot({ path: join(dir, "connection-switch-reset.png") });
   await tree
-    .locator('[data-item-path="project-b"], [data-item-path="project-b/"]')
+    .locator('[data-item-path="文件系统/home/test/project-b/"]')
     .first()
     .click();
   await page
@@ -302,18 +339,16 @@ try {
   await page.locator(".ssh-project-connection").getByRole("combobox").click();
   await page.getByRole("option", { name: "Local SSH", exact: true }).click();
   await tree
-    .locator('[data-item-path="project-a"], [data-item-path="project-a/"]')
+    .locator('[data-item-path="文件系统/home/test/project-a/"]')
     .first()
     .waitFor();
   await expect(
     tree
-      .locator(
-        '[data-item-path="project-a/src/nested"], [data-item-path="project-a/src/nested/"]',
-      )
+      .locator('[data-item-path="文件系统/home/test/project-a/src/nested/"]')
       .first(),
   ).toHaveCount(0);
   await tree
-    .locator('[data-item-path="project-a"], [data-item-path="project-a/"]')
+    .locator('[data-item-path="文件系统/home/test/project-a/"]')
     .first()
     .click();
   await page
@@ -321,9 +356,16 @@ try {
     .last()
     .click();
   await page.locator(".project-create-dialog").waitFor({ state: "hidden" });
+  await button.click();
+  await page.getByRole("button", { name: "SSH", exact: false }).last().click();
+  await page.locator(".ssh-project-connection").getByRole("combobox").click();
+  await page.getByRole("option", { name: "Local SSH", exact: true }).click();
+  await expect(tree).toHaveAttribute("aria-busy", "false");
+  await page.locator(".project-folder-field input").press("Escape");
+  await page.locator(".project-create-dialog").waitFor({ state: "hidden" });
   await writeFile(
     join(dir, "result.json"),
-    JSON.stringify({ requests, captures }, null, 2),
+    JSON.stringify({ requests, captures, pageErrors }, null, 2),
   );
   expect(pageErrors).toEqual([]);
   console.log("TREE UI PASS");

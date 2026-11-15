@@ -90,6 +90,8 @@ export const en: Record<keyof typeof zhCN, string> = {
   "ssh.new": "New connection",
   "ssh.configAlias": "SSH config alias",
   "ssh.browse": "Browse remote directories",
+  "ssh.locateDirectory": "Locate",
+  "ssh.filesystem": "Filesystem",
   "ssh.parentDirectory": "Parent directory",
   "ssh.reconnecting": "Reconnecting",
   "ssh.jumpConnection": "Use a saved connection as jump host",
