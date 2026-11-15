@@ -39,7 +39,6 @@
     "@yomni/plugin-build": "0.1.0",
     "@yomni/plugin-sdk": "0.1.0",
     "@yomni/ui": "0.1.0",
-    "@phosphor-icons/react": "^2.1.10",
     "@playwright/test": "^1.64.1",
     "@types/node": "^24.3.0",
     "@types/qrcode": "^1.5.5",

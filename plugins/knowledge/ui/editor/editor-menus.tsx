@@ -34,8 +34,8 @@ import {
   ListOrdered,
   ListChecks,
   Quote,
-  CodeXml,
-} from "lucide-react";
+  Code2 as CodeXml,
+} from "@yomni/ui/icons";
 import {
   fromEditorBlocks,
   toEditorBlocks,

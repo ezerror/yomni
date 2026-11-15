@@ -5,173 +5,229 @@ import {
   useContext,
   type ReactNode,
   type SVGProps,
-  type ComponentType,
 } from "react";
+import {
+  AlertCircle as AlertCircleGlyph,
+  AlertTriangle as AlertTriangleGlyph,
+  Archive as ArchiveGlyph,
+  ArchiveRestore as ArchiveRestoreGlyph,
+  ArrowDownUp as ArrowDownUpGlyph,
+  ArrowLeft as ArrowLeftGlyph,
+  ArrowLeftRight as ArrowLeftRightGlyph,
+  ArrowRight as ArrowRightGlyph,
+  ArrowUp as ArrowUpGlyph,
+  ArrowUpRight as ArrowUpRightGlyph,
+  AtSign as AtSignGlyph,
+  BarChart3 as BarChart3Glyph,
+  Bell as BellGlyph,
+  BellOff as BellOffGlyph,
+  Blocks as BlocksGlyph,
+  BookOpen as BookOpenGlyph,
+  Bookmark as BookmarkGlyph,
+  BookmarkCheck as BookmarkCheckGlyph,
+  Bot as BotGlyph,
+  Box as BoxGlyph,
+  Braces as BracesGlyph,
+  Brain as BrainGlyph,
+  Building2 as Building2Glyph,
+  CalendarDays as CalendarDaysGlyph,
+  Camera as CameraGlyph,
+  Check as CheckGlyph,
+  CheckCheck as CheckCheckGlyph,
+  CheckCircle2 as CheckCircle2Glyph,
+  ChevronDown as ChevronDownGlyph,
+  ChevronLeft as ChevronLeftGlyph,
+  ChevronRight as ChevronRightGlyph,
+  ChevronUp as ChevronUpGlyph,
+  ChevronsUpDown as ChevronsUpDownGlyph,
+  Circle as CircleGlyph,
+  CircleAlert as CircleAlertGlyph,
+  CircleCheck as CircleCheckGlyph,
+  CircleDot as CircleDotGlyph,
+  CircleHelp as CircleHelpGlyph,
+  CircleUserRound as CircleUserRoundGlyph,
+  Clock as ClockGlyph,
+  Clock3 as Clock3Glyph,
+  Code2 as Code2Glyph,
+  Coffee as CoffeeGlyph,
+  Columns2 as Columns2Glyph,
+  Command as CommandGlyph,
+  Compass as CompassGlyph,
+  Cookie as CookieGlyph,
+  Copy as CopyGlyph,
+  CornerDownLeft as CornerDownLeftGlyph,
+  CornerDownRight as CornerDownRightGlyph,
+  Cpu as CpuGlyph,
+  Database as DatabaseGlyph,
+  Download as DownloadGlyph,
+  Ellipsis as EllipsisGlyph,
+  ExternalLink as ExternalLinkGlyph,
+  Eye as EyeGlyph,
+  EyeOff as EyeOffGlyph,
+  File as FileGlyph,
+  FileDiff as FileDiffGlyph,
+  FileDown as FileDownGlyph,
+  FilePenLine as FilePenLineGlyph,
+  FileText as FileTextGlyph,
+  Files as FilesGlyph,
+  Fingerprint as FingerprintGlyph,
+  Folder as FolderGlyph,
+  FolderOpen as FolderOpenGlyph,
+  FolderPlus as FolderPlusGlyph,
+  Gauge as GaugeGlyph,
+  GitBranch as GitBranchGlyph,
+  GitFork as GitForkGlyph,
+  Globe as GlobeGlyph,
+  Globe2 as Globe2Glyph,
+  Grip as GripGlyph,
+  Hand as HandGlyph,
+  Headphones as HeadphonesGlyph,
+  History as HistoryGlyph,
+  Home as HomeGlyph,
+  Inbox as InboxGlyph,
+  Info as InfoGlyph,
+  KanbanSquare as KanbanSquareGlyph,
+  KeyRound as KeyRoundGlyph,
+  Keyboard as KeyboardGlyph,
+  Languages as LanguagesGlyph,
+  Layers as LayersGlyph,
+  LayoutGrid as LayoutGridGlyph,
+  LayoutTemplate as LayoutTemplateGlyph,
+  Lightbulb as LightbulbGlyph,
+  List as ListGlyph,
+  ListChecks as ListChecksGlyph,
+  ListFilter as ListFilterGlyph,
+  ListPlus as ListPlusGlyph,
+  ListTodo as ListTodoGlyph,
+  LoaderCircle as LoaderCircleGlyph,
+  Lock as LockGlyph,
+  Mail as MailGlyph,
+  MapPin as MapPinGlyph,
+  Maximize2 as Maximize2Glyph,
+  MessageCircle as MessageCircleGlyph,
+  MessageCircleQuestion as MessageCircleQuestionGlyph,
+  MessageSquare as MessageSquareGlyph,
+  MessageSquarePlus as MessageSquarePlusGlyph,
+  MessagesSquare as MessagesSquareGlyph,
+  Mic as MicGlyph,
+  Minimize2 as Minimize2Glyph,
+  Monitor as MonitorGlyph,
+  Moon as MoonGlyph,
+  MoreHorizontal as MoreHorizontalGlyph,
+  MousePointer2 as MousePointer2Glyph,
+  MousePointerClick as MousePointerClickGlyph,
+  Network as NetworkGlyph,
+  NotebookTabs as NotebookTabsGlyph,
+  Package as PackageGlyph,
+  Palette as PaletteGlyph,
+  PanelBottom as PanelBottomGlyph,
+  PanelLeft as PanelLeftGlyph,
+  PanelRight as PanelRightGlyph,
+  PanelTop as PanelTopGlyph,
+  PanelsTopLeft as PanelsTopLeftGlyph,
+  Paperclip as PaperclipGlyph,
+  Pencil as PencilGlyph,
+  Pin as PinGlyph,
+  PinOff as PinOffGlyph,
+  Play as PlayGlyph,
+  Plug as PlugGlyph,
+  Plus as PlusGlyph,
+  Power as PowerGlyph,
+  Puzzle as PuzzleGlyph,
+  Quote as QuoteGlyph,
+  Radio as RadioGlyph,
+  RefreshCw as RefreshCwGlyph,
+  Repeat as RepeatGlyph,
+  RotateCcw as RotateCcwGlyph,
+  Rows2 as Rows2Glyph,
+  ScanSearch as ScanSearchGlyph,
+  Search as SearchGlyph,
+  Send as SendGlyph,
+  Server as ServerGlyph,
+  Settings as SettingsGlyph,
+  Settings2 as Settings2Glyph,
+  Shield as ShieldGlyph,
+  ShieldAlert as ShieldAlertGlyph,
+  ShieldCheck as ShieldCheckGlyph,
+  Sigma as SigmaGlyph,
+  SlidersHorizontal as SlidersHorizontalGlyph,
+  Sparkles as SparklesGlyph,
+  Square as SquareGlyph,
+  SquarePen as SquarePenGlyph,
+  SquareTerminal as SquareTerminalGlyph,
+  Star as StarGlyph,
+  Sun as SunGlyph,
+  Target as TargetGlyph,
+  Terminal as TerminalGlyph,
+  TerminalSquare as TerminalSquareGlyph,
+  TextCursorInput as TextCursorInputGlyph,
+  Timer as TimerGlyph,
+  Trash2 as Trash2Glyph,
+  Upload as UploadGlyph,
+  UserRound as UserRoundGlyph,
+  Waypoints as WaypointsGlyph,
+  Workflow as WorkflowGlyph,
+  Wrench as WrenchGlyph,
+  X as XGlyph,
+  Menu as MenuGlyph,
+  Dot as DotGlyph,
+  RectangleHorizontal as RectangleHorizontalGlyph,
+  SquareLibrary as SquareLibraryGlyph,
+  ArrowDown as ArrowDownGlyph,
+  Loader as LoaderGlyph,
+  Users as UsersGlyph,
+  Rocket as RocketGlyph,
+  Heart as HeartGlyph,
+  Paintbrush as PaintbrushGlyph,
+  User as UserGlyph,
+  ImageIcon as ImageIconGlyph,
+  Link as LinkGlyph,
+  Pause as PauseGlyph,
+  Pipette as PipetteGlyph,
+  Scaling as ScalingGlyph,
+  SkipForward as SkipForwardGlyph,
+  EllipsisVertical as EllipsisVerticalGlyph,
+  Calendar as CalendarGlyph,
+  AlignJustify as AlignJustifyGlyph,
+  LogOut as LogOutGlyph,
+  PawPrint as PawPrintGlyph,
+  GripVertical as GripVerticalGlyph,
+  FileMinus2 as FileMinus2Glyph,
+  Minus as MinusGlyph,
+  Library as LibraryGlyph,
+  SplitSquareHorizontal as SplitSquareHorizontalGlyph,
+  ChevronsRight as ChevronsRightGlyph,
+  RotateCw as RotateCwGlyph,
+  PanelLeftClose as PanelLeftCloseGlyph,
+  PanelLeftOpen as PanelLeftOpenGlyph,
+  PanelRightClose as PanelRightCloseGlyph,
+  PanelRightOpen as PanelRightOpenGlyph,
+  Volume2 as Volume2Glyph,
+  VolumeX as VolumeXGlyph,
+  AppWindow as AppWindowGlyph,
+  Scissors as ScissorsGlyph,
+  Clipboard as ClipboardGlyph,
+  Route as RouteGlyph,
+  SquareArrowOutUpRight as SquareArrowOutUpRightGlyph,
+  WholeWord as WholeWordGlyph,
+  ListCollapse as ListCollapseGlyph,
+  ListTree as ListTreeGlyph,
+  Undo2 as Undo2Glyph,
+  Redo2 as Redo2Glyph,
+  Bold as BoldGlyph,
+  Italic as ItalicGlyph,
+  Underline as UnderlineGlyph,
+  Strikethrough as StrikethroughGlyph,
+  Code as CodeGlyph,
+  Type as TypeGlyph,
+  Heading1 as Heading1Glyph,
+  Heading2 as Heading2Glyph,
+  Heading3 as Heading3Glyph,
+  ListOrdered as ListOrderedGlyph,
+  FilePlus2 as FilePlus2Glyph,
+  type LucideIcon,
+} from "lucide-react";
 
-import { WarningCircleIcon as AlertCircleGlyph } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { WarningIcon as AlertTriangleGlyph } from "@phosphor-icons/react/dist/csr/Warning";
-import { ArchiveIcon as ArchiveGlyph } from "@phosphor-icons/react/dist/csr/Archive";
-import { TrayArrowUpIcon as ArchiveRestoreGlyph } from "@phosphor-icons/react/dist/csr/TrayArrowUp";
-import { ArrowsDownUpIcon as ArrowDownUpGlyph } from "@phosphor-icons/react/dist/csr/ArrowsDownUp";
-import { ArrowLeftIcon as ArrowLeftGlyph } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import { ArrowsLeftRightIcon as ArrowLeftRightGlyph } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
-import { ArrowRightIcon as ArrowRightGlyph } from "@phosphor-icons/react/dist/csr/ArrowRight";
-import { ArrowUpIcon as ArrowUpGlyph } from "@phosphor-icons/react/dist/csr/ArrowUp";
-import { ArrowUpRightIcon as ArrowUpRightGlyph } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
-import { AtIcon as AtSignGlyph } from "@phosphor-icons/react/dist/csr/At";
-import { ChartBarIcon as BarChart3Glyph } from "@phosphor-icons/react/dist/csr/ChartBar";
-import { BellIcon as BellGlyph } from "@phosphor-icons/react/dist/csr/Bell";
-import { BellSlashIcon as BellOffGlyph } from "@phosphor-icons/react/dist/csr/BellSlash";
-import { SquaresFourIcon as BlocksGlyph } from "@phosphor-icons/react/dist/csr/SquaresFour";
-import { BookOpenIcon as BookOpenGlyph } from "@phosphor-icons/react/dist/csr/BookOpen";
-import { BookmarkIcon as BookmarkGlyph } from "@phosphor-icons/react/dist/csr/Bookmark";
-import { BookmarkSimpleIcon as BookmarkCheckGlyph } from "@phosphor-icons/react/dist/csr/BookmarkSimple";
-import { RobotIcon as BotGlyph } from "@phosphor-icons/react/dist/csr/Robot";
-import { CubeIcon as BoxGlyph } from "@phosphor-icons/react/dist/csr/Cube";
-import { BracketsCurlyIcon as BracesGlyph } from "@phosphor-icons/react/dist/csr/BracketsCurly";
-import { BrainIcon as BrainGlyph } from "@phosphor-icons/react/dist/csr/Brain";
-import { BuildingsIcon as Building2Glyph } from "@phosphor-icons/react/dist/csr/Buildings";
-import { CalendarDotsIcon as CalendarDaysGlyph } from "@phosphor-icons/react/dist/csr/CalendarDots";
-import { CameraIcon as CameraGlyph } from "@phosphor-icons/react/dist/csr/Camera";
-import { CheckIcon as CheckGlyph } from "@phosphor-icons/react/dist/csr/Check";
-import { ChecksIcon as CheckCheckGlyph } from "@phosphor-icons/react/dist/csr/Checks";
-import { CheckCircleIcon as CheckCircle2Glyph } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { CaretDownIcon as ChevronDownGlyph } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CaretLeftIcon as ChevronLeftGlyph } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CaretRightIcon as ChevronRightGlyph } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { CaretUpIcon as ChevronUpGlyph } from "@phosphor-icons/react/dist/csr/CaretUp";
-import { CaretUpDownIcon as ChevronsUpDownGlyph } from "@phosphor-icons/react/dist/csr/CaretUpDown";
-import { CircleIcon as CircleGlyph } from "@phosphor-icons/react/dist/csr/Circle";
-import { WarningCircleIcon as CircleAlertGlyph } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { CheckCircleIcon as CircleCheckGlyph } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { RecordIcon as CircleDotGlyph } from "@phosphor-icons/react/dist/csr/Record";
-import { QuestionIcon as CircleHelpGlyph } from "@phosphor-icons/react/dist/csr/Question";
-import { UserCircleIcon as CircleUserRoundGlyph } from "@phosphor-icons/react/dist/csr/UserCircle";
-import { ClockIcon as ClockGlyph } from "@phosphor-icons/react/dist/csr/Clock";
-import { ClockIcon as Clock3Glyph } from "@phosphor-icons/react/dist/csr/Clock";
-import { CodeIcon as Code2Glyph } from "@phosphor-icons/react/dist/csr/Code";
-import { CoffeeIcon as CoffeeGlyph } from "@phosphor-icons/react/dist/csr/Coffee";
-import { ColumnsIcon as Columns2Glyph } from "@phosphor-icons/react/dist/csr/Columns";
-import { CommandIcon as CommandGlyph } from "@phosphor-icons/react/dist/csr/Command";
-import { CompassIcon as CompassGlyph } from "@phosphor-icons/react/dist/csr/Compass";
-import { CookieIcon as CookieGlyph } from "@phosphor-icons/react/dist/csr/Cookie";
-import { CopyIcon as CopyGlyph } from "@phosphor-icons/react/dist/csr/Copy";
-import { ArrowElbowDownLeftIcon as CornerDownLeftGlyph } from "@phosphor-icons/react/dist/csr/ArrowElbowDownLeft";
-import { ArrowElbowDownRightIcon as CornerDownRightGlyph } from "@phosphor-icons/react/dist/csr/ArrowElbowDownRight";
-import { CpuIcon as CpuGlyph } from "@phosphor-icons/react/dist/csr/Cpu";
-import { DatabaseIcon as DatabaseGlyph } from "@phosphor-icons/react/dist/csr/Database";
-import { DownloadIcon as DownloadGlyph } from "@phosphor-icons/react/dist/csr/Download";
-import { DotsThreeIcon as EllipsisGlyph } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { ArrowSquareOutIcon as ExternalLinkGlyph } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { EyeIcon as EyeGlyph } from "@phosphor-icons/react/dist/csr/Eye";
-import { EyeSlashIcon as EyeOffGlyph } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { FileIcon as FileGlyph } from "@phosphor-icons/react/dist/csr/File";
-import { FileMinusIcon as FileDiffGlyph } from "@phosphor-icons/react/dist/csr/FileMinus";
-import { FileArrowDownIcon as FileDownGlyph } from "@phosphor-icons/react/dist/csr/FileArrowDown";
-import { NotePencilIcon as FilePenLineGlyph } from "@phosphor-icons/react/dist/csr/NotePencil";
-import { FileTextIcon as FileTextGlyph } from "@phosphor-icons/react/dist/csr/FileText";
-import { FilesIcon as FilesGlyph } from "@phosphor-icons/react/dist/csr/Files";
-import { FingerprintIcon as FingerprintGlyph } from "@phosphor-icons/react/dist/csr/Fingerprint";
-import { FolderIcon as FolderGlyph } from "@phosphor-icons/react/dist/csr/Folder";
-import { FolderOpenIcon as FolderOpenGlyph } from "@phosphor-icons/react/dist/csr/FolderOpen";
-import { FolderPlusIcon as FolderPlusGlyph } from "@phosphor-icons/react/dist/csr/FolderPlus";
-import { GaugeIcon as GaugeGlyph } from "@phosphor-icons/react/dist/csr/Gauge";
-import { GitBranchIcon as GitBranchGlyph } from "@phosphor-icons/react/dist/csr/GitBranch";
-import { GitForkIcon as GitForkGlyph } from "@phosphor-icons/react/dist/csr/GitFork";
-import { GlobeIcon as GlobeGlyph } from "@phosphor-icons/react/dist/csr/Globe";
-import { GlobeIcon as Globe2Glyph } from "@phosphor-icons/react/dist/csr/Globe";
-import { DotsSixIcon as GripGlyph } from "@phosphor-icons/react/dist/csr/DotsSix";
-import { HandIcon as HandGlyph } from "@phosphor-icons/react/dist/csr/Hand";
-import { HeadphonesIcon as HeadphonesGlyph } from "@phosphor-icons/react/dist/csr/Headphones";
-import { ClockCounterClockwiseIcon as HistoryGlyph } from "@phosphor-icons/react/dist/csr/ClockCounterClockwise";
-import { HouseIcon as HomeGlyph } from "@phosphor-icons/react/dist/csr/House";
-import { TrayIcon as InboxGlyph } from "@phosphor-icons/react/dist/csr/Tray";
-import { InfoIcon as InfoGlyph } from "@phosphor-icons/react/dist/csr/Info";
-import { KanbanIcon as KanbanSquareGlyph } from "@phosphor-icons/react/dist/csr/Kanban";
-import { KeyIcon as KeyRoundGlyph } from "@phosphor-icons/react/dist/csr/Key";
-import { KeyboardIcon as KeyboardGlyph } from "@phosphor-icons/react/dist/csr/Keyboard";
-import { TranslateIcon as LanguagesGlyph } from "@phosphor-icons/react/dist/csr/Translate";
-import { StackIcon as LayersGlyph } from "@phosphor-icons/react/dist/csr/Stack";
-import { SquaresFourIcon as LayoutGridGlyph } from "@phosphor-icons/react/dist/csr/SquaresFour";
-import { LayoutIcon as LayoutTemplateGlyph } from "@phosphor-icons/react/dist/csr/Layout";
-import { LightbulbIcon as LightbulbGlyph } from "@phosphor-icons/react/dist/csr/Lightbulb";
-import { ListIcon as ListGlyph } from "@phosphor-icons/react/dist/csr/List";
-import { ListChecksIcon as ListChecksGlyph } from "@phosphor-icons/react/dist/csr/ListChecks";
-import { FunnelIcon as ListFilterGlyph } from "@phosphor-icons/react/dist/csr/Funnel";
-import { ListPlusIcon as ListPlusGlyph } from "@phosphor-icons/react/dist/csr/ListPlus";
-import { ListChecksIcon as ListTodoGlyph } from "@phosphor-icons/react/dist/csr/ListChecks";
-import { SpinnerGapIcon as LoaderCircleGlyph } from "@phosphor-icons/react/dist/csr/SpinnerGap";
-import { LockIcon as LockGlyph } from "@phosphor-icons/react/dist/csr/Lock";
-import { EnvelopeIcon as MailGlyph } from "@phosphor-icons/react/dist/csr/Envelope";
-import { MapPinIcon as MapPinGlyph } from "@phosphor-icons/react/dist/csr/MapPin";
-import { ArrowsOutIcon as Maximize2Glyph } from "@phosphor-icons/react/dist/csr/ArrowsOut";
-import { ChatCircleIcon as MessageCircleGlyph } from "@phosphor-icons/react/dist/csr/ChatCircle";
-import { ChatCircleDotsIcon as MessageCircleQuestionGlyph } from "@phosphor-icons/react/dist/csr/ChatCircleDots";
-import { ChatIcon as MessageSquareGlyph } from "@phosphor-icons/react/dist/csr/Chat";
-import { ChatTeardropTextIcon as MessageSquarePlusGlyph } from "@phosphor-icons/react/dist/csr/ChatTeardropText";
-import { ChatsIcon as MessagesSquareGlyph } from "@phosphor-icons/react/dist/csr/Chats";
-import { MicrophoneIcon as MicGlyph } from "@phosphor-icons/react/dist/csr/Microphone";
-import { ArrowsInIcon as Minimize2Glyph } from "@phosphor-icons/react/dist/csr/ArrowsIn";
-import { MonitorIcon as MonitorGlyph } from "@phosphor-icons/react/dist/csr/Monitor";
-import { MoonIcon as MoonGlyph } from "@phosphor-icons/react/dist/csr/Moon";
-import { DotsThreeIcon as MoreHorizontalGlyph } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { CursorIcon as MousePointer2Glyph } from "@phosphor-icons/react/dist/csr/Cursor";
-import { CursorClickIcon as MousePointerClickGlyph } from "@phosphor-icons/react/dist/csr/CursorClick";
-import { GraphIcon as NetworkGlyph } from "@phosphor-icons/react/dist/csr/Graph";
-import { NotebookIcon as NotebookTabsGlyph } from "@phosphor-icons/react/dist/csr/Notebook";
-import { PackageIcon as PackageGlyph } from "@phosphor-icons/react/dist/csr/Package";
-import { PaletteIcon as PaletteGlyph } from "@phosphor-icons/react/dist/csr/Palette";
-import { SidebarSimpleIcon as PanelBottomGlyph } from "@phosphor-icons/react/dist/csr/SidebarSimple";
-import { SidebarSimpleIcon as PanelLeftGlyph } from "@phosphor-icons/react/dist/csr/SidebarSimple";
-import { SidebarSimpleIcon as PanelRightGlyph } from "@phosphor-icons/react/dist/csr/SidebarSimple";
-import { SidebarIcon as PanelTopGlyph } from "@phosphor-icons/react/dist/csr/Sidebar";
-import { AppWindowIcon as PanelsTopLeftGlyph } from "@phosphor-icons/react/dist/csr/AppWindow";
-import { PaperclipIcon as PaperclipGlyph } from "@phosphor-icons/react/dist/csr/Paperclip";
-import { PencilIcon as PencilGlyph } from "@phosphor-icons/react/dist/csr/Pencil";
-import { PushPinIcon as PinGlyph } from "@phosphor-icons/react/dist/csr/PushPin";
-import { PushPinSlashIcon as PinOffGlyph } from "@phosphor-icons/react/dist/csr/PushPinSlash";
-import { PlayIcon as PlayGlyph } from "@phosphor-icons/react/dist/csr/Play";
-import { PlugIcon as PlugGlyph } from "@phosphor-icons/react/dist/csr/Plug";
-import { PlusIcon as PlusGlyph } from "@phosphor-icons/react/dist/csr/Plus";
-import { PowerIcon as PowerGlyph } from "@phosphor-icons/react/dist/csr/Power";
-import { PuzzlePieceIcon as PuzzleGlyph } from "@phosphor-icons/react/dist/csr/PuzzlePiece";
-import { QuotesIcon as QuoteGlyph } from "@phosphor-icons/react/dist/csr/Quotes";
-import { RadioIcon as RadioGlyph } from "@phosphor-icons/react/dist/csr/Radio";
-import { ArrowsClockwiseIcon as RefreshCwGlyph } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { RepeatIcon as RepeatGlyph } from "@phosphor-icons/react/dist/csr/Repeat";
-import { ArrowCounterClockwiseIcon as RotateCcwGlyph } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { RowsIcon as Rows2Glyph } from "@phosphor-icons/react/dist/csr/Rows";
-import { ScanIcon as ScanSearchGlyph } from "@phosphor-icons/react/dist/csr/Scan";
-import { MagnifyingGlassIcon as SearchGlyph } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { PaperPlaneTiltIcon as SendGlyph } from "@phosphor-icons/react/dist/csr/PaperPlaneTilt";
-import { HardDrivesIcon as ServerGlyph } from "@phosphor-icons/react/dist/csr/HardDrives";
-import { GearSixIcon as SettingsGlyph } from "@phosphor-icons/react/dist/csr/GearSix";
-import { SlidersIcon as Settings2Glyph } from "@phosphor-icons/react/dist/csr/Sliders";
-import { ShieldIcon as ShieldGlyph } from "@phosphor-icons/react/dist/csr/Shield";
-import { ShieldWarningIcon as ShieldAlertGlyph } from "@phosphor-icons/react/dist/csr/ShieldWarning";
-import { ShieldCheckIcon as ShieldCheckGlyph } from "@phosphor-icons/react/dist/csr/ShieldCheck";
-import { SigmaIcon as SigmaGlyph } from "@phosphor-icons/react/dist/csr/Sigma";
-import { SlidersHorizontalIcon as SlidersHorizontalGlyph } from "@phosphor-icons/react/dist/csr/SlidersHorizontal";
-import { SparkleIcon as SparklesGlyph } from "@phosphor-icons/react/dist/csr/Sparkle";
-import { SquareIcon as SquareGlyph } from "@phosphor-icons/react/dist/csr/Square";
-import { NotePencilIcon as SquarePenGlyph } from "@phosphor-icons/react/dist/csr/NotePencil";
-import { TerminalWindowIcon as SquareTerminalGlyph } from "@phosphor-icons/react/dist/csr/TerminalWindow";
-import { StarIcon as StarGlyph } from "@phosphor-icons/react/dist/csr/Star";
-import { SunIcon as SunGlyph } from "@phosphor-icons/react/dist/csr/Sun";
-import { TargetIcon as TargetGlyph } from "@phosphor-icons/react/dist/csr/Target";
-import { TerminalIcon as TerminalGlyph } from "@phosphor-icons/react/dist/csr/Terminal";
-import { TerminalWindowIcon as TerminalSquareGlyph } from "@phosphor-icons/react/dist/csr/TerminalWindow";
-import { TextboxIcon as TextCursorInputGlyph } from "@phosphor-icons/react/dist/csr/Textbox";
-import { TimerIcon as TimerGlyph } from "@phosphor-icons/react/dist/csr/Timer";
-import { TrashIcon as Trash2Glyph } from "@phosphor-icons/react/dist/csr/Trash";
-import { UploadIcon as UploadGlyph } from "@phosphor-icons/react/dist/csr/Upload";
-import { UserIcon as UserRoundGlyph } from "@phosphor-icons/react/dist/csr/User";
-import { ShareNetworkIcon as WaypointsGlyph } from "@phosphor-icons/react/dist/csr/ShareNetwork";
-import { FlowArrowIcon as WorkflowGlyph } from "@phosphor-icons/react/dist/csr/FlowArrow";
-import { WrenchIcon as WrenchGlyph } from "@phosphor-icons/react/dist/csr/Wrench";
-import { XIcon as XGlyph } from "@phosphor-icons/react/dist/csr/X";
-
-import { IconContext } from "@phosphor-icons/react/dist/lib/context";
 const SelectedIconContext = createContext(false);
 export function SelectedIconProvider({
   active,
@@ -180,53 +236,67 @@ export function SelectedIconProvider({
   active: boolean;
   children: ReactNode;
 }) {
-  const inherited = useContext(IconContext) as AppIconProps;
   return (
-    <IconContext.Provider
-      value={{ ...inherited, weight: active ? "fill" : "regular" }}
-    >
-      <SelectedIconContext.Provider value={active}>
-        {children}
-      </SelectedIconContext.Provider>
-    </IconContext.Provider>
+    <SelectedIconContext.Provider value={active}>
+      {children}
+    </SelectedIconContext.Provider>
   );
 }
 export interface AppIconProps extends SVGProps<SVGSVGElement> {
   selected?: boolean;
   size?: number | string;
+  /** Legacy weight names map to strokes; selection always retains the Lucide outline. */
   weight?: "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
   mirrored?: boolean;
   alt?: string;
 }
 export type AppIcon = ReturnType<typeof createIcon>;
-function createIcon(
-  Glyph: ComponentType<AppIconProps>,
-  name: string,
-  rotation = 0,
-) {
+function createIcon(Glyph: LucideIcon, name: string) {
   const Icon = forwardRef<SVGSVGElement, AppIconProps>(function AppIcon(
-    { selected, weight, size = 24, ...props },
+    {
+      selected,
+      weight = "regular",
+      size = 16,
+      strokeWidth,
+      mirrored,
+      alt,
+      fill = "none",
+      style,
+      ...props
+    },
     ref,
   ) {
     const active = useContext(SelectedIconContext);
-    const resolved =
-      weight ??
-      ((selected ?? active) || props.fill === "currentColor"
-        ? "fill"
-        : "regular");
+    const width =
+      strokeWidth ??
+      style?.strokeWidth ??
+      (weight === "thin"
+        ? 1
+        : weight === "light"
+          ? 1.5
+          : weight === "bold"
+            ? 2.5
+            : 2);
     return (
       <Glyph
         {...props}
-        style={
-          rotation ? { rotate: `${rotation}deg`, ...props.style } : props.style
-        }
-        mirrored={props.mirrored ?? name.startsWith("panel-right")}
         ref={ref}
         size={size}
-        weight={resolved}
+        fill={fill}
+        strokeWidth={width}
+        style={{
+          ...style,
+          strokeWidth: width,
+          ...(mirrored ? { scale: "-1 1" } : {}),
+        }}
         data-icon={name}
-        data-icon-weight={resolved}
-        aria-hidden={props["aria-label"] || props.alt ? undefined : true}
+        data-icon-library="lucide"
+        data-icon-weight={
+          weight === "fill" || weight === "duotone" ? "regular" : weight
+        }
+        data-icon-selected={(selected ?? active) || undefined}
+        aria-label={props["aria-label"] ?? alt}
+        aria-hidden={props["aria-label"] || alt ? undefined : true}
       />
     );
   });
@@ -383,7 +453,7 @@ export const Network = createIcon(NetworkGlyph, "network");
 export const NotebookTabs = createIcon(NotebookTabsGlyph, "notebook-tabs");
 export const Package = createIcon(PackageGlyph, "package");
 export const Palette = createIcon(PaletteGlyph, "palette");
-export const PanelBottom = createIcon(PanelBottomGlyph, "panel-bottom", -90);
+export const PanelBottom = createIcon(PanelBottomGlyph, "panel-bottom");
 export const PanelLeft = createIcon(PanelLeftGlyph, "panel-left");
 export const PanelRight = createIcon(PanelRightGlyph, "panel-right");
 export const PanelTop = createIcon(PanelTopGlyph, "panel-top");
@@ -444,76 +514,83 @@ export const Waypoints = createIcon(WaypointsGlyph, "waypoints");
 export const Workflow = createIcon(WorkflowGlyph, "workflow");
 export const Wrench = createIcon(WrenchGlyph, "wrench");
 export const X = createIcon(XGlyph, "x");
-
-import { ListIcon as MenuGlyph } from "@phosphor-icons/react/dist/csr/List";
 export const Menu = createIcon(MenuGlyph, "menu");
-
-import { DotIcon as DotGlyph } from "@phosphor-icons/react/dist/csr/Dot";
 export const Dot = createIcon(DotGlyph, "dot");
-
-import { RectangleIcon as RectangleHorizontalGlyph } from "@phosphor-icons/react/dist/csr/Rectangle";
 export const RectangleHorizontal = createIcon(
   RectangleHorizontalGlyph,
   "rectangle-horizontal",
 );
-
-import { BooksIcon as SquareLibraryGlyph } from "@phosphor-icons/react/dist/csr/Books";
 export const SquareLibrary = createIcon(SquareLibraryGlyph, "square-library");
-
-import { ArrowDownIcon as ArrowDownGlyph } from "@phosphor-icons/react/dist/csr/ArrowDown";
 export const ArrowDown = createIcon(ArrowDownGlyph, "arrow-down");
-
-import { SpinnerGapIcon as LoaderGlyph } from "@phosphor-icons/react/dist/csr/SpinnerGap";
 export const Loader = createIcon(LoaderGlyph, "loader");
-
-import { UsersIcon as UsersGlyph } from "@phosphor-icons/react/dist/csr/Users";
 export const Users = createIcon(UsersGlyph, "users");
-
-import { RocketIcon as RocketGlyph } from "@phosphor-icons/react/dist/csr/Rocket";
 export const Rocket = createIcon(RocketGlyph, "rocket");
-
-import { HeartIcon as HeartGlyph } from "@phosphor-icons/react/dist/csr/Heart";
 export const Heart = createIcon(HeartGlyph, "heart");
-
-import { PaintBrushIcon as PaintbrushGlyph } from "@phosphor-icons/react/dist/csr/PaintBrush";
 export const Paintbrush = createIcon(PaintbrushGlyph, "paintbrush");
-
-import { UserIcon as UserGlyph } from "@phosphor-icons/react/dist/csr/User";
 export const User = createIcon(UserGlyph, "user");
-
-import { ImageIcon as ImageIconGlyph } from "@phosphor-icons/react/dist/csr/Image";
 export const ImageIcon = createIcon(ImageIconGlyph, "image-icon");
-
-import { LinkIcon as LinkGlyph } from "@phosphor-icons/react/dist/csr/Link";
 export const Link = createIcon(LinkGlyph, "link");
-
-import { PauseIcon as PauseGlyph } from "@phosphor-icons/react/dist/csr/Pause";
 export const Pause = createIcon(PauseGlyph, "pause");
-
-import { EyedropperIcon as PipetteGlyph } from "@phosphor-icons/react/dist/csr/Eyedropper";
 export const Pipette = createIcon(PipetteGlyph, "pipette");
-
-import { ResizeIcon as ScalingGlyph } from "@phosphor-icons/react/dist/csr/Resize";
 export const Scaling = createIcon(ScalingGlyph, "scaling");
-
-import { SkipForwardIcon as SkipForwardGlyph } from "@phosphor-icons/react/dist/csr/SkipForward";
 export const SkipForward = createIcon(SkipForwardGlyph, "skip-forward");
-
-import { DotsThreeVerticalIcon as EllipsisVerticalGlyph } from "@phosphor-icons/react/dist/csr/DotsThreeVertical";
 export const EllipsisVertical = createIcon(
   EllipsisVerticalGlyph,
   "ellipsis-vertical",
 );
-
-import { CalendarIcon as CalendarGlyph } from "@phosphor-icons/react/dist/csr/Calendar";
 export const Calendar = createIcon(CalendarGlyph, "calendar");
-
-import { TextAlignJustifyIcon as AlignJustifyGlyph } from "@phosphor-icons/react/dist/csr/TextAlignJustify";
 export const AlignJustify = createIcon(AlignJustifyGlyph, "align-justify");
-import { SignOutIcon as SignOutGlyph } from "@phosphor-icons/react/dist/csr/SignOut";
-export const LogOut = createIcon(SignOutGlyph, "log-out");
-import { PawPrintIcon as PawPrintGlyph } from "@phosphor-icons/react/dist/csr/PawPrint";
+export const LogOut = createIcon(LogOutGlyph, "log-out");
 export const PawPrint = createIcon(PawPrintGlyph, "paw-print");
+export const GripVertical = createIcon(GripVerticalGlyph, "grip-vertical");
+export const FileMinus2 = createIcon(FileMinus2Glyph, "file-minus2");
+export const Minus = createIcon(MinusGlyph, "minus");
+export const Library = createIcon(LibraryGlyph, "library");
+export const SplitSquareHorizontal = createIcon(
+  SplitSquareHorizontalGlyph,
+  "split-square-horizontal",
+);
+export const ChevronsRight = createIcon(ChevronsRightGlyph, "chevrons-right");
+export const RotateCw = createIcon(RotateCwGlyph, "rotate-cw");
+export const PanelLeftClose = createIcon(
+  PanelLeftCloseGlyph,
+  "panel-left-close",
+);
+export const PanelLeftOpen = createIcon(PanelLeftOpenGlyph, "panel-left-open");
+export const PanelRightClose = createIcon(
+  PanelRightCloseGlyph,
+  "panel-right-close",
+);
+export const PanelRightOpen = createIcon(
+  PanelRightOpenGlyph,
+  "panel-right-open",
+);
+export const Volume2 = createIcon(Volume2Glyph, "volume2");
+export const VolumeX = createIcon(VolumeXGlyph, "volume-x");
+export const AppWindow = createIcon(AppWindowGlyph, "app-window");
+export const Scissors = createIcon(ScissorsGlyph, "scissors");
+export const Clipboard = createIcon(ClipboardGlyph, "clipboard");
+export const Route = createIcon(RouteGlyph, "route");
+export const SquareArrowOutUpRight = createIcon(
+  SquareArrowOutUpRightGlyph,
+  "square-arrow-out-up-right",
+);
+export const WholeWord = createIcon(WholeWordGlyph, "whole-word");
+export const ListCollapse = createIcon(ListCollapseGlyph, "list-collapse");
+export const ListTree = createIcon(ListTreeGlyph, "list-tree");
+export const Undo2 = createIcon(Undo2Glyph, "undo2");
+export const Redo2 = createIcon(Redo2Glyph, "redo2");
+export const Bold = createIcon(BoldGlyph, "bold");
+export const Italic = createIcon(ItalicGlyph, "italic");
+export const Underline = createIcon(UnderlineGlyph, "underline");
+export const Strikethrough = createIcon(StrikethroughGlyph, "strikethrough");
+export const Code = createIcon(CodeGlyph, "code");
+export const Type = createIcon(TypeGlyph, "type");
+export const Heading1 = createIcon(Heading1Glyph, "heading1");
+export const Heading2 = createIcon(Heading2Glyph, "heading2");
+export const Heading3 = createIcon(Heading3Glyph, "heading3");
+export const ListOrdered = createIcon(ListOrderedGlyph, "list-ordered");
+export const FilePlus2 = createIcon(FilePlus2Glyph, "file-plus2");
 
 /** Resolve public icon declarations without coupling presentation to a plugin ID. */
 export function resolveAppIcon(name?: string): AppIcon {

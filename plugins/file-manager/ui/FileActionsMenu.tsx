@@ -5,10 +5,7 @@ import {
   type MenuItem,
   PopoverMorph,
 } from "@yomni/ui";
-import { FolderIcon as Folder } from "@phosphor-icons/react/dist/csr/Folder";
-import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
-import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
-import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
+import { Folder, Pencil, Plus, Trash2 } from "@yomni/ui/icons";
 import React, { useState } from "react";
 
 export function FileActionsMenu({

@@ -34,7 +34,7 @@ export default defineConfig({
     server: {
       deps: {
         inline: [
-          "@phosphor-icons/react",
+          "lucide-react",
           "@radix-ui/react-slot",
           "motion",
           "framer-motion",

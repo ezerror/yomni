@@ -1,12 +1,6 @@
 "use client";
 import { useRef, type ReactNode, type DragEvent } from "react";
-import {
-  ArrowDownUp,
-  ChevronDown,
-  Folder,
-  LayoutGrid,
-  List,
-} from "lucide-react";
+import { ArrowDownUp, ChevronDown, Folder, LayoutGrid, List } from "./icons.js";
 import { Button } from "./primitives.js";
 import { Checkbox } from "./collection-workspace.js";
 import { Menu, type MenuItem } from "./menu.js";
@@ -439,7 +433,7 @@ export function LibraryFileBrowser({
                         view === "grid" ? (
                           <LibraryFolderArt count={item.count} />
                         ) : (
-                          <Folder size={18} strokeWidth={1.4} />
+                          <Folder size={18} />
                         )
                       ) : (
                         (item.icon ?? <FileTypeIcon path={item.name} />)

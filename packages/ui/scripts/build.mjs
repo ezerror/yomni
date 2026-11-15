@@ -54,6 +54,11 @@ await copyFile(
 // Shadow-root plugins cannot resolve KaTeX's relative font URLs. Bundle the
 // woff2 faces into the shared stylesheet they embed.
 const require = createRequire(import.meta.url);
+await mkdir("dist/third-party/lucide", { recursive: true });
+await copyFile(
+  join(dirname(require.resolve("lucide-react/package.json")), "LICENSE"),
+  "dist/third-party/lucide/LICENSE.txt",
+);
 const katexDirectory = dirname(require.resolve("katex/dist/katex.min.css"));
 const katex = await readFile(join(katexDirectory, "katex.min.css"), "utf8");
 const fontFiles = [

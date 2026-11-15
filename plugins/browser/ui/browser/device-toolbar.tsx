@@ -1,6 +1,6 @@
 import { Tooltip } from "@yomni/ui";
 import React from "react";
-import { RotateCw, X } from "lucide-react";
+import { RotateCw, X } from "@yomni/ui/icons";
 import type { messages } from "./messages";
 export const deviceDefaults = {
   width: 1265,

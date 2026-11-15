@@ -26,7 +26,7 @@ import {
   FilePlus2,
   FileText,
   FolderPlus,
-  MoreHorizontal,
+  Ellipsis as MoreHorizontal,
   PanelLeft,
   PanelRight,
   Plus,
@@ -35,7 +35,7 @@ import {
   Trash2,
   Upload,
   X,
-} from "lucide-react";
+} from "@yomni/ui/icons";
 import { KnowledgeMarkdown } from "./editor/markdown-preview.tsx";
 import { BLOCK_FORMAT_VERSION } from "../src/blocks.ts";
 import { descendants, folderPath } from "../src/tree.ts";

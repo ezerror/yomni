@@ -8,7 +8,7 @@ import {
   SplitSquareHorizontal,
   Trash2,
   X,
-} from "lucide-react";
+} from "@yomni/ui/icons";
 
 export function AnnotationToolbar({
   viewport,

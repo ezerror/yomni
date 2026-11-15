@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { FolderOpenIcon as FolderOpen } from "@phosphor-icons/react/dist/csr/FolderOpen";
+import { FolderOpen } from "@yomni/ui/icons";
 import {
   Button,
   DialogNotice,

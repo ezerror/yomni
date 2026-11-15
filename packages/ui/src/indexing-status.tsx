@@ -3,14 +3,14 @@ import { useLibraryText } from "./library-text.js";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   Check,
-  CircleAlert,
+  AlertCircle as CircleAlert,
   Clock3,
   FileMinus2,
   LoaderCircle,
   Minus,
   RefreshCw,
   X,
-} from "lucide-react";
+} from "./icons.js";
 import { Button } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 import { PopoverMorph } from "./popover-morph.js";

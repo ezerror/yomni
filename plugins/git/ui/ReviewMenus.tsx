@@ -1,13 +1,14 @@
 import React, { useState } from "react";
 import { Menu, type MenuItem } from "@yomni/ui/menu";
-import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { DotsThreeIcon as MoreHorizontal } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { TextAaIcon as WholeWord } from "@phosphor-icons/react/dist/csr/TextAa";
-import { EyeSlashIcon as EyeOff } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { CopyIcon as Copy } from "@phosphor-icons/react/dist/csr/Copy";
-import { ListIcon as ListCollapse } from "@phosphor-icons/react/dist/csr/List";
-import { GitBranchIcon as GitBranch } from "@phosphor-icons/react/dist/csr/GitBranch";
-
+import {
+  ChevronDown,
+  Ellipsis as MoreHorizontal,
+  WholeWord,
+  EyeOff,
+  Copy,
+  ListCollapse,
+  GitBranch,
+} from "@yomni/ui/icons";
 import type { Translate } from "../src/i18n";
 type Scope = { kind: string; ref?: string };
 type GitOptions = import("../src/review-scopes").GitReviewOptions;

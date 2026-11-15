@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import { MenuPanel } from "@yomni/ui";
-import { PlayIcon } from "@phosphor-icons/react/dist/csr/Play";
-import { PauseIcon } from "@phosphor-icons/react/dist/csr/Pause";
-import { SpeakerHighIcon } from "@phosphor-icons/react/dist/csr/SpeakerHigh";
-import { SpeakerSlashIcon } from "@phosphor-icons/react/dist/csr/SpeakerSlash";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { ArrowsOutIcon } from "@phosphor-icons/react/dist/csr/ArrowsOut";
-import { ArrowsInIcon } from "@phosphor-icons/react/dist/csr/ArrowsIn";
-import { CheckIcon } from "@phosphor-icons/react/dist/csr/Check";
+import {
+  Play as PlayIcon,
+  Pause as PauseIcon,
+  Volume2 as SpeakerHighIcon,
+  VolumeX as SpeakerSlashIcon,
+  Ellipsis as DotsThreeIcon,
+  Maximize2 as ArrowsOutIcon,
+  Minimize2 as ArrowsInIcon,
+  Check as CheckIcon,
+} from "@yomni/ui/icons";
 
 const timestamp = (value: number) => {
   if (!Number.isFinite(value) || value < 0) return "--:--";
@@ -284,11 +286,7 @@ export function MediaPreview({
               disabled={failed}
               onClick={() => void toggle()}
             >
-              {playing ? (
-                <PauseIcon weight="light" />
-              ) : (
-                <PlayIcon weight="light" />
-              )}
+              {playing ? <PauseIcon /> : <PlayIcon />}
             </button>
             <input
               className="file-media-seek"
@@ -324,9 +322,9 @@ export function MediaPreview({
               onClick={() => setOpen(open === "volume" ? null : "volume")}
             >
               {muted || volume === 0 ? (
-                <SpeakerSlashIcon weight="light" />
+                <SpeakerSlashIcon />
               ) : (
-                <SpeakerHighIcon weight="light" />
+                <SpeakerHighIcon />
               )}
             </button>
             <button
@@ -339,7 +337,7 @@ export function MediaPreview({
               title="更多"
               onClick={() => setOpen(open === "more" ? null : "more")}
             >
-              <DotsThreeIcon weight="light" />
+              <DotsThreeIcon />
             </button>
             <button
               type="button"
@@ -348,11 +346,7 @@ export function MediaPreview({
               title={fullscreen ? "退出全屏" : "全屏"}
               onClick={() => void toggleFullscreen()}
             >
-              {fullscreen ? (
-                <ArrowsInIcon weight="light" />
-              ) : (
-                <ArrowsOutIcon weight="light" />
-              )}
+              {fullscreen ? <ArrowsInIcon /> : <ArrowsOutIcon />}
             </button>
           </div>
           {open && (
@@ -399,11 +393,7 @@ export function MediaPreview({
                       if (media.current) media.current.muted = !muted;
                     }}
                   >
-                    {muted ? (
-                      <SpeakerSlashIcon weight="light" />
-                    ) : (
-                      <SpeakerHighIcon weight="light" />
-                    )}
+                    {muted ? <SpeakerSlashIcon /> : <SpeakerHighIcon />}
                   </button>
                   <input
                     type="range"
@@ -436,9 +426,7 @@ export function MediaPreview({
                     >
                       <span>{value}×</span>
                       <span className="file-media-check">
-                        {rate === value && (
-                          <CheckIcon size={14} weight="light" />
-                        )}
+                        {rate === value && <CheckIcon size={14} />}
                       </span>
                     </button>
                   ))}
@@ -459,7 +447,7 @@ export function MediaPreview({
                   >
                     <span>循环播放</span>
                     <span className="file-media-check">
-                      {loop && <CheckIcon size={14} weight="light" />}
+                      {loop && <CheckIcon size={14} />}
                     </span>
                   </button>
                 </MenuPanel>

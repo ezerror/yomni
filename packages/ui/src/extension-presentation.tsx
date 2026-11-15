@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode, type HTMLAttributes } from "react";
-import { ArrowLeft, ChevronDown } from "lucide-react";
+import { ArrowLeft, ChevronDown } from "./icons.js";
 import { Button } from "./primitives.js";
 import { ManageItem, ManageList, type ManageItemProps } from "./manage-item.js";
 import { cx } from "./provider.js";

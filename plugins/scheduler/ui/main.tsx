@@ -36,22 +36,24 @@ import {
   TabsContent,
   Menu,
 } from "@yomni/ui";
-import { ClockIcon as Clock } from "@phosphor-icons/react/dist/csr/Clock";
-import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
-import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { RepeatIcon as Repeat } from "@phosphor-icons/react/dist/csr/Repeat";
-import { PlayIcon as Play } from "@phosphor-icons/react/dist/csr/Play";
-import { PauseIcon as Pause } from "@phosphor-icons/react/dist/csr/Pause";
-import { CheckCircleIcon as CheckCircle2 } from "@phosphor-icons/react/dist/csr/CheckCircle";
-import { WarningCircleIcon as AlertCircle } from "@phosphor-icons/react/dist/csr/WarningCircle";
-import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
-import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
-import { ChatIcon as MessageSquare } from "@phosphor-icons/react/dist/csr/Chat";
-import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
-import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { ArrowLeftIcon as ArrowLeft } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import { ArrowRightIcon as ArrowRight } from "@phosphor-icons/react/dist/csr/ArrowRight";
+import {
+  Clock,
+  Plus,
+  RefreshCw,
+  Search,
+  Repeat,
+  Play,
+  Pause,
+  CheckCircle2,
+  AlertCircle,
+  Trash2,
+  Pencil,
+  MessageSquare,
+  X,
+  ChevronDown,
+  ArrowLeft,
+  ArrowRight,
+} from "@yomni/ui/icons";
 import type { ScheduledJob } from "../src/store";
 import type { Recurrence } from "../src/recurrence";
 import uiCss from "@yomni/ui/styles.css";

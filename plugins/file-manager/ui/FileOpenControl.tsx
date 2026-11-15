@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { Menu, Tooltip, type MenuItem } from "@yomni/ui";
 import type { PluginFrontendApi } from "@yomni/contracts";
-import { CaretDownIcon } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
-import { TerminalIcon } from "@phosphor-icons/react/dist/csr/Terminal";
+import {
+  ChevronDown as CaretDownIcon,
+  File as FileIcon,
+  Terminal as TerminalIcon,
+} from "@yomni/ui/icons";
 import type { DefaultApp } from "./state/use-default-application";
 import type { FileData } from "./state/file-tabs";
 

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Popover } from "radix-ui";
-import { LoaderCircle } from "lucide-react";
+import { LoaderCircle } from "./icons.js";
 import { cx, useUi, useUiReducedMotion } from "./provider.js";
 import { AgentContextWindow } from "./agent-context-window.js";
 import { contextUsageSummary } from "./context-usage-data.js";

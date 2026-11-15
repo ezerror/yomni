@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Button } from "@yomni/ui";
-import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { FileMinusIcon as FileDiff } from "@phosphor-icons/react/dist/csr/FileMinus";
+import { ChevronDown, FileDiff } from "@yomni/ui/icons";
+
 import type {
   PluginFrontendApi,
   PluginSurfaceSnapshot,

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { Button, CapsuleButton, Menu, PopoverMorph, Tooltip } from "@yomni/ui";
-import { Pin, PinOff, Puzzle, ExternalLink, Settings2 } from "lucide-react";
+import { Pin, PinOff, Puzzle, ExternalLink, Settings2 } from "@yomni/ui/icons";
 import type { WebPreviewCommand, WebPreviewState } from "@yomni/contracts";
 import type { messages } from "./messages";
 

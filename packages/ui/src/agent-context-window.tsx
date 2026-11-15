@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronRight, LoaderCircle } from "lucide-react";
+import { ChevronRight, LoaderCircle } from "./icons.js";
 import { cx, useUiReducedMotion } from "./provider.js";
 import { contextUsageSummary } from "./context-usage-data.js";
 import { contextUsageComposition } from "./context-usage-composition.js";

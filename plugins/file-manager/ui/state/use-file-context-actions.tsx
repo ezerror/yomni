@@ -1,18 +1,20 @@
 import React, { useEffect, useRef, useState } from "react";
 import type { PluginFrontendApi } from "@yomni/contracts";
 import type { MenuItem } from "@yomni/ui";
-import { FileIcon } from "@phosphor-icons/react/dist/csr/File";
-import { AppWindowIcon } from "@phosphor-icons/react/dist/csr/AppWindow";
-import { FolderOpenIcon } from "@phosphor-icons/react/dist/csr/FolderOpen";
-import { TerminalWindowIcon } from "@phosphor-icons/react/dist/csr/TerminalWindow";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { ScissorsIcon } from "@phosphor-icons/react/dist/csr/Scissors";
-import { CopyIcon } from "@phosphor-icons/react/dist/csr/Copy";
-import { ClipboardIcon } from "@phosphor-icons/react/dist/csr/Clipboard";
-import { PathIcon } from "@phosphor-icons/react/dist/csr/Path";
-import { LinkIcon } from "@phosphor-icons/react/dist/csr/Link";
-import { ChatCircleIcon } from "@phosphor-icons/react/dist/csr/ChatCircle";
-import { DotsThreeIcon } from "@phosphor-icons/react/dist/csr/DotsThree";
+import {
+  File as FileIcon,
+  AppWindow as AppWindowIcon,
+  FolderOpen as FolderOpenIcon,
+  SquareTerminal as TerminalWindowIcon,
+  Search as MagnifyingGlassIcon,
+  Scissors as ScissorsIcon,
+  Copy as CopyIcon,
+  Clipboard as ClipboardIcon,
+  Route as PathIcon,
+  Link as LinkIcon,
+  MessageCircle as ChatCircleIcon,
+  Ellipsis as DotsThreeIcon,
+} from "@yomni/ui/icons";
 
 type Entry = { path: string; name: string; kind: "file" | "directory" };
 type Application = { id: string; label: string; icon?: string };

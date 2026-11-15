@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Button, Input, Switch, Tooltip } from "@yomni/ui";
-import { ArrowLeft, ExternalLink, Puzzle, X } from "lucide-react";
+import { ArrowLeft, ExternalLink, Puzzle, X } from "@yomni/ui/icons";
 import type { WebPreviewCommand } from "@yomni/contracts";
 import {
   ExtensionIcon,

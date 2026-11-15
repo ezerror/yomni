@@ -20,17 +20,21 @@ import {
   ReviewOptionsMenu,
   ReviewBranchMenu,
 } from "./ReviewMenus";
-import { FileMinusIcon as FileDiff } from "@phosphor-icons/react/dist/csr/FileMinus";
-import { CaretLeftIcon as ChevronLeft } from "@phosphor-icons/react/dist/csr/CaretLeft";
-import { CaretRightIcon as ChevronRight } from "@phosphor-icons/react/dist/csr/CaretRight";
-import { ListBulletsIcon as FileList } from "@phosphor-icons/react/dist/csr/ListBullets";
-import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { ArrowSquareOutIcon as SquareArrowOutUpRight } from "@phosphor-icons/react/dist/csr/ArrowSquareOut";
-import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { FileTextIcon as FileText } from "@phosphor-icons/react/dist/csr/FileText";
-import { ImageIcon as Image } from "@phosphor-icons/react/dist/csr/Image";
-
+import {
+  FileDiff,
+  ChevronLeft,
+  ChevronRight,
+  List as FileList,
+  RefreshCw,
+  Search,
+  SquareArrowOutUpRight,
+  ChevronDown,
+  FileText,
+  ImageIcon as Image,
+  Columns2,
+  Rows2 as Rows,
+  ArrowLeftRight as AutoDiff,
+} from "@yomni/ui/icons";
 import {
   FileNavigationTree,
   PierreFileIcon as FileTypeIcon,
@@ -41,9 +45,6 @@ import type {
   PluginSurfaceSnapshot,
 } from "@yomni/contracts";
 import type { RunChangedFile } from "@yomni/plugin-sdk/agent";
-import { ColumnsIcon as Columns2 } from "@phosphor-icons/react/dist/csr/Columns";
-import { RowsIcon as Rows } from "@phosphor-icons/react/dist/csr/Rows";
-import { ArrowsLeftRightIcon as AutoDiff } from "@phosphor-icons/react/dist/csr/ArrowsLeftRight";
 import { NavigationResize } from "./NavigationResize";
 import { RenderedPreview, supportsPreview } from "./RenderedPreview";
 import { ReviewNavigation } from "./ReviewNavigation";
@@ -803,7 +804,7 @@ export default function App({
                 aria-pressed={showTree}
                 onClick={() => setTree(!showTree)}
               >
-                <FileList weight={showTree ? "fill" : "regular"} />
+                <FileList />
               </ReviewButton>
             )}
             {data?.mode === "workspace" && (

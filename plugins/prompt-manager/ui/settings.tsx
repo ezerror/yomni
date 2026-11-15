@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChatIcon as MessageSquare } from "@phosphor-icons/react/dist/csr/Chat";
-import { ArrowCounterClockwiseIcon as RotateCcw } from "@phosphor-icons/react/dist/csr/ArrowCounterClockwise";
-import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
-import { CaretDownIcon as ChevronDown } from "@phosphor-icons/react/dist/csr/CaretDown";
-import { CheckIcon as Check } from "@phosphor-icons/react/dist/csr/Check";
-import { EyeIcon as Eye } from "@phosphor-icons/react/dist/csr/Eye";
-import { ArrowsClockwiseIcon as RefreshCw } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
-
+import {
+  MessageSquare,
+  RotateCcw,
+  X,
+  ChevronDown,
+  Check,
+  Eye,
+  RefreshCw,
+  Pencil,
+} from "@yomni/ui/icons";
 import { mountPlugin, usePluginSnapshot } from "@yomni/plugin-sdk/react";
 import { yomni } from "@yomni/plugin-sdk";
 import {
@@ -510,7 +511,7 @@ function PromptSettings() {
                 setActiveKey(undefined);
               }}
             >
-              <Eye size={15} weight={preview ? "fill" : "regular"} />
+              <Eye size={15} />
               {preview
                 ? t("返回编辑", "Back to editing")
                 : t("纯文本预览", "Plain text preview")}

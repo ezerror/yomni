@@ -1,6 +1,13 @@
 import React, { useState } from "react";
 import { Button, Dialog } from "@yomni/ui";
-import { Globe, Download, Settings, Edit, Image, Cookie } from "lucide-react";
+import {
+  Globe,
+  Download,
+  Settings,
+  SquarePen as Edit,
+  ImageIcon as Image,
+  Cookie,
+} from "@yomni/ui/icons";
 import type { messages } from "./messages";
 type Text = ReturnType<typeof messages>;
 export type ClearSelection = {

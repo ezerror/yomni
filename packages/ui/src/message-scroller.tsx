@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type Ref } from "react";
 import { cx, useUi } from "./provider.js";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown } from "./icons.js";
 
 export interface MessageScrollerProps extends HTMLAttributes<HTMLDivElement> {
   navigation?: "rail" | undefined;

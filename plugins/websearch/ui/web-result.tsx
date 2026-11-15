@@ -1,5 +1,5 @@
 import React from "react";
-import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
+import { Search } from "@yomni/ui/icons";
 import {
   AgentDocumentResult,
   AgentResultLink,

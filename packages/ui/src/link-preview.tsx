@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { HoverCard } from "radix-ui";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "./icons.js";
 import { WebsiteFavicon } from "./agent-result-link.js";
 import { useUi } from "./provider.js";
 

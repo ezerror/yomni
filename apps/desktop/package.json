@@ -60,7 +60,6 @@
     "esbuild": "^0.25.12",
     "i18next": "^26.4.2",
     "ipaddr.js": "2.2.0",
-    "lucide-react": "^1.17.0",
     "mammoth": "1.13.0",
     "mermaid": "^12.1.0",
     "node-pty": "^1.1.0",

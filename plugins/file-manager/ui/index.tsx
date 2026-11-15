@@ -39,22 +39,23 @@ import {
   type FileTab,
 } from "./state/file-tabs";
 
-import { TabsIcon } from "@phosphor-icons/react/dist/csr/Tabs";
-import { TreeStructureIcon } from "@phosphor-icons/react/dist/csr/TreeStructure";
-import { GitBranchIcon } from "@phosphor-icons/react/dist/csr/GitBranch";
-import { CodeIcon as Code2 } from "@phosphor-icons/react/dist/csr/Code";
-import { FileTextIcon as FileText } from "@phosphor-icons/react/dist/csr/FileText";
-import { FolderIcon as Folder } from "@phosphor-icons/react/dist/csr/Folder";
-import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
-import { SidebarSimpleIcon as PanelLeftClose } from "@phosphor-icons/react/dist/csr/SidebarSimple";
-import { SidebarSimpleIcon as PanelLeftOpen } from "@phosphor-icons/react/dist/csr/SidebarSimple";
-import { SidebarSimpleIcon as PanelRightClose } from "@phosphor-icons/react/dist/csr/SidebarSimple";
-import { SidebarSimpleIcon as PanelRightOpen } from "@phosphor-icons/react/dist/csr/SidebarSimple";
-import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { TrashIcon as Trash2 } from "@phosphor-icons/react/dist/csr/Trash";
-import { DotsThreeIcon as More } from "@phosphor-icons/react/dist/csr/DotsThree";
-import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
-
+import {
+  PanelsTopLeft as TabsIcon,
+  Network as TreeStructureIcon,
+  GitBranch as GitBranchIcon,
+  Code2,
+  FileText,
+  Folder,
+  Pencil,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Search,
+  Trash2,
+  Ellipsis as More,
+  X,
+} from "@yomni/ui/icons";
 import { PierreFileIcon as FileTypeIcon, FileTreeView } from "@yomni/ui/files";
 
 type Entry = {

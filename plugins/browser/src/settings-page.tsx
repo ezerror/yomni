@@ -9,8 +9,8 @@ import {
   SettingsPanel,
   SettingsBreadcrumbs,
 } from "@yomni/ui/settings";
-import { DownloadIcon as Download } from "@phosphor-icons/react/dist/csr/Download";
-import { GlobeIcon as Globe } from "@phosphor-icons/react/dist/csr/Globe";
+import { Download, Globe } from "@yomni/ui/icons";
+
 import { yomni } from "@yomni/plugin-sdk";
 import { useBrowserSettings } from "./use-browser-settings";
 import { BrowserManager, type ManagerKind } from "./manager-page";

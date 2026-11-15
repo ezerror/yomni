@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, type ReactNode, type DragEvent } from "react";
-import { GripVertical, Plus } from "lucide-react";
+import { GripVertical, Plus } from "./icons.js";
 import { Button } from "./primitives.js";
 import { Menu, MenuSurface, type MenuItem } from "./menu.js";
 import { Tooltip } from "./tooltip.js";

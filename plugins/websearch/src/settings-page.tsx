@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-import { FolderOpenIcon as FolderOpen } from "@phosphor-icons/react/dist/csr/FolderOpen";
-import { GlobeIcon as Globe } from "@phosphor-icons/react/dist/csr/Globe";
-import { ScanIcon as ScanSearch } from "@phosphor-icons/react/dist/csr/Scan";
+import { FolderOpen, Globe, ScanSearch } from "@yomni/ui/icons";
 import {
   Button,
   DialogNotice,

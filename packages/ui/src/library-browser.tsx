@@ -7,7 +7,7 @@ import {
   FileText,
   Folder,
   Library,
-} from "lucide-react";
+} from "./icons.js";
 import { Button, type ButtonProps } from "./primitives.js";
 import { Menu, type MenuItem } from "./menu.js";
 import { cx } from "./provider.js";
@@ -184,9 +184,9 @@ export function LibraryTree({
             ) : null}
           </span>
           {node.kind === "library" ? (
-            <Library size={15} strokeWidth={1.4} />
+            <Library size={15} />
           ) : (
-            <Folder size={15} strokeWidth={1.4} />
+            <Folder size={15} />
           )}
           <span className="mu-library-tree-name">{node.name}</span>
           {node.count !== undefined && <small>{node.count}</small>}
@@ -322,7 +322,7 @@ export function LibraryDocumentList({
                       className="mu-library-document-icon"
                       aria-hidden="true"
                     >
-                      {item.icon ?? <FileText size={17} strokeWidth={1.3} />}
+                      {item.icon ?? <FileText size={17} />}
                     </span>
                     <span>{item.name}</span>
                   </Button>

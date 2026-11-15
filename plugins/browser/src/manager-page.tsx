@@ -18,14 +18,16 @@ import {
 } from "@yomni/ui";
 import { FileTreeView } from "@yomni/ui/files";
 import { Form, SettingsDisclosure, SettingsPage } from "@yomni/ui/settings";
-import { MagnifyingGlassIcon as Search } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { PlusIcon as Plus } from "@phosphor-icons/react/dist/csr/Plus";
-import { PencilIcon as Pencil } from "@phosphor-icons/react/dist/csr/Pencil";
-import { TrashIcon as Trash } from "@phosphor-icons/react/dist/csr/Trash";
-import { EyeIcon as Eye } from "@phosphor-icons/react/dist/csr/Eye";
-import { EyeSlashIcon as EyeOff } from "@phosphor-icons/react/dist/csr/EyeSlash";
-import { DownloadIcon as Download } from "@phosphor-icons/react/dist/csr/Download";
-import { XIcon as X } from "@phosphor-icons/react/dist/csr/X";
+import {
+  Search,
+  Plus,
+  Pencil,
+  Trash2 as Trash,
+  Eye,
+  EyeOff,
+  Download,
+  X,
+} from "@yomni/ui/icons";
 import { browserData } from "./data-command";
 import type { useBrowserSettings } from "./use-browser-settings";
 

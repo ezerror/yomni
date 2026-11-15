@@ -2,7 +2,7 @@ import { knowledgeText } from "./i18n.ts";
 import React from "react";
 import type { PluginToolRendererProps } from "@yomni/contracts";
 import { Menu, type MenuItem } from "@yomni/ui";
-import { BookOpen, ChevronDown } from "lucide-react";
+import { BookOpen, ChevronDown } from "@yomni/ui/icons";
 
 interface SelectionData {
   value: string;
@@ -64,7 +64,7 @@ export default function KnowledgeSelection({
         popupPlacement="above-start"
         triggerContent={
           <>
-            <BookOpen size={13} strokeWidth={1.5} />
+            <BookOpen size={13} />
             <span>
               {t("Knowledge ·")}{" "}
               {common[selection.value]

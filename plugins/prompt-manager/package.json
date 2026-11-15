@@ -19,8 +19,6 @@
     "@yomni/plugin-build": "0.1.0",
     "@yomni/plugin-sdk": "0.1.0",
     "@yomni/ui": "0.1.0",
-    "@phosphor-icons/react": "^2.1.10",
-    "lucide-react": "^1.17.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "react-markdown": "^10.1.0",

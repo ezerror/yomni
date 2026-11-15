@@ -4,14 +4,14 @@ import { Popover } from "radix-ui";
 import {
   ChevronDown,
   ChevronRight,
-  CircleCheck,
-  CircleAlert,
+  CheckCircle2 as CircleCheck,
+  AlertCircle as CircleAlert,
   Clock,
   ListTodo,
   LoaderCircle,
-  MoreHorizontal,
+  Ellipsis as MoreHorizontal,
   X,
-} from "lucide-react";
+} from "./icons.js";
 import { Button, IconButton, Select } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 import { cx, UiProvider, useUi } from "./provider.js";

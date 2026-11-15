@@ -21,10 +21,11 @@ import {
   Star,
   X,
   Folder,
+  Camera,
+  ChevronsRight,
+  MousePointer2,
 } from "@yomni/ui/icons";
 import { Input, Tooltip, CapsuleGroup, CapsuleButton } from "@yomni/ui";
-import { CameraIcon as Camera } from "@phosphor-icons/react/dist/csr/Camera";
-import { CaretDoubleRightIcon as ChevronsRight } from "@phosphor-icons/react/dist/csr/CaretDoubleRight";
 import type { PanelMenuRequest, WebPreviewCommand } from "@yomni/contracts";
 import {
   bookmarkTree,
@@ -36,7 +37,7 @@ import { AnnotationToolbar } from "./annotation-toolbar";
 import { AnnotationEditor } from "./annotation-editor";
 import { ExtensionsMenu } from "./extensions-menu";
 import { ExtensionManager } from "./extension-manager";
-import { MousePointer2 } from "lucide-react";
+
 import { useStoreConfirmation } from "./use-store-confirmation";
 import { messages } from "./messages";
 import { useBrowser } from "./use-browser";
@@ -1068,7 +1069,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
               disabled={!/^https?:/.test(state.url)}
               onClick={() => void editBookmark().catch(fail)}
             >
-              <Star size={18} weight={savedBookmark ? "fill" : "regular"} />
+              <Star size={18} fill={savedBookmark ? "currentColor" : "none"} />
             </CapsuleButton>
           </Tooltip>
           <Tooltip content={text.menu} side="top">

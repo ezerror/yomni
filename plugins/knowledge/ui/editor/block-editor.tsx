@@ -31,7 +31,7 @@ import {
   Undo2,
   Redo2,
   ChevronDown,
-} from "lucide-react";
+} from "@yomni/ui/icons";
 import {
   Button,
   Dialog,

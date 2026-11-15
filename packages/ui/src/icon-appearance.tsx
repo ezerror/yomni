@@ -148,6 +148,7 @@ export function IconAppearancePicker({
   const zh = (requestedLocale ?? locale).startsWith("zh"),
     [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const [hint, setHint] = useState(false);
   const text = (en: string, cn: string) => (zh ? cn : en);
   return (
@@ -174,6 +175,8 @@ export function IconAppearancePicker({
         }
       >
         <Popover.Content
+          ref={content}
+          tabIndex={-1}
           className="mu-appearance-picker"
           data-ui-overlay="popover"
           style={{ pointerEvents: "auto" }}
@@ -181,6 +184,16 @@ export function IconAppearancePicker({
           align="start"
           sideOffset={6}
           collisionPadding={8}
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            content.current?.focus();
+          }}
+          onKeyDownCapture={(event) => {
+            if (event.key !== "Escape") return;
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
+          }}
           onEscapeKeyDown={(event) => {
             event.preventDefault();
             event.stopPropagation();

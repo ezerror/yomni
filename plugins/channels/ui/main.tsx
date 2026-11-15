@@ -27,14 +27,16 @@ import {
   Tooltip,
   Menu,
 } from "@yomni/ui";
-import { PlusIcon } from "@phosphor-icons/react/dist/csr/Plus";
-import { ArrowsClockwiseIcon } from "@phosphor-icons/react/dist/csr/ArrowsClockwise";
-import { ChatsCircleIcon } from "@phosphor-icons/react/dist/csr/ChatsCircle";
-import { MagnifyingGlassIcon } from "@phosphor-icons/react/dist/csr/MagnifyingGlass";
-import { PencilIcon } from "@phosphor-icons/react/dist/csr/Pencil";
-import { TrashIcon } from "@phosphor-icons/react/dist/csr/Trash";
-import { ArrowLeftIcon } from "@phosphor-icons/react/dist/csr/ArrowLeft";
-import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/csr/ArrowUpRight";
+import {
+  Plus as PlusIcon,
+  RefreshCw as ArrowsClockwiseIcon,
+  MessagesSquare as ChatsCircleIcon,
+  Search as MagnifyingGlassIcon,
+  Pencil as PencilIcon,
+  Trash2 as TrashIcon,
+  ArrowLeft as ArrowLeftIcon,
+  ArrowUpRight as ArrowUpRightIcon,
+} from "@yomni/ui/icons";
 import uiCss from "@yomni/ui/styles.css";
 import css from "./style.css";
 import { useSnapshot } from "./use-snapshot";

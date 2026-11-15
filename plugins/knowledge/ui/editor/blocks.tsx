@@ -7,7 +7,7 @@ import {
 } from "@blocknote/core";
 import { createReactBlockSpec } from "@blocknote/react";
 import { Button, Input, Select } from "@yomni/ui";
-import { BookOpen, Globe, Puzzle } from "lucide-react";
+import { BookOpen, Globe, Puzzle } from "@yomni/ui/icons";
 import type { KnowledgeBlock } from "../../src/blocks.ts";
 
 export const DocumentContext = createContext<{
