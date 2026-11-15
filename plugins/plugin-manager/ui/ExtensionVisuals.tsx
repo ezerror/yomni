@@ -84,7 +84,7 @@ export function ExtensionIcon({
       style={{ objectFit: "contain" }}
     />
   ) : (
-    <Icon size={large ? 32 : 22} strokeWidth={1.7} />
+    <Icon size={large ? 32 : 22} />
   );
   if (bare) return <>{glyph}</>;
   return (

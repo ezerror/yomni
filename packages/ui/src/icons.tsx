@@ -276,7 +276,7 @@ function createIcon(Glyph: LucideIcon, name: string) {
           ? 1.5
           : weight === "bold"
             ? 2.5
-            : 2);
+            : 1.5);
     return (
       <Glyph
         {...props}

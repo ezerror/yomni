@@ -46,5 +46,5 @@ export function ToolIcon({
   size?: number;
 }) {
   const Icon = name ? (icons[name] ?? Blocks) : Blocks;
-  return <Icon size={size} strokeWidth={1.8} aria-hidden="true" />;
+  return <Icon size={size} aria-hidden="true" />;
 }

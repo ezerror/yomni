@@ -18,7 +18,7 @@ for (const [name, Component] of glyphs) {
     assert.match(markup, /viewBox="0 0 24 24"/, name);
     assert.match(markup, new RegExp(`width="${size}"`), name);
     assert.match(markup, /data-icon-library="lucide"/, name);
-    assert.match(markup, /stroke-width="2"/, name);
+    assert.match(markup, /stroke-width="1.5"/, name);
     assert.match(markup, /fill="none"/, name);
     assert.match(markup, /aria-hidden="true"/, name);
     assert.match(
@@ -89,7 +89,7 @@ for (const Component of [Button, ChatToolbarButton]) {
       h(Component, { "aria-pressed": pressed }, h(icons.Home)),
     );
     assert.match(markup, /fill="none"/);
-    assert.match(markup, /stroke-width="2"/);
+    assert.match(markup, /stroke-width="1.5"/);
   }
 }
 console.log(

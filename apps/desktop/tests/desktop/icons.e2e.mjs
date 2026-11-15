@@ -84,6 +84,7 @@ async function capture(name) {
       `${name}: ${icon.name} still uses another library`,
     );
     assert.equal(icon.viewBox, "0 0 24 24", `${name}: ${icon.name} canvas`);
+    assert.equal(parseFloat(icon.stroke), 1.5, `${name}: ${icon.name} stroke`);
     assert(
       Math.abs(icon.scaleX - icon.scaleY) < 0.01,
       `${name}: ${icon.name} distorted`,

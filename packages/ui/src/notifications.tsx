@@ -87,7 +87,7 @@ export function NotificationCard({
         </Tooltip>
       )}
       {status && !pending && <span className="mu-notification-state-badge" data-state={status} aria-label={statusLabel}>
-        {status === "processed" ? <Check size={23} strokeWidth={2.5} /> : <Eye size={23} />}
+        {status === "processed" ? <Check size={23} /> : <Eye size={23} />}
         <span>{statusLabel}</span>
       </span>}
     </article>
