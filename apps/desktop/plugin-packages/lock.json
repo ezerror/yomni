@@ -92,11 +92,11 @@
       }
     },
     {
-      "sha256": "dc8f8804e7ad6bfdfaa11f881fe99a28d72ca456db54bcec1a86c3e436c9e3fd",
-      "generation": "772f101855a950da686a2ed54181759a5646993108d04632a91e65c71b67bbae",
+      "sha256": "33c9333ba17c84b2022ce305fdc033ac6ed78b5a4fd56343f6013fde1a0a238a",
+      "generation": "149744f4d4a83858f67e407dd0d51135bd4e84ebae9c321baa2df01243a01109",
       "id": "pal.app-projects",
       "version": "1.0.0",
-      "package": "pal.app-projects-1.0.0-win32-x64-149-772f101855a9.pal.tgz",
+      "package": "pal.app-projects-1.0.0-win32-x64-149-149744f4d4a8.pal.tgz",
       "packageName": "@yomni/plugin-projects",
       "platform": "win32",
       "arch": "x64",
@@ -105,7 +105,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/projects",
-        "commit": "efcce1dc01657648158a227f227d04942f4d6921",
+        "commit": "0f44c7045520e7d705a27b720bb6eebcb5a64f2b",
         "dirty": true
       }
     },
@@ -203,17 +203,17 @@
       "id": "pal.browser",
       "version": "0.1.2",
       "directory": "browser",
-      "package": "pal.browser-0.1.2-win32-x64-149-51a0e10690e9.pal.tgz",
+      "package": "pal.browser-0.1.2-win32-x64-149-c13174243aed.pal.tgz",
       "packageName": "@yomni/plugin-browser",
-      "sha256": "42b0f7b6c49448441beb3aff7f2ae9fdc3ca3d96e587d01a5ab207f064bcb7b1",
-      "generation": "51a0e10690e9e5863597166cb21e9986ba2b3419f96dd106b37bd9a9a9672b18",
+      "sha256": "bccd3cade3541527be8b6fce4382e87d7f16c328a569c0d8b9d75565d3042c85",
+      "generation": "c13174243aeded2bcab711e5148160dc12c78f3e9da8ca352be6e4281f762a14",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
-        "repository": "https://github.com/ezerror/pal.git",
+        "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/browser",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "0f44c7045520e7d705a27b720bb6eebcb5a64f2b",
         "dirty": true
       }
     },
@@ -437,17 +437,17 @@
       "id": "pal.file-manager",
       "version": "0.3.3",
       "directory": "file-manager",
-      "package": "pal.file-manager-0.3.3-win32-x64-149-51733da22d17.pal.tgz",
+      "package": "pal.file-manager-0.3.3-win32-x64-149-c550842dfcfb.pal.tgz",
       "packageName": "@yomni/plugin-file-manager",
-      "sha256": "b0d96e29ed1868a28a20c1ced3796ac4fb8676e09875bd07c32ea2b7543c90e4",
-      "generation": "51733da22d17c8a59c3382fd13605748738ac063216cc7014f1e5d92ed7e3623",
+      "sha256": "ea516403446af79a8278148e1e102134f581f248b2a129d55b2ec6616c7b15d1",
+      "generation": "c550842dfcfbd150d4d72d5b458adabdbebd318965c96fb9cd7969c982162b7f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
-        "repository": "https://github.com/ezerror/pal.git",
+        "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/file-manager",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "0f44c7045520e7d705a27b720bb6eebcb5a64f2b",
         "dirty": true
       }
     },
@@ -473,17 +473,17 @@
       "id": "pal.git",
       "version": "0.1.2",
       "directory": "git",
-      "package": "pal.git-0.1.2-win32-x64-149-1a179b06f522.pal.tgz",
+      "package": "pal.git-0.1.2-win32-x64-149-15822c215439.pal.tgz",
       "packageName": "@yomni/plugin-git",
-      "sha256": "ff87eb288a42dc491232febdf42d30125d857b7f4ae9ccf2c992395bacb6fea5",
-      "generation": "1a179b06f5226660a43b56f90693484d7896275781ec2d479f82015eb52688d2",
+      "sha256": "9adb74248c8a7018f891805a082a32dcfe6a4115aa089c4984806ee9c66fe6ef",
+      "generation": "15822c215439505e8a0b85de56b008b298824c3e4d700c013bf5c0e1f26ef4c5",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
-        "repository": "https://github.com/ezerror/pal.git",
+        "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/git",
-        "commit": "6ae7b3d349e0b596b059564b42e607d63866988a",
+        "commit": "0f44c7045520e7d705a27b720bb6eebcb5a64f2b",
         "dirty": true
       }
     },

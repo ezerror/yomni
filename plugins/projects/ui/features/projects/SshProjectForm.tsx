@@ -4,11 +4,12 @@ import { ApplicationContribution } from "@yomni/ui-runtime";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Input, Select } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
-import { ArrowUp, Folder, Plus, FolderOpen } from "@yomni/ui/icons";
+import { ArrowUp, Plus, FolderOpen } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import type { SshProfile } from "@yomni/contracts";
 import { useProjectDialogText } from "./project-dialog-text";
 import { validProjectName } from "./project-dialog-validation";
+import { SshDirectoryTree } from "./SshDirectoryTree";
 import "./ssh-connections.css";
 export function SshProjectForm({
   active,
@@ -40,6 +41,7 @@ export function SshProjectForm({
     [busy, setBusy] = useState(false),
     [failed, setFailed] = useState(false),
     [listFailed, setListFailed] = useState(false);
+  const [treeRevision, setTreeRevision] = useState(0);
   const pending = useRef(false),
     generation = useRef(0),
     mounted = useRef(true);
@@ -100,6 +102,7 @@ export function SshProjectForm({
       const result = await services.ssh.browse(id, target);
       if (version === generation.current && mounted.current) {
         setDirectory(result);
+        setTreeRevision((value) => value + 1);
         setPath(result.path);
       }
     });
@@ -171,42 +174,29 @@ export function SshProjectForm({
             </Button>
           </div>
           {directory && (
-            <div
-              className="ssh-directory-browser"
-              role="group"
-              aria-label={t("ssh.directory")}
-            >
+            <div className="ssh-directory-browser">
               <Button
                 variant="quiet"
                 size="small"
-                disabled={busy || directory.path === "/"}
+                disabled={busy || path === "/"}
                 onClick={() =>
-                  void browse(
-                    selected,
-                    directory.path.replace(/\/[^/]+\/?$/, "") || "/",
-                  )
+                  void browse(selected, path.replace(/\/[^/]+\/?$/, "") || "/")
                 }
               >
                 <ArrowUp size={14} aria-hidden />
                 {t("ssh.parentDirectory")}
               </Button>
-              {directory.directories.map((folder) => (
-                <Button
-                  key={folder}
-                  variant="quiet"
-                  size="small"
-                  disabled={busy}
-                  onClick={() =>
-                    void browse(
-                      selected,
-                      directory.path.replace(/\/$/, "") + "/" + folder,
-                    )
-                  }
-                >
-                  <Folder size={14} aria-hidden />
-                  <span className="ssh-directory-name">{folder}</span>
-                </Button>
-              ))}
+              <SshDirectoryTree
+                key={selected + ":" + treeRevision}
+                connectionId={selected}
+                root={directory}
+                selectedPath={path}
+                disabled={busy}
+                label={t("ssh.directory")}
+                onSelect={setPath}
+                onError={() => setFailed(true)}
+                onLoaded={() => setFailed(false)}
+              />
             </div>
           )}
           <Input
