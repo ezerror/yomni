@@ -91,7 +91,8 @@ export function registerTerminalPanel(
     }
   >();
   const stateFor = (context: ToolContext) => {
-    const signal = yomni.context.resources?.signal(context) ?? yomni.context.signal;
+    const signal =
+      yomni.context.resources?.signal(context) ?? yomni.context.signal;
     signal.throwIfAborted();
     yomni.context.signal.throwIfAborted();
     let state = scopes.get(signal);
@@ -218,6 +219,7 @@ export function registerTerminalPanel(
           children: [],
         };
       } catch (error) {
+        console.warn("Terminal panel startup failed", error);
         return {
           title,
           data: {

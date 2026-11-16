@@ -50,7 +50,7 @@ async function fixture(
   const call = (
     id: string,
     input: unknown,
-    ctx = context,
+    ctx: import("@yomni/contracts").ToolContext = context,
     owner = "example.test",
   ) =>
     commands.executeBound(
@@ -503,4 +503,54 @@ it("rejects an outside directory and preserves high-volume incremental pipe outp
     cursor = result.nextCursor;
   } while (result.status !== "exited" || result.hasMore);
   expect(size).toBe(4300004);
+});
+
+it("runs processes in a bound independent session and keeps project scope and session isolation", async () => {
+  const stop = vi.fn();
+  const start = vi.fn(async () => ({ stop, write() {}, resize() {} }));
+  const f = await fixture(
+    start,
+    async (context) =>
+      ["s", "other"].includes(context.sessionId) &&
+      context.workspacePath === f.root,
+  );
+  const { projectId: _projectId, ...context } = f.context;
+  const created = (await f.call(
+    "pal.process.start",
+    { mode: "pty", executable: "fake", cwd: f.root, scope: "session" },
+    context,
+  )) as ProcessSnapshot;
+  expect(created.binding).toEqual({ projectId: undefined, sessionId: "s" });
+  expect(start).toHaveBeenCalledOnce();
+  expect(await f.call("pal.process.list", {}, context)).toHaveLength(1);
+  await expect(
+    f.call(
+      "pal.process.read",
+      { processId: created.processId },
+      { ...context, sessionId: "other" },
+    ),
+  ).rejects.toThrow();
+  await expect(
+    f.call(
+      "pal.process.start",
+      { mode: "pty", executable: "fake", cwd: f.root, scope: "project" },
+      context,
+    ),
+  ).rejects.toThrow("bound project");
+  f.account.abort();
+  expect(stop).toHaveBeenCalledOnce();
+});
+
+it("rejects an independent session whose workspace binding is no longer valid", async () => {
+  const start = vi.fn();
+  const f = await fixture(start, async () => false);
+  const { projectId: _projectId, ...context } = f.context;
+  await expect(
+    f.call(
+      "pal.process.start",
+      { mode: "pty", executable: "fake", cwd: f.root, scope: "session" },
+      context,
+    ),
+  ).rejects.toThrow("binding changed");
+  expect(start).not.toHaveBeenCalled();
 });

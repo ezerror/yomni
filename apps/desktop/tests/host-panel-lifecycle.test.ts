@@ -372,3 +372,78 @@ it.each(["abort", "deactivated"])(
     await call(event, { token: current.token, operation: "close" });
   },
 );
+
+it("preserves independent workspace identity across panel render, refresh and commands", async () => {
+  const workspaces = await nativeWorkspaceFixture();
+  const { conversation, path } = await workspaces.withWorkspace();
+  const contexts: import("@yomni/contracts").ToolContext[] = [];
+  registerPluginUiIpc(
+    {
+      uiList: () => [
+        {
+          id: "example.panel",
+          owner: "example",
+          slot: "pal.ui.panel",
+          hostRenderer: "fixture",
+          commands: ["example.read"],
+        },
+      ],
+      hostRenderer: async () => "",
+      resourceSignal: () => new AbortController().signal,
+      uiRequest: async (
+        _request: unknown,
+        context: import("@yomni/contracts").ToolContext,
+      ) => {
+        contexts.push(context);
+        return { title: "Panel", children: [] };
+      },
+      uiCommand: async (
+        _request: unknown,
+        context: import("@yomni/contracts").ToolContext,
+      ) => {
+        contexts.push(context);
+        return {};
+      },
+      onUiChanged() {},
+    } as never,
+    {} as never,
+    undefined,
+    undefined,
+    workspaces.contexts,
+  );
+  const handler = (name: string) =>
+    vi
+      .mocked(ipcMain.handle)
+      .mock.calls.filter(([id]) => id === name)
+      .at(-1)![1];
+  const sender = Object.assign(new EventEmitter(), {
+    id: 1,
+    mainFrame: {},
+    isDestroyed: () => false,
+  });
+  const event = { sender, senderFrame: sender.mainFrame } as never;
+  const { token } = await handler("plugins:host-panel-open")(event, {
+    id: "example.panel",
+    sessionId: conversation.id,
+    locale: "en",
+  });
+  await handler("plugins:host-panel-call")(event, {
+    token,
+    operation: "snapshot",
+  });
+  await handler("plugins:host-panel-call")(event, {
+    token,
+    operation: "pal.command.execute",
+    input: { id: "example.read", input: {} },
+  });
+  expect(contexts).toHaveLength(3);
+  for (const context of contexts) {
+    expect(context).not.toHaveProperty("projectId");
+    expect(context.sessionId).toBe(conversation.id);
+    expect(context.workspacePath).toBe(path);
+  }
+  await handler("plugins:host-panel-call")(event, {
+    token,
+    operation: "close",
+  });
+});

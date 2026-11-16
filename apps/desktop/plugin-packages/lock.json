@@ -110,16 +110,16 @@
       }
     },
     {
-      "sha256": "273f4a306e3887e78aec527ee8336702ecc61b84591422bb9af6d867a73d67bd",
-      "generation": "4c8d0af54c317637b5f16db877afb64914d1c308388f2552ab2b5ccd54c4006f",
       "id": "pal.app-shell",
       "version": "1.0.0",
+      "directory": "app-shell",
       "package": "pal.app-shell-1.0.0-win32-x64-149-4c8d0af54c31.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
+      "sha256": "273f4a306e3887e78aec527ee8336702ecc61b84591422bb9af6d867a73d67bd",
+      "generation": "4c8d0af54c317637b5f16db877afb64914d1c308388f2552ab2b5ccd54c4006f",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
-      "directory": "app-shell",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
@@ -1010,20 +1010,20 @@
       }
     },
     {
+      "sha256": "d294254f6ca931d89c86c2127c60bf59c9f9540b76a3945257ad8a2cec087b9d",
+      "generation": "4508433a278e615dd70c3af48cb1f39dbb9b6c477833fc0d9ef21eb087777424",
       "id": "pal.terminal",
       "version": "0.8.3",
-      "directory": "terminal",
-      "package": "pal.terminal-0.8.3-win32-x64-149-af9c7dd9016a.pal.tgz",
+      "package": "pal.terminal-0.8.3-win32-x64-149-4508433a278e.pal.tgz",
       "packageName": "@yomni/plugin-terminal",
-      "sha256": "f7766b64c02eb519e4e986f6dce80b0717a9e8a746ef9e888fec335f33036331",
-      "generation": "af9c7dd9016a3ccf18c3d14a0de624d21fcf71865383b20c99d1c5b58db508d9",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "terminal",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/terminal",
-        "commit": "5717b69a54bf99adca4f4442bcc2bb7f9f81daa6",
+        "commit": "cf01c0a06a20d93b7909b2e838dd7ba383fefb2a",
         "dirty": true
       }
     },

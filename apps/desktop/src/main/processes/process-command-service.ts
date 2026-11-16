@@ -162,9 +162,15 @@ export class ProcessCommandService {
     const context = execution.context,
       callers = execution.callers ?? [],
       owner = callers.at(-1);
-    if (!owner || !context.projectId || !context.workspacePath)
-      throw new Error("Process requires a bound project workspace");
+    if (
+      !owner ||
+      !context.workspacePath ||
+      (!context.projectId && !context.sessionId)
+    )
+      throw new Error("Process requires a bound workspace");
     const scope = input.scope ?? (context.sessionId ? "session" : "project");
+    if (scope === "project" && !context.projectId)
+      throw new Error("Project-scoped process requires a bound project");
     if (scope === "session" && !context.sessionId)
       throw new Error("Process requires a bound session");
     if (!(await this.bindingValid(context)))
@@ -175,7 +181,7 @@ export class ProcessCommandService {
       this.runtime.executionSignal(
         input.scope === "project"
           ? {
-              projectId: context.projectId,
+              ...(context.projectId ? { projectId: context.projectId } : {}),
               workspacePath: context.workspacePath,
             }
           : context,

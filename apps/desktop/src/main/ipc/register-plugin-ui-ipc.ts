@@ -680,7 +680,7 @@ export function registerPluginUiIpc(
       ),
     ]);
     const context = {
-      projectId: panel.projectId,
+      ...(panel.projectId ? { projectId: panel.projectId } : {}),
       sessionId: panel.request.sessionId,
       ...(panel.workspacePath ? { workspacePath: panel.workspacePath } : {}),
       runId: "user-interface",
