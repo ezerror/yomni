@@ -23,6 +23,7 @@ const en = {
   recentChats: "Recent chats",
   viewAll: "View all",
   name: "Name",
+  avatar: "Choose avatar",
   prompt: "Standing instructions",
   memoryEnabled: "Long-term memory",
   cancel: "Cancel",
@@ -85,6 +86,7 @@ const en = {
 };
 
 const zh: Record<keyof typeof en, string> = {
+  avatar: "选择头像",
   mode: "工作模式",
   projects: "项目",
   assistants: "助理",

@@ -59,17 +59,17 @@
       "id": "pal.app-assistants",
       "version": "1.0.0",
       "directory": "app-assistants",
-      "package": "pal.app-assistants-1.0.0-win32-x64-149-81076d44d118.pal.tgz",
+      "package": "pal.app-assistants-1.0.0-win32-x64-149-6bbedc35273d.pal.tgz",
       "packageName": "@yomni/plugin-assistants",
-      "sha256": "c540c33c4bd57ed0ddb0b69a4a0f88f566b031e2b6919a54fd6e0c2d278b83aa",
-      "generation": "81076d44d1185a1263c553ae4126c33cc3bc6abf3fbab4bc61c6532da46c79a8",
+      "sha256": "ca037ec7a007979027c5e98afe5d3825a90919463a886073edad08f7e4cfb2c0",
+      "generation": "6bbedc35273d32f258fe83c6abce196e5922cb053ee8e468fae1c475bc7ef998",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/assistants",
-        "commit": "5717b69a54bf99adca4f4442bcc2bb7f9f81daa6",
+        "commit": "f33d9c4c71d2b3ff7a179c2583ae2f3b4f205fbd",
         "dirty": true
       }
     },
@@ -113,17 +113,17 @@
       "id": "pal.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-67d9abe14c2e.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-1bfa6fe859e8.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "a59841c7a20cac47b0ea6bd6dbd43f55baf05215de47f8e09468ee3cf0b13a62",
-      "generation": "67d9abe14c2e61cb31ba71928c756af57baf40ecd81cececab6990a2ad428cd4",
+      "sha256": "9e7296ed60db770f77d84344924da02c1a851e1c2ac4493674247e0ad0486220",
+      "generation": "1bfa6fe859e8e1ae6167704102296ea98a878b1670c52e500510464aa2a5bd09",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "5717b69a54bf99adca4f4442bcc2bb7f9f81daa6",
+        "commit": "f33d9c4c71d2b3ff7a179c2583ae2f3b4f205fbd",
         "dirty": true
       }
     },

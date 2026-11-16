@@ -12,6 +12,7 @@ import type { HostResult } from "@yomni/contracts";
 export interface AssistantSummary {
   readonly id: string;
   readonly name: string;
+  readonly avatar?: string;
   readonly prompt: string;
   readonly executor: ConversationExecutorRef;
   readonly memoryEnabled: boolean;
@@ -27,6 +28,7 @@ export interface AssistantSummary {
 
 export interface AssistantInput {
   readonly name: string;
+  readonly avatar?: string;
   readonly prompt: string;
   readonly memoryEnabled?: boolean;
   readonly selection?: ModelSelection | null;

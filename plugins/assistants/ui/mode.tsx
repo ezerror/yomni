@@ -5,7 +5,6 @@ import {
   type SessionId,
 } from "@yomni/contracts";
 import { Button, DialogNotice } from "@yomni/ui";
-import { Bot } from "@yomni/ui/icons";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { AssistantList } from "./assistant-components";
 import { client, configureClient } from "./client";
@@ -25,6 +24,7 @@ import assistantCss from "./assistants.css";
 import controlsCss from "./assistant-controls.css";
 import memoryCss from "./assistant-memory.css";
 import modeCss from "./mode.css";
+import { AssistantAvatar } from "@yomni/ui";
 
 export default function AssistantMode(
   props: PluginWorkspaceModeProps<React.ReactNode>,
@@ -368,6 +368,13 @@ function AssistantWorkspace({
         items={assistants.items.map((item) => ({
           id: item.id,
           name: item.name,
+          avatar: (
+            <AssistantAvatar
+              identity={item.id}
+              avatar={item.avatar}
+              size={24}
+            />
+          ),
         }))}
         activeId={active?.id}
         onSelect={(id) => {
@@ -432,8 +439,20 @@ function AssistantWorkspace({
         >
           {renderNativeConversation({
             title: active?.name,
-            icon: <Bot size={15} />,
-            welcomeIcon: <Bot size={24} />,
+            icon: (
+              <AssistantAvatar
+                identity={active?.id}
+                avatar={active?.avatar}
+                size={22}
+              />
+            ),
+            welcomeIcon: (
+              <AssistantAvatar
+                identity={active?.id}
+                avatar={active?.avatar}
+                size={56}
+              />
+            ),
             headerActions: controls.header,
             welcomeActions: controls.welcomeActions,
             executor: contextAssistant?.executor,

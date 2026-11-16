@@ -64,6 +64,7 @@ const model = z
 const input = z
   .object({
     name: z.string().trim().min(1),
+    avatar: z.string().min(1).optional(),
     prompt: z.string(),
     memoryEnabled: z.boolean().optional(),
     selection: model.nullable().optional(),

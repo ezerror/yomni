@@ -34,6 +34,7 @@ import {
 } from "@yomni/ui";
 import { Tooltip } from "@yomni/ui";
 import { cx, useUi } from "@yomni/ui";
+import { AssistantAvatarPicker } from "@yomni/ui";
 
 export type AssistantMode = "project" | "assistant";
 
@@ -342,6 +343,7 @@ export function AssistantList({
 
 export interface AssistantSettingsValue {
   name: string;
+  avatar?: string;
   prompt: string;
   memoryEnabled: boolean;
 }
@@ -349,6 +351,7 @@ export interface AssistantSettingsValue {
 export interface AssistantSettingsLabels {
   title: string;
   name: string;
+  avatar: string;
   prompt: string;
   memoryEnabled: string;
   cancel: string;
@@ -398,12 +401,13 @@ export function AssistantSettingsDialog({
     if (open) {
       setDraft({
         name: value.name,
+        ...(value.avatar !== undefined ? { avatar: value.avatar } : {}),
         prompt: value.prompt,
         memoryEnabled: value.memoryEnabled,
       });
       setFailed(false);
     }
-  }, [open, value.name, value.prompt, value.memoryEnabled]);
+  }, [open, value.name, value.avatar, value.prompt, value.memoryEnabled]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (locked || !draft.name.trim()) return;
@@ -457,15 +461,24 @@ export function AssistantSettingsDialog({
           void submit(event);
         }}
       >
-        <Input
-          label={copy.name}
-          value={draft.name}
-          onChange={(name) => setDraft((current) => ({ ...current, name }))}
-
-          disabled={locked}
-          autoComplete="off"
-          required
-        />
+        <div className="mu-assistant-identity-editor">
+          <AssistantAvatarPicker
+            value={draft.avatar}
+            label={labels?.avatar}
+            disabled={locked}
+            onChange={(avatar) =>
+              setDraft((current) => ({ ...current, avatar }))
+            }
+          />
+          <Input
+            label={copy.name}
+            value={draft.name}
+            onChange={(name) => setDraft((current) => ({ ...current, name }))}
+            disabled={locked}
+            autoComplete="off"
+            required
+          />
+        </div>
         {modelControl}
         <Textarea
           label={copy.prompt}
@@ -474,7 +487,6 @@ export function AssistantSettingsDialog({
             const prompt = event.currentTarget.value;
             setDraft((current) => ({ ...current, prompt }));
           }}
-
           rows={6}
           disabled={locked}
         />
@@ -939,15 +951,22 @@ export function AssistantProfileForm({
           .finally(() => setSaving(false));
       }}
     >
-      <Input
-        label={copy.name}
-        value={draft.name}
-        onChange={(name) => setDraft((current) => ({ ...current, name }))}
-
-        required
-        disabled={busy || saving}
-        autoComplete="off"
-      />
+      <div className="mu-assistant-identity-editor">
+        <AssistantAvatarPicker
+          value={draft.avatar}
+          label={labels?.avatar}
+          disabled={busy || saving}
+          onChange={(avatar) => setDraft((current) => ({ ...current, avatar }))}
+        />
+        <Input
+          label={copy.name}
+          value={draft.name}
+          onChange={(name) => setDraft((current) => ({ ...current, name }))}
+          required
+          disabled={busy || saving}
+          autoComplete="off"
+        />
+      </div>
       {modelControl}
       <Textarea
         label={copy.prompt}
@@ -956,7 +975,6 @@ export function AssistantProfileForm({
           const prompt = event.currentTarget.value;
           setDraft((current) => ({ ...current, prompt }));
         }}
-
         rows={9}
         disabled={busy || saving}
       />

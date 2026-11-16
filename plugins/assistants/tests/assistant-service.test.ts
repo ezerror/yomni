@@ -141,3 +141,43 @@ it("awaits memory teardown and disposes it once", async () => {
   await Promise.all([first, second]);
   expect(mem.dispose).toHaveBeenCalledOnce();
 });
+
+it("persists individual avatars across updates and restarts without changing older identities", async () => {
+  const { root, ports } = await fixture();
+  const service = new AssistantService(
+    root,
+    ports,
+    memory() as unknown as AssistantMemoryService,
+  );
+  await service.initialize();
+  const legacy = service.list()[0]!;
+  expect(legacy.avatar).toBeUndefined();
+  const artist = await service.create({
+    name: "Artist",
+    prompt: "",
+    avatar: "artist",
+  });
+  const musician = await service.create({
+    name: "Musician",
+    prompt: "",
+    avatar: "musician",
+  });
+  await service.update({ id: artist.id, avatar: "detective" });
+  await service.update({ id: artist.id, name: "Detective" });
+  await expect(service.update({ id: artist.id, avatar: "" })).rejects.toThrow();
+  expect(service.get(artist.id).avatar).toBe("detective");
+  await service.dispose();
+  const restored = new AssistantService(
+    root,
+    ports,
+    memory() as unknown as AssistantMemoryService,
+  );
+  await restored.initialize();
+  expect(restored.get(artist.id)).toMatchObject({
+    name: "Detective",
+    avatar: "detective",
+  });
+  expect(restored.get(musician.id).avatar).toBe("musician");
+  expect(restored.get(legacy.id).avatar).toBeUndefined();
+  await restored.dispose();
+});

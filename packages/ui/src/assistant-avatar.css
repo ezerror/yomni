@@ -1,0 +1,51 @@
+.mu-bird-avatar {
+  display: inline-block;
+  flex: none;
+  width: var(--mu-bird-size, 28px);
+  height: var(--mu-bird-size, 28px);
+  max-width: none;
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+}
+.mu-bird-picker-trigger.mu-button {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 50%;
+}
+.mu-bird-picker {
+  z-index: 1200;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--mu-line);
+  border-radius: 10px;
+  background: var(--mu-page);
+  color: var(--mu-ink);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--mu-ink) 16%, transparent);
+}
+.mu-bird-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 44px);
+  gap: 4px;
+}
+.mu-bird-choice.mu-button {
+  width: 44px;
+  height: 44px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+.mu-bird-choice.mu-button[aria-checked="true"] {
+  background: var(--mu-soft);
+  border-color: var(--mu-muted);
+}
+.mu-bird-choice:focus-visible,
+.mu-bird-picker-trigger:focus-visible {
+  outline: none;
+  box-shadow: none;
+}

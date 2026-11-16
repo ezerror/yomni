@@ -14,6 +14,7 @@ import {
 } from "./assistant-components";
 import type { AssistantsController } from "./useAssistants";
 import "./assistant-i18n";
+import { resolveAssistantAvatar } from "@yomni/ui";
 
 export type AssistantSettingsExtras = Pick<
   AssistantInput,
@@ -50,13 +51,19 @@ export function useAssistantDialogs(
 
   const openCreate = useCallback(() => {
     setEditingAssistant(null);
-    setSettingsValue({ name: t("newName"), prompt: "", memoryEnabled: true });
+    setSettingsValue({
+      name: t("newName"),
+      avatar: resolveAssistantAvatar(crypto.randomUUID()),
+      prompt: "",
+      memoryEnabled: true,
+    });
     setSettingsOpen(true);
   }, [t]);
   const openSettings = useCallback((assistant: AssistantSummary) => {
     setEditingAssistant(assistant);
     setSettingsValue({
       name: assistant.name,
+      avatar: resolveAssistantAvatar(assistant.id, assistant.avatar),
       prompt: assistant.prompt,
       memoryEnabled: assistant.memoryEnabled,
     });
@@ -175,6 +182,7 @@ export function AssistantDialogs({
         labels={{
           title: controller.editingAssistant ? t("settings") : t("create"),
           name: t("name"),
+          avatar: t("avatar"),
           prompt: t("prompt"),
           memoryEnabled: t("memoryEnabled"),
           cancel: t("cancel"),

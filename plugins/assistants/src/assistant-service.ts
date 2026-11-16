@@ -71,6 +71,7 @@ const validIdentity = (
 function validateInput(input: Partial<AssistantInput>) {
   if (
     (input.name !== undefined && !nonempty(input.name)) ||
+    (input.avatar !== undefined && !nonempty(input.avatar)) ||
     (input.prompt !== undefined && typeof input.prompt !== "string") ||
     (input.memoryEnabled !== undefined &&
       typeof input.memoryEnabled !== "boolean") ||
@@ -410,6 +411,7 @@ export class AssistantService {
     return {
       id,
       name: input.name.trim(),
+      ...(input.avatar !== undefined ? { avatar: input.avatar } : {}),
       prompt: input.prompt,
       memoryEnabled: input.memoryEnabled ?? true,
       executor: { source, id },

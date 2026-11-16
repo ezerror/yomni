@@ -88,8 +88,8 @@
   color: var(--mu-muted);
 }
 .mu-assistant-list .mu-assistant-avatar {
-  width: 16px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 0;
   background: transparent;
 }
@@ -384,9 +384,9 @@
   padding: 22px 10px;
 }
 .mu-assistant-profile-identity > .mu-assistant-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
 }
 .mu-assistant-profile-identity > strong {
   max-width: 100%;
@@ -608,4 +608,15 @@
     padding-right: 12px;
     padding-left: 12px;
   }
+}
+
+.mu-assistant-identity-editor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.mu-assistant-identity-editor > .mu-field {
+  flex: 1;
+  min-width: 0;
 }

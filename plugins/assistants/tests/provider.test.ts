@@ -338,14 +338,21 @@ it("publishes executor changes for assistant edits while session and memory upda
   const created = (await f.ui("create", {
     name: "Writer",
     prompt: "Draft clear prose",
-  })) as { id: string };
+    avatar: "artist",
+  })) as { id: string; avatar: string };
+  expect(created.avatar).toBe("artist");
   expect(changed).toHaveBeenCalledTimes(1);
   await f.ui("open", { id: created.id });
   expect(changed).toHaveBeenCalledTimes(1);
   const memoryChanged = f.memory.onChanged.mock.calls[0]![0] as () => void;
   memoryChanged();
   expect(changed).toHaveBeenCalledTimes(1);
-  await f.ui("update", { id: created.id, name: "Editor" });
+  const edited = await f.ui("update", {
+    id: created.id,
+    name: "Editor",
+    avatar: "detective",
+  });
+  expect(edited).toMatchObject({ avatar: "detective" });
   expect(changed).toHaveBeenCalledTimes(2);
   close();
   await f.ui("update", { id: created.id, name: "Writer" });

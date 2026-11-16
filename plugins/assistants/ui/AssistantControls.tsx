@@ -50,6 +50,7 @@ import { AssistantDialogs, useAssistantDialogs } from "./AssistantDialogs";
 import type { AssistantsController } from "./useAssistants";
 import { AssistantMemoryPage } from "./AssistantProfilePages";
 import "./assistant-controls.css";
+import { AssistantAvatar, resolveAssistantAvatar } from "@yomni/ui";
 
 const INHERIT_MODEL = "inherit";
 const referenceKey = (reference: ConversationExecutorRef) =>
@@ -111,11 +112,17 @@ export function useAssistantControls({
   const profileValue = useMemo(
     () => ({
       name: profileAssistant?.name ?? "",
+      avatar: resolveAssistantAvatar(
+        profileAssistant?.id,
+        profileAssistant?.avatar,
+      ),
       prompt: profileAssistant?.prompt ?? "",
       memoryEnabled: profileAssistant?.memoryEnabled ?? true,
     }),
     [
       profileAssistant?.name,
+      profileAssistant?.id,
+      profileAssistant?.avatar,
       profileAssistant?.prompt,
       profileAssistant?.memoryEnabled,
     ],
@@ -629,6 +636,13 @@ export function useAssistantControls({
       <AssistantProfileLayout
         contentWidth={profileSection === "memory" ? 1100 : undefined}
         name={profileAssistant.name}
+        avatar={
+          <AssistantAvatar
+            identity={profileAssistant.id}
+            avatar={profileAssistant.avatar}
+            size={48}
+          />
+        }
         sections={profileSections}
         activeSection={profileSection}
         onSectionChange={(id) => {
@@ -657,6 +671,7 @@ export function useAssistantControls({
             }}
             labels={{
               name: t("name"),
+              avatar: t("avatar"),
               prompt: t("prompt"),
               memoryEnabled: t("memoryEnabled"),
               save: t("save"),
@@ -787,7 +802,11 @@ export function useAssistantControls({
     >
       <div className="assistant-overview-identity">
         <span className="mu-assistant-avatar">
-          <Bot size={21} />
+          <AssistantAvatar
+            identity={active.id}
+            avatar={active.avatar}
+            size={32}
+          />
         </span>
         <strong>{active.name}</strong>
         <Button variant="quiet" size="small" onClick={() => openProfile()}>

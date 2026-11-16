@@ -4,10 +4,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import "./build-reference-css.mjs";
 import "./verify-reference.mjs";
-import "./build-component-loaders.mjs";
+await import("./build-assistant-avatar-art.mjs");
+await import("./build-component-loaders.mjs");
 for (const file of [
   "activity-list.css",
   "icon-appearance.css",
+  "assistant-avatar.css",
   "agent-identity.css",
   "settings-records.css",
   "accent-text.css",
