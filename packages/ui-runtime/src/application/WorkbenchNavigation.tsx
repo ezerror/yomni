@@ -8,6 +8,7 @@ import {
   Network,
   Waypoints,
   KanbanSquare,
+  Inbox,
 } from "@yomni/ui/icons";
 import { localizeMetadata, type PluginUiDescriptor } from "@yomni/contracts";
 import { useTranslation } from "react-i18next";
@@ -26,6 +27,20 @@ export interface WorkbenchNavigationItem {
   readonly id: string;
   readonly title: string;
   readonly icon?: ReactNode;
+}
+export function workbenchIcon(item: PluginUiDescriptor) {
+  return (
+    {
+      box: Box,
+      calendar: CalendarDays,
+      clock: Clock,
+      files: Files,
+      network: Network,
+      waypoints: Waypoints,
+      kanban: KanbanSquare,
+      inbox: Inbox,
+    }[item.workbench?.icon ?? "box"] ?? Box
+  );
 }
 export function WorkbenchEntry({
   item,
@@ -53,17 +68,7 @@ export function WorkbenchEntry({
   const id = item?.id ?? entry?.id;
   if (!id) return null;
   const title = item ? workbenchTitle(item, i18n.language) : entry!.title;
-  const Icon = item
-    ? ({
-        box: Box,
-        calendar: CalendarDays,
-        clock: Clock,
-        files: Files,
-        network: Network,
-        waypoints: Waypoints,
-        kanban: KanbanSquare,
-      }[item.workbench?.icon ?? "box"] ?? Box)
-    : undefined;
+  const Icon = item ? workbenchIcon(item) : undefined;
   const moveLabel = i18n.language.startsWith("zh")
     ? sidebar
       ? "移回左侧按钮栏"

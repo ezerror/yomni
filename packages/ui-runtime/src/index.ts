@@ -59,6 +59,7 @@ export * from "./latest-refresh";
 export * from "./application/ActivityBar";
 export * from "./application/WorkbenchNavigation";
 export * from "./application/workbench-placement";
+export * from "./application/navigation-layout";
 export * from "./application/sidebar-drag";
 
 export * from "./workspace-modes";

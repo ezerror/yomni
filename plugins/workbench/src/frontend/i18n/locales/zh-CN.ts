@@ -391,6 +391,7 @@ export const zhCN = {
   "plugins.loadErrorHint": "插件暂时无法加载，请查看详情或重新导入。",
   "plugins.errorDetails": "技术详情",
   "plugins.title": "插件",
+  "connectors.title": "连接器",
   "plugins.description":
     "导入包含 package.json Yomni 入口和独立声明的 npm 插件包。安装后默认禁用；项目设置覆盖全局设置。",
   "plugins.warning":

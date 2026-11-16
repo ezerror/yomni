@@ -43,6 +43,7 @@ interface Props extends ConversationListProps {
   readonly notificationClientId: string;
   readonly showNotifications?: boolean;
   readonly navigation?: React.ReactNode;
+  readonly bottomNavigation?: React.ReactNode;
   readonly footer?: React.ReactNode;
   readonly onAttention: (id: import("@yomni/contracts").SessionId) => void;
   readonly projects: (
@@ -66,6 +67,7 @@ export function Sidebar({
   notificationClientId,
   showNotifications = true,
   navigation,
+  bottomNavigation,
   footer,
   onAttention,
   resetKey,
@@ -230,6 +232,7 @@ export function Sidebar({
           />
         )}
       </div>
+      {bottomNavigation}
       <div
         className="app-sidebar-plugin-above-footer"
         data-plugin-sidebar-above-footer

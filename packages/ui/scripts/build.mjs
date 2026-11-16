@@ -8,6 +8,7 @@ await import("./build-assistant-avatar-art.mjs");
 await import("./build-component-loaders.mjs");
 for (const file of [
   "identity-badge.css",
+  "sidebar-navigation.css",
   "activity-list.css",
   "icon-appearance.css",
   "assistant-avatar.css",

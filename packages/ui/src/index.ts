@@ -97,4 +97,5 @@ export * from "./indexing-status.js";
 export * from "./icon-appearance.js";
 export * from "./assistant-avatar.js";
 export * from "./sidebar-conversation.js";
+export * from "./sidebar-navigation.js";
 export * from "./identity-badge.js";

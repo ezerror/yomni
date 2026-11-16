@@ -49,9 +49,16 @@ import type {
 import { WorkspaceModePicker, WorkspaceModeRenderer } from "@yomni/ui-runtime";
 import { reportOperationError } from "../features/errors/operation-error-events";
 import { ActivityBar } from "@yomni/ui-runtime";
-import type { SidebarDropEdge } from "./sidebar-drag";
-import { useWorkbenchPlacement } from "@yomni/ui-runtime";
-import { WorkbenchEntry, WorkbenchDropZone } from "@yomni/ui-runtime";
+import {
+  useNavigationLayout,
+  workbenchIcon,
+  workbenchTitle,
+} from "@yomni/ui-runtime";
+import {
+  SidebarNavigation,
+  type SidebarNavigationNode,
+  type SidebarNavigationGroup,
+} from "@yomni/ui";
 import type { PluginUiDescriptor } from "@yomni/contracts";
 import "@yomni/ui-runtime/styles.css";
 import {
@@ -891,25 +898,74 @@ function ProjectApp({
         : "home",
     );
   }, [publishedWorkbenches]);
-  const [sidebarWorkbenchIds, moveWorkbench] = useWorkbenchPlacement([
+  const navigationLayout = useNavigationLayout([
     ...workbenches.map((item) => item.id),
     "plugins",
     "connectors",
   ]);
-  const moveWorkbenchNavigation = (
-    id: string,
-    sidebar: boolean,
-    target?: string,
-    edge?: SidebarDropEdge,
-  ) => {
-    if (
-      !["plugins", "connectors"].includes(id) &&
-      !workbenches.some((item) => item.id === id)
-    )
-      return;
-    moveWorkbench(id, true, target, edge);
-    if (sidebar) setSidebarCollapsed(false);
+  const navigationEntry = (id: string) => {
+    const item = workbenches.find((value) => value.id === id);
+    const Icon = item
+      ? workbenchIcon(item)
+      : id === "connectors"
+        ? Plug
+        : Blocks;
+    return {
+      id,
+      label: item
+        ? workbenchTitle(item, i18n.language)
+        : id === "connectors"
+          ? t("connectors.title", { defaultValue: "Connectors" })
+          : t("plugins.title"),
+      icon: <Icon size={15} selected={workbench === id} />,
+    };
   };
+  const availableNavigation = new Set([
+    ...workbenches.map((item) => item.id),
+    "plugins",
+    "connectors",
+  ]);
+  const navigationNodes = (zone: "top" | "bottom"): SidebarNavigationNode[] =>
+    navigationLayout.layout[zone].flatMap((node): SidebarNavigationNode[] => {
+      if (node.kind === "entry")
+        return availableNavigation.has(node.id)
+          ? [navigationEntry(node.id)]
+          : [];
+      const items = node.entries
+        .filter((id) => availableNavigation.has(id))
+        .map(navigationEntry);
+      return items.length
+        ? [{ id: node.id, label: node.name, collapsed: node.collapsed, items }]
+        : [];
+    });
+  const topNavigation = navigationNodes("top");
+  const bottomNavigation = navigationNodes("bottom");
+  const navigationGroups = (["top", "bottom"] as const).flatMap((zone) =>
+    navigationNodes(zone)
+      .filter((node): node is SidebarNavigationGroup => "items" in node)
+      .map((node) => ({ ...node, zone })),
+  );
+  const sidebarWorkbenchIds = [...topNavigation, ...bottomNavigation].flatMap(
+    (node) => ("items" in node ? node.items.map((item) => item.id) : [node.id]),
+  );
+  const renderNavigation = (zone: "top" | "bottom") => (
+    <SidebarNavigation
+      zone={zone}
+      nodes={zone === "top" ? topNavigation : bottomNavigation}
+      groups={navigationGroups}
+      className={
+        zone === "top"
+          ? "app-sidebar-workbenches"
+          : "app-sidebar-bottom-navigation"
+      }
+      activeId={settings ? "settings" : workbench}
+      onSelect={openWorkbenchNavigation}
+      onDrop={navigationLayout.move}
+      onRename={navigationLayout.rename}
+      onToggle={navigationLayout.toggle}
+      onDissolve={navigationLayout.dissolve}
+    />
+  );
   const openWorkbenchNavigation = (id: string) => {
     setWorkbench(id);
     if (["plugins", "connectors"].includes(id)) setWorkbenchResource(undefined);
@@ -1976,9 +2032,7 @@ function ProjectApp({
                   ? [
                       {
                         id: "connectors",
-                        title: i18n.language.startsWith("zh")
-                          ? "连接器"
-                          : "Connectors",
+                        title: t("connectors.title"),
                         icon: (
                           <Plug
                             size={18}
@@ -2023,44 +2077,8 @@ function ProjectApp({
           sessionId={conversations.active?.id ?? ""}
           notificationClientId={notificationClientId}
           showNotifications={sidebarVisible}
-          navigation={
-            <WorkbenchDropZone
-              className="app-sidebar-workbenches"
-              sidebar
-              onMove={moveWorkbenchNavigation}
-            >
-              {sidebarWorkbenchIds
-                .filter(
-                  (id) =>
-                    ["plugins", "connectors"].includes(id) ||
-                    workbenches.some((item) => item.id === id),
-                )
-                .map((id) => (
-                  <WorkbenchEntry
-                    key={id}
-                    entry={{
-                      id,
-                      title:
-                        id === "connectors"
-                          ? i18n.language.startsWith("zh")
-                            ? "连接器"
-                            : "Connectors"
-                          : t("plugins.title"),
-                      icon:
-                        id === "connectors" ? (
-                          <Plug size={15} selected={workbench === id} />
-                        ) : (
-                          <Blocks size={15} selected={workbench === id} />
-                        ),
-                    }}
-                    item={workbenches.find((item) => item.id === id)}
-                    active={settings ? "settings" : workbench}
-                    sidebar
-                    onOpen={openWorkbenchNavigation}
-                  />
-                ))}
-            </WorkbenchDropZone>
-          }
+          navigation={renderNavigation("top")}
+          bottomNavigation={renderNavigation("bottom")}
           footer={
             sidebarVisible ? (
               <div className="app-sidebar-navigation-footer">

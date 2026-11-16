@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-62594b24fd37.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-8f095b044810.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "6ac1e613ae762b49d42512977566e56afed61dddc8a072a1d8574d011929192f",
-      "generation": "62594b24fd378761be5d6017ce6e0576c3158b2aadeb0c506222524395163706",
+      "sha256": "c31239f0edb4df9a70fa567391cd35c4aba9c88ede587a32f521bb0c2b370a7a",
+      "generation": "8f095b0448107e90c2e56af066697550c9cfa4041c4e177411e5958f54ec0b2d",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "89e0a675ad6b4bf113a5249fc8c3392af2556efb",
+        "commit": "d0f475db7574b1a66511609bee8dc8520a191241",
         "dirty": true
       }
     },
@@ -110,20 +110,20 @@
       }
     },
     {
+      "sha256": "345c8be84e563fa8519891cd174540f9204dceef4f1d1a7beb6785d9f86351ce",
+      "generation": "3dc3ddbf4fd1f906a97b1e2bfec8a4dec4c586b386bea1b14e905ec9a6d12a92",
       "id": "yomni.app-shell",
       "version": "1.0.0",
-      "directory": "app-shell",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-07c6dec837c8.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-3dc3ddbf4fd1.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "87bc06be6917fcac3f11288c1f9c2bc8601df0d53d1eb2088910087ab28b83a4",
-      "generation": "07c6dec837c8497df87c815d79f241a436f3235db9275ee74e3133e18c42975c",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-shell",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "89e0a675ad6b4bf113a5249fc8c3392af2556efb",
+        "commit": "d0f475db7574b1a66511609bee8dc8520a191241",
         "dirty": true
       }
     },

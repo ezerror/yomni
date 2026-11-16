@@ -424,6 +424,7 @@ export const en: Record<keyof typeof zhCN, string> = {
     "This plugin could not be loaded. View details or re-import it.",
   "plugins.errorDetails": "Technical details",
   "plugins.title": "Plugins",
+  "connectors.title": "Connectors",
   "plugins.description":
     "Import npm plugin packages with a package.json Yomni entry and independent declaration. Disabled after installation; project overrides take precedence.",
   "plugins.warning":
