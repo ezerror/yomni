@@ -1,4 +1,5 @@
 import { profilePathsFromElectron } from "../infrastructure/profile-paths";
+import { yomniIdentity } from "../infrastructure/yomni-migration";
 import type { DesktopPluginCapabilities } from "@yomni/contracts/desktop-entry";
 import { join } from "node:path";
 import { readJson, writeJson } from "../infrastructure/atomic-json";
@@ -85,8 +86,10 @@ export function localData(
           secure.decryptString(Buffer.from(records[key]!, "base64")),
         );
         if (
-          record.owner !== owner ||
-          record.key !== key ||
+          typeof record.owner !== "string" ||
+          yomniIdentity(record.owner) !== owner ||
+          typeof record.key !== "string" ||
+          yomniIdentity(record.key) !== key ||
           typeof record.value !== "string"
         )
           throw new Error();
@@ -138,7 +141,11 @@ export function localData(
         const value = JSON.parse(
           secure.decryptString(Buffer.from(ciphertext, "base64")),
         );
-        if (value.owner !== owner || typeof value.text !== "string")
+        if (
+          typeof value.owner !== "string" ||
+          yomniIdentity(value.owner) !== owner ||
+          typeof value.text !== "string"
+        )
           throw new Error();
         return value.text;
       } catch {

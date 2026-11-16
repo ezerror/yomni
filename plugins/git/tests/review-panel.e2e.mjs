@@ -31,7 +31,7 @@ const harness = await build({
     contents: `
       import * as React from "react";
       import { createRoot } from "react-dom/client";
-      import { loadTrustedComponent } from "./src/renderer/src/features/plugin-ui/trusted-renderer-module";
+      import { loadPluginComponent as loadTrustedComponent } from "@yomni/ui/plugin-module";
       window.mountErrors = [];
       window.workerMessages = [];
       const NativeWorker = window.Worker;
@@ -59,10 +59,10 @@ const harness = await build({
         for(const [key,value] of Object.entries(colors)) document.getElementById("panel").style.setProperty("--mu-"+key,value);
         if(fresh) sequence++;root.render(
         React.createElement(Boundary, {key: sequence}, React.createElement(Review, {
-          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
+          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"yomni.ui.panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
-          commands:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
+          command:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
             window.commandCalls.push({id,input});
             if(id === "yomni.files.open") {if(window.failOpen) throw Error("Open failed");return {opened:true};}
             if(id === window.failCommand) throw Error("Operation failed");
@@ -96,7 +96,7 @@ const harness = await build({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const panelStyles = await readFile(
-  "src/renderer/src/features/panels/panels.css",
+  "../../packages/ui-runtime/src/features/panels/panels.css",
   "utf8",
 );
 const scrollbarStyles = await readFile(
@@ -835,7 +835,7 @@ try {
   await expect(page.getByText("命令已复制", { exact: true })).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.clipboardWrites), [
     await page.evaluate(
-      () => `git apply <<'YOMNI_PATCH'\n${window.patchText}\nPAL_PATCH`,
+      () => `git apply <<'YOMNI_PATCH'\n${window.patchText}\nYOMNI_PATCH`,
     ),
   ]);
   await page.evaluate(() => {

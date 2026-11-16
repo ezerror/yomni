@@ -22,7 +22,7 @@ const harness = await build({
     contents: `
       import * as React from "react";
       import { createRoot } from "react-dom/client";
-      import { loadTrustedComponent } from "./../../plugins/workbench/src/frontend/features/plugin-ui/trusted-renderer-module";
+      import { loadPluginComponent as loadTrustedComponent } from "@yomni/ui/plugin-module";
       window.mountErrors = [];
       window.workerMessages = [];
       const NativeWorker = window.Worker;
@@ -82,7 +82,7 @@ const harness = await build({
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const panelStyles = await readFile(
-  "../../plugins/workbench/src/frontend/features/panels/panels.css",
+  "../../packages/ui-runtime/src/features/panels/panels.css",
   "utf8",
 );
 const scrollbarStyles = await readFile(
@@ -824,7 +824,7 @@ try {
   await expect(page.getByText("命令已复制", { exact: true })).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.clipboardWrites), [
     await page.evaluate(
-      () => `git apply <<'YOMNI_PATCH'\n${window.patchText}\nPAL_PATCH`,
+      () => `git apply <<'YOMNI_PATCH'\n${window.patchText}\nYOMNI_PATCH`,
     ),
   ]);
   await page.evaluate(() => {
