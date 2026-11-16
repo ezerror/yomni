@@ -1915,8 +1915,9 @@ export function ChatWorkspace({
     ],
   );
   const showWelcome = !optimisticMessages.length && !running && !pending;
+  // Allocating an unsent session must not change the welcome-page controls.
   const showComposerContextBar =
-    !workbenchView && !conversation && showWelcome && !!projectSelector;
+    !workbenchView && showWelcome && !!projectSelector;
   const executorEnabled =
     !presentation.executor &&
     !workbenchView &&
@@ -2863,6 +2864,7 @@ export function ChatWorkspace({
                   {executorEnabled && (
                     <ConversationExecutorPicker
                       projectId={projectId}
+                      sessionId={conversation?.id}
                       disabled={conversationPending || pending || running}
                     />
                   )}

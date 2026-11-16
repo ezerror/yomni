@@ -16,6 +16,10 @@
 .plugin-before-composer-inline-item {
   margin-bottom: 8px;
 }
+.plugin-before-composer-inline-item:empty,
+.plugin-before-composer-inline-item:has(> .plugin-view:only-child:empty) {
+  margin-bottom: 0;
+}
 .plugin-before-composer-floating {
   position: relative;
   height: 0;

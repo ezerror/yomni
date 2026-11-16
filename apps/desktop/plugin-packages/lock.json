@@ -74,20 +74,20 @@
       }
     },
     {
+      "sha256": "2fcd9ed360b0d1f7b317e4c2ab9b9b42c9696c3fdb1bd4a59d49c5fd145edb4d",
+      "generation": "30bd249f561080d00a884710f03690d98e8e35ac396a3a455f28a7ee283f60b7",
       "id": "pal.app-conversations",
       "version": "1.0.0",
-      "directory": "app-conversations",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-3c4e3880d703.pal.tgz",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-30bd249f5610.pal.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "a5d7c211c01ffe94e9cb89b2648bef9ea734238e302a48651a8a80250b8acfb3",
-      "generation": "3c4e3880d703fbd4855beeb16e1fd550b28ae987235c982790277a1170e1bda3",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "app-conversations",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "0a7df916e756490333b7157eda9436f56dd60734",
+        "commit": "9cd78741aee78092fd7646fa092822b3052b973b",
         "dirty": true
       }
     },
@@ -239,17 +239,17 @@
       "id": "pal.composer",
       "version": "1.0.0",
       "directory": "composer",
-      "package": "pal.composer-1.0.0-win32-x64-149-59e2463e16d4.pal.tgz",
+      "package": "pal.composer-1.0.0-win32-x64-149-5c714c29434d.pal.tgz",
       "packageName": "@yomni/plugin-composer",
-      "sha256": "b380311e3de428fe2acebbd54c419e36118f7831a1de2c965d45f32e0207ea1d",
-      "generation": "59e2463e16d437f35ecfe273a52603a64a6f639a77c5104c8f88d3566f7e9490",
+      "sha256": "6262d553f65eeed7706ec4d55bf7d65a23804cadcd11f4cd0ea53136f526dee9",
+      "generation": "5c714c29434d9931b1f3fd55cbaa6713f3a1631e5839e1f99d38397249629791",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/composer",
-        "commit": "5717b69a54bf99adca4f4442bcc2bb7f9f81daa6",
+        "commit": "9cd78741aee78092fd7646fa092822b3052b973b",
         "dirty": true
       }
     },
