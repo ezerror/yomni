@@ -8,9 +8,26 @@ import { withPetArchive } from "./archive.ts";
 const MAX_IMAGE = 20 * 1024 * 1024;
 const MAX_MANIFEST = 64 * 1024;
 export type PetVersion = 1 | 2 | 3;
-export const animationStates = ["idle", "running", "waiting", "review", "failed", "waving", "jumping", "runningLeft", "runningRight", "lookLeft", "lookRight"] as const;
+export const animationStates = [
+  "idle",
+  "running",
+  "waiting",
+  "review",
+  "failed",
+  "waving",
+  "jumping",
+  "runningLeft",
+  "runningRight",
+  "lookLeft",
+  "lookRight",
+] as const;
 export type AnimationState = (typeof animationStates)[number];
-export type PetTracking = { sampleMs: number; nearRadiusPx: number; relativeRadius: number; farAxisPx: number | null };
+export type PetTracking = {
+  sampleMs: number;
+  nearRadiusPx: number;
+  relativeRadius: number;
+  farAxisPx: number | null;
+};
 export type ImportOptions = { signal?: AbortSignal; fetch?: typeof fetch };
 export type ImportedPet = {
   name: string;
@@ -107,8 +124,7 @@ export function parseInstallLink(input: string): InstallLink {
       name: details.name,
       description: details.description ?? undefined,
       imageUrl: imageUrl(source).href,
-      version:
-        rawVersion === null ? undefined : (Number(rawVersion) as 1 | 2),
+      version: rawVersion === null ? undefined : (Number(rawVersion) as 1 | 2),
     };
   }
   if (
@@ -153,7 +169,7 @@ function inspect(
     bytes.readUInt32LE(4) + 8 === bytes.length
   ) {
     mimeType = "image/webp";
-    for (let offset = 12; offset + 8 <= bytes.length;) {
+    for (let offset = 12; offset + 8 <= bytes.length; ) {
       const kind = bytes.toString("ascii", offset, offset + 4),
         size = bytes.readUInt32LE(offset + 4),
         start = offset + 8;
@@ -190,12 +206,16 @@ function inspect(
 }
 
 function inspectAnimation(bytes: Buffer): void {
-  if (bytes.length < 20 || bytes.toString("ascii", 0, 4) !== "RIFF" ||
-      bytes.toString("ascii", 8, 12) !== "WEBP" ||
-      bytes.readUInt32LE(4) + 8 !== bytes.length)
+  if (
+    bytes.length < 20 ||
+    bytes.toString("ascii", 0, 4) !== "RIFF" ||
+    bytes.toString("ascii", 8, 12) !== "WEBP" ||
+    bytes.readUInt32LE(4) + 8 !== bytes.length
+  )
     throw new Error("状态动画必须是完整的 WebP 文件");
-  let width = 0, height = 0;
-  for (let offset = 12; offset + 8 <= bytes.length;) {
+  let width = 0,
+    height = 0;
+  for (let offset = 12; offset + 8 <= bytes.length; ) {
     const kind = bytes.toString("ascii", offset, offset + 4);
     const size = bytes.readUInt32LE(offset + 4);
     const start = offset + 8;
@@ -211,8 +231,11 @@ function inspectAnimation(bytes: Buffer): void {
       height = ((bits >>> 14) & 0x3fff) + 1;
       break;
     }
-    if (kind === "VP8 " && size >= 10 &&
-        bytes.subarray(start + 3, start + 6).equals(Buffer.from([157, 1, 42]))) {
+    if (
+      kind === "VP8 " &&
+      size >= 10 &&
+      bytes.subarray(start + 3, start + 6).equals(Buffer.from([157, 1, 42]))
+    ) {
       width = bytes.readUInt16LE(start + 6) & 0x3fff;
       height = bytes.readUInt16LE(start + 8) & 0x3fff;
       break;
@@ -224,7 +247,12 @@ function inspectAnimation(bytes: Buffer): void {
 }
 
 async function resolveAsset(root: string, relative: string): Promise<string> {
-  if (!relative.trim() || path.isAbsolute(relative) || path.win32.isAbsolute(relative) || relative.includes(":"))
+  if (
+    !relative.trim() ||
+    path.isAbsolute(relative) ||
+    path.win32.isAbsolute(relative) ||
+    relative.includes(":")
+  )
     throw new Error("宠物资源路径必须在宠物目录内");
   const candidate = path.resolve(root, relative);
   const lexical = path.relative(root, candidate);
@@ -232,7 +260,12 @@ async function resolveAsset(root: string, relative: string): Promise<string> {
     throw new Error("宠物资源路径越出宠物目录");
   const resolved = await realpath(candidate);
   const actual = path.relative(root, resolved);
-  if (!actual || actual === ".." || actual.startsWith(`..${path.sep}`) || path.isAbsolute(actual))
+  if (
+    !actual ||
+    actual === ".." ||
+    actual.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(actual)
+  )
     throw new Error("宠物资源符号链接越出宠物目录");
   return resolved;
 }
@@ -402,7 +435,10 @@ export async function importPet(
   }
   let file = path.resolve(input),
     info = await stat(file);
-  if (info.isFile() && [".yomnipet", ".palpet", ".zip"].includes(path.extname(file).toLowerCase()))
+  if (
+    info.isFile() &&
+    [".yomnipet", ".zip"].includes(path.extname(file).toLowerCase())
+  )
     return withPetArchive(file, (manifest) => importPet(manifest, options));
   if (info.isDirectory()) {
     const current = path.join(file, "pet.json"),
@@ -424,8 +460,10 @@ export async function importPet(
   );
   if (!data || typeof data !== "object" || Array.isArray(data))
     throw new Error("宠物清单必须是对象");
-  if (data.format === "pal.pet") data.format = "yomni.pet";
-  if (data.format !== undefined && (data.format !== "yomni.pet" || data.formatVersion !== 1))
+  if (
+    data.format !== undefined &&
+    (data.format !== "yomni.pet" || data.formatVersion !== 1)
+  )
     throw new Error("不支持的 Yomni 宠物包版本");
   for (const field of ["id", "displayName", "spritesheetPath"])
     if (
@@ -436,43 +474,77 @@ export async function importPet(
   if (data.description != null && typeof data.description !== "string")
     throw new Error("宠物说明必须为文字");
   if (data.animationSet !== undefined) {
-    if (!data.animationSet || typeof data.animationSet !== "object" || Array.isArray(data.animationSet) ||
-        !Object.hasOwn(data.animationSet, "idle"))
+    if (
+      !data.animationSet ||
+      typeof data.animationSet !== "object" ||
+      Array.isArray(data.animationSet) ||
+      !Object.hasOwn(data.animationSet, "idle")
+    )
       throw new Error("状态动画清单必须包含 idle");
     const root = await realpath(path.dirname(file));
     const animations: Partial<Record<AnimationState, Buffer>> = {};
     const stills: Partial<Record<AnimationState, Buffer>> = {};
-    const stateNames: Record<string, AnimationState> = { "running-left": "runningLeft", "running-right": "runningRight", "look-left": "lookLeft", "look-right": "lookRight" };
+    const stateNames: Record<string, AnimationState> = {
+      "running-left": "runningLeft",
+      "running-right": "runningRight",
+      "look-left": "lookLeft",
+      "look-right": "lookRight",
+    };
     let total = 0;
     for (const [key, value] of Object.entries(data.animationSet)) {
-      const state = stateNames[key] ?? key as AnimationState;
-      if (!animationStates.includes(state) || animations[state] || !value || typeof value !== "object" || Array.isArray(value) ||
-          typeof (value as { animated?: unknown }).animated !== "string" ||
-          ((value as { still?: unknown }).still !== undefined && typeof (value as { still?: unknown }).still !== "string"))
+      const state = stateNames[key] ?? (key as AnimationState);
+      if (
+        !animationStates.includes(state) ||
+        animations[state] ||
+        !value ||
+        typeof value !== "object" ||
+        Array.isArray(value) ||
+        typeof (value as { animated?: unknown }).animated !== "string" ||
+        ((value as { still?: unknown }).still !== undefined &&
+          typeof (value as { still?: unknown }).still !== "string")
+      )
         throw new Error(`状态动画 ${key} 无效`);
       const entry = value as { animated: string; still?: string };
-      const animated = await readBounded(await resolveAsset(root, entry.animated), MAX_IMAGE);
+      const animated = await readBounded(
+        await resolveAsset(root, entry.animated),
+        MAX_IMAGE,
+      );
       inspectAnimation(animated);
       total += animated.length;
       animations[state] = animated;
       if (entry.still) {
-        const still = await readBounded(await resolveAsset(root, entry.still), MAX_IMAGE);
+        const still = await readBounded(
+          await resolveAsset(root, entry.still),
+          MAX_IMAGE,
+        );
         inspectAnimation(still);
         total += still.length;
         stills[state] = still;
       }
-      if (total > 80 * 1024 * 1024) throw new Error("宠物动画总大小超过 80 MiB");
+      if (total > 80 * 1024 * 1024)
+        throw new Error("宠物动画总大小超过 80 MiB");
     }
-    const readFrameSet = async (value: unknown, label: string): Promise<Buffer[] | undefined> => {
+    const readFrameSet = async (
+      value: unknown,
+      label: string,
+    ): Promise<Buffer[] | undefined> => {
       if (value === undefined) return undefined;
-      if (!Array.isArray(value) || value.length !== 16 || value.some((item) => typeof item !== "string"))
+      if (
+        !Array.isArray(value) ||
+        value.length !== 16 ||
+        value.some((item) => typeof item !== "string")
+      )
         throw new Error(`${label} 必须包含 16 张 WebP`);
       const frames: Buffer[] = [];
       for (const item of value) {
-        const bytes = await readBounded(await resolveAsset(root, item), MAX_IMAGE);
+        const bytes = await readBounded(
+          await resolveAsset(root, item),
+          MAX_IMAGE,
+        );
         inspectAnimation(bytes);
         total += bytes.length;
-        if (total > 80 * 1024 * 1024) throw new Error("宠物动画总大小超过 80 MiB");
+        if (total > 80 * 1024 * 1024)
+          throw new Error("宠物动画总大小超过 80 MiB");
         frames.push(bytes);
       }
       return frames;
@@ -483,18 +555,43 @@ export async function importPet(
     let tracking: PetTracking | undefined;
     if (data.tracking !== undefined) {
       const value = data.tracking;
-      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("追视设置无效");
+      if (!value || typeof value !== "object" || Array.isArray(value))
+        throw new Error("追视设置无效");
       const sampleMs = value.sampleMs ?? 80;
       const nearRadiusPx = value.nearRadiusPx ?? 40;
       const relativeRadius = value.relativeRadius ?? 0.38;
       const farAxisPx = value.farAxisPx === undefined ? 200 : value.farAxisPx;
-      if (![sampleMs, nearRadiusPx, relativeRadius].every((number) => typeof number === "number" && Number.isFinite(number) && number >= 0) || sampleMs < 16 || sampleMs > 1000 || relativeRadius > 2 || (farAxisPx !== null && (typeof farAxisPx !== "number" || !Number.isFinite(farAxisPx) || farAxisPx < 0)))
+      if (
+        ![sampleMs, nearRadiusPx, relativeRadius].every(
+          (number) =>
+            typeof number === "number" &&
+            Number.isFinite(number) &&
+            number >= 0,
+        ) ||
+        sampleMs < 16 ||
+        sampleMs > 1000 ||
+        relativeRadius > 2 ||
+        (farAxisPx !== null &&
+          (typeof farAxisPx !== "number" ||
+            !Number.isFinite(farAxisPx) ||
+            farAxisPx < 0))
+      )
         throw new Error("追视设置无效");
       tracking = { sampleMs, nearRadiusPx, relativeRadius, farAxisPx };
     }
     return {
-      ...metadata(data.displayName?.trim() ?? data.id?.trim() ?? path.basename(root), data.description),
-      version: 3, mimeType: "image/webp", bytes: animations.idle!, animations, stills, lookFrames, lookStills, tracking,
+      ...metadata(
+        data.displayName?.trim() ?? data.id?.trim() ?? path.basename(root),
+        data.description,
+      ),
+      version: 3,
+      mimeType: "image/webp",
+      bytes: animations.idle!,
+      animations,
+      stills,
+      lookFrames,
+      lookStills,
+      tracking,
     };
   }
   const version =

@@ -1,7 +1,6 @@
 import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import { app, session, WebContentsView, type BrowserWindow } from "electron";
-import { migrateBrowserStorage } from "../infrastructure/browser-storage-migration";
+import { session, WebContentsView, type BrowserWindow } from "electron";
 import { guestPageHost } from "../web-preview/guest-page-host";
 import { GuestPageView } from "../web-preview/guest-page-view";
 import { assetPath, surfaceCsp } from "./policy";
@@ -42,11 +41,6 @@ export async function createFrontendView(
   guest?: { id: string; parent: BrowserWindow; assert(): void },
 ): Promise<{ view: WebContentsView | GuestPageView; url: string }> {
   const storageId = frontendStorageId(owner, projectId, assets);
-  const legacyStorageId = frontendStorageId(owner.replace(/^yomni\./, "pal."), projectId, assets);
-  await migrateBrowserStorage({ userData: app.getPath("userData"),
-    sourcePartition: `persist:plugin-ui-${legacyStorageId}`,
-    targetPartition: `persist:plugin-ui-${storageId}`,
-    oldOrigin: `pal-plugin-ui://${legacyStorageId}`, newOrigin: `yomni-plugin-ui://${storageId}` });
   const origin = `yomni-plugin-ui://${storageId}`;
   const url = `${origin}/${assets.entry}`;
   const existingState = assetSessions.get(storageId);

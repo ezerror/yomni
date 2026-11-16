@@ -10,8 +10,8 @@ import {
 import type { MemoryConfig, MemoryRow, Source } from "./types.ts";
 import type { ModelWorkerTransportLease as PluginBackgroundModelLease } from "@yomni/contracts/background-models";
 
-export const bankId = (project: string, prefix = "yomni") =>
-  `${prefix}-${createHash("sha256").update(project).digest("hex").slice(0, 32)}`;
+export const bankId = (project: string) =>
+  `yomni-${createHash("sha256").update(project).digest("hex").slice(0, 32)}`;
 export const sourceId = (project: string, run: string) =>
   createHash("sha256")
     .update(JSON.stringify([project, run]))
@@ -64,7 +64,7 @@ export class HindsightEngine implements MemoryEngine {
   readonly client: HindsightClient;
   private readonly api: ReturnType<typeof createClient>;
   private readonly banks = new Set<string>();
-  constructor(url: string, key?: string, private readonly bankPrefix = "yomni") {
+  constructor(url: string, key?: string) {
     this.client = new HindsightClient({
       baseUrl: url,
       maxAttempts: 1,
@@ -78,7 +78,7 @@ export class HindsightEngine implements MemoryEngine {
     );
   }
   async retain(source: Source, signal: AbortSignal) {
-    const bank = bankId(source.project, this.bankPrefix);
+    const bank = bankId(source.project);
     if (!this.banks.has(bank)) {
       await this.client.createBank(bank, {
         retainMission:
@@ -109,14 +109,14 @@ export class HindsightEngine implements MemoryEngine {
   async operation(project: string, operation: string, signal: AbortSignal) {
     const { data } = await sdk.getOperationStatus({
       client: this.api,
-      path: { bank_id: bankId(project, this.bankPrefix), operation_id: operation },
+      path: { bank_id: bankId(project), operation_id: operation },
       signal,
       throwOnError: true,
     });
     return data.status;
   }
   async recall(project: string, query: string, signal: AbortSignal) {
-    const result = await this.client.recall(bankId(project, this.bankPrefix), query, {
+    const result = await this.client.recall(bankId(project), query, {
       budget: "low",
       maxTokens: 1800,
       types: ["world", "experience"],
@@ -134,7 +134,7 @@ export class HindsightEngine implements MemoryEngine {
   }
   async list(project: string, offset: number, signal: AbortSignal) {
     try {
-      const result = await this.client.listMemories(bankId(project, this.bankPrefix), {
+      const result = await this.client.listMemories(bankId(project), {
         limit: 40,
         offset,
         state: "valid",
@@ -159,7 +159,7 @@ export class HindsightEngine implements MemoryEngine {
   }
   async remove(project: string, document: string, signal: AbortSignal) {
     try {
-      await this.client.deleteDocument(bankId(project, this.bankPrefix), document, { signal });
+      await this.client.deleteDocument(bankId(project), document, { signal });
     } catch (error) {
       if ((error as { statusCode?: number }).statusCode === 404) return;
       const detail =
@@ -177,7 +177,7 @@ export class HindsightEngine implements MemoryEngine {
     }
   }
   async document(project: string, document: string, signal: AbortSignal) {
-    const result = await this.client.getDocument(bankId(project, this.bankPrefix), document, {
+    const result = await this.client.getDocument(bankId(project), document, {
       signal,
     });
     return result?.original_text ?? "";
@@ -275,7 +275,6 @@ export class EngineRuntime {
           ? `http://127.0.0.1:${config.port}`
           : config.url,
         config.mode === "remote" ? key : undefined,
-        config.bankPrefix,
       );
       await this.engine.client.getVersion({
         signal: AbortSignal.any([signal, AbortSignal.timeout(10_000)]),

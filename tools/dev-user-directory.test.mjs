@@ -191,7 +191,8 @@ test("workspace dev sets the child data directory and does not forward user flag
       results.push(output.dataDir);
     }
     assert.equal(results[0], join(root, "environment-data"));
-    assert.equal(results[1], join(homedir(), ".yomni"));
+    // The production bootstrap resolves the saved location; no implicit launch override.
+    assert.equal(results[1], "");
     assert.equal(results[2], join(root, "custom data"));
     assert.notEqual(results[3], results[4]);
     assert.ok(existsSync(results[3]) && existsSync(results[4]));
@@ -418,5 +419,26 @@ test("plugin development uses the selected data directory across explicit source
       await stopped;
     }
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("normal development honors the saved application location while explicit directories stay isolated", async () => {
+  const home = await mkdtemp(join(tmpdir(), "yomni-dev-location-"));
+  try {
+    const selected = join(home, "selected");
+    await writeFile(
+      join(home, ".yomni-location.json"),
+      JSON.stringify({ path: selected }),
+    );
+    assert.equal(prepareDevUserDirectory(undefined, { home }), selected);
+    const isolated = join(home, "isolated");
+    assert.equal(prepareDevUserDirectory(isolated, { home }), isolated);
+    assert.equal(
+      JSON.parse(await readFile(join(home, ".yomni-location.json"), "utf8"))
+        .path,
+      selected,
+    );
+  } finally {
+    await rm(home, { recursive: true, force: true });
   }
 });

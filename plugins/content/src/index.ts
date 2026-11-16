@@ -1,3 +1,4 @@
+import { contentStorage, storageGate } from "./storage";
 import { resourceServices } from "./resource-services";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
@@ -118,7 +119,10 @@ export const activate: PluginModule["activate"] = async (host) => {
     return result;
   };
   return {
-    services: {
+    services: storageGate()({
+      "yomni.content.storage": contentStorage(host.storagePath, () =>
+        attachments.clearCache(),
+      ),
       ...resourceServices(host, attachments),
       "yomni.content.attachments": {
         ...ATTACHMENT_CONTENT_CONTRACT,
@@ -186,21 +190,25 @@ export const activate: PluginModule["activate"] = async (host) => {
       "yomni.content.imports": {
         ...ATTACHMENT_IMPORTS_CONTRACT,
         methods: {
-          importFile: method(["yomni.fs.read", "yomni.fs.write"], async (input) =>
-            attachments.importFile(
-              z
-                .object({ path: z.string().min(1) })
-                .strict()
-                .parse(input).path,
-            ),
+          importFile: method(
+            ["yomni.fs.read", "yomni.fs.write"],
+            async (input) =>
+              attachments.importFile(
+                z
+                  .object({ path: z.string().min(1) })
+                  .strict()
+                  .parse(input).path,
+              ),
           ),
-          importFiles: method(["yomni.fs.read", "yomni.fs.write"], async (input) =>
-            attachments.importFiles(
-              z
-                .object({ paths: z.array(z.string().min(1)) })
-                .strict()
-                .parse(input).paths,
-            ),
+          importFiles: method(
+            ["yomni.fs.read", "yomni.fs.write"],
+            async (input) =>
+              attachments.importFiles(
+                z
+                  .object({ paths: z.array(z.string().min(1)) })
+                  .strict()
+                  .parse(input).paths,
+              ),
           ),
         },
       },
@@ -234,6 +242,6 @@ export const activate: PluginModule["activate"] = async (host) => {
           }),
         },
       },
-    },
+    }),
   };
 };

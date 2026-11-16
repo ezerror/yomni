@@ -93,7 +93,10 @@ it("runs the packaged storage owner through public read/refresh/events and prese
   delete require.cache[entry];
   runtime.add({
     manifest: readPluginManifest(path),
-    load: async () => require(entry),
+    load: async () => {
+      delete require.cache[entry];
+      return require(entry);
+    },
   });
   let consumer!: PluginContext;
   runtime.add({
@@ -122,10 +125,10 @@ it("runs the packaged storage owner through public read/refresh/events and prese
     ]),
   );
   cleanups.push(() => runtime.reconcile(new Set()));
-  expect(
-    runtime.list().find((item) => item.manifest.id === "yomni.storage-usage")
-      ?.state,
-  ).toBe("active");
+  const storageEntry = runtime
+    .list()
+    .find((item) => item.manifest.id === "yomni.storage-usage");
+  expect(storageEntry?.state, storageEntry?.error).toBe("active");
   const client = new StorageUsageClient(consumer.services!.usage!),
     events = client.changes();
   cleanups.push(async () => {

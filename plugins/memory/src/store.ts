@@ -15,7 +15,6 @@ export class Store {
       if (value.version !== 1 || !value.sources || !value.config)
         throw new Error("Invalid memory state");
       this.config = { ...defaultConfig, ...value.config };
-      if (!value.config.bankPrefix) this.config.bankPrefix = "pal";
       this.sources = value.sources;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;

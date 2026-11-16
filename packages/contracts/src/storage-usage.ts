@@ -1,4 +1,25 @@
 export * from "./storage";
+
+/** Owners expose their storage through this contract; consumers never infer plugin paths. */
+export const STORAGE_PROVIDER_CONTRACT = {
+  contract: "yomni.storage.provider",
+  apiVersion: 1,
+  transport: "clone" as const,
+};
+export interface StorageArea {
+  id: string;
+  title: string;
+  locales?: Record<string, string>;
+  kind: "directory" | "cache";
+  path: string;
+  bytes?: number;
+  configurable?: boolean;
+  clearable?: boolean;
+  restart?: boolean;
+  /** Required decision information, translated by the owner. */
+  consequence?: string;
+  consequenceLocales?: Record<string, string>;
+}
 export const STORAGE_USAGE_CONTRACT = {
   contract: "yomni.storage-usage.query",
   apiVersion: 1,
@@ -20,3 +41,14 @@ export interface NativeStorageUsage {
   buckets: NativeStorageBucket[];
   measuredAt: number;
 }
+
+export const STORAGE_MANAGEMENT_CONTRACT = {
+  contract: "yomni.storage.management",
+  apiVersion: 1,
+  transport: "clone" as const,
+};
+export const NATIVE_STORAGE_LOCATIONS_CONTRACT = {
+  contract: "yomni.platform.storage-locations",
+  apiVersion: 1,
+  transport: "clone" as const,
+};

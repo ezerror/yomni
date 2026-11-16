@@ -18,7 +18,6 @@ import {
   type LocalSkill,
 } from "./local-skill";
 import { SkillSourceDirectory, type PluginSkill } from "./source-directory";
-import { migrateWorkspaceSkills } from "./yomni-directory-migration";
 
 interface Candidate {
   readonly metadata: LocalSkill["metadata"];
@@ -79,7 +78,6 @@ export class SkillsOwner {
       lease.assertActive();
       if (lease.path !== value.path)
         throw new Error("Workspace resource changed; try again");
-      await migrateWorkspaceSkills(value.path, scope.signal ?? this.host.signal);
       const result = await action(
         value.path,
         AbortSignal.any([scope.signal ?? this.host.signal, lease.signal]),
@@ -112,7 +110,6 @@ export class SkillsOwner {
         });
     };
     await add(this.globalRoot, 0, "global");
-    await migrateWorkspaceSkills(homedir(), signal);
     await add(join(homedir(), ".agents", "skills"), 1, "global");
     await add(join(homedir(), ".yomni", "skills"), 2, "global");
     const state = this.preferences.snapshot();

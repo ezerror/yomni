@@ -11,9 +11,7 @@ export async function installedWindowsApplication(
   if (!packaged || process.platform !== "win32" || process.arch !== "x64")
     return false;
   try {
-    await access(join(dirname(exe), "Uninstall Yomni.exe")).catch(() =>
-      access(join(dirname(exe), "Uninstall PAL.exe")),
-    );
+    await access(join(dirname(exe), "Uninstall Yomni.exe"));
     await access(join(dirname(exe), "resources/update-helper/YomniUpdate.exe"));
     return true;
   } catch {
@@ -32,14 +30,17 @@ export async function prepareWindowsUpdate(
   const root = resolve(directory);
   if (
     dirname(resolve(installer)) !== root ||
-    !["yomni.exe", "pal.exe"].includes(exe.split(/[\\/]/).pop()!.toLowerCase())
+    exe.split(/[\\/]/).pop()!.toLowerCase() !== "yomni.exe"
   )
     throw new Error("Invalid update handoff path");
   await mkdir(root, { recursive: true });
   const helper = join(root, `YomniUpdate-${randomUUID()}.exe`),
     plan = join(root, "install-plan.json"),
     ready = join(root, "helper-ready");
-  await cp(join(dirname(exe), "resources/update-helper/YomniUpdate.exe"), helper);
+  await cp(
+    join(dirname(exe), "resources/update-helper/YomniUpdate.exe"),
+    helper,
+  );
   await rm(ready, { force: true });
   await rm(join(root, "install-result.json"), { force: true });
   await writeFile(

@@ -111,10 +111,7 @@ function document(text: string, fallback: string) {
         "Skill source-validation must reference an enabled validator provider",
       );
     const value = rawValidation as Record<string, unknown>,
-      provider = typeof (value.provider ?? value.pluginId) === "string"
-        ? String(value.provider ?? value.pluginId).replace(/^pal\./, "yomni.")
-        : value.provider ?? value.pluginId;
-    if (typeof value.service === "string") value.service = value.service.replace(/^pal\./, "yomni.");
+      provider = value.provider;
     if (
       typeof provider !== "string" ||
       !provider ||
@@ -136,7 +133,7 @@ function document(text: string, fallback: string) {
   return {
     name,
     description,
-    ...(allowedTools ? { allowedTools: (allowedTools as string[]).map(name => name.replace(/^pal\./, "yomni.")) } : {}),
+    ...(allowedTools ? { allowedTools: allowedTools as string[] } : {}),
     ...(validation ? { validation } : {}),
     body,
   };
@@ -158,7 +155,7 @@ export async function localSkill(
     ...(validation ? { validation } : {}),
     metadata: {
       ...metadata,
-      id: fixedId ?? `yomni.skills.local.${digest(file.replace(/([/\\])\.yomni(?=[/\\])/g, "$1.pal").replace(/([/\\])yomni\./g, "$1pal.")).slice(0, 24)}`,
+      id: fixedId ?? `yomni.skills.local.${digest(file).slice(0, 24)}`,
       invocationId: invocation(invocationId ?? basename(root)),
     },
   };

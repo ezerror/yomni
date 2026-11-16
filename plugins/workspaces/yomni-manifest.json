@@ -7,7 +7,9 @@
     "yomni.fs.read",
     "yomni.fs.write",
     "yomni.storage.read",
-    "yomni.storage.write"
+    "yomni.storage.write",
+    "yomni.native-storage.read",
+    "yomni.native-storage.manage"
   ],
   "declarations": {
     "provides": {
@@ -374,6 +376,60 @@
             "contract": "yomni.workspaces.removals",
             "operation": "reserveRemoval"
           }
+        },
+        {
+          "id": "yomni.workspace-resources.storage.list",
+          "title": "Read storage locations",
+          "description": "Manage owned storage locations and cached files",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.storage",
+            "title": "Storage",
+            "locales": {
+              "zh": {
+                "title": "存储"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage.provider",
+            "operation": "list"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取存储",
+              "description": "读取存储位置和空间用量"
+            }
+          }
+        },
+        {
+          "id": "yomni.workspace-resources.storage.configure",
+          "title": "Manage storage",
+          "description": "Manage owned storage locations and cached files",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.storage",
+            "title": "Storage",
+            "locales": {
+              "zh": {
+                "title": "存储"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage.provider",
+            "operation": "configure"
+          },
+          "locales": {
+            "zh": {
+              "title": "管理存储",
+              "description": "管理存储目录和缓存文件"
+            }
+          }
         }
       ]
     }
@@ -392,6 +448,11 @@
       "contract": "yomni.workspaces.removals",
       "apiVersion": 1,
       "transport": "reference"
+    },
+    "yomni.workspace-resources.storage": {
+      "contract": "yomni.storage.provider",
+      "apiVersion": 1,
+      "transport": "clone"
     }
   },
   "config": {
@@ -435,5 +496,9 @@
     "yomni.context.catalog": 1,
     "yomni.context.selectService": 1,
     "yomni.context.lifetime": 2
-  }
+  },
+  "optionalPermissions": [
+    "yomni.native-storage.read",
+    "yomni.native-storage.manage"
+  ]
 }

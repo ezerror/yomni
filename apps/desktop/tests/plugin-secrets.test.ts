@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 const state = vi.hoisted(() => ({
@@ -57,45 +57,6 @@ const api = (
   allowed = () => true,
   permission = (_permission: string) => true,
 ) => localData(owner, allowed, () => false, permission);
-it("reads retained legacy ciphertext only for its migrated owner without changing the payload", async () => {
-  const encrypted = (value: unknown) =>
-    Buffer.from(JSON.stringify(value).split("").reverse().join("")).toString(
-      "base64",
-    );
-  const directory = profilePaths(state.root).pluginSecrets;
-  await mkdir(directory, { recursive: true });
-  const file = join(directory, "yomni.example.json");
-  const bytes = JSON.stringify({
-    key: encrypted({
-      owner: "pal.example",
-      key: "key",
-      value: "existing secret",
-    }),
-    "yomni.apiKey": encrypted({
-      owner: "pal.example",
-      key: "pal.apiKey",
-      value: "namespaced secret",
-    }),
-  });
-  await writeFile(file, bytes);
-  const current = api("yomni.example");
-  expect(await current.getSecret("key")).toBe("existing secret");
-  expect(await current.getSecret("yomni.apiKey")).toBe("namespaced secret");
-  expect(
-    await current.unprotect(
-      encrypted({ owner: "pal.example", text: "existing protected data" }),
-    ),
-  ).toBe("existing protected data");
-  await expect(
-    api("yomni.other").unprotect(
-      encrypted({ owner: "pal.example", text: "private" }),
-    ),
-  ).rejects.toThrow("Protected data unavailable");
-  await expect(
-    current.unprotect(encrypted({ owner: "palish.example", text: "private" })),
-  ).rejects.toThrow("Protected data unavailable");
-  expect(await readFile(file, "utf8")).toBe(bytes);
-});
 it("clears only one owner's credentials and persistent browser partition", async () => {
   await api().setSecret("key", "delete this");
   await api("another.plugin").setSecret("key", "keep this");

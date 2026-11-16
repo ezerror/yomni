@@ -6,7 +6,9 @@
     "yomni.fs.write",
     "yomni.storage.read",
     "yomni.storage.write",
-    "yomni.conversation-workflow.read"
+    "yomni.conversation-workflow.read",
+    "yomni.native-storage.read",
+    "yomni.native-storage.manage"
   ],
   "contributions": ["services"],
   "declarations": {
@@ -551,6 +553,60 @@
             "contract": "yomni.content.resources.write",
             "operation": "remove"
           }
+        },
+        {
+          "id": "yomni.content.storage.list",
+          "title": "Read storage locations",
+          "description": "Manage owned storage locations and cached files",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.storage",
+            "title": "Storage",
+            "locales": {
+              "zh": {
+                "title": "存储"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage.provider",
+            "operation": "list"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取存储",
+              "description": "读取存储位置和空间用量"
+            }
+          }
+        },
+        {
+          "id": "yomni.content.storage.clear",
+          "title": "Manage storage",
+          "description": "Manage owned storage locations and cached files",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.storage",
+            "title": "Storage",
+            "locales": {
+              "zh": {
+                "title": "存储"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage.provider",
+            "operation": "clear"
+          },
+          "locales": {
+            "zh": {
+              "title": "管理存储",
+              "description": "管理存储目录和缓存文件"
+            }
+          }
         }
       ]
     },
@@ -611,6 +667,11 @@
     "yomni.content.resources-write": {
       "contract": "yomni.content.resources.write",
       "apiVersion": 1
+    },
+    "yomni.content.storage": {
+      "contract": "yomni.storage.provider",
+      "apiVersion": 1,
+      "transport": "clone"
     }
   },
   "locales": {
@@ -619,7 +680,11 @@
       "description": "附件存储、真实正文解析与材料来源管理"
     }
   },
-  "optionalPermissions": ["yomni.conversation-workflow.read"],
+  "optionalPermissions": [
+    "yomni.conversation-workflow.read",
+    "yomni.native-storage.read",
+    "yomni.native-storage.manage"
+  ],
   "consumes": {
     "workflowQuery": {
       "contract": "yomni.conversations.workflow.query",

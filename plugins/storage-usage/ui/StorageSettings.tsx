@@ -1,15 +1,66 @@
-import { useApplicationServices } from "@yomni/plugin-sdk/application-clients";
+import {
+  useApplicationServices,
+  observeServiceEvents,
+} from "@yomni/plugin-sdk/application-clients";
 import { useEffect, useRef, useState } from "react";
-import { observeServiceEvents } from "@yomni/plugin-sdk/application-clients";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
-import { DialogNotice } from "@yomni/ui/dialog";
+import { Dialog, DialogNotice } from "@yomni/ui/dialog";
+import { SettingsPage, SettingsPanel } from "@yomni/ui/settings";
 import { StorageBar } from "@yomni/ui/storage-bar";
-import { SettingsPage } from "@yomni/ui/settings";
-import type { StorageCategory, StorageSnapshot } from "@yomni/contracts";
+import type {
+  StorageSnapshot,
+  StorageArea,
+} from "@yomni/contracts/storage-usage";
 import "./storage-settings.css";
 
-const colors: Record<StorageCategory, string> = {
+const translations = {
+  Storage: "存储",
+  "This device": "此设备",
+  Refresh: "刷新",
+  "Refreshing…": "正在刷新…",
+  "Measuring storage…": "正在统计存储空间…",
+  Directories: "目录",
+  "Cached files": "缓存文件",
+  Open: "打开",
+  "Change…": "更改…",
+  Reset: "重置",
+  "Clear…": "清理…",
+  "Clear files?": "清理文件？",
+  "Change directory?": "更改目录？",
+  Cancel: "取消",
+  Continue: "继续",
+  Clear: "清理",
+  "Could not measure storage. Refresh to retry.":
+    "无法统计存储空间，请刷新重试。",
+  "Could not complete this operation. Wait for active tasks to finish, check the directory and available space, then retry.":
+    "无法完成此操作。请等待正在进行的任务结束，检查目录和可用空间后重试。",
+  "Choose an empty directory outside the current application data directory.":
+    "请选择当前应用资料目录之外的空目录。",
+  "Yomni uses {{size}}": "Yomni 已占用 {{size}}",
+  "Storage usage by category": "存储空间分类占用",
+  Chats: "聊天",
+  Attachments: "附件",
+  Plugins: "插件",
+  Workspaces: "工作区",
+  Worktrees: "工作树",
+  "App data": "应用数据",
+  Cache: "缓存",
+  Logs: "日志",
+  Other: "其他",
+};
+const categoryNames = {
+  chats: "Chats",
+  attachments: "Attachments",
+  plugins: "Plugins",
+  workspaces: "Workspaces",
+  worktrees: "Worktrees",
+  electron: "App data",
+  cache: "Cache",
+  logs: "Logs",
+  other: "Other",
+};
+const colors = {
   chats: "#e7b83b",
   attachments: "#cc8b54",
   plugins: "#a283cd",
@@ -20,18 +71,7 @@ const colors: Record<StorageCategory, string> = {
   logs: "#9a9fb2",
   other: "#85878b",
 };
-const labels: Record<StorageCategory, [string, string]> = {
-  chats: ["聊天", "Chats"],
-  attachments: ["附件", "Attachments"],
-  plugins: ["插件", "Plugins"],
-  workspaces: ["工作区", "Workspaces"],
-  worktrees: ["工作树", "Worktrees"],
-  electron: ["应用数据", "App data"],
-  cache: ["缓存", "Cache"],
-  logs: ["日志", "Logs"],
-  other: ["其他", "Other"],
-};
-function formatBytes(value: number, locale: string) {
+export function formatBytes(value: number, locale: string) {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let amount = value,
     index = 0;
@@ -41,32 +81,40 @@ function formatBytes(value: number, locale: string) {
   }
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: index && amount < 10 ? 1 : 0 }).format(amount)} ${units[index]}`;
 }
+type Decision = {
+  area: StorageArea;
+  operation: "clear" | "configure";
+  reset?: boolean;
+};
 export function StorageSettings() {
-  const services = useApplicationServices();
-  const { i18n } = useTranslation();
-  const zh = i18n.language.startsWith("zh");
+  const { storage } = useApplicationServices();
+  const { t, i18n } = useTranslation("yomni-storage");
+  if (!i18n.hasResourceBundle("zh", "yomni-storage"))
+    i18n.addResourceBundle("zh", "yomni-storage", translations);
+  const locale = i18n.language;
+  const localized = (source: string, locales?: Record<string, string>) =>
+    locales?.[locale] ?? locales?.[locale.split("-")[0]!] ?? source;
   const [snapshot, setSnapshot] = useState<StorageSnapshot>();
-  const [failed, setFailed] = useState(false);
-  const version = useRef(0);
+  const [areas, setAreas] = useState<StorageArea[]>([]);
+  const [failed, setFailed] = useState(false),
+    [operationFailed, setOperationFailed] = useState(false);
+  const [busy, setBusy] = useState(false),
+    [decision, setDecision] = useState<Decision>();
+  const lock = useRef(false);
+  const loadAreas = () => storage.areas().then(setAreas);
   useEffect(() => {
     let alive = true;
-    const previous = version.current;
     const unsubscribe = observeServiceEvents(
-      (signal) => services.storage.withScope({ signal }).changes(),
+      (signal) => storage.withScope({ signal }).changes(),
       (next) => {
-        if (alive) {
-          version.current++;
-          setSnapshot(next);
-          setFailed(false);
-        }
+        if (alive) setSnapshot(next);
       },
     );
-    void services.storage
-      .read()
-      .then((next) => {
-        if (alive && version.current === previous) {
-          setSnapshot(next);
-          setFailed(false);
+    void Promise.all([storage.read(), storage.areas()])
+      .then(([next, locations]) => {
+        if (alive) {
+          setSnapshot((current) => current ?? next);
+          setAreas(locations);
         }
       })
       .catch(() => {
@@ -77,73 +125,200 @@ export function StorageSettings() {
       unsubscribe();
     };
   }, []);
-  const refresh = async () => {
+  const perform = async (action: () => Promise<unknown>) => {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setOperationFailed(false);
     try {
-      setFailed(false);
-      const previous = version.current;
-      const next = await services.storage.refresh();
-      if (version.current === previous) setSnapshot(next);
-    } catch {
-      setFailed(true);
+      await action();
+      await loadAreas();
+      await storage.refresh();
+    } catch (error) {
+      console.warn("Storage operation failed", error);
+      setOperationFailed(true);
+    } finally {
+      lock.current = false;
+      setBusy(false);
     }
   };
-  const usage = snapshot?.usage;
-  const updating = !failed && (!snapshot || snapshot.status === "scanning");
+  const refresh = () =>
+    perform(async () => {
+      setFailed(false);
+      await loadAreas();
+      setSnapshot(await storage.refresh());
+    });
+  const confirm = () => {
+    const value = decision;
+    setDecision(undefined);
+    if (value)
+      void perform(() =>
+        value.operation === "clear"
+          ? storage.clear(value.area.id)
+          : storage.configure(value.area.id, value.reset),
+      );
+  };
   return (
-    <SettingsPage title={zh ? "存储空间" : "Storage"}>
+    <SettingsPage title={t("Storage")}>
       <div className="storage-settings">
-        <div className="storage-settings-heading">
-          <h2>{zh ? "此设备" : "This device"}</h2>
-        </div>
-        <div className="storage-settings-total">
-          <strong>
-            {usage
-              ? zh
-                ? `Yomni 已占用 ${formatBytes(usage.totalBytes, i18n.language)}`
-                : `Yomni uses ${formatBytes(usage.totalBytes, i18n.language)}`
-              : failed || snapshot?.status === "error"
-                ? zh
-                  ? "存储空间统计失败"
-                  : "Storage measurement failed"
-                : zh
-                  ? "正在统计存储空间"
-                  : "Measuring storage"}
+        <SettingsPanel
+          title={t("This device")}
+          variant="preferences"
+          actions={
+            <Button
+              size="small"
+              variant="secondary"
+              disabled={busy}
+              onClick={refresh}
+            >
+              {t(busy ? "Refreshing…" : "Refresh")}
+            </Button>
+          }
+        >
+          <strong className="storage-settings-total">
+            {snapshot?.usage
+              ? t("Yomni uses {{size}}", {
+                  size: formatBytes(snapshot.usage.totalBytes, locale),
+                })
+              : t("Measuring storage…")}
           </strong>
-          <Button
-            size="small"
-            variant="secondary"
-            disabled={updating}
-            onClick={() => void refresh()}
-          >
-            {updating
-              ? zh
-                ? "正在更新…"
-                : "Updating…"
-              : zh
-                ? "刷新"
-                : "Refresh"}
-          </Button>
-        </div>
-        {(failed || snapshot?.status === "error") && (
+          {(failed || snapshot?.status === "error") && (
+            <DialogNotice tone="error">
+              {t("Could not measure storage. Refresh to retry.")}
+            </DialogNotice>
+          )}
+          {snapshot?.usage && (
+            <StorageBar
+              label={t("Storage usage by category")}
+              segments={snapshot.usage.categories.map(
+                ({ category, bytes }) => ({
+                  id: category,
+                  label: t(categoryNames[category]),
+                  value: bytes,
+                  formattedValue: formatBytes(bytes, locale),
+                  color: colors[category],
+                }),
+              )}
+            />
+          )}
+        </SettingsPanel>
+        {operationFailed && (
           <DialogNotice tone="error">
-            {zh
-              ? "无法完整统计存储空间，请刷新重试。"
-              : "Could not finish measuring storage. Refresh to try again."}
+            {t(
+              "Could not complete this operation. Wait for active tasks to finish, check the directory and available space, then retry.",
+            )}
           </DialogNotice>
         )}
-        {usage && (
-          <StorageBar
-            label={zh ? "存储空间分类占用" : "Storage usage by category"}
-            segments={usage.categories.map(({ category, bytes }) => ({
-              id: category,
-              label: labels[category][zh ? 0 : 1],
-              value: bytes,
-              formattedValue: formatBytes(bytes, i18n.language),
-              color: colors[category],
-            }))}
-          />
-        )}
+        {(["directory", "cache"] as const).map((kind) => (
+          <SettingsPanel
+            key={kind}
+            title={t(kind === "directory" ? "Directories" : "Cached files")}
+            variant="preferences"
+          >
+            {areas
+              .filter((area) => area.kind === kind)
+              .map((area) => (
+                <div className="storage-settings-row" key={area.id}>
+                  <div className="storage-settings-copy">
+                    <strong>{localized(area.title, area.locales)}</strong>
+                    {kind === "directory" ? (
+                      <code className="storage-settings-path">{area.path}</code>
+                    ) : (
+                      <span>{formatBytes(area.bytes ?? 0, locale)}</span>
+                    )}
+                  </div>
+                  <div className="storage-settings-actions">
+                    <Button
+                      size="small"
+                      variant="secondary"
+                      disabled={busy}
+                      onClick={() => void perform(() => storage.open(area.id))}
+                    >
+                      {t("Open")}
+                    </Button>
+                    {area.configurable && (
+                      <>
+                        <Button
+                          size="small"
+                          variant="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            setDecision({ area, operation: "configure" })
+                          }
+                        >
+                          {t("Change…")}
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="ghost"
+                          disabled={busy}
+                          onClick={() =>
+                            setDecision({
+                              area,
+                              operation: "configure",
+                              reset: true,
+                            })
+                          }
+                        >
+                          {t("Reset")}
+                        </Button>
+                      </>
+                    )}
+                    {area.clearable && (
+                      <Button
+                        size="small"
+                        variant="secondary"
+                        disabled={busy}
+                        onClick={() =>
+                          setDecision({ area, operation: "clear" })
+                        }
+                      >
+                        {t("Clear…")}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+          </SettingsPanel>
+        ))}
       </div>
+      <Dialog
+        open={!!decision}
+        onOpenChange={(open) => {
+          if (!open) setDecision(undefined);
+        }}
+        title={t(
+          decision?.operation === "clear"
+            ? "Clear files?"
+            : "Change directory?",
+        )}
+        size="compact"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDecision(undefined)}>
+              {t("Cancel")}
+            </Button>
+            <Button onClick={confirm}>
+              {t(decision?.operation === "clear" ? "Clear" : "Continue")}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {decision &&
+            localized(
+              decision.area.consequence ?? "",
+              decision.area.consequenceLocales,
+            )}
+        </p>
+        {decision?.area.restart && (
+          <p>
+            {t(
+              "Choose an empty directory outside the current application data directory.",
+            )}
+          </p>
+        )}
+      </Dialog>
     </SettingsPage>
   );
 }

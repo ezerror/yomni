@@ -57,7 +57,11 @@ export function createApplicationClients(transport: FrontendServiceTransport) {
       management: handle("networkManagement"),
     }),
     linkPreview: new LinkPreviewClient(handle("linkPreview")),
-    storage: new StorageUsageClient(handle("storageUsage")),
+    storage: new StorageUsageClient(
+      handle("storageUsage"),
+      undefined,
+      handle("storageManagement"),
+    ),
     filesystem: new FilesystemClient(handle("filesystemBytes")),
     ssh: new SshClient({
       catalog: handle("sshCatalog"),

@@ -20,7 +20,6 @@ from octop_memory import Memory, MemoryService
 from octop_memory.application import dashboard_data
 from octop_memory.application.config import MemoryRuntimeConfig
 from octop_memory.ports.llm import LLMClientError
-from yomni_migration import migrate_database
 
 
 def emit(value):
@@ -46,7 +45,6 @@ class Worker:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self.workspace = Path(workspace)
-        migrate_database(self.database, namespace)
         self.memory = Memory(namespace=namespace, backend_config={"db_path": str(self.database)})
         self.dispatch = dashboard_data.build_dispatch(self.memory)
         self.model = HostModel()

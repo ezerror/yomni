@@ -3,16 +3,24 @@
   "category": "system",
   "permissions": [
     "yomni.storage-usage.read",
-    "yomni.native-storage.read"
+    "yomni.native-storage.read",
+    "yomni.native-storage.manage"
   ],
   "requiresHost": {
     "yomni.services.callerAuthority": 1,
     "yomni.context.lifetime": 2,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.context.catalog": 1,
+    "yomni.context.selectService": 1
   },
   "provides": {
     "yomni.storage-usage.query": {
       "contract": "yomni.storage-usage.query",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "yomni.storage-usage.management": {
+      "contract": "yomni.storage.management",
       "apiVersion": 1,
       "transport": "clone"
     }
@@ -26,6 +34,30 @@
     },
     "storageUsage": {
       "contract": "yomni.storage-usage.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "storageProviders": {
+      "contract": "yomni.storage.provider",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "storageManagement": {
+      "contract": "yomni.storage.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "nativeLocations": {
+      "contract": "yomni.platform.storage-locations",
       "apiVersion": 1,
       "transport": "clone",
       "autoBind": true,
@@ -149,6 +181,114 @@
             "kind": "service-event",
             "contract": "yomni.storage-usage.query",
             "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.storage-usage.query.areas",
+          "title": "Read storage locations",
+          "description": "Manage owned storage locations and cached files",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.storage",
+            "title": "Storage",
+            "locales": {
+              "zh": {
+                "title": "存储"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage-usage.query",
+            "operation": "areas"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取存储",
+              "description": "读取存储位置和空间用量"
+            }
+          }
+        },
+        {
+          "id": "yomni.storage-usage.query.open",
+          "title": "Manage storage",
+          "description": "Manage owned storage locations and cached files",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.storage",
+            "title": "Storage",
+            "locales": {
+              "zh": {
+                "title": "存储"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage.management",
+            "operation": "open"
+          },
+          "locales": {
+            "zh": {
+              "title": "管理存储",
+              "description": "管理存储目录和缓存文件"
+            }
+          }
+        },
+        {
+          "id": "yomni.storage-usage.query.clear",
+          "title": "Manage storage",
+          "description": "Manage owned storage locations and cached files",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.storage",
+            "title": "Storage",
+            "locales": {
+              "zh": {
+                "title": "存储"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage.management",
+            "operation": "clear"
+          },
+          "locales": {
+            "zh": {
+              "title": "管理存储",
+              "description": "管理存储目录和缓存文件"
+            }
+          }
+        },
+        {
+          "id": "yomni.storage-usage.query.configure",
+          "title": "Manage storage",
+          "description": "Manage owned storage locations and cached files",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.storage",
+            "title": "Storage",
+            "locales": {
+              "zh": {
+                "title": "存储"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.storage.management",
+            "operation": "configure"
+          },
+          "locales": {
+            "zh": {
+              "title": "管理存储",
+              "description": "管理存储目录和缓存文件"
+            }
           }
         }
       ]

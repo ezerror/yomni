@@ -29,25 +29,3 @@ export async function buildWindowsUpdateHelper(directory) {
   );
   return output;
 }
-
-export async function buildLegacyLauncher(directory) {
-  const compiler = join(
-    process.env.SystemRoot || "C:/Windows",
-    "Microsoft.NET/Framework64/v4.0.30319/csc.exe",
-  );
-  await access(compiler);
-  const output = join(directory, "PAL.exe");
-  await promisify(execFile)(
-    compiler,
-    [
-      "/nologo",
-      "/target:winexe",
-      "/platform:x64",
-      "/optimize+",
-      `/out:${output}`,
-      join(dirname(fileURLToPath(import.meta.url)), "legacy-launcher.cs"),
-    ],
-    { windowsHide: true, maxBuffer: 1024 * 1024 },
-  );
-  return output;
-}

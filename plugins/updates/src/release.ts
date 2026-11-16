@@ -6,7 +6,7 @@ const version = z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
 const releaseSchema = z
   .object({
     format: z.literal(1),
-    repository: z.enum([APP_REPOSITORY, "ezerror/pal"]),
+    repository: z.literal(APP_REPOSITORY),
     channel: z.literal("stable"),
     version,
     publishedAt: z.string().datetime(),
@@ -58,10 +58,7 @@ export function parseAppRelease(input: unknown): AppRelease {
   for (const asset of result.assets) {
     const filename = asset.filename;
     if (
-      ![
-        `Yomni-Setup-${result.version}-x64.exe`,
-        `PAL-Setup-${result.version}-x64.exe`,
-      ].includes(filename) ||
+      ![`Yomni-Setup-${result.version}-x64.exe`].includes(filename) ||
       asset.url !==
         `https://github.com/${result.repository}/releases/download/v${result.version}/${filename}`
     )

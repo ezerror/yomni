@@ -39,7 +39,10 @@ import {
   NETWORK_PROXY_MANAGEMENT_CONTRACT,
 } from "@yomni/contracts/network-proxy";
 import { LINK_PREVIEW_CONTRACT } from "@yomni/contracts/link-preview";
-import { STORAGE_USAGE_CONTRACT } from "@yomni/contracts/storage-usage";
+import {
+  STORAGE_USAGE_CONTRACT,
+  STORAGE_MANAGEMENT_CONTRACT,
+} from "@yomni/contracts/storage-usage";
 import { FILESYSTEM_BYTES_CONTRACT } from "@yomni/contracts/filesystem";
 import {
   SSH_CATALOG,
@@ -88,6 +91,7 @@ export const APPLICATION_DOMAIN_CONSUMES = {
   networkManagement: consume(NETWORK_PROXY_MANAGEMENT_CONTRACT),
   linkPreview: consume(LINK_PREVIEW_CONTRACT),
   storageUsage: consume(STORAGE_USAGE_CONTRACT),
+  storageManagement: consume(STORAGE_MANAGEMENT_CONTRACT),
   filesystemBytes: consume(FILESYSTEM_BYTES_CONTRACT),
   sshCatalog: consume(SSH_CATALOG),
   sshManagement: consume(SSH_MANAGEMENT),

@@ -31,7 +31,7 @@ public class YomniUpdate {
     bool hostExited = false;
     try {
       string name = Path.GetFileName(exe);
-      if (!installer.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || (!String.Equals(name, "Yomni.exe", StringComparison.OrdinalIgnoreCase) && !String.Equals(name, "PAL.exe", StringComparison.OrdinalIgnoreCase)) || !Regex.IsMatch(plan.version, @"^\d+\.\d+\.\d+$")) throw new Exception("Invalid update installation path");
+      if (!installer.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !String.Equals(name, "Yomni.exe", StringComparison.OrdinalIgnoreCase) || !Regex.IsMatch(plan.version, @"^\d+\.\d+\.\d+$")) throw new Exception("Invalid update installation path");
       if (new FileInfo(installer).Length != plan.bytes) throw new Exception("Installer size changed");
       string digest;
       using (var algorithm = SHA256.Create()) using (var input = File.OpenRead(installer)) digest = BitConverter.ToString(algorithm.ComputeHash(input)).Replace("-", "").ToLowerInvariant();

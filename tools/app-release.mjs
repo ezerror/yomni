@@ -105,29 +105,12 @@ export async function createReleaseMetadata({
   });
 }
 
-/** Publish a canonical feed plus the exact format understood by old YOMNI clients. */
+/** Write the current Yomni installer and release feed. */
 export async function writeReleaseAssets(output, installer, metadata) {
   await mkdir(output, { recursive: true });
-  const legacyFilename = `${productBrand.legacyName}-Setup-${metadata.version}-x64.exe`;
-  const legacyRepository = "ezerror/pal";
-  const legacy = {
-    ...metadata,
-    repository: legacyRepository,
-    assets: metadata.assets.map((asset) => ({
-      ...asset,
-      filename: legacyFilename,
-      url: `https://github.com/${legacyRepository}/releases/download/v${metadata.version}/${legacyFilename}`,
-    })),
-  };
-  const names = [metadata.assets[0].filename, legacyFilename];
-  for (const name of names) await cp(installer, join(output, name));
-  for (const [name, value] of [
-    ["app-release-yomni.json", metadata],
-    ["app-release.json", legacy],
-  ]) {
-    await writeFile(join(output, name), JSON.stringify(value, null, 2));
-    names.push(name);
-  }
+  const names = [metadata.assets[0].filename, "app-release-yomni.json"];
+  await cp(installer, join(output, names[0]));
+  await writeFile(join(output, names[1]), JSON.stringify(metadata, null, 2));
   return Promise.all(
     names.map(async (name) => {
       const file = join(output, name),
@@ -185,8 +168,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       windowsHide: true,
     })
   ).stdout.trim();
-  const gh =
-    (process.env.YOMNI_GH_COMMAND) || "gh";
+  const gh = process.env.YOMNI_GH_COMMAND || "gh";
   const distributionTarget = source;
   if (publish) {
     if (dirty)

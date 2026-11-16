@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, isAbsolute } from "node:path";
 
 function resolveUserDirectory(value, cwd) {
   if (!value?.trim() || value.startsWith("--"))
@@ -39,12 +39,22 @@ export function parseDevUserDirectory(
   return { args: forwarded, userDir };
 }
 
-export function prepareDevUserDirectory(userDir, { fallback, freshRoot }) {
+export function prepareDevUserDirectory(
+  userDir,
+  { fallback, freshRoot, home = homedir() },
+) {
   if (userDir === "new") {
     mkdirSync(freshRoot, { recursive: true });
     return mkdtempSync(join(freshRoot, "profile-"));
   }
-  const directory = userDir ?? fallback ?? join(homedir(), ".yomni");
+  const location = join(home, ".yomni-location.json");
+  let configured;
+  if (!userDir && !fallback && existsSync(location)) {
+    configured = JSON.parse(readFileSync(location, "utf8")).path;
+    if (typeof configured !== "string" || !isAbsolute(configured))
+      throw new Error("Invalid Yomni storage location");
+  }
+  const directory = userDir ?? fallback ?? configured ?? join(home, ".yomni");
   mkdirSync(directory, { recursive: true });
   return directory;
 }

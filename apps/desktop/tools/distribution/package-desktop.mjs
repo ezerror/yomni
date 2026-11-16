@@ -1,7 +1,4 @@
-import {
-  buildWindowsUpdateHelper,
-  buildLegacyLauncher,
-} from "./build-update-helper.mjs";
+import { buildWindowsUpdateHelper } from "./build-update-helper.mjs";
 import { pruneRuntime } from "./prune-runtime.mjs";
 import { existsSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -95,15 +92,9 @@ await cp(
   join(resources, "plugin-build"),
   { recursive: true },
 );
-if (
-  (process.env.YOMNI_CONFIG) ||
-  (process.env.YOMNI_DEFAULT_CONFIG)
-)
+if (process.env.YOMNI_CONFIG || process.env.YOMNI_DEFAULT_CONFIG)
   await cp(
-    resolve(
-      (process.env.YOMNI_CONFIG) ||
-        (process.env.YOMNI_DEFAULT_CONFIG),
-    ),
+    resolve(process.env.YOMNI_CONFIG || process.env.YOMNI_DEFAULT_CONFIG),
     join(resources, "config/default.yml"),
   );
 const composition = parse(
@@ -139,8 +130,7 @@ const npm =
   join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
 async function npmRun(args, label) {
   try {
-    const registry =
-      process.env.YOMNI_NPM_REGISTRY;
+    const registry = process.env.YOMNI_NPM_REGISTRY;
     const result = await exec(
       process.execPath,
       [npm, ...args, ...(registry ? ["--registry", registry] : [])],
@@ -273,7 +263,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     out: join(run, "product"),
     asar: false,
     prune: false,
-    ...((process.env.YOMNI_ELECTRON_ZIP_DIR)
+    ...(process.env.YOMNI_ELECTRON_ZIP_DIR
       ? {
           electronZipDir: resolve(
             process.env.YOMNI_ELECTRON_ZIP_DIR ??
@@ -295,7 +285,6 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     ],
   });
   for (const product of paths) {
-    await buildLegacyLauncher(product);
     await verifyBundledProduct(product, selected);
   }
   // Both app and plugin CJS/ESM/worker imports resolve through this common ancestor.

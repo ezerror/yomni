@@ -1,9 +1,6 @@
 import { expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import {
-  buildWindowsUpdateHelper,
-  buildLegacyLauncher,
-} from "../tools/distribution/build-update-helper.mjs";
+import { buildWindowsUpdateHelper } from "../tools/distribution/build-update-helper.mjs";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -22,7 +19,7 @@ it("keeps silent installation destination last and waits for the host before rep
   expect(source).toContain("SHA256.Create()");
   expect(source).toContain("Installed version does not match");
 });
-it.skipIf(process.platform !== "win32").each(["Yomni.exe", "PAL.exe"])(
+it.skipIf(process.platform !== "win32").each(["Yomni.exe"])(
   "runs the Windows handoff from %s with spaces in paths, verifies the version and restarts",
   async (executable) => {
     const root = await mkdtemp(join(tmpdir(), "yomni windows update "));
@@ -120,20 +117,8 @@ it.skipIf(process.platform !== "win32").each(["Yomni.exe", "PAL.exe"])(
       expect(
         await readFile(join(application, "installer-arguments"), "utf8"),
       ).toContain(`/D=${application}`);
-      if (executable === "Yomni.exe") {
-        await buildLegacyLauncher(application);
-        await exec(
-          join(application, "PAL.exe"),
-          ["path with spaces", 'a"b', "trailing\\"],
-          { windowsHide: true },
-        );
-      }
     } finally {
-      if (
-        !(
-          process.env.YOMNI_KEEP_UPDATE_TEST
-        )
-      )
+      if (!process.env.YOMNI_KEEP_UPDATE_TEST)
         await rm(root, {
           recursive: true,
           force: true,

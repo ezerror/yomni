@@ -110,6 +110,22 @@ export class WorkspaceResources {
     this.queue = pending.catch(() => {});
     return pending;
   }
+  defaultDirectory() {
+    return this.root;
+  }
+  setDefaultDirectory(
+    path: string,
+    persist: (path: string) => Promise<void>,
+    signal: AbortSignal,
+  ) {
+    return this.serialize(async () => {
+      await mkdir(path, { recursive: true });
+      const canonical = await this.directory(path);
+      signal.throwIfAborted();
+      await persist(canonical);
+      this.root = canonical;
+    }, signal);
+  }
   snapshot(): WorkspaceResourceSnapshot {
     this.assertAvailable();
     return {

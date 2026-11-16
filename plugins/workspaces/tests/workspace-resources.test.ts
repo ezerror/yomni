@@ -289,7 +289,9 @@ describe("independent workspace resources", () => {
     ).toEqual(created);
   });
   it("rolls back a failed allocation without deleting an existing registered directory", async () => {
-    const root = await mkdtemp(join(tmpdir(), "yomni-workspace-store-failure-"));
+    const root = await mkdtemp(
+      join(tmpdir(), "yomni-workspace-store-failure-"),
+    );
     const lifetime = new ResourceLifetime();
     const store = new WorkspaceStore(join(root, "resources.json"));
     const resources = new WorkspaceResources(
@@ -510,4 +512,47 @@ describe("independent workspace resources", () => {
     ).toBeUndefined();
     expect(lease?.signal.aborted).toBe(true);
   });
+});
+
+it("changes only future allocations when the default directory changes and preserves the old location if persistence fails", async () => {
+  const root = await mkdtemp(join(tmpdir(), "yomni-workspace-default-"));
+  const lifetime = new ResourceLifetime();
+  const resources = new WorkspaceResources(
+    new WorkspaceStore(join(root, "resources.json")),
+    join(root, "before"),
+    lifetime,
+  );
+  try {
+    await resources.initialize();
+    const before = await resources.allocate();
+    const signal = new AbortController().signal;
+    await expect(
+      resources.setDefaultDirectory(
+        join(root, "failed"),
+        async () => {
+          throw new Error("disk full");
+        },
+        signal,
+      ),
+    ).rejects.toThrow("disk full");
+    expect(resources.defaultDirectory()).toContain("before");
+    let saved = "";
+    await resources.setDefaultDirectory(
+      join(root, "after"),
+      async (path) => {
+        saved = path;
+      },
+      signal,
+    );
+    const after = await resources.allocate();
+    expect(after.path).toContain(join(root, "after"));
+    expect(saved).toBe(resources.defaultDirectory());
+    expect(
+      resources.list().find((resource) => resource.id === before.id)?.path,
+    ).toBe(before.path);
+  } finally {
+    await resources.flush();
+    resources.close();
+    await rm(root, { recursive: true, force: true });
+  }
 });

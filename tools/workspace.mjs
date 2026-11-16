@@ -55,16 +55,16 @@ if (
   !forwarded.includes("--dry-run") &&
   !forwarded.includes("--prepare-only")
 ) {
-  process.env.YOMNI_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
-    fallback:
-      (process.env.YOMNI_DATA_DIR)
-        ? resolve(process.env.YOMNI_DATA_DIR)
-        : undefined,
+  const explicitDataDirectory =
+    userDirectory.userDir !== undefined || !!process.env.YOMNI_DATA_DIR;
+  const selectedDataDirectory = prepareDevUserDirectory(userDirectory.userDir, {
+    fallback: process.env.YOMNI_DATA_DIR
+      ? resolve(process.env.YOMNI_DATA_DIR)
+      : undefined,
     freshRoot: join(host, "artifacts", "test-profiles"),
   });
-  process.stdout.write(
-    `Yomni data: ${process.env.YOMNI_DATA_DIR}\n`,
-  );
+  if (explicitDataDirectory) process.env.YOMNI_DATA_DIR = selectedDataDirectory;
+  process.stdout.write(`Yomni data: ${selectedDataDirectory}\n`);
 }
 const npmCli = process.env.npm_execpath;
 
@@ -226,9 +226,7 @@ switch (command) {
       process.env.YOMNI_DATA_DIR = prepareDevUserDirectory("new", {
         freshRoot: join(host, "artifacts", "test-profiles"),
       });
-      console.log(
-        `Yomni data: ${process.env.YOMNI_DATA_DIR}`,
-      );
+      console.log(`Yomni data: ${process.env.YOMNI_DATA_DIR}`);
     }
     const started = performance.now();
     const { ensureDevAssets } = await import("./ensure-dev-assets.mjs");

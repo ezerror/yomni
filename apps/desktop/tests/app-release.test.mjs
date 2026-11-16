@@ -48,28 +48,18 @@ it.runIf(process.platform === "win32")(
       expect(result.capabilities["yomni.plugin.api"]).toBe(1);
       const output = join(root, "release-assets");
       const assets = await writeReleaseAssets(output, installer, result);
-      expect(assets).toHaveLength(4);
-      const legacy = JSON.parse(
-        await readFile(join(output, "app-release.json"), "utf8"),
-      );
+      expect(assets).toHaveLength(2);
       const canonical = JSON.parse(
         await readFile(join(output, "app-release-yomni.json"), "utf8"),
       );
-      expect(api.parseAppRelease(legacy).assets[0].filename).toBe(
-        "PAL-Setup-0.1.0-x64.exe",
-      );
       expect(api.parseAppRelease(canonical)).toEqual(result);
-      expect(legacy.repository).toBe("ezerror/pal");
-      expect(legacy.assets[0].url).toContain(
-        "https://github.com/ezerror/pal/releases/download/",
-      );
-      expect(legacy.assets[0].url.endsWith("/PAL-Setup-0.1.0-x64.exe")).toBe(
-        true,
-      );
-      expect(await readFile(join(output, legacy.assets[0].filename))).toEqual(
+      expect(assets.map((asset) => asset.name)).toEqual([
+        "Yomni-Setup-0.1.0-x64.exe",
+        "app-release-yomni.json",
+      ]);
+      expect(await readFile(join(output, result.assets[0].filename))).toEqual(
         await readFile(installer),
       );
-      expect(assets[0].sha256).toBe(assets[1].sha256);
       await writeFile(installer, "interrupted");
       await expect(
         createReleaseMetadata({

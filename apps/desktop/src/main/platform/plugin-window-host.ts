@@ -1,5 +1,4 @@
 import { appIcon } from "../window/app-icon";
-import { migrateBrowserStorage } from "../infrastructure/browser-storage-migration";
 import { hostIpcResult } from "../ipc/host-ipc-result";
 import { withNativeWindow } from "./native-window-context";
 import { NativeTray } from "./native-tray";
@@ -39,7 +38,6 @@ export interface WindowFrontend {
   read(path: string): Promise<{ body: Uint8Array; mime: string }>;
 }
 export interface WindowFrontendPorts {
-  readonly userData?: string;
   select(slot: string): WindowFrontend | undefined;
   frontend?(owner: string, name: string): WindowFrontend;
   readonly preload?: string;
@@ -117,7 +115,9 @@ export class PluginWindowHost {
         overlay.view.webContents !== sender &&
         !overlay.parent.contents.isDestroyed()
       )
-        overlay.parent.contents.send("yomni.application.overlay.outside", { id });
+        overlay.parent.contents.send("yomni.application.overlay.outside", {
+          id,
+        });
     }
   };
   constructor(private readonly ports: WindowFrontendPorts) {
@@ -125,8 +125,6 @@ export class PluginWindowHost {
     app.on("before-quit", this.beforeQuit);
     protocol.handle("yomni-application", async (request) => {
       const url = new URL(request.url);
-      if (url.pathname === "/.yomni-migrate")
-        return new Response("<!doctype html><meta charset=utf-8>", { headers: { "Content-Type": "text/html" } });
       const page = [...this.pages.values()].find(
         (item) => item.origin === url.hostname,
       );
@@ -317,7 +315,10 @@ export class PluginWindowHost {
         locale: app.getLocale(),
       };
     });
-    ipcMain.handle("yomni.application.input", (event) => this.page(event).input);
+    ipcMain.handle(
+      "yomni.application.input",
+      (event) => this.page(event).input,
+    );
     ipcMain.handle("yomni.application.overlay", (event, raw) =>
       this.overlay(event, raw),
     );
@@ -560,12 +561,6 @@ export class PluginWindowHost {
         { once: true },
       );
     const url = `yomni-application://${page.origin}/${frontend.entry}`;
-    const legacyOrigin = createHash("sha256")
-      .update(JSON.stringify([frontend.owner.replace(/^yomni\./, "pal."), frontend.frontend]))
-      .digest("hex").slice(0, 32);
-    const migration = this.ports.userData && migrateBrowserStorage({ userData: this.ports.userData,
-      oldOrigin: `pal-application://${legacyOrigin}`, newOrigin: `yomni-application://${page.origin}` });
-    if (migration) await migration;
     signal.throwIfAborted();
     return options ? contents.loadURL(url) : window.loadURL(url);
   }

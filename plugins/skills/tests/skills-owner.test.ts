@@ -104,7 +104,11 @@ async function fixture(
       transport?: "reference";
     }
   > = {
-    catalog: { contract: "yomni.skills.catalog", apiVersion: 1, autoBind: true },
+    catalog: {
+      contract: "yomni.skills.catalog",
+      apiVersion: 1,
+      autoBind: true,
+    },
     instructions: {
       contract: "yomni.skills.instructions",
       apiVersion: 1,
@@ -611,7 +615,7 @@ it("validates local source references through an ordinary provider before advert
     path = await skill(join(h.root, "validated"), "pdf");
   await writeFile(
     join(path, "SKILL.md"),
-    "---\nname: pdf\ndescription: Validated skill\nsource-validation:\n  pluginId: test.validator\n  reference: current\n---\nVALIDATED BODY\n",
+    "---\nname: pdf\ndescription: Validated skill\nsource-validation:\n  provider: test.validator\n  reference: current\n---\nVALIDATED BODY\n",
   );
   await h.client.addRoot(dirname(path));
   const entry = (await h.client.list())[0]!;
