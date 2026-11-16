@@ -57,7 +57,14 @@ export function DefaultProviderSettings({
   }, [projectId, sessionId, zh]);
   return (
     <>
-      <SettingsPanel title={zh ? "默认提供者" : "Default providers"}>
+      <SettingsPanel
+        title={zh ? "默认提供者" : "Default providers"}
+        help={
+          zh
+            ? "账户默认，修改后用于后续调用。未设置时，有多个提供者则询问。"
+            : "Account defaults apply to future calls. If not set, ask when multiple providers are available."
+        }
+      >
         <Form>
           {items.map((item) => {
             const missing =
@@ -74,11 +81,6 @@ export function DefaultProviderSettings({
                         "yomni.host.browser.open": "打开网页",
                       }[item.id] ?? item.title)
                     : item.title
-                }
-                description={
-                  zh
-                    ? "账户默认，修改后用于后续调用。"
-                    : "Account default for future calls."
                 }
               >
                 <Select

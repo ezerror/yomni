@@ -1,4 +1,4 @@
-/* Optional settings skin. Mirrors the shipped Codex section/group/row hierarchy. */
+/* Shared compact settings hierarchy for host and isolated plugin surfaces. */
 .mu-scope.mu-settings-codex {
   --mu-settings-content-width: 800px;
   --mu-settings-wide-width: 1120px;
@@ -6,6 +6,8 @@
   --mu-settings-control-long: 360px;
   --mu-settings-control-width: 192px;
   --mu-settings-divider: color-mix(in srgb, var(--mu-ink) 12%, var(--mu-page));
+  --mu-settings-group-gap: 24px;
+  --mu-settings-group-inset: 14px;
 }
 .mu-scope.mu-settings-codex .mu-settings-workspace {
   border-radius: 8px;
@@ -66,7 +68,7 @@
 }
 .mu-scope.mu-settings-codex .mu-settings-heading {
   flex-wrap: wrap;
-  margin-bottom: 28px;
+  margin-bottom: 24px;
   gap: 16px;
   align-items: flex-start;
 }
@@ -82,9 +84,9 @@
 }
 .mu-scope.mu-settings-codex .mu-settings-heading h1 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 500;
-  line-height: 28px;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 30px;
   letter-spacing: -0.3px;
 }
 .mu-scope.mu-settings-codex .mu-settings-heading p {
@@ -96,11 +98,11 @@
 .mu-scope.mu-settings-codex .mu-settings-columns {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: var(--mu-settings-group-gap);
 }
 .mu-scope.mu-settings-codex .mu-settings-panel {
   padding: 0;
-  margin: 0 0 28px;
+  margin: 0 0 var(--mu-settings-group-gap);
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -111,30 +113,30 @@
   margin: 0;
 }
 .mu-scope.mu-settings-codex .mu-settings-panel > h2,
-.mu-scope.mu-settings-codex .mu-settings-panel-heading > h2 {
+.mu-scope.mu-settings-codex .mu-settings-panel-heading h2 {
   padding: 0;
-  margin: 0 0 10px;
-  font-size: 16px;
-  font-weight: 500;
-  line-height: 24px;
-  color: var(--mu-ink);
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  color: var(--mu-muted);
 }
 .mu-scope.mu-settings-codex .mu-settings-panel-body {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  padding: 0 var(--mu-settings-group-inset);
+  border: 1px solid var(--mu-settings-divider);
+  border-radius: 8px;
+  background: var(--mu-card);
   overflow: visible;
 }
 .mu-scope.mu-settings-codex .mu-settings-panel-description {
   margin: 0;
-  padding: 12px 16px;
+  padding: 10px 0;
   font-size: 12px;
   line-height: 18px;
 }
 .mu-scope.mu-settings-codex .mu-settings-panel-body > .settings-description {
   margin: 0;
-  padding: 10px 16px;
+  padding: 12px 0;
   font-size: 12px;
   line-height: 18px;
 }
@@ -142,7 +144,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 10px 16px;
+  padding: 10px 0;
   border-top: 1px solid var(--mu-settings-divider);
 }
 .mu-scope.mu-settings-codex .mu-settings-panel-body > .mu-action-tile {
@@ -150,7 +152,7 @@
   margin: 0;
   border: 0;
   border-top: 1px solid var(--mu-settings-divider);
-  border-radius: 0 0 16px 16px;
+  border-radius: 0;
   box-shadow: none;
   background: transparent;
 }
@@ -164,9 +166,9 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  min-height: 55px;
-  gap: 24px;
-  padding: 11px 0;
+  min-height: 44px;
+  gap: 16px;
+  padding: 7px 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -174,12 +176,18 @@
 .mu-scope.mu-settings-codex .mu-settings-page .mu-form-item + .mu-form-item {
   border-top: 1px solid var(--mu-settings-divider);
 }
+.mu-scope.mu-settings-codex .mu-settings-panel-body > .mu-form + .mu-form {
+  border-top: 1px solid var(--mu-settings-divider);
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-body > .mu-form:empty {
+  display: none;
+}
 .mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-copy {
   flex: 1;
   min-width: 0;
 }
 .mu-scope.mu-settings-codex .mu-settings-page .mu-form-item-copy strong {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 20px;
 }
@@ -217,8 +225,9 @@
 }
 .mu-scope.mu-settings-codex .mu-settings-page .mu-select-trigger,
 .mu-scope.mu-settings-codex .mu-color-picker-trigger {
-  min-height: 32px;
-  border-radius: 8px;
+  min-height: 28px;
+  padding-block: 4px;
+  border-radius: 6px;
   background: transparent;
   box-shadow: none;
   font-size: 13px;
@@ -238,8 +247,9 @@
 }
 
 .mu-scope.mu-settings-codex .mu-settings-page .mu-button {
-  min-height: 32px;
-  border-radius: 8px;
+  min-height: 28px;
+  padding-block: 4px;
+  border-radius: 6px;
   font-size: 13px;
 }
 .mu-scope.mu-settings-codex .mu-settings-disclosure {
@@ -259,7 +269,7 @@
   .mu-settings-page
   > .mu-settings-columns
   + .mu-settings-panel {
-  margin-top: 28px;
+  margin-top: var(--mu-settings-group-gap);
 }
 .mu-scope.mu-settings-codex
   .mu-animated-sidebar-provider[data-sidebar-state="collapsed"]
@@ -459,12 +469,33 @@
 .mu-settings-panel-actions {
   flex: none;
 }
+.mu-settings-panel-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.mu-settings-panel-label > h2 {
+  overflow-wrap: anywhere;
+}
+.mu-scope .mu-settings-panel-label .mu-settings-panel-help,
+.mu-scope.mu-settings-codex .mu-settings-panel-label .mu-settings-panel-help {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0;
+  border-radius: 4px;
+}
 .mu-scope.mu-settings-codex .mu-settings-panel-heading {
-  margin: 0 0 14px;
-  min-height: 28px;
+  margin: 0 0 8px;
+  min-height: 20px;
 }
 .mu-scope.mu-settings-codex .mu-settings-panel-heading h2 {
   margin: 0;
+}
+.mu-scope.mu-settings-codex .mu-settings-panel-label .mu-settings-panel-help {
+  margin-block: -2px;
 }
 
 /* Shared controls for settings pages and their dialogs. */
@@ -580,9 +611,20 @@
   align-items: center;
   min-width: 0;
 }
+.mu-scope.mu-settings-codex .mu-select-trigger > span:first-child {
+  flex: 1;
+  overflow: hidden;
+}
 .mu-scope.mu-settings-codex .mu-select-trigger .mu-select-item-label {
   display: flex;
+  min-width: 0;
   line-height: 18px;
+}
+.mu-scope.mu-settings-codex .mu-select-trigger .mu-select-item-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .mu-scope.mu-settings-codex .mu-select-trigger svg,
 .mu-scope.mu-settings-codex .mu-input-icon svg,
@@ -924,5 +966,30 @@
     min-width: 0;
     width: 100%;
     max-width: none;
+  }
+}
+@media (pointer: coarse) {
+  .mu-scope .mu-settings-panel-label .mu-settings-panel-help,
+  .mu-scope.mu-settings-codex .mu-settings-panel-label .mu-settings-panel-help {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+}
+@container (max-width: 420px) {
+  .mu-scope.mu-settings-codex .mu-settings-panel .mu-form-item-inline {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding-block: 9px;
+  }
+  .mu-scope.mu-settings-codex
+    .mu-settings-panel
+    .mu-form-item-inline
+    .mu-form-item-control {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
   }
 }

@@ -145,7 +145,7 @@ export function Select({ label, value, defaultValue, onValueChange, options, chi
     {children ?? <>
     <RSelect.Trigger className={cx("mu-select-trigger", width === "compact" && "mu-select-trigger-compact", className)} aria-label={label}><RSelect.Value placeholder={placeholder} /><RSelect.Icon><ChevronDown size={15} aria-hidden /></RSelect.Icon></RSelect.Trigger>
     <RSelect.Portal container={portal ?? undefined}><RSelect.Content className="mu-select-content" position="popper" sideOffset={5} collisionPadding={8}>
-      <RSelect.Viewport>{options?.map((option) => <RSelect.Item key={option.value} value={option.value} disabled={option.disabled} className="mu-select-item"><RSelect.ItemText><span className="mu-select-item-label">{option.icon && <span className="mu-select-item-icon" aria-hidden>{option.icon}</span>}{option.label}</span></RSelect.ItemText>{option.description && <small>{option.description}</small>}<RSelect.ItemIndicator><Check size={14} aria-hidden /></RSelect.ItemIndicator></RSelect.Item>)}</RSelect.Viewport>
+      <RSelect.Viewport>{options?.map((option) => <RSelect.Item key={option.value} value={option.value} disabled={option.disabled} className="mu-select-item"><RSelect.ItemText><span className="mu-select-item-label">{option.icon && <span className="mu-select-item-icon" aria-hidden>{option.icon}</span>}<span className="mu-select-item-text">{option.label}</span></span></RSelect.ItemText>{option.description && <small>{option.description}</small>}<RSelect.ItemIndicator><Check size={14} aria-hidden /></RSelect.ItemIndicator></RSelect.Item>)}</RSelect.Viewport>
     </RSelect.Content></RSelect.Portal>
     </>}
   </RSelect.Root>;

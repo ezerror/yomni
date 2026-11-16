@@ -53,12 +53,12 @@ export function ProviderApprovalSettings({
   return (
     <SettingsPanel
       title={zh ? "已允许的提供者委托" : "Allowed provider delegations"}
-    >
-      <p className="settings-description">
-        {zh
+      help={
+        zh
           ? "当前项目中选择“始终允许”的授权。撤销后，下次调用重新询问。"
-          : "Always-allow approvals for this project. Revoking asks again next time."}
-      </p>
+          : "Always-allow approvals for this project. Revoking asks again next time."
+      }
+    >
       <Form>
         {items.map((item) => (
           <FormItem

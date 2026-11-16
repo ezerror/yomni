@@ -5,9 +5,16 @@ import {
   type HTMLAttributes,
   type FormHTMLAttributes,
 } from "react";
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight } from "./icons.js";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Info,
+} from "./icons.js";
 import { useLabel } from "./provider.js";
 import { cx } from "./provider.js";
+import { IconButton } from "./primitives.js";
 import { Tooltip } from "./tooltip.js";
 export interface SettingsPageProps {
   title: string;
@@ -64,6 +71,8 @@ export function SettingsExtensionItems({
 export interface SettingsPanelProps extends HTMLAttributes<HTMLElement> {
   title: string;
   description?: string;
+  /** Supplementary guidance, available through the shared heading tooltip. */
+  help?: string;
   variant?: "card" | "preferences";
   actions?: ReactNode;
   children: ReactNode;
@@ -71,6 +80,7 @@ export interface SettingsPanelProps extends HTMLAttributes<HTMLElement> {
 export function SettingsPanel({
   title,
   description,
+  help,
   variant = "card",
   actions,
   children,
@@ -89,7 +99,21 @@ export function SettingsPanel({
       aria-labelledby={id}
     >
       <div className="mu-settings-panel-heading">
-        <h2 id={id}>{title}</h2>
+        <div className="mu-settings-panel-label">
+          <h2 id={id}>{title}</h2>
+          {help && (
+            <Tooltip content={help}>
+              <IconButton
+                variant="ghost"
+                size="icon"
+                className="mu-settings-panel-help"
+                aria-label={title}
+              >
+                <Info size={14} aria-hidden />
+              </IconButton>
+            </Tooltip>
+          )}
+        </div>
         {actions && <div className="mu-settings-panel-actions">{actions}</div>}
       </div>
       <div className="mu-settings-panel-body">
