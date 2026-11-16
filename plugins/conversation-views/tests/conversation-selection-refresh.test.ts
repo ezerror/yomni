@@ -114,10 +114,15 @@ const deferred = <T>() => {
   });
   return { promise, resolve };
 };
-const render = (key = "mode-b") => {
+const render = (key = "mode-b", createConversation?: () => Promise<string>) => {
   state.cursor = 0;
   state.effects = [];
-  const value = useConversations("independent", undefined, { key }, "account");
+  const value = useConversations(
+    "independent",
+    undefined,
+    { key, createConversation },
+    "account",
+  );
   for (const effect of state.effects) effect();
   return value;
 };
@@ -302,4 +307,31 @@ it("retains a newly selected empty conversation rather than reopening the last p
   render("mode-b");
   render("mode-a");
   expect(render("mode-a").active?.id).toBe("new-empty");
+});
+
+it("keeps mode drafts local and materializes the correct owner only on first send", async () => {
+  const createConversation = vi.fn(async () => "owned-chat");
+  let hook = render("assistant", createConversation);
+  await hook.refresh();
+  hook.newDraft();
+  hook.newDraft();
+  expect(createConversation).not.toHaveBeenCalled();
+  expect(state.create).not.toHaveBeenCalled();
+  hook = render("assistant", createConversation);
+  await hook.send("first message", {
+    profileId: "profile",
+    model: "model",
+    reasoningEffort: "none",
+  });
+  expect(createConversation).toHaveBeenCalledTimes(1);
+  expect(state.create).not.toHaveBeenCalled();
+  expect(state.start.mock.calls[0][0].sessionId).toBe("owned-chat");
+  hook = render("assistant", createConversation);
+  expect(hook.active?.id).toBe("owned-chat");
+  await hook.send("second message", {
+    profileId: "profile",
+    model: "model",
+    reasoningEffort: "none",
+  });
+  expect(createConversation).toHaveBeenCalledTimes(1);
 });

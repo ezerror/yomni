@@ -16,7 +16,7 @@ export function ConversationWelcome({
   className,
 }: {
   icon: ReactNode;
-  title: ReactNode;
+  title?: ReactNode;
   context?: ReactNode;
   hero?: ReactNode;
   body?: ReactNode;
@@ -25,7 +25,7 @@ export function ConversationWelcome({
   return (
     <section className={cx("mu-chat-empty mu-conversation-welcome", className)}>
       {hero ?? <span className="mu-chat-empty-icon">{icon}</span>}
-      <h2>{title}</h2>
+      {title != null && title !== "" && <h2>{title}</h2>}
       {context && <div className="mu-welcome-context">{context}</div>}
       {body && <div className="mu-welcome-body">{body}</div>}
     </section>

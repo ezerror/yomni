@@ -767,6 +767,7 @@ function ProjectApp({
       ? {
           key: `${modeId}:${modeContext?.key ?? ""}`,
           executor: modeContext?.executor,
+          createConversation: modeContext?.createConversation,
         }
       : undefined,
     accountKey,
@@ -1346,6 +1347,15 @@ function ProjectApp({
       setBoundContext(bindModeContext(value));
     },
   );
+  const openModeDraft = useStableEvent(() => {
+    modeController.signal.throwIfAborted();
+    onCancelNavigation();
+    setWorkbench("home");
+    setSourceTarget(undefined);
+    setSettings(null);
+    conversations.newDraft();
+    window.dispatchEvent(new Event("pal.conversation-created-draft"));
+  });
   const workspaceApi = useMemo<
     PluginWorkspaceModeProps<React.ReactNode>["api"]
   >(
@@ -1362,6 +1372,7 @@ function ProjectApp({
           }) as Promise<T>;
         },
       },
+      newDraft: openModeDraft,
       openConversation: async (id) => {
         modeController.signal.throwIfAborted();
         await openModeConversation(id);
@@ -1424,6 +1435,7 @@ function ProjectApp({
       modeHandle,
       modeController,
       openModeConversation,
+      openModeDraft,
       openModeSettings,
       openModeFile,
       updateModeContext,

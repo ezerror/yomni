@@ -52,7 +52,7 @@ export function ConversationWelcome({
   contributionsEnabled?: boolean;
   className?: string;
   icon: ReactNode;
-  title: string;
+  title?: string | undefined;
   projectSelector?: ((variant: "inline" | "composer") => ReactNode) | undefined;
   projectId: string;
   sessionId?: string | undefined;
@@ -121,10 +121,12 @@ export function ConversationWelcome({
         ) : undefined
       }
       body={
-        <>
-          {actions}
-          {render(slot("body"))}
-        </>
+        actions || slot("body").length ? (
+          <>
+            {actions}
+            {render(slot("body"))}
+          </>
+        ) : undefined
       }
     />
   );

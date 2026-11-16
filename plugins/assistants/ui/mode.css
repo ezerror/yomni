@@ -18,6 +18,12 @@
 .assistant-plugin-chat[hidden] {
   display: none;
 }
+.assistant-plugin-native .mu-conversation-welcome .mu-chat-empty-icon {
+  margin-bottom: 0;
+}
+.assistant-plugin-native.workspace.new-conversation .empty-state {
+  margin-bottom: 20px;
+}
 .assistant-plugin-content > .mu-assistant-profile {
   flex: 1;
   min-height: 0;

@@ -731,39 +731,6 @@ export function useAssistantControls({
         )}
       </AssistantProfileLayout>
     ) : null;
-  const welcomeActions = (
-    <div className="assistant-welcome-actions">
-      <Button
-        variant="quiet"
-        size="small"
-        onClick={() => openProfile()}
-        disabled={!active}
-      >
-        <Bot size={14} />
-        {t("profileShort")}
-      </Button>
-      <Button
-        variant="quiet"
-        size="small"
-        onClick={() =>
-          onOpenWorkspace ? onOpenWorkspace() : openProfile("workspace")
-        }
-        disabled={!active}
-      >
-        <Folder size={14} />
-        {t("workspace")}
-      </Button>
-      <Button
-        variant="quiet"
-        size="small"
-        onClick={() => openMemory()}
-        disabled={!active}
-      >
-        <Brain size={14} />
-        {t("memoryShort")}
-      </Button>
-    </div>
-  );
   const overview = active ? (
     <AssistantOverviewPanel
       title={t("overview")}
@@ -862,7 +829,6 @@ export function useAssistantControls({
     profileSection,
     openProfile,
     closeProfile,
-    welcomeActions,
     overview,
     history,
     historyLoading,

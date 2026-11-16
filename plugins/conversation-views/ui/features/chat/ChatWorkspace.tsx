@@ -2560,7 +2560,13 @@ export function ChatWorkspace({
                   <ConversationWelcome
                     className="empty-state"
                     icon={presentation.welcomeIcon ?? <AppMark />}
-                    title={presentation.title ?? t("conversation.emptyTitle")}
+                    title={
+                      presentation.welcomeTitle === null
+                        ? undefined
+                        : (presentation.welcomeTitle ??
+                          presentation.title ??
+                          t("conversation.emptyTitle"))
+                    }
                     projectId={projectId}
                     sessionId={conversation?.id}
                     draftGeneration={draftGeneration}
@@ -2829,7 +2835,13 @@ export function ChatWorkspace({
                 <ConversationWelcome
                   className="empty-state"
                   icon={presentation.welcomeIcon ?? <AppMark />}
-                  title={presentation.title ?? t("conversation.emptyTitle")}
+                  title={
+                    presentation.welcomeTitle === null
+                      ? undefined
+                      : (presentation.welcomeTitle ??
+                        presentation.title ??
+                        t("conversation.emptyTitle"))
+                  }
                   projectId={projectId}
                   sessionId={conversation?.id}
                   draftGeneration={draftGeneration}

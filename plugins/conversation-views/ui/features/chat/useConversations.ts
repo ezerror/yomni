@@ -34,6 +34,7 @@ import type {
 export interface ConversationModeScope {
   readonly key: string;
   readonly executor?: ConversationExecutorRef | undefined;
+  readonly createConversation?: (() => Promise<string>) | undefined;
 }
 
 /** Owns selection and draft lifecycle; persistence remains behind the desktop bridge. */
@@ -402,7 +403,13 @@ export function useConversations(
         setRestoring(false);
     }
   }
-  function createDraft(hidden = false): Promise<Conversation> {
+  async function createDraft(hidden = false): Promise<Conversation> {
+    if (mode?.createConversation) {
+      const id = await mode.createConversation();
+      const conversation = await conversationApi.get(id as SessionId);
+      if (!conversation) throw new Error(t("conversation.refreshFailed"));
+      return conversation;
+    }
     return conversationApi.create(
       projectId,
       hidden ? { hidden: true } : undefined,

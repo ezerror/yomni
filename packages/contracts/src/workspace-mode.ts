@@ -40,6 +40,8 @@ export interface WorkspaceModeContext {
   readonly defaultSelection?: ModelSelection | undefined;
   /** Renderer-owned action for the standard New shortcut; it must use declared plugin commands. */
   readonly newConversation?: (() => void | Promise<void>) | undefined;
+  /** Materialize a mode-owned draft only when a session is needed. */
+  readonly createConversation?: (() => Promise<string>) | undefined;
 }
 
 export interface NativeConversationPresentation<TNode = unknown> {
@@ -48,6 +50,8 @@ export interface NativeConversationPresentation<TNode = unknown> {
   readonly headerActions?: TNode | undefined;
   readonly welcomeActions?: TNode | undefined;
   readonly welcomeIcon?: TNode | undefined;
+  /** null omits the welcome heading while preserving the header title. */
+  readonly welcomeTitle?: string | null | undefined;
   readonly executor?: ConversationExecutorRef | undefined;
   readonly defaultSelection?: ModelSelection | undefined;
   readonly contextKey?: string | undefined;
@@ -90,6 +94,8 @@ export interface PluginWorkspaceModeProps<TNode = unknown> {
       execute<T = unknown>(id: string, input: unknown): Promise<T>;
     };
     openConversation(sessionId: string): Promise<void>;
+    /** Open a local draft without creating a persisted conversation. */
+    newDraft(): void;
     openFile(path: string): Promise<void>;
     openPanel(id: string, resource?: string): Promise<void>;
     openSettings(page?: string): void;

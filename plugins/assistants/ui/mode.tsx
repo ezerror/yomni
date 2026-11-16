@@ -59,6 +59,7 @@ function AssistantWorkspace({
     assistants.items.find((item) => item.id === selected) ??
     assistants.items[0];
   const [opening, setOpening] = React.useState(false);
+  const [draftRequest, setDraftRequest] = React.useState<{ id: string }>();
   const [openFailed, setOpenFailed] = React.useState(false);
   const [ownership, setOwnership] =
     React.useState<AssistantConversationOwnership>();
@@ -97,15 +98,32 @@ function AssistantWorkspace({
   }, [snapshot.navigation?.id, snapshot.navigation?.contextKey]);
 
   const openAssistant = React.useCallback(
-    async (id: string, fresh = false): Promise<boolean> => {
+    async (
+      id: string,
+      fresh = false,
+      ensureSession = false,
+    ): Promise<boolean> => {
       const attempt = navigation.current.begin(undefined, id);
       bootstrapStarted.current = true;
+      setDraftRequest(undefined);
       setSelected(id);
       setOpening(true);
       setOpenFailed(false);
       setWorkspaceFailed(false);
       try {
-        const conversation = await assistants.open(id, { fresh });
+        const history = fresh
+          ? []
+          : unwrapHostResult(await client.assistants.conversations(id));
+        if (api.signal.aborted || !navigation.current.isCurrent(attempt))
+          return false;
+        if (
+          !ensureSession &&
+          (fresh || !history.some((item) => !item.archived))
+        ) {
+          setDraftRequest({ id });
+          return true;
+        }
+        const conversation = await assistants.open(id);
         if (conversation.assistant?.id !== id)
           throw new Error(
             "The assistant chat is unavailable. Reopen the assistant and try again.",
@@ -302,7 +320,7 @@ function AssistantWorkspace({
         if (!active) return;
         if (
           !assistantConversationReady(snapshot, ownership, active.executor) &&
-          !(await openAssistant(active.id))
+          !(await openAssistant(active.id, false, true))
         )
           return;
         await api.openFile(".");
@@ -328,6 +346,12 @@ function AssistantWorkspace({
         executor: contextAssistant.executor,
         defaultSelection: contextAssistant.selection,
         newConversation,
+        createConversation: async () => {
+          const conversation = await assistants.open(contextAssistant.id, {
+            fresh: true,
+          });
+          return conversation.id;
+        },
       });
     else if (unownedConversation || !assistants.loading) api.setContext(null);
   }, [
@@ -339,6 +363,12 @@ function AssistantWorkspace({
     unownedConversation,
     assistants.loading,
   ]);
+  React.useEffect(() => {
+    if (draftRequest && snapshot.context?.key === draftRequest.id) {
+      api.newDraft();
+      setDraftRequest(undefined);
+    }
+  }, [api, draftRequest, snapshot.context?.key]);
   React.useEffect(() => () => api.setContext(null), [api]);
   React.useEffect(() => {
     if (
@@ -454,14 +484,21 @@ function AssistantWorkspace({
               />
             ),
             headerActions: controls.header,
-            welcomeActions: controls.welcomeActions,
+            welcomeTitle: null,
             executor: contextAssistant?.executor,
             defaultSelection: contextAssistant?.selection,
             hidden: home && controls.profileOpen,
             pending:
               opening ||
               !active ||
-              !assistantConversationReady(snapshot, ownership, active.executor),
+              (snapshot.sessionId
+                ? !assistantConversationReady(
+                    snapshot,
+                    ownership,
+                    active.executor,
+                  )
+                : snapshot.context?.key !== active.id ||
+                  assistantNavigationPending(snapshot)),
             showProjectSelector: false,
             showSourceBadge: false,
             showMetrics: false,
