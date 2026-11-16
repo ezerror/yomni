@@ -20,20 +20,20 @@
       }
     },
     {
+      "sha256": "00f183b8694fca23a97b7d94805fafd7dbd1d542d0a1edc1e24f23784ce1461d",
+      "generation": "279a3a482640506097f59015721ff5aead756ea921fbf33ef9492ae09e6c6ae7",
       "id": "pal.agent-tools",
       "version": "1.0.0",
-      "directory": "agent-tools",
-      "package": "pal.agent-tools-1.0.0-win32-x64-149-ad7060afb6d3.pal.tgz",
+      "package": "pal.agent-tools-1.0.0-win32-x64-149-279a3a482640.pal.tgz",
       "packageName": "@yomni/plugin-agent-tools",
-      "sha256": "a8ecf0464eb84cda3ca9d5b341e2ef3613be75b27aa70cd49714a581486c0e33",
-      "generation": "ad7060afb6d3b29baaf4215f029890a0271665719352865cadd8fee83b04a2ae",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
+      "directory": "agent-tools",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/agent-tools",
-        "commit": "5717b69a54bf99adca4f4442bcc2bb7f9f81daa6",
+        "commit": "6ce3334171ab68f2e375f29bd929162b686aec3a",
         "dirty": true
       }
     },

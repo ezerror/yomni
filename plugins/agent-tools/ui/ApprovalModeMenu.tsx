@@ -89,15 +89,13 @@ export function ApprovalModeMenu() {
       >
         <Tooltip content={active.title}>
           <summary role="button" aria-label={active.title}>
-            <ActiveIcon size={15} />
+            <ActiveIcon size={14} />
             <span>{active.title}</span>
             <ChevronDown size={13} />
           </summary>
         </Tooltip>
         <MenuSurface className="approval-mode-popover">
-          <p>
-            {zh ? "应如何批准 Yomni 操作？" : "How should Yomni approve actions?"}
-          </p>
+          <p>{zh ? "操作权限" : "Action permissions"}</p>
           {options.map((item) => {
             const Icon = item.icon;
             return (
@@ -106,18 +104,21 @@ export function ApprovalModeMenu() {
                 key={item.value}
                 data-mode={item.value}
                 disabled={busy}
+                aria-pressed={item.value === mode}
                 className={item.value === mode ? "selected" : ""}
                 onClick={(event) => {
                   void update(item.value);
                   event.currentTarget.closest("details")!.open = false;
                 }}
               >
-                <Icon size={17} />
+                <Icon size={16} />
                 <span>
                   <strong>{item.title}</strong>
                   <small>{item.description}</small>
                 </span>
-                {item.value === mode && <Check size={15} />}
+                <span className="approval-mode-check" aria-hidden="true">
+                  {item.value === mode && <Check size={14} />}
+                </span>
               </button>
             );
           })}
