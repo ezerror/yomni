@@ -1,6 +1,8 @@
 import { _electron as electron, expect } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
@@ -493,6 +495,14 @@ try {
     "Removing the final assistant keeps conversation records and exposes a working create action",
   );
   assert.deepEqual(errors, []);
+  assert.deepEqual(
+    logs.filter((value) =>
+      /Service binding unavailable|Frontend service must be a declared data service/.test(
+        value,
+      ),
+    ),
+    [],
+  );
   console.log(JSON.stringify({ artifacts, checks }));
 } catch (error) {
   if (page)
@@ -509,23 +519,17 @@ try {
   server.closeAllConnections();
   server.close();
   if (application) {
-    let timer;
-    try {
-      await Promise.race([
-        (async () => {
-          // Isolated fixture shutdown bypasses background provider teardown.
-          await application.evaluate(({ app }) => app.exit(0)).catch(() => {});
-          await application.close();
-        })(),
-        new Promise((resolve) => {
-          timer = setTimeout(() => {
-            application.process().kill();
-            resolve();
-          }, 8000);
-        }),
-      ]);
-    } finally {
-      clearTimeout(timer);
+    const child = application.process();
+    await Promise.race([
+      application.evaluate(({ app }) => app.exit(0)).catch(() => {}),
+      new Promise((done) => setTimeout(done, 2000)),
+    ]);
+    if (child.exitCode === null) {
+      await promisify(execFile)(
+        "taskkill",
+        ["/PID", String(child.pid), "/T", "/F"],
+        { windowsHide: true },
+      ).catch(() => {});
     }
   }
   process.exit(process.exitCode ?? 0);

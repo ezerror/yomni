@@ -10,6 +10,7 @@
     }
   },
   "permissions": [
+    "pal.plugins.read",
     "pal.ssh.read",
     "pal.ssh.manage",
     "pal.ssh.connect",
@@ -664,6 +665,14 @@
     }
   },
   "consumes": {
+    "pluginCatalog": {
+      "contract": "pal.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
     "secureStorage": {
       "contract": "pal.platform.secure-storage",
       "apiVersion": 1,

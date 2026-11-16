@@ -1,4 +1,4 @@
-import { StrictMode, useState } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as ReactDom from "react-dom";
 import * as ReactI18next from "react-i18next";
@@ -9,10 +9,7 @@ import { configurePluginModules } from "@yomni/ui/plugin-module";
 import { focusRingReset } from "@yomni/ui/public-dialog-styles";
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import { ApplicationPlatformProvider } from "@yomni/plugin-sdk/application-react-context";
-import {
-  ApplicationContribution,
-  mountBrowserGuests,
-} from "@yomni/ui-runtime";
+import { ApplicationContribution, mountBrowserGuests } from "@yomni/ui-runtime";
 import { i18n } from "./i18n";
 import WorkspaceRoot from "./app/WorkspaceRoot";
 import { DesktopAppearanceProvider } from "./app/DesktopAppearanceProvider";
@@ -45,17 +42,34 @@ for (const dispose of [disposeGuests, disposeAppearance]) {
   window.addEventListener("pagehide", dispose, { once: true });
 }
 
+function WorkspacePresence({
+  onChange,
+  children,
+}: {
+  onChange(value: boolean): void;
+  children: import("react").ReactNode;
+}) {
+  useEffect(() => {
+    onChange(true);
+    return () => onChange(false);
+  }, [onChange]);
+  return children;
+}
+
 function Application() {
+  const [workspaceAvailable, setWorkspaceAvailable] = useState(false);
   const [accountKey, setAccountKey] = useState("");
   const [notificationClientId] = useState(() => crypto.randomUUID());
   const workspace = (
-    <ApplicationPlatformProvider platform={platform}>
-      <WorkspaceRoot
-        key={accountKey}
-        accountKey={accountKey}
-        notificationClientId={notificationClientId}
-      />
-    </ApplicationPlatformProvider>
+    <WorkspacePresence onChange={setWorkspaceAvailable}>
+      <ApplicationPlatformProvider platform={platform}>
+        <WorkspaceRoot
+          key={accountKey}
+          accountKey={accountKey}
+          notificationClientId={notificationClientId}
+        />
+      </ApplicationPlatformProvider>
+    </WorkspacePresence>
   );
   return (
     <>
@@ -65,7 +79,10 @@ function Application() {
         fallback={workspace}
       />
       <DesktopAppearanceProvider overlay>
-        <ApplicationContribution slot="pal.app-shell.effects" />
+        <ApplicationContribution
+          slot="pal.app-shell.effects"
+          ownerProps={{ workspaceAvailable }}
+        />
         <ApplicationContribution slot="pal.app-shell.public-interactions" />
       </DesktopAppearanceProvider>
     </>

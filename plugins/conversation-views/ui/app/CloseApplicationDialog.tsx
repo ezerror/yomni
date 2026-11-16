@@ -4,7 +4,6 @@ import { Button } from "@yomni/ui/primitives";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { applicationPlatform } from "@yomni/plugin-sdk/application";
 import {
-  observeAccountSession,
   observePluginChanges,
   applicationServices,
 } from "@yomni/plugin-sdk/application-clients";
@@ -16,7 +15,9 @@ import {
   workbenchTrayMenu,
 } from "./workbench-tray";
 
-export function CloseApplicationDialog() {
+export function CloseApplicationDialog({
+  workspaceAvailable = true,
+}: { workspaceAvailable?: boolean } = {}) {
   const { t } = useTranslation("core");
   const [state, setState] = useState({ open: false, tray: false });
   const [remember, setRemember] = useState(false);
@@ -33,15 +34,16 @@ export function CloseApplicationDialog() {
     };
     const refresh = async () => {
       const current = ++version;
-      const { session } = await services.userAccounts.snapshot();
       const [conversations, behavior] = await Promise.all([
-        session.user ? services.conversations.catalog().catch(() => []) : [],
+        workspaceAvailable
+          ? services.conversations.catalog().catch(() => [])
+          : [],
         closeBehavior().catch(() => "ask" as const),
       ]);
       if (!active || current !== version) return;
       const tray = await platform.tray.set({
         tooltip: "Yomni",
-        menu: workbenchTrayMenu(conversations, behavior, !!session.user, t),
+        menu: workbenchTrayMenu(conversations, behavior, workspaceAvailable, t),
       });
       if (active && current === version)
         setState((value) => ({ ...value, tray }));
@@ -53,9 +55,8 @@ export function CloseApplicationDialog() {
     };
     const unsubscribe = platform.window.onCloseRequested(() => {
       void (async () => {
-        const { session } = await services.userAccounts.snapshot();
         if (!active) return;
-        if (!session.user) return platform.window.completeClose("close");
+        if (!workspaceAvailable) return platform.window.completeClose("close");
         const behavior = await closeBehavior().catch(() => "ask" as const);
         if (!active) return;
         if (behavior === "exit") return services.application.quit();
@@ -95,7 +96,6 @@ export function CloseApplicationDialog() {
           );
       })().catch(console.warn);
     });
-    const accounts = observeAccountSession(schedule);
     const plugins = observePluginChanges(schedule);
     const conversations = services.conversations.onChanged(schedule);
     const runs = runApi.onEvent((event) => {
@@ -117,12 +117,11 @@ export function CloseApplicationDialog() {
       unsubscribe();
       activate();
       action();
-      accounts();
       plugins();
       conversations();
       runs();
     };
-  }, [t]);
+  }, [t, workspaceAvailable]);
   const choose = async (choice: "cancel" | "tray" | "exit") => {
     if (busy) return;
     setBusy(true);

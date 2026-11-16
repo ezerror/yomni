@@ -75,10 +75,10 @@ vi.mock("../ui/app/window-preferences", () => ({
 }));
 import { CloseApplicationDialog } from "../ui/app/CloseApplicationDialog";
 
-function render() {
+function render(workspaceAvailable = true) {
   hooks.cursor = 0;
   hooks.pending = [];
-  const result = CloseApplicationDialog();
+  const result = CloseApplicationDialog({ workspaceAvailable });
   for (const effect of hooks.pending) effect();
   return result;
 }
@@ -142,8 +142,7 @@ it("starts, refreshes and unmounts the tray with no Jump List platform API", asy
     id: "new-conversation",
     label: "tray.newConversation",
   });
-  for (const name of ["accounts", "plugins", "conversations"])
-    hooks.listeners.get(name)!();
+  for (const name of ["plugins", "conversations"]) hooks.listeners.get(name)!();
   hooks.listeners.get("runs")!({ type: "run.completed" });
   await vi.advanceTimersByTimeAsync(150);
   expect(hooks.platform.tray.set).toHaveBeenCalledTimes(2);
@@ -206,10 +205,8 @@ it("preserves ask, hide, exit and signed-out close policies", async () => {
   hooks.listeners.get("close")!();
   await flush();
   expect(hooks.services.application.quit).toHaveBeenCalledTimes(1);
-  hooks.services.userAccounts.snapshot.mockResolvedValue({
-    revision: 1,
-    session: { user: null },
-  });
+  render(false);
+  await flush();
   hooks.listeners.get("close")!();
   await flush();
   expect(hooks.platform.window.completeClose).toHaveBeenLastCalledWith("close");
@@ -226,4 +223,33 @@ it("opens confirmation without waiting for refreshed OAuth login methods", async
   await flush();
   expect(render().props.open).toBe(true);
   expect(hooks.services.userAccounts.session).not.toHaveBeenCalled();
+});
+
+it("supports an available workspace without an account provider", async () => {
+  delete hooks.services.userAccounts;
+  render();
+  await flush();
+  hooks.listeners.get("close")!();
+  await flush();
+  expect(render().props.open).toBe(true);
+  expect(console.warn).not.toHaveBeenCalled();
+});
+
+it("removes workspace actions while the account gate is closed and restores them on entry", async () => {
+  delete hooks.services.userAccounts;
+  render(false);
+  await flush();
+  expect(hooks.services.conversations.catalog).not.toHaveBeenCalled();
+  expect(hooks.platform.tray.set.mock.calls.at(-1)[0].menu).not.toContainEqual({
+    id: "new-conversation",
+    label: "tray.newConversation",
+  });
+  render(true);
+  await flush();
+  expect(hooks.services.conversations.catalog).toHaveBeenCalledTimes(1);
+  expect(hooks.platform.tray.set.mock.calls.at(-1)[0].menu).toContainEqual({
+    id: "new-conversation",
+    label: "tray.newConversation",
+  });
+  expect(console.warn).not.toHaveBeenCalled();
 });

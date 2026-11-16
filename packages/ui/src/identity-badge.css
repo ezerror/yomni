@@ -1,0 +1,132 @@
+.mu-identity-badge {
+  position: relative;
+  width: 100%;
+  max-width: 278px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 40px 3px 10px;
+  color: var(--mu-ink);
+}
+.mu-identity-badge-lanyard {
+  position: absolute;
+  left: calc(50% - 7px);
+  top: 0;
+  width: 14px;
+  height: 33px;
+  box-sizing: border-box;
+  border-inline: 1px solid var(--mu-line);
+  background: linear-gradient(
+    90deg,
+    var(--mu-soft),
+    var(--mu-page),
+    var(--mu-soft)
+  );
+}
+.mu-identity-badge-clip {
+  position: absolute;
+  z-index: 2;
+  left: calc(50% - 5px);
+  top: 25px;
+  width: 10px;
+  height: 25px;
+  box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, var(--mu-ink) 24%, var(--mu-line));
+  border-radius: 5px;
+  background: linear-gradient(
+    90deg,
+    var(--mu-soft),
+    var(--mu-page),
+    var(--mu-soft)
+  );
+  box-shadow: inset 0 0 0 1px var(--mu-page);
+}
+.mu-identity-badge-holder {
+  position: relative;
+  padding: 16px 5px 5px;
+  border: 1px solid color-mix(in srgb, var(--mu-ink) 16%, var(--mu-line));
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--mu-ink) 4%, var(--mu-page));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--mu-page) 80%, transparent),
+    0 8px 18px -12px color-mix(in srgb, var(--mu-ink) 35%, transparent);
+  transform: rotate(-1deg);
+}
+.mu-identity-badge-holder::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  left: calc(50% - 15px);
+  width: 30px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--mu-page);
+  box-shadow: inset 0 1px 1px var(--mu-line);
+}
+.mu-identity-badge-card {
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--mu-page);
+}
+.mu-identity-badge-face {
+  display: grid;
+  grid-template-columns: 94px minmax(0, 1fr);
+  min-height: 112px;
+}
+.mu-identity-badge-portrait {
+  display: grid;
+  place-items: center;
+  padding: 9px;
+  background: color-mix(in srgb, var(--mu-ink) 5%, var(--mu-page));
+}
+.mu-identity-badge-portrait > :is(img, svg) {
+  width: 76px;
+  height: 76px;
+  border-radius: 13px;
+}
+.mu-identity-badge-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 12px 12px 16px;
+  gap: 20px;
+}
+.mu-identity-badge-brand {
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--mu-muted);
+}
+.mu-identity-badge-copy > strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 550;
+}
+.mu-identity-badge-action.mu-button {
+  width: 100%;
+  min-height: 30px;
+  padding: 5px 10px;
+  gap: 6px;
+  border: 0;
+  border-top: 1px solid var(--mu-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--mu-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+.mu-identity-badge-action.mu-button:hover {
+  color: var(--mu-ink);
+  background: var(--mu-soft);
+}
+.mu-identity-badge-action > span {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

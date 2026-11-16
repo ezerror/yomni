@@ -59,26 +59,26 @@
       "id": "pal.app-assistants",
       "version": "1.0.0",
       "directory": "app-assistants",
-      "package": "pal.app-assistants-1.0.0-win32-x64-149-07ce7560375d.pal.tgz",
+      "package": "pal.app-assistants-1.0.0-win32-x64-149-2eaadafd3b4f.pal.tgz",
       "packageName": "@yomni/plugin-assistants",
-      "sha256": "18e79fb3872b4012c684dd5d68cb83c6dc0c2d103b445f7ff94f16634497a8f2",
-      "generation": "07ce7560375dacf2f0a12d3a22f008af50c2f85943e4e979db50aab22b969eda",
+      "sha256": "35623b5a6891f9393d3466cbbcf3625e06f6397ffb93c9f20a2263231b4251ae",
+      "generation": "2eaadafd3b4f67e7a3dc5b86e754c0dda2f094b0731ae2a5ce6c15356d6b4214",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/assistants",
-        "commit": "e6c5a5fb9d3a1a82cf5047f3cca18ef058e79729",
+        "commit": "647ca229b220e70f388f0c8785c1b4e38945a4f6",
         "dirty": true
       }
     },
     {
-      "sha256": "e7a8ef682d463c5865cb3287f48a88c1b11c46d85e6da9d40fab871aae125d5a",
-      "generation": "05ef3a9637c089a5411110b0675d5508172f360d5fd00dc532724b57a2535ea8",
+      "sha256": "5aa8b6d4e294eb320b98568445c131fcd1f63a95a8736e744c9ed7275b405929",
+      "generation": "8953daf6c05b0b6e4f0bbb98e39903cbd8a04ca3b9d965efd894fe47ca12cb45",
       "id": "pal.app-conversations",
       "version": "1.0.0",
-      "package": "pal.app-conversations-1.0.0-win32-x64-149-05ef3a9637c0.pal.tgz",
+      "package": "pal.app-conversations-1.0.0-win32-x64-149-8953daf6c05b.pal.tgz",
       "packageName": "@yomni/plugin-conversation-views",
       "platform": "win32",
       "arch": "x64",
@@ -87,7 +87,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "e6c5a5fb9d3a1a82cf5047f3cca18ef058e79729",
+        "commit": "647ca229b220e70f388f0c8785c1b4e38945a4f6",
         "dirty": true
       }
     },
@@ -113,17 +113,17 @@
       "id": "pal.app-shell",
       "version": "1.0.0",
       "directory": "app-shell",
-      "package": "pal.app-shell-1.0.0-win32-x64-149-4ef1809f6692.pal.tgz",
+      "package": "pal.app-shell-1.0.0-win32-x64-149-9322a40201ed.pal.tgz",
       "packageName": "@yomni/plugin-workbench",
-      "sha256": "ef9a2972be233974be604fe252b8eb5921043ad8ef10a5f9dfbf4265bc4590c3",
-      "generation": "4ef1809f6692837a88008331bd9b9b938b3f0c75cea0de9bc53caec5b491b850",
+      "sha256": "5e03659ef7c37b572a678f5f3183cc13ca96a148e2d6be0519305289a32435bd",
+      "generation": "9322a40201edbd362071a9d7723680a8e1a5d33b837c43c353edefc5330b8b46",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "e6c5a5fb9d3a1a82cf5047f3cca18ef058e79729",
+        "commit": "647ca229b220e70f388f0c8785c1b4e38945a4f6",
         "dirty": true
       }
     },
@@ -959,17 +959,17 @@
       "id": "pal.ssh",
       "version": "1.0.0",
       "directory": "ssh",
-      "package": "pal.ssh-1.0.0-win32-x64-149-34df6aab4ae0.pal.tgz",
+      "package": "pal.ssh-1.0.0-win32-x64-149-cf78ba2de4ab.pal.tgz",
       "packageName": "@yomni/plugin-ssh",
-      "sha256": "99b3b650685bdeeee871feb804e3f0c016b46d1b3b1608fcbd45fb9173eb0d69",
-      "generation": "34df6aab4ae042971aeab5e4dcca83c3a64f0da0830480e607877ab50631821d",
+      "sha256": "abd1d550fc4f099a3fe7af440313682e08ffaee57bbea8513c44a5d71f5a06f6",
+      "generation": "cf78ba2de4ab757251a7f54ad1b3d17760254691dd383124c68aff92c0184aa0",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/ssh",
-        "commit": "5717b69a54bf99adca4f4442bcc2bb7f9f81daa6",
+        "commit": "647ca229b220e70f388f0c8785c1b4e38945a4f6",
         "dirty": true
       }
     },

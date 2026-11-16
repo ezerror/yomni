@@ -18,6 +18,7 @@ import {
   type ConversationSummary,
 } from "../shared/types";
 import {
+  IdentityBadge,
   Button,
   DialogNotice,
   IconButton,
@@ -767,19 +768,17 @@ export function useAssistantControls({
         </div>
       }
     >
-      <div className="assistant-overview-identity">
-        <span className="mu-assistant-avatar">
+      <IdentityBadge
+        name={active.name}
+        portrait={
           <AssistantAvatar
             identity={active.id}
             avatar={active.avatar}
-            size={32}
+            size={76}
           />
-        </span>
-        <strong>{active.name}</strong>
-        <Button variant="quiet" size="small" onClick={() => openProfile()}>
-          {t("profileShort")}
-        </Button>
-      </div>
+        }
+        action={{ label: t("profileShort"), onSelect: () => openProfile() }}
+      />
       <section className="assistant-overview-section">
         <div className="assistant-overview-section-heading">
           <h3>{t("recentChats")}</h3>

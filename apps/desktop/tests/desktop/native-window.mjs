@@ -49,7 +49,26 @@ export async function resizeNativeWorkbench(application, page, width, height) {
     { width, height },
   );
   await expect
-    .poll(() => page.evaluate(() => [innerWidth, innerHeight]))
+    .poll(async () => {
+      const viewport = await page.evaluate(() => [innerWidth, innerHeight]);
+      if (viewport[0] !== width || viewport[1] !== height) {
+        // Windows may finish restoring its previous bounds after unmaximize fires.
+        await application.evaluate(
+          ({ BrowserWindow }, { width, height }) => {
+            const window = BrowserWindow.getAllWindows().find(
+              (candidate) =>
+                candidate.webContents.getURL().startsWith("pal-application:") &&
+                new URL(candidate.webContents.getURL()).pathname.endsWith(
+                  "/index.html",
+                ),
+            );
+            window?.setContentSize(width, height);
+          },
+          { width, height },
+        );
+      }
+      return page.evaluate(() => [innerWidth, innerHeight]);
+    })
     .toEqual([width, height]);
   await expectNativeWorkbenchViewport(application, page);
 }

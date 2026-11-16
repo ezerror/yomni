@@ -5,13 +5,10 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
-import { prepareBundledPlugins } from "../../../tools/bundled-plugins.mjs";
-import {
-  workbenchPage,
-  nativeServiceCall,
-} from "../../../apps/desktop/tests/desktop/native-services.mjs";
-import { resizeNativeWorkbench } from "../../../apps/desktop/tests/desktop/native-window.mjs";
-const workspace = fileURLToPath(new URL("../../../", import.meta.url));
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { workbenchPage, nativeServiceCall } from "./native-services.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
+const workspace = fileURLToPath(new URL("../../../../", import.meta.url));
 const appRoot = join(workspace, "apps/desktop");
 const artifacts = join(
   appRoot,
@@ -126,9 +123,20 @@ try {
   record(
     "Create with selected avatar; 12 assets loaded; nested Escape closes picker only; sidebar and chat agree",
   );
-  await sidebar
-    .getByRole("button", { name: "个人档案: 音乐搭档", exact: true })
-    .click();
+  const badge = page.locator(".mu-identity-badge");
+  const showBadge = async () => {
+    if (!(await badge.isVisible()))
+      await page
+        .locator(".assistant-controls")
+        .getByRole("button", { name: "概览", exact: true })
+        .click();
+    await expect(badge).toBeVisible();
+  };
+  await showBadge();
+  await expect(badge.locator("strong")).toHaveText("音乐搭档");
+  await expect(badge.locator("img")).toHaveAttribute("src", musicianSrc);
+  await page.screenshot({ path: join(artifacts, "badge-light.png") });
+  await badge.getByRole("button", { name: "个人档案", exact: true }).click();
   const profilePanel = page.locator(".mu-assistant-profile");
   await expect(profilePanel).toBeVisible();
   await profilePanel
@@ -163,13 +171,26 @@ try {
   record(
     "Keyboard selection, save and page reload retain avatar in sidebar, profile and native chat",
   );
+  await showBadge();
+  await expect(badge.locator("img")).toHaveAttribute("src", wizardSrc);
   await page.screenshot({ path: join(artifacts, "avatar-chat-light.png") });
   await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
   await page.waitForTimeout(350);
   await page.screenshot({ path: join(artifacts, "avatar-chat-dark.png") });
-  await sidebar
-    .getByRole("button", { name: "个人档案: 音乐搭档", exact: true })
-    .click();
+  await resizeNativeWorkbench(application, page, 800, 680);
+  await page.waitForTimeout(300);
+  await expect(badge).toBeVisible();
+  assert.equal(
+    await badge.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth;
+    }),
+    true,
+  );
+  await page.screenshot({ path: join(artifacts, "badge-dark-narrow.png") });
+  await resizeNativeWorkbench(application, page, 1180, 820);
+  await showBadge();
+  await badge.getByRole("button", { name: "个人档案", exact: true }).click();
   await profilePanel
     .getByRole("button", { name: "选择头像", exact: true })
     .click();
@@ -200,16 +221,19 @@ try {
     path: join(artifacts, "avatar-create-dark-narrow.png"),
   });
   await page.keyboard.press("Escape");
+  await expect(popup).not.toBeVisible();
   await expect(dialog).toBeVisible();
+  await dialog.getByLabel("名称", { exact: true }).focus();
+  await page.mouse.move(20, 20);
+  await expect(page.locator(".mu-tooltip")).not.toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).not.toBeVisible();
   record(
     "Light and dark chat/profile/picker, narrow window, dialog cancellation and popup bounds verified",
   );
   const savedCount = await sidebar.locator(".mu-assistant-list-item").count();
-  await sidebar
-    .getByRole("button", { name: "个人档案: 音乐搭档", exact: true })
-    .click();
+  await showBadge();
+  await badge.getByRole("button", { name: "个人档案", exact: true }).click();
   await profilePanel
     .getByRole("button", { name: "选择头像", exact: true })
     .click();
@@ -243,7 +267,29 @@ try {
   record(
     "English picker and dialog verified; leaving an unsaved profile and cancelling creation preserve saved identities",
   );
+  const nativeWindow = await application.browserWindow(page);
+  await nativeWindow.evaluate((window) => window.close());
+  const closeDialog = page.getByRole("dialog");
+  await expect(closeDialog).toBeVisible();
+  await page.screenshot({
+    path: join(artifacts, "close-without-accounts.png"),
+  });
+  await closeDialog
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  await expect(closeDialog).not.toBeVisible();
+  record(
+    "Workspace close policy opens and cancels normally with the optional account plugin disabled",
+  );
   assert.deepEqual(errors, []);
+  assert.deepEqual(
+    logs.filter((value) =>
+      /Service binding unavailable|Frontend service must be a declared data service/.test(
+        value,
+      ),
+    ),
+    [],
+  );
   console.log(JSON.stringify({ artifacts, checks }));
 } catch (error) {
   console.error(error);

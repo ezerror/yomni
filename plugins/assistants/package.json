@@ -19,7 +19,8 @@
     "test": "vitest run",
     "dev": "node ../../tools/workspace.mjs dev --plugin assistants",
     "sync:bundled": "npm --prefix ../.. run sync:plugins -- assistants",
-    "test:desktop": "node tests/desktop.e2e.mjs"
+    "test:desktop": "node tests/desktop.e2e.mjs",
+    "test:avatars": "node ../../apps/desktop/tests/desktop/assistant-avatars.e2e.mjs"
   },
   "dependencies": {
     "zod": "^3.24.1"
