@@ -613,6 +613,45 @@ body:has(.native-workbench) {
   display: grid;
   grid-template-rows: var(--workspace-header-height, 52px) minmax(0, 1fr);
   overflow: auto;
+  isolation: isolate;
+}
+.panel-main-column:has(.workspace.new-conversation) {
+  position: relative;
+  isolation: isolate;
+}
+.workspace.new-conversation::before,
+.panel-main-column:has(.workspace.new-conversation)::before {
+  content: "";
+  position: absolute;
+  inset: var(--workspace-header-height, 52px) 0 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(
+      color-mix(
+        in srgb,
+        var(--mu-page) var(--welcome-background-wash-opacity, 0%),
+        transparent
+      ),
+      color-mix(
+        in srgb,
+        var(--mu-page) var(--welcome-background-wash-opacity, 0%),
+        transparent
+      )
+    ),
+    var(--welcome-background-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.panel-main-column:has(.workspace.new-conversation)::before {
+  right: calc(-1 * var(--panel-main-backdrop-bleed, 0px));
+}
+.panel-main-column .workspace.new-conversation::before {
+  content: none;
+}
+:root .desktop-appearance .panel-main-column .workspace.new-conversation {
+  background: transparent;
 }
 .workspace.new-conversation > .topbar {
   flex: 0 0 var(--workspace-header-height, 52px);

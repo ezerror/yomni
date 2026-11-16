@@ -25,6 +25,7 @@ const result = await build({
   splitting: true,
   packages: "external",
   metafile: true,
+  loader: { ".webp": "dataurl" },
   plugins: [
     {
       name: "inline-styles",

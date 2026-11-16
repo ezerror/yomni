@@ -8,6 +8,11 @@ import { preferenceKey, readPreference } from "./preference-storage";
 import { codexThemeSeed, codexThemeColors } from "./codex-themes";
 import { nativeTitlebarColors } from "./native-titlebar";
 import {
+  normalizeWelcomeBackground,
+  welcomeBackground,
+  type WelcomeBackgroundId,
+} from "./welcome-backgrounds";
+import {
   observeTitlebarBackdrops,
   type TitlebarBackdrop,
 } from "./native-titlebar-backdrops";
@@ -29,6 +34,7 @@ export type ContentFont = "ui" | "noto" | "yahei";
 export type CodeFont = "system" | "consolas";
 
 export interface ThemePreferences {
+  welcomeBackgroundId?: WelcomeBackgroundId | undefined;
   themePluginId?: string | undefined;
   lightThemeId: string;
   darkThemeId: string;
@@ -54,7 +60,10 @@ export const THEME_STORAGE_KEY = preferenceKey("theme");
 export const THEME_CHANGE_EVENT = "yomni.theme-change";
 export const THEME_PACK_CHANGE_EVENT = "yomni.theme-pack-change";
 let titlebarBackdrops: readonly TitlebarBackdrop[] = [];
-export const builtinThemeIds: readonly AppearancePreset[] = ["yomni", "warm-ink"];
+export const builtinThemeIds: readonly AppearancePreset[] = [
+  "yomni",
+  "warm-ink",
+];
 export function resolvedThemeMode(mode: ThemeMode): "light" | "dark" {
   return mode === "system"
     ? matchMedia("(prefers-color-scheme: dark)").matches
@@ -276,6 +285,7 @@ export function pluginThemeSnapshot(
 }
 
 export const defaultThemePreferences: ThemePreferences = {
+  welcomeBackgroundId: "none",
   lightThemeId: "yomni",
   darkThemeId: "yomni",
   mode: "system",
@@ -353,6 +363,9 @@ export function readThemePreferences(): ThemePreferences {
         ? stored.accent
         : undefined;
     return {
+      welcomeBackgroundId: normalizeWelcomeBackground(
+        stored.welcomeBackgroundId,
+      ),
       ...(typeof stored.themePluginId === "string" &&
       /^[a-z][a-z0-9.-]{0,119}$/.test(stored.themePluginId)
         ? { themePluginId: stored.themePluginId }
@@ -442,6 +455,21 @@ export function applyThemePreferences(
     (preferences.mode === "system" &&
       matchMedia("(prefers-color-scheme: dark)").matches);
   root.dataset.theme = dark ? "dark" : "light";
+  const background = welcomeBackground(preferences.welcomeBackgroundId);
+  if (background) {
+    root.style.setProperty(
+      "--welcome-background-image",
+      `url("${background.image}")`,
+    );
+    // Keep theme foregrounds readable when artwork and application use different modes.
+    root.style.setProperty(
+      "--welcome-background-wash-opacity",
+      background.tone === (dark ? "dark" : "light") ? "6%" : "82%",
+    );
+  } else {
+    root.style.removeProperty("--welcome-background-image");
+    root.style.removeProperty("--welcome-background-wash-opacity");
+  }
   root.dataset.layout = appearance.layout;
   root.dataset.executionStyle = appearance.execution;
   for (const key of [

@@ -61,9 +61,6 @@ const result = {
 let app, page;
 const choices = [
   ["clouds-and-swallows", "云间飞鸟"],
-  ["paper-hills", "纸艺丘陵"],
-  ["paper-garden", "花枝小鸟"],
-  ["clouds-and-sailboat", "云海纸船"],
   ["apricot-watercolor", "暖杏水彩"],
   ["mint-botanical", "薄荷植物"],
   ["plum-night", "暮紫星空"],
@@ -131,7 +128,10 @@ async function expectBackground(present) {
   await expect
     .poll(() =>
       page.locator(".workspace.new-conversation").evaluate((node) => {
-        const style = getComputedStyle(node, "::before");
+        const style = getComputedStyle(
+          node.closest(".panel-main-column") ?? node,
+          "::before",
+        );
         return (
           style.backgroundImage.includes("data:image/webp") &&
           style.content !== "none"
@@ -152,6 +152,67 @@ async function noOverflow() {
     false,
   );
 }
+async function checkSidebar(name, drag = true) {
+  const toggle = () =>
+    page
+      .getByRole("button", { name: /^(切换侧栏|Toggle sidebar panel)$/ })
+      .first();
+  await toggle().click();
+  const right = page.locator(".panel-region-right:visible");
+  await expect(right).toBeVisible();
+  await expect(page.locator(".workspace.new-conversation")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await page.waitForTimeout(650);
+  const boundary = () =>
+    page.locator(".panel-main-column").evaluate((main) => {
+      const style = getComputedStyle(main, "::before");
+      const bounds = main.getBoundingClientRect();
+      const right = main.parentElement
+        .querySelector(".panel-region-right")
+        .getBoundingClientRect();
+      return {
+        gap: right.left - (bounds.right - parseFloat(style.right)),
+        corridor: right.left - bounds.right,
+        image: style.backgroundImage.includes("data:image/webp"),
+      };
+    });
+  await expect
+    .poll(async () => Math.abs((await boundary()).gap))
+    .toBeLessThanOrEqual(1);
+  assert.equal((await boundary()).image, true);
+  assert.equal(Math.round((await boundary()).corridor), 8);
+  const handle = page.getByRole("separator", {
+    name: /^(调整面板宽度|Resize panel)$/,
+  });
+  const before = await right.boundingBox();
+  const target = await handle.boundingBox();
+  if (drag) {
+    await page.mouse.move(
+      target.x + target.width / 2,
+      target.y + target.height / 2,
+    );
+    await page.mouse.down();
+    await page.mouse.move(
+      target.x + target.width / 2 - 50,
+      target.y + target.height / 2,
+      { steps: 8 },
+    );
+    await page.mouse.up();
+    await page.waitForTimeout(650);
+    assert.ok((await right.boundingBox()).width > before.width + 10);
+  }
+  await expect
+    .poll(async () => Math.abs((await boundary()).gap))
+    .toBeLessThanOrEqual(1);
+  await capture(name);
+  await toggle().click();
+  await expect(right).toHaveCount(0);
+  result.checks.push(
+    `${name}: artwork reaches sidebar boundary; 8px resize area retained${drag ? " and draggable" : ""}`,
+  );
+}
 try {
   await launch();
   await prepareAccount(page, auth.credentials);
@@ -160,7 +221,7 @@ try {
   await resizeNativeWorkbench(app, page, 1280, 900);
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await settings();
-  await expect(group().getByRole("button")).toHaveCount(10);
+  await expect(group().getByRole("button")).toHaveCount(7);
   await expect(
     group().getByRole("button", { name: "无背景", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
@@ -197,12 +258,16 @@ try {
   }
   await noOverflow();
   await capture("settings-light");
+  await group().getByRole("button", { name: "云间飞鸟", exact: true }).click();
+  await home();
+  await checkSidebar("sidebar-light");
+  await settings();
   await group().getByRole("button", { name: "无背景", exact: true }).click();
   await home();
   await expectBackground(false);
   await capture("none-light");
   result.checks.push(
-    "all nine thumbnails load and selections render; none removes wallpaper",
+    "six distinct backgrounds and none are offered; selections render",
   );
   await settings();
   const plum = group().getByRole("button", { name: "暮紫星空", exact: true });
@@ -216,7 +281,8 @@ try {
     "dark",
   );
   await expectBackground(true);
-  await capture("plum-dark");
+  await capture("clouds-dark");
+  await checkSidebar("sidebar-dark");
   await resizeNativeWorkbench(app, page, 800, 720);
   await settings();
   await noOverflow();
@@ -240,6 +306,7 @@ try {
   await group().getByRole("button", { name: "云间飞鸟", exact: true }).click();
   await home();
   await capture("clouds-dark-narrow");
+  await checkSidebar("sidebar-dark-narrow", false);
   // A populated conversation must not retain the welcome artwork.
   const call = (method, input) =>
     nativeContributionCall(
@@ -293,7 +360,7 @@ try {
     group().getByRole("button", { name: "None", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(
-    group().getByRole("button", { name: "Apricot watercolor", exact: true }),
+    group().getByRole("button", { name: "Clouds and swallows", exact: true }),
   ).toBeVisible();
   await capture("settings-english");
   result.checks.push(

@@ -24,6 +24,7 @@
   cursor: pointer;
 }
 .panel-workspace-layout {
+  --panel-main-backdrop-bleed: 0px;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -31,6 +32,11 @@
   min-width: 0;
   position: relative;
   overflow: hidden;
+}
+.panel-workspace-layout[data-right-visible="true"]:not(
+    [data-right-expanded="true"]
+  ) {
+  --panel-main-backdrop-bleed: 8px;
 }
 .panel-workspace-layout[data-resize-region="right"],
 .panel-workspace-layout[data-resize-region="right"] * {

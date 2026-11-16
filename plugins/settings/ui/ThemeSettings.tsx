@@ -16,6 +16,7 @@ import {
 } from "@yomni/ui/settings";
 import {
   defaultThemePreferences,
+  welcomeBackgrounds,
   isAvailableThemePlugin,
   pluginThemeSnapshot,
   themeAppearance,
@@ -377,6 +378,48 @@ export function ThemeSettings(): React.JSX.Element {
               />
             </FormItem>
           </Form>
+        </SettingsPanel>
+        <SettingsPanel
+          title={label("背景图片", "Background image")}
+          variant="preferences"
+        >
+          <div
+            className="welcome-background-options"
+            role="group"
+            aria-label={label("背景图片", "Background image")}
+          >
+            <Button
+              variant="quiet"
+              className="welcome-background-option"
+              aria-pressed={
+                (preferences.welcomeBackgroundId ?? "none") === "none"
+              }
+              onClick={() => update({ welcomeBackgroundId: "none" })}
+            >
+              <span
+                className="welcome-background-preview welcome-background-none"
+                aria-hidden="true"
+              />
+              <span>{label("无背景", "None")}</span>
+            </Button>
+            {welcomeBackgrounds.map((background) => (
+              <Button
+                key={background.id}
+                variant="quiet"
+                className="welcome-background-option"
+                aria-pressed={preferences.welcomeBackgroundId === background.id}
+                onClick={() => update({ welcomeBackgroundId: background.id })}
+              >
+                <img
+                  className="welcome-background-preview"
+                  src={background.image}
+                  alt=""
+                  loading="lazy"
+                />
+                <span>{label(background.zh, background.name)}</span>
+              </Button>
+            ))}
+          </div>
         </SettingsPanel>
         <TypographySettings showLineHeight={false} layout="inline" />
       </SettingsColumns>

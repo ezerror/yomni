@@ -15,6 +15,33 @@ import { codexThemePresets } from "../src/theme/codex-themes";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("theme preference migration", () => {
+  it("restores built-in welcome backgrounds and falls back to none for old or invalid choices", () => {
+    for (const id of [
+      "none",
+      "clouds-and-swallows",
+      "plum-night",
+      "monochrome-ink",
+    ]) {
+      vi.stubGlobal("localStorage", {
+        getItem: () => JSON.stringify({ welcomeBackgroundId: id }),
+      });
+      expect(readThemePreferences().welcomeBackgroundId).toBe(id);
+    }
+    for (const id of [
+      undefined,
+      "paper-hills",
+      "paper-garden",
+      "clouds-and-sailboat",
+      "retired-background",
+      {},
+      42,
+    ]) {
+      vi.stubGlobal("localStorage", {
+        getItem: () => JSON.stringify({ welcomeBackgroundId: id }),
+      });
+      expect(readThemePreferences().welcomeBackgroundId).toBe("none");
+    }
+  });
   it("defaults both modes to monochrome Yomni with the icon accent", () => {
     vi.stubGlobal("localStorage", { getItem: () => null });
     for (const mode of ["light", "dark"] as const) {
