@@ -6,7 +6,7 @@ import {
   Folder,
   Trash2,
   MessageSquarePlus,
-  PanelRight,
+  IdCard,
 } from "@yomni/ui/icons";
 import { AssistantConversations } from "./AssistantConversations";
 import type { AssistantSummary } from "../shared/types";
@@ -16,7 +16,14 @@ import {
   type PluginWorkspaceModeProps,
   type SessionId,
 } from "@yomni/contracts";
-import { Button, Dialog, DialogNotice, Menu, type MenuItem } from "@yomni/ui";
+import {
+  Button,
+  Dialog,
+  DialogNotice,
+  IconButton,
+  Tooltip,
+  type MenuItem,
+} from "@yomni/ui";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { AssistantList } from "./assistant-components";
 import { client, configureClient } from "./client";
@@ -650,16 +657,17 @@ function AssistantWorkspace({
               ),
               headerActions: active ? (
                 <div className="assistant-controls">
-                  <Button
-                    variant="quiet"
-                    size="small"
-                    aria-pressed={overviewOpen}
-                    onClick={() => setOverviewOpen((value) => !value)}
-                  >
-                    <PanelRight size={14} />
-                    {t("overview")}
-                  </Button>
-                  <Menu label={t("actions")} items={assistantMenu(active.id)} />
+                  <Tooltip content={t("overview")}>
+                    <IconButton
+                      variant="quiet"
+                      size="icon"
+                      aria-label={t("overview")}
+                      aria-pressed={overviewOpen}
+                      onClick={() => setOverviewOpen((value) => !value)}
+                    >
+                      <IdCard size={16} />
+                    </IconButton>
+                  </Tooltip>
                 </div>
               ) : undefined,
               welcomeTitle: null,
@@ -678,6 +686,7 @@ function AssistantWorkspace({
                   : snapshot.context?.key !== active.id ||
                     assistantNavigationPending(snapshot)),
               showProjectSelector: false,
+              showHeaderContributions: false,
               showSourceBadge: false,
               showMetrics: false,
               showWelcomeContributions: false,

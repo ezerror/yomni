@@ -128,6 +128,12 @@ try {
     .click();
   const textbox = page.locator(".assistant-plugin-native .composer textarea");
   await expect(textbox).toBeEditable();
+  const assistantHeader = page.locator(".assistant-controls");
+  await expect(assistantHeader.getByRole("button")).toHaveCount(1);
+  await expect(
+    assistantHeader.getByRole("button", { name: "概览", exact: true }),
+  ).toHaveText("");
+  await expect(assistantHeader.locator('[data-icon="id-card"]')).toHaveCount(1);
   const welcome = page.locator(
     ".assistant-plugin-native .mu-conversation-welcome",
   );
@@ -160,6 +166,9 @@ try {
   assert.equal(chats.length, 1);
   assert.equal(chats[0].hidden, true);
   assert.ok(chats[0].workspaceBinding?.path);
+  await expect(
+    page.locator(".assistant-plugin-native .plugin-header-slot"),
+  ).toHaveCount(0);
   record(
     "First send creates exactly one hidden assistant conversation with its workspace binding",
   );
@@ -375,6 +384,7 @@ try {
   await expect(
     page.locator(".workspace .message-row.assistant").last(),
   ).toContainText("DRAFT_OK", { timeout: 45000 });
+  await expect(page.locator(".workspace .plugin-header-slot")).toHaveCount(1);
   const codingChat = (await list()).find((chat) => !chat.hidden);
   assert.ok(codingChat);
   const codingRow = page

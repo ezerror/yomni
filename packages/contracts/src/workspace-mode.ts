@@ -58,6 +58,8 @@ export interface NativeConversationPresentation<TNode = unknown> {
   readonly hidden?: boolean | undefined;
   readonly pending?: boolean | undefined;
   readonly showProjectSelector?: boolean | undefined;
+  /** Controls plugin-contributed conversation header actions; defaults to visible. */
+  readonly showHeaderContributions?: boolean | undefined;
   readonly showSourceBadge?: boolean | undefined;
   readonly showMetrics?: boolean | undefined;
   readonly showWelcomeContributions?: boolean | undefined;

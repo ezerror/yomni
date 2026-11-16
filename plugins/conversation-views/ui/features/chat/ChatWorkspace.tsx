@@ -2333,7 +2333,9 @@ export function ChatWorkspace({
                   : "Task conversation"}
               </ChatToolbarButton>
             )}
-            {<PluginHeaderSlot />}
+            {presentation.showHeaderContributions !== false && (
+              <PluginHeaderSlot />
+            )}
             {stageDescriptor?.stage && (
               <ChatToolbarButton
                 className="stage-toggle"

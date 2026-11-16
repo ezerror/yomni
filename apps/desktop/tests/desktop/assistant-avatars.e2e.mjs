@@ -135,6 +135,18 @@ try {
   await showBadge();
   await expect(badge.locator("strong")).toHaveText("音乐搭档");
   await expect(badge.locator("img")).toHaveAttribute("src", musicianSrc);
+  const overviewButton = page
+    .locator(".assistant-controls")
+    .getByRole("button", { name: "概览", exact: true });
+  await expect(overviewButton).toHaveText("");
+  await overviewButton.hover();
+  await expect(
+    page.getByRole("tooltip", { name: "概览", exact: true }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: join(artifacts, "overview-icon-tooltip-light.png"),
+  });
+  await page.mouse.move(350, 200);
   await page.screenshot({ path: join(artifacts, "badge-light.png") });
   await badge.getByRole("button", { name: "个人档案", exact: true }).click();
   const profilePanel = page.locator(".mu-assistant-profile");
@@ -223,7 +235,9 @@ try {
   await page.keyboard.press("Escape");
   await expect(popup).not.toBeVisible();
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel("名称", { exact: true }).focus();
+  await expect(popup).toHaveCount(0);
+  await dialog.getByLabel("名称", { exact: true }).click();
+  await expect(dialog.getByLabel("名称", { exact: true })).toBeFocused();
   await page.mouse.move(20, 20);
   await expect(page.locator(".mu-tooltip")).not.toBeVisible();
   await page.keyboard.press("Escape");

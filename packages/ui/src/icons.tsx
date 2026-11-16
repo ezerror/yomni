@@ -84,6 +84,7 @@ import {
   Headphones as HeadphonesGlyph,
   History as HistoryGlyph,
   Home as HomeGlyph,
+  IdCard as IdCardGlyph,
   Inbox as InboxGlyph,
   Info as InfoGlyph,
   KanbanSquare as KanbanSquareGlyph,
@@ -399,6 +400,7 @@ export const Hand = createIcon(HandGlyph, "hand");
 export const Headphones = createIcon(HeadphonesGlyph, "headphones");
 export const History = createIcon(HistoryGlyph, "history");
 export const Home = createIcon(HomeGlyph, "home");
+export const IdCard = createIcon(IdCardGlyph, "id-card");
 export const Inbox = createIcon(InboxGlyph, "inbox");
 export const Info = createIcon(InfoGlyph, "info");
 export const KanbanSquare = createIcon(KanbanSquareGlyph, "kanban-square");
