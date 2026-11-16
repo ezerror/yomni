@@ -11,7 +11,7 @@ const built = await build({
 const runtime = await import(`data:text/javascript;base64,${Buffer.from(built.outputFiles[0].contents).toString("base64")}`);
 const browser = await chromium.launch({
   headless: true,
-  ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER) ? { executablePath: (process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER) } : process.platform === "win32" ? { channel: "msedge" } : {}),
+  ...((process.env.YOMNI_TEST_BROWSER) ? { executablePath: (process.env.YOMNI_TEST_BROWSER) } : process.platform === "win32" ? { channel: "msedge" } : {}),
 });
 try {
   const page = await browser.newPage();

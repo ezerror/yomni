@@ -32,7 +32,7 @@ const harness = await build({
       const subscribe=(set, listener)=>{set.add(listener); return ()=>set.delete(listener)};
       const descriptor={id:'example.panel',owner:'example',hostRenderer:'fixture'};
       let next=0;
-      window.pal={plugins:{
+      window.yomni={plugins:{
         onUiChanged:fn=>subscribe(ui,fn),
         uiList:async(project,session)=>{window.catalogs.push({project,session});return session?[descriptor]:[]},
         hostPanelOpen:async(request)=>{const token=String(++next);panels.set(token,{active:true,session:request.sessionId});return {token,projectId:'p',view:{title:'Panel',children:[]}}},
@@ -47,7 +47,7 @@ const harness = await build({
           }
           if(operation==='suspend'){panel.active=false;return}
           if(operation==='resume'){panel.active=true;return}
-          if(operation==='pal.command.execute'){
+          if(operation==='yomni.command.execute'){
             if(!panel.active){window.failures.push({token,operation:'inactive'});throw Error('Host panel inactive')}
             return [];
           }

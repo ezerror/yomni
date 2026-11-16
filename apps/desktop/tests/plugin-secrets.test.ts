@@ -42,7 +42,7 @@ import {
 } from "../src/main/plugins/local-data";
 import { profilePaths } from "../src/main/infrastructure/profile-paths";
 beforeEach(async () => {
-  state.root = await mkdtemp(join(tmpdir(), "pal-plugin-secrets-"));
+  state.root = await mkdtemp(join(tmpdir(), "yomni-plugin-secrets-"));
   state.directory = profilePaths(state.root).electron;
   await mkdir(state.directory, { recursive: true });
   state.secure = true;

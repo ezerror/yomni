@@ -23,7 +23,7 @@ const document = {
   },
 };
 it("retains the last good catalog when refresh fails and reloads its disk cache", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "pal-catalog-"));
+  const dir = await mkdtemp(join(tmpdir(), "yomni-catalog-"));
   paths.push(dir);
   const service = new ModelCatalog(
     join(dir, "catalog.json"),
@@ -52,7 +52,7 @@ it("requests only the v2 endpoint and retains the snapshot if it fails", async (
     .mockResolvedValue(new Response("unavailable", { status: 503 }));
   vi.stubGlobal("fetch", fetch);
   const service = new ModelCatalog(
-    join(tmpdir(), "pal-failed-catalog.json"),
+    join(tmpdir(), "yomni-failed-catalog.json"),
     new AbortController().signal,
   );
   const previous = await service.list();

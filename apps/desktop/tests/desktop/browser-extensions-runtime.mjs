@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import electron from "electron";
 
-const root = await mkdtemp(join(tmpdir(), "pal-extension-runtime-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-extension-runtime-"));
 const artifacts = resolve("artifacts/desktop/browser-extensions-runtime");
 await mkdir(artifacts, { recursive: true });
 await mkdir(join(root, "fixture"));
@@ -21,7 +21,7 @@ await writeFile(
 );
 await writeFile(
   join(root, "fixture/content.js"),
-  'document.documentElement.dataset.palExtension="active";',
+  'document.documentElement.dataset.yomniExtension="active";',
 );
 await writeFile(
   join(root, "fixture/popup.html"),
@@ -50,11 +50,11 @@ app.whenReady().then(async () => {
  const visit = async expected => {
   await win.loadURL(url);
   for(let i=0;i<30;i++) {
-   const actual = await win.webContents.executeJavaScript("document.documentElement.dataset.palExtension || null");
+   const actual = await win.webContents.executeJavaScript("document.documentElement.dataset.yomniExtension || null");
    if(actual===expected) return;
    await new Promise(resolve=>setTimeout(resolve,100));
   }
-  assert.equal(await win.webContents.executeJavaScript("document.documentElement.dataset.palExtension || null"),expected);
+  assert.equal(await win.webContents.executeJavaScript("document.documentElement.dataset.yomniExtension || null"),expected);
  };
  try {
   if(phase==="install") {

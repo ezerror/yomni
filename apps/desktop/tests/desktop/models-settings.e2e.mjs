@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-model-settings-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-model-settings-"));
 const artifacts = resolve("artifacts/desktop/model-settings");
 await mkdir(artifacts, { recursive: true });
 const requests = [];
@@ -46,10 +46,10 @@ try {
     password: "owner-password-123",
   });
   page.setDefaultTimeout(15000);
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   const saved = await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Local test service",
         providerId: "deepseek",
         protocol: "openai-chat",
@@ -62,14 +62,14 @@ try {
     baseUrl,
   );
   await page.evaluate(async (baseUrl) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Second service",
       protocol: "openai-chat",
       baseUrl,
       models: ["chat"],
       defaultModel: "chat",
     });
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Disabled service",
       protocol: "openai-chat",
       baseUrl,
@@ -91,7 +91,7 @@ try {
   const readProfile = () =>
     page.evaluate(
       (id) =>
-        window.pal.models
+        window.yomni.models
           .listProfiles()
           .then((rows) => rows.find((row) => row.id === id)),
       saved.id,
@@ -210,7 +210,7 @@ try {
   await expect(page.getByRole("dialog", { name: /AI 服务/ })).toHaveCount(0);
   const updated = await page.evaluate(
     (id) =>
-      window.pal.models
+      window.yomni.models
         .listProfiles()
         .then((rows) => rows.find((row) => row.id === id)),
     saved.id,
@@ -289,7 +289,7 @@ try {
   await page.getByLabel("配置名称", { exact: true }).fill("Discard this edit");
   await page.getByRole("button", { name: "取消", exact: true }).click();
   expect(
-    (await page.evaluate(() => window.pal.models.listProfiles()))[0].name,
+    (await page.evaluate(() => window.yomni.models.listProfiles()))[0].name,
   ).toBe("Local test service");
   expect(requests).toEqual([
     "/v1/models",
@@ -297,7 +297,7 @@ try {
     "/v1/models",
   ]);
   await page.evaluate(async () => {
-    await window.pal.app.setTheme("dark");
+    await window.yomni.app.setTheme("dark");
     document.documentElement.dataset.theme = "dark";
     document.documentElement.style.colorScheme = "dark";
   });

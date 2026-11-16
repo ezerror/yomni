@@ -14,12 +14,12 @@ import {
 } from "./plugin-build-cache.mjs";
 
 test("plugin cache follows source changes and missing build outputs", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pal-plugin-cache-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-plugin-cache-"));
   try {
     execFileSync("git", ["init", "-q", directory]);
     await writeFile(join(directory, ".gitignore"), "dist/\n");
     await writePluginPackage(directory, {
-      id: "pal.fixture",
+      id: "yomni.fixture",
       main: "dist/index.cjs",
       frontends: { panel: { root: "dist/ui", entry: "index.html" } },
     });
@@ -66,7 +66,7 @@ test("plugin cache follows source changes and missing build outputs", async () =
 });
 
 test("shared SDK or workspace dependency changes invalidate plugin outputs", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-build-shared-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-build-shared-"));
   try {
     const plugin = join(root, "plugin");
     await mkdir(plugin);

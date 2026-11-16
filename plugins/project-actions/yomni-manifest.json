@@ -1,0 +1,161 @@
+{
+  "title": "Project Actions",
+  "author": "Yomni",
+  "category": "development",
+  "icon": "git-branch",
+  "workspaceTargets": [
+    "local"
+  ],
+  "locales": {
+    "zh-CN": {
+      "name": "项目操作",
+      "description": "组合工作区、项目脚本、Git 操作与其他插件提供的入口。"
+    }
+  },
+  "permissions": [
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.process.spawn",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.agent-support.manage"
+  ],
+  "extensions": [
+    "yomni.conversation.header"
+  ],
+  "tools": [],
+  "hostRenderers": {
+    "entry": {
+      "root": "dist/ui",
+      "entry": "host.js"
+    }
+  },
+  "requiresHost": {
+    "yomni.extension.conversation.header.entry": 1,
+    "yomni.context.command": 1,
+    "yomni.context.public": 1,
+    "yomni.plugin.process.commands": 2,
+    "yomni.plugin.slots": 1,
+    "yomni.tasks.start": 1,
+    "yomni.context.catalog": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "declarations": {
+    "provides": {
+      "ui": [
+        {
+          "id": "yomni.project-actions.header",
+          "slot": "yomni.conversation.header",
+          "description": "插件自有的顶栏入口与项目操作卡片"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.project-actions.workspace",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.floating-widget",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.project-actions.review",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.floating-widget",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.project-actions.actions",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ui.floating-widget",
+            "version": 1
+          }
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.project-actions.support.cleanup-provider.deliver",
+          "title": "Remove deleted conversation data",
+          "description": "Remove deleted conversation data",
+          "locales": {
+            "zh": {
+              "title": "清理已删除会话的数据",
+              "description": "清理已删除会话的数据"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.cleanup-provider",
+            "operation": "deliver"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.process.start",
+          "reason": "运行 Git 与文件管理器"
+        },
+        {
+          "id": "yomni.process.read",
+          "reason": "读取进程结果"
+        },
+        {
+          "id": "yomni.process.release",
+          "reason": "回收进程资源"
+        },
+        {
+          "id": "yomni.terminal.open",
+          "reason": "打开项目脚本终端",
+          "optional": true
+        },
+        {
+          "id": "yomni.terminal.send",
+          "reason": "执行用户选择的项目脚本",
+          "optional": true
+        },
+        {
+          "id": "yomni.toast.show",
+          "reason": "操作反馈",
+          "optional": true
+        },
+        {
+          "id": "yomni.host.interaction.close",
+          "reason": "释放提示资源",
+          "optional": true
+        }
+      ]
+    }
+  },
+  "contributions": [
+    "services",
+    "slots"
+  ],
+  "provides": {
+    "yomni.project-actions.agent-support.cleanups": {
+      "contract": "yomni.agent-support.cleanup-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": [
+    "yomni.agent-support.manage"
+  ]
+}

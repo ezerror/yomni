@@ -36,7 +36,7 @@ it("exposes a project composer mode before a conversation exists and revokes it 
     "example.review",
     {
       id: "example.review.mode",
-      slot: "pal.conversation.before-composer",
+      slot: "yomni.conversation.before-composer",
       scope: "project",
       requiredPermissions: [],
       composerMode: mode,
@@ -76,7 +76,7 @@ it("exposes a project composer mode before a conversation exists and revokes it 
 it("rejects modes without an admitted toggle action or outside the composer slot", () => {
   for (const override of [
     { actions: [] },
-    { slot: "pal.ui.panel" as const },
+    { slot: "yomni.ui.panel" as const },
     {
       composerMode: {
         title: "Review",
@@ -90,7 +90,7 @@ it("rejects modes without an admitted toggle action or outside the composer slot
         "example.review",
         {
           id: "example.review.mode",
-          slot: "pal.conversation.before-composer",
+          slot: "yomni.conversation.before-composer",
           requiredPermissions: [],
           composerMode: { title: "Review", alias: "review", action: "toggle" },
           actions: ["toggle"],
@@ -116,7 +116,7 @@ it("localizes two unrelated plugin modes with regional and English fallback whil
       owner,
       {
         id: `${owner}.mode`,
-        slot: "pal.conversation.before-composer",
+        slot: "yomni.conversation.before-composer",
         scope: "project",
         requiredPermissions: [],
         composerMode: {
@@ -216,7 +216,7 @@ it("rejects localized routing fields rather than translating slash aliases or ac
       "example.mode",
       {
         id: "example.mode.toggle",
-        slot: "pal.conversation.before-composer",
+        slot: "yomni.conversation.before-composer",
         requiredPermissions: [],
         composerMode: {
           title: "Review",

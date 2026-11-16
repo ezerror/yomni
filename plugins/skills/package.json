@@ -5,7 +5,7 @@
   "description": "Skill discovery, instructions, scoped preferences and reviewed installation",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -30,11 +30,11 @@
     "vitest": "^3.2.7",
     "@types/yauzl": "^3.4.0"
   },
-  "pal": {
-    "id": "pal.skills",
+  "yomni": {
+    "id": "yomni.skills",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

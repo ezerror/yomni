@@ -6,12 +6,12 @@ import type { DesktopPluginContext } from "@yomni/contracts/desktop-entry";
 /** Actual host resource service for built-plugin integration tests. */
 export function processCommandFixture(
   signal: AbortSignal,
-  owner = "pal.terminal",
+  owner = "yomni.terminal",
   start?: ConstructorParameters<typeof ProcessCommandService>[2],
 ) {
   const registry = new CommandRegistry(
     () => !signal.aborted,
-    () => ["pal.process.spawn"],
+    () => ["yomni.process.spawn"],
     () => signal,
   );
   const runtime = {

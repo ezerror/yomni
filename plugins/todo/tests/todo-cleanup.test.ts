@@ -29,18 +29,18 @@ afterEach(async () => {
 const pathFor = (root: string, id: string) =>
   join(root, `${createHash("sha256").update(id).digest("hex")}.json`);
 async function fixture(root?: string) {
-  root ??= await files.mkdtemp(join(tmpdir(), "pal-todo-cleanup-"));
+  root ??= await files.mkdtemp(join(tmpdir(), "yomni-todo-cleanup-"));
   if (!roots.includes(root)) roots.push(root);
   let registered: Awaited<ReturnType<typeof activate>>;
   const host = {
-    pluginId: "pal.todo",
+    pluginId: "yomni.todo",
     storagePath: root,
     signal: new AbortController().signal,
     invalidateUi: vi.fn(),
     grantedPermissions: new Set([
-      "pal.storage.read",
-      "pal.storage.write",
-      "pal.runs.observe",
+      "yomni.storage.read",
+      "yomni.storage.write",
+      "yomni.runs.observe",
     ]),
     command: (context: ToolContext) => ({
       execute: (id: string, input: unknown) =>
@@ -64,7 +64,7 @@ async function fixture(root?: string) {
     } as ToolContext);
   const cleanup = (sessionId: string, forgetDerivedData = false) =>
     provider.serviceCall(
-      "pal.agent-support.cleanup-provider",
+      "yomni.agent-support.cleanup-provider",
       "deliver",
       { sessionId, projectId: "p", forgetDerivedData },
       {

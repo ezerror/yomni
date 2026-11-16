@@ -15,7 +15,7 @@ export const defaultAgentFactory: AgentRuntimeFactory = (dependencies) => ({
     const entry = require.resolve(
       resolve(
         process.env.YOMNI_PLUGINS_DIR ??
-          process.env.PAL_PLUGINS_DIR ??
+          process.env.YOMNI_PLUGINS_DIR ??
           "../../plugins",
         "default-agent/dist/index.cjs",
       ),
@@ -24,13 +24,13 @@ export const defaultAgentFactory: AgentRuntimeFactory = (dependencies) => ({
     const module = require(entry) as PluginModule;
     const contributions = await module.activate({
       lifetime: new ResourceLifetime(),
-      pluginId: "pal.default-agent",
+      pluginId: "yomni.default-agent",
       storagePath: "",
       grantedPermissions: new Set(),
       signal: request.signal,
     } as Parameters<PluginModule["activate"]>[0]);
     const source =
-      contributions?.services?.["pal.default-agent.runtime"]?.methods.run
+      contributions?.services?.["yomni.default-agent.runtime"]?.methods.run
         ?.stream;
     if (!source) throw new Error("Built default Agent provider missing");
     for await (const event of source(

@@ -24,11 +24,11 @@ import {
   toolProviderRevision,
   createToolHookProviders,
 } from "../../../packages/plugin-sdk/src/tool-provider";
-import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
-import { yomni } from "../../../packages/plugin-sdk/src/pal";
+import { bindPluginModule } from "../../../packages/plugin-sdk/src/yomni-binding";
+import { yomni } from "../../../packages/plugin-sdk/src/yomni";
 import { AgentToolsClient } from "../../../packages/plugin-sdk/src/agent-tools";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { activate } from "../src/index";
 import type { PluginSource } from "@yomni/plugin-host";
 import {
@@ -46,7 +46,7 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
-const definition = (id = "read", requiredPermissions = ["pal.fs.read"]) => ({
+const definition = (id = "read", requiredPermissions = ["yomni.fs.read"]) => ({
   id,
   title: `Title ${id}`,
   description: `Description ${id}`,
@@ -83,7 +83,7 @@ async function fixture(
     catalogReads?: (pluginId?: string) => void;
   } = {},
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-agent-tools-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-agent-tools-"));
   const enabled = new Set([
     manager.id,
     providerId,
@@ -153,7 +153,7 @@ async function fixture(
         : { tools: tools.map((tool) => tool.definition) }),
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
@@ -171,7 +171,7 @@ async function fixture(
       },
       provides: {
         "example.tools.provider": {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
@@ -219,39 +219,39 @@ async function fixture(
     [
       "test.consumer",
       [
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
       ],
     ],
-    ["test.other", ["pal.agent-tools.execute"]],
-    ["test.readonly", ["pal.agent-tools.read"]],
+    ["test.other", ["yomni.agent-tools.execute"]],
+    ["test.readonly", ["yomni.agent-tools.read"]],
   ] as const) {
     const consumes = {
       catalog: {
-        contract: "pal.agent-tools.catalog",
+        contract: "yomni.agent-tools.catalog",
         apiVersion: 1,
         autoBind: true,
       },
-      ...(permissions.includes("pal.agent-tools.execute" as never)
+      ...(permissions.includes("yomni.agent-tools.execute" as never)
         ? {
             execution: {
-              contract: "pal.agent-tools.execution",
+              contract: "yomni.agent-tools.execution",
               apiVersion: 1,
               transport: "reference" as const,
               autoBind: true,
             },
             approvals: {
-              contract: "pal.agent-tools.approvals",
+              contract: "yomni.agent-tools.approvals",
               apiVersion: 1,
               autoBind: true,
             },
           }
         : {}),
-      ...(permissions.includes("pal.agent-tools.manage" as never)
+      ...(permissions.includes("yomni.agent-tools.manage" as never)
         ? {
             management: {
-              contract: "pal.agent-tools.management",
+              contract: "yomni.agent-tools.management",
               apiVersion: 1,
               autoBind: true,
             },
@@ -259,7 +259,7 @@ async function fixture(
         : {}),
     };
     // Execution-only consumers deliberately do not request the read service.
-    if (!permissions.includes("pal.agent-tools.read" as never))
+    if (!permissions.includes("yomni.agent-tools.read" as never))
       delete (consumes as Partial<typeof consumes>).catalog;
     runtime.add({
       manifest: { ...bare(id), permissions, consumes },
@@ -339,7 +339,7 @@ async function fixture(
 function hookSource(
   id: string,
   hooks: readonly ToolHookContribution[],
-  permissions = ["pal.tools.intercept", "pal.runs.observe"],
+  permissions = ["yomni.tools.intercept", "yomni.runs.observe"],
 ): PluginSource {
   return {
     manifest: {
@@ -363,7 +363,7 @@ describe("Agent tools owner through standard services", () => {
     const f = await fixture([
       { definition: definition(), execute: async () => "read" },
       {
-        definition: definition("write", ["pal.fs.write"]),
+        definition: definition("write", ["yomni.fs.write"]),
         execute: async () => "write",
       },
     ]);
@@ -429,10 +429,10 @@ describe("Agent tools owner through standard services", () => {
       {
         providerManifest: {
           ...bare(providerId),
-          permissions: ["pal.fs.read"],
+          permissions: ["yomni.fs.read"],
           provides: {
             "example.tools.provider": {
-              contract: "pal.tools.provider",
+              contract: "yomni.tools.provider",
               apiVersion: 1,
               transport: "reference",
             },
@@ -476,7 +476,7 @@ describe("Agent tools owner through standard services", () => {
     const f = await fixture([
       { definition: definition(), execute: async () => "read" },
       {
-        definition: definition("write", ["pal.fs.write"]),
+        definition: definition("write", ["yomni.fs.write"]),
         execute: async () => "write",
       },
     ]);
@@ -712,12 +712,12 @@ describe("Agent tools owner through standard services", () => {
       hookSources: [access],
       providerManifest: {
         ...bare(providerId),
-        permissions: ["pal.fs.read", permission.id],
+        permissions: ["yomni.fs.read", permission.id],
         optionalPermissions: [permission.id],
         tools: tools.map((tool) => tool.definition),
         consumes: {
           toolAuthorizations: {
-            contract: "pal.tools.authorizations",
+            contract: "yomni.tools.authorizations",
             apiVersion: 1,
             transport: "reference",
             autoBind: true,
@@ -727,7 +727,7 @@ describe("Agent tools owner through standard services", () => {
         },
         provides: {
           "example.tools.provider": {
-            contract: "pal.tools.provider",
+            contract: "yomni.tools.provider",
             apiVersion: 1,
             transport: "reference",
           },
@@ -802,16 +802,16 @@ describe("Agent tools owner through standard services", () => {
     const actors = new Map<string, PluginContext>();
     const claim = vi.fn(async () => ({
       signal: new AbortController().signal,
-      permissionBudget: ["pal.fs.read"],
+      permissionBudget: ["yomni.fs.read"],
       readOnly: false,
     }));
     const family = {
-      contract: "pal.tools.provider",
+      contract: "yomni.tools.provider",
       apiVersion: 1,
       transport: "reference" as const,
     };
     const issuerFamily = {
-      contract: "pal.tools.authorizations",
+      contract: "yomni.tools.authorizations",
       apiVersion: 1,
       transport: "reference" as const,
     };
@@ -850,9 +850,9 @@ describe("Agent tools owner through standard services", () => {
       }),
     });
     const sources = [
-      source("example.direct", ["pal.fs.read"]),
+      source("example.direct", ["yomni.fs.read"]),
       source("example.fake-issuer", [], true),
-      source("example.no-offer", ["pal.agent-tools.authorize"]),
+      source("example.no-offer", ["yomni.agent-tools.authorize"]),
     ];
     const execute = vi.fn(async () => "normal");
     const f = await fixture([{ definition: definition(), execute }], {
@@ -993,28 +993,28 @@ describe("Agent tools owner through standard services", () => {
     let pending = [providerId];
     let reads = 0;
     const permission = {
-      id: "pal.agent-support.read",
+      id: "yomni.agent-support.read",
       title: "Read support",
       description: "Read support metadata",
       scope: "global" as const,
     };
     const contract = {
-      contract: "pal.agent-support.cleanup-catalog",
+      contract: "yomni.agent-support.cleanup-catalog",
       apiVersion: 1,
     };
     const cleanup: PluginSource = {
       manifest: {
-        ...bare("pal.agent-support"),
+        ...bare("yomni.agent-support"),
         contributions: ["permissions"],
         permissions: [permission.id],
         declarations: { provides: { permissions: [permission] } },
-        provides: { "pal.agent-support.cleanup-catalog": contract },
+        provides: { "yomni.agent-support.cleanup-catalog": contract },
       },
       load: async () => ({
         activate: async () => ({
           permissions: [permission],
           services: {
-            "pal.agent-support.cleanup-catalog": {
+            "yomni.agent-support.cleanup-catalog": {
               ...contract,
               methods: {
                 pendingOwners: {
@@ -1108,7 +1108,7 @@ describe("Agent tools owner through standard services", () => {
     const f = await fixture([
       { definition: definition(), execute: async () => "read" },
       {
-        definition: definition("write", ["pal.fs.write"]),
+        definition: definition("write", ["yomni.fs.write"]),
         execute: async () => "write",
       },
     ]);
@@ -1116,7 +1116,7 @@ describe("Agent tools owner through standard services", () => {
     const context = f.context();
     const full = await f.client().openExecutor(context);
     const limited = await f.client().openExecutor(context, {
-      restrictions: { permissionBudget: ["pal.fs.read"], readOnly: true },
+      restrictions: { permissionBudget: ["yomni.fs.read"], readOnly: true },
     });
     expect(limited.catalog().map((definition) => definition.id)).toEqual([
       "read",
@@ -1141,13 +1141,13 @@ describe("Agent tools owner through standard services", () => {
     ).toBe("read");
     const narrowed = await f.hosts.get("test.consumer")!.withCallPolicy!(
       {
-        permissionBudget: ["pal.agent-tools.execute", "pal.fs.read"],
+        permissionBudget: ["yomni.agent-tools.execute", "yomni.fs.read"],
         readOnly: true,
       },
       () =>
         f.client().openExecutor(context, {
           restrictions: {
-            permissionBudget: ["pal.fs.write"],
+            permissionBudget: ["yomni.fs.write"],
             readOnly: false,
           },
         }),
@@ -1328,10 +1328,10 @@ describe("Agent tools owner through standard services", () => {
         },
       ],
       [
-        "pal.tools.intercept",
-        "pal.runs.observe",
-        "pal.fs.read",
-        "pal.fs.write",
+        "yomni.tools.intercept",
+        "yomni.runs.observe",
+        "yomni.fs.read",
+        "yomni.fs.write",
       ],
     );
     const source = {
@@ -1365,8 +1365,8 @@ describe("Agent tools owner through standard services", () => {
     const f = await fixture(undefined, {
       hookSources: [source],
       commands: [
-        command("read", "pal.fs.read", true, read),
-        command("write", "pal.fs.write", false, write),
+        command("read", "yomni.fs.read", true, read),
+        command("write", "yomni.fs.write", false, write),
       ],
     });
     await f.client().setApprovalMode("full");
@@ -1630,7 +1630,7 @@ describe("Agent tools owner through standard services", () => {
     ).toBe(providerId);
     await executor.close();
   });
-  it("executes pal.command through separately compiled CJS provider and manager packages with one real SDK binding", async () => {
+  it("executes yomni.command through separately compiled CJS provider and manager packages with one real SDK binding", async () => {
     const parent = fileURLToPath(
       new URL("../../../artifacts/", import.meta.url),
     );
@@ -1645,7 +1645,7 @@ describe("Agent tools owner through standard services", () => {
     const tools = [
       definition("read"),
       definition("bad_read"),
-      definition("write", ["pal.fs.write"]),
+      definition("write", ["yomni.fs.write"]),
     ];
     await mkdir(join(directory, "src"));
     await writeFile(
@@ -1656,23 +1656,23 @@ describe("Agent tools owner through standard services", () => {
         type: "module",
         exports: "./dist/index.cjs",
         dependencies: { "@yomni/plugin-sdk": "0.1.0" },
-        pal: {
+        yomni: {
           id: providerId,
           apiVersion: 1,
           runtime: "node",
-          manifest: "./pal-manifest.json",
+          manifest: "./yomni-manifest.json",
         },
       }),
     );
     await writeFile(
-      join(directory, "pal-manifest.json"),
+      join(directory, "yomni-manifest.json"),
       JSON.stringify({
         title: "CJS tools",
-        permissions: ["pal.fs.read", "pal.fs.write"],
+        permissions: ["yomni.fs.read", "yomni.fs.write"],
         tools,
         provides: {
           [`${providerId}.tools`]: {
-            contract: "pal.tools.provider",
+            contract: "yomni.tools.provider",
             apiVersion: 1,
             transport: "reference",
           },
@@ -1690,12 +1690,12 @@ describe("Agent tools owner through standard services", () => {
     await writeFile(
       join(directory, "src/index.ts"),
       `
-      import {pal} from '@yomni/plugin-sdk';
+      import {yomni} from '@yomni/plugin-sdk';
       import {toolProviderContributions} from '@yomni/plugin-sdk/tool-provider';
       const definitions=${JSON.stringify(tools)};
       export async function activate(host) {
         return toolProviderContributions(host,{tools:definitions.map(definition=>({definition,
-          execute:async input=>pal.command.execute('test.commands.'+(definition.id==='read'?'read':'write'),input)
+          execute:async input=>yomni.command.execute('test.commands.'+(definition.id==='read'?'read':'write'),input)
         }))});
       }
     `,
@@ -1706,7 +1706,7 @@ describe("Agent tools owner through standard services", () => {
     await buildPlugin(directory);
     const providerManifest = parsePluginPackage(
       JSON.parse(await readFile(join(directory, "package.json"), "utf8")),
-      JSON.parse(await readFile(join(directory, "pal-manifest.json"), "utf8")),
+      JSON.parse(await readFile(join(directory, "yomni-manifest.json"), "utf8")),
     ).manifest;
     const module = createRequire(import.meta.url)(
       join(directory, "dist/index.cjs"),
@@ -1741,8 +1741,8 @@ describe("Agent tools owner through standard services", () => {
         builtProvider: module,
         providerManifest,
         commands: [
-          command("read", "pal.fs.read", true, read),
-          command("write", "pal.fs.write", false, write),
+          command("read", "yomni.fs.read", true, read),
+          command("write", "yomni.fs.write", false, write),
         ],
       },
     );
@@ -1825,15 +1825,15 @@ describe("Agent tools owner through standard services", () => {
             yomni.command.execute("test.commands.write", input),
         },
         {
-          definition: definition("write", ["pal.fs.write"]),
+          definition: definition("write", ["yomni.fs.write"]),
           execute: async (input) =>
             yomni.command.execute("test.commands.write", input),
         },
       ],
       {
         commands: [
-          command("read", "pal.fs.read", true, read),
-          command("write", "pal.fs.write", false, write),
+          command("read", "yomni.fs.read", true, read),
+          command("write", "yomni.fs.write", false, write),
         ],
       },
     );
@@ -2006,11 +2006,11 @@ describe("Agent tools owner through standard services", () => {
     f.runtime.add({
       manifest: {
         ...bare(second),
-        permissions: ["pal.fs.read"],
+        permissions: ["yomni.fs.read"],
         tools: [definition()],
         provides: {
           "example.second.tools": {
-            contract: "pal.tools.provider",
+            contract: "yomni.tools.provider",
             apiVersion: 1,
             transport: "reference",
           },
@@ -2166,7 +2166,7 @@ describe("Agent tools owner through standard services", () => {
       write = vi.fn(async () => "write");
     const f = await fixture([
       { definition: definition(), execute: read },
-      { definition: definition("write", ["pal.fs.write"]), execute: write },
+      { definition: definition("write", ["yomni.fs.write"]), execute: write },
     ]);
     await f.client().setApprovalMode("full");
     const context = f.context();

@@ -53,7 +53,7 @@ import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provi
 const require = createRequire(resolve("package.json"));
 function findPlugins(): string {
   const configured =
-    process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR;
+    process.env.YOMNI_PLUGINS_DIR;
   if (configured) return resolve(configured);
   let directory = resolve(process.cwd());
   while (true) {
@@ -82,8 +82,8 @@ async function packageDirectory(name: string): Promise<string> {
     if (
       pkg.name === name ||
       pkg.name === `@yomni/plugin-${name}` ||
-      pkg.pal?.id === name ||
-      pkg.pal?.id === `pal.${name}`
+      pkg.yomni?.id === name ||
+      pkg.yomni?.id === `yomni.${name}`
     )
       matches.push(directory);
   }
@@ -97,7 +97,7 @@ export async function builtSource(directory: string): Promise<PluginSource> {
   const root = await packageDirectory(directory);
   const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
   const declaration = JSON.parse(
-    await readFile(join(root, "pal-manifest.json"), "utf8"),
+    await readFile(join(root, "yomni-manifest.json"), "utf8"),
   );
   const manifest = parsePluginPackage(pkg, declaration).manifest;
   return {
@@ -165,7 +165,7 @@ export async function createRunOwnerFixture(
   } = {},
 ) {
   const root =
-    options.root ?? (await mkdtemp(join(tmpdir(), "pal-runs-owner-")));
+    options.root ?? (await mkdtemp(join(tmpdir(), "yomni-runs-owner-")));
   const selected = new Set(
     options.runtime
       ?.list()
@@ -214,13 +214,13 @@ export async function createRunOwnerFixture(
           ...module,
           activate: async (host) => {
             const value = await module.activate(host);
-            const execution = value!.services!["pal.agent-tools.execution"]!;
+            const execution = value!.services!["yomni.agent-tools.execution"]!;
             const close = execution.methods.close!;
             return {
               ...value,
               services: {
                 ...value!.services,
-                "pal.agent-tools.execution": {
+                "yomni.agent-tools.execution": {
                   ...execution,
                   methods: {
                     ...execution.methods,
@@ -262,7 +262,7 @@ export async function createRunOwnerFixture(
   });
   const services: Record<string, PluginService> = {
     "test.ports.profiles": {
-      contract: "pal.models.profiles",
+      contract: "yomni.models.profiles",
       apiVersion: 1,
       methods: {
         resolve: {
@@ -279,7 +279,7 @@ export async function createRunOwnerFixture(
       },
     },
     "test.ports.selection": {
-      contract: "pal.models.selection",
+      contract: "yomni.models.selection",
       apiVersion: 1,
       methods: {
         resolve: {
@@ -292,7 +292,7 @@ export async function createRunOwnerFixture(
               kind: "api",
               service: {
                 id: "test.ports.inference",
-                contract: "pal.models.inference",
+                contract: "yomni.models.inference",
                 apiVersion: 1,
               },
             },
@@ -301,7 +301,7 @@ export async function createRunOwnerFixture(
       },
     },
     "test.ports.inference": {
-      contract: "pal.models.inference",
+      contract: "yomni.models.inference",
       apiVersion: 1,
       methods: {
         generate: {
@@ -402,7 +402,7 @@ export async function createRunOwnerFixture(
       "workspace-preparation",
     ])
       services[`test.ports.${group}`] = {
-        contract: `pal.agent-support.${group}`,
+        contract: `yomni.agent-support.${group}`,
         apiVersion: 1,
         methods: Object.fromEntries(
           (group === "context"
@@ -464,16 +464,16 @@ export async function createRunOwnerFixture(
   }
   const directoryPermissions: string[] = [];
   for (const [id, permissions] of [
-    ["pal.models", ["pal.models.read", "pal.models.use"]],
+    ["yomni.models", ["yomni.models.read", "yomni.models.use"]],
     ...(!options.noSupport
       ? [
           [
-            "pal.agent-support",
+            "yomni.agent-support",
             [
-              "pal.agent-support.read",
-              "pal.agent-support.manage",
-              "pal.agent-support.observe",
-              "pal.agent-support.intercept",
+              "yomni.agent-support.read",
+              "yomni.agent-support.manage",
+              "yomni.agent-support.observe",
+              "yomni.agent-support.intercept",
             ],
           ],
         ]
@@ -517,16 +517,16 @@ export async function createRunOwnerFixture(
       Object.entries(services)
         .filter(([, service]) =>
           id === "test.ports"
-            ? !service.contract.startsWith("pal.agent-support.")
+            ? !service.contract.startsWith("yomni.agent-support.")
             : id === "test.support-catalog"
               ? [
-                  "pal.agent-support.cleanup-catalog",
-                  "pal.agent-support.workspace-preparation",
+                  "yomni.agent-support.cleanup-catalog",
+                  "yomni.agent-support.workspace-preparation",
                 ].includes(service.contract)
-              : service.contract.startsWith("pal.agent-support.") &&
+              : service.contract.startsWith("yomni.agent-support.") &&
                 ![
-                  "pal.agent-support.cleanup-catalog",
-                  "pal.agent-support.workspace-preparation",
+                  "yomni.agent-support.cleanup-catalog",
+                  "yomni.agent-support.workspace-preparation",
                 ].includes(service.contract),
         )
         .map(([key, service]) => [
@@ -543,10 +543,10 @@ export async function createRunOwnerFixture(
         apiVersion: 1,
         main: "embedded",
         permissions: [
-          "pal.models.generate",
-          "pal.runs.observe",
-          "pal.runs.intercept",
-          "pal.runs.interact",
+          "yomni.models.generate",
+          "yomni.runs.observe",
+          "yomni.runs.intercept",
+          "yomni.runs.interact",
         ],
         contributions: ["services"],
         declarations: {},
@@ -579,53 +579,53 @@ export async function createRunOwnerFixture(
     { contract: string; apiVersion: number; autoBind: true }
   > = {};
   for (const [alias, contract] of Object.entries({
-    query: "pal.runs.query",
-    scheduling: "pal.runs.scheduling",
-    commands: "pal.runs.commands",
-    control: "pal.runs.control",
-    management: "pal.runs.management",
-    observations: "pal.runs.observations",
-    workflowQuery: "pal.conversations.workflow.query",
-    workflowWrite: "pal.conversations.workflow.write",
-    workflowRuns: "pal.conversations.workflow.runs",
-    workflowQueue: "pal.conversations.workflow.queue",
-    runQuery: "pal.runs.state.query",
-    runWrite: "pal.runs.state.write",
-    journalQuery: "pal.runs.journal.query",
-    journalWrite: "pal.runs.journal.write",
-    resources: "pal.workspaces.resources",
-    toolsManagement: "pal.agent-tools.management",
-    toolsCatalog: "pal.agent-tools.catalog",
+    query: "yomni.runs.query",
+    scheduling: "yomni.runs.scheduling",
+    commands: "yomni.runs.commands",
+    control: "yomni.runs.control",
+    management: "yomni.runs.management",
+    observations: "yomni.runs.observations",
+    workflowQuery: "yomni.conversations.workflow.query",
+    workflowWrite: "yomni.conversations.workflow.write",
+    workflowRuns: "yomni.conversations.workflow.runs",
+    workflowQueue: "yomni.conversations.workflow.queue",
+    runQuery: "yomni.runs.state.query",
+    runWrite: "yomni.runs.state.write",
+    journalQuery: "yomni.runs.journal.query",
+    journalWrite: "yomni.runs.journal.write",
+    resources: "yomni.workspaces.resources",
+    toolsManagement: "yomni.agent-tools.management",
+    toolsCatalog: "yomni.agent-tools.catalog",
   }))
     consumes[alias] = { contract, apiVersion: 1, autoBind: true };
   if (options.execute === false)
     consumes.commands = { ...consumes.commands!, optional: true } as never;
   const defaultPermissions = [
-    "pal.runs.read",
-    "pal.runs.schedule",
-    "pal.runs.execute",
-    "pal.runs.manage",
-    "pal.runs.observe",
-    "pal.runs.interact",
-    "pal.conversation-workflow.read",
-    "pal.conversation-workflow.write",
-    "pal.run-state.read",
-    "pal.run-state.write",
-    "pal.workspace-resources.manage",
-    "pal.agent-tools.manage",
-    "pal.agent-tools.read",
+    "yomni.runs.read",
+    "yomni.runs.schedule",
+    "yomni.runs.execute",
+    "yomni.runs.manage",
+    "yomni.runs.observe",
+    "yomni.runs.interact",
+    "yomni.conversation-workflow.read",
+    "yomni.conversation-workflow.write",
+    "yomni.run-state.read",
+    "yomni.run-state.write",
+    "yomni.workspace-resources.manage",
+    "yomni.agent-tools.manage",
+    "yomni.agent-tools.read",
   ];
   const runManifest = JSON.parse(
-    await readFile(join(pluginRoot, "runs/pal-manifest.json"), "utf8"),
+    await readFile(join(pluginRoot, "runs/yomni-manifest.json"), "utf8"),
   );
   const consumerPermissions = options.broadPermissions
     ? [
         ...(runManifest.permissions as string[]),
-        "pal.agent-tools.manage",
-        "pal.agent-tools.read",
+        "yomni.agent-tools.manage",
+        "yomni.agent-tools.read",
       ]
     : defaultPermissions.filter(
-        (id) => options.execute !== false || id !== "pal.runs.execute",
+        (id) => options.execute !== false || id !== "yomni.runs.execute",
       );
   runtime.add({
     manifest: parsePluginManifest({
@@ -690,10 +690,10 @@ export async function createRunOwnerFixture(
         version: "1.0.0",
         apiVersion: 1,
         main: "embedded",
-        permissions: ["pal.runs.read"],
+        permissions: ["yomni.runs.read"],
         declarations: {},
         consumes: {
-          query: { contract: "pal.runs.query", apiVersion: 1, autoBind: true },
+          query: { contract: "yomni.runs.query", apiVersion: 1, autoBind: true },
         },
       }),
       load: async () => ({

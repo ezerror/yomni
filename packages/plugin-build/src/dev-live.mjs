@@ -23,7 +23,7 @@ export async function startPluginDev(directory, host) {
   directory = resolve(directory);
   host = resolve(host);
   const clientId = randomUUID();
-  const state = join(directory, "node_modules/.pal-dev");
+  const state = join(directory, "node_modules/.yomni-dev");
   await mkdir(state, { recursive: true });
   const lock = join(state, "sdk-links.json");
   const sdk = join(host, "packages");
@@ -74,7 +74,7 @@ export async function startPluginDev(directory, host) {
       const name = basename(target);
       if (
         !["contracts", "plugin-sdk", "plugin-build"].includes(name) ||
-        target !== join(directory, "node_modules/@pal", name) ||
+        target !== join(directory, "node_modules/@yomni", name) ||
         backup !== join(state, `backup-${name}`)
       )
         throw new Error("Invalid SDK recovery record");
@@ -93,7 +93,7 @@ export async function startPluginDev(directory, host) {
   }
   await restore(abandoned);
   for (const name of ["contracts", "plugin-sdk", "plugin-build"]) {
-    const target = join(directory, "node_modules/@pal", name);
+    const target = join(directory, "node_modules/@yomni", name);
     const backup = join(state, `backup-${name}`);
     await mkdir(dirname(target), { recursive: true });
     links.push({ target, backup });
@@ -113,7 +113,7 @@ export async function startPluginDev(directory, host) {
     "dist",
     "release",
     "vendor",
-    ".pal-dev",
+    ".yomni-dev",
   ]);
   let descriptor,
     deployedSession,
@@ -273,8 +273,8 @@ export async function startPluginDev(directory, host) {
           await readPluginDescription(buildRoot);
         await mkdir(deployRoot, { recursive: true });
         await cp(
-          join(buildRoot, pkg.pal.manifest),
-          join(deployRoot, pkg.pal.manifest),
+          join(buildRoot, pkg.yomni.manifest),
+          join(deployRoot, pkg.yomni.manifest),
         );
         await cp(
           join(buildRoot, "package.json"),
@@ -308,10 +308,10 @@ export async function startPluginDev(directory, host) {
       // Keep the stamp captured before building: SDK changes during deployment
       // must trigger another build on the next heartbeat.
       console.log(
-        `[pal-dev] 已重载 ${directories.map((d) => basename(d)).join(", ")}`,
+        `[yomni-dev] 已重载 ${directories.map((d) => basename(d)).join(", ")}`,
       );
     } catch (error) {
-      console.error(`[pal-dev] ${error.message}；保留上一版`);
+      console.error(`[yomni-dev] ${error.message}；保留上一版`);
     } finally {
       for (const path of staged)
         if (!lastGood?.includes(path))
@@ -374,11 +374,11 @@ export async function startPluginDev(directory, host) {
     process.exit(0);
   }
   process.on("message", (message) => {
-    if (message?.type === "pal-dev-stop") void close();
+    if (message?.type === "yomni-dev-stop") void close();
   });
   process.once("SIGINT", () => void close());
   process.once("SIGTERM", () => void close());
-  console.log(`[pal-dev] 监听 ${directory}`);
+  console.log(`[yomni-dev] 监听 ${directory}`);
   await build();
 }
 if (
@@ -387,7 +387,7 @@ if (
 ) {
   const args = process.argv.slice(2);
   const at = args.indexOf("--host");
-  let host = at >= 0 ? args[at + 1] : (process.env.YOMNI_HOST_WORKSPACE ?? process.env.PAL_HOST_WORKSPACE);
+  let host = at >= 0 ? args[at + 1] : (process.env.YOMNI_HOST_WORKSPACE);
   if (!host) {
     let candidate = process.cwd();
     while (dirname(candidate) !== candidate) {

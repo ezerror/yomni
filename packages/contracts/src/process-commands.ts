@@ -22,7 +22,7 @@ export interface ProcessReadResult extends ProcessSnapshot {
 export const PROCESS_PERMISSION_DEFINITIONS: readonly PluginPermissionDefinition[] =
   [
     {
-      id: "pal.process.spawn",
+      id: "yomni.process.spawn",
       title: "运行进程",
       scope: "project",
       description: "以当前系统用户权限执行程序；工作目录不构成文件系统沙箱",
@@ -107,11 +107,11 @@ export const PROCESS_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
     { name: "stop", required: ["processId"], properties: { processId: id } },
     { name: "list", required: [], properties: {} },
   ].map(({ name, required, properties }) => ({
-    id: `pal.process.${name}`,
+    id: `yomni.process.${name}`,
     title: `进程：${name}`,
     visibility: "public",
     readOnly: ["read", "list"].includes(name),
-    requiredPermissions: ["pal.process.spawn"],
+    requiredPermissions: ["yomni.process.spawn"],
     inputSchema: {
       type: "object",
       additionalProperties: false,

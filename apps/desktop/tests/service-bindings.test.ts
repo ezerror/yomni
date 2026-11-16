@@ -289,7 +289,7 @@ describe("contract bindings", () => {
         methods: { run: { call: async () => null } },
         events: {
           changed: {
-            requiredPermissions: ["pal.network.fetch" as const],
+            requiredPermissions: ["yomni.network.fetch" as const],
             subscribe: () => () => {},
           },
         },

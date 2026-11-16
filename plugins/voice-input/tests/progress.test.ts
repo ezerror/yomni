@@ -1,4 +1,4 @@
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { expect, it, vi } from "vitest";
 import { activate } from "../src/index";
 import { SpeechBackend, type InstallProgress } from "../src/backend";
@@ -23,7 +23,7 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
   const updateTask = vi.fn();
   let contributions: Awaited<ReturnType<typeof activate>>;
   const host = {
-    pluginId: "pal.voice-input",
+    pluginId: "yomni.voice-input",
     grantedPermissions: new Set(declaration.permissions),
     storagePath: "unused",
     signal,
@@ -64,7 +64,7 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
       locale: "zh-CN",
     };
     await contributions!
-      .commands!.find((command) => command.id === "pal.voice-input.install")!
+      .commands!.find((command) => command.id === "yomni.voice-input.install")!
       .run({}, { context, request } as any);
     report!({
       stage: "download",
@@ -97,7 +97,7 @@ it("publishes preparation progress, retains a bounded error, and clears it on re
       ready.mockResolvedValue(true);
     });
     await contributions!
-      .commands!.find((command) => command.id === "pal.voice-input.install")!
+      .commands!.find((command) => command.id === "yomni.voice-input.install")!
       .run({}, { context, request } as any);
     await task!.catch(() => {});
     await Promise.resolve();

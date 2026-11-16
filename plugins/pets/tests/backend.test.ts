@@ -33,9 +33,9 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
     signal: controller.signal,
     lifetime: { defer: (close: () => Promise<void>) => t.after(close) },
     grantedPermissions: new Set([
-      "pal.desktop.windows",
-      "pal.storage.read",
-      "pal.storage.write",
+      "yomni.desktop.windows",
+      "yomni.storage.read",
+      "yomni.storage.write",
     ]),
     desktopWindows: {
       open: async () => ({
@@ -56,7 +56,7 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
     },
   } as any);
   const commands = module!.commands!;
-  const command = commands.find((c) => c.id === "pal.pets.show")!;
+  const command = commands.find((c) => c.id === "yomni.pets.show")!;
   assert.equal(command.accountMenu?.locales?.["zh-CN"]?.title, "显示宠物");
   assert.equal(
     command.resolveAccountMenu?.({ projectId: "test" }).locales?.["zh-CN"]
@@ -66,7 +66,7 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   assert.ok(module!.settings && "commands" in module!.settings);
   assert.equal("act" in module!.settings!, false);
   const act = (id: string, value?: string) =>
-    commands.find((c) => c.id === `pal.pets.${id}`)!.run!(
+    commands.find((c) => c.id === `yomni.pets.${id}`)!.run!(
       id === "import"
         ? { source: value }
         : value === undefined
@@ -123,7 +123,7 @@ test("settings SDK JSON payload imports, selects and hides a persisted desktop p
   assert.equal(closed, 2);
   await assert.rejects(act("import", "https://example.com/pet.png"), /权限/);
   await assert.rejects(
-    commands.find((c) => c.id === "pal.pets.select")!.run!({ id: 42 }, {
+    commands.find((c) => c.id === "yomni.pets.select")!.run!({ id: 42 }, {
       context: { signal: controller.signal },
       request: { id: "settings", locale: "zh-CN" },
     } as any),

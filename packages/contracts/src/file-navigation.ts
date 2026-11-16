@@ -10,7 +10,7 @@ export interface OpenFileResult {
   opened: boolean;
 }
 export const FILE_OPEN_CAPABILITY: PluginCapabilityDefinition = {
-  id: "pal.files.open",
+  id: "yomni.files.open",
   version: 1,
   title: "Open files",
   approval: {

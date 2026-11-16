@@ -92,9 +92,9 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
   });
   const read = (call: PluginServiceMethod["call"], timeoutMs?: number) =>
-    method(["pal.fs.read"], call, timeoutMs);
+    method(["yomni.fs.read"], call, timeoutMs);
   const write = (call: PluginServiceMethod["call"]) =>
-    method(["pal.fs.write"], call);
+    method(["yomni.fs.write"], call);
   const materialRead = async (
     input: unknown,
     context: ServiceCallContext,
@@ -120,10 +120,10 @@ export const activate: PluginModule["activate"] = async (host) => {
   return {
     services: {
       ...resourceServices(host, attachments),
-      "pal.content.attachments": {
+      "yomni.content.attachments": {
         ...ATTACHMENT_CONTENT_CONTRACT,
         methods: {
-          clone: method(["pal.fs.read", "pal.fs.write"], async (input) =>
+          clone: method(["yomni.fs.read", "yomni.fs.write"], async (input) =>
             attachments.clone(target.parse(input).id),
           ),
           remove: write(async (input) =>
@@ -131,7 +131,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.content.catalog": {
+      "yomni.content.catalog": {
         ...ATTACHMENT_CATALOG_CONTRACT,
         methods: {
           get: read(async (input) => attachments.get(target.parse(input).id)),
@@ -158,7 +158,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.content.uploads": {
+      "yomni.content.uploads": {
         ...ATTACHMENT_UPLOADS_CONTRACT,
         methods: {
           upload: write(async (input) => {
@@ -183,10 +183,10 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.content.imports": {
+      "yomni.content.imports": {
         ...ATTACHMENT_IMPORTS_CONTRACT,
         methods: {
-          importFile: method(["pal.fs.read", "pal.fs.write"], async (input) =>
+          importFile: method(["yomni.fs.read", "yomni.fs.write"], async (input) =>
             attachments.importFile(
               z
                 .object({ path: z.string().min(1) })
@@ -194,7 +194,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 .parse(input).path,
             ),
           ),
-          importFiles: method(["pal.fs.read", "pal.fs.write"], async (input) =>
+          importFiles: method(["yomni.fs.read", "yomni.fs.write"], async (input) =>
             attachments.importFiles(
               z
                 .object({ paths: z.array(z.string().min(1)) })
@@ -204,7 +204,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.content.materials.read": {
+      "yomni.content.materials.read": {
         ...ATTACHMENT_MATERIALS_READ_CONTRACT,
         methods: {
           resolve: read(async (input, context) =>
@@ -216,7 +216,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.content.materials.write": {
+      "yomni.content.materials.write": {
         ...ATTACHMENT_MATERIALS_WRITE_CONTRACT,
         methods: {
           upload: write(async (input, context) => {

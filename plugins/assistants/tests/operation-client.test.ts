@@ -21,7 +21,7 @@ it("returns ordinary command results without starting a result poll", async () =
   const execute = vi.fn(async () => ["one"]);
   const { api } = fixture(execute);
   expect(await executeAssistantOperation(api, "list")).toEqual(["one"]);
-  expect(execute).toHaveBeenCalledExactlyOnceWith("pal.app-assistants.ui", {
+  expect(execute).toHaveBeenCalledExactlyOnceWith("yomni.app-assistants.ui", {
     operation: "list",
   });
 });
@@ -97,7 +97,7 @@ it("keeps a pending operation on its original client and stops polling when that
   configureClient(second.api, {} as WorkspaceModeSnapshot);
   await vi.advanceTimersByTimeAsync(400);
   expect(first.api.command.execute).toHaveBeenCalledWith(
-    "pal.app-assistants.ui",
+    "yomni.app-assistants.ui",
     { operation: "operationResult", input: { id: "first-job" } },
   );
   expect(second.api.command.execute).not.toHaveBeenCalled();

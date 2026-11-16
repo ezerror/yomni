@@ -4,7 +4,7 @@ import {
 } from "@yomni/contracts/composer";
 import type { PluginSource } from "@yomni/plugin-host";
 import { COMPOSER_DRAFTS_CONTRACT } from "@yomni/contracts/composer-drafts";
-export const DESKTOP_COMPOSER_OWNER = "pal.desktop-composer-client";
+export const DESKTOP_COMPOSER_OWNER = "yomni.desktop-composer-client";
 /** Transitional public consumer. The composer plugin alone owns startup state and execution. */
 export const desktopComposerSource: PluginSource = {
   manifest: {
@@ -13,8 +13,8 @@ export const desktopComposerSource: PluginSource = {
     apiVersion: 1,
     version: "1.0.0",
     main: "embedded",
-    permissions: ["pal.composer.read", "pal.composer.write"],
-    optionalPermissions: ["pal.composer.read", "pal.composer.write"],
+    permissions: ["yomni.composer.read", "yomni.composer.write"],
+    optionalPermissions: ["yomni.composer.read", "yomni.composer.write"],
     declarations: {},
     consumes: {
       inputsQuery: {

@@ -138,7 +138,7 @@ const graph = (nodes: WorkflowPayloadNode[] = [task()]) => ({
 });
 
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "pal-workflow-cli-runtime-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-workflow-cli-runtime-"));
   const controller = new AbortController();
   cleanups.push(async () => {
     controller.abort();
@@ -271,7 +271,7 @@ async function fixture() {
       results.get(runId) ?? { outcome: "unknown", text: "", tools: [] },
   };
   const schedulingSource = runSchedulingProtocol(scheduling, (_method, call) =>
-    expect(call.caller).toBe("pal.workflow"),
+    expect(call.caller).toBe("yomni.workflow"),
   );
   const workflowSource = await builtSource("workflow");
   const h = await startConversationRuntime({
@@ -279,7 +279,7 @@ async function fixture() {
     sources: [schedulingSource, workflowSource],
   });
   cleanups.push(() => h.close());
-  const storage = join(h.root, "pal.workflow", "workflow-workbench.json");
+  const storage = join(h.root, "yomni.workflow", "workflow-workbench.json");
   const snapshot = async () =>
     JSON.parse(await readFile(storage, "utf8")) as {
       workflows: WorkflowDefinitionFixture[];
@@ -292,7 +292,7 @@ async function fixture() {
     workspacePath: directory,
     signal: controller.signal,
   };
-  const request = { id: "pal.workflow.workbench", sessionId: "", locale: "en" };
+  const request = { id: "yomni.workflow.workbench", sessionId: "", locale: "en" };
   const act = (action: string, value: Record<string, unknown>) =>
     h.runtime.ui.request(
       { ...request, action: { id: action, value: JSON.stringify(value) } },
@@ -348,9 +348,9 @@ async function fixture() {
           .filter((row) => row.state === "active")
           .map((row) => row.manifest.id),
       );
-      selected.delete("pal.workflow");
+      selected.delete("yomni.workflow");
       await h.runtime.reconcile(selected);
-      selected.add("pal.workflow");
+      selected.add("yomni.workflow");
       await h.runtime.reconcile(selected);
       const view = await h.runtime.ui.request(request, context);
       expect(
@@ -367,7 +367,7 @@ async function fixture() {
       const task = h.runtime.tasks
         .list()
         .find(
-          (row) => row.owner === "pal.workflow" && !tasksBefore.has(row.id),
+          (row) => row.owner === "yomni.workflow" && !tasksBefore.has(row.id),
         );
       expect(task).toBeDefined();
       await h.runtime.tasks.result(task!.id);

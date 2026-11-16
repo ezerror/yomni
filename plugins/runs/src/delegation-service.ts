@@ -28,16 +28,16 @@ interface Child {
 }
 const terminal = new Set(["completed", "cancelled", "failed", "interrupted"]);
 const forbiddenPermissions = new Set([
-  "pal.runs.delegate",
-  "pal.runs.schedule",
-  "pal.plugins.manage",
-  "pal.host.inject",
+  "yomni.runs.delegate",
+  "yomni.runs.schedule",
+  "yomni.plugins.manage",
+  "yomni.host.inject",
 ]);
 const readPermissions = new Set([
-  "pal.fs.read",
-  "pal.storage.read",
-  "pal.history.read",
-  "pal.network.fetch",
+  "yomni.fs.read",
+  "yomni.storage.read",
+  "yomni.history.read",
+  "yomni.network.fetch",
 ]);
 
 /** Host owns identity, execution and result delivery. Plugins never instantiate an Agent loop. */

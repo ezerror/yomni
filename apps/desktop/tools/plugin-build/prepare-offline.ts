@@ -39,7 +39,7 @@ async function main(signal: AbortSignal) {
     approvedBuilds,
     {
       ...((process.env.YOMNI_PLUGIN_PREPARE_OFFLINE ??
-        process.env.PAL_PLUGIN_PREPARE_OFFLINE) === "1"
+        process.env.YOMNI_PLUGIN_PREPARE_OFFLINE) === "1"
         ? { offline: true }
         : {}),
       network: Object.fromEntries(
@@ -55,7 +55,7 @@ async function main(signal: AbortSignal) {
     );
   signal.throwIfAborted();
   await mkdir(output, { recursive: true });
-  const filename = `${prepared.receipt.id}-${prepared.receipt.version}-${process.platform}-${process.arch}-${process.versions.modules}-${prepared.generation.slice(0, 12)}.pal.tgz`;
+  const filename = `${prepared.receipt.id}-${prepared.receipt.version}-${process.platform}-${process.arch}-${process.versions.modules}-${prepared.generation.slice(0, 12)}.yomni.tgz`;
   const packed = await packOfflineInstallation(
     prepared.directory,
     prepared.generation,

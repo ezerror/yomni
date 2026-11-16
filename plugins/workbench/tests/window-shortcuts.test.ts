@@ -13,12 +13,12 @@ const key = {
 
 describe("window menu shortcuts", () => {
   it.each([
-    ["n", "pal.new-conversation"],
-    [",", "pal.open-settings"],
-    ["b", "pal.toggle-sidebar"],
+    ["n", "yomni.new-conversation"],
+    [",", "yomni.open-settings"],
+    ["b", "yomni.toggle-sidebar"],
     ["r", "reload"],
     ["y", "redo"],
-    ["`", "pal.toggle-bottom-panel"],
+    ["`", "yomni.toggle-bottom-panel"],
   ])("routes Ctrl+%s to its menu action", (value, action) => {
     expect(windowShortcut({ ...key, key: value })).toBe(action);
     expect(
@@ -28,9 +28,9 @@ describe("window menu shortcuts", () => {
 
   it("accepts uppercase keys but leaves native editing and palette keys alone", () => {
     expect(windowShortcut({ ...key, key: "Process", code: "Backquote" })).toBe(
-      "pal.toggle-bottom-panel",
+      "yomni.toggle-bottom-panel",
     );
-    expect(windowShortcut({ ...key, key: "N" })).toBe("pal.new-conversation");
+    expect(windowShortcut({ ...key, key: "N" })).toBe("yomni.new-conversation");
     for (const value of ["a", "z", "k", "p"])
       expect(windowShortcut({ ...key, key: value })).toBeUndefined();
   });
@@ -66,7 +66,7 @@ describe("window menu shortcuts", () => {
         ).toBeUndefined();
       }
       expect(windowShortcut({ ...key, key: value, target: host })).toBe(
-        value === "b" ? "pal.toggle-sidebar" : "redo",
+        value === "b" ? "yomni.toggle-sidebar" : "redo",
       );
     },
   );

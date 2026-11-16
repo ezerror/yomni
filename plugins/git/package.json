@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Review file changes by turn and compare Git diffs.",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -36,17 +36,17 @@
     "ignore": "^7.0.5"
   },
   "license": "MIT",
-  "palBuild": {
+  "yomniBuild": {
     "frontendAliases": {
       "shiki": "./ui/diff/shiki-runtime.ts",
       "@pierre/theming/themes": "./ui/diff/review-themes.ts"
     }
   },
-  "pal": {
-    "id": "pal.git",
+  "yomni": {
+    "id": "yomni.git",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

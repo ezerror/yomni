@@ -11,13 +11,13 @@ import { createTestRenderer } from "./dev-renderer.mjs";
 const host = resolve(import.meta.dirname, "../..");
 process.chdir(host);
 const require = createRequire(join(host, "package.json"));
-const data = await mkdtemp(join(tmpdir(), "pal-builtin-scheduler-desktop-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-builtin-scheduler-desktop-"));
 const artifacts = join(host, "artifacts/scheduler");
 await mkdir(artifacts, { recursive: true });
 const renderer = await createTestRenderer(data);
 const bundled = await prepareBundledPlugins([
-  "pal.scheduler",
-  "pal.default-agent",
+  "yomni.scheduler",
+  "yomni.default-agent",
 ]);
 let requests = 0;
 const server = createServer(async (req, res) => {
@@ -58,11 +58,11 @@ try {
     },
   });
   page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
-  const account = await page.evaluate(() => window.pal.userAccounts.session());
+  await page.waitForFunction(() => !!window.yomni);
+  const account = await page.evaluate(() => window.yomni.userAccounts.session());
   if (account.setupRequired)
     await page.evaluate(() =>
-      window.pal.userAccounts.setup({
+      window.yomni.userAccounts.setup({
         username: "scheduler-test",
         displayName: "Scheduler test",
         password: "isolated-scheduler-test-123",
@@ -87,9 +87,9 @@ try {
     )
     .toBe(true);
   page.setDefaultTimeout(15000);
-  const status = await page.evaluate(() => window.pal.plugins.list("default"));
+  const status = await page.evaluate(() => window.yomni.plugins.list("default"));
   const schedulers = status.plugins.filter(
-    (plugin) => plugin.manifest.id === "pal.scheduler",
+    (plugin) => plugin.manifest.id === "yomni.scheduler",
   );
   assert.equal(schedulers.length, 1);
   assert.equal(schedulers[0].origin, "bundled");
@@ -107,7 +107,7 @@ try {
   const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Scheduler fixture",
         protocol: "openai-chat",
         baseUrl,
@@ -123,13 +123,13 @@ try {
     });
   });
   const enable = await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.default-agent",
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.default-agent",
       true,
     );
     if (!ticket.ok) return ticket;
-    return window.pal.plugins.setEnabled(
-      "pal.default-agent",
+    return window.yomni.plugins.setEnabled(
+      "yomni.default-agent",
       true,
       ticket.value.token,
     );
@@ -175,7 +175,7 @@ try {
       ({ webContents }) =>
         webContents
           .getAllWebContents()
-          .filter((wc) => wc.getURL().startsWith("pal-plugin-ui://")).length,
+          .filter((wc) => wc.getURL().startsWith("yomni-plugin-ui://")).length,
     ),
     0,
   );
@@ -233,8 +233,8 @@ try {
   await expect(page.locator(".scheduler-editor")).toHaveCount(0);
   const state = async () =>
     page.evaluate(() =>
-      window.pal.plugins.uiRequest({
-        id: "pal.scheduler.workbench",
+      window.yomni.plugins.uiRequest({
+        id: "yomni.scheduler.workbench",
         projectId: "default",
         sessionId: "",
         locale: "zh-CN",
@@ -290,7 +290,7 @@ try {
   await capture("desktop-edit-existing");
   await page.getByRole("button", { name: "取消", exact: true }).click();
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" })),
   );
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
@@ -360,7 +360,7 @@ try {
   await capture("desktop-editor-dark-narrow-bottom");
   await page.getByRole("button", { name: "取消", exact: true }).click();
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "light" })),
   );
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();

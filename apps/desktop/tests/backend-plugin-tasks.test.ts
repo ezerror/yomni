@@ -6,8 +6,8 @@ import type {
   PluginTaskContext,
   TaskHandle,
 } from "@yomni/contracts/plugin";
-import { yomni } from "../../../packages/plugin-sdk/src/pal";
-import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
+import { yomni } from "../../../packages/plugin-sdk/src/yomni";
+import { bindPluginModule } from "../../../packages/plugin-sdk/src/yomni-binding";
 
 const bare = (id: string): PluginManifest => ({
   id,
@@ -84,7 +84,7 @@ async function fixture(
     title: "Read",
     readOnly: true,
     visibility: "public" as const,
-    requiredPermissions: ["pal.fs.read"],
+    requiredPermissions: ["yomni.fs.read"],
     inputSchema: { type: "object" },
   };
   const write = {
@@ -92,7 +92,7 @@ async function fixture(
     id: `${producer}.write`,
     title: "Write",
     readOnly: false,
-    requiredPermissions: ["pal.fs.write"],
+    requiredPermissions: ["yomni.fs.write"],
   };
   const contract = { contract: "example.backend-tasks", apiVersion: 1 };
   runtime.add({
@@ -100,8 +100,8 @@ async function fixture(
       ...bare(producer),
       contributions: ["commands", "services"],
       permissions: [
-        "pal.fs.read",
-        "pal.fs.write",
+        "yomni.fs.read",
+        "yomni.fs.write",
         ...(options.permission ? [`${authority}.use`] : []),
       ],
       ...(options.permission
@@ -156,7 +156,7 @@ async function fixture(
   runtime.add({
     manifest: {
       ...bare(consumer),
-      permissions: ["pal.fs.read", "pal.fs.write"],
+      permissions: ["yomni.fs.read", "yomni.fs.write"],
       consumes: { tasks: { ...contract, autoBind: true } },
     },
     load: async () => ({
@@ -210,8 +210,8 @@ it.each([false, true])(
     try {
       const id = await f.start({
         permissionBudget: readOnly
-          ? ["pal.fs.read", "pal.fs.write"]
-          : ["pal.fs.read"],
+          ? ["yomni.fs.read", "yomni.fs.write"]
+          : ["yomni.fs.read"],
         readOnly,
       });
       await entered.promise;

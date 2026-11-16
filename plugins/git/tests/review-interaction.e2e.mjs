@@ -38,7 +38,7 @@ const bundle = await build({
     const panelView={title:"",children:[],data:{...result(),reviewScope:"a"}};
     const apis=Object.fromEntries(scopes.map(scope=>[scope,{commands:{onChanged:()=>()=>{},isAvailable:async()=>{if(!window.commandReady)throw Error("Host panel inactive");return true},execute:async(id,args)=>{
       window.calls.push({scope,id,args});
-      if(id==="pal.files.open"){window.active=false;window.render();return {opened:true}}
+      if(id==="yomni.files.open"){window.active=false;window.render();return {opened:true}}
       if(id.endsWith(".preview")){await new Promise(r=>setTimeout(r,300));return {preview:true,selected:files.find(f=>f.path===args.path)}}
       if(id.endsWith(".open")){window.opens++;await new Promise(r=>setTimeout(r,150));window.tab=true;window.active=true;window.render();return {opened:true}}
       if(id.endsWith(".load")){if(!window.commandReady)throw Error("Host panel inactive");await new Promise(r=>setTimeout(r,args.path===files[0].path?180:30));return result(args)}

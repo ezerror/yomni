@@ -20,12 +20,12 @@ describe("complete offline npm delivery", () => {
       ["lock.json", ...lock.plugins.map((item) => item.package)].sort(),
     );
     for (const item of lock.plugins) {
-      expect(item.package).toMatch(/\.pal\.tgz$/);
+      expect(item.package).toMatch(/\.yomni\.tgz$/);
       expect(item.packageName).toBeTruthy();
     }
   });
   it("verifies target resources without source workspaces or npm downloads", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-offline-packaging-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-offline-packaging-"));
     try {
       const directory = await unpackBundledPlugins(
         packageRoot,
@@ -37,7 +37,7 @@ describe("complete offline npm delivery", () => {
       for (const entry of lock.plugins) {
         const plugin = join(directory, entry.directory);
         const inspected = await inspectPluginPackage(plugin);
-        expect(inspected.package.pal.id).toBe(entry.id);
+        expect(inspected.package.yomni.id).toBe(entry.id);
         expect(inspected.package.version).toBe(entry.version);
         expect(await readdir(plugin)).not.toContain("src");
       }
@@ -55,13 +55,13 @@ describe("complete offline npm delivery", () => {
   )(
     "loads search from its own offline dependency graph in the target runtime",
     async () => {
-      const root = await mkdtemp(join(tmpdir(), "pal-search-offline-"));
+      const root = await mkdtemp(join(tmpdir(), "yomni-search-offline-"));
       try {
         const directory = await unpackBundledPlugins(
           packageRoot,
           root,
           "0.1.2",
-          ["pal.search"],
+          ["yomni.search"],
         );
         const source = await localPluginSource(join(directory, "search"));
         expect(typeof (await source.load()).activate).toBe("function");

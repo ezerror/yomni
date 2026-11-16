@@ -59,7 +59,7 @@ try {
   const snapshot = () =>
     frame.locator("body").evaluate(() => ({
       draws: window.draws,
-      notifications: window.__palVisualizationPreview.layoutNotifications ?? 0,
+      notifications: window.__yomniVisualizationPreview.layoutNotifications ?? 0,
       errors: window.nativeErrors,
       height: innerHeight,
     }));
@@ -161,7 +161,7 @@ try {
   });
   const feedback = await frame
     .locator("body")
-    .evaluate(() => window.__palVisualizationPreview);
+    .evaluate(() => window.__yomniVisualizationPreview);
   assert.equal(feedback.layoutNotifications, 1);
   assert.equal(feedback.errors.length, 2);
   assert.match(feedback.errors[1], /real-rejection/);

@@ -3,7 +3,7 @@
   "version": "0.1.1",
   "type": "module",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -34,11 +34,11 @@
     "@yomni/ui-runtime": "0.1.0"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.notifications",
+  "yomni": {
+    "id": "yomni.notifications",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "description": "Publish agent messages to the system notification center.",

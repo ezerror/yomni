@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 
-const directory = await mkdtemp(join(tmpdir(), "pal-agent-eval-"));
+const directory = await mkdtemp(join(tmpdir(), "yomni-agent-eval-"));
 const outfile = join(directory, "evaluation.cjs");
 try {
   await build({

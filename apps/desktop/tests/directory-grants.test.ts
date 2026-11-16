@@ -20,7 +20,7 @@ it("keeps independent directory leases after RPC completion and releases them wi
     path = join(root, owner, "sources");
   await mkdir(path, { recursive: true });
   const registry = new DirectoryGrantRegistry(async (id) => join(root, id)),
-    enabled = new Set(["pal.native-directory-grants", owner]);
+    enabled = new Set(["yomni.native-directory-grants", owner]);
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -47,12 +47,12 @@ it("keeps independent directory leases after RPC completion and releases them wi
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.storage.write", "pal.fs.write"],
+      permissions: ["yomni.storage.write", "yomni.fs.write"],
       declarations: {
         consumes: {
           commands: [
             {
-              id: "pal.fs.write",
+              id: "yomni.fs.write",
               reason: "Write generated source files into the leased directory",
             },
           ],
@@ -79,7 +79,7 @@ it("keeps independent directory leases after RPC completion and releases them wi
     const source = join(path, "scene.html");
     await runtime.commands.executeBound(
       owner,
-      "pal.fs.write",
+      "yomni.fs.write",
       {
         operation: "commit",
         path: source,
@@ -93,7 +93,7 @@ it("keeps independent directory leases after RPC completion and releases them wi
       },
       { sessionId: "one", runId: "", signal: host.signal },
       { id: owner, locale: "en", sessionId: "one" },
-      ["pal.fs.write"],
+      ["yomni.fs.write"],
     );
     expect(await readFile(source, "utf8")).toBe("<p>Source</p>");
     enabled.delete(owner);

@@ -17,7 +17,7 @@ afterEach(async () => {
     await rm(path, { recursive: true, force: true });
 });
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "pal-app-updates-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-app-updates-"));
   roots.push(directory);
   const bytes = Buffer.from("MZverified-installer-fixture");
   const release: AppRelease = {
@@ -27,7 +27,7 @@ async function fixture() {
     version: "0.1.1",
     publishedAt: "2026-10-13T00:00:00.000Z",
     notes: { zhCN: "## 修复\n- 下载进度" },
-    capabilities: { "pal.plugin.api": 1 },
+    capabilities: { "yomni.plugin.api": 1 },
     bundledPlugins: [],
     assets: [
       {
@@ -68,13 +68,13 @@ describe("application updates", () => {
     expect(parseAppRelease(release).repository).toBe("ezerror/yomni");
     const legacy = {
       ...release,
-      repository: "ezerror/pal",
+      repository: "ezerror/yomni",
       assets: release.assets.map((asset) => ({
         ...asset,
-        url: asset.url.replace("ezerror/yomni/", "ezerror/pal/"),
+        url: asset.url.replace("ezerror/yomni/", "ezerror/yomni/"),
       })),
     };
-    expect(parseAppRelease(legacy).repository).toBe("ezerror/pal");
+    expect(parseAppRelease(legacy).repository).toBe("ezerror/yomni");
     expect(() =>
       parseAppRelease({ ...legacy, assets: release.assets }),
     ).toThrow();
@@ -83,7 +83,7 @@ describe("application updates", () => {
     const { release } = await fixture();
     expect(compareAppVersions("0.10.0", "0.2.0")).toBeGreaterThan(0);
     expect(() =>
-      parseAppRelease({ ...release, repository: "someone/pal" }),
+      parseAppRelease({ ...release, repository: "someone/yomni" }),
     ).toThrow();
     expect(() =>
       parseAppRelease({ ...release, version: "0.1.1-beta" }),
@@ -224,7 +224,7 @@ describe("application updates", () => {
       canInstall: true,
       request,
       install,
-      warnings: async () => ["pal.example: extension.new"],
+      warnings: async () => ["yomni.example: extension.new"],
     });
     await ready(service);
     await expect(service.install()).rejects.toThrow("incompatible");

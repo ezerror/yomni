@@ -72,7 +72,7 @@ const previewHtml =
 const skill = (ctx) => {
   const entry = last(ctx, "extensions_manage").skills.find(
     (item) =>
-      item.invocationId === "pal-fixture" ||
+      item.invocationId === "yomni-fixture" ||
       item.name === "Yomni isolated fixture",
   );
   assert.ok(entry, "The real conversation workspace skill was not discovered");
@@ -111,7 +111,7 @@ export async function createCases({
       "",
     ].join("\n"),
   );
-  const skillDirectory = join(workspace, ".pal", "skills", "pal-fixture");
+  const skillDirectory = join(workspace, ".yomni", "skills", "yomni-fixture");
   await mkdir(join(skillDirectory, "resources"), { recursive: true });
   await writeFile(
     join(skillDirectory, "SKILL.md"),
@@ -501,7 +501,7 @@ export async function createCases({
     group("visualization-snapshot", [
       step(
         "skill_execute",
-        { skill: "pal.visualize.visualize" },
+        { skill: "yomni.visualize.visualize" },
         (value, ctx) => {
           const match =
             /write the complete fragment using an available authorized file-writing tool to (file:\/\/[^\s<>]+)\/<title>\.html/.exec(
@@ -563,7 +563,7 @@ export async function createCases({
           assert.ok(
             value.skills.some(
               (item) =>
-                item.invocationId === "pal-fixture" ||
+                item.invocationId === "yomni-fixture" ||
                 item.name === "Yomni isolated fixture",
             ),
           );

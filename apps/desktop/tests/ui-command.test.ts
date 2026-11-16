@@ -8,7 +8,7 @@ function fixture() {
   const source = new AbortController();
   const commands = new CommandRegistry(
     () => enabled,
-    () => ["pal.fs.read", "pal.fs.write"],
+    () => ["yomni.fs.read", "yomni.fs.write"],
   );
   const render = vi.fn(async () => ({ title: "Panel", children: [] }));
   const accepted = vi.fn();
@@ -35,7 +35,7 @@ function fixture() {
         id: "example.read",
         title: "Read",
         readOnly: true,
-        requiredPermissions: ["pal.fs.read"],
+        requiredPermissions: ["yomni.fs.read"],
         inputSchema: { type: "object" },
         run: async (input, execution) => {
           execution.onResult?.(accepted);
@@ -45,7 +45,7 @@ function fixture() {
       {
         id: "example.write",
         title: "Write",
-        requiredPermissions: ["pal.fs.write"],
+        requiredPermissions: ["yomni.fs.write"],
         inputSchema: { type: "object" },
         run: async () => ({ changed: true }),
       },
@@ -54,14 +54,14 @@ function fixture() {
     false,
   );
   commands.register(
-    "pal.fs",
+    "yomni.fs",
     [
       {
-        id: "pal.fs.echo",
+        id: "yomni.fs.echo",
         title: "Echo",
         visibility: "public",
         readOnly: true,
-        requiredPermissions: ["pal.fs.read"],
+        requiredPermissions: ["yomni.fs.read"],
         inputSchema: { type: "object" },
         run: async (input, execution) => {
           execution.onResult?.(accepted);
@@ -72,15 +72,15 @@ function fixture() {
     activation.signal,
     true,
   );
-  const declared = ["example.read", "pal.fs.echo"];
+  const declared = ["example.read", "yomni.fs.echo"];
   registry.register(
     "example",
     {
       id: "example.panel",
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
       frontend: "main",
       commands: declared,
-      requiredPermissions: ["pal.fs.read"],
+      requiredPermissions: ["yomni.fs.read"],
       render,
       commandLimits: { maxInputChars: 100, maxResultChars: 20 },
     },
@@ -117,7 +117,7 @@ it("returns command data without invoking an action or rendering a view", async 
     }),
   ).toEqual({ ok: true });
   expect(f.render).not.toHaveBeenCalled();
-  await f.registry.command(f.request, f.context, "pal.fs.echo", { ok: true });
+  await f.registry.command(f.request, f.context, "yomni.fs.echo", { ok: true });
   expect(f.accepted).toHaveBeenCalledWith(true);
   expect(f.registry.commandChangesState(f.request.id, "example.read")).toBe(
     false,
@@ -133,7 +133,7 @@ it("returns command data without invoking an action or rendering a view", async 
 it("does not accept a result exceeding command limits or settle host resources successfully", async () => {
   const f = fixture();
   await expect(
-    f.registry.command(f.request, f.context, "pal.fs.echo", {
+    f.registry.command(f.request, f.context, "yomni.fs.echo", {
       text: "x".repeat(30),
     }),
   ).rejects.toThrow("Command result too large");
@@ -159,10 +159,10 @@ it("checks the surface permission budget even if a plugin admits a broader comma
     "example",
     {
       id: "example.restricted",
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
       frontend: "main",
       commands: ["example.write"],
-      requiredPermissions: ["pal.fs.read"],
+      requiredPermissions: ["yomni.fs.read"],
       render: f.render,
     },
     f.activation.signal,
@@ -200,7 +200,7 @@ it("revokes pending calls when a source closes, including a handler that ignores
     "example",
     {
       id: "example.wait-panel",
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
       frontend: "main",
       commands: ["example.wait"],
       requiredPermissions: [],

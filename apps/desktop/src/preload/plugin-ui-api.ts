@@ -72,7 +72,7 @@ export function createPluginUiHostApi(): PluginUiHostApi {
     },
     hostRenderer: (input) => ipcRenderer.invoke("plugins:host-renderer", input),
     uiCommand: (request, id, input) =>
-      ipcRenderer.invoke("pal.ui.command.execute", { request, id, input }),
+      ipcRenderer.invoke("yomni.ui.command.execute", { request, id, input }),
     uiRequest: (request) =>
       ipcRenderer
         .invoke("plugins:ui-request", request)

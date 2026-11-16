@@ -11,7 +11,7 @@ const python = process.argv[2];
 if (!python)
   throw new Error("Pass the Python executable containing PyAV and NumPy.");
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const temporary = await mkdtemp(join(tmpdir(), "pal-audio-codecs-"));
+const temporary = await mkdtemp(join(tmpdir(), "yomni-audio-codecs-"));
 try {
   const bundle = join(temporary, "decoder.cjs");
   await build({

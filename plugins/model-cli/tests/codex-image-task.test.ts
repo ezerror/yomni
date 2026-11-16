@@ -11,7 +11,7 @@ const png = Buffer.from(
 let context: ToolContext;
 beforeEach(async () => {
   context = {
-    workspacePath: await mkdtemp(join(tmpdir(), "pal-image-task-test-")),
+    workspacePath: await mkdtemp(join(tmpdir(), "yomni-image-task-test-")),
     sessionId: "s",
     runId: "r",
     signal: new AbortController().signal,
@@ -34,7 +34,7 @@ function runtime(events: AgentEvent[]): AgentRuntime {
   return {
     async *run(request) {
       expect(request.workspacePath).not.toBe(context.workspacePath);
-      expect(request.workspacePath).toContain("pal-image-");
+      expect(request.workspacePath).toContain("yomni-image-");
       await writeFile(
         join(request.workspacePath!, "native-result.tmp"),
         "temporary provider output",
@@ -58,7 +58,7 @@ it("snapshots caller-authorized byte references and cleans them after returning 
     {
       content: "Edit a dog",
       connectionId: "test",
-      capability: "pal.connection.image-generation",
+      capability: "yomni.connection.image-generation",
       references: [{ bytes: png }, { bytes: png }],
     },
     context,
@@ -77,7 +77,7 @@ it("missing results and quota failures do not retry", async () => {
       {
         content: "dog",
         connectionId: "test",
-        capability: "pal.connection.image-generation",
+        capability: "yomni.connection.image-generation",
         model: "ignored",
       },
       context,
@@ -96,7 +96,7 @@ it("missing results and quota failures do not retry", async () => {
       {
         content: "dog",
         connectionId: "test",
-        capability: "pal.connection.image-generation",
+        capability: "yomni.connection.image-generation",
         model: "ignored",
       },
       context,
@@ -113,7 +113,7 @@ it("invalid byte references and cancellation never dispatch a CLI task", async (
       {
         content: "dog",
         connectionId: "test",
-        capability: "pal.connection.image-generation",
+        capability: "yomni.connection.image-generation",
         model: "ignored",
         references: [{ bytes: new Uint8Array() }],
       },
@@ -128,7 +128,7 @@ it("invalid byte references and cancellation never dispatch a CLI task", async (
       {
         content: "dog",
         connectionId: "test",
-        capability: "pal.connection.image-generation",
+        capability: "yomni.connection.image-generation",
         model: "ignored",
         references: [{ bytes: new Uint8Array(Buffer.from("not a picture")) }],
       },
@@ -142,7 +142,7 @@ it("invalid byte references and cancellation never dispatch a CLI task", async (
       {
         content: "dog",
         connectionId: "test",
-        capability: "pal.connection.image-generation",
+        capability: "yomni.connection.image-generation",
         model: "ignored",
       },
       { ...context, signal: AbortSignal.abort() },

@@ -29,7 +29,7 @@ describe("SFTP workspace", () => {
       privateKeyEncoding: { type: "pkcs1", format: "pem" },
       publicKeyEncoding: { type: "spki", format: "pem" },
     }).privateKey;
-    const root = await mkdtemp(join(tmpdir(), "pal-sftp-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-sftp-"));
     let executions = 0;
     const contents = new Map<string, Buffer>([
       ["/home/test/中文 ' file.txt", Buffer.from("SFTP 中文")],

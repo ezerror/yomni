@@ -27,7 +27,7 @@ const inputSchema = {
 };
 
 export const ATTACHMENT_DOCUMENT_CAPABILITY: PluginCapabilityDefinition = {
-  id: "pal.host.attachments.extract-document",
+  id: "yomni.host.attachments.extract-document",
   version: 1,
   title: "Extract attachment text",
   locales: { "zh-CN": { title: "提取附件文字" } },
@@ -35,7 +35,7 @@ export const ATTACHMENT_DOCUMENT_CAPABILITY: PluginCapabilityDefinition = {
 };
 
 export const ATTACHMENT_AUDIO_CAPABILITY: PluginCapabilityDefinition = {
-  id: "pal.host.attachments.transcribe-audio",
+  id: "yomni.host.attachments.transcribe-audio",
   version: 1,
   title: "Transcribe audio attachments",
   locales: { "zh-CN": { title: "转写音频附件" } },

@@ -8,8 +8,8 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
 const ordinary =
-  (process.env.YOMNI_REVIEW_PLAIN ?? process.env.PAL_REVIEW_PLAIN) === "1";
-const data = await mkdtemp(join(tmpdir(), "pal-review-"));
+  (process.env.YOMNI_REVIEW_PLAIN) === "1";
+const data = await mkdtemp(join(tmpdir(), "yomni-review-"));
 const workspace = join(data, "workspace"),
   artifacts = resolve(
     ordinary
@@ -68,7 +68,7 @@ try {
     },
   });
   const page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   await app.evaluate(({ dialog }, workspace) => {
     dialog.showOpenDialog = async () => ({
       canceled: false,
@@ -79,14 +79,14 @@ try {
       checkboxChecked: false,
     });
   }, workspace);
-  await page.evaluate(() => window.pal.projects.importDirectory());
-  const project = await page.evaluate(() => window.pal.projects.list());
-  for (const id of ["pal.default-agent", "pal.git", "pal.file-manager"]) {
+  await page.evaluate(() => window.yomni.projects.importDirectory());
+  const project = await page.evaluate(() => window.yomni.projects.list());
+  for (const id of ["yomni.default-agent", "yomni.git", "yomni.file-manager"]) {
     await page.evaluate(
       async ({ id, projectId }) => {
-        const ticket = await window.pal.plugins.prepareEnable(id, true);
+        const ticket = await window.yomni.plugins.prepareEnable(id, true);
         if (!ticket.ok) throw Error(JSON.stringify(ticket));
-        const result = await window.pal.plugins.setEnabled(
+        const result = await window.yomni.plugins.setEnabled(
           id,
           true,
           ticket.value.token,
@@ -98,7 +98,7 @@ try {
   }
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Review fixture",
         protocol: "openai-chat",
         baseUrl,

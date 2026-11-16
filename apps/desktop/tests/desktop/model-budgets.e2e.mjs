@@ -14,7 +14,7 @@ try {
   });
   const page = await app.firstWindow();
   await page.evaluate(() =>
-    window.pal.models.saveProfile({
+    window.yomni.models.saveProfile({
       name: "budget fixture",
       protocol: "openai-chat",
       baseUrl: "https://example.test",
@@ -80,7 +80,7 @@ try {
   await group.getByLabel("上下文估算预算", { exact: true }).fill("");
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(group).toHaveCount(0);
-  const [profile] = await page.evaluate(() => window.pal.models.listProfiles());
+  const [profile] = await page.evaluate(() => window.yomni.models.listProfiles());
   assert.deepEqual(profile.modelBudgets, {
     small: {
       contextInputBudget: 24000,

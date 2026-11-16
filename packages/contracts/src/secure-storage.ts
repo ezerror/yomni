@@ -1,6 +1,6 @@
 /** OS-backed encryption only; the calling plugin owns persistence and identifiers. */
 export const SECURE_STORAGE_CONTRACT = {
-  contract: "pal.platform.secure-storage",
+  contract: "yomni.platform.secure-storage",
   apiVersion: 1,
 } as const;
 export interface SecureStorageStatus {

@@ -85,7 +85,7 @@ export function Pane({
     setNewOpen(false);
   };
   const available = descriptors.filter(
-    (item) => item.slot === "pal.ui.panel" && item.launcher,
+    (item) => item.slot === "yomni.ui.panel" && item.launcher,
   );
   const otherRegion: DockRegion = region === "right" ? "bottom" : "right";
   return (

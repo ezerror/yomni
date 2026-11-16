@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-plugin-settings-codex-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-plugin-settings-codex-"));
 const artifacts = resolve(
   "artifacts/desktop",
   `plugin-settings-codex-${Date.now()}`,
@@ -50,10 +50,10 @@ try {
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
-    for (const id of ["pal.browser", "pal.terminal", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+    for (const id of ["yomni.browser", "yomni.terminal", "yomni.websearch"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(`Cannot enable ${id}`);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
@@ -75,7 +75,7 @@ try {
   };
   const config = (id) =>
     page.evaluate(
-      async (id) => (await window.pal.plugins.config(id)).value.values,
+      async (id) => (await window.yomni.plugins.config(id)).value.values,
       id,
     );
   const selectOption = async (label, option) => {
@@ -101,24 +101,24 @@ try {
   ).toBe(0);
   await editInput("起始页", "https://example.com/settings-fixture");
   await expect
-    .poll(async () => (await config("pal.browser")).startPage)
+    .poll(async () => (await config("yomni.browser")).startPage)
     .toBe("https://example.com/settings-fixture");
   await capture("browser-light");
   await navigate("终端设置");
   await selectOption("运行位置", "Windows Subsystem for Linux");
   await expect
-    .poll(async () => (await config("pal.terminal")).agentEnvironment)
+    .poll(async () => (await config("yomni.terminal")).agentEnvironment)
     .toBe("wsl");
   await expect
     .poll(() => guest("document.body.innerText.includes('WSL 发行版')"))
     .toBe(true);
   await selectOption("运行位置", "Windows 原生");
   await expect
-    .poll(async () => (await config("pal.terminal")).agentEnvironment)
+    .poll(async () => (await config("yomni.terminal")).agentEnvironment)
     .toBe("windows-native");
   await editInput("字号", "15");
   await expect
-    .poll(async () => (await config("pal.terminal")).fontSize)
+    .poll(async () => (await config("yomni.terminal")).fontSize)
     .toBe(15);
   await capture("terminal-light");
   await navigate("代理和搜索引擎");
@@ -134,19 +134,19 @@ try {
   ).toBe("row");
   await selectOption("搜索引擎", "DuckDuckGo");
   await expect
-    .poll(async () => (await config("pal.websearch")).searchEngine)
+    .poll(async () => (await config("yomni.websearch")).searchEngine)
     .toBe("duckduckgo");
   await guest("document.querySelector('[role=switch]').click()");
   await expect
-    .poll(async () => (await config("pal.websearch")).proxyEnabled)
+    .poll(async () => (await config("yomni.websearch")).proxyEnabled)
     .toBe(true);
   await editInput("代理地址", "http://127.0.0.1:9");
   await expect
-    .poll(async () => (await config("pal.websearch")).proxyUrl)
+    .poll(async () => (await config("yomni.websearch")).proxyUrl)
     .toBe("http://127.0.0.1:9");
   await editInput("搜索超时（秒）", "24");
   await expect
-    .poll(async () => (await config("pal.websearch")).timeoutSeconds)
+    .poll(async () => (await config("yomni.websearch")).timeoutSeconds)
     .toBe(24);
   await capture("search-light");
   await page.getByRole("button", { name: "主题设置", exact: true }).click();

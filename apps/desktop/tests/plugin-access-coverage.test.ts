@@ -10,7 +10,7 @@ const manifests = readdirSync(directory, { withFileTypes: true })
   .filter(
     (entry) =>
       entry.isDirectory() &&
-      existsSync(join(directory, entry.name, "pal-manifest.json")),
+      existsSync(join(directory, entry.name, "yomni-manifest.json")),
   )
   .map((entry) => readPluginManifest(join(directory, entry.name)));
 
@@ -82,23 +82,23 @@ describe("built-in plugin access coverage", () => {
   );
 
   it("keeps agent configuration operations in one readable business group", () => {
-    const agents = manifests.find((manifest) => manifest.id === "pal.agents")!;
+    const agents = manifests.find((manifest) => manifest.id === "yomni.agents")!;
     const { provided } = collectPluginAccess(agents, [], undefined, "zh-CN");
     expect(
       new Set(
         provided
-          .filter((row) => !row.id.startsWith("pal.agents.tools."))
+          .filter((row) => !row.id.startsWith("yomni.agents.tools."))
           .map((row) => row.group.id),
       ),
-    ).toEqual(new Set(["pal.agents"]));
+    ).toEqual(new Set(["yomni.agents"]));
     expect(
-      provided.find((row) => row.id === "pal.agents.source.list")?.title,
+      provided.find((row) => row.id === "yomni.agents.source.list")?.title,
     ).toBe("列出可用智能体与团队");
     expect(
-      provided.find((row) => row.id === "pal.agents.source.resolve")?.title,
+      provided.find((row) => row.id === "yomni.agents.source.resolve")?.title,
     ).toBe("读取所选执行策略");
     expect(
-      provided.find((row) => row.id === "pal.agents.settings.save")?.effects,
+      provided.find((row) => row.id === "yomni.agents.settings.save")?.effects,
     ).toContain("write");
   });
 
@@ -109,7 +109,7 @@ describe("built-in plugin access coverage", () => {
     "presents complete assistant capabilities in %s",
     (locale, group, read, write) => {
       const assistants = manifests.find(
-        (manifest) => manifest.id === "pal.app-assistants",
+        (manifest) => manifest.id === "yomni.app-assistants",
       )!;
       const result = collectPluginAccess(
         assistants,
@@ -120,14 +120,14 @@ describe("built-in plugin access coverage", () => {
       );
       expect(new Set(result.provided.map((row) => row.group.id))).toEqual(
         new Set([
-          "pal.app-assistants",
-          "pal.tools",
-          "pal.agent-support",
-          "pal.agents",
+          "yomni.app-assistants",
+          "yomni.tools",
+          "yomni.agent-support",
+          "yomni.agents",
         ]),
       );
       expect(
-        result.provided.find((row) => row.id === "pal.app-assistants.ui")?.group
+        result.provided.find((row) => row.id === "yomni.app-assistants.ui")?.group
           .title,
       ).toBe(group);
       for (const [suffix, title, effect] of [
@@ -135,7 +135,7 @@ describe("built-in plugin access coverage", () => {
         ["write", write, "write"],
       ]) {
         const row = result.requested.find(
-          (entry) => entry.technicalTarget === `pal.app-assistants.${suffix}`,
+          (entry) => entry.technicalTarget === `yomni.app-assistants.${suffix}`,
         );
         expect(row?.title).toBe(title);
         expect(row?.effect).toBe(effect);
@@ -144,7 +144,7 @@ describe("built-in plugin access coverage", () => {
       expect(
         new Set(
           result.provided.find(
-            (row) => row.id === "pal.app-assistants.ui",
+            (row) => row.id === "yomni.app-assistants.ui",
           )?.effects,
         ),
       ).toEqual(new Set(["read", "write"]));

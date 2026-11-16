@@ -29,7 +29,7 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(() =>
-    window.pal.models.saveProfile({
+    window.yomni.models.saveProfile({
       name: "Preview",
       protocol: "openai-chat",
       baseUrl: "http://127.0.0.1:1/v1",
@@ -61,9 +61,9 @@ try {
   await page.reload();
   await expect(trigger).toContainText("model-b");
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.browser", true);
-    await window.pal.plugins.setEnabled(
-      "pal.browser",
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.browser", true);
+    await window.yomni.plugins.setEnabled(
+      "yomni.browser",
       true,
       ticket.value.token,
     );
@@ -87,7 +87,7 @@ try {
             .getAllWebContents()
             .filter(
               (w) =>
-                w.getURL().startsWith("pal-plugin-ui:") &&
+                w.getURL().startsWith("yomni-plugin-ui:") &&
                 w.getURL().endsWith("index.html"),
             ).length,
       ),

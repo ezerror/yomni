@@ -103,7 +103,7 @@ export class ApiBackgroundTransport {
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<readonly (readonly number[])[]> {
-    assertServiceCallPermissions(context, ["pal.models.generate"]);
+    assertServiceCallPermissions(context, ["yomni.models.generate"]);
     const input = embeddingRequest.parse(raw);
     const signal = AbortSignal.any([
       this.host.signal,
@@ -168,7 +168,7 @@ export class ApiBackgroundTransport {
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<ModelWorkerTransportLease> {
-    assertServiceCallPermissions(context, ["pal.models.generate"]);
+    assertServiceCallPermissions(context, ["yomni.models.generate"]);
     const input = workerRequest.parse(raw);
     if (!context.ownerSignal)
       throw new Error("Worker leases require a calling plugin activation");

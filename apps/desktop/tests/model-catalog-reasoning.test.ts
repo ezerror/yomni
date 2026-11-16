@@ -108,7 +108,7 @@ describe("catalog reasoning", () => {
     ).toBe(false);
   });
   it("rejects an unsupported effort before requesting the provider", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-reasoning-owner-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-reasoning-owner-"));
     const f = await modelOwnerFixture(root, {
       list: async () => ({
         source: MODEL_CATALOG_URL,
@@ -151,7 +151,7 @@ describe("catalog reasoning", () => {
     }
   });
   it("does not persist catalog restrictions over custom model settings", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-reasoning-config-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-reasoning-config-"));
     const f = await modelOwnerFixture(root, {
       list: async () => ({
         source: MODEL_CATALOG_URL,

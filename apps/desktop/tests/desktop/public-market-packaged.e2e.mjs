@@ -3,10 +3,10 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 const targetPlugin =
-  process.env.YOMNI_MARKET_TEST_PLUGIN ?? process.env.PAL_MARKET_TEST_PLUGIN;
+  process.env.YOMNI_MARKET_TEST_PLUGIN;
 const dependencyPlugin =
   process.env.YOMNI_MARKET_TEST_DEPENDENCY ??
-  process.env.PAL_MARKET_TEST_DEPENDENCY;
+  process.env.YOMNI_MARKET_TEST_DEPENDENCY;
 if (!targetPlugin || !dependencyPlugin || targetPlugin === dependencyPlugin)
   throw new Error(
     "Set YOMNI_MARKET_TEST_PLUGIN and YOMNI_MARKET_TEST_DEPENDENCY to a published dependency fixture pair",
@@ -54,9 +54,9 @@ try {
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toBeEditable();
   const list = await page.evaluate(async () =>
-    window.pal.plugins.list((await window.pal.projects.list()).activeId),
+    window.yomni.plugins.list((await window.yomni.projects.list()).activeId),
   );
-  assert.ok(list.plugins.some((p) => p.manifest.id === "pal.filesystem"));
+  assert.ok(list.plugins.some((p) => p.manifest.id === "yomni.filesystem"));
   assert.equal(list.errors.length, 0);
   assert.ok(!list.errors.some((e) => e.id === "composition:default"));
   await page.getByRole("button", { name: "设置", exact: true }).click();
@@ -82,7 +82,7 @@ try {
   );
   await page.screenshot({ path: join(evidence, "initial-plugins.png") });
   const catalog = await page.evaluate(async () =>
-    window.pal.plugins.market.snapshot(true),
+    window.yomni.plugins.market.snapshot(true),
   );
   result.count = catalog.entries.length;
   assert.ok(catalog.entries.length > 0, "Published fixture catalog required");
@@ -164,7 +164,7 @@ try {
     { timeout: 120000 },
   );
   const progress = await page.evaluate(
-    async () => (await window.pal.plugins.market.snapshot()).installations,
+    async () => (await window.yomni.plugins.market.snapshot()).installations,
   );
   assert.ok(
     progress.length >= 2 &&

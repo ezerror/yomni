@@ -56,7 +56,7 @@ import {
 import { ClearDataDialog } from "./clear-data-dialog";
 import { DeviceToolbar, deviceDefaults, type Device } from "./device-toolbar";
 type MenuItem = PanelMenuRequest["items"][number];
-const preference = "pal.browser.multiple-tabs";
+const preference = "yomni.browser.multiple-tabs";
 
 function bookmarkIcon(
   node: BookmarkNode,
@@ -164,7 +164,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
   const addressFocused = useRef(false);
   const [deviceOpen, setDeviceOpen] = useState(() => {
     try {
-      return localStorage.getItem("pal.browser.device-always") === "true";
+      return localStorage.getItem("yomni.browser.device-always") === "true";
     } catch {
       return false;
     }
@@ -172,7 +172,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
   const [device, setDevice] = useState<Device>(deviceDefaults);
   const [alwaysDevice, setAlwaysDevice] = useState(() => {
     try {
-      return localStorage.getItem("pal.browser.device-always") === "true";
+      return localStorage.getItem("yomni.browser.device-always") === "true";
     } catch {
       return false;
     }
@@ -187,7 +187,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
   const [dataDialog, setDataDialog] = useState<"import" | "clear" | null>(null);
   const invokeData: BrowserDataCall = useCallback(
     (operation, value = {}) =>
-      api.command.execute("pal.browser.data", { operation, value }),
+      api.command.execute("yomni.browser.data", { operation, value }),
     [api],
   );
   const report = useCallback(
@@ -415,7 +415,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
     if (key === lastVisit.current) return;
     lastVisit.current = key;
     void api.command
-      .execute("pal.browser.visit", {
+      .execute("yomni.browser.visit", {
         url: state.url,
         title: state.title || state.url,
         ...(visitFavicon ? { favicon: visitFavicon } : {}),
@@ -751,7 +751,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
       const value = !alwaysDevice;
       setAlwaysDevice(value);
       try {
-        localStorage.setItem("pal.browser.device-always", String(value));
+        localStorage.setItem("yomni.browser.device-always", String(value));
       } catch {}
       return;
     }
@@ -779,7 +779,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
     input: Bookmark & { operation?: "save" | "remove" },
   ) => {
     const result = await api.command.execute<{ bookmarks?: Bookmark[] }>(
-      "pal.browser.bookmark",
+      "yomni.browser.bookmark",
       input,
     );
     if (result.bookmarks) setBookmarks(result.bookmarks);
@@ -847,7 +847,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
           if (!latest.current.active) return;
           if (entry.children) await visit(entry.children);
           else if (entry.url)
-            await api.command.execute("pal.browser.open", {
+            await api.command.execute("yomni.browser.open", {
               url: entry.url,
             });
         }
@@ -858,7 +858,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
     const item = { ...node, url: node.url };
     if (selected === "open") command({ type: "navigate", url: node.url });
     if (selected === "new")
-      await api.command.execute("pal.browser.open", { url: node.url });
+      await api.command.execute("yomni.browser.open", { url: node.url });
     if (selected === "edit") await editBookmark(item);
     if (selected === "remove")
       await changeBookmark({ ...item, operation: "remove" });
@@ -1055,7 +1055,7 @@ export default function BrowserPanel({ api, snapshot, active }: BrowserProps) {
           )}
           {state.multipleTabs === false &&
             button(text.blank, Plus, () => {
-              void api.command.execute("pal.browser.new-tab", {}).catch(fail);
+              void api.command.execute("yomni.browser.new-tab", {}).catch(fail);
             })}
           <Tooltip
             content={savedBookmark ? text.bookmarkEdit : text.bookmark}

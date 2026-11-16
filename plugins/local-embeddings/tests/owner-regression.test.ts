@@ -13,7 +13,7 @@ afterEach(async () => {
   );
 });
 async function directory() {
-  const path = await mkdtemp(join(tmpdir(), "pal-embedding-catalog-"));
+  const path = await mkdtemp(join(tmpdir(), "yomni-embedding-catalog-"));
   directories.push(path);
   return path;
 }

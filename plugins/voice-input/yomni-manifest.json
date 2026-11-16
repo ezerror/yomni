@@ -1,0 +1,553 @@
+{
+  "title": "Local Voice Input",
+  "category": "productivity",
+  "icon": "mic",
+  "permissions": [
+    "yomni.audio.record",
+    "yomni.process.spawn",
+    "yomni.network.fetch",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.fs.read",
+    "yomni.composer.read",
+    "yomni.composer.coordinate"
+  ],
+  "extensions": ["yomni.conversation.composer", "yomni.conversation.composer.dock"],
+  "locales": {
+    "zh-CN": {
+      "name": "本地语音输入",
+      "description": "按需安装 SenseVoice CPU 模型，离线识别并追加到输入框。"
+    }
+  },
+  "config": {
+    "recognitionModel": {
+      "type": "enum",
+      "title": "Final recognition model",
+      "default": "sensevoice",
+      "options": ["sensevoice", "zipformer-small", "zipformer-bilingual"],
+      "description": "SenseVoice: multilingual final recognition. Zipformer small: lightweight Chinese. Zipformer bilingual: Chinese and English. Download only the selected models.",
+      "locales": {
+        "zh-CN": {
+          "title": "最终转写模型",
+          "description": "sensevoice：多语言完整转写；zipformer-small：轻量中文；zipformer-bilingual：中英双语。只下载所选模型。"
+        }
+      }
+    },
+    "realtime": {
+      "type": "boolean",
+      "title": "Live transcription",
+      "default": false,
+      "description": "Off by default for lower CPU and memory use. When off, inference starts only after stopping.",
+      "locales": {
+        "zh-CN": {
+          "title": "实时显示识别文字",
+          "description": "默认关闭以减少 CPU 和内存占用。关闭时只在停止录音后加载识别模型。"
+        }
+      }
+    },
+    "streamingModel": {
+      "type": "enum",
+      "title": "Live recognition model",
+      "default": "zipformer-small",
+      "options": ["zipformer-small", "zipformer-bilingual"],
+      "locales": {
+        "zh-CN": {
+          "title": "实时识别模型",
+          "description": "zipformer-small：轻量中文；zipformer-bilingual：中英双语，资源占用更高。仅开启实时识别时使用。"
+        }
+      }
+    },
+    "textCleanup": {
+      "type": "enum",
+      "title": "Text cleanup",
+      "default": "basic",
+      "options": ["none", "basic", "ollama"],
+      "description": "Basic: conservative spacing cleanup without another model. Ollama: optional installed local text model, no cloud API.",
+      "locales": {
+        "zh-CN": {
+          "title": "转写后文字整理",
+          "description": "none：关闭；basic：基础格式整理，无额外模型；ollama：使用已安装的本地文本模型整理语句，不调用云端 API。失败时保留原文。"
+        }
+      }
+    },
+    "cleanupModel": {
+      "type": "string",
+      "title": "Installed local Ollama model",
+      "default": "",
+      "maxLength": 200,
+      "description": "Used only for Ollama cleanup. Install Ollama and a local model separately. Cloud models are unavailable.",
+      "locales": {
+        "zh-CN": {
+          "title": "本地 Ollama 文本模型名称",
+          "description": "仅选择 ollama 整理时使用。需要自行安装 Ollama 和本地模型；不支持云端模型。"
+        }
+      }
+    },
+    "modelSource": {
+      "type": "enum",
+      "title": "Model download source",
+      "default": "huggingface.co",
+      "options": ["huggingface.co", "hf-mirror.com"],
+      "locales": {
+        "zh-CN": {
+          "title": "模型下载源"
+        }
+      }
+    },
+    "pythonExecutable": {
+      "type": "string",
+      "title": "Python executable (3.10+)",
+      "default": "python",
+      "maxLength": 1000,
+      "locales": {
+        "zh-CN": {
+          "title": "Python 可执行文件（3.10+）"
+        }
+      }
+    },
+    "language": {
+      "type": "enum",
+      "title": "Recognition language",
+      "default": "auto",
+      "options": ["auto", "zh", "en", "yue", "ja", "ko"],
+      "locales": {
+        "zh-CN": {
+          "title": "识别语言"
+        }
+      }
+    },
+    "threads": {
+      "type": "number",
+      "title": "CPU threads",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 8,
+      "locales": {
+        "zh-CN": {
+          "title": "CPU 线程数"
+        }
+      }
+    }
+  },
+  "contributions": [],
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.voice-input.status",
+          "title": "Read speech status",
+          "description": "Read speech model readiness, transcription settings and installation progress.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取语音状态",
+              "description": "读取语音模型就绪状态、转写设置和安装进度。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.voice-input.status"
+          }
+        },
+        {
+          "id": "yomni.voice-input.install",
+          "title": "Prepare speech model installation",
+          "description": "Submit a background task to install local speech models and dependencies.",
+          "locales": {
+            "zh-CN": {
+              "title": "准备安装语音模型",
+              "description": "提交后台任务以安装本地语音模型与依赖。"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "yomni.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.voice-input.install"
+          }
+        },
+        {
+          "id": "yomni.voice-input.install.run",
+          "title": "Install local speech models",
+          "description": "Download and install the selected speech models, decoder and runtime dependencies.",
+          "locales": {
+            "zh-CN": {
+              "title": "安装本地语音模型",
+              "description": "下载并安装选定语音模型、解码器和运行依赖。"
+            }
+          },
+          "effect": "external",
+          "scope": "global",
+          "group": {
+            "id": "yomni.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "effects": ["external", "write", "execute"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.voice-input.install.run"
+          }
+        },
+        {
+          "id": "yomni.voice-input.transcribe",
+          "title": "Transcribe recording",
+          "description": "Run local speech recognition or transcript cleanup and return text for the composer.",
+          "locales": {
+            "zh-CN": {
+              "title": "转写录音",
+              "description": "运行本地语音识别或转写文本整理，并返回输入框所需文本。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "effects": ["execute", "read"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.voice-input.transcribe"
+          }
+        },
+        {
+          "id": "yomni.voice-input.transcribe-attachment",
+          "title": "Transcribe audio attachment",
+          "description": "Read a conversation audio attachment and transcribe it with the installed local speech model.",
+          "locales": {
+            "zh-CN": {
+              "title": "转写音频附件",
+              "description": "读取会话音频附件并使用已安装的本地语音模型转写。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.speech",
+            "title": "Speech",
+            "locales": {
+              "zh-CN": {
+                "title": "语音"
+              }
+            }
+          },
+          "effects": ["read", "execute"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.voice-input.transcribe-attachment"
+          }
+        },
+        {
+          "id": "yomni.voice-input.composer-source.catalog",
+          "title": "Read composer contributions",
+          "description": "Read composer contributions",
+          "locales": {
+            "zh": {
+              "title": "读取输入贡献",
+              "description": "读取输入贡献"
+            }
+          },
+          "group": {
+            "id": "yomni.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.composer.source",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.voice-input.composer-source.call",
+          "title": "Invoke composer contributions",
+          "description": "Invoke composer contributions",
+          "locales": {
+            "zh": {
+              "title": "调用输入贡献",
+              "description": "调用输入贡献"
+            }
+          },
+          "group": {
+            "id": "yomni.composer",
+            "title": "Composer",
+            "locales": {
+              "zh": {
+                "title": "输入框"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.composer.source",
+            "operation": "call"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.voice-input.status",
+          "title": "读取语音状态",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["yomni.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "yomni.voice-input.install",
+          "title": "准备语音模型",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.audio.record",
+            "yomni.process.spawn",
+            "yomni.network.fetch",
+            "yomni.storage.read",
+            "yomni.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "yomni.voice-input.install.run",
+          "title": "安装语音模型",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.audio.record",
+            "yomni.process.spawn",
+            "yomni.network.fetch",
+            "yomni.storage.read",
+            "yomni.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "yomni.voice-input.transcribe",
+          "title": "转写录音",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.audio.record",
+            "yomni.process.spawn",
+            "yomni.network.fetch",
+            "yomni.storage.read",
+            "yomni.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["locale", "query"],
+            "properties": {
+              "locale": {
+                "type": "string",
+                "maxLength": 30
+              },
+              "query": {
+                "type": "string",
+                "maxLength": 1000000
+              },
+              "audioTask": {
+                "type": "string",
+                "enum": ["transcribe", "polish"]
+              },
+              "audio": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["mimeType", "base64"],
+                "properties": {
+                  "mimeType": {
+                    "const": "audio/wav"
+                  },
+                  "base64": {
+                    "type": "string",
+                    "maxLength": 5120060,
+                    "minLength": 60,
+                    "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+                  }
+                }
+              },
+              "audioSession": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "operation"],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "operation": {
+                    "enum": ["chunk", "close"]
+                  },
+                  "sequence": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.storage.read",
+            "yomni.process.spawn"
+          ],
+          "title": "Transcribe audio attachment",
+          "readOnly": true,
+          "visibility": "public",
+          "inputSchema": {
+            "properties": {
+              "attachmentId": {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F-]{36}$"
+              },
+              "name": {
+                "minLength": 1,
+                "maxLength": 255,
+                "type": "string"
+              },
+              "mimeType": {
+                "minLength": 1,
+                "maxLength": 200,
+                "type": "string"
+              }
+            },
+            "additionalProperties": false,
+            "required": ["attachmentId", "name", "mimeType"],
+            "type": "object"
+          },
+          "id": "yomni.voice-input.transcribe-attachment"
+        }
+      ],
+      "ui": [
+        {
+          "id": "yomni.voice-input.microphone",
+          "slot": "yomni.conversation.composer"
+        },
+        {
+          "id": "yomni.voice-input.decoder-setup",
+          "slot": "yomni.conversation.composer.dock"
+        }
+      ],
+      "providers": [
+        {
+          "title": "Local speech recognition",
+          "command": "yomni.voice-input.transcribe-attachment",
+          "capability": "yomni.host.attachments.transcribe-audio",
+          "id": "yomni.voice-input.attachment-transcription",
+          "version": 1
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.tasks.submit",
+          "reason": "在宿主任务生命周期中执行插件模型安装"
+        },
+        {
+          "id": "yomni.tasks.list",
+          "reason": "在宿主任务生命周期中执行插件模型安装"
+        },
+        {
+          "id": "yomni.tasks.snapshot",
+          "reason": "在宿主任务生命周期中执行插件模型安装"
+        },
+        {
+          "id": "yomni.tasks.cancel",
+          "reason": "在宿主任务生命周期中执行插件模型安装"
+        },
+        {
+          "id": "yomni.tasks.result",
+          "reason": "在宿主任务生命周期中执行插件模型安装"
+        }
+      ],
+      "access": [
+        {
+          "reason": "Read authorized generated resources or attachments from the current conversation.",
+          "id": "yomni.content.resources-read.read"
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "yomni.plugin.declarations": 1,
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.context.command": 1,
+    "yomni.context.public": 1,
+    "yomni.tasks.submit": 1,
+    "yomni.ui.audio.prepareCommand": 1,
+    "yomni.plugin.providers": 1,
+    "yomni.host.attachments.transcribe-audio": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1
+  },
+  "provides": {
+    "yomni.voice-input.composer-source": {
+      "contract": "yomni.composer.source",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "optionalPermissions": ["yomni.composer.read", "yomni.composer.coordinate"],
+  "consumes": {
+    "resourceRead": {
+      "contract": "yomni.content.resources.read",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  }
+}

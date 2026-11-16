@@ -26,7 +26,7 @@ const account = (fields: Record<string, unknown>): ChannelAccount => ({
 
 describe("credential boolean defaults", () => {
   it("persists Discord's visible default and retains an explicit restriction after reopening", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "pal-channel-defaults-"));
+    const directory = await mkdtemp(join(tmpdir(), "yomni-channel-defaults-"));
     const path = join(directory, "channels.json");
     const codec = {
       protect: async (value: string) => value,

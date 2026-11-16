@@ -81,7 +81,7 @@ export function PluginToolPreview({
       state === "running"
         ? {
             ...input,
-            cwd: "D:/projects/pal",
+            cwd: "D:/projects/yomni",
             status: "running",
             inputReady: true,
             canStop: true,
@@ -103,7 +103,7 @@ export function PluginToolPreview({
             characterLabel: `${String(output.text ?? "").length} 字符`,
           };
   if (fixture.tool === "todo_manage")
-    data = { ...output, panelId: "pal.todo.panel" };
+    data = { ...output, panelId: "yomni.todo.panel" };
   if (state === "failed") {
     data =
       fixture.tool === "ask_user_question"

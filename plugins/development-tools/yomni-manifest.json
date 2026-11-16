@@ -1,0 +1,25 @@
+{
+  "title": "Development tools",
+  "icon": "code",
+  "category": "development",
+  "author": "Yomni",
+  "requiresHost": { "yomni.plugins.bundle": 1 },
+  "locales": {
+    "zh": {
+      "name": "开发工具包",
+      "description": "文件管理、搜索、终端、Git、工作树与远程开发工具。"
+    }
+  },
+  "bundle": {
+    "members": [
+      { "id": "yomni.filesystem", "version": "0.4.2" },
+      { "id": "yomni.file-manager", "version": "0.3.3" },
+      { "id": "yomni.terminal", "version": "0.8.3" },
+      { "id": "yomni.git", "version": "0.1.2" },
+      { "id": "yomni.worktrees", "version": "0.1.6" },
+      { "id": "yomni.ssh", "version": "1.0.0" },
+      { "id": "yomni.project-actions", "version": "0.3.0" },
+      { "id": "yomni.search", "version": "0.2.1" }
+    ]
+  }
+}

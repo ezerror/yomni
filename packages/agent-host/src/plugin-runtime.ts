@@ -77,11 +77,11 @@ export class AgentPluginRuntime extends PluginRuntime {
             return {
               ...(localData &&
               permissions.some((permission) =>
-                ["pal.storage.read", "pal.storage.write"].includes(permission),
+                ["yomni.storage.read", "yomni.storage.write"].includes(permission),
               )
                 ? { localData: localData(id, entry.lifetime!.signal) }
                 : {}),
-              ...(webPages && permissions.includes("pal.browser.control")
+              ...(webPages && permissions.includes("yomni.browser.control")
                 ? { webPages: webPages(id) }
                 : {}),
               ...(panels ? { panels: panels(id) } : {}),

@@ -3,7 +3,7 @@ import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provi
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTools } from "@yomni/plugin-sdk/agent";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { searchProject, type SearchInput } from "./ripgrep";
 import { researchProject, type ResearchInput } from "./research";
 const activateContributions: PluginModule["activate"] = async (host) => {
@@ -15,7 +15,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         ...definition,
         visibility: "public",
         run: (raw, execution) =>
-          definition.id === "pal.search.research"
+          definition.id === "yomni.search.research"
             ? researchProject(
                 raw as ResearchInput,
                 execution.context,
@@ -24,15 +24,15 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             : searchProject(
                 raw as SearchInput,
                 execution.context,
-                definition.id === "pal.search.files",
+                definition.id === "yomni.search.files",
                 execution.command,
               ),
       });
   });
   const commandIds = [
-    "pal.search.content",
-    "pal.search.files",
-    "pal.search.research",
+    "yomni.search.content",
+    "yomni.search.files",
+    "yomni.search.research",
   ];
   return {
     ...(await plugin.activate(host)),

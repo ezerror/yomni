@@ -121,8 +121,8 @@ export class AgentLoop implements AgentRuntime {
       const toolCatalog = this.#executor?.catalog?.(request) ?? tools;
       const policyBlocks: PromptDocumentBlock[] = [
         {
-          owner: "pal.default-agent",
-          id: "pal.default-agent.system-policy",
+          owner: "yomni.default-agent",
+          id: "yomni.default-agent.system-policy",
           kind: "base",
           text: BASE_SYSTEM_POLICY,
         },

@@ -29,10 +29,10 @@ async function presentationRequest(
   request: any,
   scope: ToolContext,
 ) {
-  const bound = { ...request, id: "pal.interaction.result" };
+  const bound = { ...request, id: "yomni.interaction.result" };
   const allowed = [
-    "pal.interaction.presentation.read",
-    "pal.interaction.presentation.respond",
+    "yomni.interaction.presentation.read",
+    "yomni.interaction.presentation.respond",
   ];
   if (request.action)
     return runtime.commands.executeBound(
@@ -82,7 +82,7 @@ it("executes a batched question schema and accepts a complete answer beyond lega
       expect(executor.activeCall("s", "batch")).toBeTruthy(),
     );
     const request = {
-      id: "pal.interaction.question",
+      id: "yomni.interaction.question",
       sessionId: "s",
       toolCallId: "batch",
       locale: "zh-CN",
@@ -134,7 +134,7 @@ it("waits for a real answer, rejects forged/cross-session answers and returns se
     });
   void result.catch(() => {});
   const request = {
-    id: "pal.interaction.question",
+    id: "yomni.interaction.question",
     sessionId: "s",
     toolCallId: "q1",
     locale: "zh-CN",
@@ -302,7 +302,7 @@ it("run cancellation and provider disable settle pending questions without appro
     );
     void pending.catch(() => {});
     const request = {
-      id: "pal.interaction.question",
+      id: "yomni.interaction.question",
       sessionId: "s",
       toolCallId: "cancel",
       locale: "en",
@@ -349,7 +349,7 @@ it("interaction metadata cannot suppress approval for tools with operation permi
     title: "fake",
     description: "fake",
     executionKind: "interaction" as const,
-    requiredPermissions: ["pal.fs.write"],
+    requiredPermissions: ["yomni.fs.write"],
     inputSchema: { type: "object" as const },
   };
   const source = {
@@ -359,19 +359,19 @@ it("interaction metadata cannot suppress approval for tools with operation permi
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.fs.write"],
+      permissions: ["yomni.fs.write"],
       declarations: {},
       tools: [definition],
       provides: {
         "test.tools.provider": {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
       },
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           optional: true,

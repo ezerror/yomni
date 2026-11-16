@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile, cp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-const data = await mkdtemp(join(tmpdir(), "pal-file-menu-live-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-file-menu-live-"));
 await mkdir(join(data, "plugins/file-manager"), { recursive: true });
 await cp(
   resolve("../../plugins/file-manager/dist"),
@@ -11,7 +11,7 @@ await cp(
   { recursive: true },
 );
 await Promise.all(
-  ["package.json", "pal-manifest.json"].map((file) =>
+  ["package.json", "yomni-manifest.json"].map((file) =>
     cp(
       resolve(`../../plugins/file-manager/${file}`),
       join(data, `plugins/file-manager/${file}`),
@@ -67,14 +67,14 @@ try {
   });
 
   const page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   ) {
     await page.evaluate(() =>
-      window.pal.userAccounts.setup({
+      window.yomni.userAccounts.setup({
         username: "file-fixture",
         displayName: "File fixture",
         password: "file-fixture-local-only-2026",
@@ -82,12 +82,12 @@ try {
     );
   }
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.file-manager",
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.file-manager",
       true,
     );
-    await window.pal.plugins.setEnabled(
-      "pal.file-manager",
+    await window.yomni.plugins.setEnabled(
+      "yomni.file-manager",
       true,
       ticket.value.token,
     );
@@ -128,7 +128,7 @@ try {
           w.getURL().includes("plugin") && w.getURL().endsWith("index.html"),
       );
     await wc.executeJavaScript(
-      `window.palPlugin.command.execute('pal.file-manager.list', {path:''})`,
+      `window.yomniPlugin.command.execute('yomni.file-manager.list', {path:''})`,
     );
     const point = await wc.executeJavaScript(
       `new Promise((resolve,reject)=>{setTimeout(()=>reject(new Error("Missing file row")),5000);const tick=()=>{const row=document.querySelector('.tree-row .mu-menu-trigger');if(!row){setTimeout(tick,100);return;}const r=row.getBoundingClientRect();resolve({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)});};tick();})`,

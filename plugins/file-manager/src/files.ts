@@ -13,11 +13,11 @@ export function withFileCommands<T>(
 }
 export function fileCommand(
   id:
-    | "pal.fs.read"
-    | "pal.fs.write"
-    | "pal.process.start"
-    | "pal.process.read"
-    | "pal.process.release",
+    | "yomni.fs.read"
+    | "yomni.fs.write"
+    | "yomni.process.start"
+    | "yomni.process.read"
+    | "yomni.process.release",
   input: Record<string, unknown>,
 ): Promise<any> {
   const execution = scope.getStore();
@@ -26,7 +26,7 @@ export function fileCommand(
   return execution.command.execute(id, input);
 }
 export const realpath = (path: string): Promise<string> =>
-  fileCommand("pal.fs.read", { operation: "realpath", path });
+  fileCommand("yomni.fs.read", { operation: "realpath", path });
 const info = (value: any) => ({
   ...value,
   isFile: () => value.file,
@@ -34,14 +34,14 @@ const info = (value: any) => ({
   isSymbolicLink: () => value.symlink,
 });
 export const stat = async (path: string) =>
-  info(await fileCommand("pal.fs.read", { operation: "stat", path }));
+  info(await fileCommand("yomni.fs.read", { operation: "stat", path }));
 export const lstat = async (path: string) =>
-  info(await fileCommand("pal.fs.read", { operation: "lstat", path }));
+  info(await fileCommand("yomni.fs.read", { operation: "lstat", path }));
 export const readdir = async (
   path: string,
   _options: { withFileTypes: true },
 ) =>
-  (await fileCommand("pal.fs.read", { operation: "list", path })).map(info) as {
+  (await fileCommand("yomni.fs.read", { operation: "list", path })).map(info) as {
     name: string;
     size?: number;
     isFile(): boolean;
@@ -49,14 +49,14 @@ export const readdir = async (
     isSymbolicLink(): boolean;
   }[];
 export async function readFile(path: string, encoding?: "utf8"): Promise<any> {
-  const result = await fileCommand("pal.fs.read", {
+  const result = await fileCommand("yomni.fs.read", {
     path,
     encoding: encoding ?? "base64",
   });
   return encoding ? result.content : Buffer.from(result.content, "base64");
 }
 export const mkdir = (path: string) =>
-  fileCommand("pal.fs.write", { operation: "mkdir", path });
+  fileCommand("yomni.fs.write", { operation: "mkdir", path });
 export const writeFile = (
   path: string,
   content: string,
@@ -64,17 +64,17 @@ export const writeFile = (
 ) => {
   if (content !== "" || _options.flag !== "wx")
     throw new Error("Use versioned fs.write for saving");
-  return fileCommand("pal.fs.write", { operation: "create", path });
+  return fileCommand("yomni.fs.write", { operation: "create", path });
 };
 export const rename = (path: string, target: string) =>
-  fileCommand("pal.fs.write", { operation: "rename", path, target });
+  fileCommand("yomni.fs.write", { operation: "rename", path, target });
 export const rm = (path: string, _options: unknown) =>
-  fileCommand("pal.fs.write", { operation: "remove", path });
+  fileCommand("yomni.fs.write", { operation: "remove", path });
 export function remoteTransport() {
   return {
     async file(operation: string, args: any[]) {
       if (operation === "readVersion") {
-        const result = await fileCommand("pal.fs.read", {
+        const result = await fileCommand("yomni.fs.read", {
           operation,
           path: args[0],
         });
@@ -87,14 +87,14 @@ export function remoteTransport() {
         };
       }
       if (operation === "writeVersion")
-        return fileCommand("pal.fs.write", {
+        return fileCommand("yomni.fs.write", {
           operation,
           path: args[0],
           content: args[1].content,
           expectedVersion: args[1].expectedVersion,
         });
       if (operation === "renameExclusive")
-        return fileCommand("pal.fs.write", {
+        return fileCommand("yomni.fs.write", {
           operation: "rename",
           path: args[0],
           target: args[1],

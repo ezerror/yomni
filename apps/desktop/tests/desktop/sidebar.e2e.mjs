@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-sidebar-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-sidebar-"));
 const artifacts = resolve("artifacts/desktop", `sidebar-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 await mkdir(join(data, "plugins"));
 const projects = [
   ["default", "Default"],
   ["files", "用来测试的文件夹"],
-  ["pal", "pal"],
+  ["yomni", "yomni"],
   ["research", "研究资料"],
   ["images", "图片素材"],
 ].map(([id, name]) => ({
@@ -52,7 +52,7 @@ const personal = conversation(
 );
 const pinned = conversation("files", "文件工具能力确认", { pinned: true });
 const running = conversation("files", "创建猫咪头像");
-const organizing = conversation("pal", "整理图片素材");
+const organizing = conversation("yomni", "整理图片素材");
 for (let index = 0; index < 23; index++)
   conversation("files", `文件读取测试 ${index + 1}`);
 conversation("files", "已完成的文件整理", { archived: true });
@@ -86,11 +86,11 @@ try {
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   await page.evaluate(async () => {
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" }));
-    localStorage.setItem("pal.locale", "zh-CN");
-    await window.pal.models.saveProfile({
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" }));
+    localStorage.setItem("yomni.locale", "zh-CN");
+    await window.yomni.models.saveProfile({
       name: "Sidebar fixture",
       protocol: "openai-chat",
       baseUrl: "http://127.0.0.1:1/v1",
@@ -120,7 +120,7 @@ try {
     "用来测试的文件夹",
   );
   assert.equal(
-    (await page.evaluate(() => window.pal.projects.list())).activeId,
+    (await page.evaluate(() => window.yomni.projects.list())).activeId,
     "files",
   );
   await newChat.click();
@@ -137,7 +137,7 @@ try {
   await expect(page.getByRole("tooltip")).toHaveText("新对话");
   await newChat.click();
   assert.equal(
-    (await page.evaluate(() => window.pal.projects.list())).activeId,
+    (await page.evaluate(() => window.yomni.projects.list())).activeId,
     "independent",
   );
   await projectButton.click();
@@ -219,7 +219,7 @@ try {
   assert.ok(
     JSON.parse(
       await page.evaluate(
-        () => localStorage.getItem("pal.sidebar.order.personal") ?? "[]",
+        () => localStorage.getItem("yomni.sidebar.order.personal") ?? "[]",
       ),
     ).length === 2,
   );
@@ -246,7 +246,7 @@ try {
   await expect(recentSection.locator(".conversation-row")).toHaveCount(1);
   assert.equal(
     await page.evaluate(() =>
-      localStorage.getItem("pal.sidebar.recent-projects"),
+      localStorage.getItem("yomni.sidebar.recent-projects"),
     ),
     "false",
   );
@@ -583,7 +583,7 @@ try {
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toHaveText("展开不丢失草稿");
   assert.equal(
-    (await page.evaluate(() => window.pal.projects.list())).activeId,
+    (await page.evaluate(() => window.yomni.projects.list())).activeId,
     "independent",
   );
   await tree.getByRole("button", { name: "展开显示", exact: true }).click();
@@ -755,7 +755,7 @@ try {
   assert.equal(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id),
+        (id) => window.yomni.conversations.get(id),
         submitted.sessionId,
       )
     ).value.projectId,
@@ -776,7 +776,7 @@ try {
   assert.equal(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id),
+        (id) => window.yomni.conversations.get(id),
         submitted.sessionId,
       )
     ).value.projectId,
@@ -930,16 +930,16 @@ try {
     sidebar.locator(".sidebar-group-toggle").filter({ hasText: /^置顶$/ }),
   ).toHaveCount(0);
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("pal.toggle-sidebar")),
+    window.dispatchEvent(new Event("yomni.toggle-sidebar")),
   );
   await expect(sidebar).not.toBeVisible();
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("pal.toggle-sidebar")),
+    window.dispatchEvent(new Event("yomni.toggle-sidebar")),
   );
   await expect(sidebar).toBeVisible();
 
-  const palTree = sidebar.locator(".project-tree[data-project-id='pal']");
-  await palTree.locator(".project-row > .mu-menu-trigger").click();
+  const yomniTree = sidebar.locator(".project-tree[data-project-id='yomni']");
+  await yomniTree.locator(".project-row > .mu-menu-trigger").click();
   await page
     .getByRole("menuitem", { name: "归档项目对话", exact: true })
     .click();

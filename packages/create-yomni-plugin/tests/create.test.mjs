@@ -11,8 +11,8 @@ test("creates an independent package and never overwrites an existing target", a
     encoding: "utf8",
   });
   assert.match(help, /npm create yomni-plugin@latest/);
-  assert.doesNotMatch(help, /npm create pal-plugin/);
-  const root = await mkdtemp(join(tmpdir(), "pal-create-"));
+  assert.doesNotMatch(help, /npm create yomni-plugin/);
+  const root = await mkdtemp(join(tmpdir(), "yomni-create-"));
   try {
     const target = join(root, "my-plugin");
     execFileSync(process.execPath, [cli, target, "--id", "author.example"], {
@@ -22,9 +22,9 @@ test("creates an independent package and never overwrites an existing target", a
       await readFile(join(target, "package.json"), "utf8"),
     );
     const manifest = JSON.parse(
-      await readFile(join(target, "pal-manifest.json"), "utf8"),
+      await readFile(join(target, "yomni-manifest.json"), "utf8"),
     );
-    assert.equal(pkg.pal.id, "author.example");
+    assert.equal(pkg.yomni.id, "author.example");
     assert.equal(pkg.exports, "./dist/index.cjs");
     assert.equal(manifest.id, undefined);
     assert.equal(manifest.tools[0].id, "author_example_hello");
@@ -74,7 +74,7 @@ test("creates an independent package and never overwrites an existing target", a
   }
 });
 test("derives publisher namespace from the chosen GitHub repository", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-owner-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-owner-"));
   try {
     for (const [name, repository, id] of [
       ["plugin-search", "example-org/plugin-search", "example-org.search"],
@@ -87,7 +87,7 @@ test("derives publisher namespace from the chosen GitHub repository", async () =
         { stdio: "pipe" },
       );
       assert.equal(
-        JSON.parse(await readFile(join(target, "package.json"), "utf8")).pal.id,
+        JSON.parse(await readFile(join(target, "package.json"), "utf8")).yomni.id,
         id,
       );
     }
@@ -97,7 +97,7 @@ test("derives publisher namespace from the chosen GitHub repository", async () =
 });
 
 test("generated development launcher uses the installed SDK and explicit workspace", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dev-launcher-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dev-launcher-"));
   try {
     const target = join(root, "my-plugin");
     execFileSync(process.execPath, [cli, target], { stdio: "pipe" });

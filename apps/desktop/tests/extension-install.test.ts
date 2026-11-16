@@ -25,7 +25,7 @@ afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
 async function setup() {
-  const root = await mkdtemp(join(tmpdir(), "pal-extension-owner-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-extension-owner-"));
   const h = await extensionOwnerFixture(root);
   cleanups.push(async () => {
     await h.close();
@@ -59,7 +59,7 @@ async function setup() {
     install: (id: string, activation: "enable" | "disabled" = "enable") =>
       skills.install(id, { ...discovery, activation }),
     directory: (invocation: string) =>
-      join(resource.path, ".pal", "skills", invocation),
+      join(resource.path, ".yomni", "skills", invocation),
   };
 }
 it("installs the complete ZIP, loads resources immediately, survives source removal/restart, and reports duplicates", async () => {
@@ -105,7 +105,7 @@ it("installs the complete ZIP, loads resources immediately, survives source remo
     "already_installed",
   );
   await h.attachments.remove([attachment.id]);
-  await h.restart(["pal.skills"]);
+  await h.restart(["yomni.skills"]);
   expect(
     (await h.list()).find((item) => item.id === installed.skillId),
   ).toMatchObject({ enabled: true, invocationId: plan.invocationId });
@@ -122,7 +122,7 @@ it("rejects traversal, invalid packages and aborted installs without registering
     Buffer.from(traversalZip, "base64"),
   );
   await expect(h.skills.resolve({ attachmentId: bad.id })).rejects.toThrow();
-  expect(await readdir(join(h.root, "pal.skills", "staging"))).toEqual([]);
+  expect(await readdir(join(h.root, "yomni.skills", "staging"))).toEqual([]);
   const md = await h.attachments.upload(
     "bad.md",
     Buffer.from("---\nname: bad\nmissing closing front matter"),
@@ -280,10 +280,10 @@ it("rolls back copied package files when the owner's durable preference commit f
   );
   const plan = (await h.skills.resolve({ attachmentId: attachment.id }))
     .plans![0]!;
-  await mkdir(join(h.root, "pal.skills", "catalog.json"));
+  await mkdir(join(h.root, "yomni.skills", "catalog.json"));
   await expect(h.install(plan.id)).rejects.toThrow();
-  expect(await readdir(join(h.resource.path, ".pal", "skills"))).toEqual([]);
-  expect(await readdir(join(h.root, "pal.skills", "staging"))).toEqual([]);
+  expect(await readdir(join(h.resource.path, ".yomni", "skills"))).toEqual([]);
+  expect(await readdir(join(h.root, "yomni.skills", "staging"))).toEqual([]);
 });
 it("detects a modified staged package before committing installation", async () => {
   const h = await setup();
@@ -294,7 +294,7 @@ it("detects a modified staged package before committing installation", async () 
   const plan = (await h.skills.resolve({ attachmentId: attachment.id }))
     .plans![0]!;
   await writeFile(
-    join(h.root, "pal.skills", "staging", plan.id, "references/guide.txt"),
+    join(h.root, "yomni.skills", "staging", plan.id, "references/guide.txt"),
     "changed",
   );
   await expect(h.install(plan.id)).rejects.toThrow(/Staged.*changed/);

@@ -35,7 +35,7 @@ if (mode === "--worker") {
   const controller = new AbortController();
   const cleanups = [];
   const host = {
-    pluginId: "pal.model-api",
+    pluginId: "yomni.model-api",
     storagePath: join(root, "data"),
     signal: controller.signal,
     lifetime: { defer: (fn) => cleanups.push(fn), finalize: () => () => {} },
@@ -43,7 +43,7 @@ if (mode === "--worker") {
   };
   const contributions = await activate(host);
   const inference =
-    contributions.services["pal.model-api.inference"].methods.generate;
+    contributions.services["yomni.model-api.inference"].methods.generate;
   const attempts = [];
   globalThis.fetch = async (url) => {
     attempts.push(String(url));
@@ -77,8 +77,8 @@ if (mode === "--worker") {
           owner: host.pluginId,
           id: "api",
           service: {
-            id: "pal.model-api.inference",
-            contract: "pal.models.inference",
+            id: "yomni.model-api.inference",
+            contract: "yomni.models.inference",
             apiVersion: 1,
           },
         },
@@ -142,14 +142,14 @@ if (mode === "--worker") {
     const jobs = [];
     const contribution = await account.activate({
       ...host,
-      pluginId: "pal.model-accounts",
+      pluginId: "yomni.model-accounts",
       storagePath: accountRoot,
       signal: stop.signal,
       lifetime: { defer: (fn) => jobs.push(fn), finalize: () => () => {} },
       services: { registry: { call: async () => {} } },
     });
     const vendors = await contribution.services[
-      "pal.model-accounts.catalog"
+      "yomni.model-accounts.catalog"
     ].methods.list.call({}, { signal: stop.signal, caller: "probe", depth: 0 });
     assert(
       vendors.length > 0,
@@ -165,7 +165,7 @@ if (mode === "--worker") {
     );
   }
 } else if (mode === "--archive" && target) {
-  const root = await mkdtemp(join(tmpdir(), "pal-api-packed-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-api-packed-"));
   try {
     execFileSync("tar", ["-xf", resolve(target), "-C", root], {
       windowsHide: true,
@@ -218,5 +218,5 @@ if (mode === "--worker") {
   }
 } else
   throw new Error(
-    "Usage: node packed-runtime-probe.mjs --archive <offline.pal.tgz> [accounts.npm.tgz]",
+    "Usage: node packed-runtime-probe.mjs --archive <offline.yomni.tgz> [accounts.npm.tgz]",
   );

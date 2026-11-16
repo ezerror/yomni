@@ -18,7 +18,7 @@ import {
 import { assertServiceCallPermissions, definePlugin } from "@yomni/plugin-sdk";
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import { declaredTools } from "@yomni/plugin-sdk/agent";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { NotificationsOwner, clientIdSchema, anchorSchema } from "./owner";
 import { notificationInputSchema } from "./notification-service";
 import { conversationNotification } from "./publish";
@@ -48,13 +48,13 @@ export const activate: PluginModule["activate"] = async (host) => {
     },
   });
   const read = (call: (raw: unknown, context: ServiceCallContext) => unknown) =>
-    method("pal.notifications.read", true, call);
+    method("yomni.notifications.read", true, call);
   const manage = (
     call: (raw: unknown, context: ServiceCallContext) => unknown,
-  ) => method("pal.notifications.manage", false, call);
+  ) => method("yomni.notifications.manage", false, call);
   const publish = (
     call: (raw: unknown, context: ServiceCallContext) => unknown,
-  ) => method("pal.notifications.show", false, call);
+  ) => method("yomni.notifications.show", false, call);
   const command = manifest.declarations.provides.commands[0]!;
   const plugin = await definePlugin((yomni) =>
     yomni.command.register({
@@ -80,7 +80,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       .permissions as PluginPermissionDefinition[],
     services: {
       ...plugin?.services,
-      "pal.notifications.query": {
+      "yomni.notifications.query": {
         ...NOTIFICATIONS_QUERY,
         methods: {
           snapshot: read((raw) => {
@@ -97,20 +97,20 @@ export const activate: PluginModule["activate"] = async (host) => {
         events: {
           changed: {
             completion: true,
-            requiredPermissions: ["pal.notifications.read"],
+            requiredPermissions: ["yomni.notifications.read"],
             subscribe: (emit) => owner.onChanged(emit),
           },
           presentation: {
-            requiredPermissions: ["pal.notifications.read"],
+            requiredPermissions: ["yomni.notifications.read"],
             subscribe: (emit) => owner.presentations.subscribe(emit),
           },
           navigate: {
-            requiredPermissions: ["pal.notifications.read"],
+            requiredPermissions: ["yomni.notifications.read"],
             subscribe: (emit) => owner.onNavigate(emit),
           },
         },
       },
-      "pal.notifications.management": {
+      "yomni.notifications.management": {
         ...NOTIFICATIONS_MANAGEMENT,
         methods: {
           action: manage((raw, context) => {
@@ -197,7 +197,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.notifications.publisher": {
+      "yomni.notifications.publisher": {
         ...NOTIFICATIONS_PUBLISHER,
         methods: {
           publish: publish((raw, context) =>
@@ -232,11 +232,11 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.notifications.pending": {
+      "yomni.notifications.pending": {
         ...NOTIFICATIONS_PENDING,
         methods: {
           publish: {
-            requiredPermissions: ["pal.notifications.show"],
+            requiredPermissions: ["yomni.notifications.show"],
             timeoutMs: 0,
             call: async () => {
               throw new Error(
@@ -244,7 +244,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               );
             },
             async *stream(raw, context) {
-              assertServiceCallPermissions(context, ["pal.notifications.show"]);
+              assertServiceCallPermissions(context, ["yomni.notifications.show"]);
               const notice = await owner.publish(
                 {
                   ...notificationInputSchema.parse(raw),

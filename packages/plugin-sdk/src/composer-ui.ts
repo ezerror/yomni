@@ -80,7 +80,7 @@ export interface ComposerDraftController {
 }
 
 export const composerDraftKey = (projectId: string, sessionId?: string) =>
-  `pal.composer.draft.v1:${encodeURIComponent(projectId)}:${sessionId ?? "new"}`;
+  `yomni.composer.draft.v1:${encodeURIComponent(projectId)}:${sessionId ?? "new"}`;
 export interface ComposerWorkspaceDraftScope {
   contributionId: string;
   workspaceKey: string;
@@ -167,11 +167,11 @@ interface ComposerDraftLink {
 /** The shared SDK retains references only. Draft data and storage belong to the publishing owner. */
 function link(accountKey: string): ComposerDraftLink {
   const global = globalThis as typeof globalThis & {
-    __palTrustedRenderer?: {
+    __yomniTrustedRenderer?: {
       composerDraftLinks?: Map<string, ComposerDraftLink>;
     };
   };
-  const shared = (global.__palTrustedRenderer ??= {});
+  const shared = (global.__yomniTrustedRenderer ??= {});
   const links = (shared.composerDraftLinks ??= new Map());
   let value = links.get(accountKey);
   if (!value) {

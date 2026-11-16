@@ -30,7 +30,7 @@ import {
   type AgentSupportWorkspaceContext,
   type AgentSupportWorkspaceEvent,
 } from "@yomni/contracts/agent-support";
-import { withPalOperationContext } from "./pal-binding";
+import { withYomniOperationContext } from "./yomni-binding";
 import { runObservationGenerator } from "./run-execution";
 
 const copy = <T>(value: T): T => structuredClone(value);
@@ -130,7 +130,7 @@ export function agentSupportContributions(
           : {}),
         ...(context.callerAuthority?.readOnly ? { readOnly: true } : {}),
       },
-      () => withPalOperationContext(host, request, action),
+      () => withYomniOperationContext(host, request, action),
     );
   };
   const operation = (

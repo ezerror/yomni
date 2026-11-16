@@ -1,0 +1,242 @@
+{
+  "title": "Background models",
+  "category": "system",
+  "permissions": ["yomni.models.read", "yomni.models.use", "yomni.models.generate"],
+  "provides": {
+    "yomni.background-models.catalog": {
+      "contract": "yomni.background-models.catalog",
+      "apiVersion": 1
+    },
+    "yomni.background-models.inference": {
+      "contract": "yomni.background-models.inference",
+      "apiVersion": 1
+    },
+    "yomni.background-models.workers": {
+      "contract": "yomni.background-models.workers",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "consumes": {
+    "profiles": {
+      "contract": "yomni.models.profiles",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "selection": {
+      "contract": "yomni.models.selection",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "inference": {
+      "contract": "yomni.models.inference",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "embeddings": {
+      "contract": "yomni.models.embeddings",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workerTransport": {
+      "contract": "yomni.models.worker-transport",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic",
+      "transport": "reference"
+    },
+    "localCatalog": {
+      "contract": "yomni.models.local-embeddings.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "localInference": {
+      "contract": "yomni.models.local-embeddings.inference",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.background-models.catalog.list",
+          "title": "List background worker models",
+          "description": "List background worker models",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出后台工作进程模型",
+              "description": "列出后台工作进程模型"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.background-models.catalog",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.background-models.catalog.list-text-models",
+          "title": "List background text models",
+          "description": "List background text models",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出后台文本模型",
+              "description": "列出后台文本模型"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.background-models.catalog",
+            "operation": "listTextModels"
+          }
+        },
+        {
+          "id": "yomni.background-models.catalog.list-embeddings",
+          "title": "List embedding models",
+          "description": "List embedding models",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出向量模型",
+              "description": "列出向量模型"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.background-models.catalog",
+            "operation": "listEmbeddings"
+          }
+        },
+        {
+          "id": "yomni.background-models.inference.complete",
+          "title": "Complete background text",
+          "description": "Complete background text",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "生成后台文本",
+              "description": "生成后台文本"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.background-models.inference",
+            "operation": "complete"
+          }
+        },
+        {
+          "id": "yomni.background-models.inference.embed",
+          "title": "Embed background texts",
+          "description": "Embed background texts",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "生成后台文本向量",
+              "description": "生成后台文本向量"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.background-models.inference",
+            "operation": "embed"
+          }
+        },
+        {
+          "id": "yomni.background-models.workers.lease",
+          "title": "Lease a background model endpoint",
+          "description": "Lease a background model endpoint",
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "租用后台模型端点",
+              "description": "租用后台模型端点"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.background-models.workers",
+            "operation": "lease"
+          }
+        }
+      ]
+    }
+  },
+  "locales": {
+    "zh": {
+      "name": "后台模型",
+      "description": "通过公开模型服务执行无工具的后台推理"
+    }
+  }
+}

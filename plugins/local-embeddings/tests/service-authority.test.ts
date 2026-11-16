@@ -2,7 +2,7 @@ import { expect, it, vi } from "vitest";
 import { mkdtemp, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import modelPackage from "../../models/package.json";
-import modelDeclaration from "../../models/pal-manifest.json";
+import modelDeclaration from "../../models/yomni-manifest.json";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
@@ -11,10 +11,10 @@ import type { PluginContext } from "@yomni/contracts/plugin";
 import { activate } from "../src/index";
 import { LocalEmbeddingsOwner } from "../src/owner";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 
 it("rejects read-only and reduced-budget inference before starting the owned worker", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-local-authority-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-local-authority-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -41,10 +41,10 @@ it("rejects read-only and reduced-budget inference before starting the owned wor
       apiVersion: 1,
       main: "embedded",
       declarations: {},
-      permissions: ["pal.models.generate"],
+      permissions: ["yomni.models.generate"],
       consumes: {
         inference: {
-          contract: "pal.models.local-embeddings.inference",
+          contract: "yomni.models.local-embeddings.inference",
           apiVersion: 1,
           autoBind: true,
         },
@@ -60,7 +60,7 @@ it("rejects read-only and reduced-budget inference before starting the owned wor
   });
   try {
     await runtime.reconcile(
-      new Set(["pal.models", "pal.local-embeddings", "test.local-consumer"]),
+      new Set(["yomni.models", "yomni.local-embeddings", "test.local-consumer"]),
     );
     expect(runtime.list().filter((row) => row.state !== "active")).toEqual([]);
     const call = () =>
@@ -70,7 +70,7 @@ it("rejects read-only and reduced-budget inference before starting the owned wor
       });
     for (const policy of [
       { readOnly: true },
-      { permissionBudget: ["pal.fs.read"] },
+      { permissionBudget: ["yomni.fs.read"] },
     ])
       await expect(actor.withCallPolicy!(policy, call)).rejects.toMatchObject({
         code: "PERMISSION",

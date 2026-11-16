@@ -91,7 +91,7 @@ const capture = async (name) => {
   const png = await app.evaluate(async ({ BrowserWindow, desktopCapturer }) => {
     const window = BrowserWindow.getAllWindows().find(
       (window) =>
-        window.webContents.getURL().startsWith("pal-application:") &&
+        window.webContents.getURL().startsWith("yomni-application:") &&
         window.webContents.getURL().endsWith("/index.html"),
     );
     if (!window) throw new Error("Acceptance window unavailable");
@@ -214,7 +214,7 @@ try {
               .pages()
               .find(
                 (candidate) =>
-                  candidate.url().startsWith("pal-application:") &&
+                  candidate.url().startsWith("yomni-application:") &&
                   new URL(candidate.url()).pathname.endsWith("/menu.html"),
               );
             return (
@@ -229,7 +229,7 @@ try {
     step(`opened panel ${id}`);
   };
 
-  await openPanel("pal.file-manager.panel");
+  await openPanel("yomni.file-manager.panel");
   const files = page.locator(".file-manager-root");
   await expect(files).toBeVisible({ timeout: 30000 });
   await files.getByRole("treeitem", { name: "README.md", exact: true }).click();
@@ -261,7 +261,7 @@ try {
   await capture("02-file-saved");
 
   const setContentEnabled = async (enabled) => {
-    const id = "pal.content";
+    const id = "yomni.content";
     const preparation = await call("pluginManagement", "prepareEnable", {
       id,
       enabled,
@@ -278,7 +278,7 @@ try {
     );
   };
   await setContentEnabled(false);
-  await openPanel("pal.terminal.panel");
+  await openPanel("yomni.terminal.panel");
   const terminal = page.locator(".xterm").filter({ visible: true });
   await expect(terminal).toBeVisible({ timeout: 30000 });
   await terminal.locator("textarea").focus();
@@ -299,7 +299,7 @@ try {
   };
   await capture("03-powershell");
 
-  await openPanel("pal.browser.preview");
+  await openPanel("yomni.browser.preview");
   const browser = page.locator(".browser-panel").filter({ visible: true });
   await expect(browser).toBeVisible({ timeout: 30000 });
   const address = browser.getByPlaceholder(
@@ -382,11 +382,11 @@ try {
   await expect(page.locator(".settings-nav")).toBeVisible();
   const settings = await call("pluginCatalog", "settings");
   for (const id of [
-    "pal.usage",
-    "pal.prompt-manager",
-    "pal.hooks",
-    "pal.terminal",
-    "pal.websearch",
+    "yomni.usage",
+    "yomni.prompt-manager",
+    "yomni.hooks",
+    "yomni.terminal",
+    "yomni.websearch",
   ]) {
     const descriptor = settings.find((item) => item.id === id && item.enabled);
     assert(descriptor, `Default settings unavailable: ${id}`);
@@ -405,7 +405,7 @@ try {
             .find(
               (candidate) =>
                 !previous.has(candidate) &&
-                candidate.url().startsWith("pal-plugin-ui:"),
+                candidate.url().startsWith("yomni-plugin-ui:"),
             );
           return !!frontend;
         },
@@ -424,7 +424,7 @@ try {
       url: frontend.url(),
       text: await frontend.locator("body").innerText(),
     };
-    if (id === "pal.usage") {
+    if (id === "yomni.usage") {
       await expect(frontend.locator(".usage-stats")).toContainText(
         /Total tokens|累计 Token/,
       );
@@ -432,7 +432,7 @@ try {
         /Total requests|请求总数/,
       );
     }
-    if (id === "pal.hooks") {
+    if (id === "yomni.hooks") {
       await frontend
         .getByRole("button", { name: /^(Add rule|添加规则)$/ })
         .first()
@@ -483,7 +483,7 @@ try {
     BrowserWindow.getAllWindows()
       .find(
         (window) =>
-          window.webContents.getURL().startsWith("pal-application:") &&
+          window.webContents.getURL().startsWith("yomni-application:") &&
           window.webContents.getURL().endsWith("/index.html"),
       )
       ?.setSize(860, 740);

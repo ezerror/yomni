@@ -62,13 +62,13 @@ export class PetRunObserver {
   }
   private async connect(renew: boolean): Promise<void> {
     if (this.closed || this.host.signal.aborted) return;
-    const candidates = this.host.grantedPermissions.has("pal.runs.read")
+    const candidates = this.host.grantedPermissions.has("yomni.runs.read")
       ? (this.host.catalog?.list() ?? []).flatMap((row) =>
           row.enabled && row.available
             ? Object.entries(row.manifest.provides ?? {})
                 .filter(
                   ([, offer]) =>
-                    offer.contract === "pal.runs.query" &&
+                    offer.contract === "yomni.runs.query" &&
                     offer.apiVersion === 1 &&
                     (offer.transport ?? "clone") === "clone",
                 )
@@ -127,7 +127,7 @@ export class PetRunObserver {
         if (
           !renew &&
           !signal.aborted &&
-          this.host.grantedPermissions.has("pal.runs.read") &&
+          this.host.grantedPermissions.has("yomni.runs.read") &&
           current?.available &&
           current.generation === selected.generation
         )

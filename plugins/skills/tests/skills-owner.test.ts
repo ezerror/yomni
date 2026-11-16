@@ -37,7 +37,7 @@ async function built(name: string): Promise<PluginSource> {
   const root = join(plugins, name),
     pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")),
     manifest = JSON.parse(
-      await readFile(join(root, "pal-manifest.json"), "utf8"),
+      await readFile(join(root, "yomni-manifest.json"), "utf8"),
     );
   return {
     manifest: parsePluginPackage(pkg, manifest).manifest,
@@ -67,7 +67,7 @@ async function fixture(
   } = {},
 ) {
   const root =
-      options.root ?? (await mkdtemp(join(tmpdir(), "pal-skills-owner-"))),
+      options.root ?? (await mkdtemp(join(tmpdir(), "yomni-skills-owner-"))),
     enabled = new Set<string>();
   vi.spyOn(require("node:os"), "homedir").mockReturnValue(root);
   const runtime = new PluginRuntime(
@@ -104,26 +104,26 @@ async function fixture(
       transport?: "reference";
     }
   > = {
-    catalog: { contract: "pal.skills.catalog", apiVersion: 1, autoBind: true },
+    catalog: { contract: "yomni.skills.catalog", apiVersion: 1, autoBind: true },
     instructions: {
-      contract: "pal.skills.instructions",
+      contract: "yomni.skills.instructions",
       apiVersion: 1,
       autoBind: true,
     },
     management: {
-      contract: "pal.skills.management",
+      contract: "yomni.skills.management",
       apiVersion: 1,
       autoBind: true,
     },
   };
   if (options.extra?.includes("workspaces")) {
     consumes.resources = {
-      contract: "pal.workspaces.resources",
+      contract: "yomni.workspaces.resources",
       apiVersion: 1,
       autoBind: true,
     };
     consumes.leases = {
-      contract: "pal.workspaces.leases",
+      contract: "yomni.workspaces.leases",
       apiVersion: 1,
       transport: "reference",
       autoBind: true,
@@ -131,59 +131,59 @@ async function fixture(
   }
   if (options.extra?.includes("agent-tools")) {
     consumes.tools = {
-      contract: "pal.agent-tools.execution",
+      contract: "yomni.agent-tools.execution",
       apiVersion: 1,
       transport: "reference",
       autoBind: true,
     };
     consumes.toolsManagement = {
-      contract: "pal.agent-tools.management",
+      contract: "yomni.agent-tools.management",
       apiVersion: 1,
       autoBind: true,
     };
   }
   if (options.extra?.includes("agent-support"))
     consumes.prompts = {
-      contract: "pal.agent-support.prompts",
+      contract: "yomni.agent-support.prompts",
       apiVersion: 1,
       autoBind: true,
     };
   if (options.extra?.includes("conversation-workflow")) {
     consumes.workflowQuery = {
-      contract: "pal.conversations.workflow.query",
+      contract: "yomni.conversations.workflow.query",
       apiVersion: 1,
       autoBind: true,
     };
     consumes.workflowWrite = {
-      contract: "pal.conversations.workflow.write",
+      contract: "yomni.conversations.workflow.write",
       apiVersion: 1,
       autoBind: true,
     };
   }
   const permissions = options.permissions ?? [
-    "pal.skills.read",
-    "pal.skills.manage",
-    "pal.storage.read",
-    "pal.storage.write",
-    "pal.fs.read",
-    "pal.fs.write",
-    "pal.workspace-resources.manage",
-    "pal.workspace-resources.use",
-    "pal.agent-tools.execute",
-    "pal.agent-tools.manage",
-    "pal.agent-support.read",
-    "pal.conversation-workflow.read",
-    "pal.conversation-workflow.write",
+    "yomni.skills.read",
+    "yomni.skills.manage",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.workspace-resources.manage",
+    "yomni.workspace-resources.use",
+    "yomni.agent-tools.execute",
+    "yomni.agent-tools.manage",
+    "yomni.agent-support.read",
+    "yomni.conversation-workflow.read",
+    "yomni.conversation-workflow.write",
   ];
   const optionalPermissions = permissions.filter(
     (id) =>
       ![
-        "pal.skills.read",
-        "pal.skills.manage",
-        "pal.storage.read",
-        "pal.storage.write",
-        "pal.fs.read",
-        "pal.fs.write",
+        "yomni.skills.read",
+        "yomni.skills.manage",
+        "yomni.storage.read",
+        "yomni.storage.write",
+        "yomni.fs.read",
+        "yomni.fs.write",
       ].includes(id),
   );
   runtime.add({
@@ -238,14 +238,14 @@ it("discovers standard user CLI roots lazily, including directories created afte
   const h = await fixture();
   expect(await h.client.list()).toEqual([]);
   await skill(join(h.root, ".agents", "skills"), "from-agents", "AGENTS ROOT");
-  await skill(join(h.root, ".pal", "skills"), "from-pal", "Yomni ROOT");
+  await skill(join(h.root, ".yomni", "skills"), "from-yomni", "Yomni ROOT");
   const entries = await h.client.list();
   expect(entries.map((entry) => entry.invocationId).sort()).toEqual([
     "from-agents",
-    "from-pal",
+    "from-yomni",
   ]);
   expect(await h.client.read("from-agents")).toContain("AGENTS ROOT");
-  expect(await h.client.read("from-pal")).toContain("Yomni ROOT");
+  expect(await h.client.read("from-yomni")).toContain("Yomni ROOT");
 });
 
 it("owns local discovery and inherited switches without projects, tools or a host skill registry", async () => {
@@ -328,11 +328,11 @@ it("advertises a static source without executing it, then reads through one dema
   const source: PluginSource = {
     manifest: parsePluginManifest({
       ...bare("example.skills"),
-      permissions: ["pal.storage.read"],
+      permissions: ["yomni.storage.read"],
       skills: [metadata],
       provides: {
         "example.skills.skills": {
-          contract: "pal.skills.source",
+          contract: "yomni.skills.source",
           apiVersion: 1,
         },
       },
@@ -401,11 +401,11 @@ it("rejects source replacement and validation changes while a lazy body is being
   const source: PluginSource = {
     manifest: parsePluginManifest({
       ...bare("example.skills"),
-      permissions: ["pal.storage.read"],
+      permissions: ["yomni.storage.read"],
       skills: [metadata],
       provides: {
         "example.skills.skills": {
-          contract: "pal.skills.source",
+          contract: "yomni.skills.source",
           apiVersion: 1,
         },
       },
@@ -489,7 +489,7 @@ it("rejects altered staging and never overwrites a different installed package",
     source = await skill(join(h.root, "source"), "pdf", "ORIGINAL");
   const plan = (await h.client.resolve({ source })).plans![0]!;
   await writeFile(
-    join(h.root, "pal.skills/staging", plan.id, "SKILL.md"),
+    join(h.root, "yomni.skills/staging", plan.id, "SKILL.md"),
     "Tampered",
   );
   await expect(h.client.install(plan.id)).rejects.toThrow(/changed/);
@@ -588,10 +588,10 @@ it("validates local source references through an ordinary provider before advert
   const validator: PluginSource = {
     manifest: parsePluginManifest({
       ...bare("test.validator"),
-      permissions: ["pal.storage.read"],
+      permissions: ["yomni.storage.read"],
       provides: {
         "test.validator.skills": {
-          contract: "pal.skills.validation",
+          contract: "yomni.skills.validation",
           apiVersion: 1,
         },
       },
@@ -737,11 +737,11 @@ it("withdraws an in-flight source body when that provider is disabled", async ()
   const source: PluginSource = {
     manifest: parsePluginManifest({
       ...bare("example.skills"),
-      permissions: ["pal.storage.read"],
+      permissions: ["yomni.storage.read"],
       skills: [metadata],
       provides: {
         "example.skills.skills": {
-          contract: "pal.skills.source",
+          contract: "yomni.skills.source",
           apiVersion: 1,
         },
       },

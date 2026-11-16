@@ -126,13 +126,13 @@ export class WorkspacePorts {
         ...(!write
           ? {
               status: {
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 call: async (_input: unknown, context: ServiceCallContext) => {
                   const lifetime = this.lifetime(context);
-                  this.guard(context, lifetime, "pal.fs.read", true);
+                  this.guard(context, lifetime, "yomni.fs.read", true);
                   return {
                     connected: (profileId: string) => {
-                      this.guard(context, lifetime, "pal.fs.read", true);
+                      this.guard(context, lifetime, "yomni.fs.read", true);
                       return this.ssh.connected(profileId);
                     },
                   };
@@ -141,7 +141,7 @@ export class WorkspacePorts {
             }
           : {}),
         file: {
-          requiredPermissions: [write ? "pal.fs.write" : "pal.fs.read"],
+          requiredPermissions: [write ? "yomni.fs.write" : "yomni.fs.read"],
           call: async (raw, context) => {
             const input = raw as {
               operation: string;
@@ -155,7 +155,7 @@ export class WorkspacePorts {
               !(input.lifetime instanceof AbortSignal)
             )
               throw new Error("Provide a remote file operation and lifetime");
-            const permission = write ? "pal.fs.write" : "pal.fs.read",
+            const permission = write ? "yomni.fs.write" : "yomni.fs.read",
               signal = this.lifetime(context, input.lifetime);
             this.guard(context, signal, permission, !write);
             if (
@@ -187,8 +187,8 @@ export class WorkspacePorts {
                         context,
                         signal,
                         ["stat", "read", "readFile"].includes(method)
-                          ? "pal.fs.read"
-                          : "pal.fs.write",
+                          ? "yomni.fs.read"
+                          : "yomni.fs.write",
                         ["stat", "read", "readFile"].includes(method),
                       );
                       return callback(...args);
@@ -200,13 +200,13 @@ export class WorkspacePorts {
       },
     });
     return {
-      "pal.ssh.workspace-read": file(false),
-      "pal.ssh.workspace-write": file(true),
-      "pal.ssh.workspace-process": {
+      "yomni.ssh.workspace-read": file(false),
+      "yomni.ssh.workspace-write": file(true),
+      "yomni.ssh.workspace-process": {
         ...REMOTE_WORKSPACE_PROCESS,
         methods: {
           directory: {
-            requiredPermissions: ["pal.process.spawn"],
+            requiredPermissions: ["yomni.process.spawn"],
             call: async (raw, context) => {
               const input = raw as {
                 root: string;
@@ -223,7 +223,7 @@ export class WorkspacePorts {
                   "Provide the remote workspace directory and lifetime",
                 );
               const signal = this.lifetime(context, input.lifetime);
-              this.guard(context, signal, "pal.process.spawn");
+              this.guard(context, signal, "yomni.process.spawn");
               const root = (await this.ssh.file(
                 "realpath",
                 [input.root],
@@ -248,12 +248,12 @@ export class WorkspacePorts {
                 throw new Error(
                   "Choose an existing directory inside the bound workspace",
                 );
-              this.guard(context, signal, "pal.process.spawn");
+              this.guard(context, signal, "yomni.process.spawn");
               return directory;
             },
           },
           spawn: {
-            requiredPermissions: ["pal.process.spawn"],
+            requiredPermissions: ["yomni.process.spawn"],
             call: async (raw, context) => {
               const input = raw as {
                 executable: string;
@@ -271,7 +271,7 @@ export class WorkspacePorts {
                   "Provide a remote executable, arguments and lifetime",
                 );
               const signal = this.lifetime(context, input.lifetime);
-              this.guard(context, signal, "pal.process.spawn");
+              this.guard(context, signal, "yomni.process.spawn");
               const child = this.ssh.spawn(input.executable, input.args, {
                 ...input.options,
                 signal,
@@ -296,7 +296,7 @@ export class WorkspacePorts {
             },
           },
           pty: {
-            requiredPermissions: ["pal.process.spawn"],
+            requiredPermissions: ["yomni.process.spawn"],
             call: async (raw, context) => {
               const input = raw as {
                 cwd: string;
@@ -315,7 +315,7 @@ export class WorkspacePorts {
                   "Provide a remote terminal directory, dimensions and lifetime",
                 );
               const signal = this.lifetime(context, input.lifetime);
-              this.guard(context, signal, "pal.process.spawn");
+              this.guard(context, signal, "yomni.process.spawn");
               const pty = await this.ssh.pty(input.cwd, input.cols, input.rows);
               const done = new Promise<void>((resolve) =>
                 pty.onExit(() => resolve()),
@@ -334,11 +334,11 @@ export class WorkspacePorts {
                   void close();
                 },
                 write: (value) => {
-                  this.guard(context, signal, "pal.process.spawn");
+                  this.guard(context, signal, "yomni.process.spawn");
                   pty.write(value);
                 },
                 resize: (cols, rows) => {
-                  this.guard(context, signal, "pal.process.spawn");
+                  this.guard(context, signal, "yomni.process.spawn");
                   pty.resize(cols, rows);
                 },
               };

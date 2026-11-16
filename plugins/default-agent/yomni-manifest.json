@@ -1,0 +1,206 @@
+{
+  "title": "Default Agent",
+  "locales": {
+    "zh-CN": {
+      "name": "Agent 运行时",
+      "description": "默认会话、上下文管理与工具编排运行时。"
+    }
+  },
+  "permissions": ["yomni.agent-support.read", "yomni.executors.read"],
+  "provides": {
+    "yomni.default-agent.runtime": {
+      "contract": "yomni.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.default-agent.agent-support.prompts": {
+      "contract": "yomni.agent-support.prompt-provider",
+      "apiVersion": 1
+    },
+    "yomni.default-agent.executors": {
+      "contract": "yomni.executors.source",
+      "apiVersion": 1
+    }
+  },
+  "contributions": ["services"],
+  "requiresHost": {
+    "yomni.plugin.declarations": 1,
+    "yomni.context.catalog": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.services.callerAuthority": 1
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.default-agent.runtime.run",
+          "title": "Run agent",
+          "description": "Run the configured agent loop and stream model responses and tool execution events.",
+          "locales": {
+            "zh-CN": {
+              "title": "运行智能体",
+              "description": "运行配置的智能体循环，并流式返回模型响应和工具执行事件。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh-CN": {
+                "title": "运行"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent.runtime",
+            "operation": "run"
+          }
+        },
+        {
+          "id": "yomni.default-agent.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.default-agent.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "yomni.default-agent.executors.list",
+          "title": "List available agents and teams",
+          "description": "List available agents and teams",
+          "locales": {
+            "zh": {
+              "title": "列出可用智能体与团队",
+              "description": "列出可用智能体与团队"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.executors.source",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.default-agent.executors.changed",
+          "title": "Observe default agent catalog changes",
+          "description": "Subscribe to the default agent source lifecycle.",
+          "locales": {
+            "zh": {
+              "title": "订阅默认智能体目录变化",
+              "description": "订阅默认智能体来源生命周期。"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.executors.source",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.default-agent.executors.resolve",
+          "title": "Read a selected execution policy",
+          "description": "Read a selected execution policy",
+          "locales": {
+            "zh": {
+              "title": "读取所选执行策略",
+              "description": "读取所选执行策略"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.executors.source",
+            "operation": "resolve"
+          }
+        }
+      ],
+      "commands": []
+    },
+    "consumes": {
+      "slots": []
+    }
+  },
+  "optionalPermissions": ["yomni.agent-support.read", "yomni.executors.read"]
+}

@@ -8,9 +8,9 @@ import { setupAdministrator, accountPage } from "./account-pages.mjs";
 
 // Use the shipped plugin by default; explicit overrides support external compatibility checks.
 const plugin =
-  (process.env.YOMNI_EXECUTOR_PLUGIN ?? process.env.PAL_EXECUTOR_PLUGIN) ||
+  (process.env.YOMNI_EXECUTOR_PLUGIN) ||
   resolve("artifacts/product-plugins/agents");
-const data = await mkdtemp(join(tmpdir(), "pal-executors-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-executors-"));
 const artifacts = resolve("artifacts/desktop", `executors-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const root = join(data, "fixture-plugins");
@@ -30,7 +30,7 @@ await cp(resolve("artifacts/product-plugins/browser"), join(root, "browser"), {
 });
 const target = join(root, "agents");
 await mkdir(target);
-for (const name of ["package.json", "pal-manifest.json", "dist"])
+for (const name of ["package.json", "yomni-manifest.json", "dist"])
   await cp(join(plugin, name), join(target, name), { recursive: true });
 const requests = [];
 let releaseThought, releaseAnswer;
@@ -188,7 +188,7 @@ try {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => !!window.pal?.executors);
+  await page.waitForFunction(() => !!window.yomni?.executors);
   await expect(
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toBeVisible({ timeout: 60000 });
@@ -199,24 +199,24 @@ try {
     });
   });
   for (const id of [
-    "pal.default-agent",
-    "pal.filesystem",
-    "pal.browser",
-    "pal.agents",
+    "yomni.default-agent",
+    "yomni.filesystem",
+    "yomni.browser",
+    "yomni.agents",
   ]) {
     const result = await page.evaluate(async (id) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) return ticket;
-      return window.pal.plugins.setEnabled(id, true, ticket.value.token);
+      return window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }, id);
     assert.equal(
       result.ok,
       true,
-      `${id}: ${JSON.stringify(result)}; catalog: ${JSON.stringify(await page.evaluate(() => window.pal.plugins.list("default").then((value) => ({ errors: value.errors, plugins: value.plugins.map((item) => ({ id: item.manifest.id, state: item.state, error: item.error })) }))))}`,
+      `${id}: ${JSON.stringify(result)}; catalog: ${JSON.stringify(await page.evaluate(() => window.yomni.plugins.list("default").then((value) => ({ errors: value.errors, plugins: value.plugins.map((item) => ({ id: item.manifest.id, state: item.state, error: item.error })) }))))}`,
     );
   }
   const catalog = await page.evaluate(() =>
-    window.pal.executors.list("default"),
+    window.yomni.executors.list("default"),
   );
   assert.equal(catalog.ok, true, JSON.stringify(catalog));
   assert.equal(catalog.value.items.length, 6, JSON.stringify(catalog));
@@ -248,23 +248,23 @@ try {
   });
   await expect(chooser).toBeEnabled();
   await application.evaluate(({ ipcMain }) =>
-    ipcMain.emit("pal-test:fail-conversation-list"),
+    ipcMain.emit("yomni-test:fail-conversation-list"),
   );
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("pal.conversations-changed")),
+    window.dispatchEvent(new Event("yomni.conversations-changed")),
   );
   await expect(page.locator(".app-error")).toContainText("会话刷新失败");
   await expect(page.locator(".app-error")).not.toContainText(
     "Service call timed out",
   );
   await expect(page.locator(".app-error")).not.toContainText(
-    "pal.app-conversations",
+    "yomni.app-conversations",
   );
   await page.screenshot({
     path: join(artifacts, "conversation-refresh-error.png"),
   });
   await application.evaluate(({ ipcMain }) =>
-    ipcMain.emit("pal-test:recover-conversation-list"),
+    ipcMain.emit("yomni-test:recover-conversation-list"),
   );
   await page.getByRole("button", { name: "重新加载会话", exact: true }).click();
   await expect(page.locator(".app-error")).toHaveCount(0);
@@ -300,7 +300,7 @@ try {
           .pages()
           .find(
             (p) =>
-              p.url().startsWith("pal-plugin-ui://") &&
+              p.url().startsWith("yomni-plugin-ui://") &&
               p.url().includes("settings.html"),
           );
         return !!settings;
@@ -444,7 +444,7 @@ try {
     settings.getByRole("button", { name: "编辑测试研究员", exact: true }),
   ).toBeVisible();
   const saved = await settings.evaluate(() =>
-    palPlugin.command.execute("pal.agents.settings.read", {}),
+    yomniPlugin.command.execute("yomni.agents.settings.read", {}),
   );
   assert.equal(
     saved.rows.find((row) => row.id === "reviewer").limits.maxSteps,
@@ -467,7 +467,7 @@ try {
 
   const profile = await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Fixture",
         protocol: "openai-chat",
         baseUrl,
@@ -488,7 +488,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await page.evaluate(() => window.pal.conversations.list("default")))
+        (await page.evaluate(() => window.yomni.conversations.list("default")))
           .value.length,
     )
     .toBeGreaterThan(0);
@@ -500,8 +500,8 @@ try {
     .poll(
       async () => {
         await page.evaluate(async () => {
-          for (const approval of await window.pal.approvals.list())
-            await window.pal.approvals.resolve(approval.id, true);
+          for (const approval of await window.yomni.approvals.list())
+            await window.yomni.approvals.resolve(approval.id, true);
         });
         return childEntry.isVisible();
       },
@@ -528,10 +528,10 @@ try {
     .poll(
       async () => {
         for (const approval of await page.evaluate(() =>
-          window.pal.approvals.list(),
+          window.yomni.approvals.list(),
         ))
           await page.evaluate(
-            (id) => window.pal.approvals.resolve(id, true),
+            (id) => window.yomni.approvals.resolve(id, true),
             approval.id,
           );
         return panel
@@ -554,17 +554,17 @@ try {
   await page.screenshot({ path: join(artifacts, "child-answer-dark.png") });
   releaseAnswer();
   const conversation = (
-    await page.evaluate(() => window.pal.conversations.list("default"))
+    await page.evaluate(() => window.yomni.conversations.list("default"))
   ).value.find((item) => !item.delegationSource).id;
   await expect
     .poll(
       async () => {
         await page.evaluate(async () => {
-          for (const approval of await window.pal.approvals.list())
-            await window.pal.approvals.resolve(approval.id, true);
+          for (const approval of await window.yomni.approvals.list())
+            await window.yomni.approvals.resolve(approval.id, true);
         });
         const value = await page.evaluate(
-          (id) => window.pal.conversations.get(id),
+          (id) => window.yomni.conversations.get(id),
           conversation,
         );
         return value.value?.run?.status;
@@ -573,7 +573,7 @@ try {
     )
     .toBe("completed");
   const snapshot = await page.evaluate(
-    (id) => window.pal.conversations.get(id),
+    (id) => window.yomni.conversations.get(id),
     conversation,
   );
   assert.equal(snapshot.value.executionBinding.name, "研发团队");

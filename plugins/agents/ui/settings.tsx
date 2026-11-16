@@ -111,7 +111,7 @@ function AgentSettings() {
   const profile = editing?.profile;
   const call = async (command: string, input: unknown) =>
     (await yomni.command.execute(
-      `pal.agents.settings.${command}`,
+      `yomni.agents.settings.${command}`,
       input,
     )) as unknown as State;
   async function load() {

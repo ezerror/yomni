@@ -26,9 +26,9 @@ it("creates, switches and restores an ungrouped conversation workspace without P
       apiVersion: 1,
       main: "embedded",
       permissions: [
-        "pal.app-workspaces.read",
-        "pal.app-workspaces.write",
-        "pal.workspace-resources.manage",
+        "yomni.app-workspaces.read",
+        "yomni.app-workspaces.write",
+        "yomni.workspace-resources.manage",
       ],
       declarations: {},
       consumes: {
@@ -109,9 +109,9 @@ it("creates, switches and restores an ungrouped conversation workspace without P
   });
   expect((await workspaces.context({ sessionId })).path).toBe(second);
   const enabled = new Set(owner.runtime.list().map((item) => item.manifest.id));
-  enabled.delete("pal.app-workspaces");
+  enabled.delete("yomni.app-workspaces");
   await owner.runtime.reconcile(enabled);
-  enabled.add("pal.app-workspaces");
+  enabled.add("yomni.app-workspaces");
   await owner.runtime.reconcile(enabled);
   workspaces = new ConversationWorkspaceClient(context.services!.bindings!);
   expect(await workspaces.ensure({ sessionId: draft.id })).toEqual(prepared);
@@ -121,8 +121,8 @@ it("creates, switches and restores an ungrouped conversation workspace without P
       .list()
       .some(
         (item) =>
-          item.manifest.id === "pal.app-projects" ||
-          item.manifest.id === "pal.runs",
+          item.manifest.id === "yomni.app-projects" ||
+          item.manifest.id === "yomni.runs",
       ),
   ).toBe(false);
 });

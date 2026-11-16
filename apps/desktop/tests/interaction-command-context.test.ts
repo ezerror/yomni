@@ -42,15 +42,15 @@ it("public tool execution keeps a question pending and accepts only its bound pr
       expect(executor.activeCall("s", "question")).toBeTruthy();
     });
     const request = {
-      id: "pal.interaction.result",
+      id: "yomni.interaction.result",
       sessionId: "s",
       toolCallId: "question",
       locale: "en",
       tool: { name: "ask_user_question", input },
     };
     const allowed = [
-      "pal.interaction.presentation.read",
-      "pal.interaction.presentation.respond",
+      "yomni.interaction.presentation.read",
+      "yomni.interaction.presentation.respond",
     ] as const;
     let snapshot: any;
     await vi.waitFor(async () => {
@@ -121,11 +121,11 @@ it("isolates concurrent call identities and cancels only the originating wait", 
     );
     void second.catch(() => {});
     const allowed = [
-      "pal.interaction.presentation.read",
-      "pal.interaction.presentation.respond",
+      "yomni.interaction.presentation.read",
+      "yomni.interaction.presentation.respond",
     ] as const;
     const request = (id: string) => ({
-      id: "pal.interaction.result",
+      id: "yomni.interaction.result",
       sessionId: "s",
       toolCallId: id,
       locale: "en",

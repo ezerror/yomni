@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { ServiceCallContext } from "@yomni/contracts/plugin";
 import type { ComposerRequest } from "@yomni/contracts/composer";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { expect, it, vi, afterEach } from "vitest";
 import { activate } from "../src/index";
 import { SpeechBackend } from "../src/backend";
@@ -21,7 +21,7 @@ const context = { projectId: "p", sessionId: "s", runId: "audio", signal };
 async function plugin(values: Record<string, unknown> = {}) {
   let contributions: Awaited<ReturnType<typeof activate>>;
   contributions = await activate({
-    pluginId: "pal.voice-input",
+    pluginId: "yomni.voice-input",
     grantedPermissions: new Set(declaration.permissions),
     storagePath: "unused",
     signal,
@@ -38,7 +38,7 @@ async function plugin(values: Record<string, unknown> = {}) {
       },
     }),
   } as unknown as Parameters<typeof activate>[0]);
-  const source = contributions!.services!["pal.voice-input.composer-source"]!;
+  const source = contributions!.services!["yomni.voice-input.composer-source"]!;
   const caller = (scope: typeof context): ServiceCallContext => ({
     caller: "test.composer",
     depth: 0,
@@ -48,15 +48,15 @@ async function plugin(values: Record<string, unknown> = {}) {
     ownerSignal: scope.signal,
     callerAuthority: {
       pluginId: "test.composer",
-      grantedPermissions: ["pal.composer.read", "pal.composer.coordinate"],
+      grantedPermissions: ["yomni.composer.read", "yomni.composer.coordinate"],
       signal: scope.signal,
       available: () => !scope.signal.aborted,
       manifest: {
         id: "test.composer",
-        permissions: ["pal.composer.read", "pal.composer.coordinate"],
+        permissions: ["yomni.composer.read", "yomni.composer.coordinate"],
         provides: {
           "test.composer.operations": {
-            contract: "pal.composer.operations",
+            contract: "yomni.composer.operations",
             apiVersion: 1,
           },
         },
@@ -92,7 +92,7 @@ it("defaults to final-only recognition and cheap local cleanup", async () => {
   const { contributions, execute } = await plugin();
   expect(
     await contributions.ui![0]!.render(
-      { id: "pal.voice-input.microphone", sessionId: "s", locale: "zh-CN" },
+      { id: "yomni.voice-input.microphone", sessionId: "s", locale: "zh-CN" },
       context,
     ),
   ).toMatchObject({ audioInput: { realtime: false, optimize: true } });

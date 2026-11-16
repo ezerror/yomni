@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-const data = await mkdtemp(join(tmpdir(), "pal-responsiveness-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-responsiveness-"));
 await mkdir(join(data, "sessions/conversations"), { recursive: true });
 const id = randomUUID(),
   now = new Date().toISOString();
@@ -57,7 +57,7 @@ try {
     };
   });
   await page.evaluate(async () => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Performance fixture",
       protocol: "openai-chat",
       baseUrl: "https://example.test/v1",

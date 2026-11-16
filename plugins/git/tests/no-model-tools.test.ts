@@ -10,8 +10,8 @@ import { activate } from "../src/index";
 test("keeps review contributions without exposing Git tools to the model", async () => {
   expect(manifest.tools).toEqual([]);
   expect(manifest.extensions).toEqual([
-    "pal.ui.panel",
-    "pal.conversation.before-composer",
+    "yomni.ui.panel",
+    "yomni.conversation.before-composer",
   ]);
   const storage = await mkdtemp(join(tmpdir(), "git-provider-"));
   const lifetime = new ResourceLifetime();
@@ -28,7 +28,7 @@ test("keeps review contributions without exposing Git tools to the model", async
     expect(contribution?.tools ?? []).toEqual([]);
     expect(contribution?.runChanges).toBeUndefined();
     const changes = Object.values(contribution.services ?? {}).find(
-      (service) => service.contract === "pal.agent-support.change-provider",
+      (service) => service.contract === "yomni.agent-support.change-provider",
     );
     expect(changes).toBeDefined();
     expect(Object.keys(changes!.methods)).toEqual([
@@ -37,11 +37,11 @@ test("keeps review contributions without exposing Git tools to the model", async
       "dispose",
     ]);
     expect(contribution?.ui?.map((item) => item.slot)).toEqual([
-      "pal.ui.panel",
-      "pal.conversation.before-composer",
+      "yomni.ui.panel",
+      "yomni.conversation.before-composer",
     ]);
     const indicator = contribution?.ui?.find(
-      (item) => item.id === "pal.git.indicator",
+      (item) => item.id === "yomni.git.indicator",
     );
     expect(indicator?.hostRenderer).toBe("indicator");
     expect(indicator?.beforeComposerLayout).toBe("floating");

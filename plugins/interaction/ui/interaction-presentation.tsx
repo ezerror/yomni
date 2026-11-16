@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { localizeMetadata, type ToolDefinition } from "@yomni/contracts";
 import QuestionResult from "./question-result";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 interface Props {
   context: {
     locale: string;
@@ -34,7 +34,7 @@ export default function InteractionPresentation({
       const selected = ++sequence;
       try {
         const value = await api.command.execute(
-          "pal.interaction.presentation.read",
+          "yomni.interaction.presentation.read",
           {},
         );
         if (alive && selected === sequence && !api.signal.aborted) {
@@ -61,7 +61,7 @@ export default function InteractionPresentation({
     setBusy(true);
     setError("");
     try {
-      await api.command.execute("pal.interaction.presentation.respond", {
+      await api.command.execute("yomni.interaction.presentation.respond", {
         action,
         ...(value === undefined ? {} : { value }),
       });

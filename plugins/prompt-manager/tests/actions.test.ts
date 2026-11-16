@@ -18,7 +18,7 @@ afterEach(async () => {
 });
 
 it("binds settings scope to the host and refuses unknown or changed source edits before persistence", async () => {
-  const storagePath = await mkdtemp(join(tmpdir(), "pal-prompt-actions-"));
+  const storagePath = await mkdtemp(join(tmpdir(), "yomni-prompt-actions-"));
   dirs.push(storagePath);
   const requests: (string | undefined)[] = [];
   const manifest = readPluginManifest(new URL("..", import.meta.url));
@@ -33,8 +33,8 @@ it("binds settings scope to the host and refuses unknown or changed source edits
   );
   runtime.add(
     packagedOwnerSource(
-      (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
-        ? join((process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR), "agent-support")
+      (process.env.YOMNI_PLUGINS_DIR)
+        ? join((process.env.YOMNI_PLUGINS_DIR), "agent-support")
         : fileURLToPath(new URL("../../agent-support/", import.meta.url)),
     ),
   );
@@ -45,7 +45,7 @@ it("binds settings scope to the host and refuses unknown or changed source edits
       version: "1",
       apiVersion: 1,
       main: "fixture",
-      permissions: ["pal.agent-support.read"],
+      permissions: ["yomni.agent-support.read"],
       declarations: {},
       promptSections: [
         { id: "agents", description: "AGENTS.md", mode: "dynamic" },
@@ -79,7 +79,7 @@ it("binds settings scope to the host and refuses unknown or changed source edits
       version: "1",
       apiVersion: 1,
       main: "fixture",
-      permissions: ["pal.agent-support.intercept"],
+      permissions: ["yomni.agent-support.intercept"],
       declarations: {},
       consumes: {
         editor: {
@@ -97,7 +97,7 @@ it("binds settings scope to the host and refuses unknown or changed source edits
   try {
     await runtime.reconcile(
       new Set([
-        "pal.agent-support",
+        "yomni.agent-support",
         "instructions",
         manifest.id,
         "example.prompt-reader",

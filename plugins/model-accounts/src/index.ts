@@ -16,13 +16,13 @@ import {
 import type { ModelCatalogSnapshot } from "@yomni/contracts/model-profiles";
 import { MODEL_INFERENCE_CONTRACT } from "@yomni/contracts/model-inference";
 import { modelInferenceService } from "@yomni/model-transport";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { AccountStore, type SecretCodec } from "./account-store";
 import { AccountService } from "./account-service";
 import { inference } from "./inference";
 
-const READ = "pal.model-accounts.read";
-const WRITE = "pal.model-accounts.write";
+const READ = "yomni.model-accounts.read";
+const WRITE = "yomni.model-accounts.write";
 const id = z.string().trim().min(1).max(200);
 const target = z.object({ accountId: id }).strict();
 const loginTarget = z.object({ loginId: id }).strict();

@@ -3,7 +3,7 @@
     "sourceFile": "tests/channels/test_telegram.py",
     "sourceTest": "TestTelegramChannelUnit.test_config_display_flags",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity telegram reference config display flags reach real runtime replies$"
@@ -15,7 +15,7 @@
     "sourceFile": "tests/channels/test_telegram.py",
     "sourceTest": "TestTelegramChannelUnit.test_parse_inbound",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Telegram TestTelegramChannelUnit\\.test_parse_inbound preserves chat, user and text$"
@@ -27,7 +27,7 @@
     "sourceFile": "tests/channels/test_telegram.py",
     "sourceTest": "TestTelegramChannelUnit.test_markdown_to_html",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Telegram TestTelegramChannelUnit\\.test_markdown_to_html sends native HTML and falls back to original text$"
@@ -43,7 +43,7 @@
     "sourceFile": "tests/channels/test_mqtt.py",
     "sourceTest": "TestMQTTChannelUnit.test_config_display_flags",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity mqtt reference config display flags reach real runtime replies$"
@@ -55,7 +55,7 @@
     "sourceFile": "tests/channels/test_mqtt.py",
     "sourceTest": "TestMQTTChannelUnit.test_parse_inbound_text",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity MQTT TestMQTTChannelUnit\\.test_parse_inbound_text preserves device routing and text$"
@@ -67,7 +67,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_config_and_registration",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_config_and_registration preserves native config defaults, aliases and list values$"
@@ -83,7 +83,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_start_waits_ready_and_stop_is_repeatable",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_start_waits_ready_and_stop_is_repeatable uses one running gateway and reports READY$"
@@ -99,7 +99,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_connection_errors_fail_probe_without_leaking_secrets",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_connection_errors_fail_probe_without_leaking_secrets handles (login_failure|intents|network)$"
@@ -115,7 +115,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_timeout_cleans_up_and_does_not_report_success",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_timeout_cleans_up_and_does_not_report_success closes its probe$"
@@ -127,7 +127,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_cancellation_cleans_up",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_cancellation_cleans_up closes a pending probe$"
@@ -139,7 +139,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_manager_probe_validates_then_connects",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_manager_probe_validates_then_connects leaves no live registration$"
@@ -151,7 +151,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_failed_registration_can_be_retried",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_failed_registration_can_be_retried retries with a new native adapter$"
@@ -163,7 +163,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_proxy_and_minimal_intents",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_proxy_and_minimal_intents requests only guild, message and message-content intents$"
@@ -179,7 +179,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_conversation_routing_separates_channels_threads_and_dms",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_conversation_routing_separates_channels_threads_and_dms preserves native reply destinations$"
@@ -191,7 +191,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_access_filter_threads_bots_webhooks_and_dedup",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_access_filter_threads_bots_webhooks_and_dedup applies guild and DM access before durable dedupe$"
@@ -207,7 +207,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_default_all_channels_accepts_unlisted_rooms_and_threads_but_not_dms",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_default_all_channels_accepts_unlisted_rooms_and_threads_but_not_dms$"
@@ -219,7 +219,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_restricted_empty_channels_deny_guild_messages_but_keep_dm_access",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_restricted_empty_channels_deny_guild_messages_but_keep_dm_access$"
@@ -231,7 +231,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_group_context_only_invokes_on_direct_mention",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord group mention activation stays closed with group_context\\.enabled=true$"
@@ -243,7 +243,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_disabled_group_context_does_not_open_all_messages",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord group mention activation stays closed with group_context\\.enabled=false$"
@@ -255,7 +255,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_parse_attachments",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_parse_attachments retains typed image and generic file metadata$"
@@ -267,7 +267,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_long_output_preserves_text_and_balances_fences",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_long_output_preserves_text_and_balances_fences handles (plain|emoji|backticks|tildes)$"
@@ -279,7 +279,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_send_uses_native_thread_after_restart_and_blocks_mentions",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_send_uses_native_thread_after_restart_and_blocks_mentions without a client cache$"
@@ -291,7 +291,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_split_does_not_truncate_inline_code_or_long_headers",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_split_does_not_truncate_inline_code_or_long_headers handles (inline|long header|four backticks)$"
@@ -303,7 +303,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_media_inline_and_backend_upload_failure_is_visible",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_media_inline_and_backend_upload_failure_is_visible preserves Yomni bytes and reports failed upload$"
@@ -319,7 +319,7 @@
     "sourceFile": "tests/channels/test_discord.py",
     "sourceTest": "test_attachment_download_uses_proxy_and_size_limit",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/chat-parity.test.ts",
         "titlePattern": "^Octop chat parity Discord test_attachment_download_uses_proxy_and_size_limit rejects 26 MiB before dispatch$"

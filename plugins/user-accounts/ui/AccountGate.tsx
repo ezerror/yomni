@@ -81,7 +81,7 @@ export function AccountGate({
             </Button>
           </DialogNotice>
           <ApplicationContribution
-            slot="pal.user-accounts.plugin-manager"
+            slot="yomni.user-accounts.plugin-manager"
             context={{}}
             ownerProps={{ projectId: "" }}
           />

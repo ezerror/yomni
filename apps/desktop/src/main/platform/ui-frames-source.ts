@@ -8,7 +8,7 @@ import {
 } from "@yomni/contracts/ui-frames";
 import { z } from "zod";
 
-export const UI_FRAMES_OWNER = "pal.ui-frames";
+export const UI_FRAMES_OWNER = "yomni.ui-frames";
 export function uiFramesSource(ports: {
   nativeBindings?(): readonly import("@yomni/contracts/ui-frames").NativeUiBinding[];
   snapshot(id: string): Promise<PluginUiFrameSnapshot>;

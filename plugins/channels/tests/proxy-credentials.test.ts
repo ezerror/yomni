@@ -48,7 +48,7 @@ async function fixture(
   kind: "telegram" | "discord",
   legacy?: Record<string, unknown>,
 ) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-proxy-credentials-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-proxy-credentials-"));
   directories.push(directory);
   const path = join(directory, "channels.json");
   const account: ChannelAccount = {

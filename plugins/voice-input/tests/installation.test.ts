@@ -1,4 +1,4 @@
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { afterEach, expect, it, vi } from "vitest";
 import type { TaskSubmit, ToolContext } from "@yomni/contracts";
 import { activate } from "../src/index";
@@ -27,7 +27,7 @@ it.each([
   }));
   vi.spyOn(SpeechBackend.prototype, "ready").mockResolvedValue(false);
   const contributions = await activate({
-    pluginId: "pal.voice-input",
+    pluginId: "yomni.voice-input",
     grantedPermissions: new Set(declaration.permissions),
     storagePath: "unused",
     signal: controller.signal,
@@ -40,23 +40,23 @@ it.each([
       request: { id, locale: "en" },
     } as any);
   try {
-    await execute("pal.voice-input.install");
+    await execute("yomni.voice-input.install");
     expect(submit).toHaveBeenCalledExactlyOnceWith({
       title: "安装本地语音模型",
-      command: "pal.voice-input.install.run",
+      command: "yomni.voice-input.install.run",
       input: {},
       scope: binding.scope,
       key: "speech-install",
       notify: "on-failure",
     });
-    expect(await execute("pal.voice-input.status")).toMatchObject({
+    expect(await execute("yomni.voice-input.status")).toMatchObject({
       audioInput: { preparing: true, error: "" },
     });
-    await execute("pal.voice-input.install");
+    await execute("yomni.voice-input.install");
     expect(submit).toHaveBeenCalledTimes(1);
     finish();
     await vi.waitFor(async () => {
-      expect(await execute("pal.voice-input.status")).toMatchObject({
+      expect(await execute("yomni.voice-input.status")).toMatchObject({
         audioInput: { preparing: false, error: "" },
       });
     });

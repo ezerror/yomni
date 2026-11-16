@@ -40,7 +40,7 @@ const definition: ToolDefinition = {
   title: "Inspect a native page",
   description: "Read the fixture's native page list",
   inputSchema: { type: "object", additionalProperties: false },
-  requiredPermissions: ["pal.browser.control"],
+  requiredPermissions: ["yomni.browser.control"],
   loadingMode: "resident",
 };
 
@@ -95,7 +95,7 @@ function conversationProvider(): PluginSource {
 
 async function fixture(disabled: boolean) {
   const root = await mkdtemp(
-    join(tmpdir(), "pal-native-browser-dependencies-"),
+    join(tmpdir(), "yomni-native-browser-dependencies-"),
   );
   const globalComposition = join(root, "profile/data/settings/config.yml");
   await mkdir(dirname(globalComposition), { recursive: true });
@@ -117,12 +117,12 @@ async function fixture(disabled: boolean) {
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.browser.control"],
+      permissions: ["yomni.browser.control"],
       declarations: {},
       tools: [definition],
       provides: {
         [`${consumerId}.tools`]: {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
@@ -133,7 +133,7 @@ async function fixture(disabled: boolean) {
       },
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           optional: true,
@@ -194,9 +194,9 @@ async function fixture(disabled: boolean) {
       main: "embedded",
       declarations: {},
       permissions: [
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
       ],
       consumes: {
         catalog: { ...AGENT_TOOLS_CATALOG_CONTRACT, autoBind: true },
@@ -301,14 +301,14 @@ describe("native browser permission dependencies", () => {
       expect(plan.blocked.has(NATIVE_BROWSER_OWNER)).toBe(true);
       expect(plan.blocked.has(consumerId)).toBe(true);
       expect(
-        plan.permissionProviders[consumerId]?.["pal.browser.control"],
+        plan.permissionProviders[consumerId]?.["yomni.browser.control"],
       ).toBe(NATIVE_BROWSER_OWNER);
       expect(plan.edges).toEqual(
         expect.arrayContaining([
           {
             consumer: consumerId,
             provider: NATIVE_BROWSER_OWNER,
-            reason: { kind: "permission", permission: "pal.browser.control" },
+            reason: { kind: "permission", permission: "yomni.browser.control" },
           },
           {
             consumer: NATIVE_BROWSER_OWNER,
@@ -382,7 +382,7 @@ describe("native browser permission dependencies", () => {
         {
           consumer: consumerId,
           provider: NATIVE_BROWSER_OWNER,
-          reason: { kind: "permission", permission: "pal.browser.control" },
+          reason: { kind: "permission", permission: "yomni.browser.control" },
         },
         {
           consumer: NATIVE_BROWSER_OWNER,

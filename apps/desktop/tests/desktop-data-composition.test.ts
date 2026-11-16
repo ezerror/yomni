@@ -15,7 +15,7 @@ import {
 } from "../src/main/plugins/embedded/desktop-data";
 
 it("keeps native conversation and workspace clients available while Content stops and restores attachments when it returns", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-desktop-data-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-desktop-data-"));
   const runtime = new AgentPluginRuntime(
     new ToolRegistry(),
     () => true,
@@ -23,13 +23,13 @@ it("keeps native conversation and workspace clients available while Content stop
   );
   try {
     const owners = [
-      "pal.workspace-resources",
-      "pal.app-workspaces",
-      "pal.conversations",
-      "pal.run-state",
-      "pal.conversation-workflow",
-      "pal.content",
-      "pal.history-search",
+      "yomni.workspace-resources",
+      "yomni.app-workspaces",
+      "yomni.conversations",
+      "yomni.run-state",
+      "yomni.conversation-workflow",
+      "yomni.content",
+      "yomni.history-search",
     ];
     for (const id of owners) runtime.add((await builtPlugin(id)).source);
     for (const source of desktopDataSources) runtime.add(source);
@@ -65,7 +65,7 @@ it("keeps native conversation and workspace clients available while Content stop
       DESKTOP_CONTENT_OWNER,
       "attachmentCatalog",
     );
-    selected.delete("pal.content");
+    selected.delete("yomni.content");
     await runtime.reconcile(selected);
     expect(runtime.available(DESKTOP_CONTENT_OWNER)).toBe(false);
     expect(runtime.available(DESKTOP_WORKSPACE_OWNER)).toBe(true);
@@ -81,7 +81,7 @@ it("keeps native conversation and workspace clients available while Content stop
     await expect(
       oldAttachments.call("get", { id: attachment.id }),
     ).rejects.toThrow();
-    selected.add("pal.content");
+    selected.add("yomni.content");
     await runtime.reconcile(selected);
     expect(
       await runtime

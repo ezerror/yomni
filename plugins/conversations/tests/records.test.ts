@@ -19,7 +19,7 @@ import {
   type ConversationRecordSnapshot,
 } from "@yomni/contracts/conversation-records";
 import { activate } from "../src/index";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { ConversationRecordStore, commitInput } from "../src/record-store";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -30,7 +30,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 const directories: string[] = [];
 const stores: ConversationRecordStore[] = [];
 async function directory() {
-  const root = await mkdtemp(join(tmpdir(), "pal-conversation-records-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-conversation-records-"));
   directories.push(root);
   return root;
 }

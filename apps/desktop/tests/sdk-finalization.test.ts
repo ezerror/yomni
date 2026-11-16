@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import { parsePluginManifest, PluginRuntime } from "@yomni/plugin-host";
 import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
-import { yomni } from "../../../packages/plugin-sdk/src/pal";
-import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
+import { yomni } from "../../../packages/plugin-sdk/src/yomni";
+import { bindPluginModule } from "../../../packages/plugin-sdk/src/yomni-binding";
 import { definePlugin } from "../../../packages/plugin-sdk/src/registration";
 
 function gate() {

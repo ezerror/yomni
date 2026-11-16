@@ -11,7 +11,7 @@ afterEach(async () => {
   for (const close of cleanup.splice(0)) await close();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-project-removal-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-project-removal-"));
   const file = join(root, "catalog.json");
   const repository = new JsonProjectRepository(file);
   let failSave = false;

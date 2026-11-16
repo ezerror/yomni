@@ -178,7 +178,7 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
     : undefined;
   return (
     <div
-      className={`pal-wf-node pal-wf-kind-${kind} pal-wf-${status}${selected ? " selected" : ""}`}
+      className={`yomni-wf-node yomni-wf-kind-${kind} yomni-wf-${status}${selected ? " selected" : ""}`}
     >
       {kind !== "trigger" && (
         <Handle
@@ -187,8 +187,8 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
           isConnectable={data.editable}
         />
       )}
-      <div className="pal-wf-node-heading">
-        <span className="pal-wf-node-type">
+      <div className="yomni-wf-node-heading">
+        <span className="yomni-wf-node-type">
           <KindIcon kind={kind} />
           <strong>
             {kind === "agent"
@@ -196,9 +196,9 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
               : kindLabel(kind, data.locale)}
           </strong>
         </span>
-        <span className="pal-wf-node-head-actions">
+        <span className="yomni-wf-node-head-actions">
           {!data.editable && (
-            <span className="pal-wf-node-status">
+            <span className="yomni-wf-node-status">
               {data.generating
                 ? t("Generating", "生成中")
                 : workflowStatus(status, data.locale)}
@@ -234,21 +234,21 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
           )}
         </span>
       </div>
-      <div className="pal-wf-node-main">
+      <div className="yomni-wf-node-main">
         <strong>{data.item.label || kindLabel(kind, data.locale)}</strong>
       </div>
       {data.item.description && (
-        <p className="pal-wf-node-description">{data.item.description}</p>
+        <p className="yomni-wf-node-description">{data.item.description}</p>
       )}
       {kind === "agent" && (
-        <div className="pal-wf-node-preview">
+        <div className="yomni-wf-node-preview">
           <span>
             {data.item.prompt || t("Add a task prompt", "填写任务提示词")}
           </span>
         </div>
       )}
       {kind === "script" && (
-        <div className="pal-wf-node-preview pal-wf-node-command">
+        <div className="yomni-wf-node-preview yomni-wf-node-command">
           <code>
             {[
               data.item.script?.executable || t("Choose a program", "选择程序"),
@@ -258,9 +258,9 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
         </div>
       )}
       {kind === "condition" ? (
-        <div className="pal-wf-branches">
+        <div className="yomni-wf-branches">
           {conditionCases(data.item.condition).map((entry, index) => (
-            <div key={entry.id} className="pal-wf-branch-row">
+            <div key={entry.id} className="yomni-wf-branch-row">
               <span>
                 {index === 0 ? "IF" : `ELIF ${index}`}
                 <small>{entry.value || t("Configure rule", "配置条件")}</small>
@@ -273,7 +273,7 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
               />
             </div>
           ))}
-          <div className="pal-wf-branch-row">
+          <div className="yomni-wf-branch-row">
             <span>ELSE</span>
             <Handle
               id={conditionElseId(data.item.condition)}
@@ -294,12 +294,12 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
         kind === "trigger" ||
         duration !== undefined ||
         tokens !== undefined) && (
-        <div className="pal-wf-node-footer">
+        <div className="yomni-wf-node-footer">
           {(kind === "agent" || kind === "trigger") && (
             <Tooltip
               content={`${data.item.executor ? `${t("Fallback model", "后备模型")}: ` : ""}${data.providerLabel} · ${data.modelLabel}${data.reasoningLabel ? ` · ${data.reasoningLabel}` : ""}`}
             >
-              <span className="pal-wf-node-model">
+              <span className="yomni-wf-node-model">
                 <ModelBrandIcon model={data.modelLabel} size={12} />
                 {data.item.executor
                   ? t("Agent model", "智能体模型")
@@ -307,7 +307,7 @@ function TaskCard({ data, selected }: NodeProps<CardNode>) {
               </span>
             </Tooltip>
           )}
-          <span className="pal-wf-node-stats">
+          <span className="yomni-wf-node-stats">
             {!data.item.executor && data.reasoningLabel && (
               <span>{data.reasoningLabel}</span>
             )}
@@ -773,7 +773,7 @@ function CanvasContent({
   ];
   return (
     <div
-      className={`pal-wf${fill ? " pal-wf-fill" : ""}`}
+      className={`yomni-wf${fill ? " yomni-wf-fill" : ""}`}
       role="group"
       aria-label={graph.title || t("Workflow canvas", "工作流画布")}
       onKeyDown={(event) => {
@@ -785,23 +785,23 @@ function CanvasContent({
       }}
     >
       <style>{flowCss + "\n" + markdownCss + "\n" + css}</style>
-      <div className={`pal-wf-body${node || edge ? " has-inspector" : ""}`}>
+      <div className={`yomni-wf-body${node || edge ? " has-inspector" : ""}`}>
         <div
           ref={viewportRef}
-          className="pal-wf-viewport"
+          className="yomni-wf-viewport"
           style={{
             height: viewportHeight ?? (graph.nodes.length <= 3 ? 340 : 440),
           }}
           onDragOver={(event) => {
             if (
               editable &&
-              event.dataTransfer.types.includes("application/pal-workflow-node")
+              event.dataTransfer.types.includes("application/yomni-workflow-node")
             )
               event.preventDefault();
           }}
           onDrop={(event) => {
             const kind = event.dataTransfer.getData(
-              "application/pal-workflow-node",
+              "application/yomni-workflow-node",
             );
             if (!editable || !catalog.some((item) => item.kind === kind))
               return;
@@ -851,7 +851,7 @@ function CanvasContent({
             <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
           </ReactFlow>
           {(editable || onOpenSidebar) && (
-            <div className="pal-wf-canvas-actions">
+            <div className="yomni-wf-canvas-actions">
               {editable && (
                 <CanvasButton
                   label={t("Add node", "添加节点")}
@@ -873,11 +873,11 @@ function CanvasContent({
           )}
           {editable && catalogOpen && (
             <div
-              className="pal-wf-catalog nodrag"
+              className="yomni-wf-catalog nodrag"
               role="dialog"
               aria-label={t("Node library", "节点库")}
             >
-              <div className="pal-wf-catalog-heading">
+              <div className="yomni-wf-catalog-heading">
                 <strong>{t("Add node", "添加节点")}</strong>
                 <CanvasButton
                   label={t("Close node library", "关闭节点库")}
@@ -894,7 +894,7 @@ function CanvasContent({
                 value={catalogQuery}
                 onChange={setCatalogQuery}
               />
-              <div className="pal-wf-catalog-list">
+              <div className="yomni-wf-catalog-list">
                 {catalog
                   .filter((item) =>
                     `${item.title} ${item.description}`
@@ -905,11 +905,11 @@ function CanvasContent({
                     <Button
                       key={item.kind}
                       variant="quiet"
-                      className="pal-wf-catalog-item"
+                      className="yomni-wf-catalog-item"
                       draggable
                       onDragStart={(event) =>
                         event.dataTransfer.setData(
-                          "application/pal-workflow-node",
+                          "application/yomni-workflow-node",
                           item.kind,
                         )
                       }
@@ -925,7 +925,7 @@ function CanvasContent({
               </div>
             </div>
           )}
-          <div className="pal-wf-canvas-zoom">
+          <div className="yomni-wf-canvas-zoom">
             <CanvasButton
               label={t("Zoom in", "放大画布")}
               onClick={() => void zoomIn({ duration: animationDuration() })}
@@ -952,7 +952,7 @@ function CanvasContent({
             </CanvasButton>
           </div>
           {message && (
-            <div className="pal-wf-canvas-message" role="status">
+            <div className="yomni-wf-canvas-message" role="status">
               {message}
             </div>
           )}
@@ -960,7 +960,7 @@ function CanvasContent({
         {(node || edge) && (
           <aside
             ref={editorRef}
-            className="pal-wf-editor"
+            className="yomni-wf-editor"
             style={{
               maxHeight:
                 viewportHeight === "100%"
@@ -969,8 +969,8 @@ function CanvasContent({
             }}
             aria-label={t("Node settings", "节点设置")}
           >
-            <div className="pal-wf-editor-heading">
-              <div className="pal-wf-editor-title">
+            <div className="yomni-wf-editor-heading">
+              <div className="yomni-wf-editor-title">
                 {node && <KindIcon kind={nodeKind} />}
                 <strong>
                   {node?.label || (edge ? t("Connection", "依赖连线") : "")}
@@ -986,7 +986,7 @@ function CanvasContent({
                 <X size={15} />
               </CanvasButton>
             </div>
-            <div className="pal-wf-editor-content">
+            <div className="yomni-wf-editor-content">
               {node &&
                 (editable ? (
                   <>
@@ -1026,7 +1026,7 @@ function CanvasContent({
                         onMessage={setMessage}
                       />
                     ) : nodeKind === "script" ? (
-                      <div className="pal-wf-script-settings">
+                      <div className="yomni-wf-script-settings">
                         <Input
                           label={t("Program", "程序")}
                           value={node.script?.executable ?? ""}
@@ -1139,14 +1139,14 @@ function CanvasContent({
                           </div>
                         </Tooltip>
                         {executors?.unavailable.length ? (
-                          <p className="pal-wf-editor-error" role="status">
+                          <p className="yomni-wf-editor-error" role="status">
                             {t(
                               "Some agents could not be loaded. Refresh or enable their source plugins.",
                               "部分智能体未能加载，请刷新或启用来源插件。",
                             )}
                           </p>
                         ) : null}
-                        <label className="pal-wf-field">
+                        <label className="yomni-wf-field">
                           <span>
                             {node.executor
                               ? t("Fallback configuration", "后备模型配置")
@@ -1206,7 +1206,7 @@ function CanvasContent({
                             ]}
                           />
                         </label>
-                        <label className="pal-wf-field">
+                        <label className="yomni-wf-field">
                           <span>
                             {node.executor
                               ? t("Fallback model", "后备模型")
@@ -1248,7 +1248,7 @@ function CanvasContent({
                             ]}
                           />
                         </label>
-                        <label className="pal-wf-field">
+                        <label className="yomni-wf-field">
                           <span>{t("Reasoning effort", "思考等级")}</span>
                           {cliModel ? (
                             <Select
@@ -1368,7 +1368,7 @@ function CanvasContent({
                 ) : (
                   <>
                     <span
-                      className={`pal-wf-state-line pal-wf-state-${states?.[node.id]?.status ?? "pending"}`}
+                      className={`yomni-wf-state-line yomni-wf-state-${states?.[node.id]?.status ?? "pending"}`}
                     >
                       {generating
                         ? t("Generating", "生成中")
@@ -1379,13 +1379,13 @@ function CanvasContent({
                     </span>
                     {node.description && <p>{node.description}</p>}
                     {nodeKind === "agent" && (
-                      <section className="pal-wf-editor-section">
+                      <section className="yomni-wf-editor-section">
                         <h3>{t("Prompt", "提示词")}</h3>
                         <p>{node.prompt}</p>
                       </section>
                     )}
                     {nodeKind === "script" && (
-                      <section className="pal-wf-editor-section">
+                      <section className="yomni-wf-editor-section">
                         <h3>{t("Command", "执行命令")}</h3>
                         <code>
                           {node.script?.executable}{" "}
@@ -1411,7 +1411,7 @@ function CanvasContent({
                       />
                     )}
                     {states?.[node.id]?.error && (
-                      <p className="pal-wf-editor-error" role="alert">
+                      <p className="yomni-wf-editor-error" role="alert">
                         {nodeKind === "script"
                           ? t(
                               "The script did not finish. Check its program, arguments and output before resuming.",
@@ -1433,7 +1433,7 @@ function CanvasContent({
                       </p>
                     )}
                     {states?.[node.id]?.handoff && nodeKind !== "condition" && (
-                      <section className="pal-wf-editor-section">
+                      <section className="yomni-wf-editor-section">
                         <h3>{t("Result", "运行结果")}</h3>
                         {nodeKind === "script" ? (
                           <pre>{states[node.id]!.handoff}</pre>
@@ -1450,7 +1450,7 @@ function CanvasContent({
                 (editable ? (
                   <>
                     {sourceNode?.kind === "condition" && (
-                      <label className="pal-wf-field">
+                      <label className="yomni-wf-field">
                         <span>{t("Branch", "分支")}</span>
                         <Select
                           label={t("Branch", "分支")}
@@ -1544,7 +1544,7 @@ function CanvasContent({
               !editable &&
               states?.[node.id]?.sessionId &&
               onOpenConversation && (
-                <div className="pal-wf-editor-footer">
+                <div className="yomni-wf-editor-footer">
                   <Button
                     size="small"
                     variant="outline"

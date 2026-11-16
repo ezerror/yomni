@@ -52,7 +52,7 @@ export class KindRegistry {
     definitions: readonly PluginKindDefinition[],
     builtin = false,
   ): () => void {
-    if (!builtin && (owner === "pal.host" || owner.startsWith("pal.host.")))
+    if (!builtin && (owner === "yomni.host" || owner.startsWith("yomni.host.")))
       throw new Error("Host namespace is reserved");
     const added: string[] = [];
     this.invalidate();
@@ -182,7 +182,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
     ],
   };
   registry.register(
-    "pal.host",
+    "yomni.host",
     [
       {
         ...UI_DESCRIPTOR_KIND,
@@ -214,7 +214,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         extends: [UI_DESCRIPTOR_KIND],
       })),
       {
-        id: "pal.ui.menu",
+        id: "yomni.ui.menu",
         version: 1,
         mode: "data",
         contextSchema: schema({}),
@@ -228,7 +228,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ),
       },
       {
-        id: "pal.context.file",
+        id: "yomni.context.file",
         version: 1,
         contextSchema: schema(
           {
@@ -243,7 +243,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ),
       },
       {
-        id: "pal.context.project",
+        id: "yomni.context.project",
         version: 1,
         contextSchema: schema(
           { project: schema({ id: { type: "string", minLength: 1 } }, ["id"]) },
@@ -251,23 +251,23 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ),
       },
       {
-        id: "pal.ui.file.menu",
+        id: "yomni.ui.file.menu",
         version: 1,
         extends: [
-          { id: "pal.ui.menu", version: 1 },
-          { id: "pal.context.file", version: 1 },
+          { id: "yomni.ui.menu", version: 1 },
+          { id: "yomni.context.file", version: 1 },
         ],
       },
       {
-        id: "pal.ui.project.menu",
+        id: "yomni.ui.project.menu",
         version: 1,
         extends: [
-          { id: "pal.ui.menu", version: 1 },
-          { id: "pal.context.project", version: 1 },
+          { id: "yomni.ui.menu", version: 1 },
+          { id: "yomni.context.project", version: 1 },
         ],
       },
       {
-        id: "pal.ui.tool.presentation",
+        id: "yomni.ui.tool.presentation",
         version: 1,
         mode: "ui",
         contextSchema: schema(
@@ -295,7 +295,7 @@ export function registerBuiltinKinds(registry: KindRegistry): void {
         ),
       },
       {
-        id: "pal.ui.floating-widget",
+        id: "yomni.ui.floating-widget",
         version: 1,
         mode: "ui",
         contextSchema: schema({}),

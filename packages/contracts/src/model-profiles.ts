@@ -145,27 +145,27 @@ export type {
 
 /** Model metadata and configuration ownership; transport/agent loops are separate providers. */
 export const MODEL_PROFILES_CONTRACT = {
-  contract: "pal.models.profiles",
+  contract: "yomni.models.profiles",
   apiVersion: 1,
 } as const;
 export const MODEL_OPERATIONS_CONTRACT = {
-  contract: "pal.models.operations",
+  contract: "yomni.models.operations",
   apiVersion: 1,
 } as const;
 export const MODEL_CATALOG_CONTRACT = {
-  contract: "pal.models.catalog",
+  contract: "yomni.models.catalog",
   apiVersion: 1,
 } as const;
 export const MODEL_SELECTION_CONTRACT = {
-  contract: "pal.models.selection",
+  contract: "yomni.models.selection",
   apiVersion: 1,
 } as const;
 export const MODEL_PROVIDERS_CONTRACT = {
-  contract: "pal.models.providers",
+  contract: "yomni.models.providers",
   apiVersion: 1,
 } as const;
 export const MODEL_CREDENTIALS_CONTRACT = {
-  contract: "pal.models.credentials",
+  contract: "yomni.models.credentials",
   apiVersion: 1,
 } as const;
 

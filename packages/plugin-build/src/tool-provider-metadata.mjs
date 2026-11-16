@@ -9,15 +9,15 @@ export function inferToolProviderMetadata(owner, declaration) {
     for (const [name, permission, contract, title, zh] of [
       [
         "guards",
-        "pal.tools.intercept",
-        "pal.tools.guards",
+        "yomni.tools.intercept",
+        "yomni.tools.guards",
         "Tool policies",
         "工具策略",
       ],
       [
         "results",
-        "pal.runs.observe",
-        "pal.tools.results",
+        "yomni.runs.observe",
+        "yomni.tools.results",
         "Tool results",
         "工具结果",
       ],
@@ -49,7 +49,7 @@ export function inferToolProviderMetadata(owner, declaration) {
             zh: { title: `${zhVerb}${zh}`, description: `${zhVerb}${zh}` },
           },
           group: {
-            id: "pal.tools",
+            id: "yomni.tools",
             title: "Tools",
             locales: { zh: { title: "工具" } },
           },
@@ -61,14 +61,14 @@ export function inferToolProviderMetadata(owner, declaration) {
     }
     result.requiresHost = {
       ...result.requiresHost,
-      "pal.services.callerAuthority": 1,
-      "pal.context.withCallPolicy": 1,
+      "yomni.services.callerAuthority": 1,
+      "yomni.context.withCallPolicy": 1,
     };
   }
   if (
     result.tools?.length ||
     Object.values(result.provides ?? {}).some((offer) =>
-      ["pal.tools.provider", "pal.tools.guards", "pal.tools.results"].includes(
+      ["yomni.tools.provider", "yomni.tools.guards", "yomni.tools.results"].includes(
         offer.contract,
       ),
     )
@@ -81,7 +81,7 @@ export function inferToolProviderMetadata(owner, declaration) {
         "services",
       ]),
     ];
-  const contract = "pal.tools.provider";
+  const contract = "yomni.tools.provider";
   if (
     !result.tools?.length &&
     !Object.values(result.provides ?? {}).some(
@@ -91,14 +91,14 @@ export function inferToolProviderMetadata(owner, declaration) {
     return result;
   result.requiresHost = {
     ...result.requiresHost,
-    "pal.services.callerAuthority": 1,
-    "pal.context.withCallPolicy": 1,
-    "pal.context.lifetime": 2,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.context.lifetime": 2,
   };
-  result.requiresHost["pal.context.selectService"] = 1;
+  result.requiresHost["yomni.context.selectService"] = 1;
   result.consumes ??= {};
   result.consumes.toolAuthorizations ??= {
-    contract: "pal.tools.authorizations",
+    contract: "yomni.tools.authorizations",
     apiVersion: 1,
     transport: "reference",
     optional: true,
@@ -118,7 +118,7 @@ export function inferToolProviderMetadata(owner, declaration) {
   result.declarations.provides ??= {};
   const access = (result.declarations.provides.access ??= []);
   const group = {
-    id: "pal.tools",
+    id: "yomni.tools",
     title: "Tools",
     locales: { zh: { title: "工具" } },
   };
@@ -170,7 +170,7 @@ export function hasToolProvider(declaration) {
     !!declaration.tools?.length ||
     (declaration.contributions ?? []).includes("toolHooks") ||
     Object.values(declaration.provides ?? {}).some((offer) =>
-      ["pal.tools.provider", "pal.tools.guards", "pal.tools.results"].includes(
+      ["yomni.tools.provider", "yomni.tools.guards", "yomni.tools.results"].includes(
         offer.contract,
       ),
     )

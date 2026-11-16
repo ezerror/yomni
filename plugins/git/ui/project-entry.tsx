@@ -21,7 +21,7 @@ export default function ProjectReviewEntry({ api }: { api: Api }) {
       reading = true;
       try {
         const value = await api.command.execute<NonNullable<typeof summary>>(
-          "pal.git.project.load",
+          "yomni.git.project.load",
           {},
         );
         if (!api.signal.aborted) {
@@ -42,7 +42,7 @@ export default function ProjectReviewEntry({ api }: { api: Api }) {
   const open = async () => {
     setBusy(true);
     try {
-      await api.command.execute("pal.git.project.open", {});
+      await api.command.execute("yomni.git.project.open", {});
     } catch {
       if (!api.signal.aborted)
         setError("无法打开变更，请重新启用变更审查插件后重试。");

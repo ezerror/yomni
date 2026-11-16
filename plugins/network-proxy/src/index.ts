@@ -10,7 +10,7 @@ import { NETWORK_TRANSPORT_CONTRACT } from "@yomni/contracts/network-transport";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { z } from "zod";
 import { NetworkPreferences } from "./preferences";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 const settings = z
   .object({
     mode: z.enum(["system", "direct", "custom"]),
@@ -39,15 +39,15 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      "pal.network-proxy.query": {
+      "yomni.network-proxy.query": {
         ...NETWORK_PROXY_QUERY_CONTRACT,
         methods: {
           resolve: {
-            requiredPermissions: ["pal.network-proxy.read"],
+            requiredPermissions: ["yomni.network-proxy.read"],
             call: async (input, context) => {
               assertServiceCallPermissions(
                 context,
-                ["pal.network-proxy.read"],
+                ["yomni.network-proxy.read"],
                 { readOnly: true },
               );
               const { url } = z
@@ -58,12 +58,12 @@ export const activate: PluginModule["activate"] = async (host) => {
             },
           },
           snapshot: {
-            requiredPermissions: ["pal.network-proxy.read"],
+            requiredPermissions: ["yomni.network-proxy.read"],
             call: async (input, context) => {
               z.object({}).strict().parse(input);
               assertServiceCallPermissions(
                 context,
-                ["pal.network-proxy.read"],
+                ["yomni.network-proxy.read"],
                 { readOnly: true },
               );
               return service.snapshot();
@@ -71,20 +71,20 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
       },
-      "pal.network-proxy.management": {
+      "yomni.network-proxy.management": {
         ...NETWORK_PROXY_MANAGEMENT_CONTRACT,
         methods: Object.fromEntries(
           (["save", "test"] as const).map((operation) => [
             operation,
             {
-              requiredPermissions: ["pal.network-proxy.manage"],
+              requiredPermissions: ["yomni.network-proxy.manage"],
               call: async (
                 input: unknown,
                 context: import("@yomni/contracts/plugin").ServiceCallContext,
               ) => {
                 assertServiceCallPermissions(
                   context,
-                  ["pal.network-proxy.manage"],
+                  ["yomni.network-proxy.manage"],
                   { readOnly: operation === "test" },
                 );
                 return service[operation](settings.parse(input));
@@ -93,16 +93,16 @@ export const activate: PluginModule["activate"] = async (host) => {
           ]),
         ),
       },
-      "pal.network-proxy.transport": {
+      "yomni.network-proxy.transport": {
         ...NETWORK_TRANSPORT_CONTRACT,
         methods: {
           fetch: {
-            requiredPermissions: ["pal.network.fetch"],
+            requiredPermissions: ["yomni.network.fetch"],
             call: async () => {
               throw new Error("Use the network response stream");
             },
             stream: (input, context) => {
-              assertServiceCallPermissions(context, ["pal.network.fetch"], {
+              assertServiceCallPermissions(context, ["yomni.network.fetch"], {
                 readOnly: true,
               });
               return transport.stream("fetch", input, {

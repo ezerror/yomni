@@ -6,7 +6,7 @@ it("rejects independent frontend workbenches and admits a host renderer with doc
   const signal = new AbortController().signal;
   const base: PluginUiContribution = {
     id: "example.host.page",
-    slot: "pal.ui.workbench",
+    slot: "yomni.ui.workbench",
     workbench: { title: "Host workbench" },
     requiredPermissions: [],
     render: async () => ({
@@ -54,7 +54,7 @@ it("discovers independent environment plugins without composer commands and disp
       owner,
       {
         id: `${owner}.config`,
-        slot: "pal.composer.environment",
+        slot: "yomni.composer.environment",
         requiredPermissions: [],
         actions: ["configure"],
         act: actions[index]!,
@@ -77,7 +77,7 @@ it("discovers independent environment plugins without composer commands and disp
   expect(
     registry
       .list("p")
-      .filter((item) => item.slot === "pal.composer.environment"),
+      .filter((item) => item.slot === "yomni.composer.environment"),
   ).toHaveLength(2);
   await registry.request(
     {
@@ -118,7 +118,7 @@ it("validates a portable select control and keeps its action plugin-owned", asyn
     "example.workflow",
     {
       id: "example.workflow.card",
-      slot: "pal.ui.workbench",
+      slot: "yomni.ui.workbench",
       workbench: { title: "Workflow" },
       requiredPermissions: [],
       actions: ["choose"],
@@ -155,13 +155,13 @@ it.each(["draftStageAction", "draftReferencesAction"] as const)(
     const act = vi.fn(async () => {});
     const contribution: PluginUiContribution = {
       id: "example.canvas.workbench",
-      slot: "pal.ui.workbench",
+      slot: "yomni.ui.workbench",
       hostRenderer: "graph",
       workbench: { title: "Canvas" },
       requiredPermissions: [
-        "pal.history.read",
-        "pal.models.generate",
-        "pal.storage.write",
+        "yomni.history.read",
+        "yomni.models.generate",
+        "yomni.storage.write",
       ],
       conversationView: {
         title: "Canvas",
@@ -186,8 +186,8 @@ it.each(["draftStageAction", "draftReferencesAction"] as const)(
       {
         ...contribution,
         requiredPermissions: [
-          "pal.history.read",
-          "pal.models.generate",
+          "yomni.history.read",
+          "yomni.models.generate",
         ] as PluginUiContribution["requiredPermissions"],
       },
       {
@@ -227,13 +227,13 @@ it("follow-up staging is explicit and requires native reference synchronization"
   const signal = new AbortController().signal;
   const contribution: PluginUiContribution = {
     id: "example.canvas.workbench",
-    slot: "pal.ui.workbench",
+    slot: "yomni.ui.workbench",
     hostRenderer: "graph",
     workbench: { title: "Canvas" },
     requiredPermissions: [
-      "pal.history.read",
-      "pal.models.generate",
-      "pal.storage.write",
+      "yomni.history.read",
+      "yomni.models.generate",
+      "yomni.storage.write",
     ],
     conversationView: {
       title: "Canvas",
@@ -267,8 +267,8 @@ it("follow-up staging is explicit and requires native reference synchronization"
     {
       ...contribution,
       requiredPermissions: [
-        "pal.history.read",
-        "pal.models.generate",
+        "yomni.history.read",
+        "yomni.models.generate",
       ] as PluginUiContribution["requiredPermissions"],
     },
   ])
@@ -299,7 +299,7 @@ it("workbench metadata is validated and unavailable contributions cannot render"
   };
   const contribution = {
     id: "example.tasks.home",
-    slot: "pal.ui.workbench" as const,
+    slot: "yomni.ui.workbench" as const,
     workbench: { title: "Tasks", icon: "clock" as const, order: 10 },
     requiredPermissions: [],
     render: async () => ({ title: "Tasks", children: [] }),
@@ -316,7 +316,7 @@ it("workbench metadata is validated and unavailable contributions cannot render"
   expect(() =>
     new UiRegistry(() => true).register(
       "example.tasks",
-      { ...contribution, slot: "pal.ui.panel" },
+      { ...contribution, slot: "yomni.ui.panel" },
       context.signal,
     ),
   ).toThrow();
@@ -347,13 +347,13 @@ it("consumed graph references require the declared sync action, unique pinned id
   let consumed = [reference];
   const contribution: PluginUiContribution = {
     id: "example.canvas.workbench",
-    slot: "pal.ui.workbench",
+    slot: "yomni.ui.workbench",
     hostRenderer: "graph",
     workbench: { title: "Canvas" },
     requiredPermissions: [
-      "pal.history.read",
-      "pal.models.generate",
-      "pal.storage.write",
+      "yomni.history.read",
+      "yomni.models.generate",
+      "yomni.storage.write",
     ],
     conversationView: {
       title: "Canvas",

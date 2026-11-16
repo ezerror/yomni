@@ -1,4 +1,5 @@
 import { appIcon } from "../window/app-icon";
+import { migrateBrowserStorage } from "../infrastructure/browser-storage-migration";
 import { hostIpcResult } from "../ipc/host-ipc-result";
 import { withNativeWindow } from "./native-window-context";
 import { NativeTray } from "./native-tray";
@@ -38,6 +39,7 @@ export interface WindowFrontend {
   read(path: string): Promise<{ body: Uint8Array; mime: string }>;
 }
 export interface WindowFrontendPorts {
+  readonly userData?: string;
   select(slot: string): WindowFrontend | undefined;
   frontend?(owner: string, name: string): WindowFrontend;
   readonly preload?: string;
@@ -92,7 +94,7 @@ export class PluginWindowHost {
     for (const page of this.pages.values())
       if (!page.window.isDestroyed())
         page.contents.send(
-          "pal.application.system-theme.changed",
+          "yomni.application.system-theme.changed",
           nativeTheme.shouldUseDarkColors ? "dark" : "light",
         );
   };
@@ -115,14 +117,16 @@ export class PluginWindowHost {
         overlay.view.webContents !== sender &&
         !overlay.parent.contents.isDestroyed()
       )
-        overlay.parent.contents.send("pal.application.overlay.outside", { id });
+        overlay.parent.contents.send("yomni.application.overlay.outside", { id });
     }
   };
   constructor(private readonly ports: WindowFrontendPorts) {
-    ipcMain.on("pal.platform.pointer", this.pointer);
+    ipcMain.on("yomni.platform.pointer", this.pointer);
     app.on("before-quit", this.beforeQuit);
-    protocol.handle("pal-application", async (request) => {
+    protocol.handle("yomni-application", async (request) => {
       const url = new URL(request.url);
+      if (url.pathname === "/.yomni-migrate")
+        return new Response("<!doctype html><meta charset=utf-8>", { headers: { "Content-Type": "text/html" } });
       const page = [...this.pages.values()].find(
         (item) => item.origin === url.hostname,
       );
@@ -153,7 +157,7 @@ export class PluginWindowHost {
         ) => this.ports.handle(page.frontend.owner, alias, scope, binding),
       };
     };
-    ipcMain.handle("pal.application.service.call", (event, input) =>
+    ipcMain.handle("yomni.application.service.call", (event, input) =>
       hostIpcResult(() =>
         withNativeWindow(this.page(event).window, () =>
           this.broker.call(
@@ -163,7 +167,7 @@ export class PluginWindowHost {
         ),
       ),
     );
-    ipcMain.handle("pal.application.service.open", (event, input) =>
+    ipcMain.handle("yomni.application.service.open", (event, input) =>
       hostIpcResult(() =>
         withNativeWindow(this.page(event).window, () =>
           this.broker.open(
@@ -173,7 +177,7 @@ export class PluginWindowHost {
         ),
       ),
     );
-    ipcMain.handle("pal.application.service.next", (event, input) =>
+    ipcMain.handle("yomni.application.service.next", (event, input) =>
       hostIpcResult(() =>
         withNativeWindow(this.page(event).window, () =>
           this.broker.next(
@@ -183,7 +187,7 @@ export class PluginWindowHost {
         ),
       ),
     );
-    ipcMain.handle("pal.application.service.close", (event, input) =>
+    ipcMain.handle("yomni.application.service.close", (event, input) =>
       hostIpcResult(() => {
         const { id } = frontendServiceChannelSchema.parse(input);
         if (
@@ -196,7 +200,7 @@ export class PluginWindowHost {
         );
       }),
     );
-    ipcMain.handle("pal.application.delivery-response", (event, raw) => {
+    ipcMain.handle("yomni.application.delivery-response", (event, raw) => {
       const page = this.page(event);
       const { id, result } = z
         .object({ id: z.string().uuid(), result: z.unknown() })
@@ -204,7 +208,7 @@ export class PluginWindowHost {
         .parse(raw);
       this.ports.delivery?.respond(page.contents, id, result);
     });
-    ipcMain.handle("pal.application.window", (event, input) => {
+    ipcMain.handle("yomni.application.window", (event, input) => {
       const { window } = this.page(event);
       const { operation } = z
         .object({
@@ -229,13 +233,13 @@ export class PluginWindowHost {
       }
       window[operation]();
     });
-    ipcMain.handle("pal.application.close-listen", (event, raw) => {
+    ipcMain.handle("yomni.application.close-listen", (event, raw) => {
       const { window } = this.page(event);
       const { active } = z.object({ active: z.boolean() }).strict().parse(raw);
       if (active) this.closeListeners.add(window);
       else this.closeListeners.delete(window);
     });
-    ipcMain.handle("pal.application.close-choice", (event, raw) => {
+    ipcMain.handle("yomni.application.close-choice", (event, raw) => {
       const { window } = this.page(event);
       const { choice } = z
         .object({ choice: z.enum(["close", "hide", "cancel"]) })
@@ -247,7 +251,7 @@ export class PluginWindowHost {
         window.close();
       }
     });
-    ipcMain.handle("pal.application.badge", (event, raw) => {
+    ipcMain.handle("yomni.application.badge", (event, raw) => {
       const { window } = this.page(event);
       const { count, description } = z
         .object({
@@ -271,7 +275,7 @@ export class PluginWindowHost {
         })
         .strict(),
     );
-    ipcMain.handle("pal.application.tray", (event, raw) => {
+    ipcMain.handle("yomni.application.tray", (event, raw) => {
       const page = this.page(event);
       const request = z
         .discriminatedUnion("operation", [
@@ -292,7 +296,7 @@ export class PluginWindowHost {
       }
       return this.tray.set(page.window, page.signal, request.input);
     });
-    ipcMain.handle("pal.application.clipboard", (event, input) => {
+    ipcMain.handle("yomni.application.clipboard", (event, input) => {
       this.page(event);
       const value = z
         .discriminatedUnion("operation", [
@@ -305,7 +309,7 @@ export class PluginWindowHost {
       if (value.operation === "readText") return readClipboardText();
       return writeClipboardText(value.text);
     });
-    ipcMain.handle("pal.application.info", (event) => {
+    ipcMain.handle("yomni.application.info", (event) => {
       this.page(event);
       return {
         platform: process.platform,
@@ -313,11 +317,11 @@ export class PluginWindowHost {
         locale: app.getLocale(),
       };
     });
-    ipcMain.handle("pal.application.input", (event) => this.page(event).input);
-    ipcMain.handle("pal.application.overlay", (event, raw) =>
+    ipcMain.handle("yomni.application.input", (event) => this.page(event).input);
+    ipcMain.handle("yomni.application.overlay", (event, raw) =>
       this.overlay(event, raw),
     );
-    ipcMain.handle("pal.application.zoom", (event, raw) => {
+    ipcMain.handle("yomni.application.zoom", (event, raw) => {
       const { window } = this.page(event);
       const input = z
         .discriminatedUnion("operation", [
@@ -333,7 +337,7 @@ export class PluginWindowHost {
       if (input.operation === "read") return window.webContents.getZoomFactor();
       window.webContents.setZoomFactor(input.value);
     });
-    ipcMain.handle("pal.application.appearance", (event, raw) => {
+    ipcMain.handle("yomni.application.appearance", (event, raw) => {
       const { window } = this.page(event);
       const input = z
         .object({
@@ -357,11 +361,11 @@ export class PluginWindowHost {
           : { height: input.titleBar.height }),
       });
     });
-    ipcMain.handle("pal.application.system-theme", (event) => {
+    ipcMain.handle("yomni.application.system-theme", (event) => {
       this.page(event);
       return nativeTheme.shouldUseDarkColors ? "dark" : "light";
     });
-    ipcMain.handle("pal.application.dialog", async (event, raw) => {
+    ipcMain.handle("yomni.application.dialog", async (event, raw) => {
       const { window } = this.page(event);
       const request = z
         .discriminatedUnion("operation", [
@@ -439,7 +443,7 @@ export class PluginWindowHost {
     const page = this.pages.get(window.webContents.id);
     if (!page || page.signal.aborted || window.isDestroyed()) return;
     page.input = input;
-    page.contents.send("pal.application.input.changed", input);
+    page.contents.send("yomni.application.input.changed", input);
   }
   async loadChild(
     parent: BrowserWindow,
@@ -460,7 +464,7 @@ export class PluginWindowHost {
     const notify = () => {
       if (!window.isDestroyed())
         window.webContents.send(
-          "pal.application.window.changed",
+          "yomni.application.window.changed",
           this.state(window),
         );
     };
@@ -486,7 +490,7 @@ export class PluginWindowHost {
       const page = this.pages.get(senderId);
       if (!page || page.signal.aborted) return;
       event.preventDefault();
-      window.webContents.send("pal.application.close-requested");
+      window.webContents.send("yomni.application.close-requested");
     });
     window.once("closed", () => {
       this.windows.delete(window);
@@ -516,7 +520,7 @@ export class PluginWindowHost {
     }
     void this.mount(window, frontend).catch(console.warn);
   }
-  private mount(
+  private async mount(
     window: BrowserWindow,
     frontend: WindowFrontend,
     parent?: AbortSignal,
@@ -555,7 +559,14 @@ export class PluginWindowHost {
         },
         { once: true },
       );
-    const url = `pal-application://${page.origin}/${frontend.entry}`;
+    const url = `yomni-application://${page.origin}/${frontend.entry}`;
+    const legacyOrigin = createHash("sha256")
+      .update(JSON.stringify([frontend.owner.replace(/^yomni\./, "pal."), frontend.frontend]))
+      .digest("hex").slice(0, 32);
+    const migration = this.ports.userData && migrateBrowserStorage({ userData: this.ports.userData,
+      oldOrigin: `pal-application://${legacyOrigin}`, newOrigin: `yomni-application://${page.origin}` });
+    if (migration) await migration;
+    signal.throwIfAborted();
     return options ? contents.loadURL(url) : window.loadURL(url);
   }
   private async overlay(
@@ -631,7 +642,7 @@ export class PluginWindowHost {
         if (!view.webContents.isDestroyed())
           view.webContents.close({ waitForBeforeUnload: false });
         if (!page.contents.isDestroyed())
-          page.contents.send("pal.application.overlay.closed", { id });
+          page.contents.send("yomni.application.overlay.closed", { id });
       };
       view.webContents.once("destroyed", () => this.release(contentsId));
       try {
@@ -659,7 +670,7 @@ export class PluginWindowHost {
       const child = this.pages.get(contents.id);
       if (child) {
         child.input = request.input;
-        contents.send("pal.application.input.changed", request.input);
+        contents.send("yomni.application.input.changed", request.input);
       }
       return;
     }
@@ -712,7 +723,7 @@ export class PluginWindowHost {
   }
   dispose(): void {
     this.stopChanges();
-    ipcMain.removeListener("pal.platform.pointer", this.pointer);
+    ipcMain.removeListener("yomni.platform.pointer", this.pointer);
     for (const id of this.pages.keys()) this.release(id);
     this.windows.clear();
     this.tray.clear();
@@ -737,8 +748,8 @@ export class PluginWindowHost {
       "input",
       "overlay",
     ])
-      ipcMain.removeHandler(`pal.application.${name}`);
-    protocol.unhandle("pal-application");
+      ipcMain.removeHandler(`yomni.application.${name}`);
+    protocol.unhandle("yomni-application");
     nativeTheme.removeListener("updated", this.themeChanged);
   }
 }

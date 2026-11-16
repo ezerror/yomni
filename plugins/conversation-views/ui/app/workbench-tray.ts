@@ -4,7 +4,7 @@ import type { TFunction } from "i18next";
 import type { CloseBehavior } from "./window-preferences";
 
 export const TRAY_CONVERSATION_PREFIX = "conversation:";
-export const WORKBENCH_OPEN_CONVERSATION = "pal.workbench.open-conversation";
+export const WORKBENCH_OPEN_CONVERSATION = "yomni.workbench.open-conversation";
 
 export function workbenchConversationGroups(
   conversations: readonly ConversationWorkflowSummary[],

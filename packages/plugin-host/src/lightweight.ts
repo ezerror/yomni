@@ -8,7 +8,7 @@ export function lightweightModule(manifest: PluginManifest): PluginModule {
       ui: [
         {
           id: `${manifest.id}.panel`,
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           scope: "project",
           frontend: manifest.lightweight!.frontend,
           launcher: { title: manifest.name, icon: "box" },

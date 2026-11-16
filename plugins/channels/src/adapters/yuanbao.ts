@@ -915,7 +915,7 @@ class YuanbaoAdapter implements ChannelAdapter {
       };
       this.setupState = state;
       const query = new URLSearchParams({
-        instance_id: string(request.fields?.instance_id || `pal-${hostname()}`),
+        instance_id: string(request.fields?.instance_id || `yomni-${hostname()}`),
         ip: string(request.fields?.ip || "127.0.0.1"),
         source: "tx_cloud_lighthouse",
         bot_type: "1",

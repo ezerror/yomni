@@ -26,22 +26,22 @@ export interface SshProfile
     | "error";
   error?: string;
 }
-export const SSH_OWNER = "pal.ssh";
+export const SSH_OWNER = "yomni.ssh";
 export const SSH_CATALOG = {
-  contract: "pal.ssh.catalog",
+  contract: "yomni.ssh.catalog",
   apiVersion: 1,
 } as const;
 export const SSH_MANAGEMENT = {
-  contract: "pal.ssh.management",
+  contract: "yomni.ssh.management",
   apiVersion: 1,
 } as const;
 export const SSH_OPERATIONS = {
-  contract: "pal.ssh.operations",
+  contract: "yomni.ssh.operations",
   apiVersion: 1,
 } as const;
-export const SSH_READ_PERMISSION = "pal.ssh.read";
-export const SSH_MANAGE_PERMISSION = "pal.ssh.manage";
-export const SSH_CONNECT_PERMISSION = "pal.ssh.connect";
+export const SSH_READ_PERMISSION = "yomni.ssh.read";
+export const SSH_MANAGE_PERMISSION = "yomni.ssh.manage";
+export const SSH_CONNECT_PERMISSION = "yomni.ssh.connect";
 export interface SshHostKeyChallenge {
   readonly id: string;
   readonly host: string;
@@ -50,17 +50,17 @@ export interface SshHostKeyChallenge {
 }
 /** Backend reference ports preserve native file handles and streams within one process. */
 export const REMOTE_WORKSPACE_READ = {
-  contract: "pal.workspaces.remote-read",
+  contract: "yomni.workspaces.remote-read",
   apiVersion: 1,
   transport: "reference",
 } as const;
 export const REMOTE_WORKSPACE_WRITE = {
-  contract: "pal.workspaces.remote-write",
+  contract: "yomni.workspaces.remote-write",
   apiVersion: 1,
   transport: "reference",
 } as const;
 export const REMOTE_WORKSPACE_PROCESS = {
-  contract: "pal.workspaces.remote-process",
+  contract: "yomni.workspaces.remote-process",
   apiVersion: 1,
   transport: "reference",
 } as const;
@@ -131,7 +131,7 @@ export interface RemoteWorkspaceDirectoryInput {
   readonly lifetime: AbortSignal;
 }
 
-/** Public pal.ssh.connection-editor v1 UI slot. Never passes credentials to consumers. */
+/** Public yomni.ssh.connection-editor v1 UI slot. Never passes credentials to consumers. */
 export interface SshConnectionEditorProps {
   open: boolean;
   profileId?: string | undefined;

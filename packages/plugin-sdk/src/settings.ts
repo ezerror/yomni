@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type SetStateAction } from "react";
 import { usePluginSnapshot } from "./react";
-import { yomni } from "./frontend-pal";
+import { yomni } from "./frontend-yomni";
 import type {
   PluginConfigSnapshot,
   PluginConfigValues,

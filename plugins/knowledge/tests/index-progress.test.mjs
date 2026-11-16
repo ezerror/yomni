@@ -15,13 +15,13 @@ const until = async (check) => {
   throw Error("Index did not reach the expected state");
 };
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-index-progress-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-index-progress-"));
   return {
     store: new KnowledgeStore(root),
     root,
     close: async () => {
       assert.equal(dirname(resolve(root)), resolve(tmpdir()));
-      assert(basename(root).startsWith("pal-index-progress-"));
+      assert(basename(root).startsWith("yomni-index-progress-"));
       await rm(root, { recursive: true, force: true });
     },
   };

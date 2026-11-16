@@ -40,7 +40,7 @@ export function registerDocumentProtocol(plugins: PluginService) {
       });
       sender.on("will-frame-navigate", (event) => {
         if (
-          event.initiator?.url.startsWith("pal-plugin-document:") &&
+          event.initiator?.url.startsWith("yomni-plugin-document:") &&
           event.url !== event.frame?.url
         )
           event.preventDefault();
@@ -50,7 +50,7 @@ export function registerDocumentProtocol(plugins: PluginService) {
         owners.delete(owner);
       });
     }
-    const origin = `pal-plugin-document://${randomUUID()}`;
+    const origin = `yomni-plugin-document://${randomUUID()}`;
     const url = `${origin}/${assets?.entry ?? "index.html"}`;
     documents.set(origin, {
       owner: sender.id,
@@ -76,7 +76,7 @@ export function registerDocumentProtocol(plugins: PluginService) {
       .find(
         (item) =>
           item.id === request.id &&
-          item.slot === "pal.conversation.stage" &&
+          item.slot === "yomni.conversation.stage" &&
           item.stage?.embedded,
       );
     if (!descriptor?.frontend) throw new Error("Embedded stage unavailable");
@@ -93,12 +93,12 @@ export function registerDocumentProtocol(plugins: PluginService) {
   ipcMain.handle("surfaces:release-document", (event, value: unknown) => {
     const sender = parent(event);
     const url = z.string().max(200).parse(value);
-    const origin = `pal-plugin-document://${new URL(url).host}`;
+    const origin = `yomni-plugin-document://${new URL(url).host}`;
     if (documents.get(origin)?.owner === sender.id) documents.delete(origin);
   });
-  protocol.handle("pal-plugin-document", async (request) => {
+  protocol.handle("yomni-plugin-document", async (request) => {
     const address = new URL(request.url);
-    const origin = `pal-plugin-document://${address.host}`;
+    const origin = `yomni-plugin-document://${address.host}`;
     const document = documents.get(origin);
     if (!document) return new Response("Document unavailable", { status: 404 });
     let body: string | Uint8Array = document.html,

@@ -140,12 +140,12 @@ describe("opener contribution validation", () => {
     const value = runtime([]);
     await value.reconcile(new Set(["example.openers"]));
     expect(value.list()[0]?.state).toBe("error");
-    expect(value.list()[0]?.error).toContain("pal.process.spawn");
+    expect(value.list()[0]?.error).toContain("yomni.process.spawn");
     expect(await value.openers.list()).toEqual([]);
   });
 
   it("accepts an owner-prefixed opener once the permission is declared", async () => {
-    const value = runtime(["pal.process.spawn"]);
+    const value = runtime(["yomni.process.spawn"]);
     await value.reconcile(new Set(["example.openers"]));
     expect(value.list()[0]?.state).toBe("active");
     expect(await value.openers.list()).toEqual([
@@ -163,7 +163,7 @@ describe("opener contribution validation", () => {
       source(
         "example.openers",
         { activate: async () => ({ openers: [opener("vscode")] }) },
-        ["pal.process.spawn"],
+        ["yomni.process.spawn"],
       ),
     );
     await value.reconcile(new Set(["example.openers"]));
@@ -172,7 +172,7 @@ describe("opener contribution validation", () => {
   });
 
   it("releases the opener entry when the plugin is disabled", async () => {
-    const value = runtime(["pal.process.spawn"]);
+    const value = runtime(["yomni.process.spawn"]);
     await value.reconcile(new Set(["example.openers"]));
     expect(await value.openers.list()).toHaveLength(1);
     await value.reconcile(new Set());
@@ -191,7 +191,7 @@ describe("opener contribution validation", () => {
         {
           activate: async () => ({ openers: [opener("example.openers.code")] }),
         },
-        ["pal.process.spawn"],
+        ["yomni.process.spawn"],
       ),
     );
     await value.reconcile(new Set(["example.openers"]));

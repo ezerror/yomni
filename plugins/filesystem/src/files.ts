@@ -10,7 +10,7 @@ export function withFileCommands<T>(
   return binding.run(commands, run);
 }
 export function fileCommand<T = any>(
-  id: "pal.fs.read" | "pal.fs.write",
+  id: "yomni.fs.read" | "yomni.fs.write",
   input: Record<string, unknown>,
 ): Promise<T> {
   const commands = binding.getStore();
@@ -27,11 +27,11 @@ function info(value: any) {
   };
 }
 export const stat = async (path: string) =>
-  info(await fileCommand("pal.fs.read", { operation: "stat", path }));
+  info(await fileCommand("yomni.fs.read", { operation: "stat", path }));
 export const realpath = (path: string): Promise<string> =>
-  fileCommand("pal.fs.read", { operation: "realpath", path });
+  fileCommand("yomni.fs.read", { operation: "realpath", path });
 export async function opendir(path: string) {
-  const entries = await fileCommand("pal.fs.read", {
+  const entries = await fileCommand("yomni.fs.read", {
     operation: "list",
     path,
     maxEntries: 50000,
@@ -66,7 +66,7 @@ export async function open(path: string, flags: "r") {
       position: number,
     ) {
       check();
-      const result = await fileCommand("pal.fs.read", {
+      const result = await fileCommand("yomni.fs.read", {
         operation: "readChunk",
         path,
         offset: position,
@@ -83,7 +83,7 @@ export async function open(path: string, flags: "r") {
   };
 }
 export async function readFile(path: string, encoding: "utf8") {
-  const value = await fileCommand("pal.fs.read", { path, encoding });
+  const value = await fileCommand("yomni.fs.read", { path, encoding });
   return value.content as string;
 }
 export async function readTarget(root: string, path: string) {

@@ -20,16 +20,16 @@ export function fixtureCommands(context: ToolContext) {
     async execute(id: string, raw: unknown): Promise<any> {
       const input = raw as any;
       context.signal.throwIfAborted();
-      if (id === "pal.search.content" || id === "pal.search.files")
+      if (id === "yomni.search.content" || id === "yomni.search.files")
         return search(input, context, id.endsWith("files"), commands);
-      if (id === "pal.search.research")
+      if (id === "yomni.search.research")
         return research(input, context, commands);
-      if (id === "pal.fs.read") {
+      if (id === "yomni.fs.read") {
         if (input.operation === "realpath") return fs.realpath(input.path);
         const stat = await fs.lstat(input.path);
         return { symlink: stat.isSymbolicLink() };
       }
-      if (id === "pal.process.start") {
+      if (id === "yomni.process.start") {
         const child = spawn(input.executable, input.args, {
           cwd: input.cwd,
           windowsHide: true,
@@ -57,7 +57,7 @@ export function fixtureCommands(context: ToolContext) {
         return { processId };
       }
       const item = resources.get(input.processId)!;
-      if (id === "pal.process.read") {
+      if (id === "yomni.process.read") {
         const value = await item.result;
         return {
           nextCursor: value.output.length,
@@ -72,7 +72,7 @@ export function fixtureCommands(context: ToolContext) {
         };
       }
       item?.child.kill();
-      if (id === "pal.process.release") resources.delete(input.processId);
+      if (id === "yomni.process.release") resources.delete(input.processId);
       return {};
     },
   };

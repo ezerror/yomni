@@ -55,7 +55,7 @@ function startPet(
     endDrag(): void;
     setInteractive(interactive: boolean): void;
   }
-  const bridge = (window as unknown as { palDesktop: Bridge }).palDesktop;
+  const bridge = (window as unknown as { yomniDesktop: Bridge }).yomniDesktop;
   const canvas = document.querySelector("canvas")!;
   const sprite = document.querySelector("img")!;
   const context = canvas.getContext("2d", { willReadFrequently: true })!;

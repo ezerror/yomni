@@ -21,7 +21,7 @@ test("compiler remains an executable Node CLI on Windows and Unix", async () => 
 });
 
 test("inline workers select worker exports while keeping browser/default fallbacks and run without a DOM", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-worker-conditions-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-worker-conditions-"));
   let thread;
   try {
     for (const [name, exports, files] of [
@@ -133,7 +133,7 @@ test("inline workers select worker exports while keeping browser/default fallbac
   }
 });
 test("raw imports retain normal resolution and dependency checks", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-raw-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-raw-"));
   try {
     await writeFile(join(root, "worker.js"), "self.postMessage('ready');");
     let checked = false;

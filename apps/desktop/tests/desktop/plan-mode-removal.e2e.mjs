@@ -29,10 +29,10 @@ const observe = (target) => {
 try {
   await launch();
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   // Synthetic local account in the isolated acceptance profile.
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "plan-removal-test",
       displayName: "Acceptance",
       password: "isolated-test-password-123",
@@ -42,7 +42,7 @@ try {
   observe(page);
   await expect(page.locator(".composer textarea")).toBeVisible();
   const created = await page.evaluate(async () => {
-    const result = await window.pal.conversations.create("default");
+    const result = await window.yomni.conversations.create("default");
     if (!result.ok) throw new Error("Could not create fixture conversation");
     return result.value;
   });
@@ -95,12 +95,12 @@ try {
   );
   await expect(page.locator(".composer-mode-chip")).toHaveCount(0);
   await expect(
-    page.locator(".plan-document, .plan-side-panel, .pal-plan-approval"),
+    page.locator(".plan-document, .plan-side-panel, .yomni-plan-approval"),
   ).toHaveCount(0);
 
   await page.evaluate(
     async ({ sessionId }) => {
-      const account = await window.pal.userAccounts.session();
+      const account = await window.yomni.userAccounts.session();
       const key = JSON.stringify([account.user.id, "default", sessionId]);
       const tab = {
         key: "obsolete-plan-tab",
@@ -111,7 +111,7 @@ try {
         plan: { messageId: "historical-assistant", content: "Saved outline" },
       };
       const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open("pal-panel-workspaces", 1);
+        const request = indexedDB.open("yomni-panel-workspaces", 1);
         request.onupgradeneeded = () =>
           request.result.createObjectStore("workspaces");
         request.onsuccess = () => resolve(request.result);
@@ -163,12 +163,12 @@ try {
       );
     await page.evaluate(
       ({ locale, theme }) => {
-        localStorage.setItem("pal.locale", locale);
+        localStorage.setItem("yomni.locale", locale);
         const preferences = JSON.parse(
-          localStorage.getItem("pal.theme") ?? "{}",
+          localStorage.getItem("yomni.theme") ?? "{}",
         );
         localStorage.setItem(
-          "pal.theme",
+          "yomni.theme",
           JSON.stringify({ ...preferences, mode: theme }),
         );
       },

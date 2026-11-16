@@ -37,10 +37,10 @@ async function fixture(seed: readonly Conversation[] = []) {
       main: "test",
       declarations: {},
       permissions: [
-        "pal.app-workspaces.read",
-        "pal.app-workspaces.write",
-        "pal.workspace-resources.manage",
-        "pal.workspace-resources.use",
+        "yomni.app-workspaces.read",
+        "yomni.app-workspaces.write",
+        "yomni.workspace-resources.manage",
+        "yomni.workspace-resources.use",
       ],
       consumes: {
         bindings: { ...WORKSPACE_BINDING_CONTRACT, autoBind: true },
@@ -96,7 +96,7 @@ async function fixture(seed: readonly Conversation[] = []) {
 }
 
 it("captures any provider's ordinary directory in child runs and keeps it when the parent binding changes", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-generic-child-workspace-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-generic-child-workspace-"));
   temporary.push(root);
   const first = join(root, "first"),
     second = join(root, "second");

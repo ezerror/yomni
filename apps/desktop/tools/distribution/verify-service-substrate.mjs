@@ -12,7 +12,7 @@ const evidence = join(
   "artifacts/m2-service-substrate",
   `isolated-${Date.now()}`,
 );
-const consumer = await mkdtemp(join(tmpdir(), "pal-service-substrate-"));
+const consumer = await mkdtemp(join(tmpdir(), "yomni-service-substrate-"));
 await mkdir(evidence, { recursive: true });
 const output = join(consumer, "fixture.mjs");
 const result = {

@@ -10,14 +10,14 @@
   "exports": "./dist/index.cjs",
   "files": [
     "dist",
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "LICENSE"
   ],
-  "pal": {
-    "id": "pal.project-actions",
+  "yomni": {
+    "id": "yomni.project-actions",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "scripts": {
     "build": "yomni-plugin-build . && node tools/copy-ui-licenses.mjs",

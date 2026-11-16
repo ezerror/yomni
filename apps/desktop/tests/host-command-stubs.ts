@@ -16,10 +16,10 @@ export function registerHostCommandStubs(
     ...PROCESS_COMMAND_DEFINITIONS,
     ...CLIPBOARD_COMMAND_DEFINITIONS,
     ...[
-      "pal.files.open",
-      "pal.host.browser.open",
-      "pal.files.add-to-chat",
-      "pal.files.save-as",
+      "yomni.files.open",
+      "yomni.host.browser.open",
+      "yomni.files.add-to-chat",
+      "yomni.files.save-as",
     ].map((id) => ({
       id,
       title: id,

@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-host-error-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-host-error-"));
 let app;
 try {
   app = await electron.launch({
@@ -18,21 +18,21 @@ try {
     env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   expect(
-    await page.evaluate(() => window.pal.plugins.backgroundFailures()),
+    await page.evaluate(() => window.yomni.plugins.backgroundFailures()),
   ).toEqual([]);
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.dismissBackgroundFailure("missing"),
+      window.yomni.plugins.dismissBackgroundFailure("missing"),
     ),
   ).toBeUndefined();
-  expect(await page.evaluate(() => window.pal.runs.list())).toEqual({
+  expect(await page.evaluate(() => window.yomni.runs.list())).toEqual({
     ok: true,
     value: [],
   });
   const failure = await page.evaluate(async () => {
-    return window.pal.runs.enqueue({
+    return window.yomni.runs.enqueue({
       runId: "11111111-1111-4111-8111-111111111111",
       sessionId: "22222222-2222-4222-8222-222222222222",
       projectId: "default",
@@ -49,13 +49,13 @@ try {
     },
   });
   expect(
-    await page.evaluate(() => window.pal.projects.select("default")),
+    await page.evaluate(() => window.yomni.projects.select("default")),
   ).toEqual({
     ok: true,
     value: undefined,
   });
   expect(
-    await page.evaluate(() => window.pal.projects.select("missing")),
+    await page.evaluate(() => window.yomni.projects.select("missing")),
   ).toEqual({
     ok: false,
     error: {
@@ -66,7 +66,7 @@ try {
     },
   });
   expect(
-    await page.evaluate(() => window.pal.projects.remove("default")),
+    await page.evaluate(() => window.yomni.projects.remove("default")),
   ).toEqual({
     ok: false,
     error: {
@@ -78,7 +78,7 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.conversations.update("33333333-3333-4333-8333-333333333333", {
+      window.yomni.conversations.update("33333333-3333-4333-8333-333333333333", {
         title: "missing",
       }),
     ),
@@ -88,7 +88,7 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.conversations.update("33333333-3333-4333-8333-333333333333", {
+      window.yomni.conversations.update("33333333-3333-4333-8333-333333333333", {
         title: " ",
       }),
     ),
@@ -101,7 +101,7 @@ try {
     },
   });
   expect(
-    await page.evaluate(() => window.pal.conversations.delete("invalid")),
+    await page.evaluate(() => window.yomni.conversations.delete("invalid")),
   ).toEqual({
     ok: false,
     error: {
@@ -112,19 +112,19 @@ try {
     },
   });
   expect(
-    await page.evaluate(() => window.pal.conversations.create("missing")),
+    await page.evaluate(() => window.yomni.conversations.create("missing")),
   ).toMatchObject({
     ok: false,
     error: { code: "NOT_FOUND", source: "project-catalog", retryable: false },
   });
   expect(
-    await page.evaluate(() => window.pal.conversations.list("missing")),
+    await page.evaluate(() => window.yomni.conversations.list("missing")),
   ).toMatchObject({
     ok: false,
     error: { code: "NOT_FOUND", source: "project-catalog", retryable: false },
   });
   expect(
-    await page.evaluate(() => window.pal.conversations.list("")),
+    await page.evaluate(() => window.yomni.conversations.list("")),
   ).toMatchObject({
     ok: false,
     error: {
@@ -134,18 +134,18 @@ try {
     },
   });
   expect(
-    await page.evaluate(() => window.pal.conversations.get("invalid")),
+    await page.evaluate(() => window.yomni.conversations.get("invalid")),
   ).toMatchObject({
     ok: false,
     error: { code: "INVALID_STATE", source: "session-read", retryable: false },
   });
   expect(
     await page.evaluate(() =>
-      window.pal.conversations.get("33333333-3333-4333-8333-333333333333"),
+      window.yomni.conversations.get("33333333-3333-4333-8333-333333333333"),
     ),
   ).toEqual({ ok: true, value: null });
   expect(
-    await page.evaluate(() => window.pal.plugins.remove("example.missing")),
+    await page.evaluate(() => window.yomni.plugins.remove("example.missing")),
   ).toEqual({
     ok: false,
     error: {
@@ -157,7 +157,7 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.market.install("example.missing", "a".repeat(64)),
+      window.yomni.plugins.market.install("example.missing", "a".repeat(64)),
     ),
   ).toMatchObject({
     ok: false,
@@ -165,14 +165,14 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.market.rollback("example.missing", "a".repeat(64)),
+      window.yomni.plugins.market.rollback("example.missing", "a".repeat(64)),
     ),
   ).toMatchObject({
     ok: false,
     error: { code: "NOT_FOUND", source: "plugin-market", retryable: false },
   });
   expect(
-    await page.evaluate(() => window.pal.plugins.market.versions("BAD ID")),
+    await page.evaluate(() => window.yomni.plugins.market.versions("BAD ID")),
   ).toMatchObject({
     ok: false,
     error: { code: "INVALID_STATE", source: "plugin-market", retryable: false },
@@ -188,20 +188,20 @@ try {
     };
   }, oversizedPackage);
   expect(
-    await page.evaluate(() => window.pal.plugins.market.importPackage()),
+    await page.evaluate(() => window.yomni.plugins.market.importPackage()),
   ).toMatchObject({
     ok: false,
     error: { code: "INVALID_STATE", source: "plugin-market", retryable: false },
   });
   expect(
-    await page.evaluate(() => window.pal.plugins.importSkill("x".repeat(4001))),
+    await page.evaluate(() => window.yomni.plugins.importSkill("x".repeat(4001))),
   ).toMatchObject({
     ok: false,
     error: { code: "INVALID_STATE", source: "skill-import", retryable: false },
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.revisions.install(
+      window.yomni.plugins.revisions.install(
         "11111111-1111-4111-8111-111111111111",
       ),
     ),
@@ -210,7 +210,7 @@ try {
     error: { code: "NOT_FOUND", source: "plugin-revision", retryable: false },
   });
   expect(
-    await page.evaluate(() => window.pal.plugins.revisions.list("BAD ID")),
+    await page.evaluate(() => window.yomni.plugins.revisions.list("BAD ID")),
   ).toMatchObject({
     ok: false,
     error: {
@@ -221,7 +221,7 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.revisions.previews(
+      window.yomni.plugins.revisions.previews(
         "11111111-1111-4111-8111-111111111111",
       ),
     ),
@@ -231,7 +231,7 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.setEnabled("example.missing", true),
+      window.yomni.plugins.setEnabled("example.missing", true),
     ),
   ).toEqual({
     ok: false,
@@ -264,13 +264,13 @@ try {
     });
   }, pluginDirectory);
   expect(
-    await page.evaluate(() => window.pal.plugins.importDirectory()),
+    await page.evaluate(() => window.yomni.plugins.importDirectory()),
   ).toEqual({
     ok: true,
     value: undefined,
   });
   expect(
-    await page.evaluate(() => window.pal.plugins.importDirectory()),
+    await page.evaluate(() => window.yomni.plugins.importDirectory()),
   ).toMatchObject({
     ok: false,
     error: {
@@ -281,7 +281,7 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.setEnabled("example.typed", true),
+      window.yomni.plugins.setEnabled("example.typed", true),
     ),
   ).toEqual({
     ok: false,
@@ -295,14 +295,14 @@ try {
   });
   expect(
     await page.evaluate(() =>
-      window.pal.plugins.prepareEnable("example.missing", true),
+      window.yomni.plugins.prepareEnable("example.missing", true),
     ),
   ).toMatchObject({
     ok: false,
     error: { code: "NOT_FOUND", source: "plugin-catalog", retryable: false },
   });
   const ticket = await page.evaluate(() =>
-    window.pal.plugins.prepareEnable("example.typed", true),
+    window.yomni.plugins.prepareEnable("example.typed", true),
   );
   expect(ticket).toMatchObject({
     ok: true,
@@ -310,7 +310,7 @@ try {
   });
   expect(
     await page.evaluate(
-      (token) => window.pal.plugins.setEnabled("example.typed", true, token),
+      (token) => window.yomni.plugins.setEnabled("example.typed", true, token),
       ticket.value.token,
     ),
   ).toEqual({
@@ -320,20 +320,20 @@ try {
   expect(
     await page.evaluate(
       async () =>
-        (await window.pal.plugins.list("default")).plugins.find(
+        (await window.yomni.plugins.list("default")).plugins.find(
           (item) => item.manifest.id === "example.typed",
         )?.effectiveEnabled,
     ),
   ).toBe(true);
   const config = await page.evaluate(() =>
-    window.pal.plugins.config("example.typed"),
+    window.yomni.plugins.config("example.typed"),
   );
   expect(config).toMatchObject({
     ok: true,
     value: { revision: expect.any(Number) },
   });
   expect(
-    await page.evaluate(() => window.pal.plugins.config("example.missing")),
+    await page.evaluate(() => window.yomni.plugins.config("example.missing")),
   ).toMatchObject({
     ok: false,
     error: { code: "NOT_FOUND", source: "plugin-config", retryable: false },
@@ -341,7 +341,7 @@ try {
   expect(
     await page.evaluate(
       (revision) =>
-        window.pal.plugins.saveConfig({
+        window.yomni.plugins.saveConfig({
           id: "example.typed",
 
           revision,
@@ -353,7 +353,7 @@ try {
   expect(
     await page.evaluate(
       (revision) =>
-        window.pal.plugins.saveConfig({
+        window.yomni.plugins.saveConfig({
           id: "example.typed",
 
           revision,
@@ -370,7 +370,7 @@ try {
   await writeFile(compositionPath, "profiles: [\n");
   try {
     expect(
-      await page.evaluate(() => window.pal.plugins.remove("example.typed")),
+      await page.evaluate(() => window.yomni.plugins.remove("example.typed")),
     ).toMatchObject({
       ok: false,
       error: {
@@ -383,14 +383,14 @@ try {
     await writeFile(compositionPath, composition);
   }
   expect(
-    await page.evaluate(() => window.pal.plugins.remove("example.typed")),
+    await page.evaluate(() => window.yomni.plugins.remove("example.typed")),
   ).toEqual({
     ok: true,
     value: undefined,
   });
   expect(
     await page.evaluate(async () =>
-      (await window.pal.plugins.list("default")).plugins.some(
+      (await window.yomni.plugins.list("default")).plugins.some(
         (item) => item.manifest.id === "example.typed",
       ),
     ),
@@ -403,16 +403,16 @@ try {
       filePaths: [path],
     });
   }, directory);
-  await page.evaluate(() => window.pal.projects.importDirectory());
+  await page.evaluate(() => window.yomni.projects.importDirectory());
   const project = await page.evaluate(async () =>
-    (await window.pal.projects.list()).items.find(
+    (await window.yomni.projects.list()).items.find(
       (item) => item.name === "sample-project",
     ),
   );
   expect(project).toBeTruthy();
   expect(
     await page.evaluate(
-      (id) => window.pal.projects.rename(id, "Renamed"),
+      (id) => window.yomni.projects.rename(id, "Renamed"),
       project.id,
     ),
   ).toEqual({
@@ -420,21 +420,21 @@ try {
     value: undefined,
   });
   expect(
-    await page.evaluate((id) => window.pal.projects.select(id), project.id),
+    await page.evaluate((id) => window.yomni.projects.select(id), project.id),
   ).toEqual({
     ok: true,
     value: undefined,
   });
   const session = await page.evaluate(async (id) => {
-    const draft = (await window.pal.conversations.create(id)).value;
+    const draft = (await window.yomni.conversations.create(id)).value;
     return (
-      await window.pal.conversations.update(draft.id, {
+      await window.yomni.conversations.update(draft.id, {
         title: "Keep project",
       })
     ).value;
   }, project.id);
   expect(
-    await page.evaluate((id) => window.pal.projects.remove(id), project.id),
+    await page.evaluate((id) => window.yomni.projects.remove(id), project.id),
   ).toMatchObject({
     ok: false,
     error: {
@@ -443,17 +443,17 @@ try {
       retryable: false,
     },
   });
-  expect((await page.evaluate(() => window.pal.projects.list())).activeId).toBe(
+  expect((await page.evaluate(() => window.yomni.projects.list())).activeId).toBe(
     project.id,
   );
-  await page.evaluate((id) => window.pal.conversations.delete(id), session.id);
+  await page.evaluate((id) => window.yomni.conversations.delete(id), session.id);
   expect(
-    await page.evaluate((id) => window.pal.projects.remove(id), project.id),
+    await page.evaluate((id) => window.yomni.projects.remove(id), project.id),
   ).toEqual({
     ok: true,
     value: undefined,
   });
-  expect((await page.evaluate(() => window.pal.projects.list())).activeId).toBe(
+  expect((await page.evaluate(() => window.yomni.projects.list())).activeId).toBe(
     "default",
   );
   console.log("PASS: typed host errors survive Electron IPC and contextBridge");

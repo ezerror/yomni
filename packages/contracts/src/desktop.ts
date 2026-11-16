@@ -159,10 +159,10 @@ export interface DesktopApi {
     hostCommandExecute(
       input: (
         | {
-            id: "pal.files.open";
+            id: "yomni.files.open";
             input: import("./file-navigation").OpenFileInput;
           }
-        | { id: "pal.host.browser.open"; input: { url: string } }
+        | { id: "yomni.host.browser.open"; input: { url: string } }
       ) & {
         locale?: string;
         projectId: string;

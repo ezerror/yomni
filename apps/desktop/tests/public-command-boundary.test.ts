@@ -6,7 +6,7 @@ import { parsePluginManifest } from "@yomni/plugin-host";
 it("dispatches host interactions through the same declaration, permission and lifetime boundary", async () => {
   const lifetime = new AbortController();
   const scope = new AbortController();
-  const declared = new Set(["pal.toast.show", "pal.notification.publish"]);
+  const declared = new Set(["yomni.toast.show", "yomni.notification.publish"]);
   const registry = new CommandRegistry(
     () => true,
     () => [],
@@ -15,7 +15,7 @@ it("dispatches host interactions through the same declaration, permission and li
   );
   const calls: string[] = [];
   registry.register(
-    "pal.host.interactions",
+    "yomni.host.interactions",
     PUBLIC_COMMAND_DEFINITIONS.map((definition) => ({
       ...definition,
       run: (_input, execution) => {
@@ -40,14 +40,14 @@ it("dispatches host interactions through the same declaration, permission and li
   };
   const execute = (id: string) =>
     registry.executeBound("example.plugin", id, {}, context, request, [id]);
-  await expect(execute("pal.toast.show")).resolves.toEqual({
+  await expect(execute("yomni.toast.show")).resolves.toEqual({
     caller: "example.plugin",
   });
-  await expect(execute("pal.dialog.confirm")).rejects.toThrow();
-  await expect(execute("pal.notification.publish")).rejects.toThrow();
-  expect(calls).toEqual(["pal.toast.show"]);
+  await expect(execute("yomni.dialog.confirm")).rejects.toThrow();
+  await expect(execute("yomni.notification.publish")).rejects.toThrow();
+  expect(calls).toEqual(["yomni.toast.show"]);
   scope.abort();
-  await expect(execute("pal.toast.show")).rejects.toThrow();
+  await expect(execute("yomni.toast.show")).rejects.toThrow();
 });
 
 it.each(["example.preview", "example.editor"])(
@@ -62,7 +62,7 @@ it.each(["example.preview", "example.editor"])(
       () => false,
     );
     registry.register(
-      "pal.host.interactions",
+      "yomni.host.interactions",
       PUBLIC_COMMAND_DEFINITIONS.map((definition) => ({
         ...definition,
         run: (_input, execution) => execution.callers?.at(-1),
@@ -125,28 +125,28 @@ it("reserves host command IDs without reserving the interaction business plugin"
   ).toThrow();
   expect(() =>
     registry.register(
-      "pal.host.test",
+      "yomni.host.test",
       [{ ...definition, id: "example.plugin.run", run() {} }],
       new AbortController().signal,
       true,
     ),
   ).toThrow();
   expect(publicCommandId("interaction.close")).toBe(
-    "pal.host.interaction.close",
+    "yomni.host.interaction.close",
   );
   expect(
     parsePluginManifest({
       apiVersion: 1,
-      id: "pal.interaction",
+      id: "yomni.interaction",
       name: "Interaction",
       version: "1.0.0",
       main: "dist/index.cjs",
     }).id,
-  ).toBe("pal.interaction");
+  ).toBe("yomni.interaction");
   expect(() =>
     parsePluginManifest({
       apiVersion: 1,
-      id: "pal.toast",
+      id: "yomni.toast",
       name: "Impersonator",
       version: "1.0.0",
       main: "dist/index.cjs",
@@ -163,7 +163,7 @@ it("rejects coarse host capability declarations instead of silently accepting th
       version: "1.0.0",
       main: "dist/index.cjs",
       declarations: {
-        consumes: { host: [{ id: "pal.toast", reason: "old" }] },
+        consumes: { host: [{ id: "yomni.toast", reason: "old" }] },
       },
     }),
   ).toThrow();
@@ -172,7 +172,7 @@ it("rejects coarse host capability declarations instead of silently accepting th
 it("preserves incoming budgets for deferred task targets without inheriting the gateway's empty budget", async () => {
   const registry = new CommandRegistry(
     () => true,
-    () => ["pal.fs.read", "pal.fs.write"],
+    () => ["yomni.fs.read", "yomni.fs.write"],
   );
   const signal = new AbortController().signal;
   const context = { projectId: "p", sessionId: "s", runId: "r", signal };
@@ -184,7 +184,7 @@ it("preserves incoming budgets for deferred task targets without inheriting the 
     inputSchema: { type: "object" },
     readOnly: !write,
     requiredPermissions: [
-      write ? ("pal.fs.write" as const) : ("pal.fs.read" as const),
+      write ? ("yomni.fs.write" as const) : ("yomni.fs.read" as const),
     ],
     run: () => true,
   });
@@ -194,10 +194,10 @@ it("preserves incoming budgets for deferred task targets without inheriting the 
     signal,
   );
   registry.register(
-    "pal.host.tasks",
+    "yomni.host.tasks",
     [
       {
-        id: "pal.tasks.submit",
+        id: "yomni.tasks.submit",
         title: "Submit",
         visibility: "public",
         inputSchema: { type: "object" },
@@ -225,22 +225,22 @@ it("preserves incoming budgets for deferred task targets without inheriting the 
   ) =>
     registry.executeBound(
       "example.plugin",
-      "pal.tasks.submit",
+      "yomni.tasks.submit",
       { id },
       context,
       request,
-      ["pal.tasks.submit"],
+      ["yomni.tasks.submit"],
       0,
       authority?.permissionBudget,
       authority,
     );
   await expect(execute("example.plugin.read")).resolves.toBe(true);
   await expect(
-    execute("example.plugin.write", { permissionBudget: ["pal.fs.read"] }),
+    execute("example.plugin.write", { permissionBudget: ["yomni.fs.read"] }),
   ).rejects.toThrow("permissions");
   await expect(
     execute("example.plugin.write", {
-      permissionBudget: ["pal.fs.read", "pal.fs.write"],
+      permissionBudget: ["yomni.fs.read", "yomni.fs.write"],
       readOnly: true,
     }),
   ).rejects.toThrow("Read-only");

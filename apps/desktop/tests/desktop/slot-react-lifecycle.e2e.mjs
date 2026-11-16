@@ -50,7 +50,7 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({
   channel:
     (process.env.YOMNI_E2E_BROWSER_CHANNEL ??
-      process.env.PAL_E2E_BROWSER_CHANNEL) ||
+      process.env.YOMNI_E2E_BROWSER_CHANNEL) ||
     "chrome",
 });
 try {

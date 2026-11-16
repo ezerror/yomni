@@ -19,7 +19,7 @@ function fixture() {
       id: "surface",
       owner: "plugin",
       projectId: "project",
-      slot: "pal.ui.workbench",
+      slot: "yomni.ui.workbench",
       request: { id: "view", sessionId: "" },
       view: { webContents: sender },
       calls: 0,
@@ -141,7 +141,7 @@ test("unregistered guests, missing grants and non-conversation workbenches canno
       f.plugins.canReadHistory.mockReturnValue(false);
     if (revoke === "placement")
       f.descriptor.conversationView.placement = "inline";
-    if (revoke === "slot") f.entry.slot = "pal.ui.panel";
+    if (revoke === "slot") f.entry.slot = "yomni.ui.panel";
     if (revoke === "storage") f.descriptor.conversationView.materials = false;
     if (revoke === "owner") f.descriptor.owner = "foreign";
     await expect(
@@ -327,7 +327,7 @@ async function deferredMaterials() {
     id: projectId,
     owner: owner.id,
     projectId,
-    slot: "pal.ui.workbench",
+    slot: "yomni.ui.workbench",
     request: { id: "view", sessionId: "" },
     parent: { isDestroyed: () => false, webContents: { send: vi.fn() } },
     view: { webContents: { isDestroyed: () => false, close: vi.fn() } },

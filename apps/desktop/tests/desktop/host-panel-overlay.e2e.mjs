@@ -100,10 +100,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ...((process.env.YOMNI_TEST_BROWSER)
       ? {
           executablePath:
-            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+            process.env.YOMNI_TEST_BROWSER,
         }
       : process.platform === "win32"
         ? { channel: "msedge" }

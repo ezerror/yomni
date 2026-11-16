@@ -1,6 +1,6 @@
 import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { declaredTool } from "@yomni/plugin-sdk/agent";
 import { randomUUID } from "node:crypto";
 import type { PluginContext } from "@yomni/plugin-sdk";

@@ -4,11 +4,11 @@ import { EngineRuntime, bankId } from "../src/engine.ts";
 import { defaultConfig } from "../src/types.ts";
 
 // Real upstream daemon lifecycle; uses its own profile, port and empty test bank.
-const runtime = new EngineRuntime("pal-memory-lifecycle-verification", () =>
+const runtime = new EngineRuntime("yomni-memory-lifecycle-verification", () =>
   console.log(runtime.status),
 );
 const config = { ...defaultConfig, provider: "ollama", configured: true, port: 19078 };
-const project = "pal-memory-lifecycle-bank";
+const project = "yomni-memory-lifecycle-bank";
 try {
   await runtime.start(config);
   assert.ok(runtime.engine, runtime.status);

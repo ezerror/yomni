@@ -26,7 +26,7 @@ const definition: ToolDefinition = {
   id: "lazy_tool",
   title: "Lazy tool",
   description: "A declared tool",
-  requiredPermissions: ["pal.network.fetch"],
+  requiredPermissions: ["yomni.network.fetch"],
   inputSchema: {
     type: "object",
     properties: { value: { type: "number" } },
@@ -95,7 +95,7 @@ async function fixture(
     version: "1.0.0",
     main: "embedded",
     declarations: {},
-    permissions: ["pal.network.fetch", "pal.tools.intercept"],
+    permissions: ["yomni.network.fetch", "yomni.tools.intercept"],
     contributions: ["toolHooks"],
     tools: [definition],
     consumes: {
@@ -164,7 +164,7 @@ async function fixture(
   const executor = new ToolExecutor(
     registry,
     approve,
-    new Set(["pal.network.fetch"]),
+    new Set(["yomni.network.fetch"]),
   );
   const wanted = new Set(["example.provider", "example.lazy"]);
   await runtime.reconcile(wanted, {}, new Set());

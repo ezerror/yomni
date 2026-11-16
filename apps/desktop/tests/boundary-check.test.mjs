@@ -32,7 +32,7 @@ function run(target = root) {
   }
 }
 beforeEach(() => {
-  root = mkdtempSync(join(tmpdir(), "pal-boundary-"));
+  root = mkdtempSync(join(tmpdir(), "yomni-boundary-"));
   put("apps/desktop/src/internal.ts", "export const secret = 1;");
   put("apps/desktop/tests/helper.ts", "export const helper = 1;");
   put("packages/sdk/index.ts", "export interface PublicApi {}");
@@ -43,7 +43,7 @@ afterEach(() => {
   if (
     isAbsolute(inside) ||
     inside.startsWith("..") ||
-    !inside.startsWith("pal-boundary-")
+    !inside.startsWith("yomni-boundary-")
   )
     throw new Error(
       "Refusing cleanup outside the boundary test temporary directory",

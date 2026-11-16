@@ -153,7 +153,7 @@ try {
   assert(
     (await state()).selected.blocks.some(
       (block) =>
-        block.type === "image" && block.props.url.startsWith("pal-asset:"),
+        block.type === "image" && block.props.url.startsWith("yomni-asset:"),
     ),
   );
   await screenshot("inline-image");

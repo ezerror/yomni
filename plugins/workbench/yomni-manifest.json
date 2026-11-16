@@ -1,0 +1,1052 @@
+{
+  "title": "Workbench",
+  "author": "Yomni",
+  "category": "system",
+  "icon": "layout-dashboard",
+  "locales": {
+    "zh-CN": {
+      "name": "工作台",
+      "description": "窗口布局、聊天、设置和插件界面组合"
+    }
+  },
+  "permissions": [
+    "yomni.plugins.read",
+    "yomni.app-shell.appearance.read",
+    "yomni.app-shell.appearance.write"
+  ],
+  "optionalPermissions": ["yomni.plugins.read"],
+  "requiresHost": {
+    "yomni.frontend.services": 1,
+    "yomni.plugin.slots": 2,
+    "yomni.plugin.declarations": 3,
+    "yomni.services.callerAuthority": 1
+  },
+  "contributions": [
+    "kinds",
+    "slots",
+    "slotContributions",
+    "permissions",
+    "services"
+  ],
+  "declarations": {
+    "provides": {
+      "kinds": [
+        {
+          "id": "yomni.app-shell.workspace-mode",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "locale": {
+                "type": "string"
+              }
+            },
+            "required": ["locale"]
+          },
+          "contentSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "default": {
+                "type": "boolean"
+              },
+              "resolveConversation": {
+                "type": "string",
+                "minLength": 1
+              },
+              "conversationSource": {
+                "const": "project"
+              },
+              "layout": {
+                "const": "shared"
+              },
+              "locales": {
+                "type": "object"
+              },
+              "component": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "module": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "export": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object"
+              }
+            },
+            "required": ["title", "component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.workspace-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.account-gate-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.account-menu-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.settings-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.plugin-manager-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.effects-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.notification-presenter-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.public-interactions-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.updates-entry-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.notification-entry-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.tasks-entry-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-shell.connectors-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.app-shell.workspace-modes",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.workspace-mode",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.workspace",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.workspace-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.account-gate",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.account-gate-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.account-menu",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.account-menu-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.settings",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.settings-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.plugin-manager",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.plugin-manager-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.effects",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.effects-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.notification-presenter",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.notification-presenter-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.public-interactions",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.public-interactions-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.updates-entry",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.updates-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.notification-entry",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.notification-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.tasks-entry",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.tasks-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-shell.connectors",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.connectors-view",
+            "version": 1
+          }
+        }
+      ],
+      "permissions": [
+        {
+          "id": "yomni.app-shell.appearance.read",
+          "title": "Read application appearance",
+          "description": "View the application's current light, dark or system theme mode",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.app-shell.appearance.write",
+          "title": "Change application appearance",
+          "description": "Save the application's light, dark or system theme mode",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.app-shell.appearance.read",
+          "title": "Read application appearance",
+          "description": "View the application's current light, dark or system theme mode",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.app-shell.appearance",
+            "title": "Application appearance",
+            "locales": {
+              "zh": {
+                "title": "应用外观"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取应用外观",
+              "description": "查看应用当前使用的浅色、深色或跟随系统模式"
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.app-shell.appearance.read"
+          }
+        },
+        {
+          "id": "yomni.app-shell.appearance.snapshot",
+          "title": "Read application appearance",
+          "description": "View the application's current light, dark or system theme mode",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.app-shell.appearance",
+            "title": "Application appearance",
+            "locales": {
+              "zh": {
+                "title": "应用外观"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取应用外观",
+              "description": "查看应用当前使用的浅色、深色或跟随系统模式"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.app-shell.appearance",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "yomni.app-shell.appearance.write",
+          "title": "Change application appearance",
+          "description": "Save the application's light, dark or system theme mode",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.app-shell.appearance",
+            "title": "Application appearance",
+            "locales": {
+              "zh": {
+                "title": "应用外观"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更改应用外观",
+              "description": "保存应用的浅色、深色或跟随系统模式"
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.app-shell.appearance.write"
+          }
+        },
+        {
+          "id": "yomni.app-shell.appearance.set-mode",
+          "title": "Change application appearance",
+          "description": "Save the application's light, dark or system theme mode",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.app-shell.appearance",
+            "title": "Application appearance",
+            "locales": {
+              "zh": {
+                "title": "应用外观"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更改应用外观",
+              "description": "保存应用的浅色、深色或跟随系统模式"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.app-shell.appearance",
+            "operation": "setMode"
+          }
+        },
+        {
+          "id": "yomni.app-shell.appearance.changed",
+          "title": "Follow application appearance changes",
+          "description": "Keep open application pages in sync with the saved theme mode",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.app-shell.appearance",
+            "title": "Application appearance",
+            "locales": {
+              "zh": {
+                "title": "应用外观"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "跟随应用外观更新",
+              "description": "使已打开的应用页面同步保存的主题模式"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.app-shell.appearance",
+            "operation": "changed"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.app-shell.window",
+          "target": {
+            "slot": "yomni.platform-electron.window.content",
+            "version": 1
+          },
+          "content": {
+            "frontend": "main"
+          }
+        }
+      ]
+    }
+  },
+  "consumes": {
+    "appearance": {
+      "contract": "yomni.app-shell.appearance",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginCatalog": {
+      "contract": "yomni.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginAssets": {
+      "contract": "yomni.plugins.assets",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "frontends": {
+    "main": {
+      "root": "dist/ui",
+      "entry": "index.html"
+    },
+    "menu": {
+      "root": "dist/ui",
+      "entry": "menu.html"
+    }
+  },
+  "hostRenderers": {},
+  "provides": {
+    "yomni.app-shell.appearance": {
+      "contract": "yomni.app-shell.appearance",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  }
+}

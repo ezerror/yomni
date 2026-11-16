@@ -5,7 +5,7 @@
   "description": "Personal assistants, workspaces, conversations and embedded local memory",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "runtime",
     "LICENSE",
@@ -44,11 +44,11 @@
     "@yomni/plugin-host": "0.1.0",
     "@playwright/test": "1.64.1"
   },
-  "pal": {
-    "id": "pal.app-assistants",
+  "yomni": {
+    "id": "yomni.app-assistants",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

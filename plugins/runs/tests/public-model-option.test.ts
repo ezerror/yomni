@@ -47,19 +47,19 @@ it("advertises delegation option revision 2 while retaining compatibility for re
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
-    requiresHost: { "pal.context.delegation.options": 2 },
+    requiresHost: { "yomni.context.delegation.options": 2 },
   };
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   expect(
     hostCompatibilityIssues(manifest, {
       ...HOST_CAPABILITIES,
-      "pal.context.delegation.options": 1,
+      "yomni.context.delegation.options": 1,
     }),
-  ).toEqual(["Unsupported host capability: pal.context.delegation.options@2"]);
+  ).toEqual(["Unsupported host capability: yomni.context.delegation.options@2"]);
   expect(
     hostCompatibilityIssues({
       ...manifest,
-      requiresHost: { "pal.context.delegation.options": 1 },
+      requiresHost: { "yomni.context.delegation.options": 1 },
     }),
   ).toEqual([]);
 });
@@ -122,15 +122,15 @@ it("advertises native scheduling model option metadata without changing delegati
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
-    requiresHost: { "pal.context.scheduling.model-options": 1 },
+    requiresHost: { "yomni.context.scheduling.model-options": 1 },
   };
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   const {
-    "pal.context.scheduling.model-options": _nativeOptions,
+    "yomni.context.scheduling.model-options": _nativeOptions,
     ...withoutNativeOptions
   } = HOST_CAPABILITIES;
   expect(hostCompatibilityIssues(manifest, withoutNativeOptions)).toEqual([
-    "Unsupported host capability: pal.context.scheduling.model-options@1",
+    "Unsupported host capability: yomni.context.scheduling.model-options@1",
   ]);
-  expect(HOST_CAPABILITIES["pal.context.delegation.options"]).toBe(2);
+  expect(HOST_CAPABILITIES["yomni.context.delegation.options"]).toBe(2);
 });

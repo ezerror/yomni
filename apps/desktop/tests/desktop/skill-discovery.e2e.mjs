@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { parse } from "yaml";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
-const root = await mkdtemp(join(tmpdir(), "pal-skill-settings-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-skill-settings-"));
 const data = join(root, "app");
 const home = join(root, "home");
 const plugins = join(root, "empty-plugins");
@@ -36,7 +36,7 @@ await import(${JSON.stringify(pathToFileURL(resolve("out/main/index.js")).href)}
 await writeFile(
   join(root, "package.json"),
   JSON.stringify({
-    name: "pal-skill-tests",
+    name: "yomni-skill-tests",
     version: "0.1.0",
     main: "bootstrap.mjs",
   }),
@@ -61,19 +61,19 @@ try {
   });
   page.setDefaultTimeout(15000);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   const id = await page.evaluate(async () => {
-    await window.pal.projects.select("independent");
-    const result = await window.pal.conversations.create("independent");
+    await window.yomni.projects.select("independent");
+    const result = await window.yomni.conversations.create("independent");
     if (!result.ok) throw new Error(result.error.message);
-    const updated = await window.pal.conversations.update(result.value.id, {
+    const updated = await window.yomni.conversations.update(result.value.id, {
       title: "Skill discovery fixture",
     });
     if (!updated.ok) throw new Error(updated.error.message);
     return result.value.id;
   });
   const workspace = await page.evaluate(
-    (id) => window.pal.conversations.workspace("independent", id),
+    (id) => window.yomni.conversations.workspace("independent", id),
     id,
   );
   assert(workspace.ok && workspace.value.path, JSON.stringify(workspace));
@@ -116,7 +116,7 @@ try {
     "---\nname: another-fixture\ndescription: New fixture\n---\nFollow the requested task.",
   );
   await page.evaluate(
-    (id) => window.pal.plugins.list("independent", id, { refresh: true }),
+    (id) => window.yomni.plugins.list("independent", id, { refresh: true }),
     id,
   );
   await expect(
@@ -130,7 +130,7 @@ try {
     "false",
   );
   await page.evaluate(
-    (id) => window.pal.plugins.list("independent", id, { refresh: true }),
+    (id) => window.yomni.plugins.list("independent", id, { refresh: true }),
     id,
   );
   await expect(row.getByRole("switch")).toHaveAttribute(
@@ -153,13 +153,13 @@ try {
     false,
   );
   const second = await page.evaluate(async () => {
-    const result = await window.pal.conversations.create("independent");
+    const result = await window.yomni.conversations.create("independent");
     if (!result.ok) throw new Error(result.error.message);
     return result.value.id;
   });
   const otherNames = await page.evaluate(
     (id) =>
-      window.pal.plugins
+      window.yomni.plugins
         .list("independent", id)
         .then((value) => value.plugins.map((item) => item.manifest.name)),
     second,
@@ -211,14 +211,14 @@ try {
     });
   }, fixture);
   await page.evaluate(async () => {
-    const imported = await window.pal.plugins.importDirectory();
+    const imported = await window.yomni.plugins.importDirectory();
     if (!imported.ok) throw new Error(imported.error.message);
-    const ticket = await window.pal.plugins.prepareEnable(
+    const ticket = await window.yomni.plugins.prepareEnable(
       "test.configuration",
       true,
     );
     if (!ticket.ok) throw new Error(ticket.error.message);
-    const enabled = await window.pal.plugins.setEnabled(
+    const enabled = await window.yomni.plugins.setEnabled(
       "test.configuration",
       true,
       ticket.value.token,
@@ -271,10 +271,10 @@ try {
     for (const mode of ["light", "dark"]) {
       await page.evaluate((mode) => {
         localStorage.setItem(
-          "pal.theme",
-          JSON.stringify({ mode, lightThemeId: "pal", darkThemeId: "pal" }),
+          "yomni.theme",
+          JSON.stringify({ mode, lightThemeId: "yomni", darkThemeId: "yomni" }),
         );
-        window.dispatchEvent(new Event("pal.theme-change"));
+        window.dispatchEvent(new Event("yomni.theme-change"));
       }, mode);
       await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
         "data-theme",
@@ -310,7 +310,7 @@ try {
   );
   const otherTools = await page.evaluate(
     (id) =>
-      window.pal.tools.settings({ projectId: "independent", sessionId: id }),
+      window.yomni.tools.settings({ projectId: "independent", sessionId: id }),
     second,
   );
   assert.equal(

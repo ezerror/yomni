@@ -48,7 +48,7 @@ async function built(name: string): Promise<PluginSource> {
   const root = join(plugins, name),
     pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")),
     manifest = JSON.parse(
-      await readFile(join(root, "pal-manifest.json"), "utf8"),
+      await readFile(join(root, "yomni-manifest.json"), "utf8"),
     );
   return {
     manifest: parsePluginPackage(pkg, manifest).manifest,
@@ -63,7 +63,7 @@ async function fixture(
   options: { root?: string; lostRegister?: boolean; lostFinish?: boolean } = {},
 ) {
   const root =
-      options.root ?? (await mkdtemp(join(tmpdir(), "pal-worktrees-owner-"))),
+      options.root ?? (await mkdtemp(join(tmpdir(), "yomni-worktrees-owner-"))),
     selected = new Set<string>(),
     runtime = new PluginRuntime(
       [],
@@ -92,9 +92,9 @@ async function fixture(
             if (!contribution?.services)
               throw new Error("Missing real workspace services");
             const services = { ...contribution.services },
-              resources = services["pal.workspace-resources.resources"]!,
-              removals = services["pal.workspace-resources.removals"]!;
-            services["pal.workspace-resources.resources"] = {
+              resources = services["yomni.workspace-resources.resources"]!,
+              removals = services["yomni.workspace-resources.removals"]!;
+            services["yomni.workspace-resources.resources"] = {
               ...resources,
               methods: {
                 ...resources.methods,
@@ -107,7 +107,7 @@ async function fixture(
                     );
                     if (
                       lostRegister &&
-                      (input as { path: string }).path.includes("pal.worktrees")
+                      (input as { path: string }).path.includes("yomni.worktrees")
                     ) {
                       lostRegister = false;
                       throw new Error(
@@ -119,7 +119,7 @@ async function fixture(
                 },
               },
             };
-            services["pal.workspace-resources.removals"] = {
+            services["yomni.workspace-resources.removals"] = {
               ...removals,
               methods: {
                 ...removals.methods,
@@ -174,27 +174,27 @@ async function fixture(
         main: "test",
         declarations: {},
         permissions: [
-          "pal.worktrees.read",
-          "pal.worktrees.manage",
-          "pal.workspace-resources.manage",
-          "pal.workspace-resources.use",
-          "pal.fs.read",
-          "pal.fs.write",
-          "pal.process.spawn",
+          "yomni.worktrees.read",
+          "yomni.worktrees.manage",
+          "yomni.workspace-resources.manage",
+          "yomni.workspace-resources.use",
+          "yomni.fs.read",
+          "yomni.fs.write",
+          "yomni.process.spawn",
         ],
         consumes: {
           worktrees: {
-            contract: "pal.worktrees.resources",
+            contract: "yomni.worktrees.resources",
             apiVersion: 1,
             autoBind: true,
           },
           resources: {
-            contract: "pal.workspaces.resources",
+            contract: "yomni.workspaces.resources",
             apiVersion: 1,
             autoBind: true,
           },
           leases: {
-            contract: "pal.workspaces.leases",
+            contract: "yomni.workspaces.leases",
             apiVersion: 1,
             transport: "reference",
             autoBind: true,
@@ -398,7 +398,7 @@ it("retains the independent catalog across restarts and rejects readonly or narr
   ).rejects.toThrow(/authorized/);
   await expect(
     h.one.host.withCallPolicy!(
-      { permissionBudget: ["pal.worktrees.manage"] },
+      { permissionBudget: ["yomni.worktrees.manage"] },
       () => h.one.client.archive(worktree.id),
     ),
   ).rejects.toThrow(/authorized/);

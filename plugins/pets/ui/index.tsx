@@ -36,7 +36,7 @@ function loadPreview(id: string, animated = false): Promise<Preview> {
     let mimeType = "";
     const chunks: string[] = [];
     for (let count = 0; count < 350; count++) {
-      const result = await yomni.command.execute<PreviewChunk>("pal.pets.preview", { id, offset, animated });
+      const result = await yomni.command.execute<PreviewChunk>("yomni.pets.preview", { id, offset, animated });
       if (!result?.chunk || !["image", "spritesheet"].includes(result.kind) ||
           !["image/png", "image/webp"].includes(result.mimeType))
         throw new Error("预览数据无效");
@@ -128,7 +128,7 @@ function PetSettings() {
     setActionError("");
     try {
       const result = await yomni.command.execute<PetSnapshot>(
-        `pal.pets.${action}`,
+        `yomni.pets.${action}`,
         action === "import"
           ? { source: value }
           : value === undefined
@@ -286,7 +286,7 @@ function PetSettings() {
           {importMode === "file" ? <>
             <button type="button" className="pets-import-file" disabled={busy} onClick={() => void browse()}>
               <strong>{fileSource ? selectedFile : t("选择宠物包", "Choose a pet package")}</strong>
-              <span>{fileSource ? t("点击更换文件", "Click to choose another file") : t(".palpet、ZIP，或兼容的 Codex 宠物文件", ".palpet, ZIP, or a compatible Codex pet file")}</span>
+              <span>{fileSource ? t("点击更换文件", "Click to choose another file") : t(".yomnipet、ZIP，或兼容的 Codex 宠物文件", ".yomnipet, ZIP, or a compatible Codex pet file")}</span>
             </button>
             {fileSource && <p className="pets-import-source" title={fileSource}>{fileSource}</p>}
           </> : <>

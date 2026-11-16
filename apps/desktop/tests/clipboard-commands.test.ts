@@ -14,12 +14,12 @@ it("registers write-only clipboard permission and derives installation permissio
     main: "index.js",
     declarations: {
       consumes: {
-        commands: [{ id: "pal.clipboard.write", reason: "Copy selected text" }],
+        commands: [{ id: "yomni.clipboard.write", reason: "Copy selected text" }],
       },
     },
   });
-  expect(manifest.permissions).toContain("pal.clipboard.write");
-  expect(HOST_CAPABILITIES["pal.permission.clipboard.write"]).toBe(1);
+  expect(manifest.permissions).toContain("yomni.clipboard.write");
+  expect(HOST_CAPABILITIES["yomni.permission.clipboard.write"]).toBe(1);
 });
 it("dispatches authorized copies and rejects revoked, aborted, undeclared and invalid calls", async () => {
   let granted = true;
@@ -27,22 +27,22 @@ it("dispatches authorized copies and rejects revoked, aborted, undeclared and in
   const permissions = { define: vi.fn() };
   const commands = new CommandRegistry(
     () => true,
-    () => (granted ? ["pal.clipboard.write"] : []),
+    () => (granted ? ["yomni.clipboard.write"] : []),
   );
   registerClipboardCommands(
     { commands, permissions } as unknown as PluginRuntime,
     write,
   );
-  expect(permissions.define).toHaveBeenCalledWith("pal.clipboard", [
-    expect.objectContaining({ id: "pal.clipboard.write", scope: "global" }),
+  expect(permissions.define).toHaveBeenCalledWith("yomni.clipboard", [
+    expect.objectContaining({ id: "yomni.clipboard.write", scope: "global" }),
   ]);
   const controller = new AbortController();
   const context = { sessionId: "s", runId: "r", signal: controller.signal };
   const request = { id: "example.clip.panel", sessionId: "s", locale: "en" };
-  const run = (input: unknown, allowed = ["pal.clipboard.write"]) =>
+  const run = (input: unknown, allowed = ["yomni.clipboard.write"]) =>
     commands.executeBound(
       "example.clip",
-      "pal.clipboard.write",
+      "yomni.clipboard.write",
       input,
       context,
       request,
@@ -71,7 +71,7 @@ it("keeps a clipboard command pending until the asynchronous system write comple
   });
   const commands = new CommandRegistry(
     () => true,
-    () => ["pal.clipboard.write"],
+    () => ["yomni.clipboard.write"],
   );
   const copy = vi.fn(() => write);
   registerClipboardCommands(
@@ -81,11 +81,11 @@ it("keeps a clipboard command pending until the asynchronous system write comple
   const run = () =>
     commands.executeBound(
       "example.clip",
-      "pal.clipboard.write",
+      "yomni.clipboard.write",
       { text: "exact text" },
       { sessionId: "s", runId: "r", signal: new AbortController().signal },
       { id: "example.clip.panel", sessionId: "s", locale: "en" },
-      ["pal.clipboard.write"],
+      ["yomni.clipboard.write"],
     );
   const completion = run();
   let settled = false;

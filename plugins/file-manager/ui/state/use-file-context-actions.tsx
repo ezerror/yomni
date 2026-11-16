@@ -70,14 +70,14 @@ export function useFileContextActions({
     if (!active) return;
     let alive = true;
     void api.command
-      .isAvailable("pal.terminal.open")
+      .isAvailable("yomni.terminal.open")
       .then((value) => {
         if (alive) setTerminal(value);
       })
       .catch(() => {});
     if (entry?.kind === "file" && canOpen) {
       void api.command
-        .execute<ContextResponse>("pal.file-manager.context-action", {
+        .execute<ContextResponse>("yomni.file-manager.context-action", {
           path: entry.path,
           action: "applications",
         })
@@ -114,7 +114,7 @@ export function useFileContextActions({
     extra: Record<string, unknown> = {},
     target = path,
   ) =>
-    api.command.execute<ContextResponse>("pal.file-manager.context-action", {
+    api.command.execute<ContextResponse>("yomni.file-manager.context-action", {
       path: target,
       action,
       ...extra,
@@ -134,7 +134,7 @@ export function useFileContextActions({
           label: zh ? "默认应用" : "Default app",
           icon: AppWindowIcon,
           onSelect: perform(() =>
-            api.command.execute("pal.file-manager.open", {
+            api.command.execute("yomni.file-manager.open", {
               path,
               opener: "default",
             }),

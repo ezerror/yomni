@@ -41,8 +41,8 @@ export function connectConversationWorkflowClient(
   ) =>
     runtime.services.hostHandle(
       {
-        provider: "pal.conversation-workflow",
-        service: `pal.conversation-workflow.${id}`,
+        provider: "yomni.conversation-workflow",
+        service: `yomni.conversation-workflow.${id}`,
       },
       contract,
     );
@@ -69,8 +69,8 @@ export function conversationClientSource(
       version: "1",
       main: "test.js",
       permissions: [
-        "pal.conversation-workflow.read",
-        "pal.conversation-workflow.write",
+        "yomni.conversation-workflow.read",
+        "yomni.conversation-workflow.write",
       ],
       declarations: {},
       consumes: {

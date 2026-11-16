@@ -37,7 +37,7 @@ export const createMqttAdapter: ChannelAdapterFactory = (account, host) => {
   let client: MqttClient | undefined;
   // Use the full immutable account ID, so rebuilding an adapter or restarting
   // Yomni can resume the broker session. Stay within MQTT's 23-character baseline.
-  const accountClientId = `pal${createHash("sha256").update(account.id).digest("hex").slice(0, 20)}`;
+  const accountClientId = `yomni${createHash("sha256").update(account.id).digest("hex").slice(0, 20)}`;
   // Packet IDs are reusable delivery slots, not application message IDs. Keep
   // only the newest publication in each 16-bit slot for this connection (at
   // most 65,535 entries). No wall-clock expiry; DUP=0 always replaces a slot.

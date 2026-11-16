@@ -30,7 +30,7 @@ const lockSchema = z
           id: z.string().min(1),
           version: z.string().regex(/^\d+\.\d+\.\d+(?:[-+].+)?$/),
           directory: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
-          package: z.string().regex(/^[a-zA-Z0-9_.-]+\.pal\.tgz$/),
+          package: z.string().regex(/^[a-zA-Z0-9_.-]+\.yomni\.tgz$/),
           packageName: z
             .string()
             .regex(/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/),

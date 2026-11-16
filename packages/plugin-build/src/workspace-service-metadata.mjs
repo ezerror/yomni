@@ -11,12 +11,12 @@ export function publishWorkspaceServiceMetadata(owner, declaration) {
   ]);
   const consumes = { ...declaration.consumes };
   for (const [alias, contract, permission] of [
-    ["remoteWorkspaceRead", "pal.workspaces.remote-read", "pal.fs.read"],
-    ["remoteWorkspaceWrite", "pal.workspaces.remote-write", "pal.fs.write"],
+    ["remoteWorkspaceRead", "yomni.workspaces.remote-read", "yomni.fs.read"],
+    ["remoteWorkspaceWrite", "yomni.workspaces.remote-write", "yomni.fs.write"],
     [
       "remoteWorkspaceProcess",
-      "pal.workspaces.remote-process",
-      "pal.process.spawn",
+      "yomni.workspaces.remote-process",
+      "yomni.process.spawn",
     ],
   ])
     if (permissions.has(permission))
@@ -33,9 +33,9 @@ export function publishWorkspaceServiceMetadata(owner, declaration) {
     consumes,
     requiresHost: {
       ...declaration.requiresHost,
-      "pal.context.catalog": 1,
-      "pal.context.selectService": 1,
-      "pal.context.lifetime": 2,
+      "yomni.context.catalog": 1,
+      "yomni.context.selectService": 1,
+      "yomni.context.lifetime": 2,
     },
   };
 }

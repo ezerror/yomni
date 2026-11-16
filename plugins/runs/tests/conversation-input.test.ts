@@ -29,7 +29,7 @@ afterEach(async () => {
   );
 });
 async function fixture() {
-  const path = await mkdtemp(join(tmpdir(), "pal-external-runs-"));
+  const path = await mkdtemp(join(tmpdir(), "yomni-external-runs-"));
   folders.push(path);
   const conversation = {
     id: sessionId,

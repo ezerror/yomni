@@ -32,7 +32,7 @@ export function useDefaultApplication(
     if (!request) {
       request = api.command
         .execute<{ defaultApplication?: DefaultApp }>(
-          "pal.file-manager.default-application",
+          "yomni.file-manager.default-application",
           { path },
         )
         .then((response): CachedIcon => ({

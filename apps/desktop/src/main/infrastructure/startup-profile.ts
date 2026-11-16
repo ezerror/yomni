@@ -5,7 +5,7 @@ export async function profileStartup<T>(
   details: { pluginId?: string; files?: number } = {},
 ): Promise<T> {
   if (
-    (process.env.YOMNI_STARTUP_PROFILE ?? process.env.PAL_STARTUP_PROFILE) !==
+    (process.env.YOMNI_STARTUP_PROFILE) !==
     "1"
   )
     return operation();
@@ -18,7 +18,7 @@ export async function profileStartup<T>(
     return result;
   } finally {
     console.info(
-      "[pal.startup.detail]",
+      "[yomni.startup.detail]",
       JSON.stringify({
         phase,
         ...details,

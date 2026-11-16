@@ -57,13 +57,13 @@ if (
 ) {
   process.env.YOMNI_DATA_DIR = prepareDevUserDirectory(userDirectory.userDir, {
     fallback:
-      (process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR)
-        ? resolve(process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR)
+      (process.env.YOMNI_DATA_DIR)
+        ? resolve(process.env.YOMNI_DATA_DIR)
         : undefined,
     freshRoot: join(host, "artifacts", "test-profiles"),
   });
   process.stdout.write(
-    `Yomni data: ${process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR}\n`,
+    `Yomni data: ${process.env.YOMNI_DATA_DIR}\n`,
   );
 }
 const npmCli = process.env.npm_execpath;
@@ -227,7 +227,7 @@ switch (command) {
         freshRoot: join(host, "artifacts", "test-profiles"),
       });
       console.log(
-        `Yomni data: ${process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR}`,
+        `Yomni data: ${process.env.YOMNI_DATA_DIR}`,
       );
     }
     const started = performance.now();

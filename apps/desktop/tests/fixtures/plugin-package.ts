@@ -24,16 +24,16 @@ export function pluginPackageFiles(
     type: "commonjs",
     description,
     ...(main ? { exports: main.startsWith("./") ? main : `./${main}` } : {}),
-    pal: {
+    yomni: {
       id,
       apiVersion,
       runtime: model.bundle ? "bundle" : lightweight ? "frontend" : "node",
-      manifest: "./pal-manifest.json",
+      manifest: "./yomni-manifest.json",
     },
   };
   return {
     "package.json": JSON.stringify(pkg),
-    "pal-manifest.json": JSON.stringify({
+    "yomni-manifest.json": JSON.stringify({
       title: name,
       ...declaration,
       ...(lightweight ? { frontend: lightweight.frontend } : {}),
@@ -65,7 +65,7 @@ export function readPluginManifest(directory: string) {
   const pkg = JSON.parse(readFileSync(join(directory, "package.json"), "utf8"));
   return parsePluginPackage(
     pkg,
-    JSON.parse(readFileSync(join(directory, pkg.pal.manifest), "utf8")),
+    JSON.parse(readFileSync(join(directory, pkg.yomni.manifest), "utf8")),
   ).manifest;
 }
 export async function writePluginMetadata(

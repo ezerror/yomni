@@ -12,7 +12,7 @@ afterEach(async () =>
 );
 
 it("persists records and deduplicates replayed runs", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-usage-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-usage-"));
   paths.push(root);
   const store = new UsageStore(root);
   const value = {

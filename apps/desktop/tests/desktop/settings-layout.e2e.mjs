@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
-const data = await mkdtemp(join(tmpdir(), "pal-settings-declarations-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-settings-declarations-"));
 const env = {
   ...process.env,
   YOMNI_TEST_DATA: data,
@@ -22,32 +22,32 @@ try {
     username: "settingstest",
     password: "Settings-test-123!",
   });
-  const ids = ["pal.browser", "pal.imagegen", "pal.usage", "pal.websearch"];
+  const ids = ["yomni.browser", "yomni.imagegen", "yomni.usage", "yomni.websearch"];
   const settings = await page.evaluate(async (ids) => {
     for (const id of ids) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
-      const enabled = await window.pal.plugins.setEnabled(
+      const enabled = await window.yomni.plugins.setEnabled(
         id,
         true,
         ticket.value.token,
       );
       if (!enabled.ok) throw Error(JSON.stringify(enabled));
     }
-    return window.pal.plugins.settings(null);
+    return window.yomni.plugins.settings(null);
   }, ids);
   for (const id of ids) {
     const item = settings.find((s) => s.id === id);
     expect(item).toBeDefined();
     expect(item).not.toHaveProperty("group");
     const surface = await page.evaluate(async (id) => {
-      const surface = await window.pal.surfaces.mount({
+      const surface = await window.yomni.surfaces.mount({
         kind: "settings",
         id,
         projectId: null,
         locale: "zh-CN",
       });
-      await window.pal.surfaces.layout(surface, {
+      await window.yomni.surfaces.layout(surface, {
         x: 400,
         y: 140,
         width: 680,
@@ -66,20 +66,20 @@ try {
             w.contentView.children.some(
               (v) =>
                 v.getVisible() &&
-                v.webContents.getURL().startsWith("pal-plugin-ui://"),
+                v.webContents.getURL().startsWith("yomni-plugin-ui://"),
             ),
           ),
         ),
       )
       .toBe(true);
     const config = await page.evaluate(
-      (id) => window.pal.plugins.config(id),
+      (id) => window.yomni.plugins.config(id),
       id,
     );
     expect(config).toMatchObject({ ok: true });
     const saved = await page.evaluate(
       ({ id, config }) =>
-        window.pal.plugins.saveConfig({
+        window.yomni.plugins.saveConfig({
           id,
 
           revision: config.revision,
@@ -89,7 +89,7 @@ try {
     );
     expect(saved).toMatchObject({ ok: true });
     await page.evaluate(
-      (surface) => window.pal.surfaces.close(surface),
+      (surface) => window.yomni.surfaces.close(surface),
       surface,
     );
   }

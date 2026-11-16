@@ -17,7 +17,7 @@ const artifacts = join(
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
-config.profiles.default.plugins["pal.user-accounts"].enabled = false;
+config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
@@ -33,7 +33,7 @@ const env = {
 for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_CONFIG",
-  "PAL_CONFIG",
+  "YOMNI_CONFIG",
   "YOMNI_DEV_BRIDGE_DIR",
 ])
   delete env[key];
@@ -42,7 +42,7 @@ let app, page, nativePid;
 const call = (alias, method, input = {}) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -57,7 +57,7 @@ async function capture(name) {
     .pages()
     .find(
       (candidate) =>
-        candidate.url().startsWith("pal-plugin-ui:") &&
+        candidate.url().startsWith("yomni-plugin-ui:") &&
         candidate.url().includes("settings.html"),
     );
   if (guest && name.startsWith("search")) {
@@ -68,7 +68,7 @@ async function capture(name) {
 }
 async function settings() {
   await page.evaluate(() =>
-    window.dispatchEvent(new CustomEvent("pal.open-settings")),
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
   await expect(page.locator(".settings-nav")).toBeVisible({ timeout: 30000 });
 }
@@ -94,28 +94,28 @@ try {
     timeout: 45000,
   });
   await page.evaluate(() => {
-    localStorage.setItem("pal.locale", "zh-CN");
+    localStorage.setItem("yomni.locale", "zh-CN");
     localStorage.setItem(
-      "pal.settings.navigation.v1",
+      "yomni.settings.navigation.v1",
       JSON.stringify({
         groups: [
           { id: "application", items: ["builtin:general", "builtin:theme"] },
           {
             id: "plugins",
             items: [
-              "slot:pal.network-proxy.settings",
-              "slot:pal.agent-tools.settings",
-              "slot:pal.plugin-manager.settings.providers",
+              "slot:yomni.network-proxy.settings",
+              "slot:yomni.agent-tools.settings",
+              "slot:yomni.plugin-manager.settings.providers",
             ],
           },
           { id: "other", items: [] },
-          { id: "custom:work", name: "Work", items: ["page:pal.terminal"] },
+          { id: "custom:work", name: "Work", items: ["page:yomni.terminal"] },
         ],
       }),
     );
   });
   await page.reload();
-  await page.waitForFunction(() => !!globalThis.palPlatform?.services);
+  await page.waitForFunction(() => !!globalThis.yomniPlatform?.services);
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 45000,
   });
@@ -132,16 +132,16 @@ try {
     page.getByRole("heading", { name: "默认提供者", exact: true }),
   ).toBeVisible();
   const migrated = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("pal.settings.navigation.v3")),
+    JSON.parse(localStorage.getItem("yomni.settings.navigation.v3")),
   );
   assert(
     migrated.groups
       .find((group) => group.id === "application")
-      .items.includes("slot:pal.network-proxy.settings"),
+      .items.includes("slot:yomni.network-proxy.settings"),
   );
   assert.deepEqual(
     migrated.groups.find((group) => group.id === "custom:work").items,
-    ["page:pal.terminal"],
+    ["page:yomni.terminal"],
   );
   report.checks.push(
     "Existing navigation migrates Network into Personal and preserves the custom category; approval/provider panels mount through their declared general slot",
@@ -193,7 +193,7 @@ try {
           .pages()
           .find(
             (candidate) =>
-              candidate.url().startsWith("pal-plugin-ui:") &&
+              candidate.url().startsWith("yomni-plugin-ui:") &&
               candidate.url().includes("settings.html"),
           );
         return !!frame;

@@ -23,7 +23,7 @@ test("the turn indicator opens only its active review through a UI action", asyn
     {} as ReviewCommands,
     { activeReview: () => review } as unknown as WorkspaceChangeReview,
   );
-  const indicator = ui.find((entry) => entry.id === "pal.git.indicator")!;
+  const indicator = ui.find((entry) => entry.id === "yomni.git.indicator")!;
   expect(indicator.commands).toBeUndefined();
   expect(indicator.actions).toEqual(["open"]);
   const context = {
@@ -44,7 +44,7 @@ test("the turn indicator opens only its active review through a UI action", asyn
     { id: indicator.id, sessionId: "session", locale: "zh" },
   );
   expect(open).toHaveBeenCalledWith(
-    "pal.git.panel",
+    "yomni.git.panel",
     JSON.stringify({ runId: "run" }),
     context,
   );

@@ -8,7 +8,7 @@ const scope = {
   signal: new AbortController().signal,
 };
 const host = {
-  pluginId: "pal.interaction",
+  pluginId: "yomni.interaction",
   storagePath: "unused",
   signal: new AbortController().signal,
   grantedPermissions: new Set<never>(),

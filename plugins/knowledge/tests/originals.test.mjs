@@ -8,7 +8,7 @@ import { KnowledgeStore } from "../src/store.ts";
 import { OriginalStore } from "../src/originals.ts";
 
 test("chunked originals remain project scoped and survive restart with source metadata", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-knowledge-original-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-knowledge-original-"));
   try {
     const documents = new KnowledgeStore(root);
     const originals = new OriginalStore(root, documents);
@@ -101,7 +101,7 @@ test("chunked originals remain project scoped and survive restart with source me
 });
 
 test("incomplete or malformed transfers do not create documents", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-knowledge-transfer-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-knowledge-transfer-"));
   try {
     const documents = new KnowledgeStore(root);
     const originals = new OriginalStore(root, documents);
@@ -129,7 +129,7 @@ test("incomplete or malformed transfers do not create documents", async () => {
 });
 
 test("original-only files survive reload and copy without fabricated searchable text", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-knowledge-original-only-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-knowledge-original-only-"));
   try {
     const documents = new KnowledgeStore(root);
     const originals = new OriginalStore(root, documents);
@@ -168,13 +168,13 @@ test("original-only files survive reload and copy without fabricated searchable 
       done: true,
     });
   } finally {
-    assert(root.startsWith(join(tmpdir(), "pal-knowledge-original-only-")));
+    assert(root.startsWith(join(tmpdir(), "yomni-knowledge-original-only-")));
     await rm(root, { recursive: true, force: true });
   }
 });
 
 test("processing locks an upload and closing releases it after processing ends", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-knowledge-processing-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-knowledge-processing-"));
   try {
     const originals = new OriginalStore(root, new KnowledgeStore(root));
     const token = await originals.begin("p", "scan.png", "image/png", 3);

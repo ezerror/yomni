@@ -73,7 +73,7 @@ function SiteCatalog({ sample, path, locale }: { sample: boolean; path: string; 
 function App() {
   const [appearance, setAppearance] = useState<Appearance>(() => {
     try { return resolveAppearance(JSON.parse(localStorage.getItem("packages/ui-appearance") || "{}")); }
-    catch { return { ...appearancePresets.pal }; }
+    catch { return { ...appearancePresets.yomni }; }
   });
   useEffect(() => { try { localStorage.setItem("packages/ui-appearance", JSON.stringify(appearance)); } catch { /* Storage can be unavailable in private contexts. */ } }, [appearance]);
   const [path, setPath] = useState(route);

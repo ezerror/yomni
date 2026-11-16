@@ -28,7 +28,7 @@ export function ComposerEnvironment({
   const platform = useApplicationPlatform();
   const { i18n } = useTranslation();
   const { revisions, resolveProjectId } = usePluginUi();
-  const descriptors = useUiPosition("pal.composer.environment", {
+  const descriptors = useUiPosition("yomni.composer.environment", {
     projectId,
     sessionId,
     active: !sessionId,
@@ -79,10 +79,10 @@ export function ComposerEnvironment({
       setOpen(true);
       void load();
     };
-    window.addEventListener("pal.composer-configure", configure);
+    window.addEventListener("yomni.composer-configure", configure);
     return () => {
       ++generation.current;
-      window.removeEventListener("pal.composer-configure", configure);
+      window.removeEventListener("yomni.composer-configure", configure);
     };
   }, [
     projectId,
@@ -190,7 +190,7 @@ export function ComposerEnvironment({
                         ),
                       );
                       setViews((current) => ({ ...current, [item.id]: view }));
-                      window.dispatchEvent(new Event("pal.composer-state"));
+                      window.dispatchEvent(new Event("yomni.composer-state"));
                       return true;
                     } catch {
                       setError(

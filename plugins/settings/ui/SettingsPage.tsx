@@ -81,11 +81,11 @@ export function SettingsPage(props: SettingsProps) {
     [locale, projectId, sessionId],
   );
   const sections = useApplicationContributions({
-    slot: "pal.settings.sections",
+    slot: "yomni.settings.sections",
     context,
   });
   const generalPanels = useApplicationContributions({
-    slot: "pal.settings.general.panels",
+    slot: "yomni.settings.general.panels",
     context,
     active: section === "general",
   });

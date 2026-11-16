@@ -19,7 +19,7 @@ import {
 } from "@yomni/contracts";
 const exec = promisify(execFile);
 it("treats scheduled execution options as a public service DTO without legacy context capabilities", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-scheduling-dto-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-scheduling-dto-"));
   try {
     await mkdir(join(root, "src"));
     await writeFile(
@@ -51,7 +51,7 @@ it("treats scheduled execution options as a public service DTO without legacy co
     });
     expect(
       Object.keys(requirements).filter((key) =>
-        key.startsWith("pal.context.scheduling"),
+        key.startsWith("yomni.context.scheduling"),
       ),
     ).toEqual([]);
   } finally {
@@ -61,7 +61,7 @@ it("treats scheduled execution options as a public service DTO without legacy co
   }
 });
 it("maps catalog and caller members to atomic capabilities and registers catalog revision, including destructuring", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-value-capabilities-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-value-capabilities-"));
   try {
     await mkdir(join(root, "src"));
     await writeFile(
@@ -98,23 +98,23 @@ it("maps catalog and caller members to atomic capabilities and registers catalog
       permissions: [],
     });
     expect(required).toMatchObject({
-      "pal.context.catalog": 1,
-      "pal.context.catalog.revision": 1,
-      "pal.services.callerAuthority": 1,
-      "pal.context.withCallPolicy": 1,
+      "yomni.context.catalog": 1,
+      "yomni.context.catalog.revision": 1,
+      "yomni.services.callerAuthority": 1,
+      "yomni.context.withCallPolicy": 1,
     });
     expect(
       Object.keys(required).filter(
         (name) =>
-          name.startsWith("pal.services.callerAuthority.") ||
-          name.startsWith("pal.context.catalog."),
+          name.startsWith("yomni.services.callerAuthority.") ||
+          name.startsWith("yomni.context.catalog."),
       ),
-    ).toEqual(["pal.context.catalog.revision"]);
+    ).toEqual(["yomni.context.catalog.revision"]);
     const olderHost = { ...HOST_CAPABILITIES };
-    delete olderHost["pal.context.catalog.revision"];
+    delete olderHost["yomni.context.catalog.revision"];
     expect(
       hostCompatibilityIssues({ requiresHost: required }, olderHost),
-    ).toContain("Unsupported host capability: pal.context.catalog.revision@1");
+    ).toContain("Unsupported host capability: yomni.context.catalog.revision@1");
   } finally {
     if (dirname(resolve(root)) !== resolve(tmpdir()))
       throw new Error("Unexpected capability fixture cleanup path");
@@ -122,7 +122,7 @@ it("maps catalog and caller members to atomic capabilities and registers catalog
   }
 });
 it("infers the host workbench contract from published props without inventing member capabilities", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-workbench-requirements-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-workbench-requirements-"));
   try {
     await mkdir(join(root, "ui"));
     await writeFile(
@@ -152,8 +152,8 @@ it("infers the host workbench contract from published props without inventing me
       main: "dist/index.cjs",
       permissions: [],
     });
-    expect(result["pal.ui.workbench.hostRenderer"]).toBe(1);
-    expect(result).not.toHaveProperty("pal.ui.workbench.hostRenderer.api");
+    expect(result["yomni.ui.workbench.hostRenderer"]).toBe(1);
+    expect(result).not.toHaveProperty("yomni.ui.workbench.hostRenderer.api");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -161,24 +161,24 @@ it("infers the host workbench contract from published props without inventing me
 it("infers declared file and interaction capabilities without a legacy permissions array", () => {
   const manifest = {
     apiVersion: 1,
-    id: "pal.file-manager",
+    id: "yomni.file-manager",
     version: "0.3.3",
     name: "File Manager",
     main: "dist/index.cjs",
     declarations: {
       consumes: {
         commands: [
-          { id: "pal.dialog.confirm", reason: "confirm" },
-          { id: "pal.fs.read", reason: "read" },
+          { id: "yomni.dialog.confirm", reason: "confirm" },
+          { id: "yomni.fs.read", reason: "read" },
         ],
       },
     },
   };
   const required = requiredHostCapabilities(manifest);
   expect(required).toMatchObject({
-    "pal.dialog.confirm": 1,
-    "pal.plugin.declarations": 1,
-    "pal.plugin.files.commands": 1,
+    "yomni.dialog.confirm": 1,
+    "yomni.plugin.declarations": 1,
+    "yomni.plugin.files.commands": 1,
   });
   expect(minimumHostVersion(required)).toBe("0.1.0");
   expect(samePluginApproval(manifest, { ...manifest })).toBe(true);
@@ -191,11 +191,11 @@ it("gates shared slots, history writes and same-origin service routes", () => {
     version: "1.0.0",
     main: "dist/index.cjs",
     extensions: [
-      "pal.conversation.composer.dock",
-      "pal.sidebar.footer.action",
-      "pal.settings.general.item",
+      "yomni.conversation.composer.dock",
+      "yomni.sidebar.footer.action",
+      "yomni.settings.general.item",
     ],
-    permissions: ["pal.history.write"],
+    permissions: ["yomni.history.write"],
     frontends: { main: { root: "dist/ui", entry: "index.html" } },
     consumes: { state: { contract: "example.state", apiVersion: 1 } },
     httpRoutes: [
@@ -209,12 +209,12 @@ it("gates shared slots, history writes and same-origin service routes", () => {
     ],
   };
   expect(requiredHostCapabilities(manifest)).toMatchObject({
-    "pal.extension.conversation.composer.dock": 1,
-    "pal.extension.sidebar.footer.action": 1,
-    "pal.extension.settings.general.item": 1,
-    "pal.permission.history.write": 1,
-    "pal.frontend.services": 1,
-    "pal.frontend.httpRoutes": 1,
+    "yomni.extension.conversation.composer.dock": 1,
+    "yomni.extension.sidebar.footer.action": 1,
+    "yomni.extension.settings.general.item": 1,
+    "yomni.permission.history.write": 1,
+    "yomni.frontend.services": 1,
+    "yomni.frontend.httpRoutes": 1,
   });
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   expect(samePluginApproval(manifest, { ...manifest, httpRoutes: [] })).toBe(
@@ -228,21 +228,21 @@ it("requires the interactive media overlay revision for plugins that use it", ()
     name: "Media",
     version: "1.0.0",
     main: "dist/index.cjs",
-    extensions: ["pal.window.overlay"],
-    requiresHost: { "pal.extension.window.overlay": 2 },
+    extensions: ["yomni.window.overlay"],
+    requiresHost: { "yomni.extension.window.overlay": 2 },
   };
   expect(
-    requiredHostCapabilities(manifest)["pal.extension.window.overlay"],
+    requiredHostCapabilities(manifest)["yomni.extension.window.overlay"],
   ).toBe(2);
   expect(
     hostCompatibilityIssues(manifest, {
-      "pal.plugin.api": 1,
-      "pal.extension.window.overlay": 1,
+      "yomni.plugin.api": 1,
+      "yomni.extension.window.overlay": 1,
     }),
-  ).toContain("Unsupported host capability: pal.extension.window.overlay@2");
+  ).toContain("Unsupported host capability: yomni.extension.window.overlay@2");
 });
 it("infers specific domain API members through explicit entry aliases without hand-written release metadata", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-requirements-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-requirements-"));
   try {
     await mkdir(join(root, "src"));
     await writeFile(
@@ -264,7 +264,7 @@ it("infers specific domain API members through explicit entry aliases without ha
     );
     await writeFile(
       join(root, "src/index.ts"),
-      `import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models"; import type { AgentPluginContext } from "@yomni/plugin-sdk/agent"; import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop"; export function activate(context: AgentPluginContext & DesktopPluginCapabilities) { const pal = context.public?.({} as never); void pal?.toast.show({text:"ok"}); void pal?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = new BackgroundModelsClient({ catalog: context.services?.backgroundCatalog, inference: context.services?.backgroundInference }); void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
+      `import { BackgroundModelsClient } from "@yomni/plugin-sdk/background-models"; import type { AgentPluginContext } from "@yomni/plugin-sdk/agent"; import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop"; export function activate(context: AgentPluginContext & DesktopPluginCapabilities) { const yomni = context.public?.({} as never); void yomni?.toast.show({text:"ok"}); void yomni?.tasks.list(); const api = context.localData; void api?.getSecret("key"); const settings = context.config; void settings?.read(); const models = new BackgroundModelsClient({ catalog: context.services?.backgroundCatalog, inference: context.services?.backgroundInference }); void models?.embed("model", ["text"]); void models?.listTextModels(); void models?.complete({modelId:"model",prompt:"Synthetic"}); }`,
     );
     const result = inferHostRequirements(root, {
       apiVersion: 1,
@@ -272,28 +272,28 @@ it("infers specific domain API members through explicit entry aliases without ha
       version: "20.0.0",
       name: "Fixture",
       main: "dist/index.cjs",
-      permissions: ["pal.network.fetch"],
-      extensions: ["pal.ui.panel"],
+      permissions: ["yomni.network.fetch"],
+      extensions: ["yomni.ui.panel"],
     });
     expect(result).toMatchObject({
-      "pal.context.services": 1,
-      "pal.context.localData": 1,
-      "pal.extension.ui.panel": 1,
-      "pal.context.public": 1,
-      "pal.toast.show": 1,
-      "pal.tasks.list": 1,
-      "pal.permission.network.fetch": 1,
-      "pal.context.localData.getSecret": 1,
-      "pal.context.config.read": 1,
+      "yomni.context.services": 1,
+      "yomni.context.localData": 1,
+      "yomni.extension.ui.panel": 1,
+      "yomni.context.public": 1,
+      "yomni.toast.show": 1,
+      "yomni.tasks.list": 1,
+      "yomni.permission.network.fetch": 1,
+      "yomni.context.localData.getSecret": 1,
+      "yomni.context.config.read": 1,
     });
-    expect(result["pal.context.notifications.show"]).toBeUndefined();
-    expect(result["pal.context.models"]).toBeUndefined();
+    expect(result["yomni.context.notifications.show"]).toBeUndefined();
+    expect(result["yomni.context.models"]).toBeUndefined();
     expect(
       hostCompatibilityIssues({
         apiVersion: 1,
-        requiresHost: { "pal.context.models": 1 },
+        requiresHost: { "yomni.context.models": 1 },
       }),
-    ).toContain("Unsupported host capability: pal.context.models@1");
+    ).toContain("Unsupported host capability: yomni.context.models@1");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -302,10 +302,10 @@ it("infers specific domain API members through explicit entry aliases without ha
 it("registers public capability revisions without claiming an unpublished host release", () => {
   const publicCapabilities = Object.keys(HOST_CAPABILITIES).filter(
     (key) =>
-      key.startsWith("pal.") ||
-      key === "pal.plugin.declarations" ||
-      key === "pal.context.public" ||
-      key === "pal.context.notification" ||
+      key.startsWith("yomni.") ||
+      key === "yomni.plugin.declarations" ||
+      key === "yomni.context.public" ||
+      key === "yomni.context.notification" ||
       /^frontend\.(toast|message|dialog|picker|tasks|notification)$/.test(key),
   );
   for (const key of publicCapabilities) {
@@ -321,7 +321,7 @@ it("registers public capability revisions without claiming an unpublished host r
 });
 
 it("packs inferred public APIs and retains capability gates in the actual package", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-public-pack-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-public-pack-"));
   try {
     await mkdir(join(root, "src"));
     const manifest = {
@@ -330,39 +330,39 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       name: "Public fixture",
       version: "1.0.0",
       main: "dist/index.cjs",
-      permissions: ["pal.notifications.show"],
+      permissions: ["yomni.notifications.show"],
       declarations: {
         consumes: {
           commands: [
-            { id: "pal.toast.show", reason: "Public interaction test" },
+            { id: "yomni.toast.show", reason: "Public interaction test" },
             {
-              id: "pal.host.interaction.close",
+              id: "yomni.host.interaction.close",
               reason: "Public interaction test",
             },
             {
-              id: "pal.host.interaction.list",
+              id: "yomni.host.interaction.list",
               reason: "Public interaction test",
             },
             {
-              id: "pal.host.interaction.respond",
+              id: "yomni.host.interaction.respond",
               reason: "Public interaction test",
             },
             {
-              id: "pal.host.interaction.action",
+              id: "yomni.host.interaction.action",
               reason: "Public interaction test",
             },
-            { id: "pal.message.show", reason: "Public interaction test" },
-            { id: "pal.message.update", reason: "Public interaction test" },
-            { id: "pal.dialog.alert", reason: "Public interaction test" },
-            { id: "pal.dialog.confirm", reason: "Public interaction test" },
-            { id: "pal.dialog.prompt", reason: "Public interaction test" },
-            { id: "pal.picker.directory", reason: "Public interaction test" },
-            { id: "pal.picker.files", reason: "Public interaction test" },
-            { id: "pal.tasks.submit", reason: "Public interaction test" },
-            { id: "pal.tasks.list", reason: "Public interaction test" },
-            { id: "pal.tasks.snapshot", reason: "Public interaction test" },
-            { id: "pal.tasks.cancel", reason: "Public interaction test" },
-            { id: "pal.tasks.result", reason: "Public interaction test" },
+            { id: "yomni.message.show", reason: "Public interaction test" },
+            { id: "yomni.message.update", reason: "Public interaction test" },
+            { id: "yomni.dialog.alert", reason: "Public interaction test" },
+            { id: "yomni.dialog.confirm", reason: "Public interaction test" },
+            { id: "yomni.dialog.prompt", reason: "Public interaction test" },
+            { id: "yomni.picker.directory", reason: "Public interaction test" },
+            { id: "yomni.picker.files", reason: "Public interaction test" },
+            { id: "yomni.tasks.submit", reason: "Public interaction test" },
+            { id: "yomni.tasks.list", reason: "Public interaction test" },
+            { id: "yomni.tasks.snapshot", reason: "Public interaction test" },
+            { id: "yomni.tasks.cancel", reason: "Public interaction test" },
+            { id: "yomni.tasks.result", reason: "Public interaction test" },
           ],
         },
       },
@@ -389,15 +389,15 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       `
       import type { PluginContext, PublicCapabilitiesApi } from "@yomni/contracts";
       export function activate(context: PluginContext) { void context.public; return {}; }
-      export async function exercise(pal: PublicCapabilitiesApi) {
-        await pal.toast.show({ text: "Done" });
-        await pal.message.show({ text: "Working" });
-        await pal.dialog.alert({ title: "Alert" });
-        await pal.dialog.confirm({ title: "Confirm" });
-        await pal.dialog.prompt({ title: "Name" });
-        await pal.picker.directory(); await pal.picker.files();
-        await pal.tasks.submit({ title: "Work", command: "example.worker.run", input: {} });
-        await pal.tasks.list(); await pal.tasks.get("id");
+      export async function exercise(yomni: PublicCapabilitiesApi) {
+        await yomni.toast.show({ text: "Done" });
+        await yomni.message.show({ text: "Working" });
+        await yomni.dialog.alert({ title: "Alert" });
+        await yomni.dialog.confirm({ title: "Confirm" });
+        await yomni.dialog.prompt({ title: "Name" });
+        await yomni.picker.directory(); await yomni.picker.files();
+        await yomni.tasks.submit({ title: "Work", command: "example.worker.run", input: {} });
+        await yomni.tasks.list(); await yomni.tasks.get("id");
       }
     `,
     );
@@ -418,7 +418,7 @@ it("packs inferred public APIs and retains capability gates in the actual packag
     await mkdir(extracted);
     await x({ file: join(output, archive), cwd: extracted });
     const declaration = JSON.parse(
-      await readFile(join(extracted, "package/pal-manifest.json"), "utf8"),
+      await readFile(join(extracted, "package/yomni-manifest.json"), "utf8"),
     );
     const pkg = JSON.parse(
       await readFile(join(extracted, "package/package.json"), "utf8"),
@@ -428,28 +428,28 @@ it("packs inferred public APIs and retains capability gates in the actual packag
       await readFile(join(extracted, "package/dist/index.cjs"), "utf8"),
     ).toContain("activate");
     expect(packed.requiresHost).toMatchObject({
-      "pal.context.public": 1,
-      "pal.toast.show": 1,
-      "pal.message.show": 1,
-      "pal.dialog.alert": 1,
-      "pal.dialog.confirm": 1,
-      "pal.dialog.prompt": 1,
-      "pal.picker.directory": 1,
-      "pal.picker.files": 1,
-      "pal.tasks.submit": 1,
-      "pal.tasks.list": 1,
-      "pal.tasks.snapshot": 1,
-      "pal.tasks.cancel": 1,
-      "pal.tasks.result": 1,
+      "yomni.context.public": 1,
+      "yomni.toast.show": 1,
+      "yomni.message.show": 1,
+      "yomni.dialog.alert": 1,
+      "yomni.dialog.confirm": 1,
+      "yomni.dialog.prompt": 1,
+      "yomni.picker.directory": 1,
+      "yomni.picker.files": 1,
+      "yomni.tasks.submit": 1,
+      "yomni.tasks.list": 1,
+      "yomni.tasks.snapshot": 1,
+      "yomni.tasks.cancel": 1,
+      "yomni.tasks.result": 1,
     });
     expect(hostCompatibilityIssues(packed)).toEqual([]);
     const oldHost = Object.fromEntries(
       Object.entries(HOST_CAPABILITIES).filter(
-        ([key]) => !key.startsWith("pal.") && key !== "pal.context.public",
+        ([key]) => !key.startsWith("yomni.") && key !== "yomni.context.public",
       ),
     );
     expect(hostCompatibilityIssues(packed, oldHost)).toContain(
-      "Unsupported host capability: pal.tasks.submit@1",
+      "Unsupported host capability: yomni.tasks.submit@1",
     );
   } finally {
     await rm(root, { recursive: true, force: true });
@@ -458,15 +458,15 @@ it("packs inferred public APIs and retains capability gates in the actual packag
 
 it("requires the physical annotation capture protocol for the browser owner", async () => {
   const manifest = JSON.parse(
-    await readFile(resolve("../../plugins/browser/pal-manifest.json"), "utf8"),
+    await readFile(resolve("../../plugins/browser/yomni-manifest.json"), "utf8"),
   );
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   expect(
     hostCompatibilityIssues(manifest, {
       ...HOST_CAPABILITIES,
-      "pal.frontend.webPreview.annotations": 2,
+      "yomni.frontend.webPreview.annotations": 2,
     }),
   ).toContain(
-    "Unsupported host capability: pal.frontend.webPreview.annotations@3",
+    "Unsupported host capability: yomni.frontend.webPreview.annotations@3",
   );
 });

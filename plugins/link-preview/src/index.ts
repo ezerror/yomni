@@ -7,7 +7,7 @@ import { networkFetch } from "@yomni/plugin-sdk/network-transport";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { z } from "zod";
 import { LinkPreviewService } from "./link-preview-service";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 export const activate: PluginModule["activate"] = async (host) => {
   const service = new LinkPreviewService(
     networkFetch(host.services!.network!, { signal: host.signal }),
@@ -20,13 +20,13 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      "pal.link-preview.metadata": {
+      "yomni.link-preview.metadata": {
         ...LINK_PREVIEW_CONTRACT,
         methods: {
           get: {
-            requiredPermissions: ["pal.link-preview.read"],
+            requiredPermissions: ["yomni.link-preview.read"],
             call: async (input, context) => {
-              assertServiceCallPermissions(context, ["pal.link-preview.read"], {
+              assertServiceCallPermissions(context, ["yomni.link-preview.read"], {
                 readOnly: true,
               });
               return service.get(

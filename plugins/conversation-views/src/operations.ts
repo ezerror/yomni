@@ -18,7 +18,7 @@ import {
 } from "@yomni/contracts";
 import type { PluginContributions } from "@yomni/contracts/plugin";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { HistorySearchClient as SearchClient } from "@yomni/plugin-sdk/history-search";
 import { conversationClient } from "./conversation-clients";

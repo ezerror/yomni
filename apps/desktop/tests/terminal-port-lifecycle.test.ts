@@ -4,11 +4,11 @@ import { TerminalService } from "../src/main/terminal/terminal-service";
 function fixture(path: () => Promise<string> = async () => "root-a") {
   let closed: (surface: any) => void = () => {};
   const surface = {
-    slot: "pal.ui.panel",
-    owner: "pal.terminal",
+    slot: "yomni.ui.panel",
+    owner: "yomni.terminal",
     projectId: "a",
     workspacePath: "root-a",
-    request: { id: "pal.terminal.panel", sessionId: "session-a" },
+    request: { id: "yomni.terminal.panel", sessionId: "session-a" },
   };
   const port = {
     snapshot: () => ({ id: "pty-a" }),

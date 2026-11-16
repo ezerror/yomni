@@ -1,13 +1,13 @@
 import { it, expect, vi } from "vitest";
 import { searchView } from "../ui/search-view";
 const searchUi = {
-  id: "pal.websearch.result",
+  id: "yomni.websearch.result",
   toolNames: ["web_search"],
   render: searchView,
 };
 import { fetchView } from "../ui/fetch-view";
 const fetchUi = {
-  id: "pal.websearch.result",
+  id: "yomni.websearch.result",
   toolNames: ["web_fetch"],
   render: fetchView,
 };

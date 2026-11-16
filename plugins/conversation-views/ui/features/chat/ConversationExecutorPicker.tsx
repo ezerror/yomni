@@ -122,7 +122,7 @@ export function ConversationExecutorPicker({
           onSelect: () => {
             if (manager.settingsId)
               window.dispatchEvent(
-                new CustomEvent("pal.open-settings", {
+                new CustomEvent("yomni.open-settings", {
                   detail: { pluginId: manager.settingsId },
                 }),
               );

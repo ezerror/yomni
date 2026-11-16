@@ -29,9 +29,9 @@ export function composerAttachments(host: PluginContext): PluginService {
     ...COMPOSER_ATTACHMENTS_CONTRACT,
     methods: {
       stage: {
-        requiredPermissions: ["pal.composer.write"],
+        requiredPermissions: ["yomni.composer.write"],
         async call(raw, context) {
-          assertServiceCallPermissions(context, ["pal.composer.write"]);
+          assertServiceCallPermissions(context, ["yomni.composer.write"]);
           const value = input.parse(raw),
             delivery = host.services?.windowDelivery;
           if (!delivery)

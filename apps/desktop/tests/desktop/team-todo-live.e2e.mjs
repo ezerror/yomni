@@ -8,11 +8,11 @@ import { accountPage, setupAdministrator } from "./account-pages.mjs";
 // Opt-in, paid live-model smoke test. Secrets stay encrypted in a disposable profile file.
 // No response scripting and no instruction in the task to delegate: the selected team must do so.
 const plugin =
-  process.env.YOMNI_EXECUTOR_PLUGIN ?? process.env.PAL_EXECUTOR_PLUGIN;
+  process.env.YOMNI_EXECUTOR_PLUGIN;
 const modelsFile =
-  process.env.YOMNI_LIVE_MODELS_FILE ?? process.env.PAL_LIVE_MODELS_FILE;
+  process.env.YOMNI_LIVE_MODELS_FILE;
 const profileId =
-  process.env.YOMNI_LIVE_PROFILE_ID ?? process.env.PAL_LIVE_PROFILE_ID;
+  process.env.YOMNI_LIVE_PROFILE_ID;
 if (!plugin || !modelsFile || !profileId)
   throw new Error(
     "Set YOMNI_EXECUTOR_PLUGIN, YOMNI_LIVE_MODELS_FILE and YOMNI_LIVE_PROFILE_ID",
@@ -21,7 +21,7 @@ const stored = JSON.parse(await readFile(modelsFile, "utf8")).find(
   (p) => p.id === profileId,
 );
 assert.ok(stored?.enabled, "The selected live profile must be enabled");
-const data = await mkdtemp(join(tmpdir(), "pal-team-todo-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-team-todo-"));
 const artifacts = resolve("artifacts/desktop", `team-todo-${Date.now()}`);
 const workspace = join(data, "todo-workspace");
 const root = join(data, "fixture-plugins");
@@ -35,17 +35,17 @@ for (const name of ["default-agent", "filesystem"])
     recursive: true,
   });
 await mkdir(join(root, "agents"));
-for (const name of ["package.json", "pal-manifest.json", "dist"])
+for (const name of ["package.json", "yomni-manifest.json", "dist"])
   await cp(join(plugin, name), join(root, "agents", name), { recursive: true });
 // Optionally exercise existing user-edited roles, without changing the original library.
 if (
   process.env.YOMNI_LIVE_AGENT_LIBRARY ??
-  process.env.PAL_LIVE_AGENT_LIBRARY
+  process.env.YOMNI_LIVE_AGENT_LIBRARY
 ) {
-  await mkdir(join(data, "plugin-storage", "pal.agents"), { recursive: true });
+  await mkdir(join(data, "plugin-storage", "yomni.agents"), { recursive: true });
   await cp(
-    process.env.YOMNI_LIVE_AGENT_LIBRARY ?? process.env.PAL_LIVE_AGENT_LIBRARY,
-    join(data, "plugin-storage", "pal.agents", "agents.json"),
+    process.env.YOMNI_LIVE_AGENT_LIBRARY,
+    join(data, "plugin-storage", "yomni.agents", "agents.json"),
   );
 }
 let app;
@@ -92,31 +92,31 @@ try {
       filePaths: [directory],
     });
   }, workspace);
-  for (const id of ["pal.default-agent", "pal.filesystem", "pal.agents"]) {
+  for (const id of ["yomni.default-agent", "yomni.filesystem", "yomni.agents"]) {
     const result = await page.evaluate(async (id) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       return ticket.ok
-        ? window.pal.plugins.setEnabled(id, true, ticket.value.token)
+        ? window.yomni.plugins.setEnabled(id, true, ticket.value.token)
         : ticket;
     }, id);
     assert.equal(result.ok, true, `${id} could not be enabled`);
   }
-  await page.evaluate(() => window.pal.projects.importDirectory());
-  const project = await page.evaluate(() => window.pal.projects.list());
+  await page.evaluate(() => window.yomni.projects.importDirectory());
+  const project = await page.evaluate(() => window.yomni.projects.list());
   const projectId = project.items.find(
     (p) => p.path.replaceAll("\\", "/") === workspace.replaceAll("\\", "/"),
   )?.id;
   assert.ok(projectId, "Isolated project must be imported");
   const sessionId = await page.evaluate(
     async ({ projectId, profileId, model }) => {
-      const draft = await window.pal.conversations.create(projectId);
+      const draft = await window.yomni.conversations.create(projectId);
       if (!draft.ok) throw new Error("Cannot create test conversation");
-      const result = await window.pal.runs.start({
+      const result = await window.yomni.runs.start({
         projectId,
         sessionId: draft.value.id,
         content:
           "创建一个 Todo 应用。使用单个 index.html，原生 HTML/CSS/JavaScript，实现新增、编辑、删除、完成切换、全部/未完成/已完成筛选和 localStorage 持久化。直接采用合理默认值完成，不需要向我提问。",
-        executor: { source: "pal.agents.source", id: "engineering" },
+        executor: { source: "yomni.agents.source", id: "engineering" },
         selection: { profileId, model, reasoningEffort: "none" },
       });
       if (!result.ok) throw new Error(result.error.message);
@@ -126,7 +126,7 @@ try {
       projectId,
       profileId,
       model:
-        (process.env.YOMNI_LIVE_MODEL ?? process.env.PAL_LIVE_MODEL) ||
+        (process.env.YOMNI_LIVE_MODEL) ||
         stored.defaultModel,
     },
   );
@@ -135,12 +135,12 @@ try {
     .poll(
       async () => {
         await page.evaluate(async () => {
-          for (const approval of await window.pal.approvals.list())
-            await window.pal.approvals.resolve(approval.id, true);
+          for (const approval of await window.yomni.approvals.list())
+            await window.yomni.approvals.resolve(approval.id, true);
         });
         snapshot = (
           await page.evaluate(
-            (id) => window.pal.conversations.get(id),
+            (id) => window.yomni.conversations.get(id),
             sessionId,
           )
         ).value;
@@ -160,7 +160,7 @@ try {
     )
     .toBe(true);
   const conversations = (
-    await page.evaluate((id) => window.pal.conversations.list(id), projectId)
+    await page.evaluate((id) => window.yomni.conversations.list(id), projectId)
   ).value;
   const children = conversations.filter(
     (c) => c.delegationSource?.parentSessionId === sessionId,

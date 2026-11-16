@@ -13,7 +13,7 @@ afterEach(async () => {
     if (
       inside.startsWith("..") ||
       isAbsolute(inside) ||
-      !inside.startsWith("pal-build-cli-")
+      !inside.startsWith("yomni-build-cli-")
     )
       throw new Error("Invalid CLI fixture cleanup");
     await rm(root, { recursive: true, force: true });
@@ -23,25 +23,25 @@ afterEach(async () => {
 it.each(["frontend", "node"])(
   "builds a %s-only plugin through the public CLI and reports its output",
   async (runtime) => {
-    const root = await mkdtemp(join(tmpdir(), "pal-build-cli-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-build-cli-"));
     roots.push(root);
     await writeFile(
       join(root, "package.json"),
       JSON.stringify({
-        name: "pal-cli-fixture",
+        name: "yomni-cli-fixture",
         version: "1.0.0",
         type: "module",
         ...(runtime === "node" ? { exports: "./dist/index.cjs" } : {}),
-        pal: {
+        yomni: {
           id: `test.${runtime}`,
           apiVersion: 1,
           runtime,
-          manifest: "./pal-manifest.json",
+          manifest: "./yomni-manifest.json",
         },
       }),
     );
     await writeFile(
-      join(root, "pal-manifest.json"),
+      join(root, "yomni-manifest.json"),
       JSON.stringify({
         title: "CLI fixture",
         permissions: [],

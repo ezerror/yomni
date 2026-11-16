@@ -9,12 +9,12 @@ export function pluginSourceDirectory(root, name) {
       file = join(directory, "package.json");
     if (!existsSync(file)) continue;
     const pkg = JSON.parse(readFileSync(file, "utf8"));
-    if (!pkg.pal?.id) continue;
+    if (!pkg.yomni?.id) continue;
     if (
-      pkg.pal.id === name ||
+      pkg.yomni.id === name ||
       pkg.name === name ||
       entry.name === name ||
-      pkg.pal.id === `pal.${name}`
+      pkg.yomni.id === `yomni.${name}`
     )
       matches.push(directory);
   }

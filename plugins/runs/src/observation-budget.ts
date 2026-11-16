@@ -54,7 +54,7 @@ export class ObservationBudgets {
       caller.pluginId !== ticket.owner ||
       context.caller !== ticket.owner ||
       !caller.available() ||
-      !caller.grantedPermissions.includes("pal.models.generate")
+      !caller.grantedPermissions.includes("yomni.models.generate")
     )
       throw new Error(
         "Request a new observation from the current enabled observer before generating text",

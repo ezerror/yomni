@@ -19,7 +19,7 @@ import { FileCommandService } from "../src/main/plugins/files/file-command-servi
 
 it("reads projectless Markdown image bytes from the actual filesystem package using its bound workspace", async () => {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "pal-workbench-bytes-")),
+    await mkdtemp(join(tmpdir(), "yomni-workbench-bytes-")),
   );
   const bytes = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
   await writeFile(join(root, "preview.png"), bytes);
@@ -53,7 +53,7 @@ it("reads projectless Markdown image bytes from the actual filesystem package us
       await readFile(join(directory, "package.json"), "utf8"),
     );
     const declaration = JSON.parse(
-      await readFile(join(directory, "pal-manifest.json"), "utf8"),
+      await readFile(join(directory, "yomni-manifest.json"), "utf8"),
     );
     const manifest = parsePluginPackage(pkg, declaration).manifest;
     const require = createRequire(import.meta.url);
@@ -74,7 +74,7 @@ it("reads projectless Markdown image bytes from the actual filesystem package us
         apiVersion: 1,
         main: "test",
         declarations: {},
-        permissions: ["pal.fs.read"],
+        permissions: ["yomni.fs.read"],
         consumes: { files: { ...FILESYSTEM_BYTES_CONTRACT, autoBind: true } },
       }),
       load: async () => ({
@@ -83,7 +83,7 @@ it("reads projectless Markdown image bytes from the actual filesystem package us
         },
       }),
     });
-    await runtime.reconcile(new Set(["pal.filesystem", "example.workbench"]));
+    await runtime.reconcile(new Set(["yomni.filesystem", "example.workbench"]));
     const client = new FilesystemClient(consumer.services!.files!, {
       sessionId: "chat",
     });

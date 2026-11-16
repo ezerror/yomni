@@ -21,7 +21,7 @@ export class CodexRpc extends StdioRpc {
   }
   async initialize() {
     await this.request("initialize", {
-      clientInfo: { name: "pal", title: "Yomni", version: "0.1.0" },
+      clientInfo: { name: "yomni", title: "Yomni", version: "0.1.0" },
       capabilities: { experimentalApi: false },
     });
     this.notify("initialized");

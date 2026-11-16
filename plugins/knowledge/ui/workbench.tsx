@@ -51,7 +51,7 @@ import type { WorkbenchApi } from "./host-api.ts";
 import { KnowledgeIndexSummary } from "./index-status.tsx";
 import { droppedFiles } from "./dropped-files.ts";
 
-const dragType = "application/x-pal-knowledge";
+const dragType = "application/x-yomni-knowledge";
 type DragItem = {
   kind: "folder" | "document";
   id: string;
@@ -83,7 +83,7 @@ export function App({
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [fileView, setFileView] = useState<LibraryFileView>(() => {
     try {
-      return localStorage.getItem("pal.knowledge.file-view") === "grid"
+      return localStorage.getItem("yomni.knowledge.file-view") === "grid"
         ? "grid"
         : "list";
     } catch {
@@ -1235,7 +1235,7 @@ export function App({
                 onViewChange={(view) => {
                   setFileView(view);
                   try {
-                    localStorage.setItem("pal.knowledge.file-view", view);
+                    localStorage.setItem("yomni.knowledge.file-view", view);
                   } catch {}
                 }}
                 selectedIds={selection}

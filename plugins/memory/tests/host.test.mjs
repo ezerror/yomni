@@ -12,7 +12,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { defaultConfig } from "../src/types.ts";
 
 test("built plugin integrates with a simulated Yomni host and keeps model credentials out of UI snapshots", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "pal-memory-host-"));
+  const dir = await mkdtemp(join(tmpdir(), "yomni-memory-host-"));
   const signal = new AbortController();
   let requests = 0;
   const server = createServer((req, res) => {
@@ -66,10 +66,10 @@ test("built plugin integrates with a simulated Yomni host and keeps model creden
   const provider = await toolProviderFixture(
     plugin.activate,
     {
-      pluginId: "pal.memory",
+      pluginId: "yomni.memory",
       storagePath: dir,
       signal: signal.signal,
-      grantedPermissions: ["pal.runs.observe"],
+      grantedPermissions: ["yomni.runs.observe"],
       invalidateUi: () => {
         changes++;
       },
@@ -92,7 +92,7 @@ test("built plugin integrates with a simulated Yomni host and keeps model creden
     locale: "zh-CN",
   };
   const context = await provider.serviceCall(
-    "pal.agent-support.context-provider",
+    "yomni.agent-support.context-provider",
     "collect",
     { ...request, signal: undefined },
     request,
@@ -111,7 +111,7 @@ test("built plugin integrates with a simulated Yomni host and keeps model creden
   );
   assert.equal(tool.status, "ok");
   const service = await contributions.services[
-    "pal.memory.query"
+    "yomni.memory.query"
   ].methods.search.call(
     { query: "历史" },
     { ...request, caller: "test.consumer", depth: 0 },
@@ -121,7 +121,7 @@ test("built plugin integrates with a simulated Yomni host and keeps model creden
   const missingProject = { ...request, projectId: undefined };
   assert.deepEqual(
     await provider.serviceCall(
-      "pal.agent-support.context-provider",
+      "yomni.agent-support.context-provider",
       "collect",
       { ...missingProject, signal: undefined },
       missingProject,
@@ -137,13 +137,13 @@ test("built plugin integrates with a simulated Yomni host and keeps model creden
   assert.equal((await unavailableSearch).status, "unavailable");
   assert.equal(requests, beforeMissingProject);
   const view = await contributions.ui[0].render(
-    { id: "pal.memory.panel", sessionId: request.sessionId },
+    { id: "yomni.memory.panel", sessionId: request.sessionId },
     { ...request, projectId: "one" },
   );
   assert.equal(view.data.status, "已连接");
   assert.equal(JSON.stringify(view).includes("private-test-key"), false);
   await provider.serviceCall(
-    "pal.agent-support.cleanup-provider",
+    "yomni.agent-support.cleanup-provider",
     "deliver",
     { projectId: "one", sessionId: "first-session", forgetDerivedData: true },
     {

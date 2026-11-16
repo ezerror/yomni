@@ -5,7 +5,7 @@ import {
   AGENT_TOOLS_APPROVALS_CONTRACT,
 } from "@yomni/contracts/agent-tools";
 
-export const DESKTOP_TOOLS_OWNER = "pal.desktop-tools-client";
+export const DESKTOP_TOOLS_OWNER = "yomni.desktop-tools-client";
 /** Transitional workbench consumer; all tool policy and state belong to its public provider. */
 export const desktopToolsSource: PluginSource = {
   manifest: {
@@ -15,9 +15,9 @@ export const desktopToolsSource: PluginSource = {
     version: "1.0.0",
     main: "embedded",
     permissions: [
-      "pal.agent-tools.read",
-      "pal.agent-tools.execute",
-      "pal.agent-tools.manage",
+      "yomni.agent-tools.read",
+      "yomni.agent-tools.execute",
+      "yomni.agent-tools.manage",
     ],
     declarations: {},
     consumes: {

@@ -119,7 +119,7 @@ try {
   const settings = await nativeServiceCall(page, "pluginCatalog", "settings");
   const selectedSettings = settings
     .filter((item) => item.enabled && item.renderMode !== "host-injection")
-    .filter((item) => ["pal.prompt-manager", "pal.hooks"].includes(item.id));
+    .filter((item) => ["yomni.prompt-manager", "yomni.hooks"].includes(item.id));
   for (const descriptor of selectedSettings) {
     const names = [
       descriptor.title,
@@ -138,14 +138,14 @@ try {
         browser
           .contexts()
           .flatMap((context) => context.pages())
-          .filter((item) => item.url().startsWith("pal-plugin-ui:")).length,
+          .filter((item) => item.url().startsWith("yomni-plugin-ui:")).length,
     )
     .toBeGreaterThanOrEqual(2);
   result.pluginViews = [];
   for (const view of browser
     .contexts()
     .flatMap((context) => context.pages())
-    .filter((item) => item.url().startsWith("pal-plugin-ui:"))) {
+    .filter((item) => item.url().startsWith("yomni-plugin-ui:"))) {
     await expect(view.locator("body")).not.toHaveText("");
     result.pluginViews.push({
       url: view.url(),
@@ -180,7 +180,7 @@ try {
     await page.keyboard.press("Escape");
     await page
       .getByRole("textbox", { name: /^(Search|搜索)/ })
-      .fill("pal.prompt-manager");
+      .fill("yomni.prompt-manager");
     await expect(
       page.locator(".extension-list .mu-extension-catalog-item"),
     ).toHaveCount(1);
@@ -243,7 +243,7 @@ try {
   clearTimeout(timer);
   if (!quitRequested && page && !page.isClosed())
     await page
-      .evaluate(() => globalThis.palPlatform.window.close())
+      .evaluate(() => globalThis.yomniPlatform.window.close())
       .catch(() => {});
   await new Promise((resolve) => {
     if (child.exitCode !== null) return resolve();

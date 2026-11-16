@@ -11,7 +11,7 @@ describe("Remote tool metadata", () => {
       title: "Read",
       description: "Original",
       inputSchema: { type: "object", properties: { path: { type: "string" } } },
-      requiredPermissions: ["pal.fs.read"],
+      requiredPermissions: ["yomni.fs.read"],
     };
     const snapshot: AgentToolsExecutionSnapshot = {
       id: "execution",

@@ -47,7 +47,7 @@ const consumer: PluginManifest = {
   name: "Example Viewer",
   version: "1.0.0",
   main: "index.js",
-  permissions: ["pal.history.read"],
+  permissions: ["yomni.history.read"],
   consumes: {
     records: { contract: "example.history", apiVersion: 1, autoBind: true },
   },
@@ -89,7 +89,7 @@ describe("plugin access catalogue", () => {
   it("marks optional permissions in the same requested-access inventory, including missing providers", () => {
     const optional = {
       ...consumer,
-      permissions: ["pal.history.read", "example.missing.read"],
+      permissions: ["yomni.history.read", "example.missing.read"],
       optionalPermissions: ["example.missing.read"],
     };
     const entries = collectPluginAccess(
@@ -105,7 +105,7 @@ describe("plugin access catalogue", () => {
       state: "provider-missing",
     });
     expect(
-      entries.find((entry) => entry.id === "pal.history.read")?.optional,
+      entries.find((entry) => entry.id === "yomni.history.read")?.optional,
     ).toBe(false);
     expect(
       entries.filter((entry) => entry.id === "example.missing.read"),
@@ -220,7 +220,7 @@ describe("plugin access catalogue", () => {
     expect(row.group).toEqual({ id: "example.records", title: "记录" });
     expect(row.tags).toEqual([{ id: "example.local", title: "本地" }]);
     expect(row.effects).toEqual(["read", "write"]);
-    expect(requiredHostCapabilities(source)["pal.plugin.declarations"]).toBe(3);
+    expect(requiredHostCapabilities(source)["yomni.plugin.declarations"]).toBe(3);
     expect(() =>
       parsePluginManifest({
         ...provider,
@@ -242,10 +242,10 @@ describe("plugin access catalogue", () => {
         },
       },
     });
-    expect(requiredHostCapabilities(source)["pal.plugin.declarations"]).toBe(3);
+    expect(requiredHostCapabilities(source)["yomni.plugin.declarations"]).toBe(3);
     expect(
       requiredHostCapabilities(parsePluginManifest(provider))[
-        "pal.plugin.declarations"
+        "yomni.plugin.declarations"
       ],
     ).toBe(1);
   });
@@ -569,7 +569,7 @@ describe("plugin access catalogue", () => {
       status(consumer, false),
     );
     expect(
-      pending.requested.find((row) => row.id === "pal.history.read")?.state,
+      pending.requested.find((row) => row.id === "yomni.history.read")?.state,
     ).toBe("review");
     const blocked = collectPluginAccess(
       consumer,
@@ -587,7 +587,7 @@ describe("plugin access catalogue", () => {
       connected(),
     );
     expect(
-      active.requested.find((row) => row.id === "pal.history.read")?.state,
+      active.requested.find((row) => row.id === "yomni.history.read")?.state,
     ).toBe("active");
     expect(
       active.requested.find(

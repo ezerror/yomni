@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-sidebar-long-titles-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-sidebar-long-titles-"));
 await mkdir(join(data, "plugins"));
 const env = {
   ...process.env,
@@ -48,13 +48,13 @@ try {
     (row) => row.closest(".project-tree").dataset.projectId,
   );
   await page.evaluate(async (id) => {
-    const created = await window.pal.conversations.create(id);
+    const created = await window.yomni.conversations.create(id);
     if (!created.ok) throw Error(created.error.message);
-    const updated = await window.pal.conversations.update(created.value.id, {
+    const updated = await window.yomni.conversations.update(created.value.id, {
       title: "A long conversation title ".repeat(4),
     });
     if (!updated.ok) throw Error(updated.error.message);
-    window.dispatchEvent(new Event("pal.conversations-changed"));
+    window.dispatchEvent(new Event("yomni.conversations-changed"));
   }, projectId);
 
   const sidebarBox = await page.locator(".app-sidebar").boundingBox();

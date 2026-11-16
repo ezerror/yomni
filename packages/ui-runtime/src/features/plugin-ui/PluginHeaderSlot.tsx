@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 export function PluginHeaderSlot(): React.JSX.Element | null {
   const { sessionId, projectId, actions, revisions } = usePluginUi();
   const { i18n } = useTranslation();
-  const descriptors = useUiPosition("pal.conversation.header");
+  const descriptors = useUiPosition("yomni.conversation.header");
   const [binding, setBinding] = useState({ scope: "", path: "" });
   const scope = JSON.stringify([projectId, sessionId]);
   useEffect(() => {

@@ -240,7 +240,7 @@ async function open(account: ChannelAccount) {
 }
 
 async function workerFile() {
-  const directory = await mkdtemp(join(tmpdir(), "pal-mqtt-session-worker-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-mqtt-session-worker-"));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));
   const file = join(directory, "worker.cjs");
   await build({

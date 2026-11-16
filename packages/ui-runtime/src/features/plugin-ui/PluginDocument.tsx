@@ -59,7 +59,7 @@ export function PluginDocument({
     const { surface: _surface, ...snapshot } = view;
     frame.current?.contentWindow?.postMessage(
       {
-        type: "pal.plugin.snapshot",
+        type: "yomni.plugin.snapshot",
         view: snapshot,
         busy,
         error,
@@ -77,8 +77,8 @@ export function PluginDocument({
     let lastAction = 0;
     const receive = (event: MessageEvent) => {
       if (event.source !== frame.current?.contentWindow) return;
-      if (event.data?.type === "pal.plugin.ready") send();
-      if (event.data?.type !== "pal.plugin.action" || latest.current.disabled)
+      if (event.data?.type === "yomni.plugin.ready") send();
+      if (event.data?.type !== "yomni.plugin.action" || latest.current.disabled)
         return;
       const { action, value } = event.data;
       if (

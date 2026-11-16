@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-chat-shell-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-chat-shell-"));
 const artifacts = resolve(
   "artifacts/desktop",
   "sidebar-interactions-" + Date.now(),
@@ -84,8 +84,8 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(async () => {
-    localStorage.setItem("pal.locale", "zh-CN");
-    await window.pal.models.saveProfile({
+    localStorage.setItem("yomni.locale", "zh-CN");
+    await window.yomni.models.saveProfile({
       name: "Chat shell fixture",
       protocol: "openai-chat",
       baseUrl: "http://127.0.0.1:1/v1",
@@ -209,7 +209,7 @@ try {
   );
   await messageButton.click();
   await expect.poll(overlayVisible).toBe(true);
-  await page.evaluate(() => window.pal.notifications.center(false));
+  await page.evaluate(() => window.yomni.notifications.center(false));
   await expect.poll(overlayVisible).toBe(false);
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
@@ -411,7 +411,7 @@ try {
       page.evaluate(async () => {
         const results = await Promise.all(
           ["default", "independent"].map((project) =>
-            window.pal.conversations.list(project),
+            window.yomni.conversations.list(project),
           ),
         );
         return results
@@ -459,7 +459,7 @@ try {
   await page.mouse.up();
   await expect(page.locator(".shell")).toHaveClass(/sidebar-collapsed/);
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("pal.toggle-sidebar")),
+    window.dispatchEvent(new Event("yomni.toggle-sidebar")),
   );
   await expect(sidebar).toBeVisible();
   await expect
@@ -469,7 +469,7 @@ try {
     "调整主题与未读提示样式，同时验证状态图标下方的长标题渐隐与右侧对齐";
   await page.evaluate(
     async ({ id, title }) => {
-      await window.pal.conversations.update(id, { title, archived: false });
+      await window.yomni.conversations.update(id, { title, archived: false });
     },
     { id, title: longTitle },
   );

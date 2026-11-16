@@ -28,7 +28,7 @@ it("opens a saved canvas only from its conversation", async () => {
     context,
     flow.toolCallId,
   );
-  expect(open).toHaveBeenCalledWith("pal.workflow.canvas", flow.id, context);
+  expect(open).toHaveBeenCalledWith("yomni.workflow.canvas", flow.id, context);
   await expect(
     service.act(
       { action: "openCanvas", value: JSON.stringify({ flowId: flow.id }) },

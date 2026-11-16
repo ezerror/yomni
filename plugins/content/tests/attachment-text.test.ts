@@ -8,7 +8,7 @@ import { extractAttachmentText } from "../src/attachment-text";
 import { makePdf as pdf, makeDocx as docx } from "./attachment-files";
 
 test("native reads pass cancellation to extraction and cancelled results never populate the cache", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-extracted-cancel-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-extracted-cancel-"));
   try {
     const controller = new AbortController();
     let calls = 0;
@@ -46,7 +46,7 @@ test("native reads pass cancellation to extraction and cancelled results never p
 });
 
 test("native attachment text has provenance and does not expose a file path", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-extracted-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-extracted-"));
   try {
     const service = new AttachmentService(root);
     const attachment = await service.upload(
@@ -165,7 +165,7 @@ test("text extraction preserves large text, decodes BOM text and rejects binary 
 });
 
 test("paged reads preserve Unicode boundaries and extraction cache cannot be mutated by callers", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-extracted-unicode-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-extracted-unicode-"));
   try {
     const service = new AttachmentService(root);
     const text = "x".repeat(15999) + String.fromCodePoint(0x1f600) + "tail";

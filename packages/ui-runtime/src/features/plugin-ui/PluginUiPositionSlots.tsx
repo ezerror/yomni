@@ -9,7 +9,7 @@ import { PluginDocument } from "./PluginDocument";
 import type { ProjectScopeResolver } from "../../scope";
 
 export function PluginSidebarFooterSlot() {
-  const items = useUiPosition("pal.sidebar.footer.action");
+  const items = useUiPosition("yomni.sidebar.footer.action");
   if (!items.length) return null;
   return (
     <ChatSidebarFooterExtensions>
@@ -49,7 +49,7 @@ export function PluginSettingsItemSlot({
 }: {
   section: "general" | "theme";
 }) {
-  const items = useUiPosition(`pal.settings.${section}.item`);
+  const items = useUiPosition(`yomni.settings.${section}.item`);
   if (!items.length) return null;
   return (
     <SettingsExtensionItems>
@@ -62,7 +62,7 @@ export function PluginSettingsItemSlot({
 
 export function PluginOverlaySlot() {
   const { sessionId } = usePluginUi();
-  const descriptors = useUiPosition("pal.window.overlay");
+  const descriptors = useUiPosition("yomni.window.overlay");
   return createPortal(
     <ChatOverlayStack>
       {descriptors.map((item) => (

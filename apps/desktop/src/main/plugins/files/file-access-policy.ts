@@ -130,7 +130,7 @@ export class FileAccessPolicy {
         (!write && !!reference && within(reference, target));
       if (!granted)
         throw new Error(
-          `PermissionDenied: ${write ? "pal.fs.write" : "pal.fs.read"}: ${target}`,
+          `PermissionDenied: ${write ? "yomni.fs.write" : "yomni.fs.read"}: ${target}`,
         );
     }
     if (!execution.callers?.length)

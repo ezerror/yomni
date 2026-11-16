@@ -15,7 +15,7 @@ test("accepts hidden state from an inline plugin view", async () => {
     "example.inline",
     {
       id: "example.inline.indicator",
-      slot: "pal.conversation.before-composer",
+      slot: "yomni.conversation.before-composer",
       requiredPermissions: [],
       render: async () => ({ title: "Indicator", hidden, children: [] }),
     },
@@ -33,7 +33,7 @@ test("accepts hidden state from an inline plugin view", async () => {
 test("floating before-composer layout is opt-in and scoped to its slot", () => {
   const contribution = {
     id: "example.inline.indicator",
-    slot: "pal.conversation.before-composer" as const,
+    slot: "yomni.conversation.before-composer" as const,
     beforeComposerLayout: "floating" as const,
     requiredPermissions: [],
     render: async () => ({ title: "Indicator", children: [] }),
@@ -46,7 +46,7 @@ test("floating before-composer layout is opt-in and scoped to its slot", () => {
   expect(() =>
     new UiRegistry(() => true).register(
       "example.inline",
-      { ...contribution, slot: "pal.ui.panel" },
+      { ...contribution, slot: "yomni.ui.panel" },
       context.signal,
     ),
   ).toThrow("Floating layout requires a before-composer UI slot");
@@ -54,7 +54,7 @@ test("floating before-composer layout is opt-in and scoped to its slot", () => {
 test("message presentation requires a trusted opt-in and preserves the request mode", async () => {
   const contribution = {
     id: "example.review.panel",
-    slot: "pal.ui.panel" as const,
+    slot: "yomni.ui.panel" as const,
     hostRenderer: "review",
     messagePresentation: true,
     requiredPermissions: [],
@@ -77,7 +77,7 @@ test("message presentation requires a trusted opt-in and preserves the request m
   const { hostRenderer: _hostRenderer, ...withoutHostRenderer } = contribution;
   for (const invalid of [
     withoutHostRenderer,
-    { ...contribution, slot: "pal.conversation.header" as const },
+    { ...contribution, slot: "yomni.conversation.header" as const },
   ]) {
     expect(() =>
       new UiRegistry(() => true).register(
@@ -102,11 +102,11 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
   const metadata = { title: "Graph", locales: { "zh-CN": { title: "图" } } };
   const contribution = {
     id: "example.graph.workbench",
-    slot: "pal.ui.workbench" as const,
+    slot: "yomni.ui.workbench" as const,
     hostRenderer: "graph",
     workbench: { title: "Graph" },
     conversationView: metadata,
-    requiredPermissions: ["pal.history.read" as const],
+    requiredPermissions: ["yomni.history.read" as const],
     render: async () => ({ title: "Graph", children: [] }),
   };
   registry.register("example.graph", contribution, context.signal);
@@ -126,7 +126,7 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
   expect(() =>
     new UiRegistry(() => true).register(
       "example.graph",
-      { ...contribution, slot: "pal.conversation.header" },
+      { ...contribution, slot: "yomni.conversation.header" },
       context.signal,
     ),
   ).toThrow();
@@ -136,14 +136,14 @@ test("conversation views are frontend workbench opt-ins with copied metadata", (
       { ...contribution, requiredPermissions: [] },
       context.signal,
     ),
-  ).toThrow("pal.history.read");
+  ).toThrow("yomni.history.read");
 });
 test("action transport has no default capacity bound and enforces a producer-selected limit", async () => {
   const registry = new UiRegistry(() => true),
     act = vi.fn(async () => {});
   const contribution = {
     id: "example.editor.workbench",
-    slot: "pal.ui.workbench" as const,
+    slot: "yomni.ui.workbench" as const,
     hostRenderer: "editor",
     workbench: { title: "Editor" },
     requiredPermissions: [],
@@ -198,7 +198,7 @@ test("dense data views retain producer-selected budgets without implicit value, 
   let data: unknown = Array.from({ length: 31000 }, (_, index) => index);
   const contribution = {
     id: "example.graph.workbench",
-    slot: "pal.ui.workbench" as const,
+    slot: "yomni.ui.workbench" as const,
     hostRenderer: "graph",
     workbench: { title: "Graph" },
     requiredPermissions: [],
@@ -264,7 +264,7 @@ test("dense data views retain producer-selected budgets without implicit value, 
   } = contribution;
   const inline = {
     ...ordinary,
-    slot: "pal.conversation.before-composer" as const,
+    slot: "yomni.conversation.before-composer" as const,
   };
   expect(() =>
     new UiRegistry(() => true).register(
@@ -292,7 +292,7 @@ test("declarative configuration panels explicitly admit long form submissions", 
     "example.config",
     {
       id: "example.config.panel",
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
       scope: "project",
       requiredPermissions: [],
       actions: ["save"],
@@ -341,7 +341,7 @@ test("invalid action budgets fail registration while ordinary views can choose t
         "example.editor",
         {
           id: "example.editor.workbench",
-          slot: "pal.ui.workbench",
+          slot: "yomni.ui.workbench",
           hostRenderer: "editor",
           workbench: { title: "Editor" },
           requiredPermissions: [],
@@ -357,7 +357,7 @@ test("invalid action budgets fail registration while ordinary views can choose t
       "example.editor",
       {
         id: "example.editor.inline",
-        slot: "pal.conversation.before-composer",
+        slot: "yomni.conversation.before-composer",
         requiredPermissions: [],
         actionLimits: { maxValueChars: 5000 },
         render: async () => ({ title: "Inline", children: [] }),

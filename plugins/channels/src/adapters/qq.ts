@@ -570,7 +570,7 @@ export const createQqAdapter: ChannelAdapterFactory = (account, host) => {
         return {
           status: "pending",
           token,
-          qrUrl: `https://q.qq.com/qqbot/openclaw/connect.html?${new URLSearchParams({ task_id: String(data.task_id), source: "pal", _wv: "2" })}`,
+          qrUrl: `https://q.qq.com/qqbot/openclaw/connect.html?${new URLSearchParams({ task_id: String(data.task_id), source: "yomni", _wv: "2" })}`,
         };
       }
       const session = setupSessions.get(request.token || "");

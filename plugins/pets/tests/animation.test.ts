@@ -53,7 +53,7 @@ test("task activity uses the Codex spritesheet rows", () => {
 
 test("desktop document includes its own renderer without remote code", () => {
   const html = desktopHtml();
-  assert.match(html, /palDesktop/);
+  assert.match(html, /yomniDesktop/);
   assert.match(html, /prefers-reduced-motion/);
   assert.doesNotMatch(html, /<script[^>]+src=/);
   const source = html.match(/<script>([\s\S]*)<\/script>/)?.[1];
@@ -92,7 +92,7 @@ test("renderer acknowledges decoded images and reports invalid image dimensions"
   const sprite = { hidden: true, src: "", setAttribute() {} };
   runInNewContext(desktopHtml().match(/<script>([\s\S]*)<\/script>/)![1], {
     window: {
-      palDesktop: {
+      yomniDesktop: {
         onData: (callback: typeof receiveData) => {
           receiveData = callback;
         },
@@ -200,7 +200,7 @@ test("animated pet selects a 16-way look frame and restores task motion near the
   };
   runInNewContext(desktopHtml().match(/<script>([\s\S]*)<\/script>/)![1], {
     window: {
-      palDesktop: {
+      yomniDesktop: {
         onData: (fn: typeof receiveData) => {
           receiveData = fn;
         },

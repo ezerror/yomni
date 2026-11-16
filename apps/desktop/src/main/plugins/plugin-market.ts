@@ -453,7 +453,7 @@ export class PluginMarket {
           ...root,
           packageName: member.packageName,
           manifest: member.manifest,
-          url: "pal-bundle:" + root.manifest.id,
+          url: "yomni-bundle:" + root.manifest.id,
           bytes: 0,
         });
       }
@@ -586,7 +586,7 @@ export class PluginMarket {
       {
         name: entry.packageName,
         version: entry.manifest.version,
-        pal: { id: entry.manifest.id },
+        yomni: { id: entry.manifest.id },
       },
       approvedBuilds,
     );
@@ -613,7 +613,7 @@ export class PluginMarket {
         archiveSha256: installation.receipt.npmSha256,
         version: installation.receipt.version,
         installedAt: new Date().toISOString(),
-        source: entry.url.startsWith("pal-local:") ? "local" : "npm",
+        source: entry.url.startsWith("yomni-local:") ? "local" : "npm",
         packageName: entry.packageName,
         registry: entry.registry,
       },
@@ -825,7 +825,7 @@ export class PluginMarket {
             registry: record.registry ?? this.source.registry,
             integrity: "sha512-cached",
             manifest,
-            url: "pal-local:" + record.archiveSha256,
+            url: "yomni-local:" + record.archiveSha256,
             sha256: record.archiveSha256,
             bytes: 0,
             minHostVersion: "0.0.0",
@@ -864,7 +864,7 @@ export class PluginMarket {
         const staging = await mkdtemp(join(resolve(this.root), ".import-"));
         try {
           let installation: Awaited<ReturnType<typeof readPluginInstallation>>;
-          if (file.endsWith(".pal.tgz")) {
+          if (file.endsWith(".yomni.tgz")) {
             const sha256 = packageDigest(await readFile(file)),
               inspection = join(staging, "offline");
             await extractRegularArchive(file, inspection);
@@ -911,7 +911,7 @@ export class PluginMarket {
                   "sha512-" +
                   createHash("sha512").update(bytes).digest("base64"),
                 manifest: inspected.manifest,
-                url: "pal-local:" + digest,
+                url: "yomni-local:" + digest,
                 sha256: digest,
                 bytes: bytes.length,
                 minHostVersion: "0.0.0",
@@ -960,7 +960,7 @@ export class PluginMarket {
                     .update(await readFile(file))
                     .digest("base64"),
                 manifest: item.manifest,
-                url: "pal-local:" + item.record.archiveSha256,
+                url: "yomni-local:" + item.record.archiveSha256,
                 sha256: item.record.archiveSha256,
                 bytes: metadata.size,
                 minHostVersion: "0.0.0",

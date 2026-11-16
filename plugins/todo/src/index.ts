@@ -1,6 +1,6 @@
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { definePlugin } from "@yomni/plugin-sdk";
 import { declaredTool } from "@yomni/plugin-sdk/agent";
 import { randomUUID, createHash } from "node:crypto";
@@ -121,7 +121,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       yomni.slots.contribute(slot);
     for (const ui of todoUi((input, context) => {
       if (!host.command) throw new Error("Host command dispatcher unavailable");
-      return host.command(context).execute("pal.todo.manage", input);
+      return host.command(context).execute("yomni.todo.manage", input);
     }))
       yomni.ui.register(ui);
   }).activate(host);
@@ -144,7 +144,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         execute: (input, context) => {
           if (!host.command)
             throw new Error("Host command dispatcher unavailable");
-          return host.command(context).execute("pal.todo.manage", input);
+          return host.command(context).execute("yomni.todo.manage", input);
         },
       },
     ],

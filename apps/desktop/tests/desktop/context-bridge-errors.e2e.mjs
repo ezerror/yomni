@@ -56,8 +56,8 @@ const api={
   async mount(){return mount;},
   async changed(){return {done:false,value:{revision:1}};},
 };
-contextBridge.exposeInMainWorld('palPlatform',encodeBridgeApi(api));
-contextBridge.exposeInMainWorld('palPlugin',encodeBridgeApi(api));
+contextBridge.exposeInMainWorld('yomniPlatform',encodeBridgeApi(api));
+contextBridge.exposeInMainWorld('yomniPlugin',encodeBridgeApi(api));
 `,
     resolveDir: repo,
     loader: "ts",
@@ -74,7 +74,7 @@ await build({
   stdin: {
     contents: `
 import {applicationPlatform} from ${JSON.stringify(source("packages/plugin-sdk/src/application.ts"))};
-import {pal} from ${JSON.stringify(source("packages/plugin-sdk/src/frontend-pal.ts"))};
+import {yomni} from ${JSON.stringify(source("packages/plugin-sdk/src/frontend-yomni.ts"))};
 import {bridgeErrorApi} from ${JSON.stringify(source("packages/plugin-sdk/src/bridge-errors.ts"))};
 import {observeServiceEvents} from ${JSON.stringify(source("packages/plugin-sdk/src/application-clients.ts"))};
 import {RemoteHostError,reviveHostBridgeError} from '@yomni/contracts';
@@ -86,14 +86,14 @@ globalThis.runBridgeChecks=async()=>{
  check(api.services===api.services&&api.services.call===api.services.call,'Method identity changed');
  const spread={...api},ui={...api.ui};check(typeof spread.services.next==='function'&&typeof ui.slotCall==='function'&&typeof ui.hostPanelCall==='function','Spread lost capabilities');
  check('services' in api&&Object.keys(api).includes('services'),'Enumeration lost capabilities');
- for(const [name,action]of [['service',()=>spread.services.next('channel')],['slot',()=>ui.slotCall({})],['panel',()=>ui.hostPanelCall('token','services.next',{})],['standalone',()=>pal.command.execute('fixture',{})]])rows.push({name,error:await failure(action,{code:'CANCELLED',source:'plugin-service',message:'Owner stopped',retryable:false,name:'RemoteHostError'})});
+ for(const [name,action]of [['service',()=>spread.services.next('channel')],['slot',()=>ui.slotCall({})],['panel',()=>ui.hostPanelCall('token','services.next',{})],['standalone',()=>yomni.command.execute('fixture',{})]])rows.push({name,error:await failure(action,{code:'CANCELLED',source:'plugin-service',message:'Owner stopped',retryable:false,name:'RemoteHostError'})});
  rows.push({name:'conflict',error:await failure(()=>api.conflict(),{code:'CONFLICT',source:'fixture',message:'Changed elsewhere',retryable:true})});
  const business=await api.success();check(business.ok===false&&business.error.source==='business','Business HostResult was unwrapped');
  const bytes=await api.bytes();check(bytes instanceof Uint8Array&&[...bytes].join(',')==='0,1,128,255','Bytes changed');
  check(JSON.stringify(await api.array())==='[1,{"ok":false}]','Array changed');
  let count=0;const off=api.onChanged(event=>{check(event.revision===1,'Callback data changed');count++;});check(typeof off==='function','off became a Promise');api.emit();check(count===1,'Listener did not run');off();api.emit();check(count===1&&api.offCalls()===1,'off did not unsubscribe');
- const rawOff=globalThis.palPlatform.onChanged(()=>{});check(bridgeErrorApi(rawOff)===bridgeErrorApi(rawOff),'Same raw off lost facade identity');rawOff();
- const mount=await api.mount();check(mount.snapshot===mount.snapshot,'Returned API method identity changed');const rawMount=await globalThis.palPlatform.mount();check(bridgeErrorApi(rawMount)===bridgeErrorApi(rawMount),'Same raw mount lost facade identity');rows.push({name:'mount',error:await failure(()=>mount.snapshot(),{code:'CANCELLED',name:'RemoteHostError'})});rows.push({name:'mount-dispose',error:await failure(()=>mount.dispose(),{code:'CANCELLED',name:'AbortError'})});
+ const rawOff=globalThis.yomniPlatform.onChanged(()=>{});check(bridgeErrorApi(rawOff)===bridgeErrorApi(rawOff),'Same raw off lost facade identity');rawOff();
+ const mount=await api.mount();check(mount.snapshot===mount.snapshot,'Returned API method identity changed');const rawMount=await globalThis.yomniPlatform.mount();check(bridgeErrorApi(rawMount)===bridgeErrorApi(rawMount),'Same raw mount lost facade identity');rows.push({name:'mount',error:await failure(()=>mount.snapshot(),{code:'CANCELLED',name:'RemoteHostError'})});rows.push({name:'mount-dispose',error:await failure(()=>mount.dispose(),{code:'CANCELLED',name:'AbortError'})});
  let unknown;try{await api.unknown();}catch(error){unknown=error;}check(unknown instanceof Error&&unknown.message==='Unknown provider failure','Unknown failure was hidden');
  const warnings=[],warn=console.warn;console.warn=(...args)=>warnings.push(args);
  try{

@@ -115,7 +115,7 @@ export default function TerminalPanel({
       resizingPty = true;
       let succeeded = false;
       void commands
-        .execute("pal.terminal.resize", { tabId: id, cols, rows })
+        .execute("yomni.terminal.resize", { tabId: id, cols, rows })
         .then(() => {
           sentRevision = revision;
           succeeded = true;
@@ -227,7 +227,7 @@ export default function TerminalPanel({
     const input = terminal.onData((data) => {
       if (id && !exited)
         void commands
-          .execute("pal.terminal.input", { tabId: id, data })
+          .execute("yomni.terminal.input", { tabId: id, data })
           .catch((e) => {
             if (!stopped) setError(String(e));
           });

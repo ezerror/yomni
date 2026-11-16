@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { _electron as electron, expect } from "@playwright/test";
 import { setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-storage-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-storage-ui-"));
 const application = await electron.launch({
   args: [resolve(".")],
   env: { ...process.env, YOMNI_DATA_DIR: data, ELECTRON_RENDERER_URL: "" },
@@ -31,7 +31,7 @@ try {
   ).toBeEnabled();
   const before = await page.evaluate(
     async () =>
-      (await window.pal.storage.read()).usage.categories.find(
+      (await window.yomni.storage.read()).usage.categories.find(
         (x) => x.category === "cache",
       ).bytes,
   );
@@ -42,7 +42,7 @@ try {
     .poll(
       async () =>
         page.evaluate(async () => {
-          const v = await window.pal.storage.read();
+          const v = await window.yomni.storage.read();
           return v.status === "ready"
             ? v.usage.categories.find((x) => x.category === "cache").bytes
             : -1;

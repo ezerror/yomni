@@ -8,7 +8,7 @@ import { expect, it, vi } from "vitest";
 import { activate as todo } from "../src";
 
 it("TODO persists scoped lists, serializes writes and rejects unknown IDs", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-todo-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-todo-test-"));
   try {
     let registered: Awaited<ReturnType<typeof todo>>;
     const host = {
@@ -21,11 +21,11 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
           } as any);
         },
       }),
-      pluginId: "pal.todo",
+      pluginId: "yomni.todo",
       storagePath: root,
-      grantedPermissions: new Set<"pal.storage.read" | "pal.storage.write">([
-        "pal.storage.read",
-        "pal.storage.write",
+      grantedPermissions: new Set<"yomni.storage.read" | "yomni.storage.write">([
+        "yomni.storage.read",
+        "yomni.storage.write",
       ]),
       signal: new AbortController().signal,
       invalidateUi: vi.fn(),
@@ -33,9 +33,9 @@ it("TODO persists scoped lists, serializes writes and rejects unknown IDs", asyn
     const provider = await toolProviderFixture(todo, host, manifest);
     const contributions = (registered = provider.contributions);
     expect(
-      contributions!.ui!.find((item) => item.id === "pal.todo.panel"),
+      contributions!.ui!.find((item) => item.id === "yomni.todo.panel"),
     ).toMatchObject({
-      slot: "pal.conversation.before-composer",
+      slot: "yomni.conversation.before-composer",
       hostRenderer: "todo-panel",
     });
     const execute = (

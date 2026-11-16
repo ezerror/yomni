@@ -53,7 +53,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-copy-failure-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-copy-failure-"));
   roots.push(root);
   const source = join(root, "source"),
     tasks = join(root, "tasks");

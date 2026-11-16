@@ -6,7 +6,7 @@ export function publishComposerSourceMetadata(owner, declaration) {
   );
   result.provides ??= {};
   result.provides[`${owner}.composer-source`] = {
-    contract: "pal.composer.source",
+    contract: "yomni.composer.source",
     apiVersion: 1,
     transport: "clone",
   };
@@ -17,28 +17,28 @@ export function inferComposerSourceMetadata(owner, declaration) {
   if (
     !Object.values(result.provides ?? {}).some(
       (offer) =>
-        offer.contract === "pal.composer.source" && offer.apiVersion === 1,
+        offer.contract === "yomni.composer.source" && offer.apiVersion === 1,
     )
   )
     return result;
   result.permissions = [
     ...new Set([
       ...(result.permissions ?? []),
-      "pal.composer.read",
-      "pal.composer.coordinate",
+      "yomni.composer.read",
+      "yomni.composer.coordinate",
     ]),
   ];
   result.optionalPermissions = [
     ...new Set([
       ...(result.optionalPermissions ?? []),
-      "pal.composer.read",
-      "pal.composer.coordinate",
+      "yomni.composer.read",
+      "yomni.composer.coordinate",
     ]),
   ];
   result.requiresHost = {
     ...result.requiresHost,
-    "pal.services.callerAuthority": 1,
-    "pal.context.withCallPolicy": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1,
   };
   result.declarations ??= {};
   result.declarations.provides ??= {};
@@ -51,7 +51,7 @@ export function inferComposerSourceMetadata(owner, declaration) {
       access.some(
         (entry) =>
           entry.target.kind === "service-method" &&
-          entry.target.contract === "pal.composer.source" &&
+          entry.target.contract === "yomni.composer.source" &&
           entry.target.operation === operation,
       )
     )
@@ -62,7 +62,7 @@ export function inferComposerSourceMetadata(owner, declaration) {
       description: title,
       locales: { zh: { title: zh, description: zh } },
       group: {
-        id: "pal.composer",
+        id: "yomni.composer",
         title: "Composer",
         locales: { zh: { title: "输入框" } },
       },
@@ -70,7 +70,7 @@ export function inferComposerSourceMetadata(owner, declaration) {
       scope: "global",
       target: {
         kind: "service-method",
-        contract: "pal.composer.source",
+        contract: "yomni.composer.source",
         operation,
       },
     });

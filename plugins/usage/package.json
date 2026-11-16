@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Track provider-reported token usage and activity locally.",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -30,11 +30,11 @@
     "access": "public"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.usage",
+  "yomni": {
+    "id": "yomni.usage",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

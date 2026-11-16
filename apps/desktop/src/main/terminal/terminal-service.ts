@@ -41,7 +41,7 @@ export class TerminalService {
         this.detach(surface);
         if (binding) binding.port.close?.();
         else if (
-          surface.slot === "pal.ui.panel" &&
+          surface.slot === "yomni.ui.panel" &&
           !("kind" in surface.request) &&
           surface.workspacePath
         ) {
@@ -71,7 +71,7 @@ export class TerminalService {
   }
   async attach(sender: WebContents) {
     const surface = this.surfaces.nativeGuest(sender, "terminal");
-    if ("kind" in surface.request || surface.slot !== "pal.ui.panel")
+    if ("kind" in surface.request || surface.slot !== "yomni.ui.panel")
       throw new Error("Terminal panel required");
     if (this.disposed || this.closed.has(surface))
       throw new Error("Terminal surface closed");
@@ -101,11 +101,11 @@ export class TerminalService {
     const stop = port.subscribe(
       (event) => {
         if (!sender.isDestroyed())
-          sender.send("pal.frontend.terminal-output", event);
+          sender.send("yomni.frontend.terminal-output", event);
       },
       (event) => {
         if (!sender.isDestroyed())
-          sender.send("pal.frontend.terminal-exit", event);
+          sender.send("yomni.frontend.terminal-exit", event);
       },
     );
     this.bindings.set(surface, {

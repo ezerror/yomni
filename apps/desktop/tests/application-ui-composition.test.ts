@@ -53,28 +53,28 @@ it("connects the shipped application regions through their public declarations",
       accountKey: "account",
     };
     const expected: [string, string, string][] = [
-      ["pal.app-shell", "workspace", "pal.app-conversations.application"],
-      ["pal.app-shell", "account-gate", "pal.user-accounts.account-gate"],
-      ["pal.app-shell", "effects", "pal.app-conversations.window-policy"],
-      ["pal.app-conversations", "project-state", "pal.app-projects.state"],
+      ["yomni.app-shell", "workspace", "yomni.app-conversations.application"],
+      ["yomni.app-shell", "account-gate", "yomni.user-accounts.account-gate"],
+      ["yomni.app-shell", "effects", "yomni.app-conversations.window-policy"],
+      ["yomni.app-conversations", "project-state", "yomni.app-projects.state"],
       [
-        "pal.app-conversations",
+        "yomni.app-conversations",
         "project-selector",
-        "pal.app-projects.selector",
+        "yomni.app-projects.selector",
       ],
       [
-        "pal.app-conversations",
+        "yomni.app-conversations",
         "project-navigation",
-        "pal.app-projects.navigation",
+        "yomni.app-projects.navigation",
       ],
-      ["pal.app-conversations", "composer", "pal.composer.input"],
-      ["pal.app-conversations", "settings", "pal.settings.page"],
-      ["pal.app-conversations", "plugins", "pal.plugin-manager.page"],
-      ["pal.app-conversations", "connectors", "pal.connectors.page"],
+      ["yomni.app-conversations", "composer", "yomni.composer.input"],
+      ["yomni.app-conversations", "settings", "yomni.settings.page"],
+      ["yomni.app-conversations", "plugins", "yomni.plugin-manager.page"],
+      ["yomni.app-conversations", "connectors", "yomni.connectors.page"],
       [
-        "pal.app-conversations",
+        "yomni.app-conversations",
         "notification-presenter",
-        "pal.notifications.presenter",
+        "yomni.notifications.presenter",
       ],
     ];
     for (const [owner, region, contribution] of expected) {
@@ -91,13 +91,17 @@ it("connects the shipped application regions through their public declarations",
       ).toEqual([contribution]);
     }
     const sections = slots.resolve(
-      "pal.settings",
-      "pal.settings.sections",
+      "yomni.settings",
+      "yomni.settings.sections",
       { projectId: "project", sessionId: "conversation", locale: "en" },
       "project",
     );
     expect(sections.diagnostics).toEqual([]);
-    expect(sections.matches.length).toBeGreaterThan(8);
+    expect(sections.matches.map(item => item.contribution.id).sort()).toEqual([
+      "yomni.connectors.settings", "yomni.models.settings", "yomni.network-proxy.settings",
+      "yomni.notifications.settings", "yomni.plugin-manager.settings", "yomni.storage-usage.settings",
+      "yomni.user-accounts.settings",
+    ]);
   } finally {
     for (const dispose of cleanup.reverse()) dispose();
   }

@@ -7,7 +7,7 @@ import electron from "electron";
 import JSZip from "jszip";
 import { createHash } from "node:crypto";
 
-const root = await mkdtemp(join(tmpdir(), "pal-chrome-store-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-chrome-store-"));
 const output = resolve("artifacts/desktop/browser-chrome-store-runtime");
 await mkdir(output, { recursive: true });
 const key = Buffer.from("store-runtime-fixture-public-key");
@@ -95,7 +95,7 @@ app.whenReady().then(async()=>{
   await click('#add');await until(()=>store.prompt,'retry prompt');store.respond(store.prompt.token,true);await until(()=>js('results.includes("complete")'),'complete install');assert.equal((await manager.list(ses))[0].id,id);await until(()=>js('events.some(e=>e.startsWith("installed:"))'),'installed event');checks.push('store button downloads CRX, installs, and refreshes installed status');
   await click('#remove');await until(()=>store.prompt,'remove prompt');store.respond(store.prompt.token,false);await wait(100);assert.equal((await manager.list(ses)).length,1);checks.push('uninstall always confirms even when page requests no confirmation');
   await click('#remove');await until(()=>store.prompt,'remove accepted');store.respond(store.prompt.token,true);await until(()=>js('results.includes("removed")'),'remove result');assert.equal((await manager.list(ses)).length,0);checks.push('uninstall unloads and emits state event');
-  await click('#add');await until(()=>store.prompt,'navigation pending');await win.loadURL('data:text/html,<h1>Other origin</h1>');await wait(100);assert.equal((await manager.list(ses)).length,0);assert.equal(await js('typeof window.__palChromeStore'),'undefined');checks.push('navigation revokes pending install and bridge is absent off store');
+  await click('#add');await until(()=>store.prompt,'navigation pending');await win.loadURL('data:text/html,<h1>Other origin</h1>');await wait(100);assert.equal((await manager.list(ses)).length,0);assert.equal(await js('typeof window.__yomniChromeStore'),'undefined');checks.push('navigation revokes pending install and bridge is absent off store');
   // Observe the actual live store DOM without installing any third-party extension.
   try {
    await win.loadURL('https://chromewebstore.google.com/detail/adguard-adblocker/bgnkhhnnamicmpeenaelnjfhikgbkllg');
@@ -103,7 +103,7 @@ app.whenReady().then(async()=>{
    await writeFile(join(output,'live-store.png'),(await wc.capturePage()).toPNG());checks.push('live Chrome Web Store original install button enabled');
   }catch(error){await writeFile(join(output,'live-store.png'),(await wc.capturePage()).toPNG());throw error;}
   await writeFile(join(output,'result.json'),JSON.stringify({passed:true,checks,logs},null,2));app.exit(0);
- }catch(error){const dom=await js('JSON.stringify({results:window.results,body:document.body.innerHTML,uninstall:String(chrome.management.uninstall),bridge:String(window.__palChromeStore.call)})').catch(()=>null);await writeFile(join(output,'failed.png'),(await wc.capturePage()).toPNG());await writeFile(join(output,'result.json'),JSON.stringify({passed:false,checks,logs,dom,error:String(error.stack||error)},null,2));app.exit(1)}
+ }catch(error){const dom=await js('JSON.stringify({results:window.results,body:document.body.innerHTML,uninstall:String(chrome.management.uninstall),bridge:String(window.__yomniChromeStore.call)})').catch(()=>null);await writeFile(join(output,'failed.png'),(await wc.capturePage()).toPNG());await writeFile(join(output,'result.json'),JSON.stringify({passed:false,checks,logs,dom,error:String(error.stack||error)},null,2));app.exit(1)}
 }).catch(error=>{console.error(error);app.exit(1)});
 `,
   },

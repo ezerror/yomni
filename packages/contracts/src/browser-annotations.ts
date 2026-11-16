@@ -1,7 +1,7 @@
 import type { Attachment } from "./session";
 
 export const BROWSER_ANNOTATIONS_CONTRACT = {
-  contract: "pal.browser.annotations",
+  contract: "yomni.browser.annotations",
   apiVersion: 1,
 } as const;
 

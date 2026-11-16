@@ -5,7 +5,7 @@
   "description": "SSH profiles, connection sessions and remote workspace transport",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -39,11 +39,11 @@
     "vite": "^7.1.4",
     "@vitejs/plugin-react": "^5.0.2"
   },
-  "pal": {
-    "id": "pal.ssh",
+  "yomni": {
+    "id": "yomni.ssh",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

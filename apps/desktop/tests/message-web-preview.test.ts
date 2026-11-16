@@ -10,12 +10,12 @@ import { UiRegistry } from "../../../packages/plugin-host/src/ui-registry";
 const signal = new AbortController().signal;
 const contribution: PluginUiContribution = {
   id: "example.media.player",
-  slot: "pal.ui.panel",
+  slot: "yomni.ui.panel",
   hostRenderer: "player",
   messagePresentation: true,
   contentDirective: "example-media",
   nativeCapabilities: ["web-preview"],
-  requiredPermissions: ["pal.network.fetch"],
+  requiredPermissions: ["yomni.network.fetch"],
   render: async () => ({ title: "Media", children: [], data: { ready: true } }),
 };
 
@@ -71,7 +71,7 @@ it("does not enable unrelated native capabilities in message content", () => {
       {
         ...contribution,
         nativeCapabilities: ["terminal"],
-        requiredPermissions: ["pal.process.spawn"],
+        requiredPermissions: ["yomni.process.spawn"],
       },
       signal,
     ),
@@ -86,13 +86,13 @@ it("reports message web preview as a newer capability to older hosts", () => {
     apiVersion: 1,
     main: "dist/index.js",
     permissions: [],
-    requiresHost: { "pal.plugin.hostPanel.message": 3 },
+    requiresHost: { "yomni.plugin.hostPanel.message": 3 },
   };
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   expect(
     hostCompatibilityIssues(manifest, {
       ...HOST_CAPABILITIES,
-      "pal.plugin.hostPanel.message": 2,
+      "yomni.plugin.hostPanel.message": 2,
     }),
-  ).toContain("Unsupported host capability: pal.plugin.hostPanel.message@3");
+  ).toContain("Unsupported host capability: yomni.plugin.hostPanel.message@3");
 });

@@ -4,12 +4,12 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 const pluginManifest = (id: string) => {
   const root =
-    (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR) ??
+    (process.env.YOMNI_PLUGINS_DIR) ??
     fileURLToPath(new URL("../../", import.meta.url));
   return readPluginManifest(resolve(root, id));
 };
 
-// A plugin's manifest lives in its package.json.pal and its independent declaration, not in its source: the host
+// A plugin's manifest lives in its package.json.yomni and its independent declaration, not in its source: the host
 // reads it before any code runs, so a test must do the same.
 const browser = pluginManifest("browser");
 const websearch = pluginManifest("websearch");

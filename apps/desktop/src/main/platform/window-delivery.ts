@@ -67,7 +67,7 @@ export class WindowDelivery {
       const message: PlatformWindowDelivery = { id, source, topic, payload };
       try {
         signal.throwIfAborted();
-        sender.send("pal.application.delivery", message);
+        sender.send("yomni.application.delivery", message);
       } catch (error) {
         fail(error);
       }

@@ -3,7 +3,7 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-const data = await mkdtemp(join(tmpdir(), "pal-composer-plugin-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-composer-plugin-"));
 const plugin = bundledPluginPath("filesystem");
 let app;
 try {
@@ -14,7 +14,7 @@ try {
   let page = await app.firstWindow();
   await expect(page.locator(".composer textarea")).toBeVisible();
   const project = await page.evaluate(async () =>
-    (await window.pal.projects.list()).items.find(
+    (await window.yomni.projects.list()).items.find(
       (item) => item.id === "default",
     ),
   );
@@ -41,13 +41,13 @@ try {
     });
   }, plugin);
   await page.evaluate(async () => {
-    await window.pal.plugins.importDirectory();
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.filesystem",
+    await window.yomni.plugins.importDirectory();
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.filesystem",
       true,
     );
-    await window.pal.plugins.setEnabled(
-      "pal.filesystem",
+    await window.yomni.plugins.setEnabled(
+      "yomni.filesystem",
       true,
       ticket.value.token,
     );
@@ -78,7 +78,7 @@ try {
   await page.getByRole("button", { name: "添加引用", exact: true }).click();
   await expect(page.locator(".attachment-chip")).toHaveCount(2);
   const saved = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("pal.composer.draft.v1:default:new")),
+    JSON.parse(localStorage.getItem("yomni.composer.draft.v1:default:new")),
   );
   expect(
     saved.references.every((item) => /^[a-f0-9]{64}$/.test(item.revision)),
@@ -95,7 +95,7 @@ try {
     "paging-54.txt",
   );
   const restored = await page.evaluate(() =>
-    JSON.parse(localStorage.getItem("pal.composer.draft.v1:default:new")),
+    JSON.parse(localStorage.getItem("yomni.composer.draft.v1:default:new")),
   );
   expect(restored.references).toEqual(saved.references);
   console.log(

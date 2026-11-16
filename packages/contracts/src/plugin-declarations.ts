@@ -98,13 +98,13 @@ export interface PluginDeclarations {
 export const FILE_PERMISSION_DEFINITIONS: readonly PluginPermissionDefinition[] =
   [
     {
-      id: "pal.fs.read",
+      id: "yomni.fs.read",
       title: "读取文件",
       description: "读取批准的文件或目录",
       scope: "filesystem",
     },
     {
-      id: "pal.fs.write",
+      id: "yomni.fs.write",
       title: "修改文件",
       description: "在批准范围创建、保存、重命名和删除",
       scope: "filesystem",
@@ -114,11 +114,11 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
   "read",
   "write",
 ].map((operation) => ({
-  id: `pal.fs.${operation}`,
+  id: `yomni.fs.${operation}`,
   title: operation === "read" ? "读取文件" : "修改文件",
   visibility: "public" as const,
   readOnly: operation === "read",
-  requiredPermissions: [`pal.fs.${operation}` as PluginPermission],
+  requiredPermissions: [`yomni.fs.${operation}` as PluginPermission],
   inputSchema: {
     type: "object",
     additionalProperties: false,
@@ -205,7 +205,7 @@ export const FILE_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] = [
 export const CLIPBOARD_PERMISSION_DEFINITIONS: readonly PluginPermissionDefinition[] =
   [
     {
-      id: "pal.clipboard.write",
+      id: "yomni.clipboard.write",
       title: "写入剪贴板",
       description: "将插件提供的文本复制到系统剪贴板，不读取剪贴板",
       scope: "global",
@@ -214,11 +214,11 @@ export const CLIPBOARD_PERMISSION_DEFINITIONS: readonly PluginPermissionDefiniti
 export const CLIPBOARD_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
   [
     {
-      id: "pal.clipboard.write",
+      id: "yomni.clipboard.write",
       title: "复制文本",
       visibility: "public",
       readOnly: false,
-      requiredPermissions: ["pal.clipboard.write"],
+      requiredPermissions: ["yomni.clipboard.write"],
       inputSchema: {
         type: "object",
         additionalProperties: false,

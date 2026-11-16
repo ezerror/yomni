@@ -9,9 +9,9 @@ export function registerClipboardCommands(
   runtime: PluginRuntime,
   writeText: (text: string) => void | Promise<void>,
 ): void {
-  runtime.permissions.define("pal.clipboard", CLIPBOARD_PERMISSION_DEFINITIONS);
+  runtime.permissions.define("yomni.clipboard", CLIPBOARD_PERMISSION_DEFINITIONS);
   runtime.commands.register(
-    "pal.clipboard",
+    "yomni.clipboard",
     CLIPBOARD_COMMAND_DEFINITIONS.map((definition) => ({
       ...definition,
       async run(input, execution) {

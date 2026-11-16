@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { parsePluginManifest } from "@yomni/plugin-host";
 import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support";
 import { agentSupportContributions } from "../../../packages/plugin-sdk/src/agent-support-provider";
-import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
+import { bindPluginModule } from "../../../packages/plugin-sdk/src/yomni-binding";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { conversationOwner } from "./fixtures/conversation-owner";
@@ -25,8 +25,8 @@ it("replays durable deletion receipts without Runs, preserving disabled owners a
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.agent-support.manage"],
-      optionalPermissions: ["pal.agent-support.manage"],
+      permissions: ["yomni.agent-support.manage"],
+      optionalPermissions: ["yomni.agent-support.manage"],
       provides: {
         "example.derived-data.agent-support.cleanups":
           AGENT_SUPPORT_PROVIDER_CONTRACTS.cleanups,
@@ -41,7 +41,7 @@ it("replays durable deletion receipts without Runs, preserving disabled owners a
   };
   let f = await conversationOwner({ sources: [support, source] });
   const owners = new Set(f.runtime.list().map((entry) => entry.manifest.id));
-  expect(owners.has("pal.runs")).toBe(false);
+  expect(owners.has("yomni.runs")).toBe(false);
   const inactive = new Set(
     [...owners].filter(
       (owner) => owner !== source.manifest.id && owner !== support.manifest.id,

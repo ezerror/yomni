@@ -149,7 +149,7 @@ export function SearchSettings() {
                           setBrowsers(
                             await yomni.command.execute<
                               { name: string; path: string }[]
-                            >("pal.websearch.browsers", {}),
+                            >("yomni.websearch.browsers", {}),
                           ),
                         )
                       }

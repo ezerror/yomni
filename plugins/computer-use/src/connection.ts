@@ -21,7 +21,7 @@ export const connectDriver: ConnectionFactory = async (path, signal) => {
     env: { ...getDefaultEnvironment(), CUA_DRIVER_PERMISSION_MODE: "standard", DO_NOT_TRACK: "1", CUA_DRIVER_TELEMETRY: "0" },
   });
   transport.stderr?.on("data", () => {});
-  const client = new Client({ name: "pal-computer-use", version: "0.1.0" });
+  const client = new Client({ name: "yomni-computer-use", version: "0.1.0" });
   const ajv = new Ajv({ strict: false, allErrors: true });
   const validators = new Map<string, ValidateFunction>();
   let closing: Promise<void> | undefined;

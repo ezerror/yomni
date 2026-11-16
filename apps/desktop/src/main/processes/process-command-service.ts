@@ -62,11 +62,11 @@ export class ProcessCommandService {
   ) {}
   register(): void {
     this.runtime.permissions.define(
-      "pal.process",
+      "yomni.process",
       PROCESS_PERMISSION_DEFINITIONS,
     );
     this.runtime.commands.register(
-      "pal.process",
+      "yomni.process",
       PROCESS_COMMAND_DEFINITIONS.map((definition) => ({
         ...definition,
         run: (input, execution) =>
@@ -332,7 +332,7 @@ export class ProcessCommandService {
     input: Record<string, unknown>,
     execution: PluginCommandExecution,
   ): Promise<unknown> {
-    if (id === "pal.process.start")
+    if (id === "yomni.process.start")
       return this.create(input as unknown as ProcessStart, execution);
     const callers = execution.callers ?? [],
       context = execution.context;
@@ -343,7 +343,7 @@ export class ProcessCommandService {
     if (!(await this.bindingValid(context)))
       throw new Error("Process workspace binding changed");
     context.signal.throwIfAborted();
-    if (id === "pal.process.list")
+    if (id === "yomni.process.list")
       return [...this.resources.values()]
         .filter((item) => {
           try {
@@ -357,11 +357,11 @@ export class ProcessCommandService {
     const item = this.resources.get(String(input.processId));
     if (!item) throw new Error("Process unavailable");
     this.assert(item, context, callers);
-    if (id === "pal.process.release") {
+    if (id === "yomni.process.release") {
       this.revoke(item);
       return { released: true };
     }
-    if (id === "pal.process.read") {
+    if (id === "yomni.process.read") {
       const cursor = Number(input.cursor ?? 0),
         max = Number(input.maxChars ?? 32768);
       if (cursor >= item.end && item.status !== "exited" && input.waitMs)
@@ -414,11 +414,11 @@ export class ProcessCommandService {
         hasMore: nextCursor < item.end,
       } satisfies ProcessReadResult;
     }
-    if (id === "pal.process.stop") {
+    if (id === "yomni.process.stop") {
       this.stop(item, execution.originRequest?.toolCallId ? "agent" : "user");
       return this.snapshot(item);
     }
-    if (id === "pal.process.send-input") {
+    if (id === "yomni.process.send-input") {
       if (item.mode !== "pipe")
         throw new Error("Only pipe processes support complete input");
       if (item.status !== "running") return { accepted: false };
@@ -455,7 +455,7 @@ export class ProcessCommandService {
       this.assert(item, context, callers);
       return { accepted: true };
     }
-    if (id === "pal.process.close-stdin") {
+    if (id === "yomni.process.close-stdin") {
       if (item.mode !== "pipe")
         throw new Error("Only pipe processes support closing stdin");
       if (item.status === "exited") return { closed: true };
@@ -465,7 +465,7 @@ export class ProcessCommandService {
     }
     if (item.status !== "running" || !item.handle)
       throw new Error("Process has exited");
-    if (id === "pal.process.write") {
+    if (id === "yomni.process.write") {
       item.handle.write(String(input.data));
       return { accepted: true };
     }
@@ -490,7 +490,7 @@ export class ProcessCommandService {
       if (
         authority?.readOnly ||
         (authority?.permissionBudget &&
-          !authority.permissionBudget.includes("pal.process.spawn"))
+          !authority.permissionBudget.includes("yomni.process.spawn"))
       )
         throw new Error("Native process write exceeds command authority");
     };

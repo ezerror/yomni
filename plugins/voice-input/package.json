@@ -4,7 +4,7 @@
   "type": "module",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -24,11 +24,11 @@
     "typescript": "^5.9.2",
     "vitest": "^3.2.7"
   },
-  "pal": {
-    "id": "pal.voice-input",
+  "yomni": {
+    "id": "yomni.voice-input",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "description": "Offline speech recognition with an on-demand SenseVoice CPU model.",

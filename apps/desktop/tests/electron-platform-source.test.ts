@@ -17,7 +17,7 @@ function consumerManifest(options: Partial<PluginManifest> = {}) {
     version: "1.0.0",
     apiVersion: 1,
     main: "embedded",
-    permissions: ["pal.fs.read", "pal.process.spawn"],
+    permissions: ["yomni.fs.read", "yomni.process.spawn"],
     declarations: {},
     consumes: {
       shell: { ...PLATFORM_SHELL_CONTRACT, autoBind: true },
@@ -52,7 +52,7 @@ async function fixture() {
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.process.spawn"],
+      permissions: ["yomni.process.spawn"],
       contributions: ["openers"],
       declarations: {},
     }),
@@ -286,36 +286,36 @@ it("declares every operation with English copy and Chinese access metadata", () 
   });
   expect(() => parsePluginManifest(platform.manifest)).not.toThrow();
   expect(platform.manifest.permissions).toEqual([
-    "pal.process.spawn",
-    "pal.fs.read",
-    "pal.storage.read",
-    "pal.storage.write",
+    "yomni.process.spawn",
+    "yomni.fs.read",
+    "yomni.storage.read",
+    "yomni.storage.write",
   ]);
   const access = platform.manifest.declarations!.provides!.access!;
   expect(access.map((entry) => entry.target)).toEqual([
     {
       kind: "service-method",
-      contract: "pal.platform.window-delivery",
+      contract: "yomni.platform.window-delivery",
       operation: "deliver",
     },
     {
       kind: "service-method",
-      contract: "pal.platform.application",
+      contract: "yomni.platform.application",
       operation: "info",
     },
     {
       kind: "service-method",
-      contract: "pal.platform.application",
+      contract: "yomni.platform.application",
       operation: "quit",
     },
     {
       kind: "service-method",
-      contract: "pal.platform.image-codec",
+      contract: "yomni.platform.image-codec",
       operation: "inspect",
     },
     {
       kind: "service-method",
-      contract: "pal.platform.image-codec",
+      contract: "yomni.platform.image-codec",
       operation: "transform",
     },
     ...["status", "encrypt", "decrypt"].map((operation) => ({
@@ -325,22 +325,22 @@ it("declares every operation with English copy and Chinese access metadata", () 
     })),
     {
       kind: "service-method",
-      contract: "pal.platform.shell",
+      contract: "yomni.platform.shell",
       operation: "openExternal",
     },
     {
       kind: "service-method",
-      contract: "pal.platform.shell",
+      contract: "yomni.platform.shell",
       operation: "openPath",
     },
     {
       kind: "service-method",
-      contract: "pal.openers.registry",
+      contract: "yomni.openers.registry",
       operation: "list",
     },
     {
       kind: "service-method",
-      contract: "pal.openers.registry",
+      contract: "yomni.openers.registry",
       operation: "open",
     },
   ]);
@@ -370,7 +370,7 @@ it("uses OS encryption only and rejects secret operations when that port is unav
   );
   let context!: PluginContext;
   const manifest = consumerManifest({
-    permissions: ["pal.storage.read", "pal.storage.write"],
+    permissions: ["yomni.storage.read", "yomni.storage.write"],
     consumes: { secure: { ...SECURE_STORAGE_CONTRACT, autoBind: true } },
   });
   runtime.add({

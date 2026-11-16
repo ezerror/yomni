@@ -10,7 +10,7 @@ import { WORKTREE_RESOURCES_CONTRACT } from "@yomni/contracts/worktrees";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { WorktreesOwner } from "./owner";
 import { WorktreeStore } from "./store";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 const id = z.string().uuid(),
   empty = z.object({}).strict(),
@@ -28,12 +28,12 @@ const allocate = z
     includeLocalChanges: z.boolean().optional(),
   })
   .strict();
-const read = ["pal.worktrees.read", "pal.fs.read", "pal.process.spawn"],
+const read = ["yomni.worktrees.read", "yomni.fs.read", "yomni.process.spawn"],
   write = [
-    "pal.worktrees.manage",
-    "pal.fs.read",
-    "pal.fs.write",
-    "pal.process.spawn",
+    "yomni.worktrees.manage",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.process.spawn",
   ];
 export const activateResourceOwner: PluginModule["activate"] = async (host) => {
   const handles = host.services;
@@ -87,7 +87,7 @@ export const activateResourceOwner: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      "pal.worktrees.resources": {
+      "yomni.worktrees.resources": {
         ...WORKTREE_RESOURCES_CONTRACT,
         methods: {
           available: method(

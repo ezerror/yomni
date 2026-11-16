@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Import Codex pet resources and display an interactive desktop companion.",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "builtin"
   ],
@@ -35,11 +35,11 @@
   "dependencies": {
     "yauzl": "^3.4.0"
   },
-  "pal": {
-    "id": "pal.pets",
+  "yomni": {
+    "id": "yomni.pets",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

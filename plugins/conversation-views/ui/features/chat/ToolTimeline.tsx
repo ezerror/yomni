@@ -130,7 +130,7 @@ export function ToolTimeline({
         const childId = delegationResultId(output);
         if (
           childId &&
-          definition?.requiredPermissions.includes("pal.runs.delegate") &&
+          definition?.requiredPermissions.includes("yomni.runs.delegate") &&
           !result.failed
         )
           return (

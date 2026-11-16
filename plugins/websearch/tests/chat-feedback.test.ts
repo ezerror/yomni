@@ -4,7 +4,7 @@ import { AgentLoop } from "../../default-agent/src/agent-loop";
 import { ToolRegistry, ToolExecutor } from "@yomni/tool-runtime";
 import type { RunId, SessionId } from "@yomni/contracts";
 import { searchView } from "../ui/search-view";
-const searchUi = { id: "pal.websearch.result", render: searchView };
+const searchUi = { id: "yomni.websearch.result", render: searchView };
 import { serializeToolResult } from "@yomni/tool-runtime";
 
 it("uses exact official presets, respects model overrides and does not guess relay capacity", () => {

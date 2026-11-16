@@ -10,7 +10,7 @@ export async function workbenchPage(application) {
           .windows()
           .find(
             (candidate) =>
-              candidate.url().startsWith("pal-application:") &&
+              candidate.url().startsWith("yomni-application:") &&
               new URL(candidate.url()).pathname.endsWith("/index.html"),
           );
         return Boolean(page);
@@ -18,14 +18,14 @@ export async function workbenchPage(application) {
       { timeout: 60000 },
     )
     .toBe(true);
-  await page.waitForFunction(() => !!globalThis.palPlatform?.services);
+  await page.waitForFunction(() => !!globalThis.yomniPlatform?.services);
   return page;
 }
 
 export function nativeServiceCall(page, alias, method, input = {}, options) {
   return page.evaluate(
     ({ alias, method, input, options }) =>
-      globalThis.palPlatform.services.call(alias, method, input, options),
+      globalThis.yomniPlatform.services.call(alias, method, input, options),
     { alias, method, input, options },
   );
 }
@@ -42,7 +42,7 @@ export function nativeContributionCall(
     async ({ positions, alias, method, input }) => {
       const rootSlot = positions[0];
       const callRoot = (request) =>
-        globalThis.palPlatform.ui.slotCall({
+        globalThis.yomniPlatform.ui.slotCall({
           slot: rootSlot,
           locale: "en",
           request,
@@ -82,11 +82,11 @@ export function nativeContributionCall(
 
 /** Personal-account acceptance signs in to an explicitly supplied test identity. Never create production users implicitly. */
 export async function prepareAccount(page, credentials = {}) {
-  await page.waitForFunction(() => !!globalThis.palPlatform?.services);
+  await page.waitForFunction(() => !!globalThis.yomniPlatform?.services);
   const call = (alias, method, input) =>
     nativeContributionCall(
       page,
-      ["pal.app-shell.account-gate"],
+      ["yomni.app-shell.account-gate"],
       alias,
       method,
       input,
@@ -96,11 +96,11 @@ export async function prepareAccount(page, credentials = {}) {
   const email =
     credentials.email ??
     process.env.YOMNI_TEST_ACCOUNT_EMAIL ??
-    process.env.PAL_TEST_ACCOUNT_EMAIL;
+    process.env.YOMNI_TEST_ACCOUNT_EMAIL;
   const password = credentials.email
     ? credentials.password
     : (process.env.YOMNI_TEST_ACCOUNT_PASSWORD ??
-      process.env.PAL_TEST_ACCOUNT_PASSWORD);
+      process.env.YOMNI_TEST_ACCOUNT_PASSWORD);
   if (!email || !password)
     throw new Error(
       "Configure YOMNI_TEST_ACCOUNT_EMAIL and YOMNI_TEST_ACCOUNT_PASSWORD for a dedicated Supabase test account, or run personal-accounts.e2e.mjs with its isolated local Auth fixture.",
@@ -112,7 +112,7 @@ export async function prepareAccount(page, credentials = {}) {
 export async function collectServiceEvents(page, alias, event, key, field) {
   return page.evaluate(
     async ({ alias, event, key, field }) => {
-      const services = globalThis.palPlatform.services;
+      const services = globalThis.yomniPlatform.services;
       const channel = await services.open({
         kind: "subscription",
         alias,

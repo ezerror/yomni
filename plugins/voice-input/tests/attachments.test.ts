@@ -1,4 +1,4 @@
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { afterEach, expect, it, vi } from "vitest";
 import { activate } from "../src/index";
 import { SpeechBackend } from "../src/backend";
@@ -55,7 +55,7 @@ async function plugin(values: Record<string, unknown> = {}) {
         },
       },
     },
-    pluginId: "pal.voice-input",
+    pluginId: "yomni.voice-input",
     grantedPermissions: new Set(declaration.permissions),
     storagePath: "unused",
     signal: controller.signal,
@@ -63,7 +63,7 @@ async function plugin(values: Record<string, unknown> = {}) {
     command: () => client,
   } as unknown as Parameters<typeof activate>[0]);
   const run = () =>
-    client.execute("pal.voice-input.transcribe-attachment", {
+    client.execute("yomni.voice-input.transcribe-attachment", {
       attachmentId: "00000000-0000-4000-8000-000000000001",
       name: "recording.bin",
       mimeType: "audio/wav",
@@ -171,9 +171,9 @@ it("returns attachment transcripts without editing the composer and rechecks res
   );
   await expect(setup.run()).rejects.toThrow("no longer authorized");
   const command = setup.contributions.commands!.find(
-    (entry) => entry.id === "pal.voice-input.transcribe-attachment",
+    (entry) => entry.id === "yomni.voice-input.transcribe-attachment",
   )!;
-  expect(command.requiredPermissions).not.toContain("pal.audio.record");
+  expect(command.requiredPermissions).not.toContain("yomni.audio.record");
 });
 
 it("invalidates transcription cache when model settings change and rejects missing models", async () => {
@@ -227,7 +227,7 @@ it("offers decoder repair without disabling a prepared microphone", async () => 
   });
   const execute = vi.spyOn(setup.client, "execute").mockResolvedValueOnce(null);
   await repair.act!({ id: "prepare" }, setup.context, request);
-  expect(execute).toHaveBeenCalledWith("pal.voice-input.install", {});
+  expect(execute).toHaveBeenCalledWith("yomni.voice-input.install", {});
 });
 
 it("shares the recognition lock with microphone transcription and does not cache cancelled work", async () => {
@@ -245,7 +245,7 @@ it("shares the recognition lock with microphone transcription and does not cache
   const running = setup.run();
   await vi.waitFor(() => expect(transcribe).toHaveBeenCalledTimes(1));
   await expect(
-    setup.client.execute("pal.voice-input.transcribe", {
+    setup.client.execute("yomni.voice-input.transcribe", {
       locale: "en",
       query: "",
       audio: { mimeType: "audio/wav", base64: wave().toString("base64") },

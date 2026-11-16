@@ -38,7 +38,7 @@ const source = (
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
-    extensions: ["pal.conversation.header"],
+    extensions: ["yomni.conversation.header"],
     contributions: ["services", "translations"],
     tools,
   },
@@ -56,7 +56,7 @@ const headerSource = (
         ui: [
           {
             id: uiId,
-            slot: "pal.conversation.header",
+            slot: "yomni.conversation.header",
             hostRenderer: "card",
             requiredPermissions: [],
             render,
@@ -65,7 +65,7 @@ const headerSource = (
       }),
     },
     [],
-    { provides: { ui: [{ id: uiId, slot: "pal.conversation.header" }] } },
+    { provides: { ui: [{ id: uiId, slot: "yomni.conversation.header" }] } },
   );
   return {
     ...plugin,
@@ -490,7 +490,7 @@ describe("PluginRuntime", () => {
               ...tool,
               definition: {
                 ...tool.definition,
-                requiredPermissions: ["pal.process.spawn"],
+                requiredPermissions: ["yomni.process.spawn"],
               },
             },
           ],
@@ -678,11 +678,11 @@ describe("PluginRuntime", () => {
     ).toContain("Service contribution differs from manifest");
     expect(
       await error(
-        { permissions: ["pal.process.spawn"] },
+        { permissions: ["yomni.process.spawn"] },
         {
           activate: async () => ({
             services: {
-              "example.provider.recall": service(1, ["pal.process.spawn"]),
+              "example.provider.recall": service(1, ["yomni.process.spawn"]),
             },
           }),
         },
@@ -797,7 +797,7 @@ describe("PluginRuntime", () => {
         {
           activate: async () => ({
             services: {
-              "example.provider.spawn": service(1, ["pal.process.spawn"]),
+              "example.provider.spawn": service(1, ["yomni.process.spawn"]),
             },
           }),
         },

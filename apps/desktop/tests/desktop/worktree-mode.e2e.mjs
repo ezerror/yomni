@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
 import assert from "node:assert/strict";
-const data = await mkdtemp(join(tmpdir(), "pal-worktree-mode-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-worktree-mode-"));
 const workspace = join(data, "project");
 await mkdir(workspace);
 await writeFile(join(workspace, "existing.txt"), "keep");
@@ -46,8 +46,8 @@ try {
     });
   }, workspace);
   const projectId = await page.evaluate(async (baseUrl) => {
-    await window.pal.projects.importDirectory();
-    await window.pal.models.saveProfile({
+    await window.yomni.projects.importDirectory();
+    await window.yomni.models.saveProfile({
       name: "Local worktree fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -55,7 +55,7 @@ try {
       models: ["fixture"],
       apiKey: "test",
     });
-    return (await window.pal.projects.list()).activeId;
+    return (await window.yomni.projects.list()).activeId;
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload();
   await page.locator(".composer-project-trigger").click();
@@ -105,15 +105,15 @@ try {
     "Fix login in isolation",
   );
   const conversation = await page.evaluate(async (id) => {
-    const entries = await window.pal.conversations.list(id);
+    const entries = await window.yomni.conversations.list(id);
     const task = entries.value.find(
       (item) => item.title === "Fix login in isolation",
     );
-    return (await window.pal.conversations.get(task.id)).value;
+    return (await window.yomni.conversations.get(task.id)).value;
   }, projectId);
   assert.equal(conversation.scheduledSource.workspace.kind, "git-worktree");
   assert.notEqual(conversation.scheduledSource.workspace.path, workspace);
-  assert.equal(conversation.scheduledSource.owner, "pal.worktree");
+  assert.equal(conversation.scheduledSource.owner, "yomni.worktree");
   await expect(
     page.getByText("Worktree task finished.", { exact: true }),
   ).toBeVisible();

@@ -18,42 +18,42 @@ import type { SessionDeletedEvent } from "./plugins";
 
 const service = (contract: string) => ({ contract, apiVersion: 1 }) as const;
 export const AGENT_SUPPORT_CONTEXT_CONTRACT = service(
-  "pal.agent-support.context",
+  "yomni.agent-support.context",
 );
 export const AGENT_SUPPORT_PROMPTS_CONTRACT = service(
-  "pal.agent-support.prompts",
+  "yomni.agent-support.prompts",
 );
-export const AGENT_SUPPORT_HOOKS_CONTRACT = service("pal.agent-support.hooks");
+export const AGENT_SUPPORT_HOOKS_CONTRACT = service("yomni.agent-support.hooks");
 export const AGENT_SUPPORT_LIFECYCLE_CONTRACT = service(
-  "pal.agent-support.lifecycle",
+  "yomni.agent-support.lifecycle",
 );
 export const AGENT_SUPPORT_CHANGES_CONTRACT = service(
-  "pal.agent-support.changes",
+  "yomni.agent-support.changes",
 );
 export const AGENT_SUPPORT_CLEANUP_CATALOG_CONTRACT = service(
-  "pal.agent-support.cleanup-catalog",
+  "yomni.agent-support.cleanup-catalog",
 );
 export const AGENT_SUPPORT_CLEANUPS_CONTRACT = service(
-  "pal.agent-support.cleanups",
+  "yomni.agent-support.cleanups",
 );
 export const AGENT_SUPPORT_OBSERVATIONS_CONTRACT = service(
-  "pal.agent-support.observations",
+  "yomni.agent-support.observations",
 );
 export const AGENT_SUPPORT_WORKSPACE_CONTRACT = service(
-  "pal.agent-support.workspace-preparation",
+  "yomni.agent-support.workspace-preparation",
 );
 
 /** Ordinary provider services, discovered by contract without loading unrelated plugins. */
 export const AGENT_SUPPORT_PROVIDER_CONTRACTS = {
-  context: service("pal.agent-support.context-provider"),
-  prompts: service("pal.agent-support.prompt-provider"),
-  promptEditor: service("pal.agent-support.prompt-editor-provider"),
-  hooks: service("pal.agent-support.prompt-hook-provider"),
-  lifecycle: service("pal.agent-support.lifecycle-provider"),
-  changes: service("pal.agent-support.change-provider"),
-  cleanups: service("pal.agent-support.cleanup-provider"),
-  observations: service("pal.agent-support.observation-provider"),
-  workspace: service("pal.agent-support.workspace-preparation-provider"),
+  context: service("yomni.agent-support.context-provider"),
+  prompts: service("yomni.agent-support.prompt-provider"),
+  promptEditor: service("yomni.agent-support.prompt-editor-provider"),
+  hooks: service("yomni.agent-support.prompt-hook-provider"),
+  lifecycle: service("yomni.agent-support.lifecycle-provider"),
+  changes: service("yomni.agent-support.change-provider"),
+  cleanups: service("yomni.agent-support.cleanup-provider"),
+  observations: service("yomni.agent-support.observation-provider"),
+  workspace: service("yomni.agent-support.workspace-preparation-provider"),
 } as const;
 export type AgentSupportProviderKind =
   keyof typeof AGENT_SUPPORT_PROVIDER_CONTRACTS;
@@ -63,10 +63,10 @@ export const agentSupportProviderServiceId = (
 ): string => `${owner}.agent-support.${kind}`;
 
 export const AGENT_SUPPORT_PERMISSIONS = {
-  read: "pal.agent-support.read",
-  observe: "pal.agent-support.observe",
-  intercept: "pal.agent-support.intercept",
-  manage: "pal.agent-support.manage",
+  read: "yomni.agent-support.read",
+  observe: "yomni.agent-support.observe",
+  intercept: "yomni.agent-support.intercept",
+  manage: "yomni.agent-support.manage",
 } as const satisfies Readonly<Record<string, PluginPermission>>;
 
 type OptionalProject<T> = Omit<T, "signal" | "projectId"> & {

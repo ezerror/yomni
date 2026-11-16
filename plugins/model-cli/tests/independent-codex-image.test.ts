@@ -12,7 +12,7 @@ afterEach(async () => {
     await rm(state.directory, { recursive: true, force: true });
 });
 it("uses the separately selected CLI login/model, imports the image and leaves chat bindings untouched", async () => {
-  state.directory = await mkdtemp(join(tmpdir(), "pal-independent-image-"));
+  state.directory = await mkdtemp(join(tmpdir(), "yomni-independent-image-"));
   const png =
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aMZkAAAAASUVORK5CYII=";
   const calls: { method: string; params: any }[] = [];
@@ -82,7 +82,7 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
     lastTurnId: "confirmed",
   });
   expect(await service.taskConnections()).toMatchObject([
-    { id: connection.id, capabilities: ["pal.connection.image-generation"] },
+    { id: connection.id, capabilities: ["yomni.connection.image-generation"] },
   ]);
   const context = {
     sessionId: "chat",
@@ -93,7 +93,7 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
   };
   const taskResult = await service.runTask(
     {
-      capability: "pal.connection.image-generation",
+      capability: "yomni.connection.image-generation",
       connectionId: connection.id,
       model: "cli-model",
       content: "dog",
@@ -146,7 +146,7 @@ it("uses the separately selected CLI login/model, imports the image and leaves c
   await expect(
     service.runTask(
       {
-        capability: "pal.connection.image-generation",
+        capability: "yomni.connection.image-generation",
         connectionId: connection.id,
         model: "disabled-model",
         content: "dog",

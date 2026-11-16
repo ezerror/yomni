@@ -16,10 +16,10 @@ import { ModelRequestFailedError } from "@yomni/contracts/model-inference";
 import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
 import { __bindPluginModule } from "@yomni/plugin-sdk";
 import modelsPackage from "../../models/package.json";
-import modelsDeclaration from "../../models/pal-manifest.json";
+import modelsDeclaration from "../../models/yomni-manifest.json";
 import { activate as models } from "../../models/src/index";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { activate } from "../src/index";
 import { modelInferenceAdapter } from "../../../packages/agent-host/src/model-inference-client";
 import {
@@ -66,7 +66,7 @@ async function collect(
 }
 
 async function fixture(protocol = "openai-chat", explicit = true) {
-  const root = await mkdtemp(join(tmpdir(), "pal-model-api-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-model-api-"));
   const enabled = new Set([
     owner.id,
     provider.id,
@@ -88,10 +88,10 @@ async function fixture(protocol = "openai-chat", explicit = true) {
   runtime.add({
     manifest: {
       ...manifest("test.secure"),
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       provides: {
         "test.secure.storage": {
-          contract: "pal.platform.secure-storage",
+          contract: "yomni.platform.secure-storage",
           apiVersion: 1,
         },
       },
@@ -100,15 +100,15 @@ async function fixture(protocol = "openai-chat", explicit = true) {
       activate: async () => ({
         services: {
           "test.secure.storage": {
-            contract: "pal.platform.secure-storage",
+            contract: "yomni.platform.secure-storage",
             apiVersion: 1,
             methods: {
               status: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async () => ({ available: true }),
               },
               encrypt: {
-                requiredPermissions: ["pal.storage.write"],
+                requiredPermissions: ["yomni.storage.write"],
                 call: async (raw) => ({
                   ciphertext: Buffer.from(
                     (raw as { value: string }).value,
@@ -116,7 +116,7 @@ async function fixture(protocol = "openai-chat", explicit = true) {
                 }),
               },
               decrypt: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async (raw) => ({
                   value: Buffer.from(
                     (raw as { ciphertext: string }).ciphertext,
@@ -142,34 +142,34 @@ async function fixture(protocol = "openai-chat", explicit = true) {
     manifest: {
       ...manifest("test.consumer"),
       permissions: [
-        "pal.models.read",
-        "pal.models.use",
-        "pal.models.write",
-        "pal.models.generate",
+        "yomni.models.read",
+        "yomni.models.use",
+        "yomni.models.write",
+        "yomni.models.generate",
       ],
       consumes: {
         operations: {
-          contract: "pal.models.operations",
+          contract: "yomni.models.operations",
           apiVersion: 1,
           autoBind: true,
         },
         profiles: {
-          contract: "pal.models.profiles",
+          contract: "yomni.models.profiles",
           apiVersion: 1,
           autoBind: true,
         },
         catalog: {
-          contract: "pal.models.catalog",
+          contract: "yomni.models.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         selection: {
-          contract: "pal.models.selection",
+          contract: "yomni.models.selection",
           apiVersion: 1,
           autoBind: true,
         },
         endpoints: {
-          contract: "pal.models.endpoints",
+          contract: "yomni.models.endpoints",
           apiVersion: 1,
           autoBind: true,
         },
@@ -180,7 +180,7 @@ async function fixture(protocol = "openai-chat", explicit = true) {
           bindingMode: "dynamic",
         },
         inference: {
-          contract: "pal.models.inference",
+          contract: "yomni.models.inference",
           apiVersion: 1,
           autoBind: true,
         },
@@ -252,7 +252,7 @@ describe("standard API model provider", () => {
     vi.stubGlobal("fetch", fetcher);
     for (const policy of [
       { readOnly: true },
-      { permissionBudget: ["pal.models.read"] },
+      { permissionBudget: ["yomni.models.read"] },
     ]) {
       const events = await f.actor.withCallPolicy!(policy, () =>
         collect(f.api.stream("generate", f.input)),
@@ -273,7 +273,7 @@ describe("standard API model provider", () => {
     };
     for (const policy of [
       { readOnly: true },
-      { permissionBudget: ["pal.models.read"] },
+      { permissionBudget: ["yomni.models.read"] },
     ]) {
       await expect(
         f.actor.withCallPolicy!(policy, () => f.client.discover(input)),
@@ -421,10 +421,10 @@ describe("standard API model provider", () => {
     f.runtime.add({
       manifest: {
         ...manifest(other),
-        permissions: ["pal.models.providers.publish", "pal.models.write"],
+        permissions: ["yomni.models.providers.publish", "yomni.models.write"],
         consumes: {
           registry: {
-            contract: "pal.models.providers",
+            contract: "yomni.models.providers",
             apiVersion: 1,
             autoBind: true,
           },
@@ -462,7 +462,7 @@ describe("standard API model provider", () => {
                 ...MODEL_ENDPOINT_CONTRACT,
                 methods: {
                   discover: {
-                    requiredPermissions: ["pal.models.write"],
+                    requiredPermissions: ["yomni.models.write"],
                     call: async () => ["other-model"],
                   },
                 },

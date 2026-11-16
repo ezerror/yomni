@@ -10,15 +10,15 @@ import { pathToFileURL } from "node:url";
 
 describe("recorded turn changes", () => {
   it("records all project paths and excludes every outside path regardless of plugin or extension", async () => {
-    const storage = await mkdtemp(join(tmpdir(), "pal-git-boundary-"));
+    const storage = await mkdtemp(join(tmpdir(), "yomni-git-boundary-"));
     try {
       const workspace = join(storage, "workspace");
       const inside = [
         "app.html",
         "generated-images/00000000-0000-0000-0000-000000000000/image.png",
         "generated-images/00000000-0000-0000-0000-000000000000/metadata.json",
-        ".pal/visualizations/scene.html",
-        ".pal/settings.json",
+        ".yomni/visualizations/scene.html",
+        ".yomni/settings.json",
       ];
       const outside = [
         join(storage, "artifact.html"),
@@ -82,7 +82,7 @@ describe("recorded turn changes", () => {
     }
   });
   it("merges tool writes without scanning the workspace", async () => {
-    const storage = await mkdtemp(join(tmpdir(), "pal-git-events-"));
+    const storage = await mkdtemp(join(tmpdir(), "yomni-git-events-"));
     try {
       const queue: unknown[] = [];
       let wake: (() => void) | undefined;

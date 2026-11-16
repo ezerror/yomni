@@ -331,7 +331,7 @@ export interface PluginUiDescriptor {
     };
     locales?: import("./localization").MetadataLocales;
   };
-  /** Key from manifest.frontends. Unavailable for pal.ui.workbench. */
+  /** Key from manifest.frontends. Unavailable for yomni.ui.workbench. */
   frontend?: string;
   /** Named host React module, admitted through the ordinary plugin review flow. */
   hostRenderer?: string;
@@ -359,23 +359,23 @@ export interface PluginUiDescriptor {
   id: string;
   owner: string;
   slot:
-    | "pal.window.overlay"
-    | "pal.conversation.composer"
-    | "pal.conversation.composer.dock"
-    | "pal.sidebar.footer.action"
-    | "pal.settings.general.item"
-    | "pal.settings.theme.item"
-    | "pal.composer.environment"
-    | "pal.conversation.welcome.hero"
-    | "pal.conversation.welcome.context"
-    | "pal.conversation.welcome.body"
-    | "pal.conversation.before-composer"
-    | "pal.conversation.header"
-    | "pal.conversation.stage"
-    | "pal.tool.result"
-    | "pal.tool.approval"
-    | "pal.ui.panel"
-    | "pal.ui.workbench";
+    | "yomni.window.overlay"
+    | "yomni.conversation.composer"
+    | "yomni.conversation.composer.dock"
+    | "yomni.sidebar.footer.action"
+    | "yomni.settings.general.item"
+    | "yomni.settings.theme.item"
+    | "yomni.composer.environment"
+    | "yomni.conversation.welcome.hero"
+    | "yomni.conversation.welcome.context"
+    | "yomni.conversation.welcome.body"
+    | "yomni.conversation.before-composer"
+    | "yomni.conversation.header"
+    | "yomni.conversation.stage"
+    | "yomni.tool.result"
+    | "yomni.tool.approval"
+    | "yomni.ui.panel"
+    | "yomni.ui.workbench";
   /** Capability routing, not a dependency on a particular plugin ID. */
   accepts?: "web" | "file";
   /** Persist page cookies in an owner-specific browser session. */
@@ -468,26 +468,26 @@ export interface PluginUiChange {
 
 /** Public position names accepted by the portable UI registration contract. */
 export const PLUGIN_UI_POSITIONS = [
-  "pal.conversation.before-composer",
-  "pal.conversation.header",
-  "pal.conversation.composer",
-  "pal.conversation.composer.dock",
-  "pal.sidebar.footer.action",
-  "pal.settings.general.item",
-  "pal.settings.theme.item",
-  "pal.conversation.welcome.hero",
-  "pal.conversation.welcome.context",
-  "pal.conversation.welcome.body",
-  "pal.composer.environment",
-  "pal.conversation.stage",
-  "pal.window.overlay",
-  "pal.tool.result",
-  "pal.tool.approval",
-  "pal.ui.panel",
-  "pal.ui.workbench",
+  "yomni.conversation.before-composer",
+  "yomni.conversation.header",
+  "yomni.conversation.composer",
+  "yomni.conversation.composer.dock",
+  "yomni.sidebar.footer.action",
+  "yomni.settings.general.item",
+  "yomni.settings.theme.item",
+  "yomni.conversation.welcome.hero",
+  "yomni.conversation.welcome.context",
+  "yomni.conversation.welcome.body",
+  "yomni.composer.environment",
+  "yomni.conversation.stage",
+  "yomni.window.overlay",
+  "yomni.tool.result",
+  "yomni.tool.approval",
+  "yomni.ui.panel",
+  "yomni.ui.workbench",
 ] as const satisfies readonly PluginUiDescriptor["slot"][];
 export const UI_DESCRIPTOR_KIND = {
-  id: "pal.ui.descriptor",
+  id: "yomni.ui.descriptor",
   version: 1,
 } as const;
 /** The original public position is its versioned data kind; external registrations need no rewrite. */

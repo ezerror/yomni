@@ -5,10 +5,10 @@
 ## 1. 工作区与代码归属
 
 - `pal/` 是主体 Git 单仓：`apps/desktop/` 为 Electron 应用，`apps/ui-site/` 为公共 UI 预览与浏览器测试，`packages/` 为契约、SDK、运行时、公共 UI 与脚手架，`plugins/<name>/` 为内置插件源码，`tools/` 为工作区脚本。根 `package.json` 使用 npm workspaces 和同一份 `package-lock.json`。
-- `external-plugins/pal-<name>/` 是仓外插件目录；其中有独立 Git 仓库，也有未建 Git 仓库的目录。先检查目标目录的 Git 状态和脚本，不假定它们共享主体提交。`pal-backups/` 为迁移或实验备份，不接入构建。
+- `external-plugins/yomni-<name>/` 是仓外插件目录；其中有独立 Git 仓库，也有未建 Git 仓库的目录。先检查目标目录的 Git 状态和脚本，不假定它们共享主体提交。`yomni-backups/` 为迁移或实验备份，不接入构建。
 - 在功能所属位置修改源码、测试和依赖：宿主与公共包在 `pal/`，内置插件在 `pal/plugins/`，外部插件在 `external-plugins/`。内置插件依赖公开契约和 SDK，不因同仓而直接引用桌面内部服务。主体依赖变动提交根锁文件，不在子包创建独立锁。
-- 内置成品位于 `pal/apps/desktop/plugin-packages/*.pal.tgz`，同目录 `lock.json` 记录版本、来源、摘要和运行目标。缺失成品可从同仓源码生成；源码改动后用 `npm run sync:plugins -- <name>` 显式同步。普通运行和产品构建使用锁定成品。外部插件通过安装包或开发路径接入，不进入内置清单。
-- 当前文件插件 ID 是 `pal.filesystem`。同步内置成品时核对实现、配置、工具 ID、锁文件和集成行为；来源 `dirty: true` 表示成品来自未提交工作区，不能只凭记录的提交重建。现行安装机制见 `pal-docs/architecture/pal-npm-plugin-installation.md`。
+- 内置成品位于 `pal/apps/desktop/plugin-packages/*.yomni.tgz`，同目录 `lock.json` 记录版本、来源、摘要和运行目标。缺失成品可从同仓源码生成；源码改动后用 `npm run sync:plugins -- <name>` 显式同步。普通运行和产品构建使用锁定成品。外部插件通过安装包或开发路径接入，不进入内置清单。
+- 当前文件插件 ID 是 `yomni.filesystem`。同步内置成品时核对实现、配置、工具 ID、锁文件和集成行为；来源 `dirty: true` 表示成品来自未提交工作区，不能只凭记录的提交重建。现行安装机制见 `yomni-docs/architecture/yomni-npm-plugin-installation.md`。
 ## 2. 改动前的确认与范围
 
 - 开始修改代码前，先向用户复述需求、实施范围和验证方式，等待明确确认；只读排查可先做。当前或此前已确认的范围内继续实现、修复和构建，不重复询问；范围实质扩大时重新确认。
@@ -70,9 +70,9 @@
 
 ## 5. 文档位置与维护
 
-- 纯说明性文档统一放在工作区根目录 `pal-docs/`，由 `pal-docs/README.md` 导航；不要误放到 `pal/docs/` 或程序源码目录。当前行为放 `development/`、`architecture/`、`plugins/`；未实现提案放 `design/` 并标明状态；长期决策放 `decisions/YYYY-MM-DD-<topic>.md`。
+- 纯说明性文档统一放在工作区根目录 `yomni-docs/`，由 `yomni-docs/README.md` 导航；不要误放到 `pal/docs/` 或程序源码目录。当前行为放 `development/`、`architecture/`、`plugins/`；未实现提案放 `design/` 并标明状态；长期决策放 `decisions/YYYY-MM-DD-<topic>.md`。
 - 新文档用有意义的 kebab-case 文件名，按功能内聚，不为小文件堆层级。新增或迁移时更新总索引和原有引用；文档间用相对链接，代码路径注明所属仓库。功能、命令、插件 ID、目录及默认行为变化时同步维护对应说明，避免复制多份相同内容。
-- 程序或工具必需文件保留原位：本 `AGENTS.md`、运行时加载的技能 `SKILL.md` 与资源、测试需要的 Markdown 样本，以及构建或分发实际读取的 `LICENSE`、`NOTICE` 和第三方授权文件。仅供阅读的授权说明放 `pal-docs/`；不迁移生成物或第三方依赖中的文档。
+- 程序或工具必需文件保留原位：本 `AGENTS.md`、运行时加载的技能 `SKILL.md` 与资源、测试需要的 Markdown 样本，以及构建或分发实际读取的 `LICENSE`、`NOTICE` 和第三方授权文件。仅供阅读的授权说明放 `yomni-docs/`；不迁移生成物或第三方依赖中的文档。
 - 文档区位于主体代码仓库外。交付时分别说明代码提交与共享文档的保存状态，不宣称代码提交自动包含文档区内容。
 
 ## 6. 定位、开发与验证
@@ -97,7 +97,7 @@
   | 隔离开发数据 | `npm run dev -- --user-dir <目录>`；全新临时资料用 `npm run dev:fresh` |
   | 联调一个内置插件 | `npm run dev -- --plugin terminal` |
   | 联调全部内置插件 | `npm run dev:all` |
-  | 联调外部插件 | `npm run dev -- --plugin ../external-plugins/pal-bilibili-anime` |
+  | 联调外部插件 | `npm run dev -- --plugin ../external-plugins/yomni-bilibili-anime` |
   | 同步外部插件开发套件 | `npm run sync:devkit -- ../external-plugins/<name> --local` |
   | 构建桌面应用 | `npm run build` |
   | 验证并准备内置成品 | `npm run build:plugins` |
@@ -108,11 +108,11 @@
 
 - 内置包用 `npm --workspace @yomni/plugin-<name> run <script>`；外部插件在所属目录运行其 `package.json` 提供的脚本。宿主单测使用 Vitest，UI 站点浏览器测试使用 Playwright；测试命名沿用 `*.test.ts`、`*.test.mjs`、`*.spec.ts`。
 - 以改动风险选择验证：小且可逆的改动不必堆测试；行为变化或回归风险明确时添加有意义的回归测试并运行受影响套件，集成变化使用相应 `test:integration`。不要编写仅复述实现的测试。没有统一数值覆盖率门槛。
-- 如实报告命令、结果、未通过项目与运行限制；针对 UI 的构建或静态检查不能替代真实窗口及交互验收。具体开发与打包流程见 `pal-docs/development/local-development.md`。
+- 如实报告命令、结果、未通过项目与运行限制；针对 UI 的构建或静态检查不能替代真实窗口及交互验收。具体开发与打包流程见 `yomni-docs/development/local-development.md`。
 ## 7. 提交、变更记录与发布
 
 - 一个阶段完成且范围清楚时主动本地提交；仍有大量不确定或未完成内容时不提交。按实际 Git 仓库归属提交，保持主题聚焦；提交信息沿用 `feat(scope): description`、`fix(scope): description` 等惯例。PR 说明行为、关联问题、验证结果和可见 UI 截图，并指出影响独立插件的 SDK 或配置变化。
-- **每个代码提交前**，在 `pal-docs/releases/` 更新对应仓库的中文变更记录：主体和内置插件统一为 `pal/RELEASE_NOTES_ZH.md`；独立外部插件使用其对应的插件记录。一个提交涉及多个 Git 仓库时分别记录。
+- **每个代码提交前**，在 `yomni-docs/releases/` 更新对应仓库的中文变更记录：主体和内置插件统一为 `yomni/RELEASE_NOTES_ZH.md`；独立外部插件使用其对应的插件记录。一个提交涉及多个 Git 仓库时分别记录。
 - 记录按版本倒序；未发布改动写 `## 未发布`，发布时才使用实际 `## v<版本>` 并标日期。分类使用非空的 `### 新功能`、`### 修复`、`### 调整`。每次提交至少新增一条 `- **变更主题**：具体触发场景、当前行为或用户影响。（提交主题：…）`；提交后可补短哈希。重构、构建、测试、文档和纯格式调整也须如实记录，不用空泛标题充数。
 - 保留历史，不覆盖旧记录；同一未提交改动可修订原条目。提交前核对记录与 diff、检查结果和限制一致。若无权写共享文档区，应说明阻塞，不能在缺少记录时提交。
 - 用户请求 GitHub Release 时协助准备；**每个发布摘要文本必须经用户确认后才能执行发布**。

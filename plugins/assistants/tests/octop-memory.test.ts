@@ -13,7 +13,7 @@ afterEach(async () => {
   await Promise.all(instances.splice(0).map((instance) => instance.dispose()));
 });
 async function fixture(model?: AssistantMemoryPorts["model"]) {
-  const root = await mkdtemp(join(tmpdir(), "pal-octop-memory-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-octop-memory-"));
   const ports = {
     runtimeDirectory: resolve("runtime"),
     workspace: (id) => join(root, "workspaces", id),

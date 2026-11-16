@@ -191,7 +191,7 @@ export async function startKnowledgeUi(seed, options = {}) {
     events.onmessage = () => changed?.();
     window.testRefresh = () => changed?.();
     window.testTheme = (value) => themeChanged?.(value);
-    window.palPlugin = {
+    window.yomniPlugin = {
       ready: async () => {},
       snapshot: async () => (await fetch("/snapshot")).json(),
       onChanged: (fn) => {

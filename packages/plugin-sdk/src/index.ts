@@ -1,6 +1,6 @@
-export { yomni, yomni as pal } from "./pal";
+export { yomni } from "./yomni";
 /** Build-entry plumbing; plugin authors import yomni, never invoke this binder. */
-export { bindPluginModule as __bindPluginModule } from "./pal-binding";
+export { bindPluginModule as __bindPluginModule } from "./yomni-binding";
 export { definePlugin } from "./registration";
 export type { PluginRegistration, RegisteredCommand } from "./registration";
 export type {

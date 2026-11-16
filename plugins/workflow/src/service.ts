@@ -275,7 +275,7 @@ export class WorkflowService {
       throw new Error("工具调用与工作流不匹配。");
     if (action === "openCanvas") {
       if (!this.host.panels) throw new Error("右侧面板暂不可用。");
-      await this.host.panels.open("pal.workflow.canvas", flow.id, context);
+      await this.host.panels.open("yomni.workflow.canvas", flow.id, context);
       return { ok: true };
     }
     if (action === "updateGraph") {

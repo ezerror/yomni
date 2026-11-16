@@ -17,7 +17,7 @@ export function WindowTitlebar(): React.JSX.Element {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       const action = windowShortcut(event);
-      if (!action || (action === "pal.toggle-sidebar" && !navigation.sidebar))
+      if (!action || (action === "yomni.toggle-sidebar" && !navigation.sidebar))
         return;
       event.preventDefault();
       event.stopPropagation();
@@ -33,8 +33,8 @@ export function WindowTitlebar(): React.JSX.Element {
   useEffect(() => {
     const update = (event: Event) =>
       setNavigation((event as CustomEvent<typeof navigation>).detail);
-    window.addEventListener("pal.navigation-state", update);
-    return () => window.removeEventListener("pal.navigation-state", update);
+    window.addEventListener("yomni.navigation-state", update);
+    return () => window.removeEventListener("yomni.navigation-state", update);
   }, []);
   useEffect(() => {
     const close = () => setMenu("");
@@ -56,12 +56,12 @@ export function WindowTitlebar(): React.JSX.Element {
         {
           label: t("titlebar.newConversation"),
           shortcut: "Ctrl+N",
-          action: () => emit("pal.new-conversation"),
+          action: () => emit("yomni.new-conversation"),
         },
         {
           label: t("titlebar.settings"),
           shortcut: "Ctrl+,",
-          action: () => emit("pal.open-settings"),
+          action: () => emit("yomni.open-settings"),
         },
       ],
     },
@@ -91,14 +91,14 @@ export function WindowTitlebar(): React.JSX.Element {
         {
           label: t("titlebar.commandPalette"),
           shortcut: "Ctrl+Shift+P",
-          action: () => emit("pal.open-command-palette"),
+          action: () => emit("yomni.open-command-palette"),
         },
         ...(navigation.sidebar
           ? [
               {
                 label: t("titlebar.toggleSidebar"),
                 shortcut: "Ctrl+B",
-                action: () => emit("pal.toggle-sidebar"),
+                action: () => emit("yomni.toggle-sidebar"),
               },
             ]
           : []),
@@ -114,7 +114,7 @@ export function WindowTitlebar(): React.JSX.Element {
       items: [
         {
           label: t("titlebar.about"),
-          action: () => emit("pal.open-settings"),
+          action: () => emit("yomni.open-settings"),
         },
       ],
     },
@@ -126,7 +126,7 @@ export function WindowTitlebar(): React.JSX.Element {
           type="button"
           aria-label={t("titlebar.back")}
           disabled={!navigation.back}
-          onClick={() => emit("pal.navigate-back")}
+          onClick={() => emit("yomni.navigate-back")}
         >
           <ArrowLeft size={16} />
         </IconButton>
@@ -134,7 +134,7 @@ export function WindowTitlebar(): React.JSX.Element {
           type="button"
           aria-label={t("titlebar.forward")}
           disabled={!navigation.forward}
-          onClick={() => emit("pal.navigate-forward")}
+          onClick={() => emit("yomni.navigate-forward")}
         >
           <ArrowRight size={16} />
         </IconButton>
@@ -142,7 +142,7 @@ export function WindowTitlebar(): React.JSX.Element {
           <IconButton
             type="button"
             aria-label={t("titlebar.toggleSidebar")}
-            onClick={() => emit("pal.toggle-sidebar")}
+            onClick={() => emit("yomni.toggle-sidebar")}
           >
             <PanelLeft size={16} />
           </IconButton>

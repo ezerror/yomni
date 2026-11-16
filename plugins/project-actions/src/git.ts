@@ -39,7 +39,7 @@ export async function processOutput(
   successCodes: readonly number[] = [0],
 ): Promise<string> {
   signal.throwIfAborted();
-  const resource = (await commands.execute("pal.process.start", {
+  const resource = (await commands.execute("yomni.process.start", {
     mode: "pipe",
     lifetime: "request",
     executable,
@@ -62,7 +62,7 @@ export async function processOutput(
   try {
     for (;;) {
       signal.throwIfAborted();
-      const next = (await commands.execute("pal.process.read", {
+      const next = (await commands.execute("yomni.process.read", {
         processId: resource.processId,
         cursor,
         maxChars: 65536,
@@ -84,7 +84,7 @@ export async function processOutput(
     }
   } finally {
     await commands
-      .execute("pal.process.release", { processId: resource.processId })
+      .execute("yomni.process.release", { processId: resource.processId })
       .catch(() => undefined);
   }
 }

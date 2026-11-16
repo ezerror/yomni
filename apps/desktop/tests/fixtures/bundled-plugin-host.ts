@@ -61,7 +61,7 @@ export async function bundledPluginHost(root: string) {
     await localPluginSource(
       join(
         process.env.YOMNI_PLUGINS_DIR ??
-          process.env.PAL_PLUGINS_DIR ??
+          process.env.YOMNI_PLUGINS_DIR ??
           "../../plugins",
         "agent-tools",
       ),
@@ -69,7 +69,7 @@ export async function bundledPluginHost(root: string) {
     await localPluginSource(
       join(
         process.env.YOMNI_PLUGINS_DIR ??
-          process.env.PAL_PLUGINS_DIR ??
+          process.env.YOMNI_PLUGINS_DIR ??
           "../../plugins",
         "agent-support",
       ),
@@ -82,25 +82,25 @@ export async function bundledPluginHost(root: string) {
         apiVersion: 1 as const,
         main: "test",
         permissions: [
-          "pal.agent-tools.read",
-          "pal.agent-tools.execute",
-          "pal.agent-support.read",
+          "yomni.agent-tools.read",
+          "yomni.agent-tools.execute",
+          "yomni.agent-support.read",
         ],
         declarations: {},
         consumes: {
           tools: {
-            contract: "pal.agent-tools.catalog",
+            contract: "yomni.agent-tools.catalog",
             apiVersion: 1,
             autoBind: true,
           },
           execution: {
-            contract: "pal.agent-tools.execution",
+            contract: "yomni.agent-tools.execution",
             apiVersion: 1,
             transport: "reference" as const,
             autoBind: true,
           },
           prompts: {
-            contract: "pal.agent-support.prompts",
+            contract: "yomni.agent-support.prompts",
             apiVersion: 1,
             autoBind: true,
           },
@@ -133,16 +133,16 @@ export async function bundledPluginHost(root: string) {
         apiVersion: 1 as const,
         version: "1.0.0",
         main: "fixture.js",
-        permissions: ["pal.app-projects.read", "pal.app-projects.write"],
+        permissions: ["yomni.app-projects.read", "yomni.app-projects.write"],
         declarations: {},
         consumes: {
           catalog: {
-            contract: "pal.projects.catalog",
+            contract: "yomni.projects.catalog",
             apiVersion: 1,
             autoBind: true,
           },
           operations: {
-            contract: "pal.projects.operations",
+            contract: "yomni.projects.operations",
             apiVersion: 1,
             autoBind: true,
           },
@@ -161,7 +161,7 @@ export async function bundledPluginHost(root: string) {
     await localPluginSource(
       join(
         process.env.YOMNI_PLUGINS_DIR ??
-          process.env.PAL_PLUGINS_DIR ??
+          process.env.YOMNI_PLUGINS_DIR ??
           "../../plugins",
         "conversation-views",
       ),
@@ -169,7 +169,7 @@ export async function bundledPluginHost(root: string) {
     await localPluginSource(
       join(
         process.env.YOMNI_PLUGINS_DIR ??
-          process.env.PAL_PLUGINS_DIR ??
+          process.env.YOMNI_PLUGINS_DIR ??
           "../../plugins",
         "conversation-workspaces",
       ),
@@ -177,7 +177,7 @@ export async function bundledPluginHost(root: string) {
     await localPluginSource(
       join(
         process.env.YOMNI_PLUGINS_DIR ??
-          process.env.PAL_PLUGINS_DIR ??
+          process.env.YOMNI_PLUGINS_DIR ??
           "../../plugins",
         "executors",
       ),

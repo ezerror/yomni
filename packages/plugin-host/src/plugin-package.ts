@@ -44,7 +44,7 @@ const packageSchema = z
     dependencies: dependencyMap.optional(),
     optionalDependencies: dependencyMap.optional(),
     peerDependencies: dependencyMap.optional(),
-    pal: z
+    yomni: z
       .object({
         id: z.string().min(1).max(120),
         apiVersion: z.literal(1),
@@ -64,12 +64,12 @@ const packageSchema = z
 /** No script evaluation, filesystem lookup, identity inference or old-format fallback. */
 export function parsePluginNpmPackage(input: unknown): PluginNpmPackage {
   const parsed = packageSchema.parse(input);
-  if (parsed.pal.runtime === "node") nodeEntry(parsed.exports);
+  if (parsed.yomni.runtime === "node") nodeEntry(parsed.exports);
   return {
     name: parsed.name,
     version: parsed.version,
     type: parsed.type,
-    pal: parsed.pal,
+    yomni: parsed.yomni,
     ...(parsed.description === undefined
       ? {}
       : { description: parsed.description }),
@@ -106,11 +106,11 @@ export function parsePluginPackage(
   const declaration = pluginPackageDeclarationSchema.parse(
     declarationInput,
   ) as PluginPackageDeclaration;
-  if (pkg.pal.runtime === "node" && declaration.frontend !== undefined)
+  if (pkg.yomni.runtime === "node" && declaration.frontend !== undefined)
     throw new Error("Node plugin cannot declare a frontend-only entry");
-  if (pkg.pal.runtime === "frontend" && !declaration.frontend)
+  if (pkg.yomni.runtime === "frontend" && !declaration.frontend)
     throw new Error("Frontend plugin requires a named frontend");
-  if ((pkg.pal.runtime === "bundle") !== Boolean(declaration.bundle))
+  if ((pkg.yomni.runtime === "bundle") !== Boolean(declaration.bundle))
     throw new Error("Bundle declarations require the bundle runtime");
   for (const member of declaration.bundle?.members ?? [])
     if (
@@ -124,12 +124,12 @@ export function parsePluginPackage(
   const { title, frontend, ...contributions } = declaration;
   const manifest = parsePluginManifest({
     ...contributions,
-    id: pkg.pal.id,
-    apiVersion: pkg.pal.apiVersion,
+    id: pkg.yomni.id,
+    apiVersion: pkg.yomni.apiVersion,
     name: title,
     version: pkg.version,
     ...(pkg.description === undefined ? {} : { description: pkg.description }),
-    main: pkg.pal.runtime === "node" ? nodeEntry(pkg.exports) : "",
+    main: pkg.yomni.runtime === "node" ? nodeEntry(pkg.exports) : "",
     ...(frontend ? { lightweight: { frontend } } : {}),
   });
   return { package: pkg, declaration, manifest };

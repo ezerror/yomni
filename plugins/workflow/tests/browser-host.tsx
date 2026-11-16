@@ -7,7 +7,7 @@ import type {
   PluginSurfaceTheme,
 } from "@yomni/contracts";
 
-globalThis.__palTrustedRenderer = {
+globalThis.__yomniTrustedRenderer = {
   react: React,
   uiFull,
   uiMarkdown,

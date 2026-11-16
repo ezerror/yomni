@@ -296,7 +296,7 @@ describe("resolved plugin dependency plans", () => {
   it("does not create a self cycle for a permission owner using its own permission", () => {
     const plan = resolve([
       plugin("example.owner", {
-        permissions: ["example.owner.read", "pal.storage.read"],
+        permissions: ["example.owner.read", "yomni.storage.read"],
         declarations: {
           provides: {
             permissions: [

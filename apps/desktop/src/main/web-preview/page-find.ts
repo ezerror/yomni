@@ -70,7 +70,7 @@ export class PageFind {
           .catch(() => {});
     };
     const run = (url: string) => {
-      if (!url.startsWith("pal-find://action/")) return;
+      if (!url.startsWith("yomni-find://action/")) return;
       try {
         assert();
         const data = new URL(url),

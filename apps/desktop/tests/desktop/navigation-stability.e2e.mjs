@@ -20,7 +20,7 @@ const artifacts = join(
 const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
 const plugins =
-  (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) ||
+  (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) ||
   (await prepareBundledPlugins());
 const result = {
   artifacts,
@@ -34,7 +34,7 @@ let app, page;
 const call = (alias, method, input = {}) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -197,7 +197,7 @@ async function observe(name, action) {
   if (
     !(
       process.env.YOMNI_NAV_RECORD_CONTROLS ??
-      process.env.PAL_NAV_RECORD_CONTROLS
+      process.env.YOMNI_NAV_RECORD_CONTROLS
     )
   )
     assert.deepEqual(
@@ -277,15 +277,15 @@ try {
     );
   assert.ok(ids.length > 3, "Real bundled workbenches are available");
   const layouts =
-    (process.env.YOMNI_NAV_LIFECYCLE_ONLY ?? process.env.PAL_NAV_LIFECYCLE_ONLY)
+    (process.env.YOMNI_NAV_LIFECYCLE_ONLY)
       ? []
-      : (process.env.YOMNI_NAV_BASELINE ?? process.env.PAL_NAV_BASELINE)
+      : (process.env.YOMNI_NAV_BASELINE)
         ? [
-            (process.env.YOMNI_NAV_BASELINE ?? process.env.PAL_NAV_BASELINE) ===
+            (process.env.YOMNI_NAV_BASELINE) ===
             "1"
               ? "rail"
               : (process.env.YOMNI_NAV_BASELINE ??
-                process.env.PAL_NAV_BASELINE),
+                process.env.YOMNI_NAV_BASELINE),
           ]
         : ["rail", "mixed", "merged"];
   for (const layout of layouts) {
@@ -296,7 +296,7 @@ try {
           (layout === "mixed" && ["plugins", "connectors"].includes(id)),
       );
     for (const theme of (process.env.YOMNI_NAV_BASELINE ??
-    process.env.PAL_NAV_BASELINE)
+    process.env.YOMNI_NAV_BASELINE)
       ? ["light"]
       : ["light", "dark"]) {
       await page.getByRole("button", { name: "账户菜单", exact: true }).click();
@@ -311,7 +311,7 @@ try {
         })
         .click();
       for (const width of (process.env.YOMNI_NAV_BASELINE ??
-      process.env.PAL_NAV_BASELINE)
+      process.env.YOMNI_NAV_BASELINE)
         ? [1280]
         : [1280, 900]) {
         await window.evaluate(
@@ -379,21 +379,21 @@ try {
   }
   if (
     process.env.YOMNI_NAV_RECORD_CONTROLS ??
-    process.env.PAL_NAV_RECORD_CONTROLS
+    process.env.YOMNI_NAV_RECORD_CONTROLS
   )
     assert.ok(
       result.cases.every((item) => item.changes.length === 0),
       "Baseline controls changed during chat navigation",
     );
-  const entryId = "pal.knowledge.workbench";
+  const entryId = "yomni.knowledge.workbench";
   assert.ok(ids.includes(entryId), "The real knowledge workbench is available");
   for (const enabled of [false, true]) {
     const preparation = await call("pluginManagement", "prepareEnable", {
-      id: "pal.knowledge",
+      id: "yomni.knowledge",
       enabled,
     });
     await call("pluginManagement", "setEnabled", {
-      id: "pal.knowledge",
+      id: "yomni.knowledge",
       enabled,
       ...(preparation?.token ? { token: preparation.token } : {}),
     });
@@ -402,7 +402,7 @@ try {
     );
     for (const id of ids.filter((id) => id !== entryId))
       await expect(page.locator(`[data-workbench-id="${id}"]`)).toHaveCount(1);
-    result.directoryChanges.push({ owner: "pal.knowledge", enabled });
+    result.directoryChanges.push({ owner: "yomni.knowledge", enabled });
   }
   await capture("directory-restored");
   assert.deepEqual(result.pageErrors, []);

@@ -6,7 +6,7 @@ export function detailWidthKey(
   projectId: string,
   contributionId: string,
 ): string {
-  return `pal.workbench.detail-width.v1:${[projectId, contributionId].map(encodeURIComponent).join(":")}`;
+  return `yomni.workbench.detail-width.v1:${[projectId, contributionId].map(encodeURIComponent).join(":")}`;
 }
 
 export function readDetailWidth(key: string): number {

@@ -49,7 +49,7 @@ export function settingsCommands(
           projectId ?? undefined,
         );
         execution.context.signal.throwIfAborted();
-        if (definition.id === "pal.agents.settings.save") {
+        if (definition.id === "yomni.agents.settings.save") {
           const value = input as SaveInput;
           if (
             value.profile.selection &&
@@ -62,7 +62,7 @@ export function settingsCommands(
             value.revision,
             value.profile,
           );
-        } else if (definition.id === "pal.agents.settings.mutate") {
+        } else if (definition.id === "yomni.agents.settings.mutate") {
           const value = input as MutateInput;
           await store.mutate(
             projectId,
@@ -73,7 +73,7 @@ export function settingsCommands(
             locale,
           );
         }
-        if (definition.id !== "pal.agents.settings.read") host.invalidateUi?.();
+        if (definition.id !== "yomni.agents.settings.read") host.invalidateUi?.();
         return { ...store.snapshot(projectId), options, projectId };
       } catch (error) {
         console.warn("Agent settings operation failed", error);

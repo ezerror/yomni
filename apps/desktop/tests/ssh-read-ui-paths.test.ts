@@ -87,7 +87,7 @@ it("built file browser passes IPC, service and registry without project probes o
       {} as never,
     );
     const request = {
-      id: "pal.file-manager.panel",
+      id: "yomni.file-manager.panel",
       sessionId: "11111111-1111-4111-8111-111111111111",
       locale: "en",
     };
@@ -107,7 +107,7 @@ it("built file browser passes IPC, service and registry without project probes o
         id,
         input,
       );
-    const expanded = await command("pal.file-manager.list", { path: "folder" });
+    const expanded = await command("yomni.file-manager.list", { path: "folder" });
     expect(expanded).toMatchObject({ result: { path: "folder" } });
     // File commands now resolve approved paths at their execution boundary.
     expect(requests.some((item) => item.operation === "realpath")).toBe(true);
@@ -115,7 +115,7 @@ it("built file browser passes IPC, service and registry without project probes o
       { operation: "readdir", path: "ssh://test/project/folder" },
     ]);
     expect(notify).not.toHaveBeenCalled();
-    const nested = await command("pal.file-manager.list", {
+    const nested = await command("yomni.file-manager.list", {
       path: "folder/nested",
     });
     expect(nested).toMatchObject({
@@ -125,12 +125,12 @@ it("built file browser passes IPC, service and registry without project probes o
       },
     });
     expect(notify).not.toHaveBeenCalled();
-    await command("pal.file-manager.list", { path: "" });
+    await command("yomni.file-manager.list", { path: "" });
     expect(notify).not.toHaveBeenCalled();
-    await command("pal.file-manager.create", { path: "new.txt", kind: "file" });
+    await command("yomni.file-manager.create", { path: "new.txt", kind: "file" });
     expect(notify).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledWith({
-      owner: "pal.file-manager",
+      owner: "yomni.file-manager",
       sessionId: request.sessionId,
     });
   } finally {
@@ -145,7 +145,7 @@ it("validates readonly action declarations and preserves mutation/unknown invali
   const actions = ["list"];
   const contribution = {
     id: "example.panel",
-    slot: "pal.ui.panel" as const,
+    slot: "yomni.ui.panel" as const,
     actions: ["list", "save"],
     readOnlyActions: actions,
     requiredPermissions: [],

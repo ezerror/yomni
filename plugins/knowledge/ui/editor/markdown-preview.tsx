@@ -13,7 +13,7 @@ export function KnowledgeMarkdown({
   useEffect(() => {
     let active = true;
     const references = [
-      ...new Set(content.match(/pal-asset:[a-zA-Z0-9-]+/g) ?? []),
+      ...new Set(content.match(/yomni-asset:[a-zA-Z0-9-]+/g) ?? []),
     ];
     void Promise.all(
       references.map(async (url) => {
@@ -33,7 +33,7 @@ export function KnowledgeMarkdown({
   return (
     <MarkdownView
       urlTransform={(url, key) =>
-        key === "src" && url.startsWith("pal-asset:")
+        key === "src" && url.startsWith("yomni-asset:")
           ? (assets[url] ?? "")
           : defaultUrlTransform(url)
       }

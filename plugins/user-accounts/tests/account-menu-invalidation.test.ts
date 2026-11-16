@@ -22,8 +22,8 @@ const state = vi.hoisted(() => ({
   readPreferences: vi.fn(),
   preferences: {
     mode: "light" as "light" | "dark",
-    lightThemeId: "pal",
-    darkThemeId: "pal",
+    lightThemeId: "yomni",
+    darkThemeId: "yomni",
   },
 }));
 vi.mock("react", async (original) => ({
@@ -118,8 +118,8 @@ beforeEach(() => {
   state.stops = [];
   state.preferences = {
     mode: "light",
-    lightThemeId: "pal",
-    darkThemeId: "pal",
+    lightThemeId: "yomni",
+    darkThemeId: "yomni",
   };
   state.readPreferences.mockImplementation(() => state.preferences);
   state.catalog.mockResolvedValue(catalog("First theme"));

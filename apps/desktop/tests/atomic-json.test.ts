@@ -43,7 +43,7 @@ it("retries transient Windows replacement conflicts without deleting the old fil
 it.runIf(process.platform === "win32")(
   "survives replacement contention longer than the old retry window",
   async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-json-long-retry-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-json-long-retry-"));
     const actual =
       await vi.importActual<typeof import("node:fs/promises")>(
         "node:fs/promises",
@@ -95,7 +95,7 @@ it("permanent replacement failure preserves the original and cleans its own temp
   }
 });
 it("preserves the previous composition layer when replacement fails", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-layer-fail-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-layer-fail-"));
   try {
     const path = join(root, "config.yml");
     const original =
@@ -120,7 +120,7 @@ it("preserves the previous composition layer when replacement fails", async () =
   }
 });
 it("does not overwrite an existing composition layer when reading it fails", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-layer-read-fail-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-layer-read-fail-"));
   try {
     const path = join(root, "config.yml");
     const original = "# keep this user configuration\nversion: 1\n";
@@ -138,7 +138,7 @@ it("does not overwrite an existing composition layer when reading it fails", asy
   }
 });
 it("does not rewrite a malformed composition layer", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-layer-parse-fail-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-layer-parse-fail-"));
   try {
     const path = join(root, "config.yml");
     const original = "# keep this user configuration\nprofiles: [\n";
@@ -153,7 +153,7 @@ it("does not rewrite a malformed composition layer", async () => {
   }
 });
 it("can remove the same plugin override repeatedly without leaving a scalar", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-layer-remove-repeat-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-layer-remove-repeat-"));
   try {
     const path = join(root, "config.yml");
     await setLayerEnabled(path, "default", "example.plugin", true);

@@ -23,8 +23,8 @@ async function fixture(
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.agent-support.manage"],
-      optionalPermissions: ["pal.agent-support.manage"],
+      permissions: ["yomni.agent-support.manage"],
+      optionalPermissions: ["yomni.agent-support.manage"],
       declarations: {},
       provides: {
         "example.cleanup.agent-support.cleanups":
@@ -73,7 +73,7 @@ it("drains a second deletion arriving during a cleanup pass without depending on
     b.id,
   ]);
   expect(
-    f.runtime.list().some((entry) => entry.manifest.id === "pal.runs"),
+    f.runtime.list().some((entry) => entry.manifest.id === "yomni.runs"),
   ).toBe(false);
 });
 
@@ -121,9 +121,9 @@ it("retries cleanup after provider recovery independently of a corrupt Run obser
       throw new Error("Provider storage is temporarily unavailable");
   });
   const f = await fixture(deliver);
-  await mkdir(join(f.root, "pal.runs"), { recursive: true });
+  await mkdir(join(f.root, "yomni.runs"), { recursive: true });
   await writeFile(
-    join(f.root, "pal.runs", "observations.json"),
+    join(f.root, "yomni.runs", "observations.json"),
     "not valid JSON",
   );
   const record = await f.records.create({ title: "Delete" });

@@ -1,6 +1,6 @@
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTool } from "@yomni/plugin-sdk/agent";
 import { normalizeQuestion, Questions } from "./questions";
@@ -69,12 +69,12 @@ const activateContributions: PluginModule["activate"] = async (host) => {
     ...registered,
     services: {
       ...registered?.services,
-      "pal.interaction.questions": {
-        contract: "pal.run.questions",
+      "yomni.interaction.questions": {
+        contract: "yomni.run.questions",
         apiVersion: 1,
         methods: {
           list: {
-            requiredPermissions: ["pal.runs.interact"],
+            requiredPermissions: ["yomni.runs.interact"],
             async call(input, context) {
               const value = input as { sessionId?: unknown; runId?: unknown };
               if (
@@ -92,7 +92,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             },
           },
           respond: {
-            requiredPermissions: ["pal.runs.interact"],
+            requiredPermissions: ["yomni.runs.interact"],
             async call(input, context) {
               const value = input as {
                 sessionId?: unknown;

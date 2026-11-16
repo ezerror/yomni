@@ -26,8 +26,8 @@ const config = join(artifacts, "default.yml");
 await writeFile(
   config,
   (await readFile(join(appRoot, "config/default.yml"), "utf8")).replace(
-    "pal.user-accounts: { enabled: true }",
-    "pal.user-accounts: { enabled: false }",
+    "yomni.user-accounts: { enabled: true }",
+    "yomni.user-accounts: { enabled: false }",
   ),
 );
 const bootstrap = join(artifacts, "bootstrap.mjs");
@@ -73,7 +73,7 @@ try {
     if (["error", "warning"].includes(message.type()))
       logs.push(message.text());
   });
-  await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await page.reload();
   await page
@@ -99,7 +99,7 @@ try {
   const list = () =>
     nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "workflowQuery",
       "list",
       { args: [] },

@@ -122,7 +122,7 @@ export function WorkspaceModeRenderer({
       (item) =>
         item.id === id &&
         item.owner === entry?.item.owner &&
-        item.slot === "pal.ui.panel",
+        item.slot === "yomni.ui.panel",
     );
     if (!descriptor)
       throw new Error("Panel is unavailable for this workspace mode");

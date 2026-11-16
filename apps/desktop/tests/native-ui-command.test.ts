@@ -19,7 +19,7 @@ it("binds native preparation commands to the host frame, project and declared UI
         {
           id: "example.microphone",
           owner: "example",
-          slot: "pal.conversation.composer",
+          slot: "yomni.conversation.composer",
           audioInput: {
             contributionId: "example.transcribe",
             prepareCommand: "example.prepare",
@@ -40,7 +40,7 @@ it("binds native preparation commands to the host frame, project and declared UI
     .mocked(ipcMain.handle)
     .mock.calls.slice()
     .reverse()
-    .find(([name]) => name === "pal.ui.command.execute")![1];
+    .find(([name]) => name === "yomni.ui.command.execute")![1];
   const sender = { mainFrame: {} };
   const event = { sender, senderFrame: sender.mainFrame } as never;
   const input = {
@@ -85,8 +85,8 @@ it("admits only a declared preparation command and revokes it with its UI", asyn
   );
   const declaration = {
     id: "example.microphone",
-    slot: "pal.conversation.composer" as const,
-    requiredPermissions: ["pal.audio.record"],
+    slot: "yomni.conversation.composer" as const,
+    requiredPermissions: ["yomni.audio.record"],
     audioInput: {
       contributionId: "example.transcribe",
       prepareCommand: "example.prepare",

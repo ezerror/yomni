@@ -147,7 +147,7 @@ try {
   assert.equal(
     await transfer.evaluate(
       (dt) =>
-        JSON.parse(dt.getData("application/x-pal-knowledge")).items.length,
+        JSON.parse(dt.getData("application/x-yomni-knowledge")).items.length,
     ),
     2,
   );

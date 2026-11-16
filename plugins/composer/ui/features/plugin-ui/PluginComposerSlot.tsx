@@ -18,7 +18,7 @@ export function PluginComposerSlot({
 }) {
   const { sessionId } = usePluginUi();
   const accessories = useRef<HTMLDivElement>(null);
-  const items = useUiPosition("pal.conversation.composer").filter(item => sessionId && !item.audioInput);
+  const items = useUiPosition("yomni.conversation.composer").filter(item => sessionId && !item.audioInput);
   const itemKey = items.map((item) => item.id).join(",");
   useLayoutEffect(() => {
     const element = accessories.current;
@@ -59,7 +59,7 @@ export function PluginComposerActionsSlot({
   onInsertText,
 }: { disabled: boolean } & AudioComposerCallbacks) {
   const { sessionId } = usePluginUi();
-  const items = useUiPosition("pal.conversation.composer").filter(item => item.audioInput);
+  const items = useUiPosition("yomni.conversation.composer").filter(item => item.audioInput);
   if (!items.length) return null;
   return (
     <div className="plugin-composer-actions">
@@ -78,7 +78,7 @@ export function PluginComposerActionsSlot({
 /** Shared position below the composer; every active plugin uses the same rules. */
 export function PluginComposerDockSlot() {
   const { sessionId } = usePluginUi();
-  const items = useUiPosition("pal.conversation.composer.dock");
+  const items = useUiPosition("yomni.conversation.composer.dock");
   if (!items.length) return null;
   return (
     <ChatComposerAccessoryDock>

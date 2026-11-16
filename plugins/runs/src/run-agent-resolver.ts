@@ -58,7 +58,7 @@ export class RunAgentResolver {
     return (
       tool.requiredPermissions.some(
         (permission) =>
-          permission === "pal.fs.write" || permission === "pal.process.spawn",
+          permission === "yomni.fs.write" || permission === "yomni.process.spawn",
       ) && !this.isReadOnlyTool(name, context, input)
     );
   }
@@ -83,7 +83,7 @@ export class RunAgentResolver {
         tool.concurrency === "independent-read") &&
       !tool.requiredPermissions.some(
         (permission) =>
-          permission === "pal.fs.write" || permission === "pal.process.spawn",
+          permission === "yomni.fs.write" || permission === "yomni.process.spawn",
       )
     );
   }
@@ -172,7 +172,7 @@ export class RunAgentResolver {
                 ? [
                     {
                       id: "execution-mode",
-                      owner: "pal.host",
+                      owner: "yomni.host",
                       source: "Execution mode",
                       text: modeInstructions()!,
                     },
@@ -182,7 +182,7 @@ export class RunAgentResolver {
                 ? [
                     {
                       id: "delegate-role",
-                      owner: "pal.host",
+                      owner: "yomni.host",
                       source: delegate.primary
                         ? "Selected assistant"
                         : delegate.independent
@@ -196,7 +196,7 @@ export class RunAgentResolver {
                 ? [
                     {
                       id: "selected-team",
-                      owner: "pal.host",
+                      owner: "yomni.host",
                       source: "Team coordination",
                       text: "The user selected a team. For substantive creation, coding, investigation or review work, inspect the configured members and actually delegate a suitable bounded task using the available delegation tools. A single-file feature still qualifies: delegate implementation to a member with write tools, or delegate planning/review to a read-only member while implementing yourself. Do not treat small file count as a reason to skip collaboration, even if the saved role allows simple tasks to be done directly. Simple conversation or a user request to work without delegation may be handled directly. Respect each member's tools; never assume write access or expand permissions. Give concrete responsibilities, workspace/file scope and acceptance criteria. Avoid concurrent edits to the same files, wait for member reports, verify and integrate their results before final delivery. Keep collaboration proportional to the task: normally use one focused review pass, address confirmed material findings, then run targeted checks yourself. Do not restart a broad review after each edit or pursue speculative edge cases indefinitely. Once the requested acceptance criteria are met, deliver the result and state any verification limitations. If delegation is unavailable or fails, explain the limitation truthfully and continue only within the available authority; never claim a delegation that did not happen.",
                     },

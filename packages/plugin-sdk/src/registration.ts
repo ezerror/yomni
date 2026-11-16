@@ -9,7 +9,7 @@ import type {
   PluginSlotContribution,
   PluginPermissionDefinition,
 } from "@yomni/contracts/plugin";
-import { withPalRegistration } from "./pal-binding";
+import { withYomniRegistration } from "./yomni-binding";
 
 /** A callable command uses the same contract in registration and host dispatch. */
 export type RegisteredCommand = Pick<
@@ -130,7 +130,7 @@ export function definePlugin<Context extends PluginContext = PluginContext>(
             },
           },
         };
-        extras = await withPalRegistration(context, registration, () =>
+        extras = await withYomniRegistration(context, registration, () =>
           setup(registration),
         );
       } finally {

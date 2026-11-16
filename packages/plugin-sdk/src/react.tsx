@@ -5,7 +5,7 @@ import {
   type ButtonHTMLAttributes,
 } from "react";
 import { settingsStyle } from "./settings-style";
-import { yomni } from "./frontend-pal";
+import { yomni } from "./frontend-yomni";
 import { createRoot } from "react-dom/client";
 import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 
@@ -73,7 +73,7 @@ export function SettingsPage({
     void yomni.ready().catch(() => {});
   }, []);
   return (
-    <main className="pal-sdk-settings">
+    <main className="yomni-sdk-settings">
       <h2>{title}</h2>
       {children}
     </main>
@@ -84,7 +84,7 @@ export function SettingsCard({
   title,
 }: PropsWithChildren<{ title: string }>) {
   return (
-    <section className="pal-sdk-card">
+    <section className="yomni-sdk-card">
       <h3 style={{ marginTop: 0 }}>{title}</h3>
       {children}
     </section>
@@ -95,7 +95,7 @@ export function Field({
   label,
 }: PropsWithChildren<{ label: string }>) {
   return (
-    <label className="pal-sdk-field">
+    <label className="yomni-sdk-field">
       <span>{label}</span>
       {children}
     </label>
@@ -106,7 +106,7 @@ export function Button(props: ButtonHTMLAttributes<HTMLButtonElement>) {
     <button
       type="button"
       {...props}
-      className={["pal-sdk-button", props.className].filter(Boolean).join(" ")}
+      className={["yomni-sdk-button", props.className].filter(Boolean).join(" ")}
     />
   );
 }

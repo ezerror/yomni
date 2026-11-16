@@ -81,7 +81,7 @@ describe("embedded access declarations", () => {
         .filter(
           (entry) =>
             entry.isDirectory() &&
-            existsSync(join(directory, entry.name, "pal-manifest.json")),
+            existsSync(join(directory, entry.name, "yomni-manifest.json")),
         )
         .map((entry) => readPluginManifest(join(directory, entry.name))),
     ];

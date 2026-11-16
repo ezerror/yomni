@@ -26,8 +26,8 @@ const config = join(artifacts, "default.yml");
 await writeFile(
   config,
   (await readFile(join(appRoot, "config/default.yml"), "utf8")).replace(
-    "pal.user-accounts: { enabled: true }",
-    "pal.user-accounts: { enabled: false }",
+    "yomni.user-accounts: { enabled: true }",
+    "yomni.user-accounts: { enabled: false }",
   ),
 );
 const bootstrap = join(artifacts, "bootstrap.mjs");
@@ -93,13 +93,13 @@ try {
       logs.push(message.text());
     }
   });
-  await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await page.reload();
   const call = (alias, method, input = {}) =>
     nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       alias,
       method,
       input,
@@ -450,7 +450,7 @@ try {
     path: join(artifacts, "assistant-menu-dark-narrow.png"),
   });
   await page.keyboard.press("Escape");
-  await page.evaluate(() => localStorage.setItem("pal.locale", "en"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
   await page.reload();
   await expect(
     page.getByRole("button", {

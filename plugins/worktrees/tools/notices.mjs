@@ -20,7 +20,7 @@ for (const [entry, platform] of [["src/index.ts", "node"]]) {
     }
   }
 }
-const chunks = ["Third-party software bundled with pal.worktrees. System Git is required separately and is not redistributed.\n"];
+const chunks = ["Third-party software bundled with yomni.worktrees. System Git is required separately and is not redistributed.\n"];
 const missing = [];
 for (const directory of [...packages].sort()) {
   const pkg = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));

@@ -3,32 +3,32 @@ import type { AgentPluginContributions } from "./agent-contributions";
 export const PLUGIN_API_VERSION = 1 as const;
 
 export type PluginPermission =
-  | "pal.fs.read"
-  | "pal.fs.write"
+  | "yomni.fs.read"
+  | "yomni.fs.write"
   | (string & {})
-  | "pal.desktop.windows"
-  | "pal.host.inject"
-  | "pal.prompts.read"
-  | "pal.prompts.write"
-  | "pal.plugins.manage"
-  | "pal.history.read"
-  | "pal.history.write"
-  | "pal.runs.observe"
-  | "pal.runs.interact"
-  | "pal.runs.intercept"
-  | "pal.tools.intercept"
-  | "pal.notifications.show"
-  | "pal.runs.schedule"
-  | "pal.runs.delegate"
-  | "pal.models.generate"
-  | "pal.audio.record"
-  | "pal.fs.read"
-  | "pal.fs.write"
-  | "pal.process.spawn"
-  | "pal.network.fetch"
-  | "pal.browser.control"
-  | "pal.storage.read"
-  | "pal.storage.write";
+  | "yomni.desktop.windows"
+  | "yomni.host.inject"
+  | "yomni.prompts.read"
+  | "yomni.prompts.write"
+  | "yomni.plugins.manage"
+  | "yomni.history.read"
+  | "yomni.history.write"
+  | "yomni.runs.observe"
+  | "yomni.runs.interact"
+  | "yomni.runs.intercept"
+  | "yomni.tools.intercept"
+  | "yomni.notifications.show"
+  | "yomni.runs.schedule"
+  | "yomni.runs.delegate"
+  | "yomni.models.generate"
+  | "yomni.audio.record"
+  | "yomni.fs.read"
+  | "yomni.fs.write"
+  | "yomni.process.spawn"
+  | "yomni.network.fetch"
+  | "yomni.browser.control"
+  | "yomni.storage.read"
+  | "yomni.storage.write";
 
 export interface PluginDependency {
   readonly id: string;
@@ -67,24 +67,24 @@ export interface PluginManifest {
   readonly promptSections?: readonly PromptSectionDeclaration[];
   /** UI slots allowed during activation; undeclared slots reject the plugin. */
   readonly extensions?: readonly (
-    | "pal.ui.panel"
-    | "pal.ui.workbench"
-    | "pal.conversation.welcome.hero"
-    | "pal.conversation.welcome.context"
-    | "pal.conversation.welcome.body"
-    | "pal.conversation.before-composer"
-    | "pal.conversation.header"
-    | "pal.conversation.composer"
-    | "pal.conversation.composer.dock"
-    | "pal.sidebar.footer.action"
-    | "pal.settings.general.item"
-    | "pal.settings.theme.item"
-    | "pal.composer.environment"
-    | "pal.conversation.stage"
-    | "pal.window.overlay"
-    | "pal.tool.result"
-    | "pal.tool.approval"
-    | "pal.ui.settings"
+    | "yomni.ui.panel"
+    | "yomni.ui.workbench"
+    | "yomni.conversation.welcome.hero"
+    | "yomni.conversation.welcome.context"
+    | "yomni.conversation.welcome.body"
+    | "yomni.conversation.before-composer"
+    | "yomni.conversation.header"
+    | "yomni.conversation.composer"
+    | "yomni.conversation.composer.dock"
+    | "yomni.sidebar.footer.action"
+    | "yomni.settings.general.item"
+    | "yomni.settings.theme.item"
+    | "yomni.composer.environment"
+    | "yomni.conversation.stage"
+    | "yomni.window.overlay"
+    | "yomni.tool.result"
+    | "yomni.tool.approval"
+    | "yomni.ui.settings"
   )[];
   /** Runtime extensions without a dedicated manifest catalog. Declaration never grants permissions. */
   readonly contributions?: readonly Exclude<
@@ -600,7 +600,7 @@ export interface ContextContribution {
   ): Promise<readonly Omit<ContextSnippet, "owner">[]>;
 }
 
-/** External editor launcher owned by a plugin. Requires `pal.process.spawn`. */
+/** External editor launcher owned by a plugin. Requires `yomni.process.spawn`. */
 export interface ProjectOpenerContribution {
   /** Globally unique and prefixed with the owning plugin id. */
   readonly id: string;

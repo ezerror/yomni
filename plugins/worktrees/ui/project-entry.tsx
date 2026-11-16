@@ -28,7 +28,7 @@ export default function WorkspaceEntry({ api }: { api: Api }) {
   const load = async () => {
     try {
       const next = await api.command.execute<State>(
-        "pal.worktrees.project.load",
+        "yomni.worktrees.project.load",
         {},
       );
       if (!api.signal.aborted) {
@@ -49,7 +49,7 @@ export default function WorkspaceEntry({ api }: { api: Api }) {
     if (busy) return;
     setBusy(true);
     try {
-      await api.command.execute("pal.worktrees.project.select", {
+      await api.command.execute("yomni.worktrees.project.select", {
         id,
         ...(ref ? { ref } : {}),
       });
@@ -93,7 +93,7 @@ export default function WorkspaceEntry({ api }: { api: Api }) {
           {
             label: "新建工作树",
             icon: GitFork,
-            checked: data?.settings.enabled,
+            checked: Boolean(data?.settings.enabled),
             disabled: busy || !data?.repository,
             onSelect: () => void select("new"),
           },

@@ -15,7 +15,7 @@ import { visualizationDirective, visualizationParts } from "../src/reference";
 import { visualizationDocument } from "../src/runtime";
 
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-artifact-store-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-artifact-store-"));
   const storage = join(root, "plugin/artifacts");
   const scope = (sessionId = "one", projectId = "p") => {
     const artifactPath = join(storage, "2026/10/27", sessionId);

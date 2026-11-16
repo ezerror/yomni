@@ -4,7 +4,7 @@ import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-brand-logo-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-brand-logo-"));
 const output = resolve("artifacts/desktop/brand-logo");
 await mkdir(output, { recursive: true });
 const env = {
@@ -34,11 +34,11 @@ try {
     await page.evaluate(
       ({ mode, accent }) => {
         localStorage.setItem(
-          "pal.theme",
+          "yomni.theme",
           JSON.stringify({
             mode,
-            lightThemeId: "pal",
-            darkThemeId: "pal",
+            lightThemeId: "yomni",
+            darkThemeId: "yomni",
             ...(accent !== "#ef6624"
               ? { lightAccent: accent, darkAccent: accent }
               : {}),

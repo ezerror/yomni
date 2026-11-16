@@ -54,7 +54,7 @@ const profile: ModelProfile = {
 
 describe("model settings boundaries", () => {
   it("uses catalog output facts only for an exact provider endpoint during discovery", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "pal-discovery-"));
+    const dir = await mkdtemp(join(tmpdir(), "yomni-discovery-"));
     paths.push(dir);
 
     const catalog: {
@@ -96,7 +96,7 @@ describe("model settings boundaries", () => {
   });
 
   it("persists embedding services and probes their embedding endpoint", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "pal-embedding-"));
+    const dir = await mkdtemp(join(tmpdir(), "yomni-embedding-"));
     paths.push(dir);
     const { client: repository, close } = await modelOwnerFixture(dir);
     runtimes.push(close);
@@ -183,7 +183,7 @@ describe("model settings boundaries", () => {
     ).not.toThrow();
   });
   it("persists ordered models and overrides without leaking the key or writing during probes", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "pal-settings-"));
+    const dir = await mkdtemp(join(tmpdir(), "yomni-settings-"));
     paths.push(dir);
     const file = join(dir, "profiles.json");
     const { client: repository, close } = await modelOwnerFixture(dir);

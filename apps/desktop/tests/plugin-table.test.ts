@@ -15,7 +15,7 @@ test("portable tables validate dimensions and retain plain text", async () => {
     "example.table",
     {
       id: "example.table.panel",
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
       requiredPermissions: [],
       render: async () => ({
         title: "Data",

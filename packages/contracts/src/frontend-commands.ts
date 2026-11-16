@@ -21,7 +21,7 @@ export const FRONTEND_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
     "open-panel",
     "open-file",
   ].map((operation) => ({
-    id: `pal.frontend.${operation}`,
+    id: `yomni.frontend.${operation}`,
     title: operation,
     visibility: "public" as const,
     readOnly: !["set-theme", "request-conversation", "settings"].includes(
@@ -29,9 +29,9 @@ export const FRONTEND_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
     ),
     requiredPermissions:
       operation === "extract-conversation-attachment"
-        ? ["pal.history.read"]
+        ? ["yomni.history.read"]
         : operation === "copy-text"
-          ? ["pal.clipboard.write"]
+          ? ["yomni.clipboard.write"]
           : [],
     inputSchema: {
       type: "object",

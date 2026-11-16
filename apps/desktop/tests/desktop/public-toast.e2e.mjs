@@ -34,10 +34,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ...((process.env.YOMNI_TEST_BROWSER)
       ? {
           executablePath:
-            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+            process.env.YOMNI_TEST_BROWSER,
         }
       : process.platform === "win32"
         ? { channel: "msedge" }
@@ -52,7 +52,7 @@ try {
   });
   const close = page.getByRole("button", { name: "关闭提示" }).first();
   await expect(close).toHaveCSS("opacity", "0");
-  const wrapper = page.locator(".pal-toast-wrap").first();
+  const wrapper = page.locator(".yomni-toast-wrap").first();
   const box = await wrapper.boundingBox();
   // The padded area outside the toast body must also reveal the button.
   await page.mouse.move(box.x + box.width - 2, box.y + 2);

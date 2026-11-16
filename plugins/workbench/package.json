@@ -5,7 +5,7 @@
   "description": "Application workbench composed from public plugin services",
   "license": "GPL-3.0-only",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -37,11 +37,11 @@
     "zod": "^3.24.1",
     "@yomni/ui-runtime": "0.1.0"
   },
-  "pal": {
-    "id": "pal.app-shell",
+  "yomni": {
+    "id": "yomni.app-shell",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

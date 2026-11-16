@@ -60,7 +60,7 @@ export async function agentToolsRuntime(options: {
   const directory =
     options.root ?? (await mkdtemp(join(tmpdir(), "tool-owner-runtime-")));
   const enabled = new Set([
-    "pal.agent-tools",
+    "yomni.agent-tools",
     "test.tool-consumer",
     ...options.sources.map((source) => source.manifest.id),
   ]);
@@ -85,9 +85,9 @@ export async function agentToolsRuntime(options: {
       apiVersion: 1,
       main: "test",
       permissions: [
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
         ...(options.consumerPermissions ?? []),
       ],
       declarations: {},

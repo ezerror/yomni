@@ -1,0 +1,175 @@
+{
+  "title": "System components",
+  "icon": "box",
+  "category": "system",
+  "author": "Yomni",
+  "requiresHost": {
+    "yomni.plugins.bundle": 1
+  },
+  "locales": {
+    "zh": {
+      "name": "系统组件",
+      "description": "应用外壳、核心服务与原生平台组件。"
+    }
+  },
+  "bundle": {
+    "members": [
+      {
+        "id": "yomni.agent-support",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.agent-tools",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.app-conversations",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.app-projects",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.app-shell",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.app-workspaces",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.commands",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.composer",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.configuration",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.content",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.conversation-workflow",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.conversations",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.desktop-composer-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.desktop-content-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.desktop-data-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.desktop-models-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.desktop-tools-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.desktop-workspace-client",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.extensions",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.history-search",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.link-preview",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.native-browser",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.native-directory-grants",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.native-network",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.native-storage",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.native-workspace",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.platform-electron",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.platform-native-notifications",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.plugin-manager",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.plugins",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.run-state",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.runs",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.settings",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.skills",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.storage-usage",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.ui-frames",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.updates",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.user-accounts",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.workspace-resources",
+        "version": "1.0.0"
+      }
+    ]
+  }
+}

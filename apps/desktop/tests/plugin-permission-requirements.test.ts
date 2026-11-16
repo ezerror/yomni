@@ -13,22 +13,22 @@ const consumer = () =>
     version: "1",
     apiVersion: 1,
     main: "index.js",
-    permissions: ["example.records.write", "pal.fs.read"],
+    permissions: ["example.records.write", "yomni.fs.read"],
     declarations: {},
   });
 
 it("admits plugin-defined authority without baking its namespace into the host", () => {
   const requirements = requiredHostCapabilities(consumer());
-  expect(requirements["pal.permissions.providers"]).toBe(1);
-  expect(requirements["pal.permission.fs.read"]).toBe(1);
+  expect(requirements["yomni.permissions.providers"]).toBe(1);
+  expect(requirements["yomni.permission.fs.read"]).toBe(1);
   expect(
     Object.keys(requirements).some((key) => key.includes("records.write")),
   ).toBe(false);
   expect(hostCompatibilityIssues(consumer())).toEqual([]);
-  const { ["pal.permissions.providers"]: _unsupported, ...older } =
+  const { ["yomni.permissions.providers"]: _unsupported, ...older } =
     HOST_CAPABILITIES;
   expect(hostCompatibilityIssues(consumer(), older)).toEqual([
-    "Unsupported host capability: pal.permissions.providers@1",
+    "Unsupported host capability: yomni.permissions.providers@1",
   ]);
 });
 
@@ -52,9 +52,9 @@ it("still refuses a missing permission provider before executing consumer code",
 it("keeps explicit future host capability requirements authoritative", () => {
   const manifest = {
     ...consumer(),
-    requiresHost: { "pal.permission.future": 1 },
+    requiresHost: { "yomni.permission.future": 1 },
   };
   expect(hostCompatibilityIssues(manifest)).toEqual([
-    "Unsupported host capability: pal.permission.future@1",
+    "Unsupported host capability: yomni.permission.future@1",
   ]);
 });

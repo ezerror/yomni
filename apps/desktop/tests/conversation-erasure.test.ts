@@ -71,8 +71,8 @@ it("erases conversation payloads and streaming drafts while retaining durable cl
   await service.delete(id, { owners: ["memory"], forgetDerivedData: true });
   expect(await journal.read(id)).toEqual([]);
   await expect(journal.append(event)).rejects.toThrow("deleted");
-  const recordsPath = join(owner.root, "pal.conversations", "records");
-  const runsPath = join(owner.root, "pal.run-state", "state");
+  const recordsPath = join(owner.root, "yomni.conversations", "records");
+  const runsPath = join(owner.root, "yomni.run-state", "state");
   const recordPayload = join(recordsPath, id + ".jsonl");
   const runPayload = join(runsPath, id + ".state.json");
   const eventPayload = join(runsPath, id + ".events.jsonl");
@@ -82,7 +82,7 @@ it("erases conversation payloads and streaming drafts while retaining durable cl
   for (const path of [
     join(recordsPath, id + ".deleted.json"),
     join(runsPath, id + ".deleted.json"),
-    join(owner.root, "pal.conversation-workflow", "workflow", "deletions.json"),
+    join(owner.root, "yomni.conversation-workflow", "workflow", "deletions.json"),
   ]) {
     expect(await readFile(path, "utf8")).not.toContain("private");
   }
@@ -209,7 +209,7 @@ it("serializes event deletion with queued appends and retries a failed run-owner
     readFile(
       join(
         recovered.root,
-        "pal.run-state",
+        "yomni.run-state",
         "state",
         sessionId + ".events.jsonl",
       ),

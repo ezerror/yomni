@@ -27,7 +27,7 @@ it("binds host workbench actions and assets to its lease and revokes both when c
         {
           id: "example.host.page",
           owner: "example.host",
-          slot: "pal.ui.workbench",
+          slot: "yomni.ui.workbench",
           hostRenderer: "main",
         },
       ],
@@ -105,7 +105,7 @@ it("binds sandbox documents to a declared panel lease and releases them when its
     admitted = true;
   let changed: (event: { owner: string }) => void = () => {};
   const documents = {
-    open: vi.fn(() => ({ url: "pal-sandbox-document://fixture/index.html" })),
+    open: vi.fn(() => ({ url: "yomni-sandbox-document://fixture/index.html" })),
     release: vi.fn(),
     consume: vi.fn(() => true),
   };
@@ -117,7 +117,7 @@ it("binds sandbox documents to a declared panel lease and releases them when its
               {
                 id: "sample.content",
                 owner: "sample",
-                slot: "pal.ui.panel",
+                slot: "yomni.ui.panel",
                 hostRenderer: "main",
                 sandboxDocuments: admitted,
               },
@@ -172,7 +172,7 @@ it("binds sandbox documents to a declared panel lease and releases them when its
     "<button>Example</button>",
   );
   const activation = {
-    url: "pal-sandbox-document://fixture/index.html",
+    url: "yomni-sandbox-document://fixture/index.html",
     bounds: { x: 0, y: 0, width: 100, height: 100 },
   };
   await expect(call("document-gesture", activation)).resolves.toBe(true);
@@ -201,7 +201,7 @@ it("allows project panels without a conversation and rejects cross-project sessi
       uiList: () => [
         {
           id: "small.panel",
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           scope: "project",
           owner: "small",
         },
@@ -239,7 +239,7 @@ it("allows project environment slots without allocating a conversation or requir
       uiList: () => [
         {
           id: "environment.config",
-          slot: "pal.composer.environment",
+          slot: "yomni.composer.environment",
           owner: "environment",
         },
       ],
@@ -274,7 +274,7 @@ it("transports explicit workbench resources with canonical context and leaves ta
   const request = registerPluginUiIpc(
     {
       uiList: () => [
-        { id: "plugin.board", slot: "pal.ui.workbench", owner: "plugin" },
+        { id: "plugin.board", slot: "yomni.ui.workbench", owner: "plugin" },
       ],
       uiRequest: render,
       onUiChanged() {},
@@ -314,7 +314,7 @@ it("rejects direct tool-result requests in favor of source-bound unified slots",
       uiList: () => [
         {
           id: "example.result",
-          slot: "pal.tool.result",
+          slot: "yomni.tool.result",
           toolNames: ["web_search"],
         },
       ],
@@ -355,7 +355,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
         {
           id: "files.panel",
           owner: "files",
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           hostRenderer: "main",
           commands: ["files.read"],
           actionLimits: { maxValueChars: 5000 },
@@ -404,7 +404,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
     call("slots", input).then(unwrapHostResult);
   uiRequest.mockClear();
   await expect(
-    call("pal.command.execute", {
+    call("yomni.command.execute", {
       id: "files.read",
       input: { path: "test.txt" },
     }),
@@ -414,7 +414,7 @@ it("host panels bind commands and slot requests to their instance and revoke pen
     JSON.stringify({ path: "D:/b" }),
   );
   await expect(
-    call("pal.command.execute", { id: "review.inspect", input: {} }),
+    call("yomni.command.execute", { id: "review.inspect", input: {} }),
   ).rejects.toThrow("not admitted");
   await expect(
     callSlots({
@@ -439,11 +439,11 @@ it("host panels bind commands and slot requests to their instance and revoke pen
   await call("suspend");
   expect(signal.aborted).toBe(true);
   await expect(
-    call("pal.command.execute", { id: "files.read", input: {} }),
+    call("yomni.command.execute", { id: "files.read", input: {} }),
   ).rejects.toMatchObject({ name: "AbortError" });
   await call("resume");
   await expect(
-    call("pal.command.execute", { id: "files.read", input: {} }),
+    call("yomni.command.execute", { id: "files.read", input: {} }),
   ).resolves.toBe("done");
   await call("close");
   await expect(call("resume")).rejects.toMatchObject({ name: "AbortError" });

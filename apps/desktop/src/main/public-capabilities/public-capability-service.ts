@@ -57,7 +57,7 @@ export class PublicCapabilityService {
   ): Promise<void> {
     const signal = this.accountSignal;
     const id = this.runtime.tasks.start({
-      owner: "pal.host",
+      owner: "yomni.host",
       title,
       scope: "project",
       binding: {},
@@ -122,7 +122,7 @@ export class PublicCapabilityService {
             }
           }
           for (const guest of webContents.getAllWebContents())
-            if (!guest.isDestroyed()) guest.send("pal.frontend.changed");
+            if (!guest.isDestroyed()) guest.send("yomni.frontend.changed");
         }
       });
       this.windows.set(window.id, service);
@@ -148,7 +148,7 @@ export class PublicCapabilityService {
     return this.interactions(window).dialog(
       {
         id: "host.provider-approval",
-        owner: "pal.host",
+        owner: "yomni.host",
         label: "",
         signal,
         visible: () => !window.isDestroyed() && window.isFocused(),
@@ -161,7 +161,7 @@ export class PublicCapabilityService {
     this.interactions(window).show(
       {
         id: "host.provider-approval",
-        owner: "pal.host",
+        owner: "yomni.host",
         label: "",
         signal: AbortSignal.any([
           this.accountSignal,
@@ -199,7 +199,7 @@ export class PublicCapabilityService {
     source.signal.throwIfAborted();
     if (JSON.stringify(input ?? null).length > 2100000)
       throw new Error("Public request too large");
-    const capability = `pal.${operation.split(".")[0]}`;
+    const capability = `yomni.${operation.split(".")[0]}`;
     if (
       !isInteractionPresenterCommand(publicCommandId(operation)) &&
       !source.admits(capability)

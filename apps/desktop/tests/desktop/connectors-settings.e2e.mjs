@@ -29,7 +29,7 @@ rows.push({ id: "custom:development", name: "开发环境", description: "连接
 for (const number of [1,2]) rows.push({ ...rows[1], id: "legacy-notion-" + number, name: "Notion", state:"disconnected", enabled:false });
 rows.push({ id:"connector:yuque-optional", definitionId:"builtin:yuque", name:"个人语雀", description:"Yuque account", source:{kind:"builtin"}, connectionType:"mcp", enabled:false, state:"disconnected", tools:[], configuredFields:["token","host"], fieldValues:{host:"https://space.yuque.com"}, removable:true });
 window.calls = [];
-window.pal = {
+window.yomni = {
   plugins: { list: async () => ({ plugins: [], errors: [] }), onUiChanged: () => () => {} },
   userAccounts: { onChanged: () => () => {} },
   tools: { settings: async () => ({ tools: [] }) },
@@ -108,10 +108,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ...((process.env.YOMNI_TEST_BROWSER)
       ? {
           executablePath:
-            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+            process.env.YOMNI_TEST_BROWSER,
         }
       : process.platform === "win32"
         ? { channel: "msedge" }

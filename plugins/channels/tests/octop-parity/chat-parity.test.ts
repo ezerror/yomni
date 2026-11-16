@@ -85,7 +85,7 @@ async function runtimeFixture(
   kind: ChannelAccount["kind"],
   fields: Record<string, unknown> = {},
 ) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-chat-parity-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-chat-parity-"));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));
   const store = new ChannelStore(join(directory, "channels.json"), {
     protect: async (value) => value,

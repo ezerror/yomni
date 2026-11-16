@@ -2,11 +2,11 @@ import { defineConfig, configDefaults } from "vitest/config";
 import integration from "./tests/integration-tests.json";
 import { fileURLToPath } from "node:url";
 const withPlugins =
-  (process.env.YOMNI_INTEGRATION ?? process.env.PAL_INTEGRATION) === "1";
+  (process.env.YOMNI_INTEGRATION) === "1";
 if (
   withPlugins &&
-  (!(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR) ||
-    !(process.env.YOMNI_EXAMPLES_DIR ?? process.env.PAL_EXAMPLES_DIR))
+  (!(process.env.YOMNI_PLUGINS_DIR) ||
+    !(process.env.YOMNI_EXAMPLES_DIR))
 )
   throw new Error(
     "Integration tests require YOMNI_PLUGINS_DIR and YOMNI_EXAMPLES_DIR",

@@ -264,7 +264,7 @@ function PromptSettings() {
     setMessage("");
     try {
       const next = (await yomni.command.execute(
-        "pal.prompt-manager.read",
+        "yomni.prompt-manager.read",
         { scope: target },
       )) as DocumentState;
       if (version !== requestVersion.current) return;
@@ -315,7 +315,7 @@ function PromptSettings() {
     setMessage("");
     try {
       const next = (await yomni.command.execute(
-        "pal.prompt-manager.save",
+        "yomni.prompt-manager.save",
         { scope, revision: state.revision, edits },
       )) as DocumentState;
       setState(next);

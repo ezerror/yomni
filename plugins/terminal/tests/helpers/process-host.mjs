@@ -30,7 +30,7 @@ export function processHost(scope, createPty) {
     exit: item.exit,
   });
   const execute = async (context, id, input) => {
-    if (id === "pal.process.start") {
+    if (id === "yomni.process.start") {
       const signal = scope(context.projectId);
       signal.throwIfAborted();
       const item = {
@@ -113,19 +113,19 @@ export function processHost(scope, createPty) {
     const item = items.get(input.processId);
     if (!item) throw new Error("Process unavailable");
     item.signal.throwIfAborted();
-    if (id === "pal.process.stop") {
+    if (id === "yomni.process.stop") {
       stop(item);
       return snapshot(item);
     }
-    if (id === "pal.process.write") {
+    if (id === "yomni.process.write") {
       (item.pty ?? item.child.stdin).write(input.data);
       return { accepted: true };
     }
-    if (id === "pal.process.resize") {
+    if (id === "yomni.process.resize") {
       item.pty.resize(input.cols, input.rows);
       return input;
     }
-    if (id === "pal.process.read") {
+    if (id === "yomni.process.read") {
       if (item.status === "running" && input.cursor >= item.text.length)
         await new Promise((r) => setTimeout(r, 10));
       const text = item.text.slice(input.cursor, input.cursor + input.maxChars);

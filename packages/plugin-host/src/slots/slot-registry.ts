@@ -55,7 +55,7 @@ export class SlotRegistry {
     contributions: readonly PluginSlotContribution[],
     projection = false,
   ): () => void {
-    if (owner === "pal.host" || owner.startsWith("pal.host."))
+    if (owner === "yomni.host" || owner.startsWith("yomni.host."))
       throw new Error("Host namespace is reserved");
     const undoKinds = this.kinds.register(owner, kinds);
     const addedSlots: string[] = [],
@@ -169,7 +169,7 @@ export class SlotRegistry {
     if (
       !kind ||
       [...kind.owners].some(
-        (owner) => owner !== "pal.host" && !this.available(owner, projectId),
+        (owner) => owner !== "yomni.host" && !this.available(owner, projectId),
       )
     )
       return {
@@ -202,7 +202,7 @@ export class SlotRegistry {
           !actual?.ancestors.has(`${ref.id}@${ref.version}`) ||
           [...actual.owners].some(
             (owner) =>
-              owner !== "pal.host" && !this.available(owner, projectId),
+              owner !== "yomni.host" && !this.available(owner, projectId),
           )
         )
           return false;
@@ -231,7 +231,7 @@ export class SlotRegistry {
     if (
       !kind?.mode ||
       [...kind.owners].some(
-        (owner) => owner !== "pal.host" && !this.available(owner, projectId),
+        (owner) => owner !== "yomni.host" && !this.available(owner, projectId),
       )
     )
       return {

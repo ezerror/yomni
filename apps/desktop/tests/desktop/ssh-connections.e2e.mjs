@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import ssh2 from "ssh2";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-ssh-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-ssh-ui-"));
 const { Server } = ssh2;
 await mkdir(join(data, "plugins"));
 const artifacts = resolve("artifacts/desktop/ssh");
@@ -111,7 +111,7 @@ try {
   await dialog.getByRole("button", { name: "连接", exact: true }).click();
   await expect(dialog.getByRole("status")).toHaveText("已连接");
   await expect(dialog.getByLabel("密码", { exact: true })).toHaveValue("");
-  const profiles = await page.evaluate(() => window.pal.ssh.list());
+  const profiles = await page.evaluate(() => window.yomni.ssh.list());
   assert.equal(profiles[0].hasSavedSecret, true);
   assert.equal(profiles[0].status, "connected");
   assert.ok(!JSON.stringify(profiles).includes(password));
@@ -134,14 +134,14 @@ try {
   await dialog.getByRole("button", { name: "断开", exact: true }).click();
   await expect
     .poll(() =>
-      page.evaluate(async () => (await window.pal.ssh.list())[0].status),
+      page.evaluate(async () => (await window.yomni.ssh.list())[0].status),
     )
     .toBe("disconnected");
   await dialog.getByRole("button", { name: "连接", exact: true }).click();
   await expect(dialog.getByRole("status")).toHaveText("已连接");
   await dialog.getByRole("button", { name: "删除连接", exact: true }).click();
   await expect
-    .poll(() => page.evaluate(async () => (await window.pal.ssh.list()).length))
+    .poll(() => page.evaluate(async () => (await window.yomni.ssh.list()).length))
     .toBe(0);
   console.log(
     "SSH UI passed: save, encrypted credentials, connect, disconnect, reconnect and delete.",

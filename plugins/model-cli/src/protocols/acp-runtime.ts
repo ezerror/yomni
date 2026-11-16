@@ -147,7 +147,7 @@ export class AcpRuntime implements AgentRuntime {
           30 * 60_000,
         )
         .then(
-          (result) => queue.push({ method: "pal/completed", params: result }),
+          (result) => queue.push({ method: "yomni/completed", params: result }),
           (error) => queue.fail(error),
         );
       while (true) {
@@ -192,7 +192,7 @@ export class AcpRuntime implements AgentRuntime {
               yield { type: "thinking-delta", text: update.content.text };
           }
         }
-        if (message.method === "pal/completed") {
+        if (message.method === "yomni/completed") {
           if (params.stopReason !== "end_turn")
             throw new Error(`ACP turn ended: ${params.stopReason}`);
           await this.ports.save(request.sessionId, {

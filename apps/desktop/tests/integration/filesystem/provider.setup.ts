@@ -33,7 +33,7 @@ async function activateForTest(
     readDirectories?: string[];
   },
 ) {
-  const owner = "pal.filesystem";
+  const owner = "yomni.filesystem";
   const storage = await mkdtemp(join(tmpdir(), "filesystem-command-fixture-"));
   directories.push(storage);
   const service = new FileCommandService(
@@ -99,7 +99,7 @@ const client = {
           symlink: e.isSymbolicLink(),
         }),
       );
-    if (id === "pal.fs.read")
+    if (id === "yomni.fs.read")
       return {
         content: (await fs.readFile(input.path)).toString(
           input.encoding ?? "utf8",
@@ -111,7 +111,7 @@ const client = {
 
 Object.defineProperty(
   globalThis,
-  Symbol.for("pal.test.file-command-provider"),
+  Symbol.for("yomni.test.file-command-provider"),
   {
     configurable: true,
     value: { commands: client, activate: activateForTest },

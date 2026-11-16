@@ -173,7 +173,7 @@ export function gitWorktreeBackend(
             source,
             (await git(source, "rev-parse", "--git-common-dir")).trim(),
           ),
-          "pal-worktrees",
+          "yomni-worktrees",
         )
       : configuredRoot;
   const repository = async (
@@ -263,7 +263,7 @@ export function gitWorktreeBackend(
           `${request.baseCommit ?? "HEAD"}^{commit}`,
         )
       ).trim();
-      const branch = `pal/task-${taskId(source, request)}`;
+      const branch = `yomni/task-${taskId(source, request)}`;
       return {
         kind: "git-worktree",
         path: join(await realpath(root), taskId(source, request)),
@@ -344,7 +344,7 @@ export function gitWorktreeBackend(
       const root = await rootFor(source);
       await mkdir(root, { recursive: true });
       const path = join(await realpath(root), taskId(source, request)),
-        branch = `pal/task-${taskId(source, request)}`;
+        branch = `yomni/task-${taskId(source, request)}`;
       if (
         await stat(path).then(
           () => true,
@@ -365,7 +365,7 @@ export function gitWorktreeBackend(
       try {
         if (snapshot) {
           const temporary = await mkdtemp(
-            join(isRemotePath(source) ? root : tmpdir(), "pal-worktree-patch-"),
+            join(isRemotePath(source) ? root : tmpdir(), "yomni-worktree-patch-"),
           );
           try {
             for (const [name, patch, indexed] of [

@@ -18,13 +18,13 @@ async function fixture(
   start?: ConstructorParameters<typeof ProcessCommandService>[2],
   bindingValid?: ConstructorParameters<typeof ProcessCommandService>[3],
 ) {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "pal-process-")));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "yomni-process-")));
   let enabled = true,
     scope = new AbortController();
   const account = new AbortController();
   const commands = new CommandRegistry(
     () => enabled,
-    () => ["pal.process.spawn"],
+    () => ["yomni.process.spawn"],
     () => scope.signal,
   );
   const runtime = {
@@ -91,9 +91,9 @@ async function fixture(
 it("registers reserved commands and derives process permission from consumed declarations", async () => {
   const f = await fixture();
   expect(() =>
-    f.commands.register("pal.process", [], f.account.signal),
+    f.commands.register("yomni.process", [], f.account.signal),
   ).toThrow("reserved");
-  expect(await f.call("pal.process.list", {})).toEqual([]);
+  expect(await f.call("yomni.process.list", {})).toEqual([]);
   const manifest = parsePluginManifest({
     apiVersion: 1,
     id: "example.consumer",
@@ -104,14 +104,14 @@ it("registers reserved commands and derives process permission from consumed dec
     declarations: {
       consumes: {
         commands: [
-          { id: "pal.process.start", reason: "Run approved programs" },
+          { id: "yomni.process.start", reason: "Run approved programs" },
         ],
       },
     },
   });
-  expect(manifest.permissions).toContain("pal.process.spawn");
+  expect(manifest.permissions).toContain("yomni.process.spawn");
   expect(
-    requiredHostCapabilities(manifest)["pal.plugin.process.commands"],
+    requiredHostCapabilities(manifest)["yomni.plugin.process.commands"],
   ).toBe(1);
 });
 it("a directory mapping changed during startup rolls back the late process", async () => {
@@ -125,7 +125,7 @@ it("a directory mapping changed during startup rolls back the late process", asy
       }),
     async () => valid,
   );
-  const pending = f.call("pal.process.start", {
+  const pending = f.call("yomni.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
@@ -139,7 +139,7 @@ it("a directory mapping changed during startup rolls back the late process", asy
 });
 it("reads real UTF-8 stdout/stderr and exit with cumulative cursors", async () => {
   const f = await fixture();
-  const process = (await f.call("pal.process.start", {
+  const process = (await f.call("yomni.process.start", {
     mode: "pipe",
     executable: globalThis.process.execPath,
     env: globalThis.process.versions.electron
@@ -152,7 +152,7 @@ it("reads real UTF-8 stdout/stderr and exit with cumulative cursors", async () =
     text = "",
     result: ProcessReadResult;
   do {
-    result = (await f.call("pal.process.read", {
+    result = (await f.call("yomni.process.read", {
       processId: process.processId,
       cursor,
       waitMs: 1000,
@@ -166,7 +166,7 @@ it("reads real UTF-8 stdout/stderr and exit with cumulative cursors", async () =
 });
 it("closes pipe stdin so a hook process can read JSON until EOF", async () => {
   const f = await fixture();
-  const process = (await f.call("pal.process.start", {
+  const process = (await f.call("yomni.process.start", {
     mode: "pipe",
     executable: globalThis.process.execPath,
     env: globalThis.process.versions.electron
@@ -179,16 +179,16 @@ it("closes pipe stdin so a hook process can read JSON until EOF", async () => {
     cwd: f.root,
     stdin: true,
   })) as ProcessSnapshot;
-  await f.call("pal.process.write", {
+  await f.call("yomni.process.write", {
     processId: process.processId,
     data: '{"event":"beforePrompt"}',
   });
-  await f.call("pal.process.close-stdin", { processId: process.processId });
+  await f.call("yomni.process.close-stdin", { processId: process.processId });
   let cursor = 0,
     output = "",
     read: ProcessReadResult;
   do {
-    read = (await f.call("pal.process.read", {
+    read = (await f.call("yomni.process.read", {
       processId: process.processId,
       cursor,
       waitMs: 1000,
@@ -205,7 +205,7 @@ async function startPipe(
   source: string,
   timeoutMs = 5000,
 ) {
-  return (await f.call("pal.process.start", {
+  return (await f.call("yomni.process.start", {
     mode: "pipe",
     executable: globalThis.process.execPath,
     env: globalThis.process.versions.electron
@@ -226,7 +226,7 @@ async function readToExit(
     stderr = "",
     read: ProcessReadResult;
   do {
-    read = (await f.call("pal.process.read", {
+    read = (await f.call("yomni.process.read", {
       processId: resource.processId,
       cursor,
       waitMs: 1000,
@@ -257,10 +257,10 @@ it("sends complete large UTF-8 JSON once, drains both output pipes and closes in
   `,
   );
   await expect(
-    f.call("pal.process.write", { processId: resource.processId, data: input }),
+    f.call("yomni.process.write", { processId: resource.processId, data: input }),
   ).rejects.toThrow();
   await expect(
-    f.call("pal.process.send-input", {
+    f.call("yomni.process.send-input", {
       processId: resource.processId,
       data: input,
     }),
@@ -280,7 +280,7 @@ it("interrupts a blocked complete-input write when the process deadline expires"
   );
   const started = performance.now();
   await expect(
-    f.call("pal.process.send-input", {
+    f.call("yomni.process.send-input", {
       processId: resource.processId,
       data: "x".repeat(4 * 1024 * 1024),
     }),
@@ -298,7 +298,7 @@ it("cancels a blocked complete-input write without waiting for the process deadl
   );
   const controller = new AbortController();
   const sending = f.call(
-    "pal.process.send-input",
+    "yomni.process.send-input",
     { processId: resource.processId, data: "x".repeat(4 * 1024 * 1024) },
     { ...f.context, signal: controller.signal },
   );
@@ -310,20 +310,20 @@ it("cancels a blocked complete-input write without waiting for the process deadl
 
 it("applies ownership and pipe-only rules to complete input", async () => {
   const f = await fixture(async () => ({ write() {}, resize() {}, stop() {} }));
-  const resource = (await f.call("pal.process.start", {
+  const resource = (await f.call("yomni.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
   })) as ProcessSnapshot;
   await expect(
-    f.call("pal.process.send-input", {
+    f.call("yomni.process.send-input", {
       processId: resource.processId,
       data: "x",
     }),
   ).rejects.toThrow("Only pipe");
   await expect(
     f.call(
-      "pal.process.send-input",
+      "yomni.process.send-input",
       { processId: resource.processId, data: "x" },
       f.context,
       "example.other",
@@ -338,7 +338,7 @@ it("rejects project/session/owner crossover and old IDs after disable/re-enable"
     write() {},
     resize() {},
   }));
-  const resource = (await f.call("pal.process.start", {
+  const resource = (await f.call("yomni.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
@@ -348,11 +348,11 @@ it("rejects project/session/owner crossover and old IDs after disable/re-enable"
     { ...f.context, projectId: "other" },
   ])
     await expect(
-      f.call("pal.process.read", { processId: resource.processId }, context),
+      f.call("yomni.process.read", { processId: resource.processId }, context),
     ).rejects.toThrow("unavailable");
   await expect(
     f.call(
-      "pal.process.read",
+      "yomni.process.read",
       { processId: resource.processId },
       f.context,
       "example.other",
@@ -362,7 +362,7 @@ it("rejects project/session/owner crossover and old IDs after disable/re-enable"
   f.enable();
   expect(stop).toHaveBeenCalledOnce();
   await expect(
-    f.call("pal.process.read", { processId: resource.processId }),
+    f.call("yomni.process.read", { processId: resource.processId }),
   ).rejects.toThrow("unavailable");
 });
 it("rolls back an asynchronous start that resolves after revocation", async () => {
@@ -374,7 +374,7 @@ it("rolls back an asynchronous start that resolves after revocation", async () =
         resolve = r;
       }),
   );
-  const pending = f.call("pal.process.start", {
+  const pending = f.call("yomni.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
@@ -386,7 +386,7 @@ it("rolls back an asynchronous start that resolves after revocation", async () =
   resolve({ stop, write() {}, resize() {} });
   await rejected;
   await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
-  expect(await f.call("pal.process.list", {})).toEqual([]);
+  expect(await f.call("yomni.process.list", {})).toEqual([]);
 });
 it("actual port close reclaims once; request cancellation after commit does not kill a session PTY", async () => {
   const stop = vi.fn();
@@ -394,7 +394,7 @@ it("actual port close reclaims once; request cancellation after commit does not 
   const request = new AbortController();
   const context = { ...f.context, signal: request.signal };
   const result = (await f.call(
-    "pal.process.start",
+    "yomni.process.start",
     { mode: "pty", executable: "fake", cwd: f.root },
     context,
   )) as ProcessSnapshot;
@@ -409,12 +409,12 @@ it("actual port close reclaims once; request cancellation after commit does not 
 });
 it("revocation cancels pending reads before any old result can be returned", async () => {
   const f = await fixture(async () => ({ stop() {}, write() {}, resize() {} }));
-  const result = (await f.call("pal.process.start", {
+  const result = (await f.call("yomni.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
   })) as ProcessSnapshot;
-  const pending = f.call("pal.process.read", {
+  const pending = f.call("yomni.process.read", {
     processId: result.processId,
     cursor: 0,
     waitMs: 1000,
@@ -426,7 +426,7 @@ it("revocation cancels pending reads before any old result can be returned", asy
 it("operation cancellation reclaims a real pipe and re-enable cannot recover it", async () => {
   const f = await fixture();
   const operation = new AbortController();
-  const resource = (await f.call("pal.process.start", {
+  const resource = (await f.call("yomni.process.start", {
     mode: "pipe",
     executable: process.execPath,
     env: globalThis.process.versions.electron
@@ -441,20 +441,20 @@ it("operation cancellation reclaims a real pipe and re-enable cannot recover it"
     expect(() => process.kill(resource.pid!, 0)).toThrow();
   });
   await expect(
-    f.call("pal.process.read", { processId: resource.processId }),
+    f.call("yomni.process.read", { processId: resource.processId }),
   ).rejects.toThrow("unavailable");
 });
 it("cancelling one read leaves the committed process alive and rejects the old read", async () => {
   const stop = vi.fn();
   const f = await fixture(async () => ({ stop, write() {}, resize() {} }));
-  const resource = (await f.call("pal.process.start", {
+  const resource = (await f.call("yomni.process.start", {
     mode: "pty",
     executable: "fake",
     cwd: f.root,
   })) as ProcessSnapshot;
   const request = new AbortController();
   const pending = f.call(
-    "pal.process.read",
+    "yomni.process.read",
     { processId: resource.processId, waitMs: 1000 },
     { ...f.context, signal: request.signal },
   );
@@ -462,12 +462,12 @@ it("cancelling one read leaves the committed process alive and rejects the old r
   request.abort();
   await rejected;
   expect(stop).not.toHaveBeenCalled();
-  expect(await f.call("pal.process.list", {})).toHaveLength(1);
+  expect(await f.call("yomni.process.list", {})).toHaveLength(1);
 });
 it("rejects an outside directory and preserves high-volume incremental pipe output", async () => {
   const f = await fixture();
   await expect(
-    f.call("pal.process.start", {
+    f.call("yomni.process.start", {
       mode: "pipe",
       executable: process.execPath,
       env: globalThis.process.versions.electron
@@ -476,7 +476,7 @@ it("rejects an outside directory and preserves high-volume incremental pipe outp
       cwd: tmpdir(),
     }),
   ).rejects.toThrow("not authorized");
-  const resource = (await f.call("pal.process.start", {
+  const resource = (await f.call("yomni.process.start", {
     mode: "pipe",
     executable: process.execPath,
     env: globalThis.process.versions.electron
@@ -492,7 +492,7 @@ it("rejects an outside directory and preserves high-volume incremental pipe outp
     size = 0,
     result: ProcessReadResult;
   do {
-    result = (await f.call("pal.process.read", {
+    result = (await f.call("yomni.process.read", {
       processId: resource.processId,
       cursor,
       waitMs: 1000,
@@ -516,23 +516,23 @@ it("runs processes in a bound independent session and keeps project scope and se
   );
   const { projectId: _projectId, ...context } = f.context;
   const created = (await f.call(
-    "pal.process.start",
+    "yomni.process.start",
     { mode: "pty", executable: "fake", cwd: f.root, scope: "session" },
     context,
   )) as ProcessSnapshot;
   expect(created.binding).toEqual({ projectId: undefined, sessionId: "s" });
   expect(start).toHaveBeenCalledOnce();
-  expect(await f.call("pal.process.list", {}, context)).toHaveLength(1);
+  expect(await f.call("yomni.process.list", {}, context)).toHaveLength(1);
   await expect(
     f.call(
-      "pal.process.read",
+      "yomni.process.read",
       { processId: created.processId },
       { ...context, sessionId: "other" },
     ),
   ).rejects.toThrow();
   await expect(
     f.call(
-      "pal.process.start",
+      "yomni.process.start",
       { mode: "pty", executable: "fake", cwd: f.root, scope: "project" },
       context,
     ),
@@ -547,7 +547,7 @@ it("rejects an independent session whose workspace binding is no longer valid", 
   const { projectId: _projectId, ...context } = f.context;
   await expect(
     f.call(
-      "pal.process.start",
+      "yomni.process.start",
       { mode: "pty", executable: "fake", cwd: f.root, scope: "session" },
       context,
     ),

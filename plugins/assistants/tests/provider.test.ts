@@ -14,7 +14,7 @@ import type {
 import type { Conversation } from "../shared/types";
 import { toolProviderFixture } from "../../../tools/test-fixtures/tool-provider-client";
 import { localTasks } from "../../../tools/test-fixtures/local-tasks";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import packageJson from "../package.json";
 import {
   PluginRuntime,
@@ -58,7 +58,7 @@ afterEach(async () => {
   );
 });
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "pal-assistant-activation-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-assistant-activation-"));
   roots.push(directory);
   const controller = new AbortController();
   const signal = controller.signal;
@@ -110,7 +110,7 @@ async function fixture() {
     stop: vi.fn(async () => {}),
   };
   const host = {
-    pluginId: "pal.app-assistants",
+    pluginId: "yomni.app-assistants",
     storagePath: directory,
     resourcePath: join(directory, "package"),
     signal,
@@ -203,7 +203,7 @@ async function fixture() {
         locale: "en",
       },
       command: {
-        id: "pal.app-assistants.ui",
+        id: "yomni.app-assistants.ui",
         requiredPermissions: [],
         readOnly: false,
       },
@@ -216,11 +216,11 @@ async function fixture() {
     input?: unknown,
     scope?: Partial<ToolContext>,
   ) =>
-    command("pal.app-assistants.ui").run(
+    command("yomni.app-assistants.ui").run(
       { operation, input },
       execution(scope),
     );
-  const methods = contributions.services!["pal.app-assistants.domain"]!.methods;
+  const methods = contributions.services!["yomni.app-assistants.domain"]!.methods;
   return {
     provider,
     directory,
@@ -247,14 +247,14 @@ async function fixture() {
           name: "Executor consumer",
           version: "1",
           apiVersion: 1 as const,
-          permissions: ["pal.executors.read"],
+          permissions: ["yomni.executors.read"],
         },
-        grantedPermissions: ["pal.executors.read"],
+        grantedPermissions: ["yomni.executors.read"],
         signal,
         available: () => !signal.aborted,
       };
       return contributions.services![
-        "pal.app-assistants.source"
+        "yomni.app-assistants.source"
       ]!.methods.resolve!.call(
         { id },
         {
@@ -282,21 +282,21 @@ async function fixture() {
           name: "Support consumer",
           version: "1.0.0",
           permissions: [
-            "pal.agent-support.read",
-            "pal.agent-support.manage",
-            "pal.agent-support.observe",
+            "yomni.agent-support.read",
+            "yomni.agent-support.manage",
+            "yomni.agent-support.observe",
           ],
         },
         grantedPermissions: [
-          "pal.agent-support.read",
-          "pal.agent-support.manage",
-          "pal.agent-support.observe",
+          "yomni.agent-support.read",
+          "yomni.agent-support.manage",
+          "yomni.agent-support.observe",
         ],
         signal,
         available: () => !signal.aborted,
       };
       return contributions.services![
-        "pal.app-assistants.agent-support." + kind
+        "yomni.app-assistants.agent-support." + kind
       ]!.methods[method]!.call(input, {
         caller: authority.pluginId,
         callerAuthority: authority,
@@ -315,7 +315,7 @@ it("publishes executor changes for assistant edits while session and memory upda
   const changed = vi.fn();
   const caller = "test.executor-consumer";
   const close = f.contributions.services![
-    "pal.app-assistants.source"
+    "yomni.app-assistants.source"
   ]!.events!.changed!.subscribe(changed, {
     caller,
     callerAuthority: {
@@ -325,9 +325,9 @@ it("publishes executor changes for assistant edits while session and memory upda
         name: caller,
         version: "1",
         apiVersion: 1,
-        permissions: ["pal.executors.read"],
+        permissions: ["yomni.executors.read"],
       },
-      grantedPermissions: ["pal.executors.read"],
+      grantedPermissions: ["yomni.executors.read"],
       signal: f.signal,
       available: () => !f.signal.aborted,
     },
@@ -363,7 +363,7 @@ it("resolves its own conversation provenance and leaves ordinary sessions unclai
   const f = await fixture();
   const [assistant] = (await f.ui("list")) as { id: string }[];
   const owned = (await f.ui("open", { id: assistant!.id })) as Conversation;
-  const resolver = f.command("pal.app-assistants.conversation.resolve");
+  const resolver = f.command("yomni.app-assistants.conversation.resolve");
   expect(resolver.readOnly).toBe(true);
   const resolve = (projectId: string | undefined, sessionId: string) =>
     resolver.run(
@@ -420,7 +420,7 @@ it("activates through its declared module and saves multiple ordinary chats from
     .filter(
       (item) =>
         item.target.kind === "service-method" &&
-        item.target.contract === "pal.assistants",
+        item.target.contract === "yomni.assistants",
     )
     .map((item) => item.target.operation)
     .sort();
@@ -656,7 +656,7 @@ it("resolves configured foreign child agents through the public executor service
   expect(snippet).toEqual([
     {
       id: "assistant-memory",
-      owner: "pal.app-assistants",
+      owner: "yomni.app-assistants",
       text: "Saved context",
     },
   ]);
@@ -764,7 +764,7 @@ it("activates its source with public owner services and owns data without a user
       await readFile(join(directory, "package.json"), "utf8"),
     );
     const declaration = JSON.parse(
-      await readFile(join(directory, "pal-manifest.json"), "utf8"),
+      await readFile(join(directory, "yomni-manifest.json"), "utf8"),
     );
     const manifest = parsePluginPackage(pkg, declaration).manifest;
     const entry = join(directory, manifest.main!);
@@ -794,10 +794,10 @@ it("activates its source with public owner services and owns data without a user
       version: "1.0.0",
       main: "fixture",
       declarations: {},
-      permissions: ["pal.app-assistants.read", "pal.app-assistants.write"],
+      permissions: ["yomni.app-assistants.read", "yomni.app-assistants.write"],
       consumes: {
         assistants: {
-          contract: "pal.assistants",
+          contract: "yomni.assistants",
           apiVersion: 1,
           autoBind: true,
         },
@@ -846,7 +846,7 @@ it("activates its source with public owner services and owns data without a user
     expect(
       runtime
         .list()
-        .find((entry) => entry.manifest.id === "pal.conversation-workflow")
+        .find((entry) => entry.manifest.id === "yomni.conversation-workflow")
         ?.state,
     ).toBe("active");
   } finally {

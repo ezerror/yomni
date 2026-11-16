@@ -15,7 +15,7 @@ export async function conversationOwner(
   options: ConversationOwnerOptions = {},
 ): Promise<ConversationOwnerFixture> {
   const root =
-    options.root ?? (await mkdtemp(join(tmpdir(), "pal-conversation-owner-")));
+    options.root ?? (await mkdtemp(join(tmpdir(), "yomni-conversation-owner-")));
   if (!options.root) ownedRoots.add(resolve(root));
   const fixture = await startConversationRuntime({ ...options, root });
   fixtures.add(fixture);
@@ -29,7 +29,7 @@ afterEach(async () => {
   await Promise.allSettled([...fixtures].map((fixture) => fixture.close()));
   fixtures.clear();
   for (const root of ownedRoots) {
-    if (!root.startsWith(resolve(tmpdir()) + sep + "pal-conversation-owner-"))
+    if (!root.startsWith(resolve(tmpdir()) + sep + "yomni-conversation-owner-"))
       throw new Error("Unexpected conversation fixture cleanup target");
     await rm(root, { recursive: true, force: true });
   }

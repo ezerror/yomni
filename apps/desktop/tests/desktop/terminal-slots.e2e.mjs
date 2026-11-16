@@ -6,7 +6,7 @@ import { access, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, relative, resolve, join } from "node:path";
 import assert from "node:assert/strict";
-const data = await mkdtemp(join(tmpdir(), "pal-tool-slots-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-tool-slots-"));
 const artifacts = resolve(
   "artifacts/desktop/terminal-slots",
   String(Date.now()),
@@ -107,13 +107,13 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await enableDefaultAgent(app, page);
   await page.evaluate(async (baseUrl) => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
-    await window.pal.plugins.setEnabled(
-      "pal.terminal",
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.terminal", true);
+    await window.yomni.plugins.setEnabled(
+      "yomni.terminal",
       true,
       ticket.value.token,
     );
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -153,10 +153,10 @@ try {
   // Old renderer requests must fail rather than silently adapting.
   assert.equal(
     await page.evaluate(async () => {
-      const pending = await window.pal.approvals.list();
+      const pending = await window.yomni.approvals.list();
       try {
-        await window.pal.plugins.uiRequest({
-          id: "pal.terminal.approval",
+        await window.yomni.plugins.uiRequest({
+          id: "yomni.terminal.approval",
           sessionId: pending[0].sessionId,
           locale: "zh-CN",
           approvalId: pending[0].id,

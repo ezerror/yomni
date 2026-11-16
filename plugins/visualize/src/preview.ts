@@ -60,13 +60,13 @@ export function inspectVisualizationPreview() {
     }));
   const preview = (
     window as unknown as {
-      __palVisualizationPreview?: {
+      __yomniVisualizationPreview?: {
         savedStates: number;
         followUps: unknown[];
         errors: string[];
       };
     }
-  ).__palVisualizationPreview;
+  ).__yomniVisualizationPreview;
   const state = (
     window as unknown as {
       openai?: { widgetState?: { modelContent?: unknown } | null };

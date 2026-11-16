@@ -15,7 +15,7 @@ import type {
 
 /** A transport owns its client, process, published definitions and in-flight RPCs. */
 export class McpConnection {
-  private readonly client = new Client({ name: "pal", version: "1.0.0" });
+  private readonly client = new Client({ name: "yomni", version: "1.0.0" });
   private readonly transport:
     | StdioClientTransport
     | StreamableHTTPClientTransport
@@ -125,8 +125,8 @@ export class McpConnection {
                 : {}),
               requiredPermissions: [
                 this.config.transport === "stdio"
-                  ? "pal.process.spawn"
-                  : "pal.network.fetch",
+                  ? "yomni.process.spawn"
+                  : "yomni.network.fetch",
               ],
             },
             isAvailable: (context) =>

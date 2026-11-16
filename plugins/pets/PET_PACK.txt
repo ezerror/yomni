@@ -1,13 +1,13 @@
 Yomni pet package v1
 ==================
 
-A .palpet file is a ZIP archive. It contains one pet.json and the PNG/WebP
+A .yomnipet file is a ZIP archive. It contains one pet.json and the PNG/WebP
 assets referenced by that manifest. Files may be at the archive root or under
 one enclosing directory. Asset paths are relative to pet.json.
 
 The manifest has these Yomni fields:
 
-  "format": "pal.pet"
+  "format": "yomni.pet"
   "formatVersion": 1
 
 For animated pets, provide displayName and animationSet.idle. Other supported
@@ -22,7 +22,7 @@ Existing loose Codex directories, manifests, spritesheets, and install links
 remain supported.
 
 Create a package:
-  python tools/build-pet-pack.py PATH_TO_PET_DIRECTORY output.palpet
+  python tools/build-pet-pack.py PATH_TO_PET_DIRECTORY output.yomnipet
 
-The .palpet file is a pet resource package. The .tgz produced by npm pack is
-the Yomni plugin installer; it can contain the built-in .palpet.
+The .yomnipet file is a pet resource package. The .tgz produced by npm pack is
+the Yomni plugin installer; it can contain the built-in .yomnipet.

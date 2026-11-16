@@ -15,8 +15,8 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-question-notification-"));
-  const enabled = new Set(["pal.notifications", "example.questions"]);
+  const root = await mkdtemp(join(tmpdir(), "yomni-question-notification-"));
+  const enabled = new Set(["yomni.notifications", "example.questions"]);
   const runtime = new PluginRuntime(
     [],
     (id) => enabled.has(id),
@@ -38,7 +38,7 @@ async function fixture() {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.notifications.show", "pal.notifications.read"],
+      permissions: ["yomni.notifications.show", "yomni.notifications.read"],
       declarations: {},
       consumes: {
         notificationPending: { ...NOTIFICATIONS_PENDING, autoBind: true },

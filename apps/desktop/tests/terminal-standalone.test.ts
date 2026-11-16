@@ -10,7 +10,7 @@ import { ProcessCommandService } from "../src/main/processes/process-command-ser
 import { nativeWorkspaceSource } from "../src/main/platform/native-workspace-source";
 
 it("runs a command through the terminal package and the public tools owner", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-terminal-standalone-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-terminal-standalone-"));
   const account = new AbortController();
   const f = await agentToolsRuntime({
     sources: [builtOwnerSource("terminal"), nativeWorkspaceSource()],

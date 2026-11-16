@@ -19,13 +19,13 @@ const root = resolve(import.meta.dirname, "../..");
 const repository = resolve(root, "../..");
 const modelDirectory =
   process.env.YOMNI_TEST_SPEECH_MODEL_DIR ??
-  process.env.PAL_TEST_SPEECH_MODEL_DIR;
+  process.env.YOMNI_TEST_SPEECH_MODEL_DIR;
 const speechVenv =
-  process.env.YOMNI_TEST_SPEECH_VENV ?? process.env.PAL_TEST_SPEECH_VENV;
+  process.env.YOMNI_TEST_SPEECH_VENV;
 const audioFixture =
-  process.env.YOMNI_TEST_AUDIO_FIXTURE ?? process.env.PAL_TEST_AUDIO_FIXTURE;
+  process.env.YOMNI_TEST_AUDIO_FIXTURE;
 const pluginsDirectory =
-  process.env.YOMNI_TEST_PLUGINS_DIR ?? process.env.PAL_TEST_PLUGINS_DIR;
+  process.env.YOMNI_TEST_PLUGINS_DIR;
 assert.ok(
   modelDirectory && speechVenv && audioFixture && pluginsDirectory,
   "Set YOMNI_TEST_SPEECH_MODEL_DIR, YOMNI_TEST_SPEECH_VENV, YOMNI_TEST_AUDIO_FIXTURE and YOMNI_TEST_PLUGINS_DIR.",
@@ -37,7 +37,7 @@ const artifacts = join(
 );
 await mkdir(artifacts, { recursive: true });
 const data = await mkdtemp(join(artifacts, "profile-"));
-const speech = join(data, "data/plugins/storage/pal.voice-input/sensevoice");
+const speech = join(data, "data/plugins/storage/yomni.voice-input/sensevoice");
 await mkdir(speech, { recursive: true });
 for (const file of ["model.int8.onnx", "tokens.txt", "ready"])
   await copyFile(join(modelDirectory, file), join(speech, file));
@@ -176,11 +176,11 @@ try {
   page = await application.firstWindow();
   page.setDefaultTimeout(30000);
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => !!window.pal?.models);
+  await page.waitForFunction(() => !!window.yomni?.models);
   await page.evaluate(async () => {
-    const session = await window.pal.userAccounts.session();
+    const session = await window.yomni.userAccounts.session();
     if (session.setupRequired)
-      await window.pal.userAccounts.setup({
+      await window.yomni.userAccounts.setup({
         username: "attachment-fixture",
         displayName: "Attachment fixture",
         password: "isolated-fixture-only-7291",
@@ -209,14 +209,14 @@ try {
   console.log("Attachment fixture: isolated workspace ready");
   await enableDefaultAgent(application, page);
   const pluginSnapshot = await page.evaluate(() =>
-    window.pal.plugins.list("default"),
+    window.yomni.plugins.list("default"),
   );
   await writeFile(
     join(artifacts, "plugins.json"),
     JSON.stringify(pluginSnapshot, null, 2),
   );
   const voice = pluginSnapshot.plugins?.find(
-    (entry) => entry.manifest?.id === "pal.voice-input",
+    (entry) => entry.manifest?.id === "yomni.voice-input",
   );
   console.log(
     "Attachment fixture voice state",
@@ -228,8 +228,8 @@ try {
   );
   assert.equal(voice?.state, "active", voice?.error);
   await page.evaluate(async (baseUrl) => {
-    localStorage.setItem("pal.locale", "en");
-    await window.pal.models.saveProfile({
+    localStorage.setItem("yomni.locale", "en");
+    await window.yomni.models.saveProfile({
       name: "Attachment fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -309,9 +309,9 @@ try {
     await page.evaluate(async () => {
       // Fixture-only consent through the real approval endpoint. Native focus can hide this modal
       // when another desktop window is active; never change the user's production approval mode.
-      for (const interaction of await window.pal.publicHost.list()) {
+      for (const interaction of await window.yomni.publicHost.list()) {
         if (
-          interaction.owner === "pal.host" &&
+          interaction.owner === "yomni.host" &&
           interaction.source === "host.provider-approval" &&
           interaction.kind === "approval" &&
           interaction.choices?.some((choice) => choice.id === "once") &&
@@ -319,7 +319,7 @@ try {
             interaction.title ?? "",
           )
         )
-          await window.pal.publicHost.respond(interaction.id, "once");
+          await window.yomni.publicHost.respond(interaction.id, "once");
       }
     });
     await page.waitForTimeout(250);

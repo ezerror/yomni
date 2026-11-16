@@ -3,13 +3,13 @@ export function installChromeStoreBindings(): void {
   type Callback = (...args: any[]) => void;
   type Reply = { ok: boolean; value?: any; error?: string };
   const scope = window as typeof window & {
-    __palChromeStore: {
+    __yomniChromeStore: {
       call(method: string, value?: unknown): Promise<Reply>;
       listen(callback: (event: string, value: unknown) => void): void;
     };
     chrome?: any;
   };
-  const bridge = scope.__palChromeStore;
+  const bridge = scope.__yomniChromeStore;
   const chrome = (scope.chrome ??= {});
   if (chrome.webstorePrivate?.beginInstallWithManifest3) return;
   const runtime = (chrome.runtime ??= {});

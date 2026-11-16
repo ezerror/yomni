@@ -238,7 +238,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     return [...this.entries]
       .filter(
         ([, entry]) =>
-          entry.source.manifest.permissions.includes("pal.runs.observe") &&
+          entry.source.manifest.permissions.includes("yomni.runs.observe") &&
           entry.source.manifest.contributions?.includes("sessionDeleted"),
       )
       .map(([id]) => id);
@@ -323,7 +323,7 @@ export class AgentContributions implements PluginRuntimeExtension {
                 if (
                   !this.isAvailable(id, event.projectId) ||
                   !entry.source.manifest.permissions.includes(
-                    "pal.models.generate",
+                    "yomni.models.generate",
                   )
                 )
                   throw new Error("Model capability unavailable");
@@ -381,7 +381,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     const id = entry.source.manifest.id;
     const controller = entry.controller!;
     return {
-      ...(entry.source.manifest.permissions.includes("pal.prompts.read")
+      ...(entry.source.manifest.permissions.includes("yomni.prompts.read")
         ? {
             promptDocuments: {
               inspect: async (request: {
@@ -427,12 +427,12 @@ export class AgentContributions implements PluginRuntimeExtension {
         throw new Error("Undeclared contribution: toolHooks");
       if (
         contributions.toolHooks.some((hook) => hook.guard) &&
-        !entry.source.manifest.permissions.includes("pal.tools.intercept")
+        !entry.source.manifest.permissions.includes("yomni.tools.intercept")
       )
         throw new Error("Tool guards require tools.intercept");
       if (
         contributions.toolHooks.some((hook) => hook.result) &&
-        !entry.source.manifest.permissions.includes("pal.runs.observe")
+        !entry.source.manifest.permissions.includes("yomni.runs.observe")
       )
         throw new Error("Tool result observation requires runs.observe");
       entry.disposers.push(
@@ -469,14 +469,14 @@ export class AgentContributions implements PluginRuntimeExtension {
         throw new Error("Undeclared contribution: runHooks");
       if (
         contributions.runHooks.some((hook) => hook.beforePrompt) &&
-        !entry.source.manifest.permissions.includes("pal.runs.intercept")
+        !entry.source.manifest.permissions.includes("yomni.runs.intercept")
       )
         throw new Error("Prompt guards require runs.intercept");
       if (
         contributions.runHooks.some(
           (hook) => hook.sessionCreated || hook.runFinished,
         ) &&
-        !entry.source.manifest.permissions.includes("pal.runs.observe")
+        !entry.source.manifest.permissions.includes("yomni.runs.observe")
       )
         throw new Error("Run observers require runs.observe");
       entry.disposers.push(
@@ -553,7 +553,7 @@ export class AgentContributions implements PluginRuntimeExtension {
         this.promptDocuments.registerPolicy(id, contributions.promptPolicy),
       );
     if (contributions?.promptEditor) {
-      if (!entry.source.manifest.permissions.includes("pal.prompts.write"))
+      if (!entry.source.manifest.permissions.includes("yomni.prompts.write"))
         throw new Error("Prompt editing requires prompts.write");
       entry.disposers.push(
         this.promptDocuments.registerEditor(id, contributions.promptEditor),
@@ -562,7 +562,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     if (contributions?.runChanges) {
       if (
         !entry.source.manifest.permissions.some(
-          (p) => p === "pal.fs.read" || p === "pal.fs.read",
+          (p) => p === "yomni.fs.read" || p === "yomni.fs.read",
         )
       )
         throw new Error("Run changes require workspace.read");
@@ -576,7 +576,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     }
     for (const ui of contributions?.ui ?? []) {
       if (
-        (ui.slot === "pal.tool.result" || ui.slot === "pal.tool.approval") &&
+        (ui.slot === "yomni.tool.result" || ui.slot === "yomni.tool.approval") &&
         (!ui.toolNames?.length ||
           !ui.toolNames.every((name) =>
             contributions?.tools?.some((tool) => tool.definition.id === name),
@@ -607,7 +607,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     )
       throw new Error("Activated tools differ from manifest declarations");
     if (contributions?.runCompleted) {
-      if (!entry.source.manifest.permissions.includes("pal.runs.observe"))
+      if (!entry.source.manifest.permissions.includes("yomni.runs.observe"))
         throw new Error("Undeclared run observation permission");
       entry.runCompleted = contributions.runCompleted;
       entry.disposers.push(() => {
@@ -616,7 +616,7 @@ export class AgentContributions implements PluginRuntimeExtension {
     }
     if (
       contributions?.observationSchedule &&
-      entry.source.manifest.permissions.includes("pal.runs.observe")
+      entry.source.manifest.permissions.includes("yomni.runs.observe")
     ) {
       entry.observationSchedule = contributions.observationSchedule;
       entry.disposers.push(() => {
@@ -630,7 +630,7 @@ export class AgentContributions implements PluginRuntimeExtension {
       });
     }
     if (contributions?.sessionDeleted) {
-      if (!entry.source.manifest.permissions.includes("pal.runs.observe"))
+      if (!entry.source.manifest.permissions.includes("yomni.runs.observe"))
         throw new Error("Undeclared session lifecycle permission");
       entry.sessionDeleted = contributions.sessionDeleted;
       entry.disposers.push(() => {

@@ -5,7 +5,7 @@
   "description": "Conversation directory bindings, usage and optional data context",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -27,10 +27,10 @@
     "typescript": "^5.9.2",
     "vitest": "^3.2.7"
   },
-  "pal": {
-    "id": "pal.app-workspaces",
+  "yomni": {
+    "id": "yomni.app-workspaces",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   }
 }

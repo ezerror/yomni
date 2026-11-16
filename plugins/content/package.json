@@ -5,7 +5,7 @@
   "description": "Attachment content ownership, extraction workers and materials",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -32,11 +32,11 @@
     "vitest": "^3.2.7",
     "jszip": "3.10.1"
   },
-  "pal": {
-    "id": "pal.content",
+  "yomni": {
+    "id": "yomni.content",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

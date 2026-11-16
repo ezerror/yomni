@@ -98,10 +98,10 @@ it("installs MCP JSON through model tools, invokes it, deduplicates it and recon
     } finally {
       await remoteExecutor.close();
     }
-    await h.restart(["pal.connectors"]);
+    await h.restart(["yomni.connectors"]);
     expect((await mcp.list())[0]?.state).toBe("connected");
     await mcp.disconnect(result.server.id);
-    await h.restart(["pal.connectors"]);
+    await h.restart(["yomni.connectors"]);
     expect((await mcp.list())[0]?.state).toBe("disconnected");
     expect(
       (await install((await resolve("again")).plans[0].id, "duplicate")).status,

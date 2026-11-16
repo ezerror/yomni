@@ -14,7 +14,7 @@ if (!modelDirectory || !python || !fixture)
     "Pass an existing SenseVoice model directory, isolated Python executable, and speech fixture.",
   );
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const temporary = await mkdtemp(join(tmpdir(), "pal-attachment-asr-"));
+const temporary = await mkdtemp(join(tmpdir(), "yomni-attachment-asr-"));
 try {
   const bundle = join(temporary, "speech.cjs");
   await build({

@@ -64,7 +64,7 @@ export default function WorkflowCanvasHost({
     setError("");
     try {
       normalizeGraph(graph);
-      await api.command.execute("pal.workflow.presentation.act", {
+      await api.command.execute("yomni.workflow.presentation.act", {
         action: "updateGraph",
         value: JSON.stringify({ flowId: flow.id, graph }),
       });
@@ -80,9 +80,9 @@ export default function WorkflowCanvasHost({
     <WorkflowTheme
       snapshot={snapshot}
       overlayRoot={overlayRoot}
-      className="pal-wf-side-scope"
+      className="yomni-wf-side-scope"
     >
-      <div className="pal-wf-side-panel">
+      <div className="yomni-wf-side-panel">
         {(error || failed) && (
           <DialogNotice tone="error">
             {error ||
@@ -125,7 +125,7 @@ export default function WorkflowCanvasHost({
           />
         )}
         {canEdit && (
-          <div className="pal-wf-side-toolbar">
+          <div className="yomni-wf-side-toolbar">
             <span>
               {dirty
                 ? t("Unsaved changes", "有未保存的修改")

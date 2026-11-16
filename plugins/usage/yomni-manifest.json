@@ -1,0 +1,194 @@
+{
+  "title": "Usage",
+  "author": "Yomni",
+  "category": "productivity",
+  "icon": "chart-no-axes-column-increasing",
+  "extensions": ["yomni.ui.settings"],
+  "settings": {
+    "title": "Usage statistics",
+    "frontend": "usage",
+    "waitForReady": true,
+    "locales": {
+      "zh-CN": {
+        "title": "用量统计"
+      }
+    }
+  },
+  "frontends": {
+    "usage": {
+      "root": "dist/ui",
+      "entry": "index.html"
+    }
+  },
+  "locales": {
+    "zh-CN": {
+      "name": "用量统计",
+      "description": "在本地统计服务端返回的 Token 用量和活跃趋势。"
+    }
+  },
+  "contributions": ["services"],
+  "requiresHost": {
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.context.command": 1,
+    "yomni.plugin.declarations": 1,
+    "yomni.command.settings": 1,
+    "yomni.context.catalog": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.selectService": 1
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.usage.snapshot",
+          "title": "Read usage statistics",
+          "description": "Aggregate saved model usage, token counts, run duration and tool usage.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取用量统计",
+              "description": "汇总已保存的模型用量、Token 数量、运行时长和工具使用情况。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.usage",
+            "title": "Usage",
+            "locales": {
+              "zh-CN": {
+                "title": "用量"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.usage.snapshot"
+          }
+        },
+        {
+          "id": "yomni.usage.support.observation-provider.catalog",
+          "title": "Read completion observers",
+          "description": "Read completion observers",
+          "locales": {
+            "zh": {
+              "title": "读取运行完成订阅声明",
+              "description": "读取运行完成订阅声明"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.observation-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.usage.support.observation-provider.deliver",
+          "title": "Process a completed run",
+          "description": "Process a completed run",
+          "locales": {
+            "zh": {
+              "title": "处理已完成的运行",
+              "description": "处理已完成的运行"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.observation-provider",
+            "operation": "deliver"
+          }
+        },
+        {
+          "id": "yomni.usage.support.observation-provider.schedule",
+          "title": "Update observation timing",
+          "description": "Update observation timing",
+          "locales": {
+            "zh": {
+              "title": "更新后续处理时间",
+              "description": "更新后续处理时间"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.observation-provider",
+            "operation": "schedule"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.usage.snapshot",
+          "title": "读取用量统计",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["yomni.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        },
+        {
+          "id": "yomni.frontend.settings",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ]
+    }
+  },
+  "permissions": [
+    "yomni.storage.write",
+    "yomni.runs.observe",
+    "yomni.agent-support.observe"
+  ],
+  "provides": {
+    "yomni.usage.agent-support.observations": {
+      "contract": "yomni.agent-support.observation-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["yomni.agent-support.observe"],
+  "consumes": {}
+}

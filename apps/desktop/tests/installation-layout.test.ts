@@ -31,7 +31,7 @@ it("allows siblings with a shared name prefix without traversing links", () => {
 });
 
 it("packages the JavaScript fallback after an optional native dependency is removed by pnpm", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-optional-build-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-optional-build-"));
   const native = join(root, "packages", "optional-native");
   const javascript = join(root, "packages", "javascript");
   await mkdir(native, { recursive: true });
@@ -68,7 +68,7 @@ it("packages the JavaScript fallback after an optional native dependency is remo
       await unlink(join(root, "node_modules", name)).catch((error) => {
         if (error.code !== "ENOENT") throw error;
       });
-    if (!root.startsWith(join(tmpdir(), "pal-optional-build-")))
+    if (!root.startsWith(join(tmpdir(), "yomni-optional-build-")))
       throw new Error("Unexpected fixture root");
     await rm(root, { recursive: true, force: true });
   }

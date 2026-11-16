@@ -103,11 +103,11 @@ export function ConditionSettings({
           : "";
   if (readOnly || tab === "run")
     return (
-      <div className="pal-wf-condition-settings">
+      <div className="yomni-wf-condition-settings">
         {!readOnly && (
           <ConditionTabs tab={tab} setTab={setTab} locale={locale} />
         )}
-        <div className="pal-wf-condition-last-run">
+        <div className="yomni-wf-condition-last-run">
           {chosenLabel ? (
             <>
               <strong>
@@ -125,11 +125,11 @@ export function ConditionSettings({
       </div>
     );
   return (
-    <div className="pal-wf-condition-settings">
+    <div className="yomni-wf-condition-settings">
       <ConditionTabs tab={tab} setTab={setTab} locale={locale} />
       {cases.map((entry, index) => (
-        <section className="pal-wf-condition-case" key={entry.id}>
-          <div className="pal-wf-condition-case-head">
+        <section className="yomni-wf-condition-case" key={entry.id}>
+          <div className="yomni-wf-condition-case-head">
             <strong>{index === 0 ? "IF" : `ELIF ${index}`}</strong>
             {cases.length > 1 && (
               <Tooltip content={t("Remove condition", "移除条件")}>
@@ -146,7 +146,7 @@ export function ConditionSettings({
               </Tooltip>
             )}
           </div>
-          <label className="pal-wf-field">
+          <label className="yomni-wf-field">
             <span>{t("Compare", "比较内容")}</span>
             <Select
               label={t("Compare", "比较内容")}
@@ -229,7 +229,7 @@ export function ConditionSettings({
         })),
         { id: conditionElseId(node.condition), label: "ELSE" },
       ].map((branch) => (
-        <label className="pal-wf-field" key={branch.id}>
+        <label className="yomni-wf-field" key={branch.id}>
           <span>{branch.label}</span>
           <Select
             label={`${branch.label} ${t("next task", "后续任务")}`}

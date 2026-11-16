@@ -174,7 +174,7 @@ describe("RunService", () => {
           title: "Read",
           description: "Read remote file",
           inputSchema: { type: "object" },
-          requiredPermissions: ["pal.fs.read"],
+          requiredPermissions: ["yomni.fs.read"],
           concurrency: "independent-read",
         },
         execute: async (_input, context) =>
@@ -183,7 +183,7 @@ describe("RunService", () => {
       const executor = new ToolExecutor(
         registry,
         async () => true,
-        new Set(["pal.fs.read"]),
+        new Set(["yomni.fs.read"]),
       );
       let round = 0;
       const { service, events, messages } = await harness(
@@ -227,7 +227,7 @@ describe("RunService", () => {
     }
   });
   it("sends and completes repeated API replies in a saved SSH project without contacting the offline server", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-offline-chat-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-offline-chat-"));
     const remote = "ssh://offline/opt/component";
     const file = vi.fn(async () => {
       throw new Error("ECONNREFUSED");
@@ -282,7 +282,7 @@ describe("RunService", () => {
     }
   });
   it("includes uploaded image bytes in the actual OpenAI-compatible HTTP request", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-vision-http-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-vision-http-"));
     let closeModels: (() => Promise<void>) | undefined;
     let body: Record<string, unknown> | undefined;
     const server = createServer(async (request, response) => {
@@ -349,7 +349,7 @@ describe("RunService", () => {
     }
   });
   it("sends an uploaded image through the built Agent runtime to the model request", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-vision-run-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-vision-run-"));
     try {
       let received: Awaited<ReturnType<typeof openAiMessages>> | undefined;
       const { service, events, attachments } = await harness({

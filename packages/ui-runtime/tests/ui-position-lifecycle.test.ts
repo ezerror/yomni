@@ -66,7 +66,7 @@ function dispose() {
 function render(projectId = "a", sessionId = "s", active = true) {
   hooks.cursor = 0;
   hooks.pending = [];
-  const result = useUiPosition("pal.ui.panel", {
+  const result = useUiPosition("yomni.ui.panel", {
     projectId,
     sessionId,
     active,
@@ -93,7 +93,7 @@ it("keeps resolved descriptors only for their current live scope without refetch
   expect(render()).toBe(value);
   expect(render()).toBe(value);
   expect(hooks.read.mock.calls).toEqual([
-    ["a", "s", "pal.ui.panel", hooks.platform],
+    ["a", "s", "yomni.ui.panel", hooks.platform],
   ]);
   expect(render("b", "other")).toEqual([]);
   await flush();

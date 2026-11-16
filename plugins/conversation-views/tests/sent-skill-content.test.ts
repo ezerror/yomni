@@ -5,13 +5,13 @@ describe("sent skill presentation", () => {
   it("replaces the generated instruction in a sent message while preserving surrounding text", () => {
     expect(
       sentSkillParts(
-        "before \nUse the find-skills skill for this request. First call skill_execute with skill=pal.find-skills, then follow its instructions.\n after",
+        "before \nUse the find-skills skill for this request. First call skill_execute with skill=yomni.find-skills, then follow its instructions.\n after",
       ),
     ).toEqual([
       { text: "before " },
       {
-        text: "Use the find-skills skill for this request. First call skill_execute with skill=pal.find-skills, then follow its instructions.",
-        skill: { id: "pal.find-skills", name: "find-skills" },
+        text: "Use the find-skills skill for this request. First call skill_execute with skill=yomni.find-skills, then follow its instructions.",
+        skill: { id: "yomni.find-skills", name: "find-skills" },
       },
       { text: " after" },
     ]);

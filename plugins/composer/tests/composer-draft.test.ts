@@ -11,8 +11,8 @@ import {
 
 it("keeps a selected skill as structured draft content and restores it after a failed send", () => {
   const values = new Map<string, string>();
-  const key = "pal.composer.draft.v1:skill-chip:new";
-  const skill = { id: "pal.find-skills", name: "find-skills" };
+  const key = "yomni.composer.draft.v1:skill-chip:new";
+  const skill = { id: "yomni.find-skills", name: "find-skills" };
   vi.stubGlobal("localStorage", {
     getItem: (name: string) => values.get(name) ?? null,
     setItem: (name: string, value: string) => values.set(name, value),
@@ -43,8 +43,8 @@ it("keeps a selected skill as structured draft content and restores it after a f
 
 it("moves follow-up input to the accepted conversation and removes it on deletion", () => {
   const values = new Map<string, string>();
-  const source = "pal.composer.draft.v1:project-migration:new";
-  const target = "pal.composer.draft.v1:project-migration:session";
+  const source = "yomni.composer.draft.v1:project-migration:new";
+  const target = "yomni.composer.draft.v1:project-migration:session";
   const draft = { input: "typed during first send", attachments: [] };
   values.set(source, JSON.stringify(draft));
   vi.stubGlobal("localStorage", {
@@ -102,7 +102,7 @@ it("restores an attachment-only failed send without adding an empty paragraph", 
 });
 
 it("persists queue messages in order without overwriting an existing draft", () => {
-  const key = "pal.composer.draft.v1:queue-transfer:session";
+  const key = "yomni.composer.draft.v1:queue-transfer:session";
   let stored = JSON.stringify({ input: "existing", attachments: [] });
   let fail = true;
   vi.stubGlobal("localStorage", {
@@ -198,7 +198,7 @@ it("restores every persisted reference and attachment", () => {
   });
   try {
     const draft = readComposerDraft(
-      "pal.composer.draft.v1:many-restored:session",
+      "yomni.composer.draft.v1:many-restored:session",
     );
     expect(draft.references).toEqual(references);
     expect(draft.attachments).toEqual(attachments);

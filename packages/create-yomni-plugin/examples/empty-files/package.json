@@ -1,19 +1,19 @@
 {
-  "name": "pal-example-empty-files",
+  "name": "yomni-example-empty-files",
   "type": "commonjs",
   "version": "0.2.0",
   "scripts": {
     "build": "yomni-plugin-build ."
   },
   "description": "读取当前工作区目录项，统计零字节文件。",
-  "pal": {
-    "id": "pal.empty-files",
+  "yomni": {
+    "id": "yomni.empty-files",
     "apiVersion": 1,
     "runtime": "frontend",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "ui",
     "index.cjs"

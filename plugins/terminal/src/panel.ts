@@ -1,7 +1,7 @@
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import {
   operationErrorDetail,
   type PluginCommandDeclaration,
@@ -18,7 +18,7 @@ export function registerTerminalPanel(
   control: TerminalControl,
 ) {
   for (const definition of manifest.declarations.provides.commands.filter(
-    (c) => !c.id.startsWith("pal.terminal.presentation."),
+    (c) => !c.id.startsWith("yomni.terminal.presentation."),
   )) {
     yomni.command.register({
       ...(definition as PluginCommandDeclaration),
@@ -28,7 +28,7 @@ export function registerTerminalPanel(
         const value = input as Record<string, unknown>;
         const context = execution.context;
         switch (definition.id) {
-          case "pal.terminal.detect":
+          case "yomni.terminal.detect":
             return (async () => {
               context.signal.throwIfAborted();
               const { detectTerminalOptions, detectWslDistributions } =
@@ -40,38 +40,38 @@ export function registerTerminalPanel(
               context.signal.throwIfAborted();
               return { shells, distributions };
             })();
-          case "pal.terminal.open":
+          case "yomni.terminal.open":
             return control.open(
               value as Parameters<TerminalControl["open"]>[0],
               context,
             );
-          case "pal.terminal.send":
+          case "yomni.terminal.send":
             return control.send(
               value as Parameters<TerminalControl["send"]>[0],
               context,
             );
-          case "pal.terminal.read":
+          case "yomni.terminal.read":
             return control.read(
               value as Parameters<TerminalControl["read"]>[0],
               context,
             );
-          case "pal.terminal.resize":
+          case "yomni.terminal.resize":
             return control.resize(value as never, context);
-          case "pal.terminal.wait":
+          case "yomni.terminal.wait":
             return control.wait(
               value as Parameters<TerminalControl["wait"]>[0],
               context,
             );
-          case "pal.terminal.close":
+          case "yomni.terminal.close":
             return control.close(
               value as Parameters<TerminalControl["close"]>[0],
               context,
             );
-          case "pal.terminal.focus":
+          case "yomni.terminal.focus":
             return control.focus(value as never, context);
-          case "pal.terminal.list":
+          case "yomni.terminal.list":
             return control.list(context);
-          case "pal.terminal.input":
+          case "yomni.terminal.input":
             return control
               .writeRaw(String(value.tabId), String(value.data), context)
               .then(() => ({ ok: true }));
@@ -156,16 +156,16 @@ export function registerTerminalPanel(
     }
   };
   yomni.ui.register({
-    id: "pal.terminal.panel",
-    slot: "pal.ui.panel",
+    id: "yomni.terminal.panel",
+    slot: "yomni.ui.panel",
     scope: "conversation",
     hostRenderer: "terminal",
     nativeCapabilities: ["terminal"],
-    requiredPermissions: ["pal.process.spawn"],
+    requiredPermissions: ["yomni.process.spawn"],
     // Temporary action transport: 65536 characters may expand sixfold in JSON.
     commandLimits: { maxInputChars: 400_000 },
     commands: ["input", "resize", "close", "read", "list"].map(
-      (name) => `pal.terminal.${name}`,
+      (name) => `yomni.terminal.${name}`,
     ),
     launcher: {
       multiple: true,

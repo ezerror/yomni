@@ -21,7 +21,7 @@ afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
 async function directory() {
-  const root = await mkdtemp(join(tmpdir(), "pal-storage-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-storage-"));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   return root;
 }
@@ -103,7 +103,7 @@ it("runs the packaged storage owner through public read/refresh/events and prese
       version: "1.0.0",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.storage-usage.read"],
+      permissions: ["yomni.storage-usage.read"],
       consumes: { usage: { ...STORAGE_USAGE_CONTRACT, autoBind: true } },
       declarations: {},
     }),
@@ -116,14 +116,14 @@ it("runs the packaged storage owner through public read/refresh/events and prese
   });
   await runtime.reconcile(
     new Set([
-      "pal.native-storage",
-      "pal.storage-usage",
+      "yomni.native-storage",
+      "yomni.storage-usage",
       "example.storage-client",
     ]),
   );
   cleanups.push(() => runtime.reconcile(new Set()));
   expect(
-    runtime.list().find((item) => item.manifest.id === "pal.storage-usage")
+    runtime.list().find((item) => item.manifest.id === "yomni.storage-usage")
       ?.state,
   ).toBe("active");
   const client = new StorageUsageClient(consumer.services!.usage!),

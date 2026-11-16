@@ -13,7 +13,7 @@ const MAX_ENTRIES = 128;
 
 export async function withPetArchive<T>(archivePath: string, use: (manifest: string) => Promise<T>): Promise<T> {
   const bytes = await readBounded(archivePath, MAX_ARCHIVE);
-  const root = await mkdtemp(path.join(tmpdir(), "pal-pet-"));
+  const root = await mkdtemp(path.join(tmpdir(), "yomni-pet-"));
   let zip: yauzl.ZipFile | undefined;
   try {
     zip = await new Promise<yauzl.ZipFile>((resolve, reject) =>

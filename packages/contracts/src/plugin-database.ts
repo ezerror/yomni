@@ -1,6 +1,6 @@
 /** Optional service binding used by the database plugin for local project-file databases. */
 export const PROJECT_DATABASE_DRIVER_CONTRACT = {
-  contract: "pal.project-database-driver",
+  contract: "yomni.project-database-driver",
   apiVersion: 1,
 } as const;
 export interface ProjectDatabaseRequest {

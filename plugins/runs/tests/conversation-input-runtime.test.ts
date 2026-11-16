@@ -28,7 +28,7 @@ function channel() {
       apiVersion: 1,
       main: "test",
       declarations: {},
-      permissions: ["pal.runs.execute", "pal.runs.read", "pal.runs.interact"],
+      permissions: ["yomni.runs.execute", "yomni.runs.read", "yomni.runs.interact"],
       consumes: {
         runs: { ...CONVERSATION_RUNS_CONTRACT, autoBind: true },
         interactions: { ...CONVERSATION_INTERACTIONS_CONTRACT, autoBind: true },
@@ -66,7 +66,7 @@ async function conversation(
 }
 
 it("owns projectless channel submissions, durable replays and caller lifetime through the real run owner", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-input-runtime-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-input-runtime-"));
   folders.push(root);
   const c = channel(),
     h = await createRunOwnerFixture({ root, block: true, sources: [c.source] });
@@ -96,7 +96,7 @@ it("owns projectless channel submissions, durable replays and caller lifetime th
     const call = new AbortController();
     const results = await Promise.all([
       c.context.withCallPolicy!(
-        { permissionBudget: ["pal.runs.execute", "example.custom.permission"] },
+        { permissionBudget: ["yomni.runs.execute", "example.custom.permission"] },
         () => c.runs.call("start", input, { ...scope, signal: call.signal }),
       ),
       c.runs.call("start", input, scope),
@@ -175,7 +175,7 @@ it("finds a late ordinary question provider and relays only the submitted run's 
         apiVersion: 1,
         main: "test",
         declarations: {},
-        permissions: ["pal.runs.interact"],
+        permissions: ["yomni.runs.interact"],
         provides: { "example.questions.pending": RUN_QUESTIONS_CONTRACT },
       }),
       load: async () => ({
@@ -185,9 +185,9 @@ it("finds a late ordinary question provider and relays only the submitted run's 
               ...RUN_QUESTIONS_CONTRACT,
               methods: {
                 list: {
-                  requiredPermissions: ["pal.runs.interact"],
+                  requiredPermissions: ["yomni.runs.interact"],
                   call: (_input, context) => {
-                    expect(context.caller).toBe("pal.runs");
+                    expect(context.caller).toBe("yomni.runs");
                     expect(context.projectId).toBeUndefined();
                     expect(context.sessionId).toBe(sessionId);
                     return [
@@ -201,7 +201,7 @@ it("finds a late ordinary question provider and relays only the submitted run's 
                   },
                 },
                 respond: {
-                  requiredPermissions: ["pal.runs.interact"],
+                  requiredPermissions: ["yomni.runs.interact"],
                   call: responded,
                 },
               },
@@ -222,9 +222,9 @@ it("finds a late ordinary question provider and relays only the submitted run's 
     );
     expect(responded).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId, runId, value: "yes" }),
-      expect.objectContaining({ caller: "pal.runs", sessionId }),
+      expect.objectContaining({ caller: "yomni.runs", sessionId }),
     );
-    pinned = h.runtime.serviceHandle("pal.runs", "questions");
+    pinned = h.runtime.serviceHandle("yomni.runs", "questions");
     h.selected.delete("example.questions");
     await h.runtime.reconcile(h.selected);
     expect(

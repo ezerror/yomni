@@ -2,7 +2,7 @@ import { declaredTool } from "@yomni/plugin-sdk/agent";
 import { runDelegationClient } from "@yomni/plugin-sdk/run-execution";
 import { createExecutorSource } from "@yomni/plugin-sdk/executors";
 
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
@@ -35,7 +35,7 @@ import type { AssistantMemorySource } from "./assistant-memory-service";
 
 type DomainPluginContext = PluginContext;
 
-export const ASSISTANTS_OWNER = "pal.app-assistants";
+export const ASSISTANTS_OWNER = "yomni.app-assistants";
 export const ASSISTANTS_READ = `${ASSISTANTS_OWNER}.read`;
 export const ASSISTANTS_WRITE = `${ASSISTANTS_OWNER}.write`;
 export const ASSISTANTS_SERVICE = `${ASSISTANTS_OWNER}.domain`;

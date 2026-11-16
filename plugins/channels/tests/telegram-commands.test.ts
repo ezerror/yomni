@@ -53,27 +53,27 @@ describe("Telegram addressed command parsing", () => {
     (command) => {
       const message = parseTelegramMessage(
         update(`/${command}@PaL_BoT`),
-        "pal_bot",
+        "yomni_bot",
       );
       expect(message?.text).toBe(`/${command}`);
       expect(message?.mentioned).toBe(true);
     },
   );
   it("preserves all parameters and ordinary body mentions", () => {
-    const text = "/answer@YOMNI_BOT abc123  1,2\nkeep @pal_bot and @other_bot";
+    const text = "/answer@YOMNI_BOT abc123  1,2\nkeep @yomni_bot and @other_bot";
     const message = parseTelegramMessage(
       update(text, {
         entities: [
           { type: "bot_command", offset: 0, length: "/answer@YOMNI_BOT".length },
         ],
       }),
-      "pal_bot",
+      "yomni_bot",
     );
     expect(message?.text).toBe(
-      "/answer abc123  1,2\nkeep @pal_bot and @other_bot",
+      "/answer abc123  1,2\nkeep @yomni_bot and @other_bot",
     );
-    const prose = "Please explain /stop@pal_bot and notify @pal_bot.";
-    expect(parseTelegramMessage(update(prose), "pal_bot")?.text).toBe(prose);
+    const prose = "Please explain /stop@yomni_bot and notify @yomni_bot.";
+    expect(parseTelegramMessage(update(prose), "yomni_bot")?.text).toBe(prose);
   });
   it("applies the same leading-command rule to edited media captions", () => {
     const caption = "/approve@YOMNI_BOT a1b2c3 2";
@@ -85,7 +85,7 @@ describe("Telegram addressed command parsing", () => {
           { type: "bot_command", offset: 0, length: "/approve@YOMNI_BOT".length },
         ],
       }),
-      "pal_bot",
+      "yomni_bot",
     );
     expect(message?.text).toBe("/approve a1b2c3 2");
     expect(message?.mentioned).toBe(true);
@@ -95,18 +95,18 @@ describe("Telegram addressed command parsing", () => {
     (chat) => {
       expect(
         parseTelegramMessage(
-          update("/stop@other_bot @pal_bot", { chat, replyToBot: true }),
-          "pal_bot",
+          update("/stop@other_bot @yomni_bot", { chat, replyToBot: true }),
+          "yomni_bot",
         ),
       ).toBeUndefined();
       expect(
-        parseTelegramMessage(update("/new@pal_bot_extra", { chat }), "pal_bot"),
+        parseTelegramMessage(update("/new@yomni_bot_extra", { chat }), "yomni_bot"),
       ).toBeUndefined();
     },
   );
   it("does not assume an addressed command belongs to a bot whose username is unknown", () => {
     expect(
-      parseTelegramMessage(update("/stop@pal_bot", { chat: "private" })),
+      parseTelegramMessage(update("/stop@yomni_bot", { chat: "private" })),
     ).toBeUndefined();
     expect(
       parseTelegramMessage(update("/stop", { chat: "private" }))?.text,
@@ -119,20 +119,20 @@ describe("Telegram addressed command parsing", () => {
     expect(
       parseTelegramMessage(
         update("/answer abc  text", { chat: "private" }),
-        "pal_bot",
+        "yomni_bot",
       )?.text,
     ).toBe("/answer abc  text");
     expect(
       parseTelegramMessage(
-        update("Contact @pal_bot", { chat: "private" }),
-        "pal_bot",
+        update("Contact @yomni_bot", { chat: "private" }),
+        "yomni_bot",
       )?.text,
-    ).toBe("Contact @pal_bot");
+    ).toBe("Contact @yomni_bot");
   });
 });
 
 async function runtimeFixture() {
-  const directory = await mkdtemp(join(tmpdir(), "pal-telegram-commands-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-telegram-commands-"));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));
   const store = new ChannelStore(join(directory, "channels.json"), {
     protect: async (value) => Buffer.from(value).toString("base64"),
@@ -198,7 +198,7 @@ async function runtimeFixture() {
   await runtime.initialize();
   cleanups.push(() => runtime.shutdown());
   const receive = async (raw: ReturnType<typeof update>) => {
-    const message = parseTelegramMessage(raw, "pal_bot");
+    const message = parseTelegramMessage(raw, "yomni_bot");
     if (message) await runtime.receive(account, message);
     await runtime.drain();
   };
@@ -209,7 +209,7 @@ describe("Telegram commands through ChannelRuntime", () => {
     const { store, account, receive, starts, stops, replies } =
       await runtimeFixture();
     const raw = update("/stop@YOMNI_BOT");
-    const parsed = parseTelegramMessage(raw, "pal_bot")!;
+    const parsed = parseTelegramMessage(raw, "yomni_bot")!;
     await store.saveRoute({
       key: routeKey(account.id, parsed),
       accountId: account.id,
@@ -226,9 +226,9 @@ describe("Telegram commands through ChannelRuntime", () => {
   });
   it("/new@bot replaces its conversation before the next ordinary model message", async () => {
     const { store, account, receive, starts, stops } = await runtimeFixture();
-    await receive(update("Hello @pal_bot"));
+    await receive(update("Hello @yomni_bot"));
     const first = (await store.routes())[0]!;
-    await receive(update("/new@pal_bot"));
+    await receive(update("/new@yomni_bot"));
     expect(await store.routes()).toEqual([]);
     expect(starts).toHaveLength(1);
     expect(stops.at(-1)).toEqual([
@@ -236,15 +236,15 @@ describe("Telegram commands through ChannelRuntime", () => {
       first.sessionId,
       undefined,
     ]);
-    await receive(update("Next @pal_bot"));
+    await receive(update("Next @yomni_bot"));
     expect(starts).toEqual([
-      { sessionId: "session-1", text: "Hello @pal_bot" },
-      { sessionId: "session-2", text: "Next @pal_bot" },
+      { sessionId: "session-1", text: "Hello @yomni_bot" },
+      { sessionId: "session-2", text: "Next @yomni_bot" },
     ]);
   });
   it("never forwards another bot's command, including when group delivery is configured for every message", async () => {
     const { receive, starts, stops, replies } = await runtimeFixture();
-    await receive(update("/stop@other_bot @pal_bot"));
+    await receive(update("/stop@other_bot @yomni_bot"));
     await receive(update("/new@other_bot", { chat: "private" }));
     expect(starts).toEqual([]);
     expect(stops).toEqual([]);

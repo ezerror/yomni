@@ -16,7 +16,7 @@ it.each([
 ])(
   "rejects $type with unsafe paths or links before creating the extraction directory",
   async (entry) => {
-    const root = await mkdtemp(join(tmpdir(), "pal-extraction-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-extraction-"));
     try {
       const header = new Header(entry);
       header.encode();
@@ -35,7 +35,7 @@ it.each([
     } finally {
       const path = relative(tmpdir(), root);
       if (
-        !path.startsWith("pal-extraction-") ||
+        !path.startsWith("yomni-extraction-") ||
         isAbsolute(path) ||
         path.includes("..")
       )

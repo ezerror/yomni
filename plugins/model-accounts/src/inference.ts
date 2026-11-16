@@ -30,7 +30,7 @@ export async function* inference(
     lifetime.signal,
   ]);
   try {
-    assertServiceCallPermissions(context, ["pal.models.generate"]);
+    assertServiceCallPermissions(context, ["yomni.models.generate"]);
     const input = modelInferenceRequestSchema.parse(
       raw,
     ) as ModelInferenceRequest;

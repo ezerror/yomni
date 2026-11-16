@@ -58,7 +58,7 @@ async function fixture(prefix: string) {
 it.each(["allow", "deny", "conflict", "cancel"])(
   "prepares once before approval: %s",
   async (decision) => {
-    const f = await fixture("pal-prepared-");
+    const f = await fixture("yomni-prepared-");
     try {
       const input = { path: "a.txt", content: "one\ntwo\nthree" };
       const properties = f.executor
@@ -112,7 +112,7 @@ it.each(["allow", "deny", "conflict", "cancel"])(
 it.each(["allow", "deny", "conflict", "cancel"])(
   "built filesystem copy previews both files before approval: %s",
   async (decision) => {
-    const f = await fixture("pal-prepared-copy-");
+    const f = await fixture("yomni-prepared-copy-");
     try {
       await writeFile(join(f.root, "source.txt"), "a\nb\nc\n");
       await writeFile(join(f.root, "target.txt"), "x\ny\n");

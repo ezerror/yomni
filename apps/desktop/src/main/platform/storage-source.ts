@@ -8,7 +8,7 @@ import {
   type NativeStorageBucket,
 } from "@yomni/contracts/storage-usage";
 import { z } from "zod";
-export const NATIVE_STORAGE_OWNER = "pal.native-storage";
+export const NATIVE_STORAGE_OWNER = "yomni.native-storage";
 /** Fixed profile roots. Reports ownership/byte counts, without reading file contents or following links. */
 export async function measureNativeStorage(
   root: string,
@@ -72,7 +72,7 @@ export function storageSource(ports: {
   measure(signal: AbortSignal): Promise<NativeStorageUsage>;
 }): PluginSource {
   const permission = {
-    id: "pal.native-storage.read",
+    id: "yomni.native-storage.read",
     title: "Measure native and plugin storage",
     description:
       "Count bytes in the current application profile and label plugin storage ownership",
@@ -104,7 +104,7 @@ export function storageSource(ports: {
       main: "embedded",
       permissions: [permission.id],
       contributions: ["permissions", "services"],
-      provides: { "pal.native-storage.usage": NATIVE_STORAGE_USAGE_CONTRACT },
+      provides: { "yomni.native-storage.usage": NATIVE_STORAGE_USAGE_CONTRACT },
       declarations: {
         provides: {
           permissions: [permission],
@@ -115,7 +115,7 @@ export function storageSource(ports: {
               target: { kind: "permission", id: permission.id },
             },
             {
-              id: "pal.native-storage.measure",
+              id: "yomni.native-storage.measure",
               ...text,
               target: {
                 kind: "service-method",
@@ -131,7 +131,7 @@ export function storageSource(ports: {
       activate: async () => ({
         permissions: [permission],
         services: {
-          "pal.native-storage.usage": {
+          "yomni.native-storage.usage": {
             ...NATIVE_STORAGE_USAGE_CONTRACT,
             methods: {
               measure: {

@@ -24,7 +24,7 @@ afterEach(async () => {
 });
 
 test("a task receives a named local branch at the committed project without local changes", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-worktree-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-worktree-test-"));
   roots.push(root);
   const source = join(root, "source");
   await mkdir(source);
@@ -42,7 +42,7 @@ test("a task receives a named local branch at the committed project without loca
   expect(await gitWorktreeBackend(join(root, "tasks"), join(root, "missing"), new AbortController().signal).available("other")).toBe(false);
   const workspace = await allocator.allocate({
     repositoryResource: "project",
-    owner: "pal.worktree",
+    owner: "yomni.worktree",
     key: "one",
     checkout: "branch" as const,
   });
@@ -56,13 +56,13 @@ test("a task receives a named local branch at the committed project without loca
     "branch",
     "--show-current",
   ]);
-  expect(branch.stdout.trim()).toMatch(/^pal\/task-[0-9a-f]{24}$/);
+  expect(branch.stdout.trim()).toMatch(/^yomni\/task-[0-9a-f]{24}$/);
   expect(workspace.branch).toBe(branch.stdout.trim());
   const mainBranch = await git("branch", "--show-current");
   expect(mainBranch.stdout.trim()).not.toBe(branch.stdout.trim());
   const second = await allocator.allocate({
     repositoryResource: "project",
-    owner: "pal.worktree",
+    owner: "yomni.worktree",
     key: "two",
     checkout: "branch" as const,
   });
@@ -72,12 +72,12 @@ test("a task receives a named local branch at the committed project without loca
     "branch",
     "--show-current",
   ]);
-  expect(secondBranch.stdout.trim()).toMatch(/^pal\/task-[0-9a-f]{24}$/);
+  expect(secondBranch.stdout.trim()).toMatch(/^yomni\/task-[0-9a-f]{24}$/);
   expect(secondBranch.stdout.trim()).not.toBe(branch.stdout.trim());
   if (!allocator.release) throw new Error("Task release is unavailable");
   const request = {
     repositoryResource: "project",
-    owner: "pal.worktree",
+    owner: "yomni.worktree",
     key: "one",
     checkout: "branch" as const,
   };
@@ -114,7 +114,7 @@ test("a task receives a named local branch at the committed project without loca
 });
 
 test("a task can pin an existing project commit as its worktree starting point", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-worktree-base-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-worktree-base-test-"));
   roots.push(root);
   const source = join(root, "source");
   await mkdir(source);
@@ -132,7 +132,7 @@ test("a task can pin an existing project commit as its worktree starting point",
   const allocator = gitWorktreeBackend(join(root, "tasks"), source, new AbortController().signal);
   const request = {
     repositoryResource: "project",
-    owner: "pal.worktree",
+    owner: "yomni.worktree",
     key: "old-base",
     checkout: "branch" as const,
   };
@@ -154,7 +154,7 @@ test("a task can pin an existing project commit as its worktree starting point",
 });
 
 async function detachedFixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-detached-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-detached-"));
   roots.push(root);
   const source = join(root, "source");
   await mkdir(source);
@@ -238,9 +238,9 @@ test("detached commits cannot be archived until retained; branch creation preser
   const updated = await f.allocator.createBranch!(
     f.request,
     workspace,
-    "pal/test",
+    "yomni/test",
   );
-  expect(updated.branch).toBe("pal/test");
+  expect(updated.branch).toBe("yomni/test");
   expect(await readFile(join(workspace.path, "untracked"), "utf8")).toBe(
     "keep",
   );
@@ -252,10 +252,10 @@ test("detached commits cannot be archived until retained; branch creation preser
   );
   await rm(join(workspace.path, "untracked"));
   expect(await f.allocator.release!(f.request, updated)).toEqual({
-    branch: "pal/test",
+    branch: "yomni/test",
   });
   expect(await f.git("branch", "--show-current")).toBe("main");
-  expect(await f.git("show", "pal/test:file.txt")).toBe("task");
+  expect(await f.git("show", "yomni/test:file.txt")).toBe("task");
 });
 test("local changes reject a non-current starting commit; clean detached base may be released", async () => {
   const f = await detachedFixture();

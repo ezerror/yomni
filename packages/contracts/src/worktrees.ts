@@ -1,6 +1,6 @@
-export const WORKTREES_OWNER = "pal.worktrees";
+export const WORKTREES_OWNER = "yomni.worktrees";
 export const WORKTREE_RESOURCES_CONTRACT = {
-  contract: "pal.worktrees.resources",
+  contract: "yomni.worktrees.resources",
   apiVersion: 1,
 } as const;
 

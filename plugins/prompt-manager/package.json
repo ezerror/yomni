@@ -4,7 +4,7 @@
   "type": "module",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "scripts": {
@@ -26,11 +26,11 @@
     "typescript": "^5.9.2",
     "vitest": "^3.2.7"
   },
-  "pal": {
-    "id": "pal.prompt-manager",
+  "yomni": {
+    "id": "yomni.prompt-manager",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "description": "Edit the system prompt as a document, with source annotations for every plugin.",

@@ -14,7 +14,7 @@ import * as React from "react";
 import { buildPlugin } from "../tools/plugin-build/build.mjs";
 let root;
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "pal-static-build-"));
+  root = await mkdtemp(join(tmpdir(), "yomni-static-build-"));
   await mkdir(join(root, "src"));
   await writePluginPackage(root, {
     apiVersion: 1,
@@ -30,7 +30,7 @@ afterEach(async () => {
   if (
     inside.startsWith("..") ||
     isAbsolute(inside) ||
-    !inside.startsWith("pal-static-build-")
+    !inside.startsWith("yomni-static-build-")
   )
     throw new Error("Invalid fixture cleanup");
   await rm(root, { recursive: true, force: true });
@@ -116,10 +116,10 @@ it("bundles nested styles and imported SVG/PNG assets into an offline host rende
   expect(module).not.toContain(root);
   // Loading the emitted module directly has no asset-serving directory or HTTP
   // origin: imported image URLs must carry their complete original contents.
-  const { createPalFrontendModule } = await import(
+  const { createYomniFrontendModule } = await import(
     `data:text/javascript;base64,${Buffer.from(module).toString("base64")}`
   );
-  const { default: renderer } = createPalFrontendModule({});
+  const { default: renderer } = createYomniFrontendModule({});
   expect(renderer.svg).toMatch(/^data:image\/svg\+xml[;,]/);
   expect(renderer.png).toMatch(/^data:image\/png;base64,/);
   expect(await (await fetch(renderer.svg)).text()).toBe(svg);
@@ -177,22 +177,22 @@ it("keeps each compiled UI module bound to its contributor during concurrent cal
   );
   await buildPlugin(root);
   const source = await readFile(join(root, "dist/ui/main.js"), "utf8");
-  const { createPalFrontendModule } = await import(
+  const { createYomniFrontendModule } = await import(
     `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
   );
-  const previous = globalThis.__palTrustedRenderer;
-  globalThis.__palTrustedRenderer = { ...previous, react: React };
+  const previous = globalThis.__yomniTrustedRenderer;
+  globalThis.__yomniTrustedRenderer = { ...previous, react: React };
   try {
-    const view = createPalFrontendModule({}).View();
+    const view = createYomniFrontendModule({}).View();
     expect(view.type).toBe("section");
     expect(view.props.children).toBe("view");
-    const first = createPalFrontendModule({
+    const first = createYomniFrontendModule({
       services: {
         id: "first",
         call: async () => ({ snapshot: { id: "first" } }),
       },
     }).default;
-    const second = createPalFrontendModule({
+    const second = createYomniFrontendModule({
       services: {
         id: "second",
         call: async () => ({ snapshot: { id: "second" } }),
@@ -209,7 +209,7 @@ it("keeps each compiled UI module bound to its contributor during concurrent cal
     expect(await pending).toEqual(["first", "first", 1]);
     expect(await first(Promise.resolve())).toEqual(["first", "first", 2]);
   } finally {
-    globalThis.__palTrustedRenderer = previous;
+    globalThis.__yomniTrustedRenderer = previous;
   }
 });
 it("shares named APIs exposed through a CommonJS default object", async () => {
@@ -252,20 +252,20 @@ it("shares named APIs exposed through a CommonJS default object", async () => {
   );
   await buildPlugin(root);
   const source = await readFile(join(root, "dist/ui/main.js"), "utf8");
-  const { createPalFrontendModule } = await import(
+  const { createYomniFrontendModule } = await import(
     `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`
   );
-  const previous = globalThis.__palTrustedRenderer;
+  const previous = globalThis.__yomniTrustedRenderer;
   const instance = { origin: "shared host" };
   const shared = { createInstance: () => instance };
-  globalThis.__palTrustedRenderer = { ...previous, i18next: shared };
+  globalThis.__yomniTrustedRenderer = { ...previous, i18next: shared };
   try {
-    const renderer = createPalFrontendModule({}).default;
+    const renderer = createYomniFrontendModule({}).default;
     expect(renderer.i18next).toBe(shared);
     expect(renderer.createInstance).toBe(shared.createInstance);
     expect(renderer.createInstance()).toBe(instance);
   } finally {
-    globalThis.__palTrustedRenderer = previous;
+    globalThis.__yomniTrustedRenderer = previous;
   }
 });
 it("runs the compiler CLI through an npm workspace package link", async () => {
@@ -461,11 +461,11 @@ it.each(["@yomni/ui", "@yomni/ui/primitives"])(
       await writeFile(join(ui, file), "export const dummy = true;");
     await buildPlugin(root);
     const source = await readFile(join(root, "dist/ui/main.js"), "utf8");
-    expect(source).toContain("__palTrustedRenderer.uiFull.Button");
+    expect(source).toContain("__yomniTrustedRenderer.uiFull.Button");
     expect(source).not.toContain("UnusedHeavyEditor");
     const button = () => "same host component";
-    const previous = globalThis.__palTrustedRenderer;
-    globalThis.__palTrustedRenderer = { uiFull: { Button: button } };
+    const previous = globalThis.__yomniTrustedRenderer;
+    globalThis.__yomniTrustedRenderer = { uiFull: { Button: button } };
     try {
       const module = await import(
         "data:text/javascript;base64," +
@@ -473,9 +473,9 @@ it.each(["@yomni/ui", "@yomni/ui/primitives"])(
           "#" +
           encodeURIComponent(root)
       );
-      expect(module.createPalFrontendModule({}).default).toBe(button);
+      expect(module.createYomniFrontendModule({}).default).toBe(button);
     } finally {
-      globalThis.__palTrustedRenderer = previous;
+      globalThis.__yomniTrustedRenderer = previous;
     }
   },
 );

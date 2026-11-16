@@ -1,0 +1,97 @@
+{
+  "title": "Channels",
+  "author": "Yomni",
+  "category": "communication",
+  "icon": "messages-square",
+  "workspaceTargets": [
+    "local"
+  ],
+  "extensions": [
+    "yomni.ui.workbench"
+  ],
+  "permissions": [
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.fs.read",
+    "yomni.network.fetch",
+    "yomni.app-projects.read",
+    "yomni.app-conversations.read",
+    "yomni.app-conversations.write",
+    "yomni.runs.execute",
+    "yomni.runs.read",
+    "yomni.runs.interact"
+  ],
+  "locales": {
+    "zh-CN": {
+      "name": "通道",
+      "description": "将微信、QQ、飞书等消息通道连接到 Yomni 对话。"
+    }
+  },
+  "hostRenderers": {
+    "channels": {
+      "entry": "main.js",
+      "root": "dist/ui"
+    }
+  },
+  "requiresHost": {
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.workbench.openConversation": 1
+  },
+  "consumes": {
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "conversations": {
+      "contract": "yomni.conversations.operations",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runs": {
+      "contract": "yomni.conversations.runs",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "interactions": {
+      "contract": "yomni.conversations.interactions",
+      "apiVersion": 1,
+      "autoBind": true
+    }
+  },
+  "declarations": {
+    "provides": {
+      "ui": [
+        {
+          "id": "yomni.channels.workbench",
+          "slot": "yomni.ui.workbench",
+          "description": "Manage channel accounts, connections and conversations"
+        }
+      ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "id": "yomni.app-projects.read",
+          "reason": "Choose a project for external conversations"
+        },
+        {
+          "id": "yomni.app-conversations.write",
+          "reason": "Create conversations for channel threads"
+        },
+        {
+          "id": "yomni.runs.execute",
+          "reason": "Run channel messages in Yomni"
+        },
+        {
+          "id": "yomni.runs.read",
+          "reason": "Return run output to the originating channel"
+        },
+        {
+          "id": "yomni.runs.interact",
+          "reason": "Relay the sender's approval and question responses"
+        }
+      ]
+    }
+  }
+}

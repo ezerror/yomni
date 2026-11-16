@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 const exec = promisify(execFile);
-const data = await mkdtemp(join(tmpdir(), "pal-worktree-desktop-")),
+const data = await mkdtemp(join(tmpdir(), "yomni-worktree-desktop-")),
   project = join(data, "project");
 const artifacts = resolve("artifacts/desktop/worktree");
 await mkdir(artifacts, { recursive: true });
@@ -81,7 +81,7 @@ try {
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = async () => ({
       canceled: false,
@@ -89,9 +89,9 @@ try {
     });
   }, project);
   const setup = await page.evaluate(async (baseUrl) => {
-    await window.pal.projects.importDirectory();
-    const projects = await window.pal.projects.list();
-    const profile = await window.pal.models.saveProfile({
+    await window.yomni.projects.importDirectory();
+    const projects = await window.yomni.projects.list();
+    const profile = await window.yomni.models.saveProfile({
       name: "Worktree test",
       protocol: "openai-chat",
       baseUrl,
@@ -104,27 +104,27 @@ try {
       profileId: profile.id,
     };
   }, `http://127.0.0.1:${server.address().port}/v1`);
-  await page.evaluate((id) => window.pal.projects.select(id), setup.projectId);
+  await page.evaluate((id) => window.yomni.projects.select(id), setup.projectId);
   await page.reload();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   await page.locator(".project-select").filter({ hasText: "project" }).click();
   await page.evaluate(async (projectId) => {
     const request = {
-      id: "pal.worktree.environment",
+      id: "yomni.worktree.environment",
       projectId,
       sessionId: "",
       locale: "zh-CN",
     };
-    await window.pal.plugins.uiRequest({
+    await window.yomni.plugins.uiRequest({
       ...request,
       action: { id: "toggle", value: "true" },
     });
-    await window.pal.plugins.uiRequest({
+    await window.yomni.plugins.uiRequest({
       ...request,
       action: { id: "setIncludeLocalChanges", value: "true" },
     });
-    const workbenches = await window.pal.plugins.workbenches(projectId);
-    if (workbenches.some((item) => item.owner === "pal.worktree"))
+    const workbenches = await window.yomni.plugins.workbenches(projectId);
+    if (workbenches.some((item) => item.owner === "yomni.worktree"))
       throw new Error("Unexpected Worktree workbench");
   }, setup.projectId);
   const input = page.getByRole("textbox", { name: "消息", exact: true });
@@ -138,10 +138,10 @@ try {
     page.getByRole("button", { name: "发送", exact: true }),
   ).toBeVisible();
   const conversation = await page.evaluate(async (id) => {
-    const entries = (await window.pal.conversations.list(id)).value;
+    const entries = (await window.yomni.conversations.list(id)).value;
     for (const item of entries) {
-      const value = (await window.pal.conversations.get(item.id)).value;
-      if (value.scheduledSource?.owner === "pal.worktree") return value;
+      const value = (await window.yomni.conversations.get(item.id)).value;
+      if (value.scheduledSource?.owner === "yomni.worktree") return value;
     }
   }, setup.projectId);
   assert.ok(conversation);
@@ -159,7 +159,7 @@ try {
       async () =>
         (
           await page.evaluate(
-            (id) => window.pal.conversations.get(id),
+            (id) => window.yomni.conversations.get(id),
             conversation.id,
           )
         ).value.run.status,
@@ -167,7 +167,7 @@ try {
     .toBe("completed");
   const after = (
     await page.evaluate(
-      (id) => window.pal.conversations.get(id),
+      (id) => window.yomni.conversations.get(id),
       conversation.id,
     )
   ).value;
@@ -176,13 +176,13 @@ try {
   const panel = page.getByRole("dialog", { name: "工作树", exact: true });
   await expect(panel).toContainText("分离 HEAD");
   await panel
-    .getByRole("textbox", { name: "pal/feature-name" })
-    .fill("pal/desktop-test");
+    .getByRole("textbox", { name: "yomni/feature-name" })
+    .fill("yomni/desktop-test");
   await panel
     .getByRole("button", { name: "在此创建分支", exact: true })
     .click();
-  await expect(panel).toContainText("pal/desktop-test");
-  assert.equal(await git(path, "branch", "--show-current"), "pal/desktop-test");
+  await expect(panel).toContainText("yomni/desktop-test");
+  assert.equal(await git(path, "branch", "--show-current"), "yomni/desktop-test");
   await page.screenshot({ path: join(artifacts, "chat-worktree.png") });
   await git(path, "add", ".");
   await git(path, "commit", "-qm", "task changes");
@@ -206,8 +206,8 @@ try {
   await page.getByRole("button", { name: "新对话", exact: true }).click();
   await page.locator(".project-select").filter({ hasText: "project" }).click();
   await page.evaluate(async (projectId) => {
-    await window.pal.plugins.uiRequest({
-      id: "pal.worktree.environment",
+    await window.yomni.plugins.uiRequest({
+      id: "yomni.worktree.environment",
       projectId,
       sessionId: "",
       locale: "zh-CN",
@@ -219,11 +219,11 @@ try {
   await expect
     .poll(
       async () => {
-        const pending = await page.evaluate(() => window.pal.approvals.list());
+        const pending = await page.evaluate(() => window.yomni.approvals.list());
         for (const item of pending) {
           assert.equal(item.call.name, "worktree_draft");
           await page.evaluate(
-            (id) => window.pal.approvals.resolve(id, true, false),
+            (id) => window.yomni.approvals.resolve(id, true, false),
             item.id,
           );
         }

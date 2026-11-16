@@ -169,7 +169,7 @@ it("runs 48 UI commands with large data and no implicit deadline while preservin
       "demo",
       {
         id: "demo.panel",
-        slot: "pal.conversation.before-composer",
+        slot: "yomni.conversation.before-composer",
         requiredPermissions: [],
         commands: ["demo.echo"],
         render: async () => ({ title: "Panel", children: [] }),

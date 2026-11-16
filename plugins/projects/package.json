@@ -5,7 +5,7 @@
   "description": "Project catalog ownership and directory registration",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -39,11 +39,11 @@
     "react-i18next": "^17.0.13",
     "i18next": "^26.4.2"
   },
-  "pal": {
-    "id": "pal.app-projects",
+  "yomni": {
+    "id": "yomni.app-projects",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

@@ -1,0 +1,771 @@
+{
+  "title": "Search",
+  "workspaceTargets": ["local", "ssh"],
+  "author": "Yomni",
+  "category": "search",
+  "tools": [
+    {
+      "id": "grep_search",
+      "description": "Search project contents using bundled ripgrep. Literal by default; regex=true enables Rust regular expressions (not PCRE). Supports glob, caseSensitive, offset/limit pagination. Respects ignore files, skips symlinks and generated directories. Sorted by path; pages may shift if files change. Files up to 16 MiB. Results contain path, line and bounded text; narrow searches when truncated. No shell execution.",
+      "locales": {
+        "en": {
+          "title": "Search project content"
+        },
+        "zh-CN": {
+          "description": "使用 ripgrep 检索内容，支持正则、glob、大小写和分页；跳过链接、忽略项及生成目录。"
+        }
+      },
+      "concurrency": "independent-read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "caseSensitive": {
+            "type": "boolean"
+          },
+          "glob": {
+            "description": "File glob such as **/*.{ts,tsx}",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "description": "Project-relative file or directory, default '.'",
+            "maxLength": 2000,
+            "type": "string"
+          },
+          "pattern": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "type": "string"
+          },
+          "regex": {
+            "type": "boolean"
+          }
+        },
+        "required": ["pattern"],
+        "type": "object"
+      },
+      "presentation": {
+        "icon": "search",
+        "kind": "search",
+        "metrics": [
+          {
+            "format": "count",
+            "label": "处匹配",
+            "labelEn": "matches",
+            "path": "matches"
+          }
+        ],
+        "targets": ["pattern", "path"],
+        "tone": "violet"
+      },
+      "requiredPermissions": ["yomni.fs.read", "yomni.process.spawn"],
+      "title": "搜索项目内容",
+      "workspaceEffects": "none",
+      "loadingMode": "resident"
+    },
+    {
+      "id": "glob_files",
+      "description": "Find project files by glob without reading their contents, e.g. **/*.ts or **/package.json. Returns sorted project-relative paths with offset/limit pagination. Respects ignore files and skips symlinks/generated directories. No shell execution.",
+      "locales": {
+        "en": {
+          "title": "Find project files"
+        },
+        "zh-CN": {
+          "description": "按文件名或 glob 查找项目文件，支持分页，无需读取文件内容。"
+        }
+      },
+      "concurrency": "independent-read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "glob": {
+            "description": "File glob such as **/*.{ts,tsx}",
+            "maxLength": 500,
+            "type": "string"
+          },
+          "limit": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "path": {
+            "description": "Project-relative file or directory, default '.'",
+            "maxLength": 2000,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "presentation": {
+        "icon": "folder",
+        "kind": "search",
+        "metrics": [
+          {
+            "format": "count",
+            "label": "个文件",
+            "labelEn": "files",
+            "path": "files"
+          },
+          {
+            "format": "count",
+            "label": "个文件",
+            "labelEn": "files",
+            "path": "matches"
+          }
+        ],
+        "targets": ["glob", "path"],
+        "tone": "violet"
+      },
+      "requiredPermissions": ["yomni.fs.read", "yomni.process.spawn"],
+      "title": "查找项目文件",
+      "workspaceEffects": "none",
+      "loadingMode": "resident"
+    },
+    {
+      "id": "research_project",
+      "description": "Run up to four bounded read-only project searches for one focused objective. Returns exact path/line evidence grouped by query plus explicit uncertainty for no matches, truncation and shortened lines. Use this instead of many broad search/read calls when locating evidence across a large repository. It does not interpret results, modify files, run user commands or grant further tools.",
+      "locales": {
+        "en": {
+          "title": "Research project evidence"
+        },
+        "zh-CN": {
+          "description": "围绕一个目标执行最多四个有界只读检索，按查询返回文件、行号、证据片段及无结果、截断等不确定项。"
+        }
+      },
+      "concurrency": "independent-read",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "objective": {
+            "maxLength": 500,
+            "minLength": 1,
+            "type": "string"
+          },
+          "queries": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "caseSensitive": {
+                  "type": "boolean"
+                },
+                "glob": {
+                  "description": "File glob such as **/*.{ts,tsx}",
+                  "maxLength": 500,
+                  "type": "string"
+                },
+                "path": {
+                  "description": "Project-relative file or directory, default '.'",
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                "pattern": {
+                  "maxLength": 1000,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "regex": {
+                  "type": "boolean"
+                }
+              },
+              "required": ["pattern"],
+              "type": "object"
+            },
+            "maxItems": 4,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": ["objective", "queries"],
+        "type": "object"
+      },
+      "presentation": {
+        "icon": "search",
+        "kind": "search",
+        "metrics": [
+          {
+            "format": "count",
+            "label": "处匹配",
+            "labelEn": "matches",
+            "path": "matches"
+          }
+        ],
+        "targets": ["pattern", "path"],
+        "tone": "violet"
+      },
+      "requiredPermissions": ["yomni.fs.read", "yomni.process.spawn"],
+      "title": "专项检索项目证据",
+      "workspaceEffects": "none"
+    }
+  ],
+  "locales": {
+    "en": {
+      "description": "Find files and search text using ripgrep, glob filters and pagination."
+    },
+    "zh-CN": {
+      "name": "文件与内容搜索"
+    }
+  },
+  "requiresHost": {
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.context.command": 1,
+    "yomni.plugin.declarations": 1,
+    "yomni.plugin.files.commands": 3,
+    "yomni.plugin.process.commands": 2,
+    "yomni.plugin.tools.workspaceEffects": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.selectService": 1,
+    "yomni.context.catalog": 1
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.search.content",
+          "title": "Search project contents",
+          "description": "Search matching text in workspace files and return bounded results.",
+          "locales": {
+            "zh-CN": {
+              "title": "搜索项目内容",
+              "description": "搜索工作区文件中的匹配文本并返回受长度限制的结果。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "yomni.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.search.content"
+          }
+        },
+        {
+          "id": "yomni.search.files",
+          "title": "Find project files",
+          "description": "Find workspace files by name or pattern.",
+          "locales": {
+            "zh-CN": {
+              "title": "查找项目文件",
+              "description": "按名称或模式查找工作区文件。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "yomni.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.search.files"
+          }
+        },
+        {
+          "id": "yomni.search.research",
+          "title": "Research project evidence",
+          "description": "Combine project searches and relevant source excerpts for a focused code question.",
+          "locales": {
+            "zh-CN": {
+              "title": "检索项目证据",
+              "description": "针对具体代码问题组合项目搜索及相关源码片段。"
+            }
+          },
+          "effect": "read",
+          "scope": "filesystem",
+          "group": {
+            "id": "yomni.files",
+            "title": "Files",
+            "locales": {
+              "zh-CN": {
+                "title": "文件"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.search.research"
+          }
+        },
+        {
+          "id": "yomni.search.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.search.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "yomni.search.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "yomni.search.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "yomni.search.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "yomni.search.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "yomni.search.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "yomni.search.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.search.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.search.content",
+          "title": "搜索项目内容",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.fs.read", "yomni.process.spawn"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "caseSensitive": {
+                "type": "boolean"
+              },
+              "glob": {
+                "description": "File glob such as **/*.{ts,tsx}",
+                "maxLength": 500,
+                "type": "string"
+              },
+              "limit": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "Project-relative file or directory, default '.'",
+                "maxLength": 2000,
+                "type": "string"
+              },
+              "pattern": {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              "regex": {
+                "type": "boolean"
+              }
+            },
+            "required": ["pattern"],
+            "type": "object"
+          }
+        },
+        {
+          "id": "yomni.search.files",
+          "title": "查找项目文件",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.fs.read", "yomni.process.spawn"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "glob": {
+                "description": "File glob such as **/*.{ts,tsx}",
+                "maxLength": 500,
+                "type": "string"
+              },
+              "limit": {
+                "maximum": 100,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "offset": {
+                "maximum": 10000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              "path": {
+                "description": "Project-relative file or directory, default '.'",
+                "maxLength": 2000,
+                "type": "string"
+              }
+            },
+            "type": "object"
+          }
+        },
+        {
+          "id": "yomni.search.research",
+          "title": "专项检索项目证据",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.fs.read", "yomni.process.spawn"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "objective": {
+                "maxLength": 500,
+                "minLength": 1,
+                "type": "string"
+              },
+              "queries": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "caseSensitive": {
+                      "type": "boolean"
+                    },
+                    "glob": {
+                      "description": "File glob such as **/*.{ts,tsx}",
+                      "maxLength": 500,
+                      "type": "string"
+                    },
+                    "path": {
+                      "description": "Project-relative file or directory, default '.'",
+                      "maxLength": 2000,
+                      "type": "string"
+                    },
+                    "pattern": {
+                      "maxLength": 1000,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "regex": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": ["pattern"],
+                  "type": "object"
+                },
+                "maxItems": 4,
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": ["objective", "queries"],
+            "type": "object"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.fs.read",
+          "reason": "解析真实目录与链接元数据，校验检索路径"
+        },
+        {
+          "id": "yomni.process.start",
+          "reason": "运行有界 ripgrep 搜索"
+        },
+        {
+          "id": "yomni.process.read",
+          "reason": "增量读取搜索输出"
+        },
+        {
+          "id": "yomni.process.stop",
+          "reason": "找到所需结果后停止搜索"
+        },
+        {
+          "id": "yomni.process.release",
+          "reason": "释放检索进程与输出缓存"
+        }
+      ]
+    }
+  },
+  "promptSections": [
+    {
+      "id": "yomni.search.tool-guidance",
+      "description": "Search tool usage guidance",
+      "mode": "static",
+      "text": "Use filename or text search to locate relevant project evidence before broad file reads. Follow pagination and report exact project-relative paths.",
+      "when": {
+        "anyToolAvailable": ["grep_search", "glob_files", "research_project"]
+      }
+    }
+  ],
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "yomni.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceRead": {
+      "contract": "yomni.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceProcess": {
+      "contract": "yomni.workspaces.remote-process",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "yomni.search.tools": {
+      "contract": "yomni.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.search.agent-support.prompts": {
+      "contract": "yomni.agent-support.prompt-provider",
+      "apiVersion": 1
+    }
+  },
+  "permissions": ["yomni.agent-support.read"],
+  "optionalPermissions": ["yomni.agent-support.read"],
+  "contributions": ["services"]
+}

@@ -6,11 +6,11 @@ import type {
 import type { PluginSettingsRequest } from "./plugin-settings";
 
 export const UI_FRAMES_CONTRACT = {
-  contract: "pal.platform.ui-frames",
+  contract: "yomni.platform.ui-frames",
   apiVersion: 1,
 } as const;
-export const UI_FRAMES_READ_PERMISSION = "pal.ui-frames.read";
-export const UI_FRAMES_WRITE_PERMISSION = "pal.ui-frames.write";
+export const UI_FRAMES_READ_PERMISSION = "yomni.ui-frames.read";
+export const UI_FRAMES_WRITE_PERMISSION = "yomni.ui-frames.write";
 
 /** A snapshot of a real window-bound UI mount; application owners interpret its data. */
 export interface PluginUiFrameSnapshot {
@@ -32,7 +32,7 @@ export interface NativeUiBinding {
 }
 
 export const UI_NATIVE_BINDINGS_CONTRACT = {
-  contract: "pal.platform.ui-native-bindings",
+  contract: "yomni.platform.ui-native-bindings",
   apiVersion: 1,
   transport: "clone",
 } as const;

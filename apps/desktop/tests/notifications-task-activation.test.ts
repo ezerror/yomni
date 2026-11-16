@@ -19,10 +19,10 @@ afterEach(async () => {
 });
 
 test("Notifications observes the real platform task catalog with only presentation read access", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-task-notification-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-task-notification-"));
   const enabled = new Set([
     PLUGIN_PLATFORM_OWNER,
-    "pal.notifications",
+    "yomni.notifications",
     "example.ui",
     "example.worker",
   ]);
@@ -66,7 +66,7 @@ test("Notifications observes the real platform task catalog with only presentati
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.notifications.read"],
+      permissions: ["yomni.notifications.read"],
       declarations: {},
       consumes: { notifications: { ...NOTIFICATIONS_QUERY, autoBind: true } },
     },
@@ -123,9 +123,9 @@ test("Notifications observes the real platform task catalog with only presentati
     .toBe("Task completed");
   const entry = runtime
     .list()
-    .find((entry) => entry.manifest.id === "pal.notifications")!;
-  expect(entry.manifest.permissions).toContain("pal.plugins.presentation.read");
+    .find((entry) => entry.manifest.id === "yomni.notifications")!;
+  expect(entry.manifest.permissions).toContain("yomni.plugins.presentation.read");
   expect(entry.manifest.permissions).not.toContain(
-    "pal.plugins.presentation.respond",
+    "yomni.plugins.presentation.respond",
   );
 });

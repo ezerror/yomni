@@ -9,7 +9,7 @@ import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { ToolContribution } from "@yomni/contracts";
 import type { ToolProviderCatalog } from "@yomni/contracts/tool-provider";
-import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
+import { bindPluginModule } from "../../../packages/plugin-sdk/src/yomni-binding";
 import { createDynamicToolProvider } from "../../../packages/plugin-sdk/src/dynamic-tool-provider";
 
 function gate() {
@@ -26,7 +26,7 @@ async function fixture(
     | { revision: string; tools: readonly ToolContribution[] }
     | Promise<{ revision: string; tools: readonly ToolContribution[] }>,
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-dynamic-tool-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dynamic-tool-test-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -59,14 +59,14 @@ async function fixture(
       declarations: {},
       provides: {
         "example.dynamic.tools": {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
       },
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           optional: true,
@@ -96,30 +96,30 @@ async function fixture(
       main: "embedded",
       declarations: {},
       permissions: [
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
       ],
       consumes: {
         tools: {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         catalog: {
-          contract: "pal.agent-tools.catalog",
+          contract: "yomni.agent-tools.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         execution: {
-          contract: "pal.agent-tools.execution",
+          contract: "yomni.agent-tools.execution",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         management: {
-          contract: "pal.agent-tools.management",
+          contract: "yomni.agent-tools.management",
           apiVersion: 1,
           autoBind: true,
         },

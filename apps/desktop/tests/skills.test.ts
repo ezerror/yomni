@@ -25,7 +25,7 @@ afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-skills-public-")),
+  const root = await mkdtemp(join(tmpdir(), "yomni-skills-public-")),
     h = await extensionOwnerFixture(root);
   cleanups.push(async () => {
     await h.close();
@@ -35,13 +35,13 @@ async function fixture() {
 }
 
 it("activates the shipped visualization source and revokes its public tools, skill and UI together", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-shipped-visualize-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-shipped-visualize-"));
   let conversations!: ConversationService,
     skills!: SkillsClient,
     tools!: AgentToolsClient;
   const directory =
     process.env.YOMNI_VISUALIZE_TEST_DIRECTORY ??
-    process.env.PAL_VISUALIZE_TEST_DIRECTORY ??
+    process.env.YOMNI_VISUALIZE_TEST_DIRECTORY ??
     join(import.meta.dirname, "../../../plugins/visualize");
   const source = await localPluginSource(directory);
   const consumer: PluginSource = {
@@ -53,36 +53,36 @@ it("activates the shipped visualization source and revokes its public tools, ski
       main: "test",
       declarations: {},
       permissions: [
-        "pal.skills.read",
-        "pal.storage.read",
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
+        "yomni.skills.read",
+        "yomni.storage.read",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
       ],
       consumes: {
         catalog: {
-          contract: "pal.skills.catalog",
+          contract: "yomni.skills.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         instructions: {
-          contract: "pal.skills.instructions",
+          contract: "yomni.skills.instructions",
           apiVersion: 1,
           autoBind: true,
         },
         tools: {
-          contract: "pal.agent-tools.execution",
+          contract: "yomni.agent-tools.execution",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         management: {
-          contract: "pal.agent-tools.management",
+          contract: "yomni.agent-tools.management",
           apiVersion: 1,
           autoBind: true,
         },
         toolCatalog: {
-          contract: "pal.agent-tools.catalog",
+          contract: "yomni.agent-tools.catalog",
           apiVersion: 1,
           autoBind: true,
         },
@@ -172,7 +172,7 @@ it("activates the shipped visualization source and revokes its public tools, ski
   expect(
     service
       .list("one")
-      .plugins.find((item) => item.manifest.id === "pal.visualize"),
+      .plugins.find((item) => item.manifest.id === "yomni.visualize"),
     JSON.stringify(
       service.list("one").plugins.map((item) => ({
         id: item.manifest.id,
@@ -186,7 +186,7 @@ it("activates the shipped visualization source and revokes its public tools, ski
       .uiList("one")
       .some(
         (item) =>
-          item.owner === "pal.visualize" &&
+          item.owner === "yomni.visualize" &&
           item.contentDirective === "visualize",
       ),
   ).toBe(true);
@@ -200,7 +200,7 @@ it("activates the shipped visualization source and revokes its public tools, ski
         .map((tool) => tool.id)
         .sort(),
     ).toEqual(["ui_preview", "ui_publish", "ui_read"]);
-    for (const id of ["visualize", "pal.visualize.visualize"]) {
+    for (const id of ["visualize", "yomni.visualize.visualize"]) {
       const result = await skills
         .withScope(context)
         .read(id, undefined, {}, { runId: context.runId });
@@ -231,9 +231,9 @@ it("activates the shipped visualization source and revokes its public tools, ski
           "utf8",
         ),
       });
-    await service.setEnabled("pal.visualize", false);
+    await service.setEnabled("yomni.visualize", false);
     expect(
-      service.uiList("one").some((item) => item.owner === "pal.visualize"),
+      service.uiList("one").some((item) => item.owner === "yomni.visualize"),
     ).toBe(false);
     await expect(
       skills

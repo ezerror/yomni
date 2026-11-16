@@ -6,7 +6,7 @@ import {
   CONFIGURATION_CLEANUP_PERMISSION as PERMISSION,
   type ConfigurationCleanupScope,
 } from "@yomni/contracts/configuration-lifecycle";
-export const CONFIGURATION_LIFECYCLE_OWNER = "pal.configuration";
+export const CONFIGURATION_LIFECYCLE_OWNER = "yomni.configuration";
 export function configurationLifecycleSource(ports: {
   forget(scope: ConfigurationCleanupScope): Promise<void>;
 }): PluginSource {

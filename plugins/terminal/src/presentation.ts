@@ -1,4 +1,4 @@
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import type { PluginRegistration } from "@yomni/plugin-sdk";
 import {
   localizeMetadata,
@@ -16,7 +16,7 @@ export function registerTerminalPresentation(
   for (const item of manifest.declarations.consumes.slots)
     yomni.slots.contribute(item);
   for (const definition of manifest.declarations.provides.commands.filter((c) =>
-    c.id.startsWith("pal.terminal.presentation."),
+    c.id.startsWith("yomni.terminal.presentation."),
   )) {
     yomni.command.register({
       ...(definition as PluginCommandDeclaration),

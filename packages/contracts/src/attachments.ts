@@ -3,27 +3,27 @@ import type { BrowserAnnotationMetadata } from "./web-preview";
 export type { Attachment, AttachmentExtraction, ToolImage } from "./session";
 
 export const ATTACHMENT_CONTENT_CONTRACT = {
-  contract: "pal.attachments.content",
+  contract: "yomni.attachments.content",
   apiVersion: 1,
 } as const;
 export const ATTACHMENT_CATALOG_CONTRACT = {
-  contract: "pal.attachments.catalog",
+  contract: "yomni.attachments.catalog",
   apiVersion: 1,
 } as const;
 export const ATTACHMENT_UPLOADS_CONTRACT = {
-  contract: "pal.attachments.uploads",
+  contract: "yomni.attachments.uploads",
   apiVersion: 1,
 } as const;
 export const ATTACHMENT_IMPORTS_CONTRACT = {
-  contract: "pal.attachments.imports",
+  contract: "yomni.attachments.imports",
   apiVersion: 1,
 } as const;
 export const ATTACHMENT_MATERIALS_READ_CONTRACT = {
-  contract: "pal.attachments.materials.read",
+  contract: "yomni.attachments.materials.read",
   apiVersion: 1,
 } as const;
 export const ATTACHMENT_MATERIALS_WRITE_CONTRACT = {
-  contract: "pal.attachments.materials.write",
+  contract: "yomni.attachments.materials.write",
   apiVersion: 1,
 } as const;
 

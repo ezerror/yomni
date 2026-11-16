@@ -1,7 +1,7 @@
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { aggregate, type UsageRecord } from "./statistics";
 import { UsageStore } from "./store";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 
 const activateContributions: PluginModule["activate"] = async (host) => {
@@ -53,7 +53,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
       };
       if (await store.add(record)) host.invalidateUi?.();
     },
-    settings: { commands: ["pal.usage.snapshot"] },
+    settings: { commands: ["yomni.usage.snapshot"] },
   };
 };
 

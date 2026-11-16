@@ -1,0 +1,35 @@
+{
+  "title": "Creation and personalization",
+  "icon": "sparkles",
+  "category": "personalization",
+  "author": "Yomni",
+  "requiresHost": {
+    "yomni.plugins.bundle": 1
+  },
+  "locales": {
+    "zh": {
+      "name": "创作与个性化",
+      "description": "图片生成、交互可视化、语音输入与桌面宠物。"
+    }
+  },
+  "bundle": {
+    "members": [
+      {
+        "id": "yomni.imagegen",
+        "version": "0.1.2"
+      },
+      {
+        "id": "yomni.visualize",
+        "version": "0.1.0"
+      },
+      {
+        "id": "yomni.voice-input",
+        "version": "0.1.1"
+      },
+      {
+        "id": "yomni.pets",
+        "version": "0.3.6"
+      }
+    ]
+  }
+}

@@ -26,7 +26,7 @@ const harness = await build({
       const root=createRoot(document.getElementById("app"));
       window.opens=[]; window.mounts=0; window.closes=0;
       window.render=(theme="light")=>root.render(React.createElement(UiProvider,{theme,density:"compact",motion:"reduced"},
-        React.createElement(PluginMessageAttachments,{items:[{owner:"pal.git",id:"pal.git.panel",resource:'{"runId":"run"}'}]})));
+        React.createElement(PluginMessageAttachments,{items:[{owner:"yomni.git",id:"yomni.git.panel",resource:'{"runId":"run"}'}]})));
       window.render(); window.ready=true;
     `,
   },
@@ -76,7 +76,7 @@ const harness = await build({
             : args.path === "react-i18next"
               ? `export const useTranslation=()=>({i18n:{language:"en"},t:(key,v={})=>({"review.summary.edited":"Edited "+v.count+" files","review.summary.view":"View changes","review.summary.title":"Turn changes"}[key]??key)});`
               : args.path.endsWith("PluginUiProvider")
-                ? `export const usePluginUi=()=>({projectId:"project",sessionId:"session",descriptors:window.disabled?[]:[{id:"pal.git.panel",owner:"pal.git",slot:"pal.ui.panel",hostRenderer:"review",messagePresentation:true}]});`
+                ? `export const usePluginUi=()=>({projectId:"project",sessionId:"session",descriptors:window.disabled?[]:[{id:"yomni.git.panel",owner:"yomni.git",slot:"yomni.ui.panel",hostRenderer:"review",messagePresentation:true}]});`
                 : `export const usePanels=()=>({open:(...args)=>window.opens.push(args),moveToRegion:()=>{}});`,
         }));
       },
@@ -147,7 +147,7 @@ try {
   await page.keyboard.press("Enter");
   await expect(popup).toHaveCount(0);
   assert.deepEqual(await page.evaluate(() => window.opens.at(-1)), [
-    "pal.git.review.open",
+    "yomni.git.review.open",
     { runId: "run", path: "src/features/chat/example.ts" },
   ]);
   await page.setViewportSize({ width: 400, height: 560 });

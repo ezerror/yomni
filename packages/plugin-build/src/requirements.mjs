@@ -42,14 +42,14 @@ export function inferHostRequirements(directory, manifest) {
       owner === "PluginFinalizationLease" ||
       (owner === "PluginContext" && name === "lifetime")
     )
-      requirements["pal.context.lifetime"] = 2;
+      requirements["yomni.context.lifetime"] = 2;
     if (
       owner === "ServiceCallContext" &&
       ["ownerSignal", "authorizationSignal", "finalization"].includes(name)
     )
-      requirements[`pal.services.context.${name}`] = 1;
+      requirements[`yomni.services.context.${name}`] = 1;
     if (owner === "PluginServiceEvent" && name === "completion")
-      requirements["pal.services.events.completion"] = 1;
+      requirements["yomni.services.events.completion"] = 1;
   };
   for (const file of program.getSourceFiles()) {
     if (!files.includes(file.fileName)) continue;
@@ -89,8 +89,8 @@ export function inferHostRequirements(directory, manifest) {
                 "WorkspaceConversationResolutionMatch",
               ].includes(owner)
             ) {
-              requirements["pal.ui.workspace-mode.conversation-routing"] = 1;
-              requirements["pal.ui.workspace-mode"] = 1;
+              requirements["yomni.ui.workspace-mode.conversation-routing"] = 1;
+              requirements["yomni.ui.workspace-mode"] = 1;
               continue;
             }
             if (
@@ -99,7 +99,7 @@ export function inferHostRequirements(directory, manifest) {
               owner === "NativeConversationPresentation" ||
               owner === "WorkspaceModeSnapshot"
             ) {
-              requirements["pal.ui.workspace-mode"] = 1;
+              requirements["yomni.ui.workspace-mode"] = 1;
               requireExactMember(owner, name);
               continue;
             }
@@ -107,7 +107,7 @@ export function inferHostRequirements(directory, manifest) {
               owner === "PluginHostWorkbenchProps" ||
               owner === "PluginHostWorkbenchApi"
             ) {
-              requirements["pal.ui.workbench.hostRenderer"] = 1;
+              requirements["yomni.ui.workbench.hostRenderer"] = 1;
               continue;
             }
             if (requireExactMember(owner, name)) continue;

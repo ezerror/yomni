@@ -9,7 +9,7 @@ import { expect, it } from "vitest";
 import { activate as search } from "../src";
 
 it("Search skips generated directories, matches literal text and rejects out-of-root paths", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-search-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-search-test-"));
   try {
     await mkdir(join(root, "node_modules"));
     await writeFile(join(root, "code.ts"), "one\nfind [this]\nthree");
@@ -20,7 +20,7 @@ it("Search skips generated directories, matches literal text and rejects out-of-
         command: fixtureCommands,
         pluginId: "search",
         storagePath: root,
-        grantedPermissions: new Set(["pal.fs.read"]),
+        grantedPermissions: new Set(["yomni.fs.read"]),
         signal: new AbortController().signal,
       },
       manifest,

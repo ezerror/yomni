@@ -10,7 +10,7 @@ import {
   type PluginServiceMethod,
   type ServiceCallContext,
 } from "@yomni/contracts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { JsonProjectRepository } from "./json-project-repository";
 import { ProjectService } from "./project-service";
 import { ProjectClones } from "./project-clones";
@@ -18,7 +18,7 @@ import { validProjectDirectoryName } from "../shared/project-input";
 import { projectAppearanceSchema } from "../shared/project-appearance";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 
-const OWNER = "pal.app-projects";
+const OWNER = "yomni.app-projects";
 const READ = `${OWNER}.read`;
 const WRITE = `${OWNER}.write`;
 const id = z.string().min(1).max(80);
@@ -44,7 +44,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             continue;
           const offer = Object.entries(entry.manifest.provides ?? {}).find(
             ([, value]) =>
-              value.contract === "pal.platform.configuration-lifecycle" &&
+              value.contract === "yomni.platform.configuration-lifecycle" &&
               value.apiVersion === 1,
           );
           if (offer) {

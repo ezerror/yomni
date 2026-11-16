@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-catalog-read-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-catalog-read-"));
 const artifacts = resolve(
   "artifacts/desktop/plugin-catalog-reads",
   String(Date.now()),
@@ -32,15 +32,15 @@ try {
     logs += b;
   });
   page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   )
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "catalog",
           displayName: "Catalog",
           password,
@@ -73,7 +73,7 @@ try {
     let calls = 0;
     const reader = createPluginCatalogReader((...args) => {
       calls++;
-      return window.pal.plugins.list(...args);
+      return window.yomni.plugins.list(...args);
     });
     const start = performance.now();
     await Promise.all(Array.from({ length: 12 }, () => reader.read(null)));
@@ -104,10 +104,10 @@ try {
     `Warm UI catalog P95 exceeds 10ms: ${metrics.warmP95Ms}`,
   );
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.terminal", true);
     if (!ticket.ok) throw new Error(JSON.stringify(ticket));
-    await window.pal.plugins.setEnabled(
-      "pal.terminal",
+    await window.yomni.plugins.setEnabled(
+      "yomni.terminal",
       true,
       ticket.value.token,
     );
@@ -116,19 +116,19 @@ try {
     page.evaluate(async () => {
       const { readPluginCatalog } = await import("/src/app/plugin-catalog.ts");
       return (await readPluginCatalog(null)).plugins.find(
-        (p) => p.manifest.id === "pal.terminal",
+        (p) => p.manifest.id === "yomni.terminal",
       )?.effectiveEnabled;
     });
   await expect.poll(enabled).toBe(true);
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.terminal", false),
+    window.yomni.plugins.setEnabled("yomni.terminal", false),
   );
   await expect.poll(enabled).toBe(false);
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.terminal", true);
     if (!ticket.ok) throw new Error(JSON.stringify(ticket));
-    await window.pal.plugins.setEnabled(
-      "pal.terminal",
+    await window.yomni.plugins.setEnabled(
+      "yomni.terminal",
       true,
       ticket.value.token,
     );

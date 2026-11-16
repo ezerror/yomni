@@ -8,7 +8,7 @@ import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { agentToolsRuntime } from "../../../tools/test-fixtures/agent-tools-runtime";
 
 it("the no-build hello example imports through the standard loader and shares tool/UI state", async () => {
-  const storage = await mkdtemp(join(tmpdir(), "pal-hello-"));
+  const storage = await mkdtemp(join(tmpdir(), "yomni-hello-"));
   const owner = await agentToolsRuntime({
     root: storage,
     sources: [await localPluginSource(examplePath("plugins/hello"))],

@@ -10,8 +10,8 @@ import { WorkspaceBindingService } from "./owner";
 import type { PluginModule } from "@yomni/contracts";
 import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
-import manifest from "../pal-manifest.json";
-const OWNER = "pal.app-workspaces";
+import manifest from "../yomni-manifest.json";
+const OWNER = "yomni.app-workspaces";
 const READ = `${OWNER}.read`,
   WRITE = `${OWNER}.write`;
 const project = z.string().min(1).max(80);
@@ -74,7 +74,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     async (sessionId) => {
       const handle = await optionalService(
         "nativeFrames",
-        "pal.platform.ui-native-bindings",
+        "yomni.platform.ui-native-bindings",
       );
       if (!handle) return false;
       const values = (await handle.call("list", {})) as readonly {
@@ -125,7 +125,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     else if (projectId) {
       const projects = await optionalService(
         "projects",
-        "pal.projects.catalog",
+        "yomni.projects.catalog",
       );
       const project = (await projects?.call("get", {
         id: projectId,
@@ -162,7 +162,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             if (value.projectId) {
               const projects = await optionalService(
                 "projects",
-                "pal.projects.catalog",
+                "yomni.projects.catalog",
               );
               if (!projects)
                 throw new Error(

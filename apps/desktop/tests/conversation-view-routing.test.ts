@@ -28,10 +28,10 @@ beforeEach(() => {
   descriptor = {
     id: "map",
     owner: "plugin",
-    slot: "pal.ui.workbench",
+    slot: "yomni.ui.workbench",
     hostRenderer: "map",
     workbench: { title: "Map" },
-    requiredPermissions: ["pal.history.read"],
+    requiredPermissions: ["yomni.history.read"],
     conversationView: { title: "Map" },
   };
   scopeContext.mockReset();

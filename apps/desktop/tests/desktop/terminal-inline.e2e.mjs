@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-inline-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-inline-"));
 const artifacts = resolve("artifacts/desktop/terminal");
 await mkdir(artifacts, { recursive: true });
 await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "pal.terminal": true },
+    global: { "yomni.terminal": true },
     projects: {},
   }),
 );
@@ -75,7 +75,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Test",
         protocol: "openai-chat",
         baseUrl,
@@ -110,13 +110,13 @@ try {
   await page.screenshot({ path: join(artifacts, "pty-inline.png") });
   // Forged tool payload must not change the host-bound terminal selection.
   const spoofed = await page.evaluate(async () => {
-    const project = await window.pal.projects.list();
-    const [conversation] = await window.pal.conversations
+    const project = await window.yomni.projects.list();
+    const [conversation] = await window.yomni.conversations
       .list(project.activeId)
       .then((result) => result.value);
     try {
-      await window.pal.plugins.uiRequest({
-        id: "pal.terminal.result",
+      await window.yomni.plugins.uiRequest({
+        id: "yomni.terminal.result",
         sessionId: conversation.id,
         locale: "zh-CN",
         toolCallId: "nonexistent",

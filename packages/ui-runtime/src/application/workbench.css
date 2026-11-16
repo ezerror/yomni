@@ -135,7 +135,7 @@
   background: var(--surface-hover);
   color: var(--text);
 }
-.activity-bar .pal-task-center-trigger:not(:hover):not([data-state="open"]) {
+.activity-bar .yomni-task-center-trigger:not(:hover):not([data-state="open"]) {
   color: var(--text-secondary);
 }
 .activity-bar button[aria-current] {

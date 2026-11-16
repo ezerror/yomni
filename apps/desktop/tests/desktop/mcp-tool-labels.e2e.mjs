@@ -23,7 +23,7 @@ const id = "mcp_01234567890123456789012345678901";
 const native = { id: "native_read", title: "读取文件", description: "", inputSchema: {}, requiredPermissions: [] };
 let listener;
 window.registryScopes = [];
-window.pal = {
+window.yomni = {
  plugins: { list: async () => ({ plugins: [{ toolDefinitions: [native] }] }), uiList: async () => [], onUiChanged: () => () => {} },
  userAccounts: { onChanged: () => () => {} },
  tools: { settings: async scope => { window.registryScopes.push(scope); return { tools: [{ definition: { ...native, id, title: (scope.projectId === "a" ? "Notion Work" : "Notion Personal") + " / notion-fetch" } }] }; } },
@@ -81,10 +81,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ...((process.env.YOMNI_TEST_BROWSER)
       ? {
           executablePath:
-            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+            process.env.YOMNI_TEST_BROWSER,
         }
       : process.platform === "win32"
         ? { channel: "msedge" }

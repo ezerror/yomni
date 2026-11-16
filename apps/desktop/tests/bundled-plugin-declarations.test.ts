@@ -32,7 +32,7 @@ it("ships declared locked plugins, complete first-run selections and no excluded
   ).profiles;
   const defaults = profiles.default!;
   const selected = Object.keys(defaults.plugins ?? {});
-  const excluded = ["pal.boot-animation", "pal.kanban", "pal.thoughtdag"];
+  const excluded = ["yomni.boot-animation", "yomni.kanban", "yomni.thoughtdag"];
   const official = JSON.parse(
     await readFile("config/official-plugins.json", "utf8"),
   ) as { plugins: { id: string }[] };
@@ -41,7 +41,7 @@ it("ships declared locked plugins, complete first-run selections and no excluded
   };
 
   expect(selected.length).toBeGreaterThan(0);
-  expect(lock.plugins.every((plugin) => plugin.id.startsWith("pal."))).toBe(
+  expect(lock.plugins.every((plugin) => plugin.id.startsWith("yomni."))).toBe(
     true,
   );
   expect((await readdir(packageRoot)).sort()).toEqual(
@@ -58,7 +58,7 @@ it("ships declared locked plugins, complete first-run selections and no excluded
       id,
     ).toBe(false);
     expect(market.packages, id).not.toContain(
-      "@yomni/plugin-" + id.slice("pal.".length),
+      "@yomni/plugin-" + id.slice("yomni.".length),
     );
   }
   for (const [profile, configuration] of Object.entries(profiles))

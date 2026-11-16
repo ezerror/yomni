@@ -8,7 +8,7 @@ import type {
   ToolDefinition,
   PluginSlotContribution,
 } from "@yomni/contracts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { KnowledgeStore, MAX_DOCUMENT_CHARS } from "./store.ts";
 import type { KnowledgeMatch } from "./search.ts";
 import { VectorIndex, type Embeddings } from "./vector-index.ts";
@@ -214,8 +214,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       ],
       ui: [
         {
-          id: "pal.knowledge.workbench",
-          slot: "pal.ui.workbench",
+          id: "yomni.knowledge.workbench",
+          slot: "yomni.ui.workbench",
           hostRenderer: "knowledge-workbench",
           workbench: {
             title: "Knowledge",
@@ -838,8 +838,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         },
         {
-          id: "pal.knowledge.conversation-selection",
-          slot: "pal.conversation.before-composer",
+          id: "yomni.knowledge.conversation-selection",
+          slot: "yomni.conversation.before-composer",
           hostRenderer: "knowledge-presentation",
           beforeComposerLayout: "floating",
           requiredPermissions: [],

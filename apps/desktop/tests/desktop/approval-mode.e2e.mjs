@@ -3,7 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-approval-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-approval-ui-"));
 const launch = () =>
   electron.launch({
     args: [resolve("tests/desktop/bootstrap.mjs")],
@@ -20,7 +20,7 @@ try {
     .getByRole("button", { name: /帮我批准/ })
     .click();
   await expect
-    .poll(() => page.evaluate(() => window.pal.approvals.mode()))
+    .poll(() => page.evaluate(() => window.yomni.approvals.mode()))
     .toBe("smart");
   await page.getByRole("button", { name: "批准模式" }).click();
   await page
@@ -35,7 +35,7 @@ try {
     .getByRole("button", { name: "取消" })
     .click();
   await expect
-    .poll(() => page.evaluate(() => window.pal.approvals.mode()))
+    .poll(() => page.evaluate(() => window.yomni.approvals.mode()))
     .toBe("smart");
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await expect(page.getByRole("combobox", { name: "批准模式" })).toContainText(
@@ -47,14 +47,14 @@ try {
     page.getByRole("dialog", { name: "要开启完全访问权限吗？" }),
   ).toBeVisible();
   await expect
-    .poll(() => page.evaluate(() => window.pal.approvals.mode()))
+    .poll(() => page.evaluate(() => window.yomni.approvals.mode()))
     .toBe("smart");
   await page
     .getByRole("dialog", { name: "要开启完全访问权限吗？" })
     .getByRole("button", { name: "取消" })
     .click();
   await expect
-    .poll(() => page.evaluate(() => window.pal.approvals.mode()))
+    .poll(() => page.evaluate(() => window.yomni.approvals.mode()))
     .toBe("smart");
   await page.getByRole("combobox", { name: "批准模式" }).click();
   await page.getByRole("option", { name: "完全访问权限" }).click();
@@ -63,13 +63,13 @@ try {
     .getByRole("button", { name: "确认" })
     .click();
   await expect
-    .poll(() => page.evaluate(() => window.pal.approvals.mode()))
+    .poll(() => page.evaluate(() => window.yomni.approvals.mode()))
     .toBe("full");
   await app.close();
   app = await launch();
   page = await app.firstWindow();
   await expect
-    .poll(() => page.evaluate(() => window.pal.approvals.mode()))
+    .poll(() => page.evaluate(() => window.yomni.approvals.mode()))
     .toBe("full");
   await expect(page.getByRole("button", { name: "批准模式" })).toContainText(
     "完全访问权限",

@@ -12,7 +12,7 @@ import { networkFetch } from "@yomni/plugin-sdk/network-transport";
 import JSZip from "jszip";
 
 it("owns installation, enabled and pinned state across activation and removes its own package", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-browser-extensions-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-browser-extensions-"));
   const loaded = new Map<string, NativeBrowserExtension>();
   const native: BrowserExtensionNativePort & { fetch: typeof fetch } = {
     loaded: async () => [...loaded.values()],
@@ -82,7 +82,7 @@ it("owns installation, enabled and pinned state across activation and removes it
 });
 
 it("downloads a store CRX through the declared network fetch adapter before native loading", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-browser-store-network-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-browser-store-network-"));
   const archive = new JSZip();
   archive.file(
     "manifest.json",
@@ -147,7 +147,7 @@ it("downloads a store CRX through the declared network fetch adapter before nati
 });
 
 it("leaves local extension management available without an optional network provider", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-browser-no-network-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-browser-no-network-"));
   const lifetime = new AbortController();
   const host = {
     storagePath: root,

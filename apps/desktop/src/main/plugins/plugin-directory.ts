@@ -45,14 +45,14 @@ export async function scanPluginDirectories(
         if (!info.isFile() || info.isSymbolicLink())
           throw new Error("Invalid plugin package metadata");
         const handle = await open(file, "r");
-        let metadata: { pal?: unknown };
+        let metadata: { yomni?: unknown };
         try {
           // Formal package/declaration parsing remains in inspectPluginPackage.
           metadata = JSON.parse(await handle.readFile("utf8"));
         } finally {
           await handle.close();
         }
-        if (!metadata.pal) continue;
+        if (!metadata.yomni) continue;
       } catch (cause) {
         if ((cause as NodeJS.ErrnoException).code !== "ENOENT")
           errors.push({ id: entry.name, message: String(cause) });

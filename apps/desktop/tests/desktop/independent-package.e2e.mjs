@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 const executablePath = process.argv[2];
 if (!executablePath) throw new Error("Pass the packaged Yomni executable");
 const expected = process.argv.slice(3).sort();
-const data = await mkdtemp(join(tmpdir(), "pal-independent-package-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-independent-package-"));
 const app = await electron.launch({
   executablePath: resolve(executablePath),
   args: [],
@@ -24,9 +24,9 @@ const app = await electron.launch({
 try {
   expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true);
   const page = await app.firstWindow();
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   const result = await page.evaluate(async () =>
-    window.pal.plugins.list((await window.pal.projects.list()).activeId),
+    window.yomni.plugins.list((await window.yomni.projects.list()).activeId),
   );
   expect(result.plugins.map((plugin) => plugin.manifest.id).sort()).toEqual(
     expected,

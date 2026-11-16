@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-plugin-settings-codex-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-plugin-settings-codex-"));
 const artifacts = resolve(
   "artifacts/desktop",
   `settings-special-${Date.now()}`,
@@ -55,10 +55,10 @@ try {
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.pets", true);
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.pets", true);
     if (!ticket.ok)
       throw Error("Cannot enable pets: " + JSON.stringify(ticket));
-    await window.pal.plugins.setEnabled("pal.pets", true, ticket.value.token);
+    await window.yomni.plugins.setEnabled("yomni.pets", true, ticket.value.token);
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await expect(page.locator(".mu-settings-workspace-topbar")).toHaveCount(0);

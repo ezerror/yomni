@@ -196,7 +196,7 @@ try {
   const drag = await page.evaluateHandle(
     (item) => {
       const dt = new DataTransfer();
-      dt.setData("application/x-pal-knowledge", JSON.stringify(item));
+      dt.setData("application/x-yomni-knowledge", JSON.stringify(item));
       return dt;
     },
     {

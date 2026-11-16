@@ -136,7 +136,7 @@ describe("conversation source routing", () => {
     const workbench = {
       owner: source.owner,
       id: source.workbenchId,
-      slot: "pal.ui.workbench",
+      slot: "yomni.ui.workbench",
     } as PluginUiDescriptor;
     expect(
       await resolveConversationRoute(
@@ -152,7 +152,7 @@ describe("conversation source routing", () => {
     const panel = {
       owner: source.owner,
       id: "workflow.owner.panel",
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
     } as PluginUiDescriptor;
     expect(
       await resolveConversationRoute(

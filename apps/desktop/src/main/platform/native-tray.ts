@@ -26,7 +26,7 @@ export class NativeTray {
         nativeTheme.on("updated", this.themeChanged);
         this.tray.on("click", () => {
           if (this.owner && !this.owner.isDestroyed())
-            this.owner.webContents.send("pal.application.tray.activate");
+            this.owner.webContents.send("yomni.application.tray.activate");
         });
       }
       this.detach?.();
@@ -51,7 +51,7 @@ export class NativeTray {
           ? {
               click: () => {
                 if (!window.isDestroyed())
-                  window.webContents.send("pal.application.tray.action", {
+                  window.webContents.send("yomni.application.tray.action", {
                     id: entry.id,
                   });
               },

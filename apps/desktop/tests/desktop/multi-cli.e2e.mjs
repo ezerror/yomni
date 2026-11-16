@@ -2,7 +2,7 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-const data = await mkdtemp(join(tmpdir(), "pal-multi-cli-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-multi-cli-"));
 const fixture = join(data, "acp-fixture.cjs");
 await writeFile(
   fixture,
@@ -33,7 +33,7 @@ try {
     env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
     .locator(".settings-nav")
@@ -100,11 +100,11 @@ try {
     page.getByRole("button", { name: "模型与思考设置", exact: true }),
   ).toContainText("Deep mode");
   const result = await page.evaluate(async () => {
-    const [profile] = await window.pal.models.listProfiles();
-    const chat = await window.pal.conversations
+    const [profile] = await window.yomni.models.listProfiles();
+    const chat = await window.yomni.conversations
       .create("default")
       .then((result) => result.value);
-    const [image] = await window.pal.attachments.upload([
+    const [image] = await window.yomni.attachments.upload([
       { name: "fixture.png", bytes: new Uint8Array([137, 80, 78, 71]) },
     ]);
     const run = async () => {
@@ -113,7 +113,7 @@ try {
           off();
           reject(new Error("Fixture run timed out"));
         }, 20000);
-        const off = window.pal.runs.onEvent((event) => {
+        const off = window.yomni.runs.onEvent((event) => {
           if (event.sessionId !== chat.id) return;
           if (event.type === "run.completed") {
             clearTimeout(timer);
@@ -127,7 +127,7 @@ try {
           }
         });
       });
-      const started = await window.pal.runs.start({
+      const started = await window.yomni.runs.start({
         sessionId: chat.id,
         projectId: "default",
         content: "fixture prompt",
@@ -148,7 +148,7 @@ try {
     const second = await run().catch((error) => {
       throw new Error(`second turn: ${error}`);
     });
-    const queuedChat = await window.pal.conversations
+    const queuedChat = await window.yomni.conversations
       .create("default")
       .then((result) => result.value);
     const queuedCompletions = new Promise((resolve, reject) => {
@@ -157,7 +157,7 @@ try {
         off();
         reject(new Error("Queued turns timed out"));
       }, 10000);
-      const off = window.pal.runs.onEvent((event) => {
+      const off = window.yomni.runs.onEvent((event) => {
         if (event.sessionId !== queuedChat.id) return;
         if (event.type === "run.failed") {
           clearTimeout(timer);
@@ -174,7 +174,7 @@ try {
         }
       });
     });
-    const queuedStart = await window.pal.runs.start({
+    const queuedStart = await window.yomni.runs.start({
       sessionId: queuedChat.id,
       projectId: "default",
       content: "queue-first",
@@ -187,7 +187,7 @@ try {
       },
     });
     if (!queuedStart.ok) throw new Error(queuedStart.error.message);
-    const queued = await window.pal.runs.enqueue({
+    const queued = await window.yomni.runs.enqueue({
       runId: queuedStart.value.runId,
       sessionId: queuedChat.id,
       projectId: "default",
@@ -196,10 +196,10 @@ try {
     });
     if (!queued.ok) throw new Error(queued.error.message);
     const queuedAnswers = await queuedCompletions;
-    const queuedSaved = await window.pal.conversations
+    const queuedSaved = await window.yomni.conversations
       .get(queuedChat.id)
       .then((result) => result.value);
-    const saved = await window.pal.conversations
+    const saved = await window.yomni.conversations
       .get(chat.id)
       .then((result) => result.value);
     return {

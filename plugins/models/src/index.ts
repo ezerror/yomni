@@ -18,7 +18,7 @@ import {
   type SaveModelProfileInput,
   type ModelConversationRequest,
 } from "@yomni/contracts/model-profiles";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { ModelProfileRepository, type SecretCodec } from "./profile-repository";
 import { ModelCatalog } from "./catalog";
 import { ModelsOwner } from "./owner";
@@ -28,11 +28,11 @@ import {
   type ModelEndpointSelection,
 } from "@yomni/contracts/model-endpoint";
 
-const READ = "pal.models.read";
-const WRITE = "pal.models.write";
-const USE = "pal.models.use";
-const PUBLISH = "pal.models.providers.publish";
-const CREDENTIALS = "pal.models.credentials.read";
+const READ = "yomni.models.read";
+const WRITE = "yomni.models.write";
+const USE = "yomni.models.use";
+const PUBLISH = "yomni.models.providers.publish";
+const CREDENTIALS = "yomni.models.credentials.read";
 function secrets(service: () => ServiceHandle | undefined): SecretCodec {
   const call = async (method: string, input: unknown): Promise<unknown> => {
     const handle = service();
@@ -117,7 +117,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      "pal.models.profiles": {
+      "yomni.models.profiles": {
         ...MODEL_PROFILES_CONTRACT,
         methods: {
           conversationOptions: method(READ, async (input) => {
@@ -157,7 +157,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
         events: { changed },
       },
-      "pal.models.operations": {
+      "yomni.models.operations": {
         ...MODEL_OPERATIONS_CONTRACT,
         methods: {
           save: method(WRITE, async (input) =>
@@ -211,7 +211,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           }),
         },
       },
-      "pal.models.catalog": {
+      "yomni.models.catalog": {
         ...MODEL_CATALOG_CONTRACT,
         methods: {
           list: method(READ, async (input) => {
@@ -221,7 +221,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         },
         events: { changed },
       },
-      "pal.models.selection": {
+      "yomni.models.selection": {
         ...MODEL_SELECTION_CONTRACT,
         methods: {
           resolveTransport: method(USE, async (input) => {
@@ -236,7 +236,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.models.endpoints": {
+      "yomni.models.endpoints": {
         ...MODEL_ENDPOINT_SELECTION_CONTRACT,
         methods: {
           resolve: method(WRITE, async (input) =>
@@ -256,7 +256,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.models.providers": {
+      "yomni.models.providers": {
         ...MODEL_PROVIDERS_CONTRACT,
         methods: {
           publish: method(PUBLISH, async (input, context) =>
@@ -276,7 +276,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.models.credentials": {
+      "yomni.models.credentials": {
         ...MODEL_CREDENTIALS_CONTRACT,
         methods: {
           resolve: method(CREDENTIALS, async (input) => {

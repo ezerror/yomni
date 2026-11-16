@@ -10,15 +10,15 @@
   "exports": "./dist/index.cjs",
   "files": [
     "dist",
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "LICENSE",
     "THIRD_PARTY_NOTICES"
   ],
-  "pal": {
-    "id": "pal.worktrees",
+  "yomni": {
+    "id": "yomni.worktrees",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

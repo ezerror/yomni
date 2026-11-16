@@ -4,7 +4,7 @@ import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-login-card-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-login-card-"));
 const artifacts = resolve("artifacts/desktop/login-card");
 await mkdir(artifacts, { recursive: true });
 const launch = () =>
@@ -32,8 +32,8 @@ try {
   });
   const mode = async (value) => {
     await page.evaluate((mode) => {
-      const stored = JSON.parse(localStorage.getItem("pal.theme") ?? "{}");
-      localStorage.setItem("pal.theme", JSON.stringify({ ...stored, mode }));
+      const stored = JSON.parse(localStorage.getItem("yomni.theme") ?? "{}");
+      localStorage.setItem("yomni.theme", JSON.stringify({ ...stored, mode }));
     }, value);
     await page.reload();
     await expect(page.locator(".account-login-card")).toBeVisible();
@@ -101,7 +101,7 @@ try {
     page.getByText("密码至少需要 10 个字符", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel("密码", { exact: true })).toBeFocused();
-  expect(await page.evaluate(() => window.pal.userAccounts.session())).toEqual({
+  expect(await page.evaluate(() => window.yomni.userAccounts.session())).toEqual({
     setupRequired: true,
     user: null,
   });
@@ -145,7 +145,7 @@ try {
   await expect.poll(() => firstLogin.isClosed()).toBe(true);
   const workspacePageBefore = page;
   expect(
-    (await page.evaluate(() => window.pal.userAccounts.session())).user
+    (await page.evaluate(() => window.yomni.userAccounts.session())).user
       .displayName,
   ).toBe("card-test");
   const workspace = await app.browserWindow(page);
@@ -153,7 +153,7 @@ try {
     win.setBounds({ x: 90, y: 80, width: 1100, height: 760 }),
   );
   const geometry = await workspace.evaluate((win) => win.getBounds());
-  await page.evaluate(() => window.pal.userAccounts.logout());
+  await page.evaluate(() => window.yomni.userAccounts.logout());
   page = await accountPage(app);
   expect(await workspace.evaluate((win) => win.isVisible())).toBe(false);
   expect(await workspace.evaluate((win) => win.getBounds())).toEqual(geometry);
@@ -184,7 +184,7 @@ try {
   await expect
     .poll(() => workspace.evaluate((win) => win.isMaximized()))
     .toBe(true);
-  await page.evaluate(() => window.pal.userAccounts.logout());
+  await page.evaluate(() => window.yomni.userAccounts.logout());
   page = await accountPage(app);
   await login();
   page = await workspacePage(app);
@@ -199,7 +199,7 @@ try {
   await expect
     .poll(() => workspace.evaluate((win) => win.isFullScreen()))
     .toBe(true);
-  await page.evaluate(() => window.pal.userAccounts.logout());
+  await page.evaluate(() => window.yomni.userAccounts.logout());
   page = await accountPage(app);
   await login();
   page = await workspacePage(app);
@@ -213,7 +213,7 @@ try {
   await app.close();
   app = await launch();
   page = await workspacePage(app);
-  await page.evaluate(() => window.pal.userAccounts.logout());
+  await page.evaluate(() => window.yomni.userAccounts.logout());
   page = await accountPage(app);
   const closed = new Promise((resolve) => app.process().once("exit", resolve));
   await page.getByRole("button", { name: "关闭登录窗口" }).click();

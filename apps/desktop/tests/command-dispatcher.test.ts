@@ -21,15 +21,15 @@ const command = (
   id,
   title: id,
   inputSchema: { type: "object", additionalProperties: false },
-  requiredPermissions: ["pal.fs.read"],
+  requiredPermissions: ["yomni.fs.read"],
   readOnly: true,
   run,
   ...extra,
 });
 function fixture(
   grants: (owner: string) => readonly PluginPermission[] = () => [
-    "pal.fs.read",
-    "pal.fs.write",
+    "yomni.fs.read",
+    "yomni.fs.write",
   ],
 ) {
   const enabled = new Set(["a", "b"]);
@@ -96,7 +96,7 @@ describe("unified command dispatch", () => {
       command("b.write", () => "written", {
         visibility: "public",
         readOnly: false,
-        requiredPermissions: ["pal.fs.write"],
+        requiredPermissions: ["yomni.fs.write"],
       }),
     ]);
     await expect(run()).rejects.toThrow("exceeds caller permissions");
@@ -106,7 +106,7 @@ describe("unified command dispatch", () => {
     "checks actual grants for %s, independently from the budget",
     async (denied) => {
       const { add, run } = fixture((owner) =>
-        owner === denied ? [] : ["pal.fs.read"],
+        owner === denied ? [] : ["yomni.fs.read"],
       );
       add("a", [
         command("a.inspect", (_, e) => e.command.execute("b.read", {})),
@@ -120,14 +120,14 @@ describe("unified command dispatch", () => {
     const { add, run } = fixture();
     add("a", [
       command("a.inspect", (_, e) => e.command.execute("b.write", {}), {
-        requiredPermissions: ["pal.fs.write"],
+        requiredPermissions: ["yomni.fs.write"],
       }),
     ]);
     add("b", [
       command("b.write", () => "written", {
         visibility: "public",
         readOnly: false,
-        requiredPermissions: ["pal.fs.write"],
+        requiredPermissions: ["yomni.fs.write"],
       }),
     ]);
     await expect(run()).rejects.toThrow("Read-only command");

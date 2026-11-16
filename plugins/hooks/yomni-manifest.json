@@ -1,0 +1,458 @@
+{
+  "title": "Hooks",
+  "category": "automation",
+  "icon": "terminal",
+  "locales": {
+    "zh-CN": {
+      "name": "Hooks",
+      "description": "为消息、工具和会话事件配置项目命令钩子。"
+    }
+  },
+  "permissions": [
+    "yomni.runs.intercept",
+    "yomni.runs.observe",
+    "yomni.tools.intercept",
+    "yomni.process.spawn",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.agent-support.intercept",
+    "yomni.agent-support.observe"
+  ],
+  "frontends": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.html"
+    }
+  },
+  "settings": {
+    "title": "Hooks",
+    "frontend": "settings",
+    "waitForReady": true,
+    "width": "wide",
+    "locales": {
+      "zh-CN": {
+        "title": "Hooks"
+      }
+    }
+  },
+  "extensions": ["yomni.ui.settings"],
+  "contributions": ["services"],
+  "requiresHost": {
+    "yomni.plugin.runHooks": 1,
+    "yomni.plugin.process.commands": 4,
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.context.command": 1,
+    "yomni.plugin.declarations": 1,
+    "yomni.command.settings": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.context.catalog": 1,
+    "yomni.context.lifetime": 2
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.hooks.read",
+          "title": "Read hook rules",
+          "description": "Read global or project hook rules, revision and execution history.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取钩子规则",
+              "description": "读取全局或项目钩子规则、版本及执行历史。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.hooks",
+            "title": "Hooks",
+            "locales": {
+              "zh-CN": {
+                "title": "钩子"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.hooks.read"
+          }
+        },
+        {
+          "id": "yomni.hooks.save",
+          "title": "Save hook rules",
+          "description": "Save global or project hook rules with revision checks and return their current state.",
+          "locales": {
+            "zh-CN": {
+              "title": "保存钩子规则",
+              "description": "校验版本后保存全局或项目钩子规则，并返回当前状态。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.hooks",
+            "title": "Hooks",
+            "locales": {
+              "zh-CN": {
+                "title": "钩子"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.hooks.save"
+          }
+        },
+        {
+          "id": "yomni.hooks.tool-guards.catalog",
+          "title": "Read tool policies",
+          "description": "Read tool policies",
+          "locales": {
+            "zh": {
+              "title": "读取工具策略",
+              "description": "读取工具策略"
+            }
+          },
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.guards",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.hooks.tool-guards.invoke",
+          "title": "Invoke tool policies",
+          "description": "Invoke tool policies",
+          "locales": {
+            "zh": {
+              "title": "调用工具策略",
+              "description": "调用工具策略"
+            }
+          },
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.guards",
+            "operation": "invoke"
+          }
+        },
+        {
+          "id": "yomni.hooks.tool-results.catalog",
+          "title": "Read tool results",
+          "description": "Read tool results",
+          "locales": {
+            "zh": {
+              "title": "读取工具结果",
+              "description": "读取工具结果"
+            }
+          },
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.results",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.hooks.tool-results.invoke",
+          "title": "Invoke tool results",
+          "description": "Invoke tool results",
+          "locales": {
+            "zh": {
+              "title": "调用工具结果",
+              "description": "调用工具结果"
+            }
+          },
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.results",
+            "operation": "invoke"
+          }
+        },
+        {
+          "id": "yomni.hooks.support.prompt-hook-provider.catalog",
+          "title": "Read prompt hooks",
+          "description": "Read prompt hooks",
+          "locales": {
+            "zh": {
+              "title": "读取消息拦截声明",
+              "description": "读取消息拦截声明"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-hook-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.hooks.support.prompt-hook-provider.before-prompt",
+          "title": "Evaluate a prompt hook",
+          "description": "Evaluate a prompt hook",
+          "locales": {
+            "zh": {
+              "title": "检查消息拦截条件",
+              "description": "检查消息拦截条件"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-hook-provider",
+            "operation": "beforePrompt"
+          }
+        },
+        {
+          "id": "yomni.hooks.support.lifecycle-provider.catalog",
+          "title": "Read lifecycle observers",
+          "description": "Read lifecycle observers",
+          "locales": {
+            "zh": {
+              "title": "读取生命周期订阅声明",
+              "description": "读取生命周期订阅声明"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.lifecycle-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.hooks.support.lifecycle-provider.session-created",
+          "title": "Observe a new conversation",
+          "description": "Observe a new conversation",
+          "locales": {
+            "zh": {
+              "title": "处理新会话通知",
+              "description": "处理新会话通知"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.lifecycle-provider",
+            "operation": "sessionCreated"
+          }
+        },
+        {
+          "id": "yomni.hooks.support.lifecycle-provider.run-finished",
+          "title": "Observe a finished run",
+          "description": "Observe a finished run",
+          "locales": {
+            "zh": {
+              "title": "处理运行结束通知",
+              "description": "处理运行结束通知"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.lifecycle-provider",
+            "operation": "runFinished"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.hooks.read",
+          "title": "读取钩子规则",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["yomni.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scope"],
+            "properties": {
+              "scope": {
+                "enum": ["global", "project"]
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.hooks.save",
+          "title": "保存钩子规则",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.storage.write"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["scope", "revision", "rules"],
+            "properties": {
+              "scope": {
+                "enum": ["global", "project"]
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "rules": {
+                "type": "array",
+                "maxItems": 64,
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.frontend.context",
+          "reason": "读取设置页项目上下文"
+        },
+        {
+          "id": "yomni.frontend.open-settings",
+          "reason": "打开设置页"
+        },
+        {
+          "id": "yomni.frontend.settings",
+          "reason": "使用设置页命令"
+        },
+        {
+          "id": "yomni.process.start",
+          "reason": "执行钩子命令"
+        },
+        {
+          "id": "yomni.process.send-input",
+          "reason": "一次传递完整事件 JSON 并结束输入"
+        },
+        {
+          "id": "yomni.process.read",
+          "reason": "获取钩子输出"
+        },
+        {
+          "id": "yomni.process.stop",
+          "reason": "在超时或取消时停止钩子"
+        }
+      ]
+    }
+  },
+  "provides": {
+    "yomni.hooks.tool-guards": {
+      "contract": "yomni.tools.guards",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.hooks.tool-results": {
+      "contract": "yomni.tools.results",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.hooks.agent-support.hooks": {
+      "contract": "yomni.agent-support.prompt-hook-provider",
+      "apiVersion": 1
+    },
+    "yomni.hooks.agent-support.lifecycle": {
+      "contract": "yomni.agent-support.lifecycle-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": [
+    "yomni.agent-support.intercept",
+    "yomni.agent-support.observe"
+  ]
+}

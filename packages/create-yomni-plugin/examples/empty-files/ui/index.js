@@ -58,7 +58,7 @@ async function scan(context) {
       let offset = 0;
       try {
         do {
-          const page = await yomni.command.execute("pal.fs.read", {
+          const page = await yomni.command.execute("yomni.fs.read", {
             operation: "directory",
             path: directory.path || ".",
             offset,

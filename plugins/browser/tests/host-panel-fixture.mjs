@@ -10,7 +10,7 @@ export async function hostPanelFixture({ source = false } = {}) {
       contents: `import React from "react";
 import { createRoot } from "react-dom/client";
 import * as uiFull from "@yomni/ui";
-globalThis.__palTrustedRenderer = { react: React, uiFull };
+globalThis.__yomniTrustedRenderer = { react: React, uiFull };
 ${source ? 'import BrowserPanel from "./ui/host.tsx";' : 'const { default: BrowserPanel } = await import("/host.js");'}
 const shadow = document.querySelector("#panel").attachShadow({mode:"open"});
 const mount = document.createElement("div"), overlay = document.createElement("div");
@@ -32,7 +32,7 @@ render(await window.browserApi.snapshot());`,
     write: false,
   });
   const manifest = JSON.parse(
-    await readFile(new URL("../pal-manifest.json", import.meta.url), "utf8"),
+    await readFile(new URL("../yomni-manifest.json", import.meta.url), "utf8"),
   );
   const renderer = manifest.hostRenderers.browser;
   const module = await readFile(

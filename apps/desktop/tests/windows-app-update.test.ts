@@ -25,7 +25,7 @@ it("keeps silent installation destination last and waits for the host before rep
 it.skipIf(process.platform !== "win32").each(["Yomni.exe", "PAL.exe"])(
   "runs the Windows handoff from %s with spaces in paths, verifies the version and restarts",
   async (executable) => {
-    const root = await mkdtemp(join(tmpdir(), "pal windows update "));
+    const root = await mkdtemp(join(tmpdir(), "yomni windows update "));
     const application = join(root, "app with spaces"),
       directory = join(root, "download cache");
     await mkdir(application);
@@ -35,7 +35,7 @@ it.skipIf(process.platform !== "win32").each(["Yomni.exe", "PAL.exe"])(
     const compile = join(root, "compile.ps1");
     await writeFile(
       compile,
-      `Add-Type -TypeDefinition @'\nusing System; using System.IO; public class FixturePal { public static int Main() { File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"restarted"),"ok"); return 0; } }\n'@ -OutputAssembly '${exe.replaceAll("'", "''")}' -OutputType ConsoleApplication\nAdd-Type -TypeDefinition @'\nusing System; using System.IO; public class FixtureInstaller { public static int Main() { string line=Environment.CommandLine; int at=line.IndexOf("/D="); if(at<0 || !line.Contains("/S")) return 4; string dest=line.Substring(at+3).Trim(); Directory.CreateDirectory(Path.Combine(dest,"resources","app")); File.WriteAllText(Path.Combine(dest,"resources","app","package.json"),"{\\\"version\\\":\\\"0.1.1\\\"}"); File.WriteAllText(Path.Combine(dest,"installer-arguments"),line); return 0; } }\n'@ -OutputAssembly '${installer.replaceAll("'", "''")}' -OutputType ConsoleApplication`,
+      `Add-Type -TypeDefinition @'\nusing System; using System.IO; public class FixtureYomni { public static int Main() { File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"restarted"),"ok"); return 0; } }\n'@ -OutputAssembly '${exe.replaceAll("'", "''")}' -OutputType ConsoleApplication\nAdd-Type -TypeDefinition @'\nusing System; using System.IO; public class FixtureInstaller { public static int Main() { string line=Environment.CommandLine; int at=line.IndexOf("/D="); if(at<0 || !line.Contains("/S")) return 4; string dest=line.Substring(at+3).Trim(); Directory.CreateDirectory(Path.Combine(dest,"resources","app")); File.WriteAllText(Path.Combine(dest,"resources","app","package.json"),"{\\\"version\\\":\\\"0.1.1\\\"}"); File.WriteAllText(Path.Combine(dest,"installer-arguments"),line); return 0; } }\n'@ -OutputAssembly '${installer.replaceAll("'", "''")}' -OutputType ConsoleApplication`,
       "utf8",
     );
     const powershell = join(
@@ -131,7 +131,7 @@ it.skipIf(process.platform !== "win32").each(["Yomni.exe", "PAL.exe"])(
     } finally {
       if (
         !(
-          process.env.YOMNI_KEEP_UPDATE_TEST ?? process.env.PAL_KEEP_UPDATE_TEST
+          process.env.YOMNI_KEEP_UPDATE_TEST
         )
       )
         await rm(root, {

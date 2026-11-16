@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createServer } from "node:http";
 
-const data = await mkdtemp(join(tmpdir(), "pal-surface-capacity-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-surface-capacity-"));
 let app;
 const surfaceErrors = [];
 // Electron's inspector can collect evaluation promises during guest creation.
@@ -44,12 +44,12 @@ try {
     if (/Error|Exception|FATAL/.test(message)) process.stderr.write(message);
   });
   await page.evaluate(async (url) => {
-    const api = window.pal.plugins;
-    const ticket = await api.prepareEnable("pal.browser", null, true);
-    await api.setEnabled("pal.browser", null, true, ticket.value.token);
-    const config = await api.config("pal.browser", null);
+    const api = window.yomni.plugins;
+    const ticket = await api.prepareEnable("yomni.browser", null, true);
+    await api.setEnabled("yomni.browser", null, true, ticket.value.token);
+    const config = await api.config("yomni.browser", null);
     await api.saveConfig({
-      id: "pal.browser",
+      id: "yomni.browser",
 
       revision: config.revision,
       overrides: { ...config.overrides, startPage: url },
@@ -69,7 +69,7 @@ try {
             .getAllWebContents()
             .filter(
               (w) =>
-                w.getURL().startsWith("pal-plugin-ui:") &&
+                w.getURL().startsWith("yomni-plugin-ui:") &&
                 !w.getURL().includes("settings.html"),
             ).length,
       );

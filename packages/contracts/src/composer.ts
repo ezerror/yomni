@@ -115,17 +115,17 @@ export interface ComposerContribution extends ComposerContributionDescriptor {
 
 /** Ordinary input coordination and producer services. All callbacks remain in their producer. */
 export const COMPOSER_QUERY_CONTRACT = {
-  contract: "pal.composer.query",
+  contract: "yomni.composer.query",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const COMPOSER_OPERATIONS_CONTRACT = {
-  contract: "pal.composer.operations",
+  contract: "yomni.composer.operations",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const COMPOSER_SOURCE_CONTRACT = {
-  contract: "pal.composer.source",
+  contract: "yomni.composer.source",
   apiVersion: 1,
   transport: "clone",
 } as const;

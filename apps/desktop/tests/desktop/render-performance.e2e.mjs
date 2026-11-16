@@ -24,10 +24,10 @@ let content = Array.from(
   (_, i) =>
     `Paragraph ${i}. Examine rendering performance, preserving **formatting**, $x^2$, and [links](https://example.com).\n\n\`\`\`typescript\nconst result${i} = ${i};\n\`\`\`\n\n`,
 ).join("");
-if (process.env.YOMNI_PERF_CONVERSATION ?? process.env.PAL_PERF_CONVERSATION) {
+if (process.env.YOMNI_PERF_CONVERSATION) {
   const conversation = JSON.parse(
     await readFile(
-      process.env.YOMNI_PERF_CONVERSATION ?? process.env.PAL_PERF_CONVERSATION,
+      process.env.YOMNI_PERF_CONVERSATION,
       "utf8",
     ),
   );
@@ -57,7 +57,7 @@ const testPlugin = {
       return { path: existsSync(base + ".tsx") ? base + ".tsx" : base + ".ts" };
     });
     if (
-      (process.env.YOMNI_PERF_BASELINE ?? process.env.PAL_PERF_BASELINE) === "1"
+      (process.env.YOMNI_PERF_BASELINE) === "1"
     )
       b.onLoad(
         {
@@ -139,7 +139,7 @@ window.metrics=()=>({chars:full.length,streamMs:window.streamMs,longTasks:window
 });
 if (
   (process.env.YOMNI_PERF_PRODUCTION_WORKER ??
-    process.env.PAL_PERF_PRODUCTION_WORKER) === "1"
+    process.env.YOMNI_PERF_PRODUCTION_WORKER) === "1"
 ) {
   const assets = join(root, "../../plugins/workbench/dist/ui/assets");
   const name = (await readdir(assets)).find((name) =>
@@ -207,7 +207,7 @@ try {
     )
     .toBeGreaterThan(content.length / 2);
   if (
-    (process.env.YOMNI_PERF_BASELINE ?? process.env.PAL_PERF_BASELINE) !== "1"
+    (process.env.YOMNI_PERF_BASELINE) !== "1"
   )
     await expect(page.locator(".markdown-document")).toHaveAttribute(
       "aria-busy",
@@ -220,7 +220,7 @@ try {
       new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
   );
   const expanded = await page.evaluate(() => window.metrics());
-  if ((process.env.YOMNI_PERF_ASSERT ?? process.env.PAL_PERF_ASSERT) === "1") {
+  if ((process.env.YOMNI_PERF_ASSERT) === "1") {
     await expect(page.locator(".markdown-document")).toBeVisible();
     await expect(page.locator(".markdown-plain-fallback")).toHaveCount(0);
     await expect(page.locator(".markdown-code").first()).toBeVisible();
@@ -236,7 +236,7 @@ try {
   await page.waitForFunction(() => window.done, {}, { timeout: 60000 });
   await page.evaluate(() => new Promise((r) => setTimeout(r, 400)));
   const collapsedStream = await page.evaluate(() => window.metrics());
-  if ((process.env.YOMNI_PERF_ASSERT ?? process.env.PAL_PERF_ASSERT) === "1")
+  if ((process.env.YOMNI_PERF_ASSERT) === "1")
     await expect(page.locator(".markdown")).toHaveCount(0);
   await page.evaluate(() => window.resetMetrics());
   await page.getByRole("button", { name: "Thought", exact: true }).click();
@@ -272,7 +272,7 @@ try {
     .toBeGreaterThan(content.length / 2);
   await page.evaluate(() => new Promise((r) => setTimeout(r, 300)));
   if (
-    (process.env.YOMNI_PERF_BASELINE ?? process.env.PAL_PERF_BASELINE) !== "1"
+    (process.env.YOMNI_PERF_BASELINE) !== "1"
   )
     await expect(page.locator(".markdown-document")).toHaveAttribute(
       "aria-busy",
@@ -292,13 +292,13 @@ try {
   await writeFile(
     join(
       artifacts,
-      (process.env.YOMNI_PERF_LABEL ?? process.env.PAL_PERF_LABEL ?? "latest") +
+      (process.env.YOMNI_PERF_LABEL ?? "latest") +
         ".json",
     ),
     JSON.stringify(report, null, 2),
   );
   assert.deepEqual(errors, []);
-  if ((process.env.YOMNI_PERF_ASSERT ?? process.env.PAL_PERF_ASSERT) === "1") {
+  if ((process.env.YOMNI_PERF_ASSERT) === "1") {
     assert.ok(
       expanded.longestTask < 250,
       "Opening reasoning must not monopolize the main thread",
@@ -309,7 +309,7 @@ try {
     );
   }
   if (
-    (process.env.YOMNI_PERF_BASELINE ?? process.env.PAL_PERF_BASELINE) !== "1"
+    (process.env.YOMNI_PERF_BASELINE) !== "1"
   ) {
     const stable =
       "A **stable** paragraph.\n\n".repeat(100) + "[Deferred link][target]";

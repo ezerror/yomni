@@ -64,7 +64,7 @@ if (options.includes("--local")) {
     "optionalDependencies",
     "peerDependencies",
   ])
-    for (const scope of ["@pal", "@anypal"])
+    for (const scope of ["@yomni", "@anypal"])
       for (const name of packages) delete manifest[group]?.[`${scope}/${name}`];
   writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
 }

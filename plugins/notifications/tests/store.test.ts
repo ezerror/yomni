@@ -70,7 +70,7 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
 });
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "pal-system-notifications-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-system-notifications-"));
   directories.push(directory);
   const store = new NotificationStore(join(directory, "notifications.json"));
   await store.initialize();

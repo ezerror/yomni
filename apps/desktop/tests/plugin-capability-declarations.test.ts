@@ -36,10 +36,10 @@ it("derives permissions from provided and consumed commands without a second man
     ...base,
     declarations: {
       provides: { permissions: [permission], commands: [command] },
-      consumes: { commands: [{ id: "pal.fs.read", reason: "Import a file" }] },
+      consumes: { commands: [{ id: "yomni.fs.read", reason: "Import a file" }] },
     },
   });
-  expect(manifest.permissions).toEqual(["example.notes.read", "pal.fs.read"]);
+  expect(manifest.permissions).toEqual(["example.notes.read", "yomni.fs.read"]);
   expect(parsePluginManifest(manifest).permissions).toEqual(
     manifest.permissions,
   );
@@ -146,18 +146,18 @@ it("a lightweight panel can consume host file commands without duplicate permiss
     lightweight: { frontend: "main" },
     frontends: { main: { root: "ui", entry: "index.html" } },
     declarations: {
-      provides: { ui: [{ id: "example.preview.panel", slot: "pal.ui.panel" }] },
-      consumes: { commands: [{ id: "pal.fs.read", reason: "Preview" }] },
+      provides: { ui: [{ id: "example.preview.panel", slot: "yomni.ui.panel" }] },
+      consumes: { commands: [{ id: "yomni.fs.read", reason: "Preview" }] },
     },
   });
-  expect(manifest.permissions).toEqual(["pal.fs.read"]);
+  expect(manifest.permissions).toEqual(["yomni.fs.read"]);
   const runtime = new PluginRuntime(
     [],
     () => true,
     async () => "unused",
   );
   runtime.commands.register(
-    "pal.fs",
+    "yomni.fs",
     FILE_COMMAND_DEFINITIONS.map((d) => ({
       ...d,
       run: () => ({ content: "file" }),
@@ -174,7 +174,7 @@ it("a lightweight panel can consume host file commands without duplicate permiss
   expect(runtime.ui.list("project")).toContainEqual(
     expect.objectContaining({
       id: "example.preview.panel",
-      commands: ["pal.fs.read"],
+      commands: ["yomni.fs.read"],
     }),
   );
   await runtime.close();

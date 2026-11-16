@@ -26,7 +26,7 @@ import {
 } from "@yomni/contracts/composer-drafts";
 import type { PluginUiFrameSnapshot } from "@yomni/contracts/ui-frames";
 import { ComposerStartJournal, type ComposerStartScope } from "./start-journal";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 const bindingSchema = z
   .object({
     surfaceId: z.string().min(1),
@@ -218,8 +218,8 @@ export const activate: PluginModule["activate"] = async (host) => {
       .permissions as PluginPermissionDefinition[],
     services: {
       ...inputs.services,
-      "pal.composer.attachments": composerAttachments(host),
-      "pal.composer.drafts": {
+      "yomni.composer.attachments": composerAttachments(host),
+      "yomni.composer.drafts": {
         ...COMPOSER_DRAFTS_CONTRACT,
         methods: {
           requestReceipt: method(

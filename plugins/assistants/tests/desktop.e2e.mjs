@@ -58,12 +58,12 @@ async function enableDefaultAgent(app, page) {
   });
   try {
     await page.evaluate(async () => {
-      const ticket = await window.pal.plugins.prepareEnable(
-        "pal.default-agent",
+      const ticket = await window.yomni.plugins.prepareEnable(
+        "yomni.default-agent",
         true,
       );
-      await window.pal.plugins.setEnabled(
-        "pal.default-agent",
+      await window.yomni.plugins.setEnabled(
+        "yomni.default-agent",
         true,
         ticket.value.token,
       );
@@ -86,18 +86,18 @@ const artifacts = join(
 const data = join(artifacts, "profile");
 await mkdir(data, { recursive: true });
 const enabled = new Set([
-  "pal.app-assistants",
-  "pal.default-agent",
-  "pal.agents",
-  "pal.filesystem",
-  "pal.file-manager",
-  "pal.interaction",
+  "yomni.app-assistants",
+  "yomni.default-agent",
+  "yomni.agents",
+  "yomni.filesystem",
+  "yomni.file-manager",
+  "yomni.interaction",
 ]);
 const config = join(artifacts, "default.yml");
 await writeFile(
   config,
   (await readFile(join(appRoot, "config/default.yml"), "utf8")).replace(
-    /^(\s+)(pal\.[\w.-]+): \{ enabled: (?:true|false) \}$/gm,
+    /^(\s+)(yomni\.[\w.-]+): \{ enabled: (?:true|false) \}$/gm,
     (_, space, id) => `${space}${id}: { enabled: ${enabled.has(id)} }`,
   ),
 );
@@ -200,9 +200,9 @@ try {
       logs.push(message.text());
   });
   await enableDefaultAgent(application, page);
-  const status = await page.evaluate(() => window.pal.plugins.list(null));
+  const status = await page.evaluate(() => window.yomni.plugins.list(null));
   assert.equal(
-    status.plugins.find((plugin) => plugin.manifest.id === "pal.app-assistants")
+    status.plugins.find((plugin) => plugin.manifest.id === "yomni.app-assistants")
       ?.state,
     "active",
     JSON.stringify(
@@ -215,11 +215,11 @@ try {
         })),
     ),
   );
-  assert.equal(await page.evaluate(() => "assistants" in window.pal), false);
+  assert.equal(await page.evaluate(() => "assistants" in window.yomni), false);
   record("Ordinary bundled plugin active; no assistant-specific preload API");
   const profile = await page.evaluate(
     async (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Assistant fixture",
         protocol: "openai-chat",
         baseUrl,
@@ -241,25 +241,25 @@ try {
   record("Assistant mode opens with its own sidebar and native chat");
   const scope = { projectId: "independent", locale: "zh-CN" };
   const identities = await page.evaluate(async (scope) => {
-    const opened = await window.pal.plugins.workspaceSlotCall({
+    const opened = await window.yomni.plugins.workspaceSlotCall({
       ...scope,
       request: {
         operation: "mount",
-        slot: "pal.app-shell.workspace-modes",
+        slot: "yomni.app-shell.workspace-modes",
         context: { locale: scope.locale },
       },
     });
     const item = opened.snapshot.contributions.find(
-      (item) => item.id === "pal.app-assistants.workspace-mode",
+      (item) => item.id === "yomni.app-assistants.workspace-mode",
     );
     const call = async (operation, input) =>
-      window.pal.plugins.workspaceSlotCall({
+      window.yomni.plugins.workspaceSlotCall({
         ...scope,
         request: {
           operation: "invoke",
           mount: opened.id,
           handle: item.handle,
-          command: "pal.app-assistants.ui",
+          command: "yomni.app-assistants.ui",
           input: { operation, ...(input ? { input } : {}) },
         },
       });
@@ -402,14 +402,14 @@ try {
     page.locator(".workspace .message-row.assistant").last(),
   ).toContainText("replied successfully");
   const projectChat = await page.evaluate(async () => {
-    const result = await window.pal.conversations.search(
+    const result = await window.yomni.conversations.search(
       ["default", "independent"],
       "Ordinary project provenance check",
     );
     if (!result.ok || !result.value.length)
       throw new Error("Project conversation not found");
     const chat = result.value[0];
-    const saved = await window.pal.conversations.update(chat.id, {
+    const saved = await window.yomni.conversations.update(chat.id, {
       title: "Project source check",
     });
     if (!saved.ok) throw new Error("Project conversation could not be named");
@@ -434,7 +434,7 @@ try {
   ).toContainText("replied successfully");
   assert.equal(
     await page.evaluate(async (id) => {
-      const result = await window.pal.conversations.get(id);
+      const result = await window.yomni.conversations.get(id);
       if (!result.ok) throw new Error("Project conversation unavailable");
       return !!result.value?.executionBinding;
     }, projectChat.id),
@@ -560,7 +560,7 @@ try {
   ).toBeEditable();
   record("Project mode round trip retains assistant chats");
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.app-assistants", false),
+    window.yomni.plugins.setEnabled("yomni.app-assistants", false),
   );
   await expect(page.locator(".assistant-plugin-content")).toHaveCount(0);
   await expect(

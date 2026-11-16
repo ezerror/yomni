@@ -7,7 +7,7 @@ import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { withWorkspaceEffects } from "./workspace-effects";
 import { isRemotePath } from "@yomni/plugin-sdk/workspace-path";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { definePlugin } from "@yomni/plugin-sdk";
 import { declaredTool, declaredTools } from "@yomni/plugin-sdk/agent";
 import type { PluginModule } from "@yomni/plugin-sdk";
@@ -124,10 +124,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     };
     return withWorkspaceEffects({
       ...registered,
-      settings: { commands: ["pal.terminal.detect"] },
+      settings: { commands: ["yomni.terminal.detect"] },
       promptSections: [
         {
-          id: "pal.terminal.ssh-workspace",
+          id: "yomni.terminal.ssh-workspace",
           provide: async (request) =>
             request.workspacePath?.startsWith("ssh://")
               ? "The current workspace is on an SSH server. Terminal commands run there using POSIX /bin/sh -lc. Use POSIX commands and workspace-relative paths; do not substitute a local desktop directory or infer the server OS from this desktop. Unrelated conversation work does not require reconnecting the server. Report a connection problem only when an operation needs remote files or commands."

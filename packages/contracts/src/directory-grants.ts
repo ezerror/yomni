@@ -1,6 +1,6 @@
 /** Backend-only leases for sharing provider-owned storage with file operations. */
 export const DIRECTORY_GRANTS_CONTRACT = {
-  contract: "pal.platform.directory-grants",
+  contract: "yomni.platform.directory-grants",
   apiVersion: 1,
   transport: "reference",
 } as const;

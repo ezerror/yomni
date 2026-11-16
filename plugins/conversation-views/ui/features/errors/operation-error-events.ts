@@ -1,5 +1,5 @@
-export const OPERATION_ERROR_EVENT = "pal.operation-error";
-export const PROJECT_DIRECTORY_CHANGE_EVENT = "pal.project-directory-change";
+export const OPERATION_ERROR_EVENT = "yomni.operation-error";
+export const PROJECT_DIRECTORY_CHANGE_EVENT = "yomni.project-directory-change";
 export interface OperationFailure {
   cause: unknown;
   projectId?: string | undefined;

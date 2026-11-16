@@ -93,7 +93,7 @@ export class GuestPageHost {
     const lease = randomUUID();
     const bootstrap =
       frontendBootstrap ??
-      `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta name="pal-page" content="${lease}">`)}`;
+      `data:text/html;charset=utf-8,${encodeURIComponent(`<!doctype html><meta name="yomni-page" content="${lease}">`)}`;
     const view = new GuestPageView(partition, bootstrap, () =>
       this.changed(parent),
     );

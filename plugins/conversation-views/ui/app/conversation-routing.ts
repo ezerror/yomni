@@ -97,7 +97,7 @@ export async function resolveConversationRoute(
       (item) =>
         item.owner === source.owner &&
         item.id === source.workbenchId &&
-        item.slot === "pal.conversation.header",
+        item.slot === "yomni.conversation.header",
     );
     const panel = source.presentation?.panel;
     const panelDescriptor =
@@ -106,13 +106,13 @@ export async function resolveConversationRoute(
         (item) =>
           item.owner === source.owner &&
           item.id === panel.id &&
-          item.slot === "pal.ui.panel",
+          item.slot === "yomni.ui.panel",
       );
     const workbench = descriptors.find(
       (item) =>
         item.owner === source.owner &&
         item.id === source.workbenchId &&
-        item.slot === "pal.ui.workbench",
+        item.slot === "yomni.ui.workbench",
     );
     if (
       source.conversationMode !== "native" &&

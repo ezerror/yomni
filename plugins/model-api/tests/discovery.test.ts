@@ -134,7 +134,7 @@ describe("model discovery purposes", () => {
       ) =>
         discover(
           {
-            pluginId: "pal.model-api",
+            pluginId: "yomni.model-api",
             services: {},
             signal: new AbortController().signal,
           } as never,
@@ -144,7 +144,7 @@ describe("model discovery purposes", () => {
             callerAuthority: {
               signal: new AbortController().signal,
               available: () => true,
-              grantedPermissions: ["pal.models.write"],
+              grantedPermissions: ["yomni.models.write"],
             },
           } as never,
         ),

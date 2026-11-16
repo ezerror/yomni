@@ -5,7 +5,7 @@
   "description": "Directory resources and activation-owned workspace leases",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -29,11 +29,11 @@
     "typescript": "^5.9.2",
     "vitest": "^3.2.7"
   },
-  "pal": {
-    "id": "pal.workspace-resources",
+  "yomni": {
+    "id": "yomni.workspace-resources",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

@@ -14,7 +14,7 @@ const engine = new HindsightEngine(
 );
 const signal = AbortSignal.timeout(900_000);
 const project = `memory-verification-${randomUUID()}`;
-const dir = await mkdtemp(join(tmpdir(), "pal-memory-live-"));
+const dir = await mkdtemp(join(tmpdir(), "yomni-memory-live-"));
 const report = {
   engine: await engine.client.getVersion({ signal }),
   questionOnlySkipped: false,

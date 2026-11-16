@@ -12,20 +12,20 @@ import { createTestRenderer } from "./dev-renderer.mjs";
 const desktop = resolve(import.meta.dirname, "../..");
 process.chdir(desktop);
 const require = createRequire(join(desktop, "package.json"));
-const profile = await mkdtemp(join(tmpdir(), "pal-builtin-channels-desktop-"));
+const profile = await mkdtemp(join(tmpdir(), "yomni-builtin-channels-desktop-"));
 const artifacts = join(desktop, "artifacts/channels");
 await mkdir(artifacts, { recursive: true });
 const keepOpen =
   (process.env.YOMNI_CHANNELS_KEEP_OPEN ??
-    process.env.PAL_CHANNELS_KEEP_OPEN) === "1";
+    process.env.YOMNI_CHANNELS_KEEP_OPEN) === "1";
 const renderer = await createTestRenderer(profile);
 const bundled = await prepareBundledPlugins(
-  ["pal.channels", "pal.default-agent", "pal.interaction"],
+  ["yomni.channels", "yomni.default-agent", "yomni.interaction"],
   join(profile, "bundled-plugins"),
 );
 const channelsArchive = JSON.parse(
   await readFile(join(desktop, "plugin-packages/lock.json"), "utf8"),
-).plugins.find((plugin) => plugin.id === "pal.channels");
+).plugins.find((plugin) => plugin.id === "yomni.channels");
 const evidenceRun = `${channelsArchive.generation.slice(0, 12)}-${new Date()
   .toISOString()
   .replace(/[^0-9TZ]/g, "")}-${basename(profile).slice(-6)}`;
@@ -422,12 +422,12 @@ async function launch() {
     });
   }
   page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
-  const session = await page.evaluate(() => window.pal.userAccounts.session());
+  await page.waitForFunction(() => !!window.yomni);
+  const session = await page.evaluate(() => window.yomni.userAccounts.session());
   if (session.setupRequired)
     await page.evaluate(
       ({ username, password }) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username,
           displayName: "Channels test",
           password,
@@ -437,7 +437,7 @@ async function launch() {
   else if (!session.user)
     await page.evaluate(
       ({ username, password }) =>
-        window.pal.userAccounts.login(username, password),
+        window.yomni.userAccounts.login(username, password),
       { username, password },
     );
   await expect
@@ -468,7 +468,7 @@ async function launch() {
   });
   if (
     (process.env.YOMNI_CHANNELS_DEBUG_NETWORK ??
-      process.env.PAL_CHANNELS_DEBUG_NETWORK) === "1"
+      process.env.YOMNI_CHANNELS_DEBUG_NETWORK) === "1"
   ) {
     const diagnostic = await app.evaluate(
       async (_, { port, entry }) => {
@@ -524,8 +524,8 @@ async function launch() {
 
 const state = () =>
   page.evaluate(() =>
-    window.pal.plugins.uiRequest({
-      id: "pal.channels.workbench",
+    window.yomni.plugins.uiRequest({
+      id: "yomni.channels.workbench",
       projectId: "default",
       sessionId: "",
       locale: "zh-CN",
@@ -563,7 +563,7 @@ try {
   await launch();
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Channels fixture",
         protocol: "openai-chat",
         baseUrl,
@@ -573,13 +573,13 @@ try {
     `http://127.0.0.1:${modelPort}/v1`,
   );
   const enabled = await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.default-agent",
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.default-agent",
       true,
     );
     return ticket.ok
-      ? window.pal.plugins.setEnabled(
-          "pal.default-agent",
+      ? window.yomni.plugins.setEnabled(
+          "yomni.default-agent",
           true,
           ticket.value.token,
         )
@@ -587,10 +587,10 @@ try {
   });
   assert(enabled.ok, JSON.stringify(enabled));
   const inventory = await page.evaluate(() =>
-    window.pal.plugins.list("default"),
+    window.yomni.plugins.list("default"),
   );
   const channels = inventory.plugins.find(
-    (plugin) => plugin.manifest.id === "pal.channels",
+    (plugin) => plugin.manifest.id === "yomni.channels",
   );
   assert(channels, "Bundled channels plugin is installed");
   assert.equal(channels.origin, "bundled");
@@ -636,7 +636,7 @@ try {
       { width, height },
     );
     await page.evaluate(
-      (mode) => localStorage.setItem("pal.theme", JSON.stringify({ mode })),
+      (mode) => localStorage.setItem("yomni.theme", JSON.stringify({ mode })),
       mode,
     );
     await page.reload();
@@ -1394,7 +1394,7 @@ try {
   await capture("desktop-persistent-restarted-conversation-light");
   await open();
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" })),
   );
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
@@ -1458,7 +1458,7 @@ try {
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("tab", { name: /连接/ }).click();
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "light" })),
   );
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
@@ -1550,9 +1550,9 @@ try {
     JSON.stringify(
       await page
         ?.evaluate(async () => {
-          const result = await window.pal.plugins.list("default");
+          const result = await window.yomni.plugins.list("default");
           return {
-            projects: await window.pal.projects.list(),
+            projects: await window.yomni.projects.list(),
             plugins: result.plugins.map((item) => ({
               id: item.manifest.id,
               state: item.state,

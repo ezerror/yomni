@@ -345,7 +345,7 @@ const transport = previewServiceTransport(({ alias, method }) => {
   throw new Error(`Preview fixture does not provide ${alias}.${method}`);
 });
 const platform = { services: transport } as ApplicationPlatform;
-Object.assign(globalThis, { palPlatform: platform });
+Object.assign(globalThis, { yomniPlatform: platform });
 createRoot(document.getElementById("root")!).render(
   <ApplicationPlatformProvider platform={platform}>
     <Gallery />

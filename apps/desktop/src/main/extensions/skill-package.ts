@@ -142,7 +142,7 @@ export async function copyPackage(
     const entries = (await readdir(directory)).sort();
     for (const name of entries) {
       signal.throwIfAborted();
-      if ([".git", "node_modules", ".pal-install.json"].includes(name))
+      if ([".git", "node_modules", ".yomni-install.json"].includes(name))
         continue;
       const src = join(directory, name),
         rel = prefix + name;

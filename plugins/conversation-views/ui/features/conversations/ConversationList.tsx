@@ -104,11 +104,11 @@ export function ConversationList({
     background.failures,
   );
   const { t } = useTranslation("core");
-  const preferenceKey = "pal.sidebar.order." + (scopeKey ?? "default");
+  const preferenceKey = "yomni.sidebar.order." + (scopeKey ?? "default");
   const [sortMode, setSortMode] = useState(
     () =>
       (compact || scopeKey === "recent-work"
-        ? localStorage.getItem("pal.sidebar.project-sort")
+        ? localStorage.getItem("yomni.sidebar.project-sort")
         : localStorage.getItem(preferenceKey + ".mode")) ?? "recent",
   );
   const [manualOrder, setManualOrder] = useState<string[]>(() => {
@@ -136,8 +136,8 @@ export function ConversationList({
       setSortMode(mode);
       localStorage.setItem(preferenceKey + ".mode", mode);
     };
-    window.addEventListener("pal.sidebar-project-sort", apply);
-    return () => window.removeEventListener("pal.sidebar-project-sort", apply);
+    window.addEventListener("yomni.sidebar-project-sort", apply);
+    return () => window.removeEventListener("yomni.sidebar-project-sort", apply);
   }, [compact, preferenceKey, scopeKey]);
   useEffect(() => {
     if (sortMode !== "manual") return;
@@ -415,9 +415,9 @@ export function ConversationList({
               setSortMode(mode);
               localStorage.setItem(preferenceKey + ".mode", mode);
               if (scopeKey === "recent-work") {
-                localStorage.setItem("pal.sidebar.project-sort", mode);
+                localStorage.setItem("yomni.sidebar.project-sort", mode);
                 window.dispatchEvent(
-                  new CustomEvent("pal.sidebar-project-sort", {
+                  new CustomEvent("yomni.sidebar-project-sort", {
                     detail: mode,
                   }),
                 );
@@ -516,7 +516,7 @@ export function ConversationList({
                       dragged.current = item.id;
                       event.dataTransfer.effectAllowed = "move";
                       event.dataTransfer.setData(
-                        "application/x-pal-conversation",
+                        "application/x-yomni-conversation",
                         item.id,
                       );
                     }}
@@ -570,11 +570,11 @@ export function ConversationList({
                       localStorage.setItem(preferenceKey + ".mode", "manual");
                       if (compact || scopeKey === "recent-work") {
                         localStorage.setItem(
-                          "pal.sidebar.project-sort",
+                          "yomni.sidebar.project-sort",
                           "manual",
                         );
                         window.dispatchEvent(
-                          new CustomEvent("pal.sidebar-project-sort", {
+                          new CustomEvent("yomni.sidebar-project-sort", {
                             detail: "manual",
                           }),
                         );

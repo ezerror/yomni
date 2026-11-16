@@ -3,6 +3,7 @@ const native = vi.hoisted(() => ({
   handlers: new Map<string, (request: Request) => Promise<Response>>(),
 }));
 vi.mock("electron", () => ({
+  app: { getPath: () => "" },
   BrowserWindow: {},
   WebContentsView: class {
     webContents = { setWindowOpenHandler() {}, on() {} };
@@ -48,7 +49,7 @@ it("serves concurrent frontend resources and route data without request-count or
     },
     route,
   });
-  const request = native.handlers.get("pal-plugin-ui")!;
+  const request = native.handlers.get("yomni-plugin-ui")!;
   const bundles = Array.from({ length: 12 }, () =>
     request(new Request(new URL("bundle.js", url))),
   );
@@ -65,7 +66,7 @@ it("serves concurrent frontend resources and route data without request-count or
   const routes = await Promise.all(
     Array.from({ length: 12 }, () =>
       request(
-        new Request(new URL("__pal_api__/echo", url), {
+        new Request(new URL("__yomni_api__/echo", url), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(input),

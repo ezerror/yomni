@@ -12,7 +12,7 @@ export function mountComposerAttachments(controller: ComposerDraftController, pl
   return platform.window.onDelivery((delivery) => {
         if (
           delivery.topic !== COMPOSER_ATTACHMENT_DRAFT_TOPIC ||
-          delivery.source !== "pal.composer"
+          delivery.source !== "yomni.composer"
         )
           return;
         const value = delivery.payload as ComposerAttachmentDraft;

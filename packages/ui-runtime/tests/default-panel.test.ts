@@ -5,7 +5,7 @@ import { defaultPanel } from "../src/features/panels/default-panel";
 const panel = (id: string, order: number): PluginUiDescriptor => ({
   id,
   owner: id,
-  slot: "pal.ui.panel",
+  slot: "yomni.ui.panel",
   launcher: { title: id, defaultRegion: "bottom", defaultOrder: order },
 });
 
@@ -22,9 +22,9 @@ it("selects empty-region defaults solely from public metadata with deterministic
     defaultPanel(
       [
         {
-          id: "pal.terminal.panel",
-          owner: "pal.terminal",
-          slot: "pal.ui.panel",
+          id: "yomni.terminal.panel",
+          owner: "yomni.terminal",
+          slot: "yomni.ui.panel",
         },
       ],
       "bottom",

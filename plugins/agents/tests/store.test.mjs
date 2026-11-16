@@ -7,7 +7,7 @@ import { AgentStore } from "../src/store.ts";
 import { settingsCommands } from "../src/ui.ts";
 
 async function fixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-agents-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-agents-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const store = new AgentStore(directory);
   await store.load();
@@ -200,7 +200,7 @@ test("settings commands surface failures instead of reporting success and read o
     host,
     store,
     ["read", "save", "mutate"].map((action) => ({
-      id: `pal.agents.settings.${action}`,
+      id: `yomni.agents.settings.${action}`,
       title: action,
     })),
   );

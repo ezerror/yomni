@@ -105,12 +105,12 @@ export function registerPluginUiIpc(
     if (
       !descriptor ||
       ![
-        "pal.ui.panel",
-        "pal.ui.workbench",
-        "pal.tool.result",
-        "pal.tool.approval",
-        "pal.conversation.before-composer",
-        "pal.conversation.header",
+        "yomni.ui.panel",
+        "yomni.ui.workbench",
+        "yomni.tool.result",
+        "yomni.tool.approval",
+        "yomni.conversation.before-composer",
+        "yomni.conversation.header",
       ].includes(descriptor.slot) ||
       !descriptor.hostRenderer
     )
@@ -145,8 +145,8 @@ export function registerPluginUiIpc(
       .find((item) => item.id === request.id);
     if (
       !descriptor ||
-      descriptor.slot === "pal.tool.result" ||
-      descriptor.slot === "pal.tool.approval"
+      descriptor.slot === "yomni.tool.result" ||
+      descriptor.slot === "yomni.tool.approval"
     )
       throw new Error(
         "Plugin view unavailable. Enable its provider and open it again.",
@@ -404,7 +404,7 @@ export function registerPluginUiIpc(
       .find((item) => item.id === request.id);
     if (
       !descriptor ||
-      !["pal.ui.panel", "pal.ui.workbench", "pal.conversation.header"].includes(
+      !["yomni.ui.panel", "yomni.ui.workbench", "yomni.conversation.header"].includes(
         descriptor.slot,
       ) ||
       !descriptor.hostRenderer
@@ -524,7 +524,7 @@ export function registerPluginUiIpc(
     }
     return {
       token,
-      slot: descriptor.slot === "pal.ui.workbench" ? "workbench" : "panel",
+      slot: descriptor.slot === "yomni.ui.workbench" ? "workbench" : "panel",
       ...(projectId && projectId !== "independent" ? { projectId } : {}),
       workspacePath,
       view,
@@ -552,8 +552,8 @@ export function registerPluginUiIpc(
           "action",
           "read-asset",
           "save-file",
-          "pal.command.execute",
-          "pal.command.isAvailable",
+          "yomni.command.execute",
+          "yomni.command.isAvailable",
           "providers",
           "services.call",
           "services.open",
@@ -672,7 +672,7 @@ export function registerPluginUiIpc(
       panel.controller.signal,
       panel.ownerSignal,
       AbortSignal.timeout(
-        operation === "pal.command.execute"
+        operation === "yomni.command.execute"
           ? (descriptor.commandLimits?.timeoutMs ?? 150000)
           : operation === "providers"
             ? 150000
@@ -767,7 +767,7 @@ export function registerPluginUiIpc(
       const targetProject = target.projectId ?? "";
       if (
         targetProject !== panel.projectId &&
-        (descriptor.slot !== "pal.ui.workbench" ||
+        (descriptor.slot !== "yomni.ui.workbench" ||
           !plugins.canSchedule(panel.owner, targetProject || panel.projectId) ||
           (targetProject &&
             !plugins
@@ -850,7 +850,7 @@ export function registerPluginUiIpc(
         throw new Error("Provider result too large");
       return result;
     }
-    if (operation === "pal.command.isAvailable") {
+    if (operation === "yomni.command.isAvailable") {
       const { id } = z
         .object({ id: z.string().min(1).max(120) })
         .strict()
@@ -863,7 +863,7 @@ export function registerPluginUiIpc(
         isPublicCommand(id) ? [id] : (descriptor.commands ?? []),
       );
     }
-    if (operation === "pal.command.execute") {
+    if (operation === "yomni.command.execute") {
       const call = z
         .object({ id: z.string().max(120), input: z.unknown() })
         .strict()
@@ -939,7 +939,7 @@ export function registerPluginUiIpc(
       }
     },
   );
-  ipcMain.handle("pal.ui.command.execute", async (event, raw: unknown) => {
+  ipcMain.handle("yomni.ui.command.execute", async (event, raw: unknown) => {
     hostOnly(event);
     const value = z
       .object({

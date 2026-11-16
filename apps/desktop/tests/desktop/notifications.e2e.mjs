@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-notifications-e2e-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-notifications-e2e-"));
 const fixture = join(data, "plugins", "notice");
 await mkdir(join(fixture, "ui"), { recursive: true });
 await writePluginPackage(join(fixture), {
@@ -15,27 +15,27 @@ await writePluginPackage(join(fixture), {
   name: "Test notices",
   version: "1.0.0",
   main: "index.cjs",
-  permissions: ["pal.notifications.show"],
+  permissions: ["yomni.notifications.show"],
   declarations: {
-    provides: { ui: [{ id: "test.notices.panel", slot: "pal.ui.panel" }] },
+    provides: { ui: [{ id: "test.notices.panel", slot: "yomni.ui.panel" }] },
     consumes: {
       commands: [
         {
-          id: "pal.notification.publish",
+          id: "yomni.notification.publish",
           reason: "Publish test notifications",
         },
-        { id: "pal.notification.update", reason: "Settle test notifications" },
+        { id: "yomni.notification.update", reason: "Settle test notifications" },
       ],
     },
   },
-  extensions: ["pal.ui.panel"],
+  extensions: ["yomni.ui.panel"],
   frontends: { panel: { root: "ui", entry: "index.html" } },
 });
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async function(host) {
     const interaction = await require(${JSON.stringify(bundledPluginPath("interaction/dist/index.cjs"))}).activate(host);
-    return { ui: [{ id:'test.notices.panel', slot:'pal.ui.panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle','ask'],
+    return { ui: [{ id:'test.notices.panel', slot:'yomni.ui.panel', frontend:'panel', requiredPermissions:[], launcher:{title:'Test notices',icon:'box'}, actions:['publish','settle','ask'],
       async act(action,context) {
         if(action.id==='publish') await host.public(context).notification.publish(JSON.parse(action.value));
         else if(action.id==='ask') void interaction.tools[0].execute({question:'Which output would you like?',options:['Markdown','HTML'],multiple:true},{...context,toolCallId:'e2e-question',runId:'e2e-run'})
@@ -46,7 +46,7 @@ await writeFile(
 );
 await writeFile(
   join(fixture, "ui", "index.html"),
-  '<!doctype html><html><body><button id="native">Native plugin surface</button><script>window.palPlugin.ready()</script></body></html>',
+  '<!doctype html><html><body><button id="native">Native plugin surface</button><script>window.yomniPlugin.ready()</script></body></html>',
 );
 const artifacts = resolve("artifacts/desktop/notifications");
 await mkdir(artifacts, { recursive: true });
@@ -64,27 +64,27 @@ try {
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
-  await page.waitForFunction(() => !!window.pal?.notifications);
+  await page.waitForFunction(() => !!window.yomni?.notifications);
   await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
   await expect(page.locator(".notification-entry:visible")).toBeInViewport();
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("test.notices", true);
+    const ticket = await window.yomni.plugins.prepareEnable("test.notices", true);
     if (!ticket.ok) throw Error(ticket.error.message);
-    const result = await window.pal.plugins.setEnabled(
+    const result = await window.yomni.plugins.setEnabled(
       "test.notices",
       true,
       ticket.value.token,
     );
     if (!result.ok) throw Error(result.error.message);
-    const projects = await window.pal.projects.list();
+    const projects = await window.yomni.projects.list();
     const status = (
-      await window.pal.plugins.list(projects.activeId)
+      await window.yomni.plugins.list(projects.activeId)
     ).plugins.find((item) => item.manifest.id === "test.notices");
     if (status.state !== "active") throw Error(JSON.stringify(status));
   });
   const scope = await page.evaluate(async () => {
-    const project = await window.pal.projects.list();
-    const conversation = await window.pal.conversations.create(
+    const project = await window.yomni.projects.list();
+    const conversation = await window.yomni.conversations.create(
       project.activeId,
     );
     if (!conversation.ok) throw Error(conversation.error.message);
@@ -93,7 +93,7 @@ try {
   const publish = async (input) =>
     page.evaluate(
       async ({ input, scope }) => {
-        await window.pal.plugins.uiRequest({
+        await window.yomni.plugins.uiRequest({
           id: "test.notices.panel",
           sessionId: scope.sessionId,
           locale: "zh-CN",
@@ -118,7 +118,7 @@ try {
   await expect
     .poll(() =>
       page.evaluate(
-        async () => (await window.pal.notifications.snapshot()).items.length,
+        async () => (await window.yomni.notifications.snapshot()).items.length,
       ),
     )
     .toBe(1);
@@ -165,7 +165,7 @@ try {
   await publish({ title: "Duplicate", body: "", key: "export" });
   assert.equal(
     await page.evaluate(
-      async () => (await window.pal.notifications.snapshot()).items.length,
+      async () => (await window.yomni.notifications.snapshot()).items.length,
     ),
     1,
   );
@@ -178,7 +178,7 @@ try {
   await expect
     .poll(() =>
       page.evaluate(async () =>
-        (await window.pal.notifications.snapshot()).items.every(
+        (await window.yomni.notifications.snapshot()).items.every(
           (item) => item.read,
         ),
       ),
@@ -193,7 +193,7 @@ try {
   await expect(
     page.getByText("所有项目共用。提醒关闭后，消息仍会保存在消息中心。"),
   ).toBeVisible();
-  await page.evaluate(() => window.pal.notifications.context({}));
+  await page.evaluate(() => window.yomni.notifications.context({}));
   await publish({
     title: "Waiting for answer",
     body: "Choose an option",
@@ -205,18 +205,18 @@ try {
     "Waiting for answer",
   );
   const pending = await page.evaluate(async () =>
-    (await window.pal.notifications.snapshot()).items.find(
+    (await window.yomni.notifications.snapshot()).items.find(
       (item) => item.pending,
     ),
   );
   await page.evaluate(
-    (id) => window.pal.notifications.change(id, "read"),
+    (id) => window.yomni.notifications.change(id, "read"),
     pending.id,
   );
   assert.equal(
     await page.evaluate(
       async () =>
-        (await window.pal.notifications.snapshot()).items.find(
+        (await window.yomni.notifications.snapshot()).items.find(
           (item) => item.pending,
         )?.read,
     ),
@@ -224,7 +224,7 @@ try {
   );
   await expect(
     page.evaluate(
-      (id) => window.pal.notifications.change(id, "remove"),
+      (id) => window.yomni.notifications.change(id, "remove"),
       pending.id,
     ),
   ).rejects.toThrow("待处理");
@@ -232,7 +232,7 @@ try {
   assert.equal(
     await page.evaluate(
       async (id) =>
-        (await window.pal.notifications.snapshot()).items.find(
+        (await window.yomni.notifications.snapshot()).items.find(
           (item) => item.id === id,
         )?.pending,
       pending.id,
@@ -243,7 +243,7 @@ try {
   assert.equal(
     await page.evaluate(
       async () =>
-        (await window.pal.notifications.snapshot()).items.find(
+        (await window.yomni.notifications.snapshot()).items.find(
           (item) => item.pending,
         )?.id,
     ),
@@ -251,7 +251,7 @@ try {
   );
   await page.evaluate(
     async ({ id, scope }) =>
-      window.pal.plugins.uiRequest({
+      window.yomni.plugins.uiRequest({
         id: "test.notices.panel",
         sessionId: scope.sessionId,
         locale: "zh-CN",
@@ -261,16 +261,16 @@ try {
   );
   assert.equal(
     await page.evaluate(async () =>
-      (await window.pal.notifications.snapshot()).items.some(
+      (await window.yomni.notifications.snapshot()).items.some(
         (item) => item.pending,
       ),
     ),
     false,
   );
-  await page.evaluate(() => window.pal.notifications.context({}));
+  await page.evaluate(() => window.yomni.notifications.context({}));
   // A native guest can publish using its host-derived owner/project, but cannot update another owner.
   await page.evaluate(async (scope) => {
-    await window.pal.plugins.uiRequest({
+    await window.yomni.plugins.uiRequest({
       id: "test.notices.panel",
       sessionId: scope.sessionId,
       locale: "zh-CN",
@@ -308,7 +308,7 @@ try {
   });
   await screenshot("interactive-light.png");
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" })),
   );
   await expect(overlay.locator(".notification-overlay-ui")).toHaveAttribute(
     "data-theme",
@@ -319,12 +319,12 @@ try {
   await overlay.getByRole("button", { name: "关闭提醒", exact: true }).click();
   const questionId = await page.evaluate(
     async () =>
-      (await window.pal.notifications.snapshot()).items.find(
+      (await window.yomni.notifications.snapshot()).items.find(
         (item) => item.pending,
       )?.id,
   );
   assert.ok(questionId);
-  await page.evaluate(() => window.pal.notifications.center(true));
+  await page.evaluate(() => window.yomni.notifications.center(true));
   await expect(overlay.locator(".notification-center")).toBeVisible();
   await expect(overlay.locator(".mu-notification-form")).toBeVisible();
   await overlay
@@ -339,7 +339,7 @@ try {
     .poll(() =>
       page.evaluate(
         async () =>
-          (await window.pal.notifications.snapshot()).items.find(
+          (await window.yomni.notifications.snapshot()).items.find(
             (item) => item.key === "answer-received",
           )?.body,
       ),
@@ -347,7 +347,7 @@ try {
     .toContain('"selectedOptions":["Markdown","HTML"]');
   const completed = await page.evaluate(
     async (id) =>
-      (await window.pal.notifications.snapshot()).items.find(
+      (await window.yomni.notifications.snapshot()).items.find(
         (item) => item.id === id,
       ),
     questionId,
@@ -356,7 +356,7 @@ try {
   await expect(
     page.evaluate(
       ({ id, actionId }) =>
-        window.pal.notifications.action(id, actionId, {
+        window.yomni.notifications.action(id, actionId, {
           selected: ["0"],
           text: "",
         }),
@@ -365,11 +365,11 @@ try {
   ).rejects.toThrow("已结束");
   await overlay.getByRole("button", { name: "关闭", exact: true }).click();
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "light" })),
   );
   const mountedSurface = await page.evaluate(
     async (scope) =>
-      window.pal.surfaces.mount({
+      window.yomni.surfaces.mount({
         id: "test.notices.panel",
         sessionId: scope.sessionId,
         locale: "zh-CN",
@@ -380,14 +380,14 @@ try {
     app.evaluate(async ({ webContents }, code) => {
       const guest = webContents
         .getAllWebContents()
-        .find((contents) => contents.getURL().startsWith("pal-plugin-ui:"));
+        .find((contents) => contents.getURL().startsWith("yomni-plugin-ui:"));
       return guest?.executeJavaScript(code);
     }, script);
   await expect
-    .poll(() => nativeEval("!!window.palPlugin?.notification"))
+    .poll(() => nativeEval("!!window.yomniPlugin?.notification"))
     .toBe(true);
   await nativeEval(
-    `window.palPlugin.notification.publish({title:'Native notice',body:'From a sandboxed panel',key:'native'})`,
+    `window.yomniPlugin.notification.publish({title:'Native notice',body:'From a sandboxed panel',key:'native'})`,
   );
   await expect(overlay.locator(".mu-notification-banner")).toContainText(
     "Native notice",
@@ -407,8 +407,8 @@ try {
     "global banner must stay above native plugin views",
   );
   await page.evaluate(async () => {
-    const snapshot = await window.pal.notifications.snapshot();
-    await window.pal.notifications.preferences({
+    const snapshot = await window.yomni.notifications.snapshot();
+    await window.yomni.notifications.preferences({
       ...snapshot.preferences,
       doNotDisturb: true,
     });
@@ -417,13 +417,13 @@ try {
   await expect
     .poll(() =>
       page.evaluate(async () =>
-        (await window.pal.notifications.snapshot()).items.some(
+        (await window.yomni.notifications.snapshot()).items.some(
           (item) => item.title === "Quiet notice",
         ),
       ),
     )
     .toBe(true);
-  await page.evaluate(() => window.pal.notifications.center(true));
+  await page.evaluate(() => window.yomni.notifications.center(true));
   await overlay.getByRole("button", { name: "全部", exact: true }).click();
   await expect(
     overlay.locator(".notification-center-list > .mu-notification-card"),
@@ -466,9 +466,9 @@ try {
   );
   await screenshot("status-stamp-light.png");
   await page.evaluate(() => {
-    const preferences = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+    const preferences = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
     localStorage.setItem(
-      "pal.theme",
+      "yomni.theme",
       JSON.stringify({ ...preferences, mode: "dark" }),
     );
   });
@@ -480,8 +480,8 @@ try {
   await screenshot("status-stamp-dark.png");
   await overlay.getByRole("button", { name: "关闭", exact: true }).click();
   await page.evaluate(async () => {
-    const snapshot = await window.pal.notifications.snapshot();
-    await window.pal.notifications.preferences({
+    const snapshot = await window.yomni.notifications.snapshot();
+    await window.yomni.notifications.preferences({
       ...snapshot.preferences,
       doNotDisturb: false,
     });
@@ -517,8 +517,8 @@ try {
   await expect(
     overlay.getByText("First simultaneous notice", { exact: true }),
   ).toBeVisible();
-  await page.evaluate(() => window.pal.notifications.dismiss());
-  await page.evaluate((id) => window.pal.surfaces.close(id), mountedSurface);
+  await page.evaluate(() => window.yomni.notifications.dismiss());
+  await page.evaluate((id) => window.yomni.surfaces.close(id), mountedSurface);
   await page.mouse.move(600, 50);
   await expect(page.locator(".notification-entry:visible")).toHaveCount(1);
   await page.locator(".notification-entry:visible").hover();
@@ -542,7 +542,7 @@ try {
   await overlay.getByRole("button", { name: "待处理", exact: true }).click();
   const attentionCount = await page.evaluate(
     async () =>
-      (await window.pal.notifications.snapshot()).items.filter(
+      (await window.yomni.notifications.snapshot()).items.filter(
         (item) => item.pending || (!item.read && !item.resolvedAt),
       ).length,
   );
@@ -560,7 +560,7 @@ try {
   assert.deepEqual(errors, []);
   await overlay.getByRole("button", { name: "关闭", exact: true }).click();
   await page.evaluate(
-    (scope) => window.pal.notifications.context(scope),
+    (scope) => window.yomni.notifications.context(scope),
     scope,
   );
   await publish({
@@ -571,7 +571,7 @@ try {
     target: { type: "conversation", sessionId: scope.sessionId },
   });
   const visibleRequest = await page.evaluate(async () =>
-    (await window.pal.notifications.snapshot()).items.find(
+    (await window.yomni.notifications.snapshot()).items.find(
       (item) => item.key === "visible-question",
     ),
   );
@@ -593,7 +593,7 @@ try {
   );
   await page.evaluate(
     async ({ id, scope }) =>
-      window.pal.plugins.uiRequest({
+      window.yomni.plugins.uiRequest({
         id: "test.notices.panel",
         sessionId: scope.sessionId,
         locale: "zh-CN",

@@ -3,7 +3,7 @@ import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTool } from "@yomni/plugin-sdk/agent";
 import type { PluginUiContribution, ToolContext } from "@yomni/contracts";
@@ -16,7 +16,7 @@ type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 let service: WorkflowService | undefined;
 const streamingPreview = new StreamingWorkflowPreview();
 const tool = (id: string) => declaredTool(manifest, id);
-const permissions = ["pal.storage.read", "pal.storage.write"] as const;
+const permissions = ["yomni.storage.read", "yomni.storage.write"] as const;
 
 const activateContributions: PluginModule<DomainPluginContext>["activate"] =
   async (host) => {
@@ -47,8 +47,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     };
     const ui: PluginUiContribution[] = [
       {
-        id: "pal.workflow.toggle",
-        slot: "pal.conversation.before-composer",
+        id: "yomni.workflow.toggle",
+        slot: "yomni.conversation.before-composer",
         scope: "project",
         composerMode: {
           title: "Workflow",
@@ -76,12 +76,12 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         },
       },
       {
-        id: "pal.workflow.canvas",
-        slot: "pal.ui.panel",
+        id: "yomni.workflow.canvas",
+        slot: "yomni.ui.panel",
         scope: "conversation",
         hostRenderer: "workflow-canvas-host",
         requiredPermissions: permissions,
-        commands: ["pal.workflow.presentation.act"],
+        commands: ["yomni.workflow.presentation.act"],
         viewLimits: { maxChars: 5_000_000, maxValues: 50_000 },
         async render(request, context) {
           const flow = request.resource
@@ -110,10 +110,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         },
       },
       {
-        id: "pal.workflow.workbench",
-        slot: "pal.ui.workbench",
+        id: "yomni.workflow.workbench",
+        slot: "yomni.ui.workbench",
         hostRenderer: "workbench",
-        requiredPermissions: [...permissions, "pal.runs.schedule"],
+        requiredPermissions: [...permissions, "yomni.runs.schedule"],
         workbench: {
           title: "Workflows",
           icon: "waypoints",
@@ -209,7 +209,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       ],
       promptSections: [
         {
-          id: "pal.workflow.mode",
+          id: "yomni.workflow.mode",
           async provide(request) {
             if (
               !request.projectId ||

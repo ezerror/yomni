@@ -1,0 +1,396 @@
+{
+  "title": "Conversation workspaces",
+  "category": "system",
+  "permissions": [
+    "yomni.app-workspaces.read",
+    "yomni.app-workspaces.write",
+    "yomni.fs.read",
+    "yomni.conversation-workflow.read",
+    "yomni.conversation-workflow.write",
+    "yomni.workspace-resources.manage",
+    "yomni.app-projects.read",
+    "yomni.ui-frames.read"
+  ],
+  "optionalPermissions": ["yomni.app-projects.read", "yomni.ui-frames.read"],
+  "contributions": ["permissions", "services"],
+  "provides": {
+    "yomni.app-workspaces.bindings": {
+      "contract": "yomni.conversations.workspaces",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "consumes": {
+    "workflowQuery": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowWrite": {
+      "contract": "yomni.conversations.workflow.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "resources": {
+      "contract": "yomni.workspaces.resources",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "nativeFrames": {
+      "contract": "yomni.platform.ui-native-bindings",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.app-workspaces.read",
+          "title": "Read conversation workspaces",
+          "description": "Read directory bindings, occupancy and optional conversation data scope",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.app-workspaces.write",
+          "title": "Manage conversation workspaces",
+          "description": "Bind directories, create conversations and coordinate directory removal",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.app-workspaces.read",
+          "title": "Read conversation workspaces",
+          "description": "Read directory bindings, occupancy and optional conversation data scope",
+          "locales": {
+            "zh": {
+              "title": "读取会话工作区",
+              "description": "读取目录绑定、占用与可选会话数据范围"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.app-workspaces.read"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.write",
+          "title": "Manage conversation workspaces",
+          "description": "Bind directories, create conversations and coordinate directory removal",
+          "locales": {
+            "zh": {
+              "title": "管理会话工作区",
+              "description": "绑定目录、创建会话并协调目录移除"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.app-workspaces.write"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.snapshot",
+          "title": "Read workspace usage",
+          "description": "Read which conversations use each working directory",
+          "locales": {
+            "zh": {
+              "title": "读取工作区占用",
+              "description": "读取各个工作目录关联的会话"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.bind",
+          "title": "Change conversation workspace",
+          "description": "Bind or release the working directory used by a conversation",
+          "locales": {
+            "zh": {
+              "title": "切换会话工作区",
+              "description": "绑定或解除会话使用的工作目录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "bind"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.create-conversation",
+          "title": "Create a conversation in a workspace",
+          "description": "Create a conversation bound to the selected working directory",
+          "locales": {
+            "zh": {
+              "title": "在工作区创建会话",
+              "description": "创建使用所选工作目录的会话"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "createConversation"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.prepare-removal",
+          "title": "Prepare workspace removal",
+          "description": "Reserve a working directory for removal and check its conversation usage",
+          "locales": {
+            "zh": {
+              "title": "准备移除工作区",
+              "description": "锁定待移除的工作目录并检查其会话占用"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "prepareRemoval"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.finish-removal",
+          "title": "Finish workspace removal",
+          "description": "Complete removal coordination and release the directory reservation",
+          "locales": {
+            "zh": {
+              "title": "完成工作区移除",
+              "description": "完成目录移除协调并解除锁定"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "finishRemoval"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.cancel-removal",
+          "title": "Cancel workspace removal",
+          "description": "Cancel pending removal and release the directory reservation",
+          "locales": {
+            "zh": {
+              "title": "取消工作区移除",
+              "description": "取消待处理的目录移除并解除锁定"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "cancelRemoval"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.resolve",
+          "title": "Resolve a workspace resource",
+          "description": "Read the current directory and optional project or conversation relationship",
+          "locales": {
+            "zh": {
+              "title": "解析工作区资源",
+              "description": "读取当前目录与可选的项目或会话关联"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "resolve"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.context",
+          "title": "Read conversation data scope",
+          "description": "Read the current directory and optional project or conversation relationship",
+          "locales": {
+            "zh": {
+              "title": "读取会话数据范围",
+              "description": "读取当前目录与可选的项目或会话关联"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "context"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.changed",
+          "title": "Observe workspace changes",
+          "description": "Receive conversation directory binding changes",
+          "locales": {
+            "zh": {
+              "title": "订阅工作区变化",
+              "description": "接收会话工作目录绑定的变化"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.app-workspaces.ensure",
+          "title": "Prepare conversation workspace",
+          "description": "Reuse a bound directory, select the project directory or allocate an independent working directory",
+          "locales": {
+            "zh": {
+              "title": "准备会话工作目录",
+              "description": "复用已绑定目录、使用项目目录或分配独立工作目录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.workspaces",
+            "title": "Conversation workspaces",
+            "locales": {
+              "zh": {
+                "title": "会话工作区"
+              }
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workspaces",
+            "operation": "ensure"
+          }
+        }
+      ]
+    }
+  }
+}

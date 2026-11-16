@@ -5,7 +5,7 @@ export { ACCESS_GROUPS, BUILTIN_ACCESS_COMMANDS } from "./host-command-access";
 
 /** The app's built-in provider publishes the same operation shape as a plugin. */
 export const BUILTIN_ACCESS_PROVIDER = {
-  id: "pal.app",
+  id: "yomni.app",
   name: "Yomni",
 } as const;
 
@@ -21,7 +21,7 @@ type Entry = readonly [
 
 const entries: readonly Entry[] = [
   [
-    "pal.runs.interact",
+    "yomni.runs.interact",
     "Respond to run interactions",
     "响应运行交互",
     "Relay user answers and approval decisions to a bound run",
@@ -30,7 +30,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.fs.read",
+    "yomni.fs.read",
     "Read files",
     "读取文件",
     "Read approved files and directories",
@@ -39,7 +39,7 @@ const entries: readonly Entry[] = [
     "filesystem",
   ],
   [
-    "pal.fs.write",
+    "yomni.fs.write",
     "Modify files",
     "修改文件",
     "Create, save, rename and remove files in an approved area",
@@ -48,7 +48,7 @@ const entries: readonly Entry[] = [
     "filesystem",
   ],
   [
-    "pal.clipboard.write",
+    "yomni.clipboard.write",
     "Write clipboard",
     "写入剪贴板",
     "Copy text to the system clipboard",
@@ -57,7 +57,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.history.read",
+    "yomni.history.read",
     "Read conversations",
     "读取会话",
     "Read project conversations and messages",
@@ -66,7 +66,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.history.write",
+    "yomni.history.write",
     "Modify conversations",
     "修改会话",
     "Create or change conversation data",
@@ -75,7 +75,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.runs.observe",
+    "yomni.runs.observe",
     "Observe runs",
     "观察运行",
     "Receive run and tool activity",
@@ -84,7 +84,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.runs.intercept",
+    "yomni.runs.intercept",
     "Intercept runs",
     "拦截运行",
     "Inspect and reject a message before its run starts",
@@ -93,7 +93,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.prompts.read",
+    "yomni.prompts.read",
     "Read prompts",
     "读取提示词",
     "Read available prompt content",
@@ -102,7 +102,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.prompts.write",
+    "yomni.prompts.write",
     "Modify prompts",
     "修改提示词",
     "Create or change prompt content",
@@ -111,7 +111,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.storage.read",
+    "yomni.storage.read",
     "Read storage",
     "读取存储",
     "Read plugin storage",
@@ -120,7 +120,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.storage.write",
+    "yomni.storage.write",
     "Write storage",
     "写入存储",
     "Change plugin storage",
@@ -129,7 +129,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.network.fetch",
+    "yomni.network.fetch",
     "Network requests",
     "网络请求",
     "Send requests to external addresses",
@@ -138,7 +138,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.process.spawn",
+    "yomni.process.spawn",
     "Start processes",
     "启动进程",
     "Start a local process",
@@ -147,7 +147,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.browser.control",
+    "yomni.browser.control",
     "Control browser",
     "控制浏览器",
     "Interact with browser pages",
@@ -156,7 +156,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.desktop.windows",
+    "yomni.desktop.windows",
     "Control windows",
     "控制窗口",
     "Interact with desktop windows",
@@ -165,7 +165,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.plugins.manage",
+    "yomni.plugins.manage",
     "Manage plugins",
     "管理插件",
     "Change plugin installation or state",
@@ -174,7 +174,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.host.inject",
+    "yomni.host.inject",
     "Run host UI code",
     "注入宿主界面",
     "Run plugin UI code in the application",
@@ -183,7 +183,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.tools.intercept",
+    "yomni.tools.intercept",
     "Intercept tools",
     "拦截工具",
     "Inspect or change tool calls",
@@ -192,7 +192,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.notifications.show",
+    "yomni.notifications.show",
     "Show notifications",
     "显示通知",
     "Display application notifications",
@@ -201,7 +201,7 @@ const entries: readonly Entry[] = [
     "global",
   ],
   [
-    "pal.runs.schedule",
+    "yomni.runs.schedule",
     "Schedule runs",
     "安排运行",
     "Schedule an agent run",
@@ -210,7 +210,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.runs.delegate",
+    "yomni.runs.delegate",
     "Delegate runs",
     "委派运行",
     "Start a delegated agent run",
@@ -219,7 +219,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.models.generate",
+    "yomni.models.generate",
     "Generate with models",
     "调用模型生成",
     "Request model generation",
@@ -228,7 +228,7 @@ const entries: readonly Entry[] = [
     "project",
   ],
   [
-    "pal.audio.record",
+    "yomni.audio.record",
     "Record audio",
     "录制音频",
     "Capture microphone audio",
@@ -239,30 +239,30 @@ const entries: readonly Entry[] = [
 ];
 
 const permissionGroups: Readonly<Record<string, keyof typeof ACCESS_GROUPS>> = {
-  "pal.runs.interact": "runs",
-  "pal.fs.read": "files",
-  "pal.fs.write": "files",
-  "pal.clipboard.write": "app",
-  "pal.history.read": "conversations",
-  "pal.history.write": "conversations",
-  "pal.runs.observe": "runs",
-  "pal.runs.intercept": "runs",
-  "pal.prompts.read": "prompts",
-  "pal.prompts.write": "prompts",
-  "pal.storage.read": "storage",
-  "pal.storage.write": "storage",
-  "pal.network.fetch": "network",
-  "pal.process.spawn": "processes",
-  "pal.browser.control": "browser",
-  "pal.desktop.windows": "app",
-  "pal.plugins.manage": "plugins",
-  "pal.host.inject": "app",
-  "pal.tools.intercept": "runs",
-  "pal.notifications.show": "interactions",
-  "pal.runs.schedule": "runs",
-  "pal.runs.delegate": "agents",
-  "pal.models.generate": "models",
-  "pal.audio.record": "audio",
+  "yomni.runs.interact": "runs",
+  "yomni.fs.read": "files",
+  "yomni.fs.write": "files",
+  "yomni.clipboard.write": "app",
+  "yomni.history.read": "conversations",
+  "yomni.history.write": "conversations",
+  "yomni.runs.observe": "runs",
+  "yomni.runs.intercept": "runs",
+  "yomni.prompts.read": "prompts",
+  "yomni.prompts.write": "prompts",
+  "yomni.storage.read": "storage",
+  "yomni.storage.write": "storage",
+  "yomni.network.fetch": "network",
+  "yomni.process.spawn": "processes",
+  "yomni.browser.control": "browser",
+  "yomni.desktop.windows": "app",
+  "yomni.plugins.manage": "plugins",
+  "yomni.host.inject": "app",
+  "yomni.tools.intercept": "runs",
+  "yomni.notifications.show": "interactions",
+  "yomni.runs.schedule": "runs",
+  "yomni.runs.delegate": "agents",
+  "yomni.models.generate": "models",
+  "yomni.audio.record": "audio",
 };
 const permissionAccess: readonly PluginAccessDefinition[] = entries.map(
   ([id, title, zhTitle, description, zhDescription, effect, scope]) => ({

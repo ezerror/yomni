@@ -18,7 +18,7 @@ async function fixture() {
   const interactive = new InteractiveCommands({
     pluginId: "test",
     storagePath: "",
-    grantedPermissions: new Set(["pal.process.spawn"]),
+    grantedPermissions: new Set(["yomni.process.spawn"]),
     signal: context.signal,
   });
   const snapshot = vi.spyOn(interactive, "snapshotIfAvailable");
@@ -31,7 +31,7 @@ async function fixture() {
     registerTerminalPresentation(yomni, sessions, interactive),
   ).activate({ signal: context.signal } as PluginContext);
   const command = registered!.commands!.find(
-    (item) => item.id === "pal.terminal.presentation.read",
+    (item) => item.id === "yomni.terminal.presentation.read",
   )!;
   return {
     ui: {

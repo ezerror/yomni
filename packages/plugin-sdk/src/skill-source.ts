@@ -123,10 +123,10 @@ export function createSkillSource(
     return { runId: value.runId };
   }
   const method = (call: PluginServiceMethod["call"]): PluginServiceMethod => ({
-    requiredPermissions: ["pal.storage.read"],
+    requiredPermissions: ["yomni.storage.read"],
 
     call: async (input, context) => {
-      assertServiceCallPermissions(context, ["pal.storage.read"], {
+      assertServiceCallPermissions(context, ["yomni.storage.read"], {
         readOnly: true,
       });
       assert(context);
@@ -254,11 +254,11 @@ export function createSkillValidator(
     ...SKILL_VALIDATION_CONTRACT,
     methods: {
       validate: {
-        requiredPermissions: ["pal.storage.read"],
+        requiredPermissions: ["yomni.storage.read"],
 
         call: async (raw, context) => {
           host.signal.throwIfAborted();
-          assertServiceCallPermissions(context, ["pal.storage.read"], {
+          assertServiceCallPermissions(context, ["yomni.storage.read"], {
             readOnly: true,
           });
           const input = raw as { reference?: unknown };

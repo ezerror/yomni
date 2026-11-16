@@ -95,7 +95,7 @@ test("agent model changes preserve supported efforts and use the model's actual 
 });
 
 test("default and max survive public settings save, restart and resolved agent/team execution definitions", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "pal-agent-efforts-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-agent-efforts-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const context = {
     projectId: "project",
@@ -122,7 +122,7 @@ test("default and max survive public settings save, restart and resolved agent/t
       },
       store,
       ["read", "save"].map((action) => ({
-        id: `pal.agents.settings.${action}`,
+        id: `yomni.agents.settings.${action}`,
         title: action,
       })),
     );
@@ -169,7 +169,7 @@ test("default and max survive public settings save, restart and resolved agent/t
 
 test("settings reject unsupported model efforts before committing any profile change", async (t) => {
   t.mock.method(console, "warn", () => {});
-  const directory = await mkdtemp(join(tmpdir(), "pal-agent-efforts-invalid-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-agent-efforts-invalid-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const store = new AgentStore(directory);
   await store.load();
@@ -185,7 +185,7 @@ test("settings reject unsupported model efforts before committing any profile ch
       },
     },
     store,
-    [{ id: "pal.agents.settings.save", title: "Save" }],
+    [{ id: "yomni.agents.settings.save", title: "Save" }],
   );
   const { scope, ...profile } = store.snapshot(null).rows[0];
   const context = {
@@ -218,17 +218,17 @@ test("settings reject unsupported model efforts before committing any profile ch
 
 test("agent command schema admits the complete public reasoning set and requires model effort metadata", async () => {
   const manifest = JSON.parse(
-    await readFile(new URL("../pal-manifest.json", import.meta.url), "utf8"),
+    await readFile(new URL("../yomni-manifest.json", import.meta.url), "utf8"),
   );
   const schema = manifest.declarations.provides.commands.find(
-    (command) => command.id === "pal.agents.settings.save",
+    (command) => command.id === "yomni.agents.settings.save",
   ).inputSchema;
   assert.deepEqual(
     schema.properties.profile.properties.selection.properties.reasoningEffort
       .enum,
     [...reasoningEfforts],
   );
-  assert.equal(manifest.consumes.delegation.contract, "pal.runs.delegation");
+  assert.equal(manifest.consumes.delegation.contract, "yomni.runs.delegation");
   const validate = new Ajv({ allErrors: true }).compile(schema);
   const input = {
     revision: 0,

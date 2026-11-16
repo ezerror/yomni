@@ -1,0 +1,225 @@
+{
+  "title": "System prompts",
+  "category": "knowledge",
+  "icon": "file",
+  "locales": {
+    "zh-CN": {
+      "name": "系统提示词",
+      "description": "像编辑文档一样调整系统提示词，点击正文查看插件来源。"
+    }
+  },
+  "permissions": [
+    "yomni.prompts.read",
+    "yomni.storage.read",
+    "yomni.agent-support.intercept",
+    "yomni.agent-support.read"
+  ],
+  "frontends": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.html"
+    }
+  },
+  "settings": {
+    "title": "System prompts",
+    "frontend": "settings",
+    "waitForReady": true,
+    "width": "wide",
+    "locales": {
+      "zh-CN": {
+        "title": "系统提示词"
+      }
+    }
+  },
+  "extensions": ["yomni.ui.settings"],
+  "contributions": ["services"],
+  "requiresHost": {
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.context.command": 1,
+    "yomni.plugin.declarations": 1,
+    "yomni.command.settings": 1,
+    "yomni.context.catalog": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.services.callerAuthority": 1
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.prompt-manager.read",
+          "title": "Read prompt settings",
+          "description": "Read global or project prompt blocks, inherited overrides and their revision.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取提示词设置",
+              "description": "读取全局或项目提示词内容、继承的覆盖配置及版本。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.prompts",
+            "title": "Prompts",
+            "locales": {
+              "zh-CN": {
+                "title": "提示词"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.prompt-manager.read"
+          }
+        },
+        {
+          "id": "yomni.prompt-manager.save",
+          "title": "Save prompt overrides",
+          "description": "Save global or project prompt edits after checking the source and revision.",
+          "locales": {
+            "zh-CN": {
+              "title": "保存提示词覆盖",
+              "description": "核对原始内容及版本后保存全局或项目提示词覆盖。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.prompts",
+            "title": "Prompts",
+            "locales": {
+              "zh-CN": {
+                "title": "提示词"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.prompt-manager.save"
+          }
+        },
+        {
+          "id": "yomni.prompt-manager.support.prompt-editor-provider.edits",
+          "title": "Read prompt overrides",
+          "description": "Read prompt overrides",
+          "locales": {
+            "zh": {
+              "title": "读取提示词覆盖",
+              "description": "读取提示词覆盖"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-editor-provider",
+            "operation": "edits"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.prompt-manager.read",
+          "title": "读取系统提示词",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "yomni.prompts.read",
+            "yomni.storage.read",
+            "yomni.agent-support.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "enum": ["global", "project"]
+              }
+            },
+            "required": ["scope"]
+          }
+        },
+        {
+          "id": "yomni.prompt-manager.save",
+          "title": "保存系统提示词覆盖",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.prompts.read",
+            "yomni.storage.read",
+            "yomni.prompts.write",
+            "yomni.storage.write",
+            "yomni.agent-support.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "scope": {
+                "enum": ["global", "project"]
+              },
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "edits": {
+                "type": "array",
+                "maxItems": 80,
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": ["scope", "revision", "edits"]
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        },
+        {
+          "id": "yomni.frontend.open-settings",
+          "reason": "使用已声明前端的宿主能力"
+        },
+        {
+          "id": "yomni.frontend.settings",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ]
+    }
+  },
+  "consumes": {
+    "prompts": {
+      "contract": "yomni.agent-support.prompts",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "yomni.prompt-manager.agent-support.promptEditor": {
+      "contract": "yomni.agent-support.prompt-editor-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": [
+    "yomni.agent-support.intercept",
+    "yomni.agent-support.read"
+  ]
+}

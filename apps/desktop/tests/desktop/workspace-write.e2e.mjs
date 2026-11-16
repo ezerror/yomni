@@ -4,14 +4,14 @@ import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
-const data = await mkdtemp(join(tmpdir(), "pal-write-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-write-ui-"));
 const artifacts = resolve("artifacts/desktop/workspace-write");
 await mkdir(artifacts, { recursive: true });
 await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "pal.filesystem": true },
+    global: { "yomni.filesystem": true },
     projects: {},
   }),
 );
@@ -68,7 +68,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Test",
         protocol: "openai-chat",
         baseUrl,
@@ -85,12 +85,12 @@ try {
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect(page.locator(".tool-approval .plugin-diff")).toBeVisible();
   const authority = await page.evaluate(async () => {
-    const pending = (await window.pal.approvals.list())[0];
-    const projects = await window.pal.projects.list();
-    const renderer = (await window.pal.plugins.uiList(projects.activeId)).find(
-      (item) => item.slot === "pal.tool.approval",
+    const pending = (await window.yomni.approvals.list())[0];
+    const projects = await window.yomni.projects.list();
+    const renderer = (await window.yomni.plugins.uiList(projects.activeId)).find(
+      (item) => item.slot === "yomni.tool.approval",
     );
-    const view = await window.pal.plugins.uiRequest({
+    const view = await window.yomni.plugins.uiRequest({
       id: renderer.id,
       sessionId: pending.sessionId,
       approvalId: pending.id,
@@ -99,7 +99,7 @@ try {
     });
     let rejected = false;
     try {
-      await window.pal.plugins.uiRequest({
+      await window.yomni.plugins.uiRequest({
         id: renderer.id,
         sessionId: pending.sessionId,
         locale: "zh-CN",

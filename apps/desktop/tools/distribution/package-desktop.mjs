@@ -96,13 +96,13 @@ await cp(
   { recursive: true },
 );
 if (
-  (process.env.YOMNI_CONFIG ?? process.env.PAL_CONFIG) ||
-  (process.env.YOMNI_DEFAULT_CONFIG ?? process.env.PAL_DEFAULT_CONFIG)
+  (process.env.YOMNI_CONFIG) ||
+  (process.env.YOMNI_DEFAULT_CONFIG)
 )
   await cp(
     resolve(
-      (process.env.YOMNI_CONFIG ?? process.env.PAL_CONFIG) ||
-        (process.env.YOMNI_DEFAULT_CONFIG ?? process.env.PAL_DEFAULT_CONFIG),
+      (process.env.YOMNI_CONFIG) ||
+        (process.env.YOMNI_DEFAULT_CONFIG),
     ),
     join(resources, "config/default.yml"),
   );
@@ -140,7 +140,7 @@ const npm =
 async function npmRun(args, label) {
   try {
     const registry =
-      process.env.YOMNI_NPM_REGISTRY ?? process.env.PAL_NPM_REGISTRY;
+      process.env.YOMNI_NPM_REGISTRY;
     const result = await exec(
       process.execPath,
       [npm, ...args, ...(registry ? ["--registry", registry] : [])],
@@ -273,11 +273,11 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     out: join(run, "product"),
     asar: false,
     prune: false,
-    ...((process.env.YOMNI_ELECTRON_ZIP_DIR ?? process.env.PAL_ELECTRON_ZIP_DIR)
+    ...((process.env.YOMNI_ELECTRON_ZIP_DIR)
       ? {
           electronZipDir: resolve(
             process.env.YOMNI_ELECTRON_ZIP_DIR ??
-              process.env.PAL_ELECTRON_ZIP_DIR,
+              process.env.YOMNI_ELECTRON_ZIP_DIR,
           ),
         }
       : {}),
@@ -321,7 +321,7 @@ console.log(JSON.stringify({electron:process.versions.electron,node:process.vers
     staging: appDir,
     electronArchiveDirectory:
       process.env.YOMNI_ELECTRON_ZIP_DIR ??
-      process.env.PAL_ELECTRON_ZIP_DIR ??
+      process.env.YOMNI_ELECTRON_ZIP_DIR ??
       null,
   };
   await writeFile(join(run, "result.json"), JSON.stringify(result, null, 2));

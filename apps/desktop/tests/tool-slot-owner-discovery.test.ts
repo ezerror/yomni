@@ -49,7 +49,7 @@ async function fixture({ dormant = false, live = false } = {}) {
     {
       id: "example.presentation.tool",
       version: 1,
-      extends: [{ id: "pal.ui.tool.presentation", version: 1 }],
+      extends: [{ id: "yomni.ui.tool.presentation", version: 1 }],
     },
   ];
   const slots = [
@@ -68,7 +68,7 @@ async function fixture({ dormant = false, live = false } = {}) {
       ...manifest("example.records"),
       provides: {
         "example.records.query": {
-          contract: "pal.conversations.workflow.query",
+          contract: "yomni.conversations.workflow.query",
           apiVersion: 1,
         },
       },
@@ -77,7 +77,7 @@ async function fixture({ dormant = false, live = false } = {}) {
       activate: async () => ({
         services: {
           "example.records.query": {
-            contract: "pal.conversations.workflow.query",
+            contract: "yomni.conversations.workflow.query",
             apiVersion: 1,
             methods: {
               get: {
@@ -145,14 +145,14 @@ async function fixture({ dormant = false, live = false } = {}) {
               tools: [definition],
               provides: {
                 [`${id}.tools`]: {
-                  contract: "pal.tools.provider",
+                  contract: "yomni.tools.provider",
                   apiVersion: 1,
                   transport: "reference" as const,
                 },
               },
               consumes: {
                 toolAuthorizations: {
-                  contract: "pal.tools.authorizations",
+                  contract: "yomni.tools.authorizations",
                   apiVersion: 1,
                   transport: "reference" as const,
                   autoBind: true,

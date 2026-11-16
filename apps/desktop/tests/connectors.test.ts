@@ -35,7 +35,7 @@ const plugin = (extra: Partial<PluginManifest> = {}) =>
     version: "1.0.0",
     main: "embedded",
     declarations: {},
-    permissions: ["pal.network.fetch"],
+    permissions: ["yomni.network.fetch"],
     ...extra,
   });
 const withoutTools = ({ tools: _tools, ...rest }: PluginManifest) => rest;
@@ -44,14 +44,14 @@ async function fixture(
   manager = false,
   dynamic = false,
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-public-connectors-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-public-connectors-"));
   const sources: PluginSource[] = manifests.map((manifest) => ({
     manifest: manifest.tools?.length
       ? {
           ...(dynamic ? withoutTools(manifest) : manifest),
           provides: {
             [manifest.id + ".tools"]: {
-              contract: "pal.tools.provider",
+              contract: "yomni.tools.provider",
               apiVersion: 1,
               transport: "reference",
             },
@@ -184,7 +184,7 @@ it("keeps account instances encrypted and redacted while retaining omitted crede
   expect(a).not.toBe(b);
   expect(JSON.stringify(await f.client.list())).not.toContain("private-");
   expect(
-    await readFile(join(f.root, "pal.connectors/connectors.json"), "utf8"),
+    await readFile(join(f.root, "yomni.connectors/connectors.json"), "utf8"),
   ).not.toContain("private-");
   await f.client.update({ id: a, name: "Renamed" });
   await f.restart();
@@ -352,7 +352,7 @@ it.each([false, true])(
         ?.enabled,
     ).toBe(true);
     const preferences = JSON.parse(
-      await readFile(join(f.root, "pal.agent-tools/tools.json"), "utf8"),
+      await readFile(join(f.root, "yomni.agent-tools/tools.json"), "utf8"),
     );
     expect(JSON.stringify(preferences)).not.toContain('"off"');
     await f.client.setEnabled("native:example.connectors:local-docs", null, a);
@@ -404,9 +404,9 @@ it("validates connector metadata and compatibility through the standard declarat
   expect(hostCompatibilityIssues(declared)).toEqual([]);
   expect(
     hostCompatibilityIssues(declared, {
-      "pal.plugin.api": 1,
-      "pal.permission.network.fetch": 1,
+      "yomni.plugin.api": 1,
+      "yomni.permission.network.fetch": 1,
     }),
-  ).toContain("Unsupported host capability: pal.plugin.connectors@1");
+  ).toContain("Unsupported host capability: yomni.plugin.connectors@1");
   expect(samePluginApproval(plugin(), declared)).toBe(false);
 });

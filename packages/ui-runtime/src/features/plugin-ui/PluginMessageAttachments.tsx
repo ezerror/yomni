@@ -20,7 +20,7 @@ export function PluginMessageAttachments({
       (entry) =>
         entry.id === id &&
         entry.owner === owner &&
-        entry.slot === "pal.ui.panel" &&
+        entry.slot === "yomni.ui.panel" &&
         entry.hostRenderer &&
         entry.messagePresentation,
     );

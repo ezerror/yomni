@@ -42,7 +42,7 @@ const {makePdf,makeDocx} = require(${JSON.stringify(fixtures)});
    const timer=setTimeout(()=>{worker.terminate();reject(new Error("Extraction timeout"));},20000);
    worker.once("error",reject);worker.once("message",message=>{clearTimeout(timer);worker.terminate();if(!message.ok)reject(new Error(message.error));else resolve(message.result);});
   });
-  assert.match(result.text,new RegExp("PAL_"+format.toUpperCase()+"_OK"));
+  assert.match(result.text,new RegExp("YOMNI_"+format.toUpperCase()+"_OK"));
  }
  process.stdout.write(JSON.stringify({passed:true,sqlite:true,ripgrep:true,esbuild:true,pty:true,pdf:true,docx:true}), () => process.exit(0));
 })().catch(error=>{console.error(error);process.exit(1);});

@@ -1,0 +1,714 @@
+{
+  "title": "SSH connections",
+  "author": "Yomni",
+  "category": "development",
+  "icon": "network",
+  "locales": {
+    "zh-CN": {
+      "name": "SSH连接",
+      "description": "管理SSH连接并访问远程工作区"
+    }
+  },
+  "permissions": [
+    "yomni.plugins.read",
+    "yomni.ssh.read",
+    "yomni.ssh.manage",
+    "yomni.ssh.connect",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.process.spawn",
+    "yomni.network.fetch",
+    "yomni.storage.read",
+    "yomni.storage.write"
+  ],
+  "contributions": ["services", "permissions", "kinds", "slots"],
+  "requiresHost": {
+    "yomni.context.lifetime": 2,
+    "yomni.context.catalog": 1,
+    "yomni.context.selectService": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.ssh.read",
+          "title": "Read SSH connections",
+          "description": "Read connection profiles and current connection status",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.ssh.manage",
+          "title": "Manage SSH connections",
+          "description": "Create, edit and remove SSH profiles and import local SSH configuration",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.ssh.connect",
+          "title": "Use SSH connections",
+          "description": "Connect, disconnect and browse remote directories using configured profiles",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.ssh.catalog.list",
+          "title": "Read SSH connections",
+          "description": "Read SSH connections",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取SSH连接",
+              "description": "读取SSH连接"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.ssh.catalog",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.ssh.management.save",
+          "title": "Save SSH connection",
+          "description": "Save SSH connection",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "保存SSH连接",
+              "description": "保存SSH连接"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.ssh.management",
+            "operation": "save"
+          }
+        },
+        {
+          "id": "yomni.ssh.management.remove",
+          "title": "Remove SSH connection",
+          "description": "Remove SSH connection",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "移除SSH连接",
+              "description": "移除SSH连接"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.ssh.management",
+            "operation": "remove"
+          }
+        },
+        {
+          "id": "yomni.ssh.management.import-config",
+          "title": "Import SSH configuration",
+          "description": "Import SSH configuration",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "导入SSH配置",
+              "description": "导入SSH配置"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.ssh.management",
+            "operation": "importConfig"
+          }
+        },
+        {
+          "id": "yomni.ssh.operations.connect",
+          "title": "Connect to SSH host",
+          "description": "Connect to SSH host",
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "连接SSH主机",
+              "description": "连接SSH主机"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.ssh.operations",
+            "operation": "connect"
+          }
+        },
+        {
+          "id": "yomni.ssh.operations.disconnect",
+          "title": "Disconnect SSH host",
+          "description": "Disconnect SSH host",
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "断开SSH主机",
+              "description": "断开SSH主机"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.ssh.operations",
+            "operation": "disconnect"
+          }
+        },
+        {
+          "id": "yomni.ssh.operations.browse",
+          "title": "Browse remote directories",
+          "description": "Browse remote directories",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "浏览远程目录",
+              "description": "浏览远程目录"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.ssh.operations",
+            "operation": "browse"
+          }
+        },
+        {
+          "id": "yomni.ssh.workspace-read.file",
+          "title": "Read remote workspace files",
+          "description": "Read remote workspace files",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取远程工作区文件",
+              "description": "读取远程工作区文件"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.remote-read",
+            "operation": "file"
+          }
+        },
+        {
+          "id": "yomni.ssh.workspace-read.status",
+          "title": "Read remote workspace availability",
+          "description": "Read remote workspace availability",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取远程工作区可用状态",
+              "description": "读取远程工作区可用状态"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.remote-read",
+            "operation": "status"
+          }
+        },
+        {
+          "id": "yomni.ssh.workspace-write.file",
+          "title": "Write remote workspace files",
+          "description": "Write remote workspace files",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "写入远程工作区文件",
+              "description": "写入远程工作区文件"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.remote-write",
+            "operation": "file"
+          }
+        },
+        {
+          "id": "yomni.ssh.workspace-process.spawn",
+          "title": "Run remote workspace process",
+          "description": "Run remote workspace process",
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "运行远程工作区进程",
+              "description": "运行远程工作区进程"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.remote-process",
+            "operation": "spawn"
+          }
+        },
+        {
+          "id": "yomni.ssh.workspace-process.pty",
+          "title": "Open remote workspace terminal",
+          "description": "Open remote workspace terminal",
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "打开远程工作区终端",
+              "description": "打开远程工作区终端"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.remote-process",
+            "operation": "pty"
+          }
+        },
+        {
+          "id": "yomni.ssh.operations.trust",
+          "title": "Confirm SSH server fingerprint",
+          "description": "Confirm SSH server fingerprint",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "确认SSH服务器指纹",
+              "description": "确认SSH服务器指纹"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.ssh.operations",
+            "operation": "trust"
+          }
+        },
+        {
+          "id": "yomni.ssh.read",
+          "title": "Read SSH connections",
+          "description": "Read connection profiles and current connection status",
+          "locales": {
+            "zh": {
+              "title": "读取SSH连接",
+              "description": "读取连接配置和当前连接状态"
+            }
+          },
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.ssh.read"
+          }
+        },
+        {
+          "id": "yomni.ssh.manage",
+          "title": "Manage SSH connections",
+          "description": "Create, edit and remove SSH profiles and import local SSH configuration",
+          "locales": {
+            "zh": {
+              "title": "管理SSH连接",
+              "description": "创建、编辑和移除SSH配置，并导入本地SSH配置"
+            }
+          },
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.ssh.manage"
+          }
+        },
+        {
+          "id": "yomni.ssh.connect",
+          "title": "Use SSH connections",
+          "description": "Connect, disconnect and browse remote directories using configured profiles",
+          "locales": {
+            "zh": {
+              "title": "使用SSH连接",
+              "description": "连接、断开配置的主机并浏览远程目录"
+            }
+          },
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.ssh.connect"
+          }
+        },
+        {
+          "id": "yomni.ssh.workspace-process.directory",
+          "title": "Resolve a remote process working directory",
+          "description": "Resolve and validate a process working directory inside its bound remote workspace",
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "yomni.ssh",
+            "title": "SSH connections",
+            "locales": {
+              "zh": {
+                "title": "SSH连接"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "解析远程进程工作目录",
+              "description": "解析并验证绑定远程工作区内的进程工作目录"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.workspaces.remote-process",
+            "operation": "directory"
+          }
+        }
+      ],
+      "kinds": [
+        {
+          "id": "yomni.ssh.connection-editor-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.ssh.connection-editor",
+          "version": 1,
+          "kind": {
+            "id": "yomni.ssh.connection-editor-view",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.ssh.editor",
+          "target": {
+            "kind": "yomni.ssh.connection-editor-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "settings",
+              "export": "ConnectionDialog"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.ssh.settings",
+          "target": {
+            "slot": "yomni.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Remote connections",
+            "icon": "network",
+            "order": 35,
+            "locales": {
+              "zh-CN": {
+                "title": "远程连接"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "remote"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.ssh.host-key",
+          "target": {
+            "slot": "yomni.app-conversations.project-state",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "settings",
+              "export": "SshHostKeyRequests"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "provides": {
+    "yomni.ssh.catalog": {
+      "contract": "yomni.ssh.catalog",
+      "apiVersion": 1
+    },
+    "yomni.ssh.management": {
+      "contract": "yomni.ssh.management",
+      "apiVersion": 1
+    },
+    "yomni.ssh.operations": {
+      "contract": "yomni.ssh.operations",
+      "apiVersion": 1
+    },
+    "yomni.ssh.workspace-read": {
+      "contract": "yomni.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.ssh.workspace-write": {
+      "contract": "yomni.workspaces.remote-write",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.ssh.workspace-process": {
+      "contract": "yomni.workspaces.remote-process",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "consumes": {
+    "pluginCatalog": {
+      "contract": "yomni.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "secureStorage": {
+      "contract": "yomni.platform.secure-storage",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "sshCatalog": {
+      "contract": "yomni.ssh.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshManagement": {
+      "contract": "yomni.ssh.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshOperations": {
+      "contract": "yomni.ssh.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    }
+  }
+}

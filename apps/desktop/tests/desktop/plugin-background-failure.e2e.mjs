@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-background-failure-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-background-failure-"));
 const pluginDirectory = join(data, "background-plugin");
 const pluginId = "example.background-failure";
 const title = "后台失败验收";
@@ -16,12 +16,12 @@ try {
     env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   const session = await page.evaluate(async (name) => {
-    const draft = await window.pal.conversations
+    const draft = await window.yomni.conversations
       .create("default")
       .then((result) => result.value);
-    return (await window.pal.conversations.update(draft.id, { title: name }))
+    return (await window.yomni.conversations.update(draft.id, { title: name }))
       .value;
   }, title);
   await page.reload();
@@ -66,23 +66,23 @@ exports.activate = async (context) => {
     });
   }, pluginDirectory);
   expect(
-    await page.evaluate(() => window.pal.plugins.importDirectory()),
+    await page.evaluate(() => window.yomni.plugins.importDirectory()),
   ).toMatchObject({ ok: true });
   const enabled = await page.evaluate(async (id) => {
-    const ticket = await window.pal.plugins.prepareEnable(id, true);
+    const ticket = await window.yomni.plugins.prepareEnable(id, true);
     if (!ticket.ok) return ticket;
-    return window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    return window.yomni.plugins.setEnabled(id, true, ticket.value.token);
   }, pluginId);
   expect(enabled).toMatchObject({ ok: true });
   await expect
     .poll(
       async () =>
-        (await page.evaluate(() => window.pal.plugins.backgroundFailures()))
+        (await page.evaluate(() => window.yomni.plugins.backgroundFailures()))
           .length,
     )
     .toBe(1);
   const failure = (
-    await page.evaluate(() => window.pal.plugins.backgroundFailures())
+    await page.evaluate(() => window.yomni.plugins.backgroundFailures())
   )[0];
   expect(failure).toMatchObject({
     owner: pluginId,
@@ -110,7 +110,7 @@ exports.activate = async (context) => {
   await expect
     .poll(
       async () =>
-        (await page.evaluate(() => window.pal.plugins.backgroundFailures()))
+        (await page.evaluate(() => window.yomni.plugins.backgroundFailures()))
           .length,
     )
     .toBe(0);
@@ -119,19 +119,19 @@ exports.activate = async (context) => {
   ).toHaveCount(0);
   expect(
     await page.evaluate(
-      (id) => window.pal.plugins.setEnabled(id, false),
+      (id) => window.yomni.plugins.setEnabled(id, false),
       pluginId,
     ),
   ).toMatchObject({ ok: true });
   await expect
     .poll(
       async () =>
-        (await page.evaluate(() => window.pal.plugins.backgroundTasks()))
+        (await page.evaluate(() => window.yomni.plugins.backgroundTasks()))
           .length,
     )
     .toBe(0);
   expect(
-    await page.evaluate(() => window.pal.plugins.backgroundFailures()),
+    await page.evaluate(() => window.yomni.plugins.backgroundFailures()),
   ).toEqual([]);
   await expect(row.locator(".conversation-background")).toHaveCount(0);
   console.log(

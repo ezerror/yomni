@@ -5,7 +5,7 @@
   "description": "Agent tool discovery, execution, approvals and loading preferences",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -37,11 +37,11 @@
     "react-i18next": "^17.0.13",
     "i18next": "^26.4.2"
   },
-  "pal": {
-    "id": "pal.agent-tools",
+  "yomni": {
+    "id": "yomni.agent-tools",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

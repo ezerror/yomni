@@ -23,24 +23,24 @@ export function runProtocolSource(
   externalInputs = false,
 ): PluginSource {
   const groups = [
-    ["query", RUN_QUERY_METHODS, "pal.runs.read"],
-    ["commands", RUN_COMMAND_METHODS, "pal.runs.execute"],
-    ["control", RUN_CONTROL_METHODS, "pal.runs.interact"],
-    ["management", RUN_MANAGEMENT_METHODS, "pal.runs.manage"],
+    ["query", RUN_QUERY_METHODS, "yomni.runs.read"],
+    ["commands", RUN_COMMAND_METHODS, "yomni.runs.execute"],
+    ["control", RUN_CONTROL_METHODS, "yomni.runs.interact"],
+    ["management", RUN_MANAGEMENT_METHODS, "yomni.runs.manage"],
   ] as const;
   const permissions = [
     ...new Set(groups.map(([, , permission]) => permission)),
   ].map((id) => ({ id, title: id, description: id, scope: "global" as const }));
   const external = externalInputs
     ? {
-        "pal.runs.conversations": {
+        "yomni.runs.conversations": {
           ...CONVERSATION_RUNS_CONTRACT,
           methods: Object.fromEntries(
             [
-              ["options", "pal.runs.read"],
-              ["start", "pal.runs.execute"],
-              ["snapshot", "pal.runs.read"],
-              ["stop", "pal.runs.interact"],
+              ["options", "yomni.runs.read"],
+              ["start", "yomni.runs.execute"],
+              ["snapshot", "yomni.runs.read"],
+              ["stop", "yomni.runs.interact"],
             ].map(([name, permission]) => [
               name,
               {
@@ -54,13 +54,13 @@ export function runProtocolSource(
             ]),
           ),
         },
-        "pal.runs.interactions": {
+        "yomni.runs.interactions": {
           ...CONVERSATION_INTERACTIONS_CONTRACT,
           methods: Object.fromEntries(
             ["list", "respond"].map((name) => [
               name,
               {
-                requiredPermissions: ["pal.runs.interact"],
+                requiredPermissions: ["yomni.runs.interact"],
                 call: () => {
                   throw new Error(
                     "This declaration fixture has no run interactions",
@@ -74,7 +74,7 @@ export function runProtocolSource(
     : {};
   return {
     manifest: {
-      id: "pal.runs",
+      id: "yomni.runs",
       name: "Run protocol test double",
       apiVersion: 1,
       version: "1",
@@ -85,8 +85,8 @@ export function runProtocolSource(
       provides: {
         ...Object.fromEntries(
           groups.map(([group]) => [
-            `pal.runs.${group}`,
-            { contract: `pal.runs.${group}`, apiVersion: 1 },
+            `yomni.runs.${group}`,
+            { contract: `yomni.runs.${group}`, apiVersion: 1 },
           ]),
         ),
         ...Object.fromEntries(
@@ -104,9 +104,9 @@ export function runProtocolSource(
           ...external,
           ...Object.fromEntries(
             groups.map(([group, names, permission]) => [
-              `pal.runs.${group}`,
+              `yomni.runs.${group}`,
               {
-                contract: `pal.runs.${group}`,
+                contract: `yomni.runs.${group}`,
                 apiVersion: 1,
                 methods: Object.fromEntries(
                   names.map((name) => [

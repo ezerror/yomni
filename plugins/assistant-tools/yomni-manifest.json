@@ -1,0 +1,43 @@
+{
+  "title": "Agents and assistants",
+  "icon": "brain",
+  "category": "productivity",
+  "author": "Yomni",
+  "requiresHost": {
+    "yomni.plugins.bundle": 1
+  },
+  "locales": {
+    "zh": {
+      "name": "智能体与助理",
+      "description": "个人助理、智能体与团队，以及交互和提示词配置。"
+    }
+  },
+  "bundle": {
+    "members": [
+      {
+        "id": "yomni.agents",
+        "version": "0.1.0"
+      },
+      {
+        "id": "yomni.app-assistants",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.executors",
+        "version": "1.0.0"
+      },
+      {
+        "id": "yomni.default-agent",
+        "version": "0.1.2"
+      },
+      {
+        "id": "yomni.interaction",
+        "version": "0.1.1"
+      },
+      {
+        "id": "yomni.prompt-manager",
+        "version": "0.1.2"
+      }
+    ]
+  }
+}

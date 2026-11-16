@@ -37,7 +37,7 @@ export function runSchedulingProtocol(
     Object.entries(names).map(([method, name]) => [
       method,
       {
-        requiredPermissions: ["pal.runs.schedule"],
+        requiredPermissions: ["yomni.runs.schedule"],
         timeoutMs: 120_000,
         async call(input: unknown, context: ServiceCallContext) {
           onCall?.(name, context);
@@ -84,7 +84,7 @@ export function runSchedulingProtocol(
       apiVersion: 1,
       main: "test",
       declarations: {},
-      permissions: ["pal.runs.schedule"],
+      permissions: ["yomni.runs.schedule"],
       provides: { "example.scheduling.runs": RUN_EXECUTION_SCHEDULING },
     },
     load: async () => ({
@@ -95,7 +95,7 @@ export function runSchedulingProtocol(
             methods,
             events: {
               terminal: {
-                requiredPermissions: ["pal.runs.schedule"],
+                requiredPermissions: ["yomni.runs.schedule"],
                 subscribe(emit, context) {
                   const listener = { emit, context };
                   listeners.add(listener);

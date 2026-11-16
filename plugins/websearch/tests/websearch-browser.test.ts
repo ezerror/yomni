@@ -7,7 +7,7 @@ import {
   searchWeb,
 } from "../src/engines";
 import { searchView } from "../ui/search-view";
-const searchUi = { id: "pal.websearch.result", render: searchView };
+const searchUi = { id: "yomni.websearch.result", render: searchView };
 
 it("unwraps search redirects and rejects unsafe or malformed destinations", () => {
   expect(
@@ -30,7 +30,7 @@ it("unwraps search redirects and rejects unsafe or malformed destinations", () =
   ])
     expect(resultUrl(raw, "bing")).toBeUndefined();
 });
-it.runIf((process.env.YOMNI_LIVE_WEB ?? process.env.PAL_LIVE_WEB) === "1")(
+it.runIf((process.env.YOMNI_LIVE_WEB) === "1")(
   "reports the actual live search engine state without hiding network failures",
   async () => {
     const driver = new BrowserDriver();
@@ -61,7 +61,7 @@ it.runIf((process.env.YOMNI_LIVE_WEB ?? process.env.PAL_LIVE_WEB) === "1")(
   },
   45000,
 );
-it.runIf((process.env.YOMNI_SYSTEM_BROWSER ?? process.env.PAL_SYSTEM_BROWSER) === "1")(
+it.runIf((process.env.YOMNI_SYSTEM_BROWSER) === "1")(
   "uses a real system browser for engine fixtures, scripts isolation, reuse and cancellation",
   async () => {
     const driver = new BrowserDriver();

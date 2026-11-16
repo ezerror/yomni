@@ -8,7 +8,7 @@ export {
 
 /** Cloneable inference protocol. No project, conversation, execution or UI ownership. */
 export const MODEL_INFERENCE_CONTRACT = {
-  contract: "pal.models.inference",
+  contract: "yomni.models.inference",
   apiVersion: 1,
 } as const;
 export interface ModelInferenceUsage {

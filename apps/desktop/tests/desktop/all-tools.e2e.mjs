@@ -18,28 +18,28 @@ import { createCases } from "./all-tools-cases.mjs";
 const desktop = fileURLToPath(new URL("../../", import.meta.url));
 const artifacts = resolve(
   (process.env.YOMNI_ALL_TOOLS_ARTIFACTS ??
-    process.env.PAL_ALL_TOOLS_ARTIFACTS) ||
+    process.env.YOMNI_ALL_TOOLS_ARTIFACTS) ||
     join(desktop, "artifacts/desktop", `all-tools-${Date.now()}`),
 );
 const profile = join(artifacts, "profile");
 const workspace = join(artifacts, "workspace");
 let plugins =
-  (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) &&
-  resolve(process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS);
+  (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) &&
+  resolve(process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS);
 const hostOut = resolve(
-  (process.env.YOMNI_E2E_HOST_OUT ?? process.env.PAL_E2E_HOST_OUT) ||
+  (process.env.YOMNI_E2E_HOST_OUT ?? process.env.YOMNI_E2E_HOST_OUT) ||
     join(desktop, "out"),
 );
 const timeout = Number(
   (process.env.YOMNI_ALL_TOOLS_TIMEOUT_MS ??
-    process.env.PAL_ALL_TOOLS_TIMEOUT_MS) ||
+    process.env.YOMNI_ALL_TOOLS_TIMEOUT_MS) ||
     45000,
 );
 const focusedBrowser =
   (process.env.YOMNI_ALL_TOOLS_FOCUSED_BROWSER ??
-    process.env.PAL_ALL_TOOLS_FOCUSED_BROWSER) === "1";
+    process.env.YOMNI_ALL_TOOLS_FOCUSED_BROWSER) === "1";
 const requestedCases = (
-  process.env.YOMNI_ALL_TOOLS_CASES ?? process.env.PAL_ALL_TOOLS_CASES
+  process.env.YOMNI_ALL_TOOLS_CASES
 )
   ?.split(",")
   .map((value) => value.trim())
@@ -145,7 +145,7 @@ function artifactSummary(value) {
           ...value.browserAccess.snapshots.map(
             (snapshot) =>
               `浏览器依赖${snapshot.dependencyEnabled ? "恢复" : "关闭"}：${snapshot.plugins
-                .filter((plugin) => plugin.id !== "pal.desktop-data-client")
+                .filter((plugin) => plugin.id !== "yomni.desktop-data-client")
                 .map(
                   (plugin) =>
                     `${plugin.id} ${plugin.effectiveEnabled ? "实际可用" : "实际不可用"}`,
@@ -410,18 +410,18 @@ async function modelRequest(request, response) {
   if (!names.has(step.tool)) {
     if (!active.discovered.has(step.tool)) {
       assert(
-        names.has("pal_tool_search"),
+        names.has("yomni_tool_search"),
         "The model request has no public discovery tool",
       );
-      wireName = "pal_tool_search";
+      wireName = "yomni_tool_search";
       wireInput = { query: step.tool };
       discovery = true;
     } else {
       assert(
-        names.has("pal_tool_call"),
+        names.has("yomni_tool_call"),
         "The model request has no public on-demand call tool",
       );
-      wireName = "pal_tool_call";
+      wireName = "yomni_tool_call";
       wireInput = { tool: step.tool, input };
     }
   }
@@ -483,12 +483,12 @@ async function openTransport() {
         await previous.root({ operation: "dispose", mount: previous.mount });
       }
     }
-    const slot = "pal.app-shell.workspace";
+    const slot = "yomni.app-shell.workspace";
     const root = (request) =>
-      globalThis.palPlatform.ui.slotCall({ slot, locale: "en", request });
+      globalThis.yomniPlatform.ui.slotCall({ slot, locale: "en", request });
     const mount = await root({ operation: "mount", slot, context: {} });
     const contribution = mount.snapshot.contributions.find(
-      (item) => item.owner === "pal.app-conversations",
+      (item) => item.owner === "yomni.app-conversations",
     );
     if (!contribution)
       throw new Error(
@@ -849,7 +849,7 @@ try {
   const observerFile = join(artifacts, "terminal-ipc.jsonl");
   const observer =
     (process.env.YOMNI_ALL_TOOLS_TERMINAL_DIAGNOSTICS ??
-      process.env.PAL_ALL_TOOLS_TERMINAL_DIAGNOSTICS) !== "0"
+      process.env.YOMNI_ALL_TOOLS_TERMINAL_DIAGNOSTICS) !== "0"
       ? `const {installTerminalIpcObserver}=await import(${JSON.stringify(new URL("./all-tools-terminal-observer.mjs", import.meta.url).href)});\nglobalThis.__allToolsTerminalObserver=await installTerminalIpcObserver({ipcMain,outputPath:${JSON.stringify(observerFile)}});\n`
       : "";
   result.terminalObserver = observer ? observerFile : null;
@@ -890,10 +890,10 @@ try {
     env,
     cwd: desktop,
     timeout: 60000,
-    ...((process.env.YOMNI_E2E_ELECTRON ?? process.env.PAL_E2E_ELECTRON)
+    ...((process.env.YOMNI_E2E_ELECTRON ?? process.env.YOMNI_E2E_ELECTRON)
       ? {
           executablePath: resolve(
-            process.env.YOMNI_E2E_ELECTRON ?? process.env.PAL_E2E_ELECTRON,
+            process.env.YOMNI_E2E_ELECTRON ?? process.env.YOMNI_E2E_ELECTRON,
           ),
         }
       : {}),
@@ -936,7 +936,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 900 });
   await nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     "projectOperations",
     "importDirectory",
     { path: workspace, displayName: "All tools isolated acceptance" },
@@ -944,7 +944,7 @@ try {
   const projects = (
     await nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "projects",
       "snapshot",
     )
@@ -1058,9 +1058,9 @@ try {
     async openAssistantFixture(input) {
       const opened = await page.evaluate(
         async ({ input, projectId }) => {
-          const slot = "pal.app-shell.workspace-modes";
+          const slot = "yomni.app-shell.workspace-modes";
           const root = (request) =>
-            globalThis.palPlatform.ui.slotCall({ slot, locale: "en", request });
+            globalThis.yomniPlatform.ui.slotCall({ slot, locale: "en", request });
           const mounted = await root({
             operation: "mount",
             slot,
@@ -1068,7 +1068,7 @@ try {
           });
           try {
             const item = mounted.snapshot.contributions.find(
-              (item) => item.id === "pal.app-assistants.workspace-mode",
+              (item) => item.id === "yomni.app-assistants.workspace-mode",
             );
             if (!item)
               throw new Error(
@@ -1079,7 +1079,7 @@ try {
                 operation: "invoke",
                 mount: mounted.id,
                 handle: item.handle,
-                command: "pal.app-assistants.ui",
+                command: "yomni.app-assistants.ui",
                 input,
               });
             const assistant = await invoke({ operation: "create", input });
@@ -1148,11 +1148,11 @@ try {
   context.close = prepared.close;
   if (focusedBrowser) {
     result.browserAccess = {
-      dependency: "pal.desktop-data-client",
+      dependency: "yomni.desktop-data-client",
       snapshots: [],
     };
     for (const enabled of [false, true]) {
-      const input = { id: "pal.desktop-data-client", enabled };
+      const input = { id: "yomni.desktop-data-client", enabled };
       const approval = enabled
         ? await call("pluginManagement", "prepareEnable", input)
         : undefined;
@@ -1167,9 +1167,9 @@ try {
       const plugins = inventory.plugins
         .filter((item) =>
           [
-            "pal.browser",
-            "pal.native-browser",
-            "pal.desktop-data-client",
+            "yomni.browser",
+            "yomni.native-browser",
+            "yomni.desktop-data-client",
           ].includes(item.manifest.id),
         )
         .map((item) => ({
@@ -1181,10 +1181,10 @@ try {
           issues: item.issues,
         }));
       const toolPreferences = tools.tools
-        .filter((item) => item.owner === "pal.browser")
+        .filter((item) => item.owner === "yomni.browser")
         .map((item) => ({ id: item.definition.id, enabled: item.enabled }));
       const diagnostics = plugins
-        .filter((item) => item.id !== "pal.desktop-data-client")
+        .filter((item) => item.id !== "yomni.desktop-data-client")
         .flatMap((item) =>
           [
             item.error,
@@ -1201,7 +1201,7 @@ try {
         catalogIssues: tools.issues,
       });
       const browserProviders = plugins.filter(
-        (item) => item.id !== "pal.desktop-data-client",
+        (item) => item.id !== "yomni.desktop-data-client",
       );
       assert.equal(
         browserProviders.length,
@@ -1261,7 +1261,7 @@ try {
   ).size;
   result.toolProviders = inventory.plugins.flatMap((plugin) =>
     Object.entries(plugin.manifest.provides || {})
-      .filter(([, offer]) => offer.contract === "pal.tools.provider")
+      .filter(([, offer]) => offer.contract === "yomni.tools.provider")
       .map(([service]) => ({
         owner: plugin.manifest.id,
         service,
@@ -1726,8 +1726,8 @@ try {
     ) &&
     result.coverage.every((row) => row.status !== "coverage-gap");
   result.infrastructure = [
-    "pal_tool_search",
-    "pal_tool_call",
+    "yomni_tool_search",
+    "yomni_tool_call",
     "tool_result_read",
   ].map((tool) => {
     const calls = result.cases
@@ -1786,7 +1786,7 @@ try {
     const closed = app.waitForEvent("close", { timeout: 20000 });
     void nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "application",
       "quit",
     ).catch(() => {});

@@ -18,7 +18,7 @@ export interface PluginNpmPackage {
   readonly dependencies?: Readonly<Record<string, string>>;
   readonly optionalDependencies?: Readonly<Record<string, string>>;
   readonly peerDependencies?: Readonly<Record<string, string>>;
-  readonly pal: PluginPackageMetadata;
+  readonly yomni: PluginPackageMetadata;
 }
 
 /** Identity/version/entry are owned by package.json, never duplicated here. */

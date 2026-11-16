@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-workbench-navigation-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-workbench-navigation-"));
 const fixture = join(data, "plugins", "workbench");
 await mkdir(join(fixture, "ui"), { recursive: true });
 await writePluginPackage(join(fixture), {
@@ -19,24 +19,24 @@ await writePluginPackage(join(fixture), {
   declarations: {
     provides: {
       ui: [
-        { id: "test.workbench.tasks", slot: "pal.ui.workbench" },
-        { id: "test.workbench.page", slot: "pal.ui.workbench" },
+        { id: "test.workbench.tasks", slot: "yomni.ui.workbench" },
+        { id: "test.workbench.page", slot: "yomni.ui.workbench" },
       ],
     },
   },
-  extensions: ["pal.ui.workbench"],
+  extensions: ["yomni.ui.workbench"],
   hostRenderers: { page: { root: "ui", entry: "index.js" } },
 });
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async () => ({ ui: [
-  { id: 'test.workbench.tasks', slot: 'pal.ui.workbench', workbench: { title: '任务验收', icon: 'clock' }, requiredPermissions: [], render: async (_request, context) => ({ title: 'Tasks', children: [{ type: 'text', text: '项目工作台：' + context.projectId }] }) },
-  { id: 'test.workbench.page', slot: 'pal.ui.workbench', hostRenderer: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
+  { id: 'test.workbench.tasks', slot: 'yomni.ui.workbench', workbench: { title: '任务验收', icon: 'clock' }, requiredPermissions: [], render: async (_request, context) => ({ title: 'Tasks', children: [{ type: 'text', text: '项目工作台：' + context.projectId }] }) },
+  { id: 'test.workbench.page', slot: 'yomni.ui.workbench', hostRenderer: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
 ] });`,
 );
 await writeFile(
   join(fixture, "ui", "index.js"),
-  'const React=globalThis.__palTrustedRenderer.react;export default function Page(){return React.createElement("main",{className:"host-workbench-fixture"},"插件主界面")}',
+  'const React=globalThis.__yomniTrustedRenderer.react;export default function Page(){return React.createElement("main",{className:"host-workbench-fixture"},"插件主界面")}',
 );
 const artifacts = resolve("artifacts/desktop/workbench-navigation");
 await mkdir(artifacts, { recursive: true });
@@ -62,15 +62,15 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(async () => {
-    localStorage.setItem("pal.locale", "zh-CN");
-    localStorage.setItem("pal.settingsPresentation", "page");
-    localStorage.setItem("pal.sidebar.project-sort", "manual");
-    const ticket = await window.pal.plugins.prepareEnable(
+    localStorage.setItem("yomni.locale", "zh-CN");
+    localStorage.setItem("yomni.settingsPresentation", "page");
+    localStorage.setItem("yomni.sidebar.project-sort", "manual");
+    const ticket = await window.yomni.plugins.prepareEnable(
       "test.workbench",
       true,
     );
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
-    const result = await window.pal.plugins.setEnabled(
+    const result = await window.yomni.plugins.setEnabled(
       "test.workbench",
       true,
       ticket.value.token,
@@ -83,9 +83,9 @@ try {
       "第二条拖动对话",
       "第三条拖动对话",
     ]) {
-      const result = await window.pal.conversations.create("independent");
+      const result = await window.yomni.conversations.create("independent");
       if (!result.ok) throw Error(JSON.stringify(result));
-      const updated = await window.pal.conversations.update(result.value.id, {
+      const updated = await window.yomni.conversations.update(result.value.id, {
         title,
       });
       if (!updated.ok) throw Error(JSON.stringify(updated));
@@ -229,7 +229,7 @@ try {
   ).toBeVisible();
   await page.screenshot({ path: join(artifacts, "docked-light.png") });
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" })),
   );
   await page.reload();
   await expect(dock.locator('[data-workbench-id="plugins"]')).toBeVisible();

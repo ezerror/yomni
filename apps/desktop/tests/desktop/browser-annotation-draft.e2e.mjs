@@ -89,15 +89,15 @@ try {
     logs += chunk;
   });
   let page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   ) {
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "browser-fixture",
           displayName: "Browser fixture",
           password,
@@ -133,9 +133,9 @@ try {
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("Existing draft.");
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.browser", true);
-    await window.pal.plugins.setEnabled(
-      "pal.browser",
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.browser", true);
+    await window.yomni.plugins.setEnabled(
+      "yomni.browser",
       true,
       ticket.value.token,
     );
@@ -146,7 +146,7 @@ try {
     ipcMain.removeHandler("plugins:host-panel-open");
     ipcMain.handle("plugins:host-panel-open", async (...args) => {
       const panel = await original(...args);
-      if (args[1]?.id === "pal.browser.preview")
+      if (args[1]?.id === "yomni.browser.preview")
         globalThis.browserPanel = panel;
       return panel;
     });
@@ -161,7 +161,7 @@ try {
   const command = (input) =>
     page.evaluate(
       ({ token, input }) =>
-        window.pal.plugins.hostPanelCall(token, "web-command", input),
+        window.yomni.plugins.hostPanelCall(token, "web-command", input),
       { token, input },
     );
   await command({ type: "navigate", url });
@@ -433,7 +433,7 @@ try {
     ({ sessionId }) => {
       const entries = Object.entries(localStorage).filter(
         ([key]) =>
-          key.includes(sessionId) && key.startsWith("pal.composer.draft.v1:"),
+          key.includes(sessionId) && key.startsWith("yomni.composer.draft.v1:"),
       );
       return entries
         .map(([, value]) => JSON.parse(value))

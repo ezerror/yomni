@@ -1,4 +1,4 @@
-# These plugins and built-in skills ship with Pal. Their entries set first-run defaults.
+# These plugins and built-in skills ship with Yomni. Their entries set first-run defaults.
 # Other first-party plugins are installed from the plugin market like third-party plugins.
 version: 1
 profile: default
@@ -7,75 +7,75 @@ profiles:
     services:
       host:
         agent:
-          { provider: pal.default-agent, service: pal.default-agent.runtime }
+          { provider: yomni.default-agent, service: yomni.default-agent.runtime }
     plugins:
-      pal.system-components: { enabled: true }
-      pal.development-tools: { enabled: true }
-      pal.web-computer-tools: { enabled: true }
-      pal.knowledge-tools: { enabled: true }
-      pal.assistant-tools: { enabled: true }
-      pal.model-connections: { enabled: true }
-      pal.automation-tools: { enabled: true }
-      pal.creative-tools: { enabled: true }
-      pal.user-accounts: { enabled: true }
-      pal.app-shell: { enabled: true }
-      pal.settings: { enabled: true }
-      pal.plugin-manager: { enabled: true }
-      pal.workspace-resources: { enabled: true }
-      pal.app-workspaces: { enabled: true }
-      pal.conversations: { enabled: true }
-      pal.run-state: { enabled: true }
-      pal.conversation-workflow: { enabled: true }
-      pal.app-conversations: { enabled: true }
-      pal.content: { enabled: true }
-      pal.history-search: { enabled: true }
-      pal.agent-support: { enabled: true }
-      pal.agent-tools: { enabled: true }
-      pal.network-proxy: { enabled: true }
-      pal.link-preview: { enabled: true }
-      pal.storage-usage: { enabled: true }
-      pal.ssh: { enabled: true }
-      pal.composer: { enabled: true }
-      pal.skills: { enabled: true }
-      pal.extensions: { enabled: true }
-      pal.runs: { enabled: true }
-      pal.executors: { enabled: true }
-      pal.updates: { enabled: true }
-      pal.models: { enabled: true }
-      pal.model-api: { enabled: true }
-      pal.model-accounts: { enabled: true }
-      pal.model-cli: { enabled: true }
-      pal.connectors: { enabled: true }
-      pal.background-models: { enabled: true }
-      pal.local-embeddings: { enabled: true }
-      pal.app-projects: { enabled: true }
-      pal.agents: { enabled: true }
-      pal.app-assistants: { enabled: true }
-      pal.default-agent: { enabled: true }
-      pal.interaction: { enabled: true }
-      pal.memory: { enabled: true }
-      pal.knowledge: { enabled: true }
-      pal.visualize: { enabled: true }
-      pal.file-manager: { enabled: true }
-      pal.filesystem: { enabled: true }
-      pal.terminal: { enabled: true }
-      pal.search: { enabled: true }
-      pal.todo: { enabled: true }
-      pal.scheduler: { enabled: true }
-      pal.channels: { enabled: true }
-      pal.workflow: { enabled: true }
-      pal.usage: { enabled: true }
-      pal.websearch: { enabled: true }
-      pal.browser: { enabled: true }
-      pal.computer-use: { enabled: false }
-      pal.git: { enabled: true }
-      pal.hooks: { enabled: true }
-      pal.worktrees: { enabled: true }
-      pal.project-actions: { enabled: true }
-      pal.notifications: { enabled: true }
-      pal.voice-input: { enabled: true }
-      pal.imagegen: { enabled: true }
-      pal.pets: { enabled: true }
-      pal.prompt-manager: { enabled: true }
+      yomni.system-components: { enabled: true }
+      yomni.development-tools: { enabled: true }
+      yomni.web-computer-tools: { enabled: true }
+      yomni.knowledge-tools: { enabled: true }
+      yomni.assistant-tools: { enabled: true }
+      yomni.model-connections: { enabled: true }
+      yomni.automation-tools: { enabled: true }
+      yomni.creative-tools: { enabled: true }
+      yomni.user-accounts: { enabled: true }
+      yomni.app-shell: { enabled: true }
+      yomni.settings: { enabled: true }
+      yomni.plugin-manager: { enabled: true }
+      yomni.workspace-resources: { enabled: true }
+      yomni.app-workspaces: { enabled: true }
+      yomni.conversations: { enabled: true }
+      yomni.run-state: { enabled: true }
+      yomni.conversation-workflow: { enabled: true }
+      yomni.app-conversations: { enabled: true }
+      yomni.content: { enabled: true }
+      yomni.history-search: { enabled: true }
+      yomni.agent-support: { enabled: true }
+      yomni.agent-tools: { enabled: true }
+      yomni.network-proxy: { enabled: true }
+      yomni.link-preview: { enabled: true }
+      yomni.storage-usage: { enabled: true }
+      yomni.ssh: { enabled: true }
+      yomni.composer: { enabled: true }
+      yomni.skills: { enabled: true }
+      yomni.extensions: { enabled: true }
+      yomni.runs: { enabled: true }
+      yomni.executors: { enabled: true }
+      yomni.updates: { enabled: true }
+      yomni.models: { enabled: true }
+      yomni.model-api: { enabled: true }
+      yomni.model-accounts: { enabled: true }
+      yomni.model-cli: { enabled: true }
+      yomni.connectors: { enabled: true }
+      yomni.background-models: { enabled: true }
+      yomni.local-embeddings: { enabled: true }
+      yomni.app-projects: { enabled: true }
+      yomni.agents: { enabled: true }
+      yomni.app-assistants: { enabled: true }
+      yomni.default-agent: { enabled: true }
+      yomni.interaction: { enabled: true }
+      yomni.memory: { enabled: true }
+      yomni.knowledge: { enabled: true }
+      yomni.visualize: { enabled: true }
+      yomni.file-manager: { enabled: true }
+      yomni.filesystem: { enabled: true }
+      yomni.terminal: { enabled: true }
+      yomni.search: { enabled: true }
+      yomni.todo: { enabled: true }
+      yomni.scheduler: { enabled: true }
+      yomni.channels: { enabled: true }
+      yomni.workflow: { enabled: true }
+      yomni.usage: { enabled: true }
+      yomni.websearch: { enabled: true }
+      yomni.browser: { enabled: true }
+      yomni.computer-use: { enabled: false }
+      yomni.git: { enabled: true }
+      yomni.hooks: { enabled: true }
+      yomni.worktrees: { enabled: true }
+      yomni.project-actions: { enabled: true }
+      yomni.notifications: { enabled: true }
+      yomni.voice-input: { enabled: true }
+      yomni.imagegen: { enabled: true }
+      yomni.pets: { enabled: true }
+      yomni.prompt-manager: { enabled: true }
   minimal:
     plugins: {}

@@ -70,7 +70,7 @@ for (const name of selected) {
     ? resolve(name)
     : pluginSourceDirectory(
         (process.env.YOMNI_PLUGIN_SOURCES_DIR ??
-          process.env.PAL_PLUGIN_SOURCES_DIR) ||
+          process.env.YOMNI_PLUGIN_SOURCES_DIR) ||
           join(root, "plugins"),
         name,
       );
@@ -121,7 +121,7 @@ function close() {
   clearTimeout(debounce);
   watchers.forEach((w) => w.close());
   for (const child of children) {
-    if (child.connected) child.send({ type: "pal-dev-stop" });
+    if (child.connected) child.send({ type: "yomni-dev-stop" });
     else child.kill("SIGTERM");
   }
 }

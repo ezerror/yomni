@@ -5,7 +5,7 @@
   "description": "Native CLI model connections, private protocols, account homes and subprocess lifetimes",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -27,11 +27,11 @@
     "vitest": "^3.2.7",
     "zod": "^3.24.1"
   },
-  "pal": {
-    "id": "pal.model-cli",
+  "yomni": {
+    "id": "yomni.model-cli",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

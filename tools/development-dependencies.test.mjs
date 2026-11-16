@@ -16,7 +16,7 @@ import { dirname, join } from "node:path";
 import { linkDevelopmentDependencies } from "../packages/plugin-build/src/development-dependencies.mjs";
 
 test("development snapshots retain local overrides and hoisted dependencies", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-hoisted-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-hoisted-"));
   try {
     const source = join(root, "plugins/example");
     const target = join(root, "snapshot/node_modules");
@@ -55,7 +55,7 @@ test("development snapshots retain local overrides and hoisted dependencies", as
 });
 
 test("snapshots resolve declared dependency kinds and transitive imports without workspace cycles", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dependency-cycle-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dependency-cycle-"));
   try {
     const source = join(root, "plugins/example");
     const target = join(

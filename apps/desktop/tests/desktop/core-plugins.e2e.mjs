@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import { execFileSync } from "node:child_process";
 import Database from "better-sqlite3";
 
-const root = await mkdtemp(join(tmpdir(), "pal-core-ui-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-core-ui-"));
 const data = join(root, "profile"),
   project = join(root, "project");
 const artifacts = resolve("artifacts/desktop/core-plugins");
@@ -82,7 +82,7 @@ try {
   const page = await application.firstWindow();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => !!window.pal?.plugins);
+  await page.waitForFunction(() => !!window.yomni?.plugins);
   await application.evaluate(({ dialog }) => {
     dialog.showMessageBox = async () => ({
       response: 1,
@@ -91,15 +91,15 @@ try {
   });
   await page.evaluate(async () => {
     for (const name of ["git", "database", "notifications", "lsp"]) {
-      const id = `pal.${name}`;
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+      const id = `yomni.${name}`;
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
-  const plugins = await page.evaluate(() => window.pal.plugins.list("default"));
+  const plugins = await page.evaluate(() => window.yomni.plugins.list("default"));
   for (const name of ["git", "database", "notifications", "lsp"])
     expect(
-      plugins.plugins.find((plugin) => plugin.manifest.id === `pal.${name}`)
+      plugins.plugins.find((plugin) => plugin.manifest.id === `yomni.${name}`)
         .state,
     ).toBe("active");
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();

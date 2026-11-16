@@ -26,7 +26,7 @@ export async function panel(
   workspacePath: string,
   transport?: RemoteWorkspaceTransport,
 ) {
-  const storage = await mkdtemp(join(tmpdir(), "pal-panel-commands-"));
+  const storage = await mkdtemp(join(tmpdir(), "yomni-panel-commands-"));
   const lifetime = new AbortController();
   const runtime = new PluginRuntime(
     [],
@@ -48,8 +48,8 @@ export async function panel(
   runtime.add(await builtSource("terminal"));
   const enabled = new Set([
     source.manifest.id,
-    "pal.native-workspace",
-    "pal.terminal",
+    "yomni.native-workspace",
+    "yomni.terminal",
   ]);
   if (transport) {
     const id = "test.remote-workspace";
@@ -60,7 +60,7 @@ export async function panel(
         version: "1",
         apiVersion: 1,
         main: "test",
-        permissions: ["pal.fs.read", "pal.fs.write"],
+        permissions: ["yomni.fs.read", "yomni.fs.write"],
         declarations: {},
         provides: {
           [`${id}.read`]: REMOTE_WORKSPACE_READ,
@@ -71,8 +71,8 @@ export async function panel(
         activate: async () => ({
           services: Object.fromEntries(
             [
-              ["read", REMOTE_WORKSPACE_READ, "pal.fs.read"],
-              ["write", REMOTE_WORKSPACE_WRITE, "pal.fs.write"],
+              ["read", REMOTE_WORKSPACE_READ, "yomni.fs.read"],
+              ["write", REMOTE_WORKSPACE_WRITE, "yomni.fs.write"],
             ].map(([name, contract, permission]) => [
               `${id}.${name}`,
               {
@@ -123,7 +123,7 @@ export async function panel(
     signal: lifetime.signal,
   };
   const request: PluginUiRequest = {
-    id: "pal.file-manager.panel",
+    id: "yomni.file-manager.panel",
     sessionId: "s",
     locale: "zh-CN",
   };
@@ -141,7 +141,7 @@ export async function panel(
       runtime.ui.command(
         boundRequest,
         boundContext,
-        `pal.file-manager.${name}`,
+        `yomni.file-manager.${name}`,
         input,
       ) as Promise<any>,
   };

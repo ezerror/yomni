@@ -5,7 +5,7 @@ import * as uiMarkdown from "@yomni/ui/markdown";
 import * as uiToolExecution from "@yomni/ui/tool-execution";
 
 // Test-only host: the product ships a renderer module, never an HTML frontend.
-globalThis.__palTrustedRenderer = {
+globalThis.__yomniTrustedRenderer = {
   react: React,
   uiFull,
   uiMarkdown,
@@ -14,5 +14,5 @@ globalThis.__palTrustedRenderer = {
 };
 const { default: Workbench } = await import("/index.js");
 createRoot(document.getElementById("root")!).render(
-  <Workbench api={window.palPlugin} />,
+  <Workbench api={window.yomniPlugin} />,
 );

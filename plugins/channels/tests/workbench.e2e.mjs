@@ -7,7 +7,7 @@ import { resolve, join } from "node:path";
 import { build } from "esbuild";
 import { chromium, expect } from "@playwright/test";
 const root = resolve(import.meta.dirname, "..");
-const storage = await mkdtemp(join(tmpdir(), "pal-channels-ui-"));
+const storage = await mkdtemp(join(tmpdir(), "yomni-channels-ui-"));
 await build({
   entryPoints: [join(root, "tests/fixture.ts")],
   outfile: join(storage, "fixture.cjs"),

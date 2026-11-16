@@ -12,7 +12,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 async function fixture(build: string) {
-  const root = await mkdtemp(join(tmpdir(), "pal-plugin-source-build-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-plugin-source-build-"));
   roots.push(root);
   await mkdir(join(root, "src"));
   await writeFile(

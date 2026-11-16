@@ -99,7 +99,7 @@ test("workbench owns new conversations and shows tasks across project scopes", a
       models: [],
     }),
   } as never)[0]!;
-  expect(ui.slot).toBe("pal.ui.workbench");
+  expect(ui.slot).toBe("yomni.ui.workbench");
   expect(ui.hostRenderer).toBe("scheduler");
   expect(ui.frontend).toBeUndefined();
   expect(ui.workbench?.icon).toBe("clock");

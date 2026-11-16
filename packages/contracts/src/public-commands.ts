@@ -24,8 +24,8 @@ export function publicCommandId(operation: string): string {
   if (!operations.includes(operation))
     throw new Error("Unknown public command operation");
   return operation.startsWith("interaction.")
-    ? `pal.host.${operation}`
-    : `pal.${operation}`;
+    ? `yomni.host.${operation}`
+    : `yomni.${operation}`;
 }
 export function publicCommandOperation(id: string): string {
   const operation = operations.find((value) => publicCommandId(value) === id);
@@ -51,8 +51,8 @@ export function isPublicCommand(id: string): boolean {
 /** Built-in presentation plumbing; handlers still enforce plugin and view ownership. */
 export function isInteractionPresenterCommand(id: string): boolean {
   return (
-    id === "pal.host.interaction.list" ||
-    id === "pal.host.interaction.respond" ||
-    id === "pal.host.interaction.action"
+    id === "yomni.host.interaction.list" ||
+    id === "yomni.host.interaction.respond" ||
+    id === "yomni.host.interaction.action"
   );
 }

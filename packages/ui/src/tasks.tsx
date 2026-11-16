@@ -54,14 +54,14 @@ function amount(value: number, unit?: string) {
 export function Progress(props: ProgressProps) {
   const value = taskProgress(props)!;
   return (
-    <div className="pal-progress">
+    <div className="yomni-progress">
       <progress
         aria-label={props.message || "任务进度"}
         {...(value.percent === undefined
           ? {}
           : { value: value.percent, max: 100 })}
       />
-      <div className="pal-progress-caption">
+      <div className="yomni-progress-caption">
         <span>{props.message}</span>
         <span>
           {(props.unit || value.completed > 0 || value.total !== undefined) && (
@@ -152,8 +152,8 @@ export function TaskCard({
             ? LoaderCircle
             : ListTodo;
   return (
-    <article className={cx("pal-task-card", `pal-task-${task.status}`)}>
-      <div className="pal-task-main">
+    <article className={cx("yomni-task-card", `yomni-task-${task.status}`)}>
+      <div className="yomni-task-main">
         <Icon
           size={15}
           className={
@@ -163,16 +163,16 @@ export function TaskCard({
           }
           aria-hidden="true"
         />
-        <div className="pal-task-copy">
+        <div className="yomni-task-copy">
           <button
-            className="pal-task-title"
+            className="yomni-task-title"
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >
             {task.title}
           </button>
-          <div className="pal-task-meta">
+          <div className="yomni-task-meta">
             <span>{task.sourceLabel || "后台任务"}</span>
             <span>{labels[task.status] || "处理中"}</span>
           </div>
@@ -210,12 +210,12 @@ export function TaskCard({
       </div>
       {task.progress && active(task) && <Progress {...task.progress} />}
       {task.status === "failed" && (
-        <p className="pal-task-error" role="alert">
+        <p className="yomni-task-error" role="alert">
           任务未完成，请前往来源页面检查后重试。
         </p>
       )}
       {expanded && (
-        <div className="pal-task-detail">
+        <div className="yomni-task-detail">
           {[task.projectLabel, task.sessionLabel].filter(Boolean).length >
             0 && (
             <p>
@@ -246,7 +246,7 @@ export function TaskCard({
             </Button>
           )}
           {result !== undefined && (
-            <pre className="pal-task-result">{result}</pre>
+            <pre className="yomni-task-result">{result}</pre>
           )}
         </div>
       )}
@@ -263,7 +263,7 @@ export function TaskList({
   const count = Math.max(1, Math.ceil(tasks.length / 20)),
     selected = Math.min(page, count - 1);
   return (
-    <div className="pal-task-list">
+    <div className="yomni-task-list">
       {tasks.slice(selected * 20, selected * 20 + 20).map((task) => (
         <TaskCard
           key={task.id}
@@ -380,7 +380,7 @@ function TaskCenterContent({
         <Popover.Trigger asChild>
           <button
             type="button"
-            className={cx("pal-task-center-trigger", className)}
+            className={cx("yomni-task-center-trigger", className)}
             aria-label="后台任务"
             aria-description={
               running.length
@@ -391,7 +391,7 @@ function TaskCenterContent({
             <ListTodo size={18} />
             {single?.percent !== undefined ? (
               <svg
-                className="pal-task-center-ring"
+                className="yomni-task-center-ring"
                 viewBox="0 0 36 36"
                 aria-hidden="true"
               >
@@ -405,7 +405,7 @@ function TaskCenterContent({
               </svg>
             ) : null}
             {running.length > 0 && (
-              <span className="pal-task-count">
+              <span className="yomni-task-count">
                 {running.length > 9 ? "9+" : running.length}
               </span>
             )}
@@ -415,14 +415,14 @@ function TaskCenterContent({
       <Popover.Portal container={portal}>
         <Popover.Content
           onOpenAutoFocus={focusPopoverSurface}
-          className="pal-task-center"
+          className="yomni-task-center"
           side="right"
           align="end"
           sideOffset={10}
           collisionPadding={12}
           aria-label="后台任务"
         >
-          <header className="pal-task-center-head">
+          <header className="yomni-task-center-head">
             <strong>后台任务</strong>
             <span>
               {running.length
@@ -447,7 +447,7 @@ function TaskCenterContent({
             </Popover.Close>
           </header>
           {filters && (
-            <div className="pal-task-filters">
+            <div className="yomni-task-filters">
               <Select
                 label="项目"
                 value={project}
@@ -496,10 +496,10 @@ function TaskCenterContent({
             </div>
           )}
           {error && <p role="alert">{error}</p>}
-          <div className="pal-task-center-scroll">
+          <div className="yomni-task-center-scroll">
             <TaskList tasks={current} {...actions} />
             {!current.length && (
-              <div className="pal-task-empty">
+              <div className="yomni-task-empty">
                 <CircleCheck size={22} />
                 <span>
                   {tasks.length ? "暂无符合条件的进行中任务" : "暂无后台任务"}
@@ -510,7 +510,7 @@ function TaskCenterContent({
               <>
                 <button
                   type="button"
-                  className="pal-task-history"
+                  className="yomni-task-history"
                   aria-expanded={history}
                   onClick={() => setHistory(!history)}
                 >

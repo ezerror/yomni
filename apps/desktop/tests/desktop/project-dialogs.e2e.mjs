@@ -59,8 +59,8 @@ const config = join(artifacts, "default.yml");
 await writeFile(
   config,
   (await readFile(join(desktop, "config/default.yml"), "utf8")).replace(
-    "pal.user-accounts: { enabled: true }",
-    "pal.user-accounts: { enabled: false }",
+    "yomni.user-accounts: { enabled: true }",
+    "yomni.user-accounts: { enabled: false }",
   ),
 );
 const env = {
@@ -95,7 +95,7 @@ const snapshot = async () =>
   (
     await nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "projects",
       "snapshot",
     )
@@ -104,9 +104,9 @@ const setAppearance = async (locale, mode, width = 1180) => {
   await nativeServiceCall(page, "appearance", "setMode", { mode });
   await page.evaluate(
     ({ locale, mode }) => {
-      localStorage.setItem("pal.locale", locale);
-      const theme = JSON.parse(localStorage.getItem("pal.theme") || "{}");
-      localStorage.setItem("pal.theme", JSON.stringify({ ...theme, mode }));
+      localStorage.setItem("yomni.locale", locale);
+      const theme = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
+      localStorage.setItem("yomni.theme", JSON.stringify({ ...theme, mode }));
     },
     { locale, mode },
   );
@@ -526,9 +526,9 @@ try {
         .getByRole("button", { name: "Continue in background", exact: true })
         .click();
       await expect(dialog).toHaveCount(0);
-      await page.locator(".pal-task-center-trigger").click();
+      await page.locator(".yomni-task-center-trigger").click();
       const taskCard = page
-        .locator(".pal-task-card")
+        .locator(".yomni-task-card")
         .filter({ hasText: "Clone Background clone" });
       await expect(taskCard).toBeVisible();
       await capture("clone-background-task-dark-en");
@@ -540,7 +540,7 @@ try {
         .click();
       await expect(
         page
-          .locator(".pal-task-running")
+          .locator(".yomni-task-running")
           .filter({ hasText: "Clone Background clone" }),
       ).toHaveCount(0, { timeout: 30000 });
       await page.keyboard.press("Escape");
@@ -659,7 +659,7 @@ try {
     await openCreate();
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find((window) =>
-        window.webContents.getURL().startsWith("pal-application:"),
+        window.webContents.getURL().startsWith("yomni-application:"),
       );
       window?.on("page-title-updated", (event) => event.preventDefault());
       window?.setTitle("Yomni · 项目弹窗预览（隔离资料）");

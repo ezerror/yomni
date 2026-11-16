@@ -7,7 +7,7 @@ import { resolveConfig } from "electron-vite";
 import { build } from "vite";
 
 it("builds each real sandbox preload as one CJS file and boots the application without local require support", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-sandbox-preloads-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-sandbox-preloads-"));
   const mode = process.env.NODE_ENV;
   try {
     const { config } = await resolveConfig(
@@ -48,10 +48,10 @@ it("builds each real sandbox preload as one CJS file and boots the application w
       window: { addEventListener() {} },
       console,
     });
-    const api = published.get("palPlatform");
+    const api = published.get("yomniPlatform");
     expect(typeof api.services.call).toBe("function");
     await api.window.state();
-    expect(invoke).toHaveBeenCalledWith("pal.application.window", {
+    expect(invoke).toHaveBeenCalledWith("yomni.application.window", {
       operation: "state",
     });
   } finally {

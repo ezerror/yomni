@@ -17,7 +17,7 @@ const edit = (text: string) => ({
 });
 const signal = new AbortController().signal;
 async function fixture() {
-  const dir = await mkdtemp(join(tmpdir(), "pal-prompts-"));
+  const dir = await mkdtemp(join(tmpdir(), "yomni-prompts-"));
   dirs.push(dir);
   const file = join(dir, "prompts.json");
   return { file, store: new PromptStore(file) };

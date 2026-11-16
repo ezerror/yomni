@@ -25,11 +25,11 @@ for (const key of [
   "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
 ])
   delete env[key];
-if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) {
   env.YOMNI_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
 }
 const result = { artifacts, passed: false, cases: [], errors: [] };
@@ -37,7 +37,7 @@ let app, page;
 const call = (alias, method, input) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -82,7 +82,7 @@ try {
   });
   // Exercise the real tray callbacks through their native event transport.
   // Physical Windows notification-area clicks are outside this automated check.
-  await send("pal.application.tray.action", { id: "close:hide" });
+  await send("yomni.application.tray.action", { id: "close:hide" });
   await page.waitForTimeout(300);
   for (const entry of [
     "activate",
@@ -125,7 +125,7 @@ try {
         await expect.poll(async () => (await state()).minimized).toBe(true);
         // Minimized windows cannot receive the titlebar close gesture. Hide via
         // the same public native operation, and await its completion before reveal.
-        await page.evaluate(() => globalThis.palPlatform.window.hide());
+        await page.evaluate(() => globalThis.yomniPlatform.window.hide());
       } else {
         // Close follows the actual remembered tray policy and retains this window.
         await window.evaluate((window) => window.close());
@@ -133,8 +133,8 @@ try {
       await expect.poll(async () => (await state()).visible).toBe(false);
       await send(
         entry === "activate"
-          ? "pal.application.tray.activate"
-          : "pal.application.tray.action",
+          ? "yomni.application.tray.activate"
+          : "yomni.application.tray.action",
         entry === "activate" ? undefined : { id: entry },
       );
       await expect

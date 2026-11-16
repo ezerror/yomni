@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("popover opening focuses its surface, then supports keyboard navigation and return", async ({ page }) => {
   await page.goto("/tests/fixtures/popover-focus.html");
   const cases = [
-    { trigger: "后台任务", surface: ".pal-task-center", first: "筛选任务" },
+    { trigger: "后台任务", surface: ".yomni-task-center", first: "筛选任务" },
     { trigger: "上下文占用", surface: ".mu-context-popover", first: "上下文窗口" },
     { trigger: "主题色", surface: ".mu-color-picker-content", first: "#3978F6" },
     { trigger: "可用变量", surface: ".mu-variable-popover", first: "{{session_id}}" },

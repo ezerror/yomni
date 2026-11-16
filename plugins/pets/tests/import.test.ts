@@ -36,7 +36,7 @@ function animationWebp() {
 }
 async function fixture(t: { after(fn: () => Promise<void>): void }) {
   const base = path.resolve("tests"),
-    root = await mkdtemp(path.join(base, ".pal-pets-"));
+    root = await mkdtemp(path.join(base, ".yomni-pets-"));
   assert.equal(path.dirname(root), base);
   t.after(() => rm(root, { recursive: true, force: true }));
   return root;
@@ -262,7 +262,7 @@ test("store imports copies, persists selection, deletes safely and rejects inval
 });
 
 test("Yomni package imports all actions and built-in installation is idempotent", async (t) => {
-  const archive = path.resolve("builtin/xiaoju.palpet");
+  const archive = path.resolve("builtin/xiaoju.yomnipet");
   const pet = await importPet(archive);
   assert.equal(pet.name, "小橘");
   assert.equal(pet.version, 3);

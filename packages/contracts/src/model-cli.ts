@@ -9,20 +9,20 @@ export type {
   ConnectionInspection,
 } from "./connections";
 export const MODEL_CLI_CATALOG_CONTRACT = {
-  contract: "pal.models.cli-catalog",
+  contract: "yomni.models.cli-catalog",
   apiVersion: 1,
 } as const;
 export const MODEL_CLI_OPERATIONS_CONTRACT = {
-  contract: "pal.models.cli-operations",
+  contract: "yomni.models.cli-operations",
   apiVersion: 1,
 } as const;
 export const MODEL_CLI_RUNTIME_CONTRACT = {
-  contract: "pal.models.cli-runtime",
+  contract: "yomni.models.cli-runtime",
   apiVersion: 1,
 } as const;
 
 export const MODEL_CONNECTION_TASKS_CONTRACT = {
-  contract: "pal.models.connection-tasks",
+  contract: "yomni.models.connection-tasks",
   apiVersion: 1,
 } as const;
 export interface ModelConnectionTaskInput

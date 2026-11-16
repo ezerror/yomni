@@ -53,7 +53,7 @@ interface State {
   assistants: AssistantSummary[];
   sessions: Record<string, AssistantConversationIdentity>;
 }
-const source = "pal.app-assistants.source";
+const source = "yomni.app-assistants.source";
 const nonempty = (value: unknown): value is string =>
   typeof value === "string" && !!value.trim();
 const pathKey = (path: string) =>

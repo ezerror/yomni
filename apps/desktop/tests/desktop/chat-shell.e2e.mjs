@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-chat-shell-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-chat-shell-"));
 const artifacts = resolve("artifacts/desktop", "chat-shell-" + Date.now());
 await mkdir(artifacts, { recursive: true });
 await mkdir(join(data, "plugins"));
@@ -65,8 +65,8 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(async () => {
-    localStorage.setItem("pal.locale", "zh-CN");
-    await window.pal.models.saveProfile({
+    localStorage.setItem("yomni.locale", "zh-CN");
+    await window.yomni.models.saveProfile({
       name: "Chat shell fixture",
       protocol: "openai-chat",
       baseUrl: "http://127.0.0.1:1/v1",
@@ -177,20 +177,20 @@ try {
   await expect
     .poll(
       async () =>
-        (await page.evaluate(() => window.pal.conversations.list("default")))
+        (await page.evaluate(() => window.yomni.conversations.list("default")))
           .value.length,
     )
     .toBe(2);
 
   await page.evaluate(async (originalId) => {
-    const listed = await window.pal.conversations.list("default");
+    const listed = await window.yomni.conversations.list("default");
     if (!listed.ok) throw new Error(listed.error.message);
     const branch = listed.value.find((entry) => entry.id !== originalId);
     if (!branch) throw new Error("Missing branch");
-    await window.pal.conversations.update(branch.id, {
+    await window.yomni.conversations.update(branch.id, {
       title: "单独的分支",
     });
-    window.dispatchEvent(new Event("pal.conversations-changed"));
+    window.dispatchEvent(new Event("yomni.conversations-changed"));
   }, id);
   await expect(
     page
@@ -224,14 +224,14 @@ try {
   assert.equal(edit.projectId, "default");
   assert.equal(edit.content, "修改后在当前会话重新发送");
   const saved = (
-    await page.evaluate((id) => window.pal.conversations.get(id), id)
+    await page.evaluate((id) => window.yomni.conversations.get(id), id)
   ).value;
   assert.deepEqual(
     saved.messages.map((item) => item.id),
     ["u1", "a1"],
   );
   assert.equal(
-    (await page.evaluate(() => window.pal.conversations.list("default"))).value
+    (await page.evaluate(() => window.yomni.conversations.list("default"))).value
       .length,
     2,
   );
@@ -256,7 +256,7 @@ try {
   assert.equal(retry.sessionId, id);
   assert.equal(retry.content, "第一轮问题");
   assert.equal(
-    (await page.evaluate(() => window.pal.conversations.list("default"))).value
+    (await page.evaluate(() => window.yomni.conversations.list("default"))).value
       .length,
     2,
   );

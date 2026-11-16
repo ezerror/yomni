@@ -19,7 +19,7 @@ export default function WorkspaceRoot({ accountKey, notificationClientId }: {
       <WindowTitlebar />
       <DesktopAppearanceProvider>
         <ApplicationContribution
-          slot="pal.app-shell.workspace"
+          slot="yomni.app-shell.workspace"
           context={{ locale: i18n.language }}
           ownerProps={{
             accountKey,

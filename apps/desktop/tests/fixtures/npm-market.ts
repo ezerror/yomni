@@ -32,8 +32,8 @@ export function npmFixture(
   if (scripts) pkg.scripts = scripts;
   files["package.json"] = JSON.stringify(pkg);
   files["dist/index.cjs"] =
-    `exports.activate=async()=>{globalThis.__palFixtureActivated=true;return {}};`;
-  const root = mkdtempSync(join(tmpdir(), "pal-npm-fixture-"));
+    `exports.activate=async()=>{globalThis.__yomniFixtureActivated=true;return {}};`;
+  const root = mkdtempSync(join(tmpdir(), "yomni-npm-fixture-"));
   let bytes: Buffer;
   try {
     for (const [path, text] of Object.entries(files)) {
@@ -54,7 +54,7 @@ export function npmFixture(
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   const manifest = parsePluginPackage(
     pkg,
-    JSON.parse(files["pal-manifest.json"]!),
+    JSON.parse(files["yomni-manifest.json"]!),
   ).manifest;
   const metadata = {
     ...pkg,

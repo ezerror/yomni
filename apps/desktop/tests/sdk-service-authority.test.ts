@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { PluginRuntime, parsePluginManifest } from "@yomni/plugin-host";
 import type { PluginContext } from "@yomni/contracts/plugin";
-import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
+import { bindPluginModule } from "../../../packages/plugin-sdk/src/yomni-binding";
 import { assertServiceCallPermissions } from "../../../packages/plugin-sdk/src/service-authority";
 
 it("applies an actual caller's inherited policy before a service effect without changing its grant", async () => {
@@ -19,7 +19,7 @@ it("applies an actual caller's inherited policy before a service effect without 
       apiVersion: 1,
       version: "1",
       main: "embedded",
-      permissions: ["pal.models.generate"],
+      permissions: ["yomni.models.generate"],
       declarations: {},
       provides: {
         "example.effect.generate": {
@@ -37,10 +37,10 @@ it("applies an actual caller's inherited policy before a service effect without 
               apiVersion: 1,
               methods: {
                 generate: {
-                  requiredPermissions: ["pal.models.generate"],
+                  requiredPermissions: ["yomni.models.generate"],
                   call: async (_input, context) => {
                     assertServiceCallPermissions(context, [
-                      "pal.models.generate",
+                      "yomni.models.generate",
                     ]);
                     return ++calls;
                   },
@@ -58,7 +58,7 @@ it("applies an actual caller's inherited policy before a service effect without 
       apiVersion: 1,
       version: "1",
       main: "embedded",
-      permissions: ["pal.models.generate"],
+      permissions: ["yomni.models.generate"],
       declarations: {},
       consumes: {
         generate: {
@@ -84,7 +84,7 @@ it("applies an actual caller's inherited policy before a service effect without 
         actor.withCallPolicy!(policy, () => handle.call("generate", {})),
       ).rejects.toMatchObject({ code: "PERMISSION" });
     expect(calls).toBe(0);
-    expect(actor.grantedPermissions.has("pal.models.generate")).toBe(true);
+    expect(actor.grantedPermissions.has("yomni.models.generate")).toBe(true);
     expect(await handle.call("generate", {})).toBe(1);
   } finally {
     await runtime.close();

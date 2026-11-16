@@ -216,7 +216,7 @@ export class SurfaceService {
     if (entry.composerFrame) {
       if (!entry.parent.isDestroyed())
         entry.parent.webContents.send("surfaces:frontend-changed", entry.id);
-    } else entry.view.webContents.send("pal.frontend.changed");
+    } else entry.view.webContents.send("yomni.frontend.changed");
   }
   private composerWorkbench(parent: BrowserWindow, id: string): Surface {
     const entry = this.owned(parent, id);
@@ -646,7 +646,7 @@ export class SurfaceService {
     if (
       !entry ||
       "kind" in entry.request ||
-      (entry.slot !== "pal.ui.workbench" && entry.slot !== "pal.ui.panel") ||
+      (entry.slot !== "yomni.ui.workbench" && entry.slot !== "yomni.ui.panel") ||
       entry.visible === false
     )
       throw new Error("Native conversation workbench unavailable");
@@ -937,7 +937,7 @@ export class SurfaceService {
         (item) =>
           item.owner === owner &&
           item.id === id &&
-          item.slot === "pal.ui.panel" &&
+          item.slot === "yomni.ui.panel" &&
           item.nativeCapabilities?.includes("web-preview"),
       );
     if (!descriptor)
@@ -973,7 +973,7 @@ export class SurfaceService {
         (item) =>
           item.owner === owner &&
           item.id === id &&
-          item.slot === "pal.ui.panel",
+          item.slot === "yomni.ui.panel",
       );
     if (!descriptor)
       throw new Error(
@@ -1028,7 +1028,7 @@ export class SurfaceService {
         (item) =>
           item.owner === owner &&
           item.id === id &&
-          item.slot === "pal.ui.panel",
+          item.slot === "yomni.ui.panel",
       );
     if (!descriptor) throw new Error("Panel unavailable");
     const parent =
@@ -1190,7 +1190,7 @@ export class SurfaceService {
           this.dispose(entry);
           continue;
         }
-        entry.view.webContents.send("pal.frontend.ping");
+        entry.view.webContents.send("yomni.frontend.ping");
       }
     }, 2000);
     this.watchdog.unref();
@@ -1198,7 +1198,7 @@ export class SurfaceService {
       for (const entry of this.entries.values())
         if (
           !(
-            entry.slot === "pal.ui.settings"
+            entry.slot === "yomni.ui.settings"
               ? plugins.settingsList(
                   entry.projectId || null,
                   entry.request.sessionId,
@@ -1262,11 +1262,11 @@ export class SurfaceService {
     const scope = await this.dataScope(request);
     const slot =
       "kind" in request
-        ? "pal.ui.settings"
+        ? "yomni.ui.settings"
         : this.plugins
             .uiList(scope.projectId ?? "", request.sessionId)
             .find((item) => item.id === request.id)?.slot;
-    if (slot === "pal.ui.workbench")
+    if (slot === "yomni.ui.workbench")
       throw new Error(
         "Workbenches render directly in the host; frontend surfaces are unsupported",
       );
@@ -1285,21 +1285,21 @@ export class SurfaceService {
     const descriptor = settings
       ? this.plugins
           .settingsList(request.projectId, request.sessionId)
-          .map((item) => ({ ...item, owner: item.id, slot: "pal.ui.settings" }))
+          .map((item) => ({ ...item, owner: item.id, slot: "yomni.ui.settings" }))
           .find((item) => item.id === request.id)
       : this.plugins
           .uiList(projectId, request.sessionId)
           .find((item) => item.id === request.id);
     if (!descriptor?.frontend) throw new Error("Custom frontend unavailable");
     if (
-      descriptor.slot === "pal.tool.result" &&
+      descriptor.slot === "yomni.tool.result" &&
       !("toolCallId" in request && request.toolCallId)
     )
       throw new Error("Stored tool binding required");
     // Capture the terminal allocated by render until the surface takes ownership.
     // Failed asset/view/window setup must release resources even before attach.
     const workspacePath =
-      descriptor.slot === "pal.ui.panel"
+      descriptor.slot === "yomni.ui.panel"
         ? await this.plugins.configurationDirectory(
             projectId,
             request.sessionId,
@@ -1314,7 +1314,7 @@ export class SurfaceService {
       else await this.requestUi(request);
       if (
         !settings &&
-        descriptor.slot === "pal.ui.panel" &&
+        descriptor.slot === "yomni.ui.panel" &&
         workspacePath &&
         "nativeCapabilities" in descriptor &&
         descriptor.nativeCapabilities?.includes("terminal")
@@ -1393,7 +1393,7 @@ export class SurfaceService {
         owner: descriptor.owner,
         projectId,
         slot: descriptor.slot,
-        ...(descriptor.slot === "pal.ui.panel"
+        ...(descriptor.slot === "yomni.ui.panel"
           ? {
               panelBinding: new PanelBinding(),
               panelGroup: id,
@@ -1411,7 +1411,7 @@ export class SurfaceService {
       createdEntry = entry;
       this.entries.set(id, entry);
       view.setVisible(false);
-      if (entry.slot === "pal.conversation.stage") {
+      if (entry.slot === "yomni.conversation.stage") {
         const changed = () => this.notifyVisibility(entry);
         parent.on("show", changed);
         parent.on("hide", changed);
@@ -1497,7 +1497,7 @@ export class SurfaceService {
   layout(parent: BrowserWindow, id: string, bounds: PluginSurfaceBounds): void {
     const entry = this.owned(parent, id);
     entry.pendingBounds = bounds;
-    if (entry.slot === "pal.ui.panel" && entry.panelBinding?.active) {
+    if (entry.slot === "yomni.ui.panel" && entry.panelBinding?.active) {
       // A pending handoff must obey tab/modal visibility and geometry too.
       for (const other of this.entries.values()) {
         if (
@@ -1572,8 +1572,8 @@ export class SurfaceService {
         .executeJavaScript(
           `(() => {
             const revision = ${revision};
-            if ((globalThis.__palThemeRevision ?? 0) > revision) return;
-            globalThis.__palThemeRevision = revision;
+            if ((globalThis.__yomniThemeRevision ?? 0) > revision) return;
+            globalThis.__yomniThemeRevision = revision;
             const theme = ${JSON.stringify({ mode: bounds.mode ?? "light", accent: bounds.accent, colors: bounds.colors ?? {}, themePluginId: bounds.themePluginId, components: bounds.components })};
             const map = { page: ['--mu-page','--bg'], card: ['--mu-card','--surface'], control: ['--mu-control','--surface2'], ink: ['--mu-ink','--text'], muted: ['--mu-muted','--text-secondary','--text-muted','--muted'], line: ['--mu-line','--border','--border-strong'], soft: ['--mu-soft','--surface-hover','--hover','--selected'] };
             Object.assign(map, { sidebar: ['--mu-theme-sidebar'], sidebarActive: ['--mu-theme-sidebar-active'], project: ['--mu-theme-project'], chatTint: ['--mu-theme-chat-tint'], thinking: ['--mu-theme-thinking'], tool: ['--mu-theme-tool'], settings: ['--mu-theme-settings'] });
@@ -1592,11 +1592,11 @@ export class SurfaceService {
               declarations.push('--mu-theme-border-width:' + theme.components.borderWidth + 'px!important');
               declarations.push('--mu-theme-shadow:' + (theme.components.surface !== 'flat' ? '0 8px 24px color-mix(in srgb, var(--mu-ink) 14%, transparent)' : 'none') + '!important');
             }
-            let style = document.getElementById('__pal-host-theme');
-            if (!style) { style = document.createElement('style'); style.id = '__pal-host-theme'; document.head.append(style); }
+            let style = document.getElementById('__yomni-host-theme');
+            if (!style) { style = document.createElement('style'); style.id = '__yomni-host-theme'; document.head.append(style); }
             const glass = theme.components?.surface === 'glass'
               ? ' :root,body,.mu-scope,#root{background-color:transparent!important} :root,body{background-image:linear-gradient(135deg,color-mix(in srgb,' + theme.colors.page + ' 16%,transparent),color-mix(in srgb,' + theme.colors.soft + ' 22%,transparent))!important}' +
-                ' :is(.mu-card,.pal-sdk-card,.pal-sdk-list-row,.pal-sdk-stat,.mu-panel-dock-surface,.mu-settings-panel-body,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 28%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:none!important;backdrop-filter:blur(16px) saturate(140%)} .mu-settings-panel{background:transparent!important;box-shadow:none!important}'
+                ' :is(.mu-card,.yomni-sdk-card,.yomni-sdk-list-row,.yomni-sdk-stat,.mu-panel-dock-surface,.mu-settings-panel-body,input,textarea,select,button){background-color:color-mix(in srgb,' + theme.colors.card + ' 28%,transparent)!important;border-color:color-mix(in srgb,' + theme.colors.line + ' 60%,transparent)!important;border-radius:' + theme.components.radius + 'px;box-shadow:none!important;backdrop-filter:blur(16px) saturate(140%)} .mu-settings-panel{background:transparent!important;box-shadow:none!important}'
               : '';
             style.textContent = ':root,body,.mu-scope{' + declarations.join(';') + '} :root,body{background-color:' + theme.colors.page + '!important} body{color:' + theme.colors.ink + '!important}' + glass;
             // Hidden native views may receive no animation frames. Acknowledge
@@ -1612,7 +1612,7 @@ export class SurfaceService {
           entry.themeReady = true;
           delete entry.themePendingSignature;
           entry.themeRetryCount = 0;
-          entry.view.webContents.send("pal.frontend.theme-changed", {
+          entry.view.webContents.send("yomni.frontend.theme-changed", {
             mode: bounds.mode ?? "light",
             accent: bounds.accent!,
             colors: bounds.colors ?? {},
@@ -1661,7 +1661,7 @@ export class SurfaceService {
           entry.view.getVisible()),
     );
     if (
-      entry.slot === "pal.ui.panel" &&
+      entry.slot === "yomni.ui.panel" &&
       entry.panelBinding?.active &&
       entry.view.getVisible()
     ) {
@@ -1685,7 +1685,7 @@ export class SurfaceService {
   }
   private notifyVisibility(entry: Surface): void {
     if (
-      entry.slot !== "pal.conversation.stage" ||
+      entry.slot !== "yomni.conversation.stage" ||
       entry.parent.isDestroyed() ||
       entry.view.webContents.isDestroyed()
     )
@@ -1704,7 +1704,7 @@ export class SurfaceService {
     state: import("@yomni/contracts").ConversationStageState,
   ): void {
     const entry = this.owned(parent, id);
-    if (entry.slot !== "pal.conversation.stage")
+    if (entry.slot !== "yomni.conversation.stage")
       throw new Error("Stage surface required");
     entry.stage = state;
     this.frontendChanged(entry);
@@ -1791,7 +1791,7 @@ export class SurfaceService {
     }
     const entry = this.entries.get(id);
     if (!entry || entry.parent !== parent) return;
-    if (entry.slot === "pal.ui.panel" && entry.panelGroup) {
+    if (entry.slot === "yomni.ui.panel" && entry.panelGroup) {
       for (const item of [...this.entries.values()])
         if (item.parent === parent && item.panelGroup === entry.panelGroup)
           this.dispose(item);
@@ -1811,7 +1811,7 @@ export class SurfaceService {
     retainPresentation = false,
   ): void {
     const entry = this.owned(parent, id);
-    if (entry.slot !== "pal.ui.panel") throw new Error("Panel required");
+    if (entry.slot !== "yomni.ui.panel") throw new Error("Panel required");
     entry.panelBinding?.suspend();
     entry.presenting = retainPresentation;
     entry.cachedAt = Date.now();
@@ -1821,7 +1821,7 @@ export class SurfaceService {
       .executeJavaScript?.("document.documentElement.inert = true")
       .catch(() => {});
     for (const attachment of this.attachments) attachment.layout(entry);
-    entry.view.webContents.send("pal.frontend.workspace-changed", {
+    entry.view.webContents.send("yomni.frontend.workspace-changed", {
       epoch: entry.panelBinding?.epoch ?? 0,
       active: false,
       projectId: entry.projectId,
@@ -1835,7 +1835,7 @@ export class SurfaceService {
   ): Promise<string> {
     const previous = this.owned(parent, id);
     if (
-      previous.slot !== "pal.ui.panel" ||
+      previous.slot !== "yomni.ui.panel" ||
       "kind" in previous.request ||
       request.id !== previous.request.id ||
       request.resource !== previous.request.resource
@@ -1860,7 +1860,7 @@ export class SurfaceService {
           (item) =>
             item.id === request.id &&
             item.owner === previous.owner &&
-            item.slot === "pal.ui.panel",
+            item.slot === "yomni.ui.panel",
         );
       if (!descriptor?.frontend)
         throw new Error("Panel unavailable in this project");
@@ -1897,7 +1897,7 @@ export class SurfaceService {
         .catch(() => {});
       delete next.cachedAt;
       delete next.conversation;
-      next.view.webContents.send("pal.frontend.workspace-changed", {
+      next.view.webContents.send("yomni.frontend.workspace-changed", {
         epoch: next.panelBinding?.epoch ?? 0,
         active: true,
         projectId,
@@ -2350,7 +2350,7 @@ export class SurfaceService {
     );
     if (
       !entry ||
-      (entry.slot !== "pal.ui.workbench" && entry.slot !== "pal.ui.panel") ||
+      (entry.slot !== "yomni.ui.workbench" && entry.slot !== "yomni.ui.panel") ||
       !this.plugins
         .uiList(entry.projectId, entry.request.sessionId)
         .some((item) => item.id === entry.request.id)
@@ -2363,7 +2363,7 @@ export class SurfaceService {
       throw new Error("Conversation unavailable");
     if (
       conversation.projectId !== entry.projectId &&
-      (entry.slot !== "pal.ui.workbench" ||
+      (entry.slot !== "yomni.ui.workbench" ||
         (conversation.projectId === "independent"
           ? !this.plugins.canSchedule(entry.owner, entry.projectId)
           : !this.plugins.canSchedule(entry.owner, conversation.projectId) ||
@@ -2451,7 +2451,7 @@ export class SurfaceService {
     if (
       !entry ||
       "kind" in entry.request ||
-      entry.slot !== "pal.ui.workbench" ||
+      entry.slot !== "yomni.ui.workbench" ||
       descriptor?.conversationView?.placement !== "workbench" ||
       !descriptor.conversationView.materials ||
       !this.plugins.canReadHistory(entry.owner, entry.projectId)
@@ -2693,7 +2693,7 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (!entry || entry.slot === "pal.tool.approval")
+    if (!entry || entry.slot === "yomni.tool.approval")
       throw new Error("Settings unavailable");
     const hostPages = new Set([
       "host-general",
@@ -2734,7 +2734,7 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (!entry || entry.slot === "pal.tool.approval" || "kind" in entry.request)
+    if (!entry || entry.slot === "yomni.tool.approval" || "kind" in entry.request)
       throw new Error("Panel action unavailable");
     const target = this.plugins
       .uiList(entry.projectId, entry.request.sessionId)
@@ -2742,7 +2742,7 @@ export class SurfaceService {
         (item) =>
           item.id === id &&
           item.owner === entry.owner &&
-          item.slot === "pal.ui.panel",
+          item.slot === "yomni.ui.panel",
       );
     if (!target) throw new Error("Panel must belong to this plugin");
     const release = await this.beginRequest(entry);
@@ -2768,7 +2768,7 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (!entry || entry.slot === "pal.tool.approval" || "kind" in entry.request)
+    if (!entry || entry.slot === "yomni.tool.approval" || "kind" in entry.request)
       throw new Error("File navigation unavailable");
     if (
       /^(?:[A-Za-z]:|[\\/])/.test(path) ||
@@ -2789,7 +2789,7 @@ export class SurfaceService {
     )
       throw new Error("Source plugin unavailable");
     const target = descriptors.find(
-      (item) => item.slot === "pal.ui.panel" && item.accepts === "file",
+      (item) => item.slot === "yomni.ui.panel" && item.accepts === "file",
     );
     if (!target)
       throw new Error("没有可用的文件浏览器 / No file viewer enabled");
@@ -2819,7 +2819,7 @@ export class SurfaceService {
     );
     if (
       !entry ||
-      entry.slot !== "pal.ui.panel" ||
+      entry.slot !== "yomni.ui.panel" ||
       "kind" in entry.request ||
       entry.parent.isDestroyed() ||
       sender.isDestroyed() ||

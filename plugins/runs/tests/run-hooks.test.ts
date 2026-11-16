@@ -42,7 +42,7 @@ describe("run hook registration", () => {
         name: "Hooks",
         version: "1.0.0",
         main: "index.cjs",
-        permissions: ["pal.runs.intercept"],
+        permissions: ["yomni.runs.intercept"],
         contributions: ["runHooks"],
         declarations: {},
       },

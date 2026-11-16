@@ -17,7 +17,7 @@ if (mode === "--worker") {
     const controller = new AbortController();
     const cleanups = [];
     const contributions = await activate({
-      pluginId: `pal.${name}`,
+      pluginId: `yomni.${name}`,
       storagePath: join(target, "data", name),
       signal: controller.signal,
       grantedPermissions: new Set(),
@@ -29,7 +29,7 @@ if (mode === "--worker") {
     });
     const context = { caller: "probe", signal: controller.signal, depth: 0 };
     const rows = await contributions.services[
-      `pal.${name}.catalog`
+      `yomni.${name}.catalog`
     ].methods.list.call({}, context);
     assert(Array.isArray(rows));
     if (name === "local-embeddings") {
@@ -51,7 +51,7 @@ if (mode === "--worker") {
     }),
   );
 } else {
-  const root = await mkdtemp(join(tmpdir(), "pal-background-packed-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-background-packed-"));
   try {
     for (const name of ["background-models", "local-embeddings"]) {
       const path = join(root, name);

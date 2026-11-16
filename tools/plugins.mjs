@@ -20,7 +20,7 @@ for (const plugin of registry.plugins.filter(
 )) {
   const directory = pluginSourceDirectory(
     (process.env.YOMNI_PLUGIN_SOURCES_DIR ??
-      process.env.PAL_PLUGIN_SOURCES_DIR) ||
+      process.env.YOMNI_PLUGIN_SOURCES_DIR) ||
       join(root, "plugins"),
     plugin.id,
   );

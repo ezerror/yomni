@@ -7,7 +7,7 @@ import { startDevelopmentBridge } from "../src/main/plugins/development-bridge";
 import type { PluginService } from "../src/main/plugins/plugin-service";
 
 it("requires the local token, rejects browser origins, confirms permission changes and detaches", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dev-bridge-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dev-bridge-"));
   const deployDevelopment = vi.fn(),
     detachDevelopment = vi.fn(),
     confirm = vi.fn(async () => true),
@@ -59,7 +59,7 @@ it("requires the local token, rejects browser origins, confirms permission chang
     expect((await call("/deploy")).status).toBe(200);
     expect((await call("/deploy")).status).toBe(200);
     expect(confirm).toHaveBeenCalledTimes(1);
-    manifest.permissions = ["pal.storage.read"];
+    manifest.permissions = ["yomni.storage.read"];
     await writePluginPackage(plugin, manifest);
     expect((await call("/deploy")).status).toBe(200);
     expect(confirm).toHaveBeenCalledTimes(2);

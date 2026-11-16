@@ -176,7 +176,7 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
     input: { command: "npm run build", description: "构建项目并检查产物" },
     output: {
       command: "npm run build",
-      cwd: "D:/projects/pal",
+      cwd: "D:/projects/yomni",
       description: "构建项目并检查产物",
       output:
         "vite building for production…\n✓ 171 modules transformed.\n✓ built in 1.6s\n\nBuild completed successfully.",
@@ -200,10 +200,10 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
     },
   },
   terminal_open: {
-    input: { cwd: "D:/projects/pal" },
+    input: { cwd: "D:/projects/yomni" },
     output: {
       tabId: "preview-terminal",
-      cwd: "D:/projects/pal",
+      cwd: "D:/projects/yomni",
       status: "running",
     },
   },
@@ -339,7 +339,7 @@ export const samples: Record<string, { input: unknown; output: unknown }> = {
   browser_upload_file: {
     input: {
       selector: "input[type=file]",
-      files: ["D:/projects/pal/report.pdf"],
+      files: ["D:/projects/yomni/report.pdf"],
     },
     output: { uploaded: 1 },
   },

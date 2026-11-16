@@ -12,7 +12,7 @@ import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import type { SessionId, RunId, ToolContribution } from "@yomni/contracts";
 
 it("discovers a CLI install before the next model snapshot and supports instruction-driven forwarding", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-skill-cli-loop-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-skill-cli-loop-"));
   const directory = join(root, ".agents", "skills");
   const enabled = new Set<string>();
   const runtime = new PluginRuntime(
@@ -67,14 +67,14 @@ it("discovers a CLI install before the next model snapshot and supports instruct
         tools: [installer.definition],
         provides: {
           "fixture.installer.tools": {
-            contract: "pal.tools.provider",
+            contract: "yomni.tools.provider",
             apiVersion: 1,
             transport: "reference",
           },
         },
         consumes: {
           toolAuthorizations: {
-            contract: "pal.tools.authorizations",
+            contract: "yomni.tools.authorizations",
             apiVersion: 1,
             transport: "reference",
             optional: true,
@@ -105,40 +105,40 @@ it("discovers a CLI install before the next model snapshot and supports instruct
         main: "test",
         declarations: {},
         permissions: [
-          "pal.skills.read",
-          "pal.skills.manage",
-          "pal.storage.read",
-          "pal.storage.write",
-          "pal.fs.read",
-          "pal.fs.write",
-          "pal.agent-tools.execute",
-          "pal.agent-tools.manage",
-          "pal.agent-support.read",
+          "yomni.skills.read",
+          "yomni.skills.manage",
+          "yomni.storage.read",
+          "yomni.storage.write",
+          "yomni.fs.read",
+          "yomni.fs.write",
+          "yomni.agent-tools.execute",
+          "yomni.agent-tools.manage",
+          "yomni.agent-support.read",
         ],
         consumes: {
           catalog: {
-            contract: "pal.skills.catalog",
+            contract: "yomni.skills.catalog",
             apiVersion: 1,
             autoBind: true,
           },
           management: {
-            contract: "pal.skills.management",
+            contract: "yomni.skills.management",
             apiVersion: 1,
             autoBind: true,
           },
           execution: {
-            contract: "pal.agent-tools.execution",
+            contract: "yomni.agent-tools.execution",
             apiVersion: 1,
             transport: "reference",
             autoBind: true,
           },
           toolsManagement: {
-            contract: "pal.agent-tools.management",
+            contract: "yomni.agent-tools.management",
             apiVersion: 1,
             autoBind: true,
           },
           prompts: {
-            contract: "pal.agent-support.prompts",
+            contract: "yomni.agent-support.prompts",
             apiVersion: 1,
             autoBind: true,
           },

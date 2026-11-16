@@ -28,10 +28,10 @@ const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
   vi.restoreAllMocks();
   for (const fn of cleanup.splice(0).reverse()) await fn();
-  delete (globalThis as any).__palFixtureActivated;
+  delete (globalThis as any).__yomniFixtureActivated;
 });
 async function setup(initial = [npmFixture()]) {
-  const root = await mkdtemp(join(tmpdir(), "pal-npm-market-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-npm-market-"));
   cleanup.push(async () => {
     const checked = relative(tmpdir(), root);
     if (!checked || checked.startsWith("..") || isAbsolute(checked))
@@ -81,7 +81,7 @@ it("installs an active plugin's changed host renderer declaration stopped until 
       "ui/main.js": "export default function Fixture(){return null}",
     },
   );
-  const archive = join(f.root, "changed-renderer.pal.tgz");
+  const archive = join(f.root, "changed-renderer.yomni.tgz");
   await writeFile(archive, next.bytes);
   await expect(f.market.importFile(archive)).resolves.toBeUndefined();
   expect(f.plugins.list("").plugins[0]).toMatchObject({
@@ -208,7 +208,7 @@ it("reviews exact dependency builds and runs them only after installation confir
       packages: [`${item.pkg.name}@${item.pkg.version}`],
     },
   ]);
-  expect((globalThis as any).__palFixtureActivated).toBeUndefined();
+  expect((globalThis as any).__yomniFixtureActivated).toBeUndefined();
   await market.confirmInstall(plan.token);
   const prefs = JSON.parse(await readFile(join(root, "prefs.json"), "utf8"));
   expect(
@@ -301,7 +301,7 @@ it("discovers standard npm tarballs without activation and rejects a substituted
   const f = await setup();
   const snapshot = await f.market.snapshot(true);
   expect(snapshot.entries).toHaveLength(1);
-  expect((globalThis as any).__palFixtureActivated).toBeUndefined();
+  expect((globalThis as any).__yomniFixtureActivated).toBeUndefined();
   const entry = snapshot.entries[0]!;
   const catalog = new NpmPluginCatalog(
     join(f.root, "market"),
@@ -314,7 +314,7 @@ it("installs reviewed npm bytes inertly through real pnpm, then explicitly enabl
   const f = await setup();
   const plan = await f.select();
   await f.market.confirmInstall(plan.token);
-  expect((globalThis as any).__palFixtureActivated).toBeUndefined();
+  expect((globalThis as any).__yomniFixtureActivated).toBeUndefined();
   expect(f.plugins.list("").plugins[0]).toMatchObject({
     granted: true,
     state: "inactive",
@@ -520,15 +520,15 @@ it("rejects changed queued declarations while retaining the running version", as
     await readFile(join(f.root, "market/pending.json"), "utf8"),
   );
   await writeFile(
-    join(pending.batches[0].prepared[0].folder, "pal-manifest.json"),
+    join(pending.batches[0].prepared[0].folder, "yomni-manifest.json"),
     JSON.stringify({
       ...JSON.parse(
         await readFile(
-          join(pending.batches[0].prepared[0].folder, "pal-manifest.json"),
+          join(pending.batches[0].prepared[0].folder, "yomni-manifest.json"),
           "utf8",
         ),
       ),
-      permissions: ["pal.fs.write"],
+      permissions: ["yomni.fs.write"],
     }),
   );
   await expect(f.market.applyPendingNow()).rejects.toThrow();
@@ -546,7 +546,7 @@ it("does not automatically grant a permission increase", async () => {
   });
   const next = npmFixture("example.market", {
     version: "2.0.0",
-    permissions: ["pal.storage.read"],
+    permissions: ["yomni.storage.read"],
   });
   f.registry.published.set(next.pkg.name, next);
   await f.market.checkUpdates();

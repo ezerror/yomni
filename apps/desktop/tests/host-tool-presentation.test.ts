@@ -9,7 +9,7 @@ import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import type { PluginSource } from "@yomni/plugin-host";
 
 it("mounts an empty tool view through the real catalog when its provider has no renderer", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-tool-presentation-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-tool-presentation-"));
   const definition = {
     id: "plain_preview",
     title: "Plain preview",
@@ -29,14 +29,14 @@ it("mounts an empty tool view through the real catalog when its provider has no 
       declarations: {},
       provides: {
         "example.preview.source": {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
       },
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           optional: true,
@@ -62,11 +62,11 @@ it("mounts an empty tool view through the real catalog when its provider has no 
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.agent-tools.read"],
+      permissions: ["yomni.agent-tools.read"],
       declarations: {},
       consumes: {
         catalog: {
-          contract: "pal.agent-tools.catalog",
+          contract: "yomni.agent-tools.catalog",
           apiVersion: 1,
           autoBind: true,
         },
@@ -89,7 +89,7 @@ it("mounts an empty tool view through the real catalog when its provider has no 
   try {
     await service.initialize();
     const request = {
-      id: "pal.agent-tools.ui.tool.result",
+      id: "yomni.agent-tools.ui.tool.result",
       sessionId: "session",
       locale: "en",
       tool: { name: "plain_preview", input: {} },
@@ -130,8 +130,8 @@ it("mounts an empty tool view through the real catalog when its provider has no 
     ).resolves.toMatchObject({ contributions: [] });
     // A genuine executor-owned call has no plugin registry entry or renderer.
     for (const name of [
-      "pal_tool_search",
-      "pal_tool_call",
+      "yomni_tool_search",
+      "yomni_tool_call",
       "tool_result_read",
     ]) {
       const fallback = (await service.toolSlotCall(

@@ -18,11 +18,11 @@ const pkg = {
   packageManager: "pnpm@1.0.0",
   pnpm: { ignoreScripts: false },
   devDependencies: { "private-dev-tool": "file:../tools" },
-  pal: {
+  yomni: {
     id: "example.voice",
     apiVersion: 1,
     runtime: "node",
-    manifest: "./dist/pal-manifest.json",
+    manifest: "./dist/yomni-manifest.json",
   },
 };
 const roots: string[] = [];
@@ -38,7 +38,7 @@ describe("independent plugin dependency preparation root", () => {
   it("installs the exact plugin package instead of adopting its source workspace", () => {
     const plan = planPluginInstallWorkspace(pkg, "https://registry.npmjs.org");
     expect(JSON.parse(plan.packageJson)).toEqual({
-      name: "pal-plugin-installation",
+      name: "yomni-plugin-installation",
       version: "0.0.0",
       private: true,
       dependencies: { "@example/voice": "1.2.3" },
@@ -67,7 +67,7 @@ describe("independent plugin dependency preparation root", () => {
       expect(() => planPluginInstallWorkspace(pkg, registry)).toThrow(),
   );
   it("creates only a new host-owned root and refuses to overwrite an installation", async () => {
-    const parent = await mkdtemp(join(tmpdir(), "pal-install-workspace-"));
+    const parent = await mkdtemp(join(tmpdir(), "yomni-install-workspace-"));
     roots.push(parent);
     const target = join(parent, "staging");
     const plan = planPluginInstallWorkspace(pkg, "https://registry.npmjs.org/");

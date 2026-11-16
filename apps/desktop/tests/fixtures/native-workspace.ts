@@ -29,9 +29,9 @@ export async function nativeWorkspaceFixture() {
           main: "embedded",
           declarations: {},
           permissions: [
-            "pal.app-workspaces.read",
-            "pal.app-workspaces.write",
-            "pal.workspace-resources.manage",
+            "yomni.app-workspaces.read",
+            "yomni.app-workspaces.write",
+            "yomni.workspace-resources.manage",
           ],
           consumes: {
             bindings: { ...WORKSPACE_BINDING_CONTRACT, autoBind: true },

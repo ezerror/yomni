@@ -20,7 +20,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 async function setup(development = false, separateProfile = false) {
-  const root = await mkdtemp(join(tmpdir(), "pal-plugin-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-plugin-test-"));
   roots.push(root);
   const directory = join(root, "plugin");
   await mkdir(directory);
@@ -323,7 +323,7 @@ describe("local plugin service", () => {
     }
   });
   it("still reports genuine plugin discovery failures", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-plugin-test-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-plugin-test-"));
     roots.push(root);
     const plugins = join(root, "catalog");
     const broken = join(plugins, "broken-plugin");
@@ -347,7 +347,7 @@ describe("local plugin service", () => {
   });
   it("keeps stale global configuration out of plugin load failures", async () => {
     const { root, service } = await setup();
-    const ids = ["example.schedule", "example.workflow", "pal.imagegen"];
+    const ids = ["example.schedule", "example.workflow", "yomni.imagegen"];
     await writeFile(
       join(root, "config.yml"),
       JSON.stringify({
@@ -804,7 +804,7 @@ describe("local plugin service", () => {
     expect(service.list("one").plugins).toHaveLength(1);
   });
   it("starts the exact app-shipped core source with declared permissions", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-core-trust-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-core-trust-"));
     roots.push(root);
     const plugins = join(root, "plugins");
     const core = join(plugins, "core");
@@ -818,7 +818,7 @@ describe("local plugin service", () => {
       name: "Core",
       version: "1.0.0",
       main: "index.cjs",
-      permissions: ["pal.fs.read"],
+      permissions: ["yomni.fs.read"],
     });
     await writeFile(
       join(core, "index.cjs"),

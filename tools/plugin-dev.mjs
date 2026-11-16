@@ -42,7 +42,7 @@ export function resolvePlugin(plugin, host) {
     ? resolve(plugin)
     : pluginSourceDirectory(
         (process.env.YOMNI_PLUGIN_SOURCES_DIR ??
-          process.env.PAL_PLUGIN_SOURCES_DIR) ||
+          process.env.YOMNI_PLUGIN_SOURCES_DIR) ||
           join(host, "plugins"),
         plugin,
       );
@@ -63,7 +63,7 @@ export function developmentComposition(config, id) {
 export async function resolveAllDevelopmentPlugins(host) {
   const root =
     (process.env.YOMNI_PLUGIN_SOURCES_DIR ??
-      process.env.PAL_PLUGIN_SOURCES_DIR) ||
+      process.env.YOMNI_PLUGIN_SOURCES_DIR) ||
     join(host, "plugins");
   const entries = await readdir(root, { withFileTypes: true });
   const plugins = [];
@@ -75,8 +75,8 @@ export async function resolveAllDevelopmentPlugins(host) {
     const metadata = JSON.parse(
       await readFile(join(directory, "package.json"), "utf8"),
     );
-    if (!metadata.pal) continue;
-    const manifest = { id: metadata.pal.id };
+    if (!metadata.yomni) continue;
+    const manifest = { id: metadata.yomni.id };
     if (!manifest.id || ids.has(manifest.id))
       throw new Error(`Missing or duplicate plugin ID in ${directory}`);
     ids.add(manifest.id);
@@ -151,7 +151,7 @@ export async function startPluginDev(
   if (!all)
     selected[0].id = JSON.parse(
       await readFile(join(selected[0].directory, "package.json"), "utf8"),
-    ).pal.id;
+    ).yomni.id;
   if (
     args.includes("--plugins-dir") ||
     args.some((arg) => arg.startsWith("--plugins-dir="))
@@ -354,16 +354,16 @@ export async function startPluginDev(
     const metadata = JSON.parse(
       await readFile(join(directory, "package.json"), "utf8"),
     );
-    if (!replacing.has(metadata.pal.id))
-      selected.push({ directory, id: metadata.pal.id });
+    if (!replacing.has(metadata.yomni.id))
+      selected.push({ directory, id: metadata.yomni.id });
   }
   const profiles = join(app, "artifacts/plugin-dev");
   await mkdir(profiles, { recursive: true });
   const session = await mkdtemp(join(profiles, "session-"));
   const dataDir = prepareDevUserDirectory(userDir, {
     fallback:
-      (process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR)
-        ? resolve(process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR)
+      (process.env.YOMNI_DATA_DIR)
+        ? resolve(process.env.YOMNI_DATA_DIR)
         : undefined,
     freshRoot: join(app, "artifacts", "test-profiles"),
   });

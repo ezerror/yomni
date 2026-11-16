@@ -9,8 +9,8 @@ import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
 test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK and closes live children", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dev-session-"));
-  const host = join(root, "pal");
+  const root = await mkdtemp(join(tmpdir(), "yomni-dev-session-"));
+  const host = join(root, "yomni");
   const app = join(host, "apps/desktop");
   const plugin = join(host, "plugins/fixture");
   let child;
@@ -37,7 +37,7 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
       ),
       join(host, "packages/plugin-build/src/plugin-source-directory.mjs"),
     );
-    await writePluginPackage(plugin, { id: "pal.fixture" });
+    await writePluginPackage(plugin, { id: "yomni.fixture" });
     await writeFile(
       join(host, "tools/bundled-plugins.mjs"),
       `export async function prepareBundledPlugins(ids, cache) { console.log(JSON.stringify({kind:'bundle',ids,cache})); return cache; }`,
@@ -53,7 +53,7 @@ test("bridge uses the current bundle preparer, isolates fresh data, rebuilds SDK
     );
     await writeFile(
       join(host, "packages/plugin-build/dist/dev-live.mjs"),
-      `console.log(JSON.stringify({kind:'live',pid:process.pid,session:process.env.YOMNI_DEV_SESSION_ID})); process.on('message',m=>{if(m.type==='pal-dev-stop'){console.log(JSON.stringify({kind:'live-stopped'}));process.exit(0);}}); setInterval(()=>{},1000);`,
+      `console.log(JSON.stringify({kind:'live',pid:process.pid,session:process.env.YOMNI_DEV_SESSION_ID})); process.on('message',m=>{if(m.type==='yomni-dev-stop'){console.log(JSON.stringify({kind:'live-stopped'}));process.exit(0);}}); setInterval(()=>{},1000);`,
     );
     const entry = pathToFileURL(join(host, "tools/dev-session.mjs")).href;
     child = spawn(

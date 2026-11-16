@@ -143,7 +143,7 @@ export function createComposerInputs(host: PluginContext) {
   }
   async function call(raw: unknown, context: ServiceCallContext) {
     const input = invocation.parse(raw) as ComposerInvocation;
-    assertServiceCallPermissions(context, ["pal.composer.write"], {
+    assertServiceCallPermissions(context, ["yomni.composer.write"], {
       readOnly: input.operation === "search" || input.operation === "resolve",
     });
     const controller = new AbortController(),
@@ -254,14 +254,14 @@ export function createComposerInputs(host: PluginContext) {
     }
   }
   const services: Record<string, PluginService> = {
-    "pal.composer.query": {
+    "yomni.composer.query": {
       ...COMPOSER_QUERY_CONTRACT,
       methods: {
         list: {
-          requiredPermissions: ["pal.composer.read"],
+          requiredPermissions: ["yomni.composer.read"],
           call: async (raw, context) => {
             z.object({}).strict().parse(raw);
-            assertServiceCallPermissions(context, ["pal.composer.read"], {
+            assertServiceCallPermissions(context, ["yomni.composer.read"], {
               readOnly: true,
             });
             return list(context);
@@ -269,18 +269,18 @@ export function createComposerInputs(host: PluginContext) {
         },
       },
     },
-    "pal.composer.operations": {
+    "yomni.composer.operations": {
       ...COMPOSER_OPERATIONS_CONTRACT,
       methods: {
         call: {
-          requiredPermissions: ["pal.composer.write"],
+          requiredPermissions: ["yomni.composer.write"],
           timeoutMs: 120000,
           call,
         },
         cancel: {
-          requiredPermissions: ["pal.composer.write"],
+          requiredPermissions: ["yomni.composer.write"],
           call: async (raw, context) => {
-            assertServiceCallPermissions(context, ["pal.composer.write"]);
+            assertServiceCallPermissions(context, ["yomni.composer.write"]);
             const { requestId } = z
               .object({ requestId: z.string().uuid() })
               .strict()

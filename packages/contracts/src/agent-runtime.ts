@@ -198,7 +198,7 @@ export type DiagnosticSink = (event: RunDiagnostic) => void;
 
 /** In-process runtime v1: dependencies contain host capabilities and cannot be cloned. */
 export const AGENT_RUNTIME_CONTRACT = {
-  contract: "pal.agent.runtime",
+  contract: "yomni.agent.runtime",
   apiVersion: 1,
   transport: "reference",
 } as const;

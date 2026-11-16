@@ -62,9 +62,9 @@ try {
   });
   const page = await app.firstWindow();
   await page.evaluate(async () => {
-    for (const id of ["pal.browser", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.browser", "yomni.websearch"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
@@ -82,7 +82,7 @@ try {
           .getAllWebContents()
           .some(
             (w) =>
-              w.getURL().startsWith("pal-plugin-ui:") &&
+              w.getURL().startsWith("yomni-plugin-ui:") &&
               w.getURL().endsWith("/index.html"),
           ),
       ),
@@ -149,12 +149,12 @@ try {
           ),
       );
     await wc.executeJavaScript(
-      `window.palPlugin.command.execute('pal.browser.data',{operation:'importPasswordCsv',value:${JSON.stringify({ path })}})`,
+      `window.yomniPlugin.command.execute('yomni.browser.data',{operation:'importPasswordCsv',value:${JSON.stringify({ path })}})`,
     );
   }, csv);
   // Select cookies as well as bookmarks; the fixture never contains real browser data.
   await guest(
-    "[...document.querySelectorAll('.pal-sdk-check')].find(e=>e.textContent.includes('Cookie')).querySelector('input').click(); document.querySelector('.pal-sdk-import-dialog .pal-sdk-check input').click(); [...document.querySelectorAll('button')].find(b=>b.textContent.includes('导入所选')).click()",
+    "[...document.querySelectorAll('.yomni-sdk-check')].find(e=>e.textContent.includes('Cookie')).querySelector('input').click(); document.querySelector('.yomni-sdk-import-dialog .yomni-sdk-check input').click(); [...document.querySelectorAll('button')].find(b=>b.textContent.includes('导入所选')).click()",
   );
   await expect
     .poll(() => guest("document.body.innerText"))
@@ -162,7 +162,7 @@ try {
   await expect
     .poll(() =>
       guest(
-        "window.palPlugin.command.execute('pal.browser.data',{operation:'dataSummary',value:{}}).then(x=>JSON.stringify(x))",
+        "window.yomniPlugin.command.execute('yomni.browser.data',{operation:'dataSummary',value:{}}).then(x=>JSON.stringify(x))",
       ),
     )
     .toContain("Example bookmark");
@@ -189,8 +189,8 @@ try {
   };
   await screenshot("browser-settings.png");
   const project = await page.evaluate(async () => {
-    const p = (await window.pal.projects.list()).activeId;
-    await window.pal.plugins.setEnabled("pal.browser", false);
+    const p = (await window.yomni.projects.list()).activeId;
+    await window.yomni.plugins.setEnabled("yomni.browser", false);
     return p;
   });
   await expect(
@@ -199,9 +199,9 @@ try {
       .getByRole("button", { name: "浏览器设置", exact: true }),
   ).toHaveCount(0);
   await page.evaluate(async (p) => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.browser", true);
-    await window.pal.plugins.setEnabled(
-      "pal.browser",
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.browser", true);
+    await window.yomni.plugins.setEnabled(
+      "yomni.browser",
       true,
       ticket.value.token,
     );
@@ -230,12 +230,12 @@ try {
     .toBe(1);
   await screenshot("search-settings.png");
   await guest(
-    "(async()=>{const s=await window.palPlugin.settings.read('global');await window.palPlugin.settings.save(s.revision,{...s.values,searchEngine:'duckduckgo'},'global')})()",
+    "(async()=>{const s=await window.yomniPlugin.settings.read('global');await window.yomniPlugin.settings.save(s.revision,{...s.values,searchEngine:'duckduckgo'},'global')})()",
   );
   await expect
     .poll(() =>
       guest(
-        "(async()=> (await window.palPlugin.settings.read('project')).values.searchEngine)()",
+        "(async()=> (await window.yomniPlugin.settings.read('project')).values.searchEngine)()",
       ),
     )
     .toBe("duckduckgo");

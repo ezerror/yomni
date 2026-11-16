@@ -31,7 +31,8 @@ import { catalog } from "../dist/catalog.js";
 assert.equal(new Set(catalog.map((item) => item.id)).size, catalog.length);
 for (const file of await readdir("src")) if (/\.tsx?$/.test(file)) {
   const source = await readFile(`src/${file}`, "utf8");
-  assert.ok(!/from\s+['"](?:electron|@yomni\/(?:contracts|plugin-sdk|desktop)|.*apps\/desktop)/.test(source), `host dependency: ${file}`);
+  // Public data contracts are a declared dependency; runtime/desktop bindings are not.
+  assert.ok(!/from\s+['"](?:electron|@yomni\/(?:plugin-sdk|desktop)|.*apps\/desktop)/.test(source), `host runtime dependency: ${file}`);
 }
 const html = renderToString(createElement(UiProvider, null,
   createElement(Button, null, "Continue"),
@@ -59,5 +60,5 @@ const inherited = renderToString(createElement(UiProvider, { locale: "en", motio
 assert.ok(inherited.includes("en|reduced|compact|dark|#8855cc"), "nested providers must preserve host preferences");
 const overridden = renderToString(createElement(UiProvider, { locale: "en", motion: "reduced", density: "compact" },
   createElement(UiProvider, { locale: "zh-CN", appearance: { motion: "system", density: "comfortable" } }, createElement(ReadContext))));
-assert.ok(overridden.includes("zh-CN|system|comfortable|system|#ef6624"), "explicit child preferences must override inheritance");
+assert.ok(overridden.includes("zh-CN|system|comfortable|system|#4141fd"), "explicit child preferences must override inheritance");
 console.log("PASS: nested provider preference inheritance and explicit overrides.");

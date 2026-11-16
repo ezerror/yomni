@@ -12,7 +12,7 @@ export interface WorkspaceSnapshot {
 }
 const database = () =>
   new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open("pal-panel-workspaces", 1);
+    const request = indexedDB.open("yomni-panel-workspaces", 1);
     request.onupgradeneeded = () =>
       request.result.createObjectStore("workspaces");
     request.onsuccess = () => resolve(request.result);

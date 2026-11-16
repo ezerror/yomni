@@ -22,7 +22,7 @@ const prepare = (directory: string, digest: string, signal?: AbortSignal) =>
     registry: "https://registry.npmjs.org/",
   });
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "pal-preview-"));
+  root = await mkdtemp(join(tmpdir(), "yomni-preview-"));
   store = new PluginRevisionStore(join(root, "revisions"));
   const worker = join(root, "worker.cjs");
   await build({
@@ -38,7 +38,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await runner.close();
   const inside = relative(resolve(tmpdir()), resolve(root));
-  if (isAbsolute(inside) || !inside.startsWith("pal-preview-"))
+  if (isAbsolute(inside) || !inside.startsWith("yomni-preview-"))
     throw new Error("Unsafe cleanup");
   await rm(root, { recursive: true, force: true });
 });

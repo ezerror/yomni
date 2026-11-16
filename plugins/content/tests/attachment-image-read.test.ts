@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { AttachmentService } from "../src/attachment-service";
 
 it("reads a managed model image through a bounded handle", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-image-read-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-image-read-"));
   try {
     const attachments = new AttachmentService(root);
     const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
@@ -24,7 +24,7 @@ it("reads a managed model image through a bounded handle", async () => {
 });
 
 it("rejects an image changed after metadata validation rather than reading arbitrary new bytes", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-image-race-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-image-race-"));
   try {
     const attachments = new AttachmentService(root);
     const item = await attachments.upload(

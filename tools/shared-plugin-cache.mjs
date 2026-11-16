@@ -12,7 +12,7 @@ export function sharedPluginCacheRoot(workspace) {
     const common = execFileSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
       cwd: workspace, encoding: "utf8", windowsHide: true,
     }).trim();
-    return join(common, "pal-cache", "plugins-v1");
+    return join(common, "yomni-cache", "plugins-v1");
   } catch {
     return join(workspace, "apps/desktop/artifacts/shared-plugin-cache-v1");
   }
@@ -59,7 +59,7 @@ export async function cachedDevelopmentBuild({ directory, workspace, build, cach
   const entry = join(cacheRoot, key);
   // In-place frontend builds can emit outside dist; do not partially cache them.
   const metadata = JSON.parse(await readFile(join(directory, "package.json"), "utf8"));
-  const manifest = JSON.parse(await readFile(resolve(directory, metadata.pal.manifest), "utf8"));
+  const manifest = JSON.parse(await readFile(resolve(directory, metadata.yomni.manifest), "utf8"));
   const portable = [...Object.values(manifest.frontends ?? {}), ...Object.values(manifest.hostRenderers ?? {})]
     .every(({ root }) => root === "dist" || root.startsWith("dist/"));
   if (portable && await validEntry(entry)) {
@@ -70,7 +70,7 @@ export async function cachedDevelopmentBuild({ directory, workspace, build, cach
     });
     if (JSON.stringify(local) === files) return "unchanged";
     // Copy into this worktree: a plugin or subsequent build cannot mutate peers.
-    const stage = join(directory, `.pal-cache-${randomUUID()}`);
+    const stage = join(directory, `.yomni-cache-${randomUUID()}`);
     try {
       await cp(join(entry, "dist"), stage, { recursive: true });
       if (JSON.stringify(await inventory(stage)) !== files)

@@ -5,12 +5,12 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-embedding-models-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-embedding-models-"));
 const artifacts = resolve("artifacts/desktop/embedding-models");
 await mkdir(artifacts, { recursive: true });
-if (process.env.YOMNI_LOCAL_EMBED_CACHE ?? process.env.PAL_LOCAL_EMBED_CACHE)
+if (process.env.YOMNI_LOCAL_EMBED_CACHE)
   await cp(
-    process.env.YOMNI_LOCAL_EMBED_CACHE ?? process.env.PAL_LOCAL_EMBED_CACHE,
+    process.env.YOMNI_LOCAL_EMBED_CACHE,
     join(data, "data/models/embeddings/models"),
     { recursive: true },
   );
@@ -90,7 +90,7 @@ try {
   await expect(dialog.getByLabel("API 密钥", { exact: true })).toHaveCount(0);
   await expect(dialog.getByLabel("API 地址", { exact: true })).toHaveCount(0);
   const catalog = await page.evaluate(() =>
-    window.pal.models.localEmbeddings(),
+    window.yomni.models.localEmbeddings(),
   );
   expect(catalog.length).toBeGreaterThan(3);
   await expect(dialog.locator(".mu-model-card")).toHaveCount(catalog.length);
@@ -101,7 +101,7 @@ try {
   const localModel = dialog.locator('[data-model-id="BAAI/bge-small-zh-v1.5"]');
   if (
     process.env.YOMNI_LOCAL_EMBED_CACHE ??
-    process.env.PAL_LOCAL_EMBED_CACHE
+    process.env.YOMNI_LOCAL_EMBED_CACHE
   ) {
     await localModel
       .getByRole("button", { name: "下载 BAAI/bge-small-zh-v1.5", exact: true })
@@ -174,7 +174,7 @@ try {
   await disabledModel.getByRole("switch").click();
   await expect(disabledModel.getByRole("switch")).not.toBeChecked();
   await page.evaluate(async (url) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Chat service",
       protocol: "openai-chat",
       baseUrl: url,

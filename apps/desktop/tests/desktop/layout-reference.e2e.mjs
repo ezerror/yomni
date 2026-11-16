@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-layout-reference-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-layout-reference-"));
 const output = resolve("artifacts/desktop", `layout-reference-${Date.now()}`);
 await mkdir(output, { recursive: true });
 await mkdir(join(data, "plugins"));
@@ -70,10 +70,10 @@ try {
   await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].setBounds({ width: 1600, height: 1000 }),
   );
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   await page.evaluate(() => {
-    localStorage.setItem("pal.locale", "zh-CN");
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" }));
+    localStorage.setItem("yomni.locale", "zh-CN");
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "light" }));
   });
   await page.reload();
   await page
@@ -132,7 +132,7 @@ try {
   });
   await page.screenshot({ path: join(output, "light.png") });
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" })),
   );
   await page.reload();
   await page
@@ -146,7 +146,7 @@ try {
   await page.screenshot({ path: join(output, "dark.png") });
   await page.evaluate(() =>
     localStorage.setItem(
-      "pal.theme",
+      "yomni.theme",
       JSON.stringify({ mode: "light", contentSize: 18 }),
     ),
   );

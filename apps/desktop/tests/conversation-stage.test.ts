@@ -33,17 +33,17 @@ it("only the owning host may update its own stage and other slots reject updates
     send = vi.fn();
   const entry = {
     parent,
-    slot: "pal.conversation.stage",
+    slot: "yomni.conversation.stage",
     view: { webContents: { isDestroyed: () => false, send } },
   };
   service.entries = new Map([["s", entry]]);
   const state = { phase: "idle", tools: [], theme: "light" };
   service.updateStage(parent, "s", state);
-  expect(send).toHaveBeenCalledWith("pal.frontend.changed");
+  expect(send).toHaveBeenCalledWith("yomni.frontend.changed");
   expect(() => service.updateStage({ id: 2 }, "s", state)).toThrow(
     "Surface unavailable",
   );
-  entry.slot = "pal.ui.panel";
+  entry.slot = "yomni.ui.panel";
   expect(() => service.updateStage(parent, "s", state)).toThrow(
     "Stage surface required",
   );

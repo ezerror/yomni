@@ -95,13 +95,13 @@ it("background execution survives unavailable log storage and output above the l
     await writeFile(join(root, "logs"), "blocked");
     const sessions = new TerminalSessions({
       ...processHost(() => controller.signal),
-      pluginId: "pal.terminal",
+      pluginId: "yomni.terminal",
       storagePath: root,
       signal: controller.signal,
       grantedPermissions: new Set([
-        "pal.process.spawn",
-        "pal.storage.read",
-        "pal.storage.write",
+        "yomni.process.spawn",
+        "yomni.storage.read",
+        "yomni.storage.write",
       ]),
       tasks: localTasks(controller.signal, (promise) => {
         task = promise as Promise<void>;

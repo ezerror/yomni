@@ -24,11 +24,11 @@ export interface ProjectSnapshot {
 
 /** Public contracts implemented by the built-in project catalog plugin. */
 export const PROJECT_CATALOG_CONTRACT = {
-  contract: "pal.projects.catalog",
+  contract: "yomni.projects.catalog",
   apiVersion: 1,
 } as const;
 export const PROJECT_OPERATIONS_CONTRACT = {
-  contract: "pal.projects.operations",
+  contract: "yomni.projects.operations",
   apiVersion: 1,
 } as const;
 export interface ProjectCatalogEvent {

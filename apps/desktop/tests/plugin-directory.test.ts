@@ -34,7 +34,7 @@ const manifest = (id: string) => ({
 });
 
 async function roots(run: (root: string) => Promise<void>) {
-  const root = await mkdtemp(join(tmpdir(), "pal-plugins-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-plugins-"));
   try {
     await run(root);
   } finally {
@@ -64,7 +64,7 @@ describe("plugin directory scanning", () => {
     await roots(async (root) => {
       await writePlugin(root, "good", manifest("test.good"));
       const broken = await writePlugin(root, "broken", manifest("test.broken"));
-      await writeFile(join(broken, "pal-manifest.json"), "{ not json");
+      await writeFile(join(broken, "yomni-manifest.json"), "{ not json");
 
       const scan = await scanPluginDirectories([root]);
       expect(scan.sources.map((source) => source.manifest.id)).toEqual([
@@ -93,13 +93,13 @@ describe("plugin directory scanning", () => {
 
   it("treats a missing plugins root as empty", async () => {
     const scan = await scanPluginDirectories([
-      join(tmpdir(), "pal-absent-root"),
+      join(tmpdir(), "yomni-absent-root"),
     ]);
     expect(scan).toEqual({ sources: [], errors: [] });
   });
 
   it.runIf(
-    (process.env.YOMNI_INTEGRATION ?? process.env.PAL_INTEGRATION) === "1",
+    (process.env.YOMNI_INTEGRATION) === "1",
   )(
     "scans the repository plugins root and every shipped plugin loads",
     async () => {

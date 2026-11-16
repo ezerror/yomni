@@ -128,7 +128,7 @@ describe("pi-ai Anthropic transport", () => {
     expect(events.find((e) => e.type === "model-blocks")).toMatchObject({
       blocks: [
         {
-          type: "pal.pi-message",
+          type: "yomni.pi-message",
           content: expect.arrayContaining([
             {
               type: "thinking",

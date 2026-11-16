@@ -11,11 +11,11 @@ import { accountPage, setupAdministrator } from "./account-pages.mjs";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 
 const source =
-  process.env.YOMNI_WORKTREES_SOURCE ?? process.env.PAL_WORKTREES_SOURCE;
+  process.env.YOMNI_WORKTREES_SOURCE;
 const archive =
-  process.env.YOMNI_WORKTREES_PACKAGE ?? process.env.PAL_WORKTREES_PACKAGE;
+  process.env.YOMNI_WORKTREES_PACKAGE;
 const bundledOnly =
-  (process.env.YOMNI_WORKTREES_BUNDLED ?? process.env.PAL_WORKTREES_BUNDLED) ===
+  (process.env.YOMNI_WORKTREES_BUNDLED) ===
   "1";
 if (!source && !archive && !bundledOnly)
   throw new Error(
@@ -37,14 +37,14 @@ const server = createServer(async (request, response) => {
   );
 });
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
-const data = await mkdtemp(join(tmpdir(), "pal-worktrees-host-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-worktrees-host-"));
 await mkdir(resolve("artifacts"), { recursive: true });
 const project = join(data, "project");
 const plugins = join(data, "plugins");
 const overlay = join(data, "agent.yml");
 await writeFile(
   overlay,
-  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n",
+  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: yomni.default-agent, service: yomni.default-agent.runtime }\n",
 );
 await mkdir(project);
 await mkdir(plugins);
@@ -107,7 +107,7 @@ try {
     if (message.type() === "error") console.error("renderer:", message.text());
   });
   page.on("pageerror", (error) => console.error("page:", error.message));
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   await enableDefaultAgent(app, page);
   if (archive) {
     await app.evaluate(({ dialog }, path) => {
@@ -117,11 +117,11 @@ try {
       });
     }, resolve(archive));
     const installation = await page.evaluate(async () => {
-      const planned = await window.pal.plugins.market.importPackage();
+      const planned = await window.yomni.plugins.market.importPackage();
       if (!planned.ok || !planned.value) return { planned };
       return {
         planned,
-        confirmed: await window.pal.plugins.market.confirmInstall(
+        confirmed: await window.yomni.plugins.market.confirmInstall(
           planned.value.token,
         ),
       };
@@ -147,21 +147,21 @@ try {
     });
   }, project);
   const result = await page.evaluate(async () => {
-    const imported = await window.pal.projects.importDirectory();
-    const projectId = (await window.pal.projects.list()).activeId;
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.worktrees",
+    const imported = await window.yomni.projects.importDirectory();
+    const projectId = (await window.yomni.projects.list()).activeId;
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.worktrees",
       true,
     );
     const enabled = ticket.ok
-      ? await window.pal.plugins.setEnabled(
-          "pal.worktrees",
+      ? await window.yomni.plugins.setEnabled(
+          "yomni.worktrees",
           true,
           ticket.value.token,
         )
       : ticket;
-    const plugin = (await window.pal.plugins.list(projectId)).plugins.find(
-      (item) => item.manifest.id === "pal.worktrees",
+    const plugin = (await window.yomni.plugins.list(projectId)).plugins.find(
+      (item) => item.manifest.id === "yomni.worktrees",
     );
     return {
       imported,
@@ -169,13 +169,13 @@ try {
       ticket,
       enabled,
       plugin,
-      ui: await window.pal.plugins.uiList(projectId),
+      ui: await window.yomni.plugins.uiList(projectId),
     };
   });
   assert.equal(result.ticket.ok, true, JSON.stringify(result));
   assert.equal(result.enabled.ok, true, JSON.stringify(result));
   await page.reload();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   await page
     .locator(".composer-project-bar")
     .getByRole("button", { name: "配置本地环境" })
@@ -294,15 +294,15 @@ try {
     }),
   );
   const created = await page.evaluate(async (projectId) => {
-    const session = (await window.pal.conversations.create(projectId)).value;
+    const session = (await window.yomni.conversations.create(projectId)).value;
     const request = {
-      id: "pal.worktrees.panel",
+      id: "yomni.worktrees.panel",
       projectId,
       sessionId: session.id,
       locale: "zh-CN",
     };
-    const first = await window.pal.plugins.uiRequest(request);
-    const action = await window.pal.plugins.uiRequest({
+    const first = await window.yomni.plugins.uiRequest(request);
+    const action = await window.yomni.plugins.uiRequest({
       ...request,
       action: {
         id: "create",
@@ -320,8 +320,8 @@ try {
   for (let attempt = 0; attempt < 40; attempt++) {
     const view = await page.evaluate(
       async ({ projectId, sessionId }) =>
-        window.pal.plugins.uiRequest({
-          id: "pal.worktrees.panel",
+        window.yomni.plugins.uiRequest({
+          id: "yomni.worktrees.panel",
           projectId,
           sessionId,
           locale: "zh-CN",
@@ -337,14 +337,14 @@ try {
   assert.ok(entry?.resourceId, JSON.stringify({ entry, job }));
   const bound = await page.evaluate(
     async ({ projectId, sessionId, id }) => {
-      await window.pal.plugins.uiRequest({
-        id: "pal.worktrees.panel",
+      await window.yomni.plugins.uiRequest({
+        id: "yomni.worktrees.panel",
         projectId,
         sessionId,
         locale: "zh-CN",
         action: { id: "bind", value: JSON.stringify({ id }) },
       });
-      return window.pal.conversations.workspace(projectId, sessionId);
+      return window.yomni.conversations.workspace(projectId, sessionId);
     },
     {
       projectId: result.projectId,
@@ -361,26 +361,26 @@ try {
   const next = await page.evaluate(
     async ({ projectId, sessionId, id }) => {
       const request = {
-        id: "pal.worktrees.panel",
+        id: "yomni.worktrees.panel",
         projectId,
         sessionId,
         locale: "zh-CN",
       };
-      const created = await window.pal.plugins.uiRequest({
+      const created = await window.yomni.plugins.uiRequest({
         ...request,
         action: { id: "new-conversation", value: JSON.stringify({ id }) },
       });
       const newId = (created.value?.data ?? created.data)?.openSessionId;
-      const later = await window.pal.plugins.uiRequest(request);
-      const workspace = await window.pal.conversations.workspace(
+      const later = await window.yomni.plugins.uiRequest(request);
+      const workspace = await window.yomni.conversations.workspace(
         projectId,
         newId,
       );
-      await window.pal.plugins.uiRequest({
+      await window.yomni.plugins.uiRequest({
         ...request,
         action: { id: "unbind", value: "{}" },
       });
-      const original = await window.pal.conversations.workspace(
+      const original = await window.yomni.conversations.workspace(
         projectId,
         sessionId,
       );
@@ -403,7 +403,7 @@ try {
   assert.equal(next.original.value?.source, "project");
   const prepared = await page.evaluate(
     async ({ projectId, baseUrl }) => {
-      const profile = await window.pal.models.saveProfile({
+      const profile = await window.yomni.models.saveProfile({
         name: "Worktree preparation test",
         protocol: "openai-chat",
         baseUrl,
@@ -411,19 +411,19 @@ try {
         models: ["test"],
         apiKey: "fixture",
       });
-      const session = (await window.pal.conversations.create(projectId)).value;
+      const session = (await window.yomni.conversations.create(projectId)).value;
       const request = {
-        id: "pal.worktrees.environment",
+        id: "yomni.worktrees.environment",
         projectId,
         sessionId: "",
         locale: "zh-CN",
       };
-      const environment = await window.pal.plugins.uiRequest(request);
-      const toggled = await window.pal.plugins.uiRequest({
+      const environment = await window.yomni.plugins.uiRequest(request);
+      const toggled = await window.yomni.plugins.uiRequest({
         ...request,
         action: { id: "toggle", value: "true" },
       });
-      const started = await window.pal.runs.start({
+      const started = await window.yomni.runs.start({
         projectId,
         sessionId: session.id,
         content: "Inspect the checkout",
@@ -452,7 +452,7 @@ try {
   for (let attempt = 0; attempt < 60; attempt++) {
     preparedConversation = (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id),
+        (id) => window.yomni.conversations.get(id),
         prepared.sessionId,
       )
     ).value;
@@ -476,7 +476,7 @@ try {
   const preparedWorkspace = (
     await page.evaluate(
       ({ projectId, sessionId }) =>
-        window.pal.conversations.workspace(projectId, sessionId),
+        window.yomni.conversations.workspace(projectId, sessionId),
       { projectId: result.projectId, sessionId: prepared.sessionId },
     )
   ).value;
@@ -484,7 +484,7 @@ try {
   assert.notEqual(preparedWorkspace?.path, project);
   assert.equal(requests.length, 1);
   await page.reload();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   await page
     .locator(".conversation-row")
     .filter({ hasText: "Inspect the checkout" })
@@ -511,25 +511,25 @@ try {
     });
   }, unborn);
   const emptyProject = await page.evaluate(async (baseUrl) => {
-    await window.pal.projects.importDirectory();
-    const projectId = (await window.pal.projects.list()).activeId;
+    await window.yomni.projects.importDirectory();
+    const projectId = (await window.yomni.projects.list()).activeId;
     const request = {
-      id: "pal.worktrees.environment",
+      id: "yomni.worktrees.environment",
       projectId,
       sessionId: "",
       locale: "zh-CN",
     };
-    const initial = await window.pal.plugins.uiRequest(request);
-    const branches = await window.pal.plugins.uiRequest({
+    const initial = await window.yomni.plugins.uiRequest(request);
+    const branches = await window.yomni.plugins.uiRequest({
       ...request,
       action: { id: "branches" },
     });
-    await window.pal.plugins.uiRequest({ ...request, action: { id: "back" } });
-    await window.pal.plugins.uiRequest({
+    await window.yomni.plugins.uiRequest({ ...request, action: { id: "back" } });
+    await window.yomni.plugins.uiRequest({
       ...request,
       action: { id: "toggle", value: "true" },
     });
-    const profile = await window.pal.models.saveProfile({
+    const profile = await window.yomni.models.saveProfile({
       name: "Unborn worktree test",
       protocol: "openai-chat",
       baseUrl,
@@ -537,8 +537,8 @@ try {
       models: ["test"],
       apiKey: "fixture",
     });
-    const session = (await window.pal.conversations.create(projectId)).value;
-    const started = await window.pal.runs.start({
+    const session = (await window.yomni.conversations.create(projectId)).value;
+    const started = await window.yomni.runs.start({
       projectId,
       sessionId: session.id,
       content: "Create the first file",
@@ -566,7 +566,7 @@ try {
   for (let attempt = 0; attempt < 60; attempt++) {
     emptyConversation = (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id),
+        (id) => window.yomni.conversations.get(id),
         emptyProject.sessionId,
       )
     ).value;
@@ -590,7 +590,7 @@ try {
   const emptyWorkspace = (
     await page.evaluate(
       ({ projectId, sessionId }) =>
-        window.pal.conversations.workspace(projectId, sessionId),
+        window.yomni.conversations.workspace(projectId, sessionId),
       { projectId: emptyProject.projectId, sessionId: emptyProject.sessionId },
     )
   ).value;
@@ -599,13 +599,13 @@ try {
     (
       await exec("git", ["-C", emptyWorkspace.path, "branch", "--show-current"])
     ).stdout.trim(),
-    /^pal\//,
+    /^yomni\//,
   );
   await assert.rejects(
     exec("git", ["-C", unborn, "rev-parse", "--verify", "HEAD"]),
   );
   await page.reload();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   await page
     .locator(".conversation-row")
     .filter({ hasText: "Create the first file" })

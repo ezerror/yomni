@@ -41,7 +41,7 @@ const queries = [
 const cacheIndex = process.argv.indexOf("--cache");
 const cache = cacheIndex >= 0 && process.argv[cacheIndex + 1] ? resolve(process.argv[cacheIndex + 1]) : undefined;
 const model = "BAAI/bge-small-zh-v1.5";
-const root = await mkdtemp(join(tmpdir(), "pal-retrieval-eval-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-retrieval-eval-"));
 try {
   const store = new KnowledgeStore(root);
   for (const [title, content] of documents) await store.create("eval", title, content);

@@ -104,10 +104,10 @@ async function fixture(html = false) {
         apiVersion: 1,
         main: "test",
         permissions: [
-          "pal.network-proxy.read",
-          "pal.network-proxy.manage",
-          "pal.network.fetch",
-          "pal.link-preview.read",
+          "yomni.network-proxy.read",
+          "yomni.network-proxy.manage",
+          "yomni.network.fetch",
+          "yomni.link-preview.read",
         ],
         consumes: {
           preview: { ...LINK_PREVIEW_CONTRACT, autoBind: true },
@@ -126,14 +126,14 @@ async function fixture(html = false) {
     });
     await runtime.reconcile(
       new Set([
-        "pal.native-network",
-        "pal.network-proxy",
-        "pal.link-preview",
+        "yomni.native-network",
+        "yomni.network-proxy",
+        "yomni.link-preview",
         "example.network-consumer",
       ]),
     );
     expect(
-      runtime.list().find((item) => item.manifest.id === "pal.network-proxy")
+      runtime.list().find((item) => item.manifest.id === "yomni.network-proxy")
         ?.state,
       JSON.stringify(
         runtime.list().map(({ manifest, state, error }) => ({
@@ -184,7 +184,7 @@ it("loads and applies owned preferences before publishing the transport and rest
   expect(
     JSON.parse(
       await readFile(
-        join(f.root, "pal.network-proxy/preferences.json"),
+        join(f.root, "yomni.network-proxy/preferences.json"),
         "utf8",
       ),
     ),

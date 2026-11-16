@@ -10,7 +10,7 @@ function listen(
   return () => ipcRenderer.removeListener(channel, receive);
 }
 
-contextBridge.exposeInMainWorld("palDesktop", {
+contextBridge.exposeInMainWorld("yomniDesktop", {
   onData: (listener: (value: unknown) => void) =>
     listen("desktop-window:data", listener),
   onPointer: (listener: (value: unknown) => void) =>

@@ -18,7 +18,7 @@ afterEach(async () => {
 
 describe("ModelProfileRepository", () => {
   it("serves concurrent reads from committed state while persisting edits", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-models-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-models-"));
     temporaryPaths.push(root);
     const path = join(root, "models.json");
     const reads = vi.spyOn(json, "readJson");
@@ -50,7 +50,7 @@ describe("ModelProfileRepository", () => {
     );
   });
   it("copies encrypted credentials, persists enabled state and rejects edits after deletion", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-models-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-models-"));
     temporaryPaths.push(root);
     const path = join(root, "models.json");
     const codec = {
@@ -108,7 +108,7 @@ describe("ModelProfileRepository", () => {
   });
 
   it("serializes concurrent writes and persists enabled state", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-models-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-models-"));
     temporaryPaths.push(root);
     const path = join(root, "models.json");
     const repository = new ModelProfileRepository(path, {
@@ -130,7 +130,7 @@ describe("ModelProfileRepository", () => {
     expect((await repository.resolve(first.id)).enabled).toBe(true);
   });
   it("never exposes or stores a plaintext API key", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-models-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-models-"));
     temporaryPaths.push(root);
     const path = join(root, "models.json");
     const repository = new ModelProfileRepository(path, {
@@ -157,7 +157,7 @@ describe("ModelProfileRepository", () => {
   });
 
   it("preserves the encrypted key when an edit leaves apiKey empty", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-models-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-models-"));
     temporaryPaths.push(root);
     const repository = new ModelProfileRepository(join(root, "models.json"), {
       encrypt: async (value) => `encrypted:${value}`,

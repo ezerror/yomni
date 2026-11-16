@@ -9,7 +9,7 @@ export default function FileToolPreview(props: PluginToolRendererProps) {
       signal: new AbortController().signal,
       command: {
         async execute<T>(id: string, input: unknown): Promise<T> {
-          if (id === "pal.filesystem.presentation.read")
+          if (id === "yomni.filesystem.presentation.read")
             return {
               title: props.title,
               data: props.data,

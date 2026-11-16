@@ -29,9 +29,9 @@ export function readManifest() {
       errors.push(`Invalid status ${id}`);
     if (typeof row.reason !== "string" || row.reason.trim().length < 16)
       errors.push(`Missing rationale ${id}`);
-    if (row.status !== "not-applicable" && !row.palTests?.length)
+    if (row.status !== "not-applicable" && !row.yomniTests?.length)
       errors.push(`Missing executable mapping ${id}`);
-    for (const test of row.palTests ?? []) {
+    for (const test of row.yomniTests ?? []) {
       const file = resolve(pluginRoot, test.file),
         path = relative(pluginRoot, file);
       if (
@@ -71,7 +71,7 @@ export function verifyResults(report) {
     errors = [];
   for (const row of manifest.rows) {
     if (row.status === "not-applicable") continue;
-    for (const target of row.palTests) {
+    for (const target of row.yomniTests) {
       const file = resolve(pluginRoot, target.file).replaceAll("\\", "/");
       const suite = report.testResults.find(
         (suite) => resolve(suite.name).replaceAll("\\", "/") === file,
@@ -92,5 +92,5 @@ export function verifyResults(report) {
     );
   if (report.numFailedTests || report.numFailedTestSuites)
     throw new Error("Yomni tests failed");
-  return { ...manifest.summary, palTests: report.numPassedTests };
+  return { ...manifest.summary, yomniTests: report.numPassedTests };
 }

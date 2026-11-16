@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import * as uiFull from "@yomni/ui";
 import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 
-globalThis.__palTrustedRenderer = { react: React, uiFull };
+globalThis.__yomniTrustedRenderer = { react: React, uiFull };
 const { default: Workbench } = await import("/workbench.js");
 const listeners = new Set<() => void>();
 const stream = new EventSource("/changes");

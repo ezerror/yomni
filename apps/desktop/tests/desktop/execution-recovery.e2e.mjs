@@ -79,7 +79,7 @@ try {
   await enableDefaultAgent(app, page);
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "fixture",
         protocol: "openai-chat",
         baseUrl,
@@ -105,7 +105,7 @@ try {
   );
   assert.equal(JSON.parse(result.content).error.code, "EXECUTION_UNKNOWN");
   const saved = await page.evaluate(
-    (id) => window.pal.conversations.get(id).then((result) => result.value),
+    (id) => window.yomni.conversations.get(id).then((result) => result.value),
     id,
   );
   assert.equal(saved.toolExecution, undefined);

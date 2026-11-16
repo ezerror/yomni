@@ -121,7 +121,7 @@ Object.defineProperty(execFile, promisify.custom, {
   },
 });
 export function isRemoteProcess(child: local.ChildProcess): boolean {
-  return Reflect.get(child, "palRemote") === true;
+  return Reflect.get(child, "yomniRemote") === true;
 }
 export {
   type ChildProcess,

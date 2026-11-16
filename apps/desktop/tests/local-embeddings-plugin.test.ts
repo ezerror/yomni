@@ -20,7 +20,7 @@ import { TaskGateway } from "@yomni/plugin-host";
 import type { PublicSource } from "../src/main/public-capabilities/source";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
-const localId = "pal.local-embeddings";
+const localId = "yomni.local-embeddings";
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
@@ -100,7 +100,7 @@ class Uv {
   };
 }
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-local-embedding-runtime-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-local-embedding-runtime-"));
   const shimDirectory = join(root, "bin");
   const processes = await installUvShim(shimDirectory);
   const originalPath = process.env.PATH;
@@ -177,20 +177,20 @@ async function fixture() {
     version: "1",
     main: "test.js",
     declarations: {},
-    permissions: ["pal.models.read", "pal.models.write", "pal.models.generate"],
+    permissions: ["yomni.models.read", "yomni.models.write", "yomni.models.generate"],
     consumes: {
       catalog: {
-        contract: "pal.models.local-embeddings.catalog",
+        contract: "yomni.models.local-embeddings.catalog",
         apiVersion: 1,
         autoBind: true,
       },
       operations: {
-        contract: "pal.models.local-embeddings.operations",
+        contract: "yomni.models.local-embeddings.operations",
         apiVersion: 1,
         autoBind: true,
       },
       inference: {
-        contract: "pal.models.local-embeddings.inference",
+        contract: "yomni.models.local-embeddings.inference",
         apiVersion: 1,
         autoBind: true,
       },
@@ -225,8 +225,8 @@ describe("local embedding plugin through public runtime and plugin tasks", () =>
     const f = await fixture();
     const changed = f.runtime.services
       .hostHandle(
-        { provider: localId, service: "pal.local-embeddings.catalog" },
-        { contract: "pal.models.local-embeddings.catalog", apiVersion: 1 },
+        { provider: localId, service: "yomni.local-embeddings.catalog" },
+        { contract: "yomni.models.local-embeddings.catalog", apiVersion: 1 },
       )
       .subscribe("changed");
     const first = changed.next();

@@ -174,7 +174,7 @@ export function VisualizationFrame({
         sourcePath: string;
         html: string;
         state: unknown;
-      }>("pal.visualize.open", { path: reference.path })
+      }>("yomni.visualize.open", { path: reference.path })
       .then(async (snapshot) => {
         const channel = crypto.randomUUID();
         const document = visualizationDocument(
@@ -264,7 +264,7 @@ export function VisualizationFrame({
           saves = saves
             .catch(() => {})
             .then(() =>
-              api.command.execute("pal.visualize.state", {
+              api.command.execute("yomni.visualize.state", {
                 path: opened.path,
                 state: value,
               }),

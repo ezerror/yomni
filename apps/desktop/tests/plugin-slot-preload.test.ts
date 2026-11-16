@@ -135,12 +135,12 @@ it("restores typed cancellation for slot and UI adapters while retaining tool ca
 it("the real guest preload unwraps slot replies once and retains its binding epoch", async () => {
   vi.stubGlobal("window", { addEventListener: vi.fn() });
   await import("../src/preload/plugin-frontend");
-  vi.stubGlobal("palPlugin", bridge.published.get("palPlugin"));
+  vi.stubGlobal("yomniPlugin", bridge.published.get("yomniPlugin"));
   const { yomni: api } = await import(
-    "../../../packages/plugin-sdk/src/frontend-pal"
+    "../../../packages/plugin-sdk/src/frontend-yomni"
   );
   const changed = bridge.on.mock.calls.find(
-    ([event]) => event === "pal.frontend.workspace-changed",
+    ([event]) => event === "yomni.frontend.workspace-changed",
   )![1] as Function;
   changed(
     {},
@@ -150,7 +150,7 @@ it("the real guest preload unwraps slot replies once and retains its binding epo
     bridge.invoke.mockResolvedValue({ ok: true, value });
     expect(await api.slots.call(request)).toEqual(value);
   }
-  expect(bridge.invoke).toHaveBeenLastCalledWith("pal.frontend.slots", {
+  expect(bridge.invoke).toHaveBeenLastCalledWith("yomni.frontend.slots", {
     request,
     epoch: 7,
   });

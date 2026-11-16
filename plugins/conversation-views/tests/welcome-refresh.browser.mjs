@@ -82,8 +82,8 @@ const platform={services:{
 }};
 function catalog({defaultName="Yomni",agentName="Research assistant"}={}){
   return {items:[
-    {id:"default",name:defaultName,kind:"default",reference:{source:"pal.default-agent.source",id:"default"}},
-    {id:"research",name:agentName,kind:"agent",reference:{source:"pal.agents.source",id:"research"}},
+    {id:"default",name:defaultName,kind:"default",reference:{source:"yomni.default-agent.source",id:"default"}},
+    {id:"research",name:agentName,kind:"agent",reference:{source:"yomni.agents.source",id:"research"}},
   ],managers:[],unavailable:[]};
 }
 window.requests=()=>requests.map(({channel,scope,settled})=>({id:channel.id,scope,settled,closed:channel.closed}));
@@ -278,8 +278,8 @@ try {
       });
     const stable = await appearance();
     await page.evaluate(() => {
-      window.globalChanged("pal.memory");
-      window.globalChanged("pal.channels");
+      window.globalChanged("yomni.memory");
+      window.globalChanged("yomni.channels");
     });
     for (let frame = 0; frame < 16; frame++) {
       await page.evaluate(() => new Promise(requestAnimationFrame));

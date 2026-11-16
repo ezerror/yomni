@@ -117,7 +117,7 @@ try {
     });
   });
   await actual.addInitScript(() => {
-    window.palPlugin = {
+    window.yomniPlugin = {
       context: {
         get: async () => ({
           active: true,

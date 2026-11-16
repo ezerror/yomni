@@ -8,31 +8,31 @@ export type {
   NotificationSnapshot,
 } from "./notifications";
 
-export const NOTIFICATIONS_OWNER = "pal.notifications";
+export const NOTIFICATIONS_OWNER = "yomni.notifications";
 export const NOTIFICATIONS_QUERY = {
-  contract: "pal.notifications.query",
+  contract: "yomni.notifications.query",
   apiVersion: 1,
 } as const;
 export const NOTIFICATIONS_MANAGEMENT = {
-  contract: "pal.notifications.management",
+  contract: "yomni.notifications.management",
   apiVersion: 1,
 } as const;
 export const NOTIFICATIONS_PUBLISHER = {
-  contract: "pal.notifications.publisher",
+  contract: "yomni.notifications.publisher",
   apiVersion: 1,
 } as const;
 /** A caller-owned pending notice releases when its activity settles or is cancelled. */
 export const NOTIFICATIONS_PENDING = {
-  contract: "pal.notifications.pending",
+  contract: "yomni.notifications.pending",
   apiVersion: 1,
   transport: "reference",
 } as const;
 export const NOTIFICATION_ACTIONS = {
-  contract: "pal.notifications.actions",
+  contract: "yomni.notifications.actions",
   apiVersion: 1,
 } as const;
 export const NATIVE_NOTIFICATIONS = {
-  contract: "pal.platform.native-notifications",
+  contract: "yomni.platform.native-notifications",
   apiVersion: 1,
 } as const;
 

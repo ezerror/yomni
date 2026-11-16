@@ -52,7 +52,7 @@ export function ToolApprovalSettings(): React.JSX.Element {
     grants.reduce<Record<string, RememberedToolApproval[]>>((all, grant) => {
       const parts = grant.name.split(/[.:/_]/).filter(Boolean);
       const rawOwner =
-        parts[0] === "pal" ? (parts[1] ?? parts[0]) : (parts[0] ?? "other");
+        parts[0] === "yomni" ? (parts[1] ?? parts[0]) : (parts[0] ?? "other");
       const owner =
         rawOwner === "glob"
           ? "workspace"

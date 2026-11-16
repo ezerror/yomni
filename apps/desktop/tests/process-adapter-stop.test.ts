@@ -8,7 +8,7 @@ const hooks = vi.hoisted(() => ({
 vi.mock("node-pty", () => ({ spawn: hooks.pty }));
 vi.mock("@yomni/plugin-sdk/workspace-process", () => ({
   spawn: hooks.spawn,
-  isRemoteProcess: (child: { palRemote?: boolean }) => !!child.palRemote,
+  isRemoteProcess: (child: { yomniRemote?: boolean }) => !!child.yomniRemote,
 }));
 vi.mock("@yomni/plugin-sdk/workspace-transport", () => ({
   remoteTransport: () => ({ pty: hooks.remotePty }),
@@ -158,7 +158,7 @@ it("preserves pipe tree fallback and remote child stop", () => {
   expect(hooks.spawn.mock.calls[0]![1]).toEqual(["/PID", "42124", "/T", "/F"]);
   f.killer.emit("error", new Error("Spawn failed"));
   expect(local.kill).toHaveBeenCalledOnce();
-  const remote = { pid: 42125, palRemote: true, kill: vi.fn() };
+  const remote = { pid: 42125, yomniRemote: true, kill: vi.fn() };
   stopProcessTree(remote as never);
   expect(remote.kill).toHaveBeenCalledOnce();
   expect(hooks.spawn).toHaveBeenCalledOnce();

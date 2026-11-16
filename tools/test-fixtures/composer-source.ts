@@ -38,13 +38,13 @@ export function composerSourceFixture(
     ...scope,
     callerAuthority: {
       pluginId: "example.composer",
-      grantedPermissions: ["pal.composer.read", "pal.composer.coordinate"],
+      grantedPermissions: ["yomni.composer.read", "yomni.composer.coordinate"],
       manifest: {
         id: "example.composer",
-        permissions: ["pal.composer.read", "pal.composer.coordinate"],
+        permissions: ["yomni.composer.read", "yomni.composer.coordinate"],
         provides: {
           "example.composer.operations": {
-            contract: "pal.composer.operations",
+            contract: "yomni.composer.operations",
             apiVersion: 1,
             transport: "clone",
           },

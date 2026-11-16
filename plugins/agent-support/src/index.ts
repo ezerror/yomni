@@ -1,4 +1,4 @@
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import type {
   PluginModule,
   PluginServiceMethod,
@@ -43,7 +43,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: declaration.declarations.provides
       .permissions as readonly PluginPermissionDefinition[],
     services: {
-      "pal.agent-support.context": {
+      "yomni.agent-support.context": {
         ...AGENT_SUPPORT_CONTEXT_CONTRACT,
         methods: {
           collect: method(
@@ -53,7 +53,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.agent-support.prompts": {
+      "yomni.agent-support.prompts": {
         ...AGENT_SUPPORT_PROMPTS_CONTRACT,
         methods: {
           inspect: method(
@@ -73,7 +73,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.agent-support.hooks": {
+      "yomni.agent-support.hooks": {
         ...AGENT_SUPPORT_HOOKS_CONTRACT,
         methods: {
           beforePrompt: method(
@@ -83,7 +83,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.agent-support.lifecycle": {
+      "yomni.agent-support.lifecycle": {
         ...AGENT_SUPPORT_LIFECYCLE_CONTRACT,
         methods: {
           sessionCreated: method(
@@ -99,7 +99,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.agent-support.changes": {
+      "yomni.agent-support.changes": {
         ...AGENT_SUPPORT_CHANGES_CONTRACT,
         methods: {
           begin: method(
@@ -119,7 +119,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.agent-support.cleanup-catalog": {
+      "yomni.agent-support.cleanup-catalog": {
         ...AGENT_SUPPORT_CLEANUP_CATALOG_CONTRACT,
         methods: {
           owners: method(permissions.read, (_input, context) =>
@@ -128,7 +128,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           pendingOwners: method(permissions.read, () => owner.pendingOwners()),
         },
       },
-      "pal.agent-support.cleanups": {
+      "yomni.agent-support.cleanups": {
         ...AGENT_SUPPORT_CLEANUPS_CONTRACT,
         methods: {
           pending: method(permissions.manage, (input, context) =>
@@ -141,7 +141,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.agent-support.observations": {
+      "yomni.agent-support.observations": {
         ...AGENT_SUPPORT_OBSERVATIONS_CONTRACT,
         methods: {
           owners: method(
@@ -161,7 +161,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.agent-support.workspace-preparation": {
+      "yomni.agent-support.workspace-preparation": {
         ...AGENT_SUPPORT_WORKSPACE_CONTRACT,
         methods: {
           plan: method(

@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 const env = {
   ...process.env,
   YOMNI_TEST_CLOSE_DIALOG: "1",
-  YOMNI_TEST_DATA: await mkdtemp(join(tmpdir(), "pal-close-")),
+  YOMNI_TEST_DATA: await mkdtemp(join(tmpdir(), "yomni-close-")),
   ELECTRON_RENDERER_URL: "",
   YOMNI_PLUGINS_DIR: bundledPluginPath(""),
 };
@@ -35,7 +35,7 @@ try {
       const sender = webContents
         .getAllWebContents()
         .find((contents) => contents.getURL().includes("index.html"));
-      ipcMain.emit("pal-test:request-close", { sender });
+      ipcMain.emit("yomni-test:request-close", { sender });
     });
   await requestClose();
   const dialog = page.getByRole("dialog", { name: "退出 Yomni？" });

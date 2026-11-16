@@ -157,8 +157,8 @@ it("starts, refreshes and unmounts the tray with no Jump List platform API", asy
 it("keeps tray activation, new/open conversation, close preferences and quit actions", async () => {
   const newConversation = vi.fn();
   const openConversation = vi.fn();
-  window.addEventListener("pal.new-conversation", newConversation);
-  window.addEventListener("pal.workbench.open-conversation", (event) =>
+  window.addEventListener("yomni.new-conversation", newConversation);
+  window.addEventListener("yomni.workbench.open-conversation", (event) =>
     openConversation((event as CustomEvent).detail),
   );
   render();

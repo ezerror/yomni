@@ -353,7 +353,7 @@ export class SkillInstaller {
           }
         } else {
           const verified = await mkdtemp(
-            join(canonicalParent, ".pal-skill-stage-"),
+            join(canonicalParent, ".yomni-skill-stage-"),
           );
           try {
             if (
@@ -364,7 +364,7 @@ export class SkillInstaller {
                 "Staged skill bytes changed; resolve the source and review it again",
               );
             await writeFile(
-              join(verified, ".pal-install.json"),
+              join(verified, ".yomni-install.json"),
               JSON.stringify({
                 ...plan.view,
                 installedAt: new Date().toISOString(),
@@ -427,7 +427,7 @@ export class SkillInstaller {
             target.workspaceResource,
             scope,
             (path, leaseSignal) =>
-              install(join(path, ".pal", "skills"), leaseSignal),
+              install(join(path, ".yomni", "skills"), leaseSignal),
           )
         : install(this.owner.globalRoot);
     });

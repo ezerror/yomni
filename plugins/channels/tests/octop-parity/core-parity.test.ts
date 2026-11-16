@@ -44,7 +44,7 @@ async function fixture(
   fields: Record<string, unknown> = {},
   ports: Partial<ChannelRuntimePorts> = {},
 ) {
-  const dir = await mkdtemp(join(tmpdir(), "pal-octop-parity-"));
+  const dir = await mkdtemp(join(tmpdir(), "yomni-octop-parity-"));
   cleanups.push(() => rm(dir, { recursive: true, force: true }));
   const store = new ChannelStore(join(dir, "channels.json"), {
     protect: async (text) => Buffer.from(text).toString("base64"),

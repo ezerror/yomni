@@ -26,17 +26,17 @@ export async function readPluginDescription(directory) {
   };
   const rawPackage = await read(join(root, "package.json"));
   const pkg = parsePluginNpmPackage(rawPackage);
-  const declarationPath = resolve(root, pkg.pal.manifest);
+  const declarationPath = resolve(root, pkg.yomni.manifest);
   const inside = relative(root, declarationPath);
   if (!inside || inside.startsWith("..") || isAbsolute(inside))
     throw new Error("Invalid declaration path");
   const originalDeclaration = await read(declarationPath);
   let rawDeclaration = hasToolProvider(originalDeclaration)
-    ? inferToolProviderMetadata(pkg.pal.id, originalDeclaration)
+    ? inferToolProviderMetadata(pkg.yomni.id, originalDeclaration)
     : originalDeclaration;
   if (hasAgentSupportProvider(rawDeclaration))
-    rawDeclaration = inferAgentSupportMetadata(pkg.pal.id, rawDeclaration);
-  rawDeclaration = inferComposerSourceMetadata(pkg.pal.id, rawDeclaration);
+    rawDeclaration = inferAgentSupportMetadata(pkg.yomni.id, rawDeclaration);
+  rawDeclaration = inferComposerSourceMetadata(pkg.yomni.id, rawDeclaration);
   return {
     ...parsePluginPackage(rawPackage, rawDeclaration),
     rawPackage,

@@ -14,7 +14,7 @@ body{display:grid;place-items:center;--guide:#4f7cff}
 @keyframes travel{to{transform:translateY(650%)}}
 @keyframes shimmer{to{opacity:.38}}
 @media(prefers-reduced-motion:reduce){.line,.line:before,.line:after{animation:none}}
-</style></head><body data-pal-resize-guide><div class="halo"><div class="line"></div></div></body></html>`;
+</style></head><body data-yomni-resize-guide><div class="halo"><div class="line"></div></div></body></html>`;
 const url = `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 
 interface GuideEntry {

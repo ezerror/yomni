@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-new-chat-focus-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-new-chat-focus-"));
 const artifacts = resolve("artifacts/desktop/new-conversation-focus");
 await mkdir(artifacts, { recursive: true });
 const fixtures = ["Focus conversation A", "Focus conversation B"].map(
@@ -73,7 +73,7 @@ try {
       filePaths: [directory],
     });
   }, data);
-  await page.evaluate(() => window.pal.projects.createDirectory("Focus test"));
+  await page.evaluate(() => window.yomni.projects.createDirectory("Focus test"));
   await page.reload();
   await page.locator(".project-new").last().click();
   await expect(page.locator(".composer-project-trigger")).toHaveText(

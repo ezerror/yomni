@@ -31,7 +31,7 @@ async function fixture(attachment: {
   mimeType?: string;
   bytes: number[];
 }) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-native-channel-media-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-native-channel-media-"));
   cleanups.push(() => rm(directory, { recursive: true, force: true }));
   const requests: { path: string; body: Record<string, unknown> | FormData }[] =
     [];

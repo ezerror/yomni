@@ -42,7 +42,7 @@ const crypto = {
   },
 };
 async function fixture() {
-  const directory = await mkdtemp(join(tmpdir(), "pal-channel-core-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-channel-core-"));
   directories.push(directory);
   const path = join(directory, "channels.json"),
     store = new ChannelStore(path, crypto);

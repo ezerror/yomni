@@ -8,7 +8,7 @@ it("shares only immutable directory metadata and preserves earlier catalog gener
     title: "Read",
     description: "First",
     inputSchema: { type: "object", required: ["path"] },
-    requiredPermissions: ["pal.fs.read"],
+    requiredPermissions: ["yomni.fs.read"],
   };
   const first = definitions.get(original);
   expect(definitions.get(original)).toBe(first);

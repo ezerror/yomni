@@ -69,7 +69,7 @@ async function fixture(
   trigger: "idle" | "interval" = "idle",
   onExtraction?: (signal: AbortSignal) => Promise<void>,
 ) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-memory-sessions-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-memory-sessions-"));
   let seconds = 0;
   let run = 0;
   const batches: CapturedEvent[][] = [];
@@ -160,11 +160,11 @@ async function seedRecentEvents(directory: string) {
         "from octop_memory.types import RawEvent",
         "worker = Worker(sys.argv[2], sys.argv[3], sys.argv[4])",
         "start = datetime(2026, 10, 30, 8, 0, 11, tzinfo=UTC)",
-        "worker.memory.add_raw_batch([RawEvent(id=f'recent-{i}', host='pal', session_id='session-b', thread_id='session-b', user=None, timestamp=start + timedelta(milliseconds=i), event_type='user_message', content=f'Recent evidence {i}') for i in range(502)])",
+        "worker.memory.add_raw_batch([RawEvent(id=f'recent-{i}', host='yomni', session_id='session-b', thread_id='session-b', user=None, timestamp=start + timedelta(milliseconds=i), event_type='user_message', content=f'Recent evidence {i}') for i in range(502)])",
       ].join("\n"),
       runtime,
       join(location, "memory.sqlite"),
-      `pal_${hash.slice(0, 24)}`,
+      `yomni_${hash.slice(0, 24)}`,
       join(location, "workspace"),
     ],
     { timeout: 10000, windowsHide: true },

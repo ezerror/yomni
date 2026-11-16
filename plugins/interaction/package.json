@@ -4,7 +4,7 @@
   "type": "module",
   "description": "需要澄清或手动操作时，在对话中收集用户的选择与回答。",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -30,11 +30,11 @@
     "access": "public"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.interaction",
+  "yomni": {
+    "id": "yomni.interaction",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

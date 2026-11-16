@@ -31,7 +31,7 @@ describe("command catalog", () => {
         {
           id: "demo.board",
           owner: "demo",
-          slot: "pal.ui.workbench",
+          slot: "yomni.ui.workbench",
           scopeProjectId: "project",
           workbench: {
             title: "Board",
@@ -43,13 +43,13 @@ describe("command catalog", () => {
         {
           id: "demo.files",
           owner: "demo",
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           launcher: { title: "Files", locales: { "zh-CN": { title: "文件" } } },
         } as PluginUiDescriptor,
         {
           id: "demo.internal",
           owner: "demo",
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
         } as PluginUiDescriptor,
       ],
       language: "zh-CN",

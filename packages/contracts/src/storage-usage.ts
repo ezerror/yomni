@@ -1,11 +1,11 @@
 export * from "./storage";
 export const STORAGE_USAGE_CONTRACT = {
-  contract: "pal.storage-usage.query",
+  contract: "yomni.storage-usage.query",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const NATIVE_STORAGE_USAGE_CONTRACT = {
-  contract: "pal.platform.storage-usage",
+  contract: "yomni.platform.storage-usage",
   apiVersion: 1,
   transport: "clone",
 } as const;

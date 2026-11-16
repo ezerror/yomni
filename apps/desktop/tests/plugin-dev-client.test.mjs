@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import { expect, it } from "vitest";
 
 it("watches source, preserves the last successful deployment and restores SDK packages on stop", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dev-client-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dev-client-"));
   const host = join(root, "host"),
     plugin = join(root, "plugin");
   await mkdir(join(host, "apps/desktop"), { recursive: true });
@@ -33,11 +33,11 @@ it("watches source, preserves the last successful deployment and restores SDK pa
   await writeFile(join(host, "apps/desktop/artifacts/devkit-state.json"), "1");
   await mkdir(join(plugin, "src"), { recursive: true });
   for (const name of ["contracts", "plugin-sdk", "plugin-build"]) {
-    await mkdir(join(plugin, "node_modules/@pal", name), {
+    await mkdir(join(plugin, "node_modules/@yomni", name), {
       recursive: true,
     });
     await writeFile(
-      join(plugin, "node_modules/@pal", name, "original"),
+      join(plugin, "node_modules/@yomni", name, "original"),
       name,
     );
   }
@@ -46,7 +46,7 @@ it("watches source, preserves the last successful deployment and restores SDK pa
   await mkdir(join(dependency, "node_modules"));
   await writePluginPackage(dependency, {
     apiVersion: 1,
-    id: "pal.dependency",
+    id: "yomni.dependency",
     name: "Dependency",
     version: "1.0.0",
     main: "dist/index.cjs",
@@ -68,8 +68,8 @@ it("watches source, preserves the last successful deployment and restores SDK pa
     main: "dist/index.cjs",
     permissions: [],
     dependencies: [
-      { id: "pal.dependency", version: "1.0.0" },
-      { id: "pal.optional", version: "1.0.0", optional: true },
+      { id: "yomni.dependency", version: "1.0.0" },
+      { id: "yomni.optional", version: "1.0.0", optional: true },
     ],
   });
   await writePluginMetadata(plugin, { name: "fixture", type: "module" });
@@ -118,7 +118,7 @@ it("watches source, preserves the last successful deployment and restores SDK pa
   try {
     await until(() => deployments.length === 1);
     expect(deployments[0]).toHaveLength(2);
-    expect(readPluginManifest(deployments[0][0]).id).toBe("pal.dependency");
+    expect(readPluginManifest(deployments[0][0]).id).toBe("yomni.dependency");
     expect(
       await readFile(join(deployments[0][1], "dist/index.cjs"), "utf8"),
     ).toContain("first-marker");
@@ -155,7 +155,7 @@ it("watches source, preserves the last successful deployment and restores SDK pa
     expect(
       await readFile(join(deployments[4][1], "dist/index.cjs"), "utf8"),
     ).toContain("third-marker");
-    child.send({ type: "pal-dev-stop" });
+    child.send({ type: "yomni-dev-stop" });
     await new Promise((ok, fail) => {
       child.once("exit", (code) =>
         code === 0 ? ok() : fail(new Error(output)),
@@ -165,7 +165,7 @@ it("watches source, preserves the last successful deployment and restores SDK pa
     for (const name of ["contracts", "plugin-sdk", "plugin-build"])
       expect(
         await readFile(
-          join(plugin, "node_modules/@pal", name, "original"),
+          join(plugin, "node_modules/@yomni", name, "original"),
           "utf8",
         ),
       ).toBe(name);

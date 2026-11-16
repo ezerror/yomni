@@ -35,7 +35,7 @@ try {
   const page = await app.firstWindow();
   await page.locator(".workspace").waitFor();
   await page.evaluate(async (baseUrl) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Test",
       protocol: "openai-chat",
       baseUrl,
@@ -43,9 +43,9 @@ try {
       models: ["test"],
       apiKey: "test-only",
     });
-    const ticket = await window.pal.plugins.prepareEnable("pal.browser", true);
-    await window.pal.plugins.setEnabled(
-      "pal.browser",
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.browser", true);
+    await window.yomni.plugins.setEnabled(
+      "yomni.browser",
       true,
       ticket.value.token,
     );
@@ -72,7 +72,7 @@ try {
     .toBe(1);
   let contents = await all();
   const guest = contents.find((item) =>
-    item.url.startsWith("pal-plugin-ui://"),
+    item.url.startsWith("yomni-plugin-ui://"),
   );
   const remote = contents.find((item) => item.url.endsWith("/first"));
   assert.ok(guest && remote);
@@ -97,7 +97,7 @@ try {
   assert.deepEqual(
     await run(
       remote.id,
-      "[typeof require, typeof window.pal, typeof window.palPlugin]",
+      "[typeof require, typeof window.yomni, typeof window.yomniPlugin]",
     ),
     ["undefined", "undefined", "undefined"],
   );
@@ -112,14 +112,14 @@ try {
     remote.id,
   );
   await expect.poll(() => run(remote.id, "document.title")).toBe("Second");
-  await run(guest.id, "window.palPlugin.webPreview.command({type:'back'})");
+  await run(guest.id, "window.yomniPlugin.webPreview.command({type:'back'})");
   await expect.poll(() => run(remote.id, "document.title")).toBe("First");
-  await run(guest.id, "window.palPlugin.webPreview.command({type:'forward'})");
+  await run(guest.id, "window.yomniPlugin.webPreview.command({type:'forward'})");
   await expect.poll(() => run(remote.id, "document.title")).toBe("Second");
   assert.equal(
     await run(
       guest.id,
-      "window.palPlugin.webPreview.command({type:'navigate',url:'file:///C:/Windows/win.ini'}).then(()=>false,()=>true)",
+      "window.yomniPlugin.webPreview.command({type:'navigate',url:'file:///C:/Windows/win.ini'}).then(()=>false,()=>true)",
     ),
     true,
   );
@@ -129,7 +129,7 @@ try {
     .toContain("已阻止");
   await run(
     guest.id,
-    "window.palPlugin.webPreview.layout({x:0,y:0,width:8000,height:8000,visible:true})",
+    "window.yomniPlugin.webPreview.layout({x:0,y:0,width:8000,height:8000,visible:true})",
   );
   const visible = await app.evaluate(
     ({ BrowserWindow }, id) =>
@@ -143,7 +143,7 @@ try {
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("主体仍然可以输入");
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.browser", false),
+    window.yomni.plugins.setEnabled("yomni.browser", false),
   );
   await expect
     .poll(async () =>

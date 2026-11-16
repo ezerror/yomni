@@ -11,7 +11,7 @@ await mkdir(artifacts, { recursive: true });
 const temporary = await mkdtemp(join(artifacts, "run-"));
 const data =
   (process.env.YOMNI_STARTUP_REUSE_DATA ??
-    process.env.PAL_STARTUP_REUSE_DATA) ||
+    process.env.YOMNI_STARTUP_REUSE_DATA) ||
   join(temporary, "data");
 if (!resolve(data).startsWith(artifacts))
   throw new Error("Only isolated startup fixture data may be reused");
@@ -41,7 +41,7 @@ try {
     YOMNI_STARTUP_PROFILE: "1",
     ELECTRON_RENDERER_URL:
       (process.env.YOMNI_STARTUP_RENDERER_URL ??
-        process.env.PAL_STARTUP_RENDERER_URL) ||
+        process.env.YOMNI_STARTUP_RENDERER_URL) ||
       "",
     YOMNI_CONFIG: "",
     YOMNI_DEFAULT_CONFIG: join(root, "config/default.yml"),
@@ -71,7 +71,7 @@ try {
   if (page.url().endsWith("#account")) {
     await expect(page.locator(".account-login")).toBeVisible();
     await page.evaluate(() =>
-      window.pal.userAccounts.setup({
+      window.yomni.userAccounts.setup({
         username: "startup-fixture",
         displayName: "Startup fixture",
         password: "startup-fixture-123456",
@@ -109,7 +109,7 @@ try {
   const created = new Date(now);
   const container = join(
     data,
-    "plugin-storage/pal.visualize/artifacts",
+    "plugin-storage/yomni.visualize/artifacts",
     String(created.getFullYear()),
     String(created.getMonth() + 1).padStart(2, "0"),
     String(created.getDate()).padStart(2, "0"),
@@ -142,9 +142,9 @@ try {
   );
   await page.evaluate(
     ({ account, projectId, sessionId }) => {
-      localStorage.setItem(`pal:workspace-scope:${account}`, projectId);
+      localStorage.setItem(`yomni:workspace-scope:${account}`, projectId);
       localStorage.setItem(
-        `pal:last-conversation:${JSON.stringify([account, projectId])}`,
+        `yomni:last-conversation:${JSON.stringify([account, projectId])}`,
         sessionId,
       );
     },
@@ -188,7 +188,7 @@ try {
   await expect(page.locator(".workspace")).toBeVisible();
   const restoredImage = await page.evaluate(
     ({ projectId, sessionId, imagePath }) =>
-      window.pal.attachments.localImage(projectId, sessionId, imagePath),
+      window.yomni.attachments.localImage(projectId, sessionId, imagePath),
     { projectId, sessionId, imagePath },
   );
   if (!restoredImage?.startsWith("data:image/png;base64,"))
@@ -196,7 +196,7 @@ try {
   const deniedImage = await page.evaluate(
     async ({ projectId, sessionId, imagePath }) => {
       try {
-        await window.pal.attachments.localImage(
+        await window.yomni.attachments.localImage(
           projectId,
           sessionId,
           imagePath,
@@ -223,13 +223,13 @@ try {
   });
   const branch = await page.evaluate(
     ({ sessionId, projectId, messageId }) =>
-      window.pal.conversations.fork(sessionId, projectId, messageId),
+      window.yomni.conversations.fork(sessionId, projectId, messageId),
     { sessionId, projectId, messageId },
   );
   await page.evaluate(
     ({ account, projectId, id }) => {
       localStorage.setItem(
-        `pal:last-conversation:${JSON.stringify([account, projectId])}`,
+        `yomni:last-conversation:${JSON.stringify([account, projectId])}`,
         id,
       );
     },
@@ -278,7 +278,7 @@ try {
               .evaluate(() => ({
                 ready: document.readyState,
                 root: document.querySelector("#root")?.innerHTML.slice(0, 500),
-                pal: typeof window.pal,
+                yomni: typeof window.yomni,
               }))
               .catch((e) => String(e)),
           })),

@@ -69,7 +69,7 @@ const consumer = (
 describe("optional permission providers", () => {
   it("pins read and write authorization separately within the same contract and keeps read work alive when write authority is withdrawn", async () => {
     const host = runtime();
-    const read = "pal.storage.read";
+    const read = "yomni.storage.read";
     let client!: PluginContext;
     let finishRead!: (value: string) => void;
     let readCall!: ServiceCallContext;
@@ -399,13 +399,13 @@ describe("optional permission providers", () => {
     expect(manifestFingerprint(optional)).not.toBe(
       manifestFingerprint(required),
     );
-    expect(requiredHostCapabilities(optional)["pal.permissions.optional"]).toBe(
+    expect(requiredHostCapabilities(optional)["yomni.permissions.optional"]).toBe(
       1,
     );
-    const { ["pal.permissions.optional"]: _removed, ...older } =
+    const { ["yomni.permissions.optional"]: _removed, ...older } =
       HOST_CAPABILITIES;
     expect(hostCompatibilityIssues(optional, older)).toContain(
-      "Unsupported host capability: pal.permissions.optional@1",
+      "Unsupported host capability: yomni.permissions.optional@1",
     );
   });
 

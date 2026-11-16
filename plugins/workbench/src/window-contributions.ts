@@ -48,7 +48,7 @@ export const workspaceModeSlots = [
 ];
 
 export const rootWindow = {
-  id: "pal.app-shell.window",
+  id: "yomni.app-shell.window",
   target: { slot: PLATFORM_MAIN_WINDOW_SLOT, version: 1 },
   content: { frontend: "main" },
 };

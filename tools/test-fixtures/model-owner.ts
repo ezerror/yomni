@@ -86,14 +86,14 @@ export async function modelOwnerFixture(
   }
   const enabled = new Set([
     "test.secure-storage",
-    "pal.models",
-    "pal.model-api",
+    "yomni.models",
+    "yomni.model-api",
     MODEL_CONSUMER,
   ]);
   const runtime = new PluginRuntime(
     [],
     (id) => enabled.has(id),
-    async (id) => (id === "pal.models" ? root : join(root, id)),
+    async (id) => (id === "yomni.models" ? root : join(root, id)),
   );
   runtime.add({
     manifest: parsePluginManifest({
@@ -103,10 +103,10 @@ export async function modelOwnerFixture(
       apiVersion: 1,
       main: "test",
       declarations: {},
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       provides: {
         "test.secure-storage.codec": {
-          contract: "pal.platform.secure-storage",
+          contract: "yomni.platform.secure-storage",
           apiVersion: 1,
         },
       },
@@ -115,15 +115,15 @@ export async function modelOwnerFixture(
       activate: async () => ({
         services: {
           "test.secure-storage.codec": {
-            contract: "pal.platform.secure-storage",
+            contract: "yomni.platform.secure-storage",
             apiVersion: 1,
             methods: {
               status: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async () => ({ available: true }),
               },
               encrypt: {
-                requiredPermissions: ["pal.storage.write"],
+                requiredPermissions: ["yomni.storage.write"],
                 call: async (raw) => ({
                   ciphertext: Buffer.from(
                     (raw as { value: string }).value,
@@ -131,7 +131,7 @@ export async function modelOwnerFixture(
                 }),
               },
               decrypt: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async (raw) => ({
                   value: Buffer.from(
                     (raw as { ciphertext: string }).ciphertext,
@@ -158,11 +158,11 @@ export async function modelOwnerFixture(
       main: "test",
       declarations: {},
       permissions: [
-        "pal.models.read",
-        "pal.models.write",
-        "pal.models.use",
-        "pal.models.generate",
-        "pal.process.spawn",
+        "yomni.models.read",
+        "yomni.models.write",
+        "yomni.models.use",
+        "yomni.models.generate",
+        "yomni.process.spawn",
       ],
       consumes: {
         profiles: { ...MODEL_PROFILES_CONTRACT, autoBind: true },
@@ -302,10 +302,10 @@ export async function modelOwnerFixture(
         main: "test",
         declarations: {},
         permissions: [
-          "pal.model-cli.read",
-          "pal.model-cli.write",
-          "pal.models.generate",
-          "pal.process.spawn",
+          "yomni.model-cli.read",
+          "yomni.model-cli.write",
+          "yomni.models.generate",
+          "yomni.process.spawn",
         ],
         consumes: {
           catalog: { ...MODEL_CLI_CATALOG_CONTRACT, autoBind: true },
@@ -318,7 +318,7 @@ export async function modelOwnerFixture(
         },
       }),
     });
-    enabled.add("pal.model-cli");
+    enabled.add("yomni.model-cli");
     enabled.add(CLI_CONSUMER);
     await reconcile();
     return new ModelCliClient({

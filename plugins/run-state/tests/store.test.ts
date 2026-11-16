@@ -16,7 +16,7 @@ import { RunStateStore } from "../src/store";
 const roots: string[] = [];
 const stores: RunStateStore[] = [];
 async function directory() {
-  const root = await mkdtemp(join(tmpdir(), "pal-run-state-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-run-state-"));
   roots.push(root);
   return root;
 }

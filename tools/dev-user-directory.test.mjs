@@ -63,7 +63,7 @@ test("user directory flags are consumed without losing other host arguments", ()
 });
 
 test("fixed directories preserve data, new directories stay unique, and default uses the product home", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-user-dir-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-user-dir-"));
   try {
     const options = {
       fallback: join(root, "session", "data"),
@@ -84,7 +84,7 @@ test("fixed directories preserve data, new directories stay unique, and default 
     assert.ok(existsSync(first) && existsSync(second));
     assert.equal(
       prepareDevUserDirectory(undefined, { freshRoot: options.freshRoot }),
-      join(homedir(), ".pal"),
+      join(homedir(), ".yomni"),
     );
     const file = join(root, "file");
     await writeFile(file, "not a directory");
@@ -127,7 +127,7 @@ test("npm-consumed user directory flags do not leak a positional root to Electro
 });
 
 test("workspace dev sets the child data directory and does not forward user flags to Electron", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-user-cli-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-user-cli-"));
   try {
     await mkdir(join(root, "tools"));
     await mkdir(join(root, "apps/desktop"), { recursive: true });
@@ -191,7 +191,7 @@ test("workspace dev sets the child data directory and does not forward user flag
       results.push(output.dataDir);
     }
     assert.equal(results[0], join(root, "environment-data"));
-    assert.equal(results[1], join(homedir(), ".pal"));
+    assert.equal(results[1], join(homedir(), ".yomni"));
     assert.equal(results[2], join(root, "custom data"));
     assert.notEqual(results[3], results[4]);
     assert.ok(existsSync(results[3]) && existsSync(results[4]));
@@ -218,10 +218,10 @@ test("workspace dev sets the child data directory and does not forward user flag
 });
 
 test("plugin development uses the selected data directory across explicit source restarts", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-plugin-user-cli-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-plugin-user-cli-"));
   let child;
   try {
-    const host = join(root, "pal");
+    const host = join(root, "yomni");
     const plugin = join(host, "plugins", "fixture-board");
     for (const path of [
       join(host, "tools"),
@@ -305,7 +305,7 @@ test("plugin development uses the selected data directory across explicit source
       JSON.stringify({ profiles: { default: { plugins: {} } } }),
     );
     await writePluginPackage(plugin, {
-      id: "pal.fixture-board",
+      id: "yomni.fixture-board",
       main: "dist/index.js",
     });
     await writeFile(join(plugin, "dist", "index.js"), "export default {};\n");
@@ -385,7 +385,7 @@ test("plugin development uses the selected data directory across explicit source
       const [first] = await launches(1);
       const expected =
         userDir === undefined && !environmentDir
-          ? join(homedir(), ".pal")
+          ? join(homedir(), ".yomni")
           : (userDir ?? environmentDir);
       if (userDir === "new")
         assert.ok(

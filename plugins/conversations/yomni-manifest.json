@@ -1,0 +1,304 @@
+{
+  "title": "Conversation records",
+  "category": "system",
+  "permissions": ["yomni.conversations.read", "yomni.conversations.write"],
+  "contributions": ["permissions", "services"],
+  "provides": {
+    "yomni.conversations.query": {
+      "contract": "yomni.conversations.records.query",
+      "apiVersion": 1
+    },
+    "yomni.conversations.write": {
+      "contract": "yomni.conversations.records.write",
+      "apiVersion": 1
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.conversations.read",
+          "title": "Read conversation records",
+          "description": "Read records and observe committed content changes",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.conversations.write",
+          "title": "Manage conversation records",
+          "description": "Create, commit and remove conversation records",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.conversations.read",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Read conversation records",
+          "description": "Read conversation content, references and durable changes",
+          "locales": {
+            "zh": {
+              "title": "读取会话记录",
+              "description": "读取会话正文、引用与持久变更"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.conversations.read"
+          }
+        },
+        {
+          "id": "yomni.conversations.write",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Manage conversation records",
+          "description": "Create records, commit content and remove conversations",
+          "locales": {
+            "zh": {
+              "title": "管理会话记录",
+              "description": "创建记录、提交内容及删除会话"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.conversations.write"
+          }
+        },
+        {
+          "id": "yomni.conversations.query.list",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "List conversation records",
+          "description": "Read record metadata, including unassociated conversations",
+          "locales": {
+            "zh": {
+              "title": "列出会话记录",
+              "description": "读取记录元数据，包括未关联项目的会话"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.records.query",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.conversations.query.get",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Read a conversation record",
+          "description": "Read a record with messages, composer draft and attachment references",
+          "locales": {
+            "zh": {
+              "title": "读取会话详情",
+              "description": "读取消息、输入草稿与附件引用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.records.query",
+            "operation": "get"
+          }
+        },
+        {
+          "id": "yomni.conversations.query.events",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Read record changes",
+          "description": "Read committed changes after a durable cursor",
+          "locales": {
+            "zh": {
+              "title": "读取记录变更",
+              "description": "按持久游标读取已提交变更"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.records.query",
+            "operation": "events"
+          }
+        },
+        {
+          "id": "yomni.conversations.query.changed",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Observe record changes",
+          "description": "Observe durable commits while retaining completion projections",
+          "locales": {
+            "zh": {
+              "title": "订阅记录变更",
+              "description": "观察持久提交并保留收尾投影"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.conversations.records.query",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.conversations.write.create",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Create a conversation record",
+          "description": "Create a durable conversation without requiring a project or model",
+          "locales": {
+            "zh": {
+              "title": "创建会话记录",
+              "description": "创建无需项目或模型的持久会话"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.records.write",
+            "operation": "create"
+          }
+        },
+        {
+          "id": "yomni.conversations.write.commit",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Commit conversation content",
+          "description": "Save messages, drafts and references against the current revision",
+          "locales": {
+            "zh": {
+              "title": "提交会话内容",
+              "description": "基于当前版本保存消息、草稿与引用"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.records.write",
+            "operation": "commit"
+          }
+        },
+        {
+          "id": "yomni.conversations.write.remove",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Remove a conversation record",
+          "description": "Persist a deletion marker and erase user content from its record log",
+          "locales": {
+            "zh": {
+              "title": "删除会话记录",
+              "description": "持久记录删除标记并清除记录日志中的用户内容"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.records.write",
+            "operation": "remove"
+          }
+        },
+        {
+          "id": "yomni.conversations.query.operation",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversation records",
+            "locales": {
+              "zh": {
+                "title": "会话记录"
+              }
+            }
+          },
+          "title": "Read a commit receipt",
+          "description": "Resolve a previously committed operation after an uncertain response",
+          "locales": {
+            "zh": {
+              "title": "读取提交回执",
+              "description": "在响应不确定时查询已提交操作的持久回执"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.records.query",
+            "operation": "operation"
+          }
+        }
+      ]
+    }
+  }
+}

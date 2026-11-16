@@ -14,14 +14,14 @@ const declaration = {
   id: "example.small",
   name: "Small",
   version: "1",
-  permissions: ["pal.fs.read"],
+  permissions: ["yomni.fs.read"],
   lightweight: { frontend: "main" },
   frontends: { main: { root: "ui", entry: "index.html" } },
 };
 it("registers a frontend-only panel without evaluating backend code", async () => {
   const manifest = parsePluginManifest(declaration);
   expect(manifest.main).toBe("");
-  expect(manifest.extensions).toEqual(["pal.ui.panel"]);
+  expect(manifest.extensions).toEqual(["yomni.ui.panel"]);
   const contribution = await lightweightModule(manifest).activate({} as never);
   expect(contribution?.ui?.[0]?.frontend).toBe("main");
   expect(contribution?.ui?.[0]?.scope).toBe("project");
@@ -37,7 +37,7 @@ it("registers a frontend-only panel without evaluating backend code", async () =
   ).toThrow();
 });
 it("validates frontend-only npm packages and their required assets", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-frontend-package-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-frontend-package-"));
   try {
     await writePluginPackage(root, { ...declaration, version: "1.0.0" });
     await mkdir(join(root, "ui"));
@@ -87,15 +87,15 @@ it("preserves project binding in panel descriptors and rejects it on other slots
       {
         ...contribution,
         id: "example.invalid.settings",
-        slot: "pal.settings.general.item",
+        slot: "yomni.settings.general.item",
       },
       new AbortController().signal,
     ),
   ).toThrow("Project scope requires a panel");
 });
 it("pages directory metadata, excludes git and rejects traversal and links", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-directory-"));
-  const outside = await mkdtemp(join(tmpdir(), "pal-outside-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-directory-"));
+  const outside = await mkdtemp(join(tmpdir(), "yomni-outside-"));
   try {
     await mkdir(join(root, ".git"));
     await mkdir(join(root, "nested"));

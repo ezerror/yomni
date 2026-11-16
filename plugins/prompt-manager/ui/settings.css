@@ -37,7 +37,7 @@
 .prompt-controls {
   gap: 6px;
 }
-.prompt-controls .pal-sdk-button {
+.prompt-controls .yomni-sdk-button {
   min-height: 44px;
   min-width: 44px;
   border-radius: 7px;
@@ -668,12 +668,12 @@
   color: var(--settings-focus);
 }
 
-.prompt-controls > .pal-sdk-button:not(.primary) {
+.prompt-controls > .yomni-sdk-button:not(.primary) {
   border-color: transparent;
   background: transparent;
   color: var(--settings-muted);
 }
-.prompt-controls > .pal-sdk-button:not(.primary):hover:not(:disabled),
+.prompt-controls > .yomni-sdk-button:not(.primary):hover:not(:disabled),
 .prompt-preview:hover:not(:disabled) {
   background: var(--settings-hover);
 }

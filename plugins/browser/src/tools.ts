@@ -56,7 +56,7 @@ export function browserTools(host: DomainPluginContext): ToolContribution[] {
           startPageUrl((await host.config?.read())?.values.startPage ?? "");
         const created = (await execute({
           type: "create",
-          panel: "pal.browser.preview",
+          panel: "yomni.browser.preview",
           resource: JSON.stringify({ key: randomUUID(), url, automated: true }),
         })) as WebPageInfo;
         return url

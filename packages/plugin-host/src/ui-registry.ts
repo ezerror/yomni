@@ -453,7 +453,7 @@ const describeUi: (
   ...(capabilities
     ? { capabilities: capabilities.map((ref) => ({ ...ref })) }
     : {}),
-  ...(slot === "pal.ui.panel" || slot === "pal.conversation.before-composer"
+  ...(slot === "yomni.ui.panel" || slot === "yomni.conversation.before-composer"
     ? {
         scope: scope ?? ("conversation" as const),
       }
@@ -545,23 +545,23 @@ export class UiRegistry {
         : {}),
     };
     if (
-      contribution.slot === "pal.conversation.header" &&
+      contribution.slot === "yomni.conversation.header" &&
       (!contribution.hostRenderer || contribution.frontend)
     )
       throw new Error("Header entries must own their UI; use hostRenderer");
-    if (contribution.slot === "pal.ui.workbench" && contribution.frontend)
+    if (contribution.slot === "yomni.ui.workbench" && contribution.frontend)
       throw new Error(
         "Workbenches must render in the host; use hostRenderer instead of frontend",
       );
     if (
       contribution.beforeComposerLayout !== undefined &&
       (contribution.beforeComposerLayout !== "floating" ||
-        contribution.slot !== "pal.conversation.before-composer")
+        contribution.slot !== "yomni.conversation.before-composer")
     )
       throw new Error("Floating layout requires a before-composer UI slot");
     if (contribution.composerMode !== undefined) {
       if (
-        contribution.slot !== "pal.conversation.before-composer" ||
+        contribution.slot !== "yomni.conversation.before-composer" ||
         !contribution.actions?.includes(contribution.composerMode.action)
       )
         throw new Error("Composer mode requires a before-composer UI action");
@@ -612,7 +612,7 @@ export class UiRegistry {
     if (
       contribution.messagePresentation !== undefined &&
       (typeof contribution.messagePresentation !== "boolean" ||
-        contribution.slot !== "pal.ui.panel" ||
+        contribution.slot !== "yomni.ui.panel" ||
         !contribution.hostRenderer ||
         contribution.nativeCapabilities?.some(
           (capability) => capability !== "web-preview",
@@ -634,8 +634,8 @@ export class UiRegistry {
       contribution.sandboxDocuments !== undefined &&
       (contribution.sandboxDocuments !== true ||
         !contribution.hostRenderer ||
-        contribution.slot !== "pal.ui.panel" ||
-        !contribution.requiredPermissions.includes("pal.browser.control"))
+        contribution.slot !== "yomni.ui.panel" ||
+        !contribution.requiredPermissions.includes("yomni.browser.control"))
     )
       throw new Error(
         "Sandbox documents require a trusted panel and browser.control",
@@ -701,7 +701,7 @@ export class UiRegistry {
     if (
       contribution.bindTerminal &&
       (typeof contribution.bindTerminal !== "function" ||
-        contribution.slot !== "pal.ui.panel" ||
+        contribution.slot !== "yomni.ui.panel" ||
         !contribution.nativeCapabilities?.includes("terminal"))
     )
       throw new Error("Terminal binding requires a native terminal panel");
@@ -718,14 +718,14 @@ export class UiRegistry {
     if (
       contribution.scope !== undefined &&
       (!["project", "conversation"].includes(contribution.scope) ||
-        !["pal.ui.panel", "pal.conversation.before-composer"].includes(
+        !["yomni.ui.panel", "yomni.conversation.before-composer"].includes(
           contribution.slot,
         ))
     )
       throw new Error(
         "Project scope requires a panel or before-composer contribution",
       );
-    if (contribution.slot === "pal.ui.workbench") {
+    if (contribution.slot === "yomni.ui.workbench") {
       z.object({
         title: z.string().min(1),
         icon: z
@@ -750,12 +750,12 @@ export class UiRegistry {
       throw new Error("Workbench metadata requires workbench slot");
     if (contribution.conversationView) {
       if (
-        contribution.slot !== "pal.ui.workbench" ||
+        contribution.slot !== "yomni.ui.workbench" ||
         !contribution.hostRenderer
       )
         throw new Error("Conversation view requires a host-rendered workbench");
-      if (!contribution.requiredPermissions.includes("pal.history.read"))
-        throw new Error("Conversation view requires pal.history.read");
+      if (!contribution.requiredPermissions.includes("yomni.history.read"))
+        throw new Error("Conversation view requires yomni.history.read");
       const metadata = z
         .object({
           title: z.string().min(1),
@@ -779,7 +779,7 @@ export class UiRegistry {
       if (
         metadata.nativeRequests &&
         (metadata.placement !== "workbench" ||
-          !contribution.requiredPermissions.includes("pal.models.generate"))
+          !contribution.requiredPermissions.includes("yomni.models.generate"))
       )
         throw new Error(
           "Native requests require a conversation workbench and models.generate",
@@ -796,7 +796,7 @@ export class UiRegistry {
         (!metadata.nativeComposer ||
           !contribution.actions?.includes(metadata.draftCommitAction) ||
           !contribution.act ||
-          !contribution.requiredPermissions.includes("pal.storage.write"))
+          !contribution.requiredPermissions.includes("yomni.storage.write"))
       )
         throw new Error(
           "Draft commit requires a declared native-composer storage action",
@@ -806,7 +806,7 @@ export class UiRegistry {
         (!metadata.nativeComposer ||
           !contribution.actions?.includes(metadata.draftStageAction) ||
           !contribution.act ||
-          !contribution.requiredPermissions.includes("pal.storage.write"))
+          !contribution.requiredPermissions.includes("yomni.storage.write"))
       )
         throw new Error(
           "Draft staging requires a declared native-composer storage action",
@@ -816,7 +816,7 @@ export class UiRegistry {
         (!metadata.nativeComposer ||
           !contribution.actions?.includes(metadata.draftReferencesAction) ||
           !contribution.act ||
-          !contribution.requiredPermissions.includes("pal.storage.write"))
+          !contribution.requiredPermissions.includes("yomni.storage.write"))
       )
         throw new Error(
           "Draft references require a declared native-composer storage action",
@@ -827,7 +827,7 @@ export class UiRegistry {
           !metadata.draftReferencesAction ||
           !contribution.actions?.includes(metadata.followupStageAction) ||
           !contribution.act ||
-          !contribution.requiredPermissions.includes("pal.storage.write"))
+          !contribution.requiredPermissions.includes("yomni.storage.write"))
       )
         throw new Error(
           "Follow-up staging requires a declared native-composer reference storage action",
@@ -835,7 +835,7 @@ export class UiRegistry {
       if (
         metadata.materials &&
         (metadata.placement !== "workbench" ||
-          !contribution.requiredPermissions.includes("pal.storage.write"))
+          !contribution.requiredPermissions.includes("yomni.storage.write"))
       )
         throw new Error(
           "Independent materials require a conversation workbench and storage.write",
@@ -850,7 +850,7 @@ export class UiRegistry {
       if (
         metadata.sessionMountAction &&
         (metadata.placement !== "workbench" ||
-          !contribution.requiredPermissions.includes("pal.storage.write") ||
+          !contribution.requiredPermissions.includes("yomni.storage.write") ||
           !contribution.actions?.includes(metadata.sessionMountAction) ||
           !contribution.act)
       )
@@ -905,13 +905,13 @@ export class UiRegistry {
 
     if (
       contribution.stageId &&
-      (contribution.slot !== "pal.ui.panel" ||
+      (contribution.slot !== "yomni.ui.panel" ||
         !contribution.stageId.startsWith(`${owner}.`) ||
         !contribution.stageId)
     )
       throw new Error("Stage panel must reference its own plugin stage");
     if (contribution.stage) {
-      if (contribution.slot !== "pal.conversation.stage")
+      if (contribution.slot !== "yomni.conversation.stage")
         throw new Error("Stage metadata requires conversation.stage slot");
       if (!contribution.frontend)
         throw new Error("Conversation stage requires a plugin frontend");
@@ -948,11 +948,11 @@ export class UiRegistry {
       })
         .strict()
         .parse(contribution.stage);
-    } else if (contribution.slot === "pal.conversation.stage")
+    } else if (contribution.slot === "yomni.conversation.stage")
       throw new Error("Conversation stage requires stage metadata");
     if (
       contribution.accepts &&
-      (contribution.slot !== "pal.ui.panel" ||
+      (contribution.slot !== "yomni.ui.panel" ||
         !["web", "file"].includes(contribution.accepts))
     )
       throw new Error("Invalid panel capability");
@@ -969,9 +969,9 @@ export class UiRegistry {
       )
         throw new Error("Audio preparation command must be declared");
       if (
-        contribution.slot !== "pal.conversation.composer" ||
+        contribution.slot !== "yomni.conversation.composer" ||
         !contribution.audioInput.contributionId.startsWith(owner + ".") ||
-        !contribution.requiredPermissions.includes("pal.audio.record")
+        !contribution.requiredPermissions.includes("yomni.audio.record")
       )
         throw new Error("Invalid audio input capability");
     }
@@ -983,7 +983,7 @@ export class UiRegistry {
         contribution.nativeCapabilities.some(
           (value) => !["web-preview", "terminal"].includes(value),
         ) ||
-        contribution.slot !== "pal.ui.panel" ||
+        contribution.slot !== "yomni.ui.panel" ||
         (!contribution.frontend &&
           !(
             contribution.hostRenderer &&
@@ -994,7 +994,7 @@ export class UiRegistry {
         contribution.nativeCapabilities.some(
           (value) =>
             !contribution.requiredPermissions.includes(
-              value === "terminal" ? "pal.process.spawn" : "pal.network.fetch",
+              value === "terminal" ? "yomni.process.spawn" : "yomni.network.fetch",
             ),
         ))
     )
@@ -1015,12 +1015,12 @@ export class UiRegistry {
     }
     if (
       contribution.persistentSession &&
-      (!contribution.requiredPermissions.includes("pal.browser.control") ||
-        contribution.slot !== "pal.ui.panel")
+      (!contribution.requiredPermissions.includes("yomni.browser.control") ||
+        contribution.slot !== "yomni.ui.panel")
     )
       throw new Error("Persistent session requires browser control permission");
     if (contribution.launcher) {
-      if (contribution.slot !== "pal.ui.panel")
+      if (contribution.slot !== "yomni.ui.panel")
         throw new Error("Launcher requires panel slot");
       z.object({
         multiple: z.boolean().optional(),
@@ -1332,8 +1332,8 @@ export class UiRegistry {
         )
           throw new Error("UI action exceeds declared input limit");
         if (
-          entry.contribution.slot === "pal.tool.approval" ||
-          (entry.contribution.slot === "pal.tool.result" &&
+          entry.contribution.slot === "yomni.tool.approval" ||
+          (entry.contribution.slot === "yomni.tool.result" &&
             (!request.toolCallId || !request.tool)) ||
           !entry.contribution.actions?.includes(request.action.id) ||
           !entry.contribution.act
@@ -1404,12 +1404,12 @@ export class UiRegistry {
       if (
         parsed.surface &&
         ![
-          "pal.conversation.composer",
-          "pal.conversation.composer.dock",
-          "pal.sidebar.footer.action",
-          "pal.settings.general.item",
-          "pal.settings.theme.item",
-          "pal.window.overlay",
+          "yomni.conversation.composer",
+          "yomni.conversation.composer.dock",
+          "yomni.sidebar.footer.action",
+          "yomni.settings.general.item",
+          "yomni.settings.theme.item",
+          "yomni.window.overlay",
         ].includes(entry.contribution.slot)
       )
         throw new Error("Document requires an embedded surface slot");

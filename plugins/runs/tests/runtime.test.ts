@@ -29,11 +29,11 @@ it("uses the real executor catalog and cancels a running selected agent when its
           apiVersion: 1,
           main: "test",
           declarations: {},
-          permissions: ["pal.executors.read"],
-          optionalPermissions: ["pal.executors.read"],
+          permissions: ["yomni.executors.read"],
+          optionalPermissions: ["yomni.executors.read"],
           provides: {
             "example.roles.source": {
-              contract: "pal.executors.source",
+              contract: "yomni.executors.source",
               apiVersion: 1,
             },
           },
@@ -88,7 +88,7 @@ it("uses the real executor catalog and cancels a running selected agent when its
     .poll(async () => (await h.workflow.get(conversation.id))?.run?.status)
     .toBe("cancelled");
   expect(
-    h.runtime.list().find((row) => row.manifest.id === "pal.runs")?.state,
+    h.runtime.list().find((row) => row.manifest.id === "yomni.runs")?.state,
   ).toBe("active");
 });
 it("constructs the real run owner and persists complete long input with an unbound reply", async () => {
@@ -127,7 +127,7 @@ it("constructs the real run owner and persists complete long input with an unbou
 it("preflights missing required support without executing a run owner", async () => {
   const h = await fixture({ noSupport: true });
   expect(
-    h.runtime.list().find((entry) => entry.manifest.id === "pal.runs")?.state,
+    h.runtime.list().find((entry) => entry.manifest.id === "yomni.runs")?.state,
   ).toBe("error");
   expect(h.calls).not.toContain("model");
 });
@@ -301,7 +301,7 @@ it("finishes authorized terminal data outside the inherited tool budget", async 
     path: resource.path,
   });
   const permissionBudget = h.consumerPermissions.filter(
-    (permission) => permission !== "pal.process.spawn",
+    (permission) => permission !== "yomni.process.spawn",
   );
   await h.consumer.withCallPolicy!({ permissionBudget }, () =>
     h.client.start({
@@ -379,7 +379,7 @@ it("reports cleanup failures without changing a durably completed run or skippin
   expect(h.calls).not.toContain("projection.run.failed");
   await h.runtime.close();
   expect(
-    h.runtime.list().find((entry) => entry.manifest.id === "pal.runs")?.error,
+    h.runtime.list().find((entry) => entry.manifest.id === "yomni.runs")?.error,
   ).toContain("Plugin cleanup failed");
   expect(h.calls).toContain("projection.dispose");
 });

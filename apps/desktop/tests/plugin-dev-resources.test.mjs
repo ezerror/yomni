@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it, expect } from "vitest";
 it("preserves nested runtime assets while omitting root development sources", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-plugin-resources-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-plugin-resources-"));
   const source = join(root, "source"),
     target = join(root, "target");
   try {

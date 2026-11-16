@@ -154,7 +154,7 @@ export class ToolExecutor implements AgentToolExecutor {
       | ((
           definition: ToolContribution["definition"],
           context?: ToolContext,
-        ) => boolean) = new Set(["pal.network.fetch"]),
+        ) => boolean) = new Set(["yomni.network.fetch"]),
     private readonly verifyRetainedResult?: (
       source: RegisteredTool,
       originalInput: unknown,
@@ -520,7 +520,7 @@ export class ToolExecutor implements AgentToolExecutor {
         const candidate = result.images;
         const imageLimit =
           call.name === "image_generate" &&
-          this.registry.get(call.name)?.ownerPluginId === "pal.imagegen"
+          this.registry.get(call.name)?.ownerPluginId === "yomni.imagegen"
             ? 35_000_000
             : 1_000_000;
         if (

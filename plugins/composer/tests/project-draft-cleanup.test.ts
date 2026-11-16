@@ -75,7 +75,7 @@ it("starts a new conversation blank and rejects late writes from its previous co
 });
 
 it("restores a typed project lifecycle error in the renderer realm", async () => {
-  const drafts = new Map([["pal.composer.draft.v1:project:new", "keep"]]);
+  const drafts = new Map([["yomni.composer.draft.v1:project:new", "keep"]]);
   vi.stubGlobal("localStorage", {
     get length() {
       return drafts.size;
@@ -106,9 +106,9 @@ it("restores a typed project lifecycle error in the renderer realm", async () =>
 
 it("discards only the removed project's composer drafts after host confirmation", async () => {
   const entries = new Map<string, string>([
-    ["pal.composer.draft.v1:removed:new", "draft"],
-    ["pal.composer.draft.v1:removed:session", "draft"],
-    ["pal.composer.draft.v1:removed-other:new", "keep"],
+    ["yomni.composer.draft.v1:removed:new", "draft"],
+    ["yomni.composer.draft.v1:removed:session", "draft"],
+    ["yomni.composer.draft.v1:removed-other:new", "keep"],
   ]);
   vi.stubGlobal("localStorage", {
     get length() {
@@ -132,7 +132,7 @@ it("discards only the removed project's composer drafts after host confirmation"
   await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
   await applicationServices().projects.remove("removed");
   expect([...entries.keys()]).toEqual([
-    "pal.composer.draft.v1:removed-other:new",
+    "yomni.composer.draft.v1:removed-other:new",
   ]);
   expect(
     drafts.updateComposerDraft(composerDraftKey("removed", "late-session"), {
@@ -140,6 +140,6 @@ it("discards only the removed project's composer drafts after host confirmation"
     }),
   ).toBe(false);
   expect([...entries.keys()]).toEqual([
-    "pal.composer.draft.v1:removed-other:new",
+    "yomni.composer.draft.v1:removed-other:new",
   ]);
 });

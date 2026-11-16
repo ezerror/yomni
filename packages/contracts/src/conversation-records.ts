@@ -7,13 +7,13 @@ export type ConversationRecordJson =
   | readonly ConversationRecordJson[]
   | { readonly [key: string]: ConversationRecordJson };
 
-export const CONVERSATION_RECORDS_OWNER = "pal.conversations";
+export const CONVERSATION_RECORDS_OWNER = "yomni.conversations";
 export const CONVERSATION_RECORDS_QUERY = {
-  contract: "pal.conversations.records.query",
+  contract: "yomni.conversations.records.query",
   apiVersion: 1,
 } as const;
 export const CONVERSATION_RECORDS_WRITE = {
-  contract: "pal.conversations.records.write",
+  contract: "yomni.conversations.records.write",
   apiVersion: 1,
 } as const;
 

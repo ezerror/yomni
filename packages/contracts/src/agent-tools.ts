@@ -8,24 +8,24 @@ import type {
   ToolSettingsSnapshot,
   ToolCatalogEntry,
 } from "./tool-settings";
-export const TOOL_SEARCH_NAME = "pal_tool_search";
-export const TOOL_CALL_NAME = "pal_tool_call";
+export const TOOL_SEARCH_NAME = "yomni_tool_search";
+export const TOOL_CALL_NAME = "yomni_tool_call";
 
 export const AGENT_TOOLS_CATALOG_CONTRACT = {
-  contract: "pal.agent-tools.catalog",
+  contract: "yomni.agent-tools.catalog",
   apiVersion: 1,
 } as const;
 export const AGENT_TOOLS_EXECUTION_CONTRACT = {
-  contract: "pal.agent-tools.execution",
+  contract: "yomni.agent-tools.execution",
   apiVersion: 1,
   transport: "reference",
 } as const;
 export const AGENT_TOOLS_MANAGEMENT_CONTRACT = {
-  contract: "pal.agent-tools.management",
+  contract: "yomni.agent-tools.management",
   apiVersion: 1,
 } as const;
 export const AGENT_TOOLS_APPROVALS_CONTRACT = {
-  contract: "pal.agent-tools.approvals",
+  contract: "yomni.agent-tools.approvals",
   apiVersion: 1,
 } as const;
 export interface AgentToolsExecutionOpen {
@@ -95,9 +95,9 @@ export interface AgentToolView {
 }
 export const AGENT_TOOL_PRESENTATION_SLOTS = ["approval", "result"].map(
   (phase) => ({
-    id: `pal.agent-tools.ui.tool.${phase}`,
+    id: `yomni.agent-tools.ui.tool.${phase}`,
     version: 1,
-    kind: { id: "pal.ui.tool.presentation", version: 1 },
+    kind: { id: "yomni.ui.tool.presentation", version: 1 },
   }),
 );
 

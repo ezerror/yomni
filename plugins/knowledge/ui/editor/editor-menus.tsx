@@ -83,7 +83,7 @@ export function blockTypeItems(
     },
   }));
 }
-export function PalSuggestionMenu(
+export function YomniSuggestionMenu(
   props: SuggestionMenuProps<DefaultReactSuggestionItem>,
 ) {
   return (
@@ -102,7 +102,7 @@ export function PalSuggestionMenu(
   );
 }
 
-export function PalFormattingToolbar({ onLink }: { onLink(): void }) {
+export function YomniFormattingToolbar({ onLink }: { onLink(): void }) {
   const t = useKnowledgeText();
   const editor = useBlockNoteEditor() as KnowledgeEditor;
   const [, refresh] = useState(0);
@@ -205,7 +205,7 @@ const cloneBlocks = (blocks: KnowledgeBlock[]): KnowledgeBlock[] =>
     id: crypto.randomUUID(),
     children: cloneBlocks(block.children ?? []),
   }));
-export function PalSideMenu() {
+export function YomniSideMenu() {
   const t = useKnowledgeText();
   const editor = useBlockNoteEditor() as KnowledgeEditor;
   const state = useExtensionState(SideMenuExtension, { editor });

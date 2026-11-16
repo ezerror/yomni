@@ -123,9 +123,9 @@ async function fixture() {
     };
   }
   runtime.add(
-    source("pal.platform-electron", [], {
-      "pal.platform-electron.window-delivery": {
-        contract: "pal.platform.window-delivery",
+    source("yomni.platform-electron", [], {
+      "yomni.platform-electron.window-delivery": {
+        contract: "yomni.platform.window-delivery",
         apiVersion: 1,
         methods: {
           deliver: {
@@ -146,15 +146,15 @@ async function fixture() {
   );
   for (const [id, contract, permissions] of [
     [
-      "pal.ui-frames",
-      "pal.platform.ui-frames",
-      ["pal.ui-frames.read", "pal.ui-frames.write"],
+      "yomni.ui-frames",
+      "yomni.platform.ui-frames",
+      ["yomni.ui-frames.read", "yomni.ui-frames.write"],
     ],
-    ["pal.runs", "pal.runs.commands", ["pal.runs.execute"]],
+    ["yomni.runs", "yomni.runs.commands", ["yomni.runs.execute"]],
     [
-      "pal.conversation-workflow",
-      "pal.conversations.workflow.query",
-      ["pal.conversation-workflow.read"],
+      "yomni.conversation-workflow",
+      "yomni.conversations.workflow.query",
+      ["yomni.conversation-workflow.read"],
     ],
   ] as const)
     runtime.add(
@@ -179,10 +179,10 @@ async function fixture() {
       apiVersion: 1,
       main: "test",
       permissions: [
-        "pal.browser.control",
-        "pal.fs.read",
-        "pal.fs.write",
-        "pal.composer.write",
+        "yomni.browser.control",
+        "yomni.fs.read",
+        "yomni.fs.write",
+        "yomni.composer.write",
       ],
       consumes: {
         annotations: { ...BROWSER_ANNOTATIONS_CONTRACT, autoBind: true },
@@ -245,7 +245,7 @@ it("uses the actual Browser, Content and Composer owners to add and remove a pro
     id: attachment.id,
   });
   expect(f.deliveries[0]).toMatchObject({
-    caller: "pal.composer",
+    caller: "yomni.composer",
     sessionId: f.sessionId,
     input: {
       topic: COMPOSER_ATTACHMENT_DRAFT_TOPIC,
@@ -285,9 +285,9 @@ it("rechecks the captured page after upload and keeps browsing active when Compo
   ).rejects.toThrow("expired");
   expect(f.deliveries).toEqual([]);
   const enabled = new Set(f.enabled);
-  enabled.delete("pal.composer");
+  enabled.delete("yomni.composer");
   await f.runtime.reconcile(enabled);
   expect(
-    f.runtime.list().find((row) => row.manifest.id === "pal.browser")?.state,
+    f.runtime.list().find((row) => row.manifest.id === "yomni.browser")?.state,
   ).toBe("active");
 });

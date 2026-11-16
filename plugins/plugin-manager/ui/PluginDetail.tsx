@@ -112,12 +112,12 @@ export function PluginDetail({
       )}
       {projectId &&
         projectId !== "independent" &&
-        item.manifest.permissions.includes("pal.fs.read") && (
+        item.manifest.permissions.includes("yomni.fs.read") && (
           <PluginFileAccess
             key={`${item.manifest.id}:${projectId}`}
             owner={item.manifest.id}
             projectId={projectId}
-            canWrite={item.manifest.permissions.includes("pal.fs.write")}
+            canWrite={item.manifest.permissions.includes("yomni.fs.write")}
           />
         )}
       {item.pendingGrant && (

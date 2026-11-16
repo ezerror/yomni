@@ -257,7 +257,7 @@ it("reconnects static consumers when a failed same-ID candidate is replaced by t
 });
 
 it("admits native operations through the replacement connection after a plugin upgrade", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-native-rebind-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-native-rebind-"));
   const cleanupEntered = deferred();
   const cleanup = deferred();
   const reads = vi.fn();

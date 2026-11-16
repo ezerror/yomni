@@ -19,11 +19,11 @@ export interface RegisterUserAccount {
   readonly password: string;
 }
 export const USER_ACCOUNTS_SESSION_CONTRACT = {
-  contract: "pal.user-accounts.session",
+  contract: "yomni.user-accounts.session",
   apiVersion: 2,
 } as const;
 export const USER_ACCOUNTS_AUTHENTICATION_CONTRACT = {
-  contract: "pal.user-accounts.authentication",
+  contract: "yomni.user-accounts.authentication",
   apiVersion: 2,
 } as const;
 export interface UserAccountSessionSnapshot {

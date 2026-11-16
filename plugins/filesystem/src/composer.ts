@@ -96,10 +96,10 @@ function fileIndex(root: string): Promise<FileEntry[]> {
 }
 
 export const workspaceMentions: ComposerContribution = {
-  id: "pal.filesystem.files",
+  id: "yomni.filesystem.files",
   title: "Project files",
   kind: "mentionProvider",
-  requiredPermissions: ["pal.fs.read"],
+  requiredPermissions: ["yomni.fs.read"],
   async search(request, context) {
     if (!context.workspacePath) return { items: [] };
     const offset = Number(request.cursor ?? "0");

@@ -51,10 +51,10 @@ export interface ThemePreferences {
 }
 
 export const THEME_STORAGE_KEY = preferenceKey("theme");
-export const THEME_CHANGE_EVENT = "pal.theme-change";
-export const THEME_PACK_CHANGE_EVENT = "pal.theme-pack-change";
+export const THEME_CHANGE_EVENT = "yomni.theme-change";
+export const THEME_PACK_CHANGE_EVENT = "yomni.theme-pack-change";
 let titlebarBackdrops: readonly TitlebarBackdrop[] = [];
-export const builtinThemeIds: readonly AppearancePreset[] = ["pal", "warm-ink"];
+export const builtinThemeIds: readonly AppearancePreset[] = ["yomni", "warm-ink"];
 export function resolvedThemeMode(mode: ThemeMode): "light" | "dark" {
   return mode === "system"
     ? matchMedia("(prefers-color-scheme: dark)").matches
@@ -81,7 +81,7 @@ export function themeAppearance(
   const id = selectedThemeId(preferences, mode);
   const preset = builtinThemeIds.includes(id as AppearancePreset)
     ? appearancePresets[id as AppearancePreset]
-    : appearancePresets.pal;
+    : appearancePresets.yomni;
   const override =
     mode === "dark" ? preferences.darkAppearance : preferences.lightAppearance;
   const seed = codexThemeSeed(id, mode);
@@ -276,13 +276,13 @@ export function pluginThemeSnapshot(
 }
 
 export const defaultThemePreferences: ThemePreferences = {
-  lightThemeId: "pal",
-  darkThemeId: "pal",
+  lightThemeId: "yomni",
+  darkThemeId: "yomni",
   mode: "system",
   accent: "#4141fd",
   ...defaultTypography,
   appearance: {
-    ...appearancePresets.pal,
+    ...appearancePresets.yomni,
     conversationWidth: 800,
     conversationWidthMode: "fixed",
     conversationPadding: 32,
@@ -317,7 +317,7 @@ export function readThemePreferences(): ThemePreferences {
     ]) {
       if (
         value?.layout === "separated" &&
-        value.palette === "pal" &&
+        value.palette === "yomni" &&
         value.outerSpacing === 8 &&
         value.panelGap === 12 &&
         value.panelRadius === 18
@@ -337,18 +337,18 @@ export function readThemePreferences(): ThemePreferences {
     );
     const migratedId = stored.themePluginId
       ? `plugin:${stored.themePluginId}`
-      : "pal";
+      : "yomni";
     const legacyAccent =
       !stored.lightThemeId &&
       !stored.themePluginId &&
       !(
-        (legacyPreset ?? "pal") === "pal" &&
+        (legacyPreset ?? "yomni") === "yomni" &&
         ["#3978f6", "#ef6624"].includes(stored.accent?.toLowerCase() ?? "")
       ) &&
       /^#[0-9a-f]{6}$/i.test(stored.accent ?? "") &&
       stored.accent!.toLowerCase() !==
         appearancePresetAccents[
-          (legacyPreset ?? "pal") as AppearancePreset
+          (legacyPreset ?? "yomni") as AppearancePreset
         ].toLowerCase()
         ? stored.accent
         : undefined;
@@ -359,14 +359,14 @@ export function readThemePreferences(): ThemePreferences {
         : {}),
       lightThemeId:
         typeof stored.lightThemeId === "string" &&
-        /^(?:pal|warm-ink|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
+        /^(?:yomni|warm-ink|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
           stored.lightThemeId,
         )
           ? stored.lightThemeId
           : migratedId,
       darkThemeId:
         typeof stored.darkThemeId === "string" &&
-        /^(?:pal|warm-ink|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
+        /^(?:yomni|warm-ink|codex:[a-z][a-z0-9-]{0,119}|plugin:[a-z][a-z0-9.-]{0,119})$/.test(
           stored.darkThemeId,
         )
           ? stored.darkThemeId

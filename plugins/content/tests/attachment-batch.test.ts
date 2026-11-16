@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { AttachmentService } from "../src/attachment-service";
 
 it("uploads and resolves all selected files including a file larger than 25 MiB", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-attachment-unrestricted-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-attachment-unrestricted-"));
   try {
     const attachments = new AttachmentService(join(root, "attachments"));
     const files = Array.from({ length: 12 }, (_, index) => ({
@@ -28,7 +28,7 @@ it("uploads and resolves all selected files including a file larger than 25 MiB"
 });
 
 it("rolls back earlier pasted files when a later upload fails", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-attachment-batch-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-attachment-batch-"));
   try {
     const attachments = new AttachmentService(join(root, "attachments"));
     await expect(
@@ -44,7 +44,7 @@ it("rolls back earlier pasted files when a later upload fails", async () => {
 });
 
 it("rolls back earlier selected files when a later import fails", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-attachment-pick-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-attachment-pick-"));
   try {
     const source = join(root, "first.txt");
     await writeFile(source, "first");

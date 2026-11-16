@@ -1,0 +1,11 @@
+{
+  "title": "Pass-through Agent example",
+  "permissions": [],
+  "provides": {
+    "example.pass-through-agent.runtime": {
+      "contract": "yomni.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  }
+}

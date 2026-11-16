@@ -20,9 +20,9 @@ const moduleCaches = new WeakMap<
 
 function sharedModules(): SharedModules {
   const global = globalThis as typeof globalThis & {
-    __palTrustedRenderer?: SharedModules;
+    __yomniTrustedRenderer?: SharedModules;
   };
-  const shared = (global.__palTrustedRenderer ??= {});
+  const shared = (global.__yomniTrustedRenderer ??= {});
   shared.react ??= React;
   return shared;
 }
@@ -38,7 +38,7 @@ async function importPluginModule(
 ): Promise<Record<string, unknown>> {
   const references = [
     ...source.matchAll(
-      /__palTrustedRenderer\.uiFull(?:\.([A-Za-z_$][\w$]*))?/g,
+      /__yomniTrustedRenderer\.uiFull(?:\.([A-Za-z_$][\w$]*))?/g,
     ),
   ];
   if (references.length) {
@@ -50,11 +50,11 @@ async function importPluginModule(
     // Concurrent component requests accumulate in the same public namespace.
     shared.uiFull = { ...shared.uiFull, ...components };
   }
-  if (/__palTrustedRenderer\.uiToolExecution/.test(source))
+  if (/__yomniTrustedRenderer\.uiToolExecution/.test(source))
     shared.uiToolExecution = await import("./tool-execution.js");
-  if (/__palTrustedRenderer\.uiMarkdown\b/.test(source))
+  if (/__yomniTrustedRenderer\.uiMarkdown\b/.test(source))
     shared.uiMarkdown = await import("./markdown.js");
-  if (/__palTrustedRenderer\.uiMarkdownCss/.test(source))
+  if (/__yomniTrustedRenderer\.uiMarkdownCss/.test(source))
     shared.uiMarkdownCss = (await import("./markdown.css?raw")).default;
   const url = URL.createObjectURL(
     new Blob([source], { type: "text/javascript" }),
@@ -86,10 +86,10 @@ export async function loadPluginComponent(
   const module = await pending;
   // The namespace is reusable; each factory call still owns its current platform.
   const exports =
-    typeof module.createPalFrontendModule === "function"
-      ? module.createPalFrontendModule(
+    typeof module.createYomniFrontendModule === "function"
+      ? module.createYomniFrontendModule(
           platform ??
-            (globalThis as { palPlatform?: ApplicationPlatform }).palPlatform,
+            (globalThis as { yomniPlatform?: ApplicationPlatform }).yomniPlatform,
         )
       : module;
   const component = exports[name];
@@ -98,8 +98,8 @@ export async function loadPluginComponent(
     !(component && typeof component === "object" && "$$typeof" in component)
   )
     throw new Error("Invalid plugin component export: " + name);
-  const styles = Array.isArray(exports.__palModuleStyles)
-    ? [...new Set(exports.__palModuleStyles as string[])].join("\n")
+  const styles = Array.isArray(exports.__yomniModuleStyles)
+    ? [...new Set(exports.__yomniModuleStyles as string[])].join("\n")
     : "";
   if (!styles) return component;
   const Component = component as React.ElementType;

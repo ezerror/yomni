@@ -16,7 +16,7 @@ import {
   ResourceLifetime,
 } from "@yomni/plugin-host";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { activate } from "../src/index";
 import { WorkspaceResources } from "../src/resources";
 import { WorkspaceStore } from "../src/store";
@@ -55,23 +55,23 @@ async function fixture() {
       main: "consumer.js",
       declarations: {},
       permissions: [
-        "pal.workspace-resources.manage",
-        "pal.workspace-resources.use",
+        "yomni.workspace-resources.manage",
+        "yomni.workspace-resources.use",
       ],
       consumes: {
         resources: {
-          contract: "pal.workspaces.resources",
+          contract: "yomni.workspaces.resources",
           apiVersion: 1,
           autoBind: true,
         },
         leases: {
-          contract: "pal.workspaces.leases",
+          contract: "yomni.workspaces.leases",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         removals: {
-          contract: "pal.workspaces.removals",
+          contract: "yomni.workspaces.removals",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
@@ -114,21 +114,21 @@ describe("independent workspace resources", () => {
         apiVersion: 1,
         main: "owner.js",
         declarations: {},
-        permissions: ["pal.workspace-resources.manage"],
+        permissions: ["yomni.workspace-resources.manage"],
         consumes: {
           resources: {
-            contract: "pal.workspaces.resources",
+            contract: "yomni.workspaces.resources",
             apiVersion: 1,
             autoBind: true,
           },
           removals: {
-            contract: "pal.workspaces.removals",
+            contract: "yomni.workspaces.removals",
             apiVersion: 1,
             transport: "reference",
             autoBind: true,
           },
           leases: {
-            contract: "pal.workspaces.leases",
+            contract: "yomni.workspaces.leases",
             apiVersion: 1,
             transport: "reference",
             autoBind: true,
@@ -452,7 +452,7 @@ describe("independent workspace resources", () => {
     const handle = host.runtime.services.hostHandle(
       { provider: owner.id, service: `${owner.id}.leases` },
       {
-        contract: "pal.workspaces.leases",
+        contract: "yomni.workspaces.leases",
         apiVersion: 1,
         transport: "reference",
       },
@@ -477,10 +477,10 @@ describe("independent workspace resources", () => {
         version: "1.0.0",
         main: "fixture.js",
         declarations: {},
-        permissions: ["pal.workspace-resources.use"],
+        permissions: ["yomni.workspace-resources.use"],
         consumes: {
           leases: {
-            contract: "pal.workspaces.leases",
+            contract: "yomni.workspaces.leases",
             apiVersion: 1,
             transport: "reference",
             autoBind: true,

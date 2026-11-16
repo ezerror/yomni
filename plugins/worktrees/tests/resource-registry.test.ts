@@ -12,7 +12,7 @@ import type { ServiceHandle, ToolContext } from "@yomni/contracts";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { activate } from "../src/index";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { AgentToolsClient } from "@yomni/plugin-sdk/agent-tools";
 import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
 
@@ -23,7 +23,7 @@ const domainPackages = new Map<
   Awaited<ReturnType<typeof buildPlugin>>
 >();
 async function fixture(t: test.TestContext) {
-  const root = await mkdtemp(join(tmpdir(), "pal-worktree-resources-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-worktree-resources-"));
   const repo = join(root, "repo");
   await mkdir(repo);
   await writeFile(join(repo, "base.txt"), "base\n");
@@ -72,7 +72,7 @@ async function fixture(t: test.TestContext) {
       },
     });
   }
-  const permissionIds = ["pal.app-workspaces.read", "pal.app-workspaces.write"];
+  const permissionIds = ["yomni.app-workspaces.read", "yomni.app-workspaces.write"];
   const permissions = permissionIds.map((id) => ({
     id,
     title: id,
@@ -83,7 +83,7 @@ async function fixture(t: test.TestContext) {
   let prepare: () => Promise<void> = async () => {};
   runtime.add({
     manifest: {
-      id: "pal.app-workspaces",
+      id: "yomni.app-workspaces",
       name: "Binding workflow fixture",
       apiVersion: 1,
       version: "1.0.0",
@@ -92,8 +92,8 @@ async function fixture(t: test.TestContext) {
       contributions: ["permissions"],
       declarations: { provides: { permissions } },
       provides: {
-        "pal.app-workspaces.bindings": {
-          contract: "pal.conversations.workspaces",
+        "yomni.app-workspaces.bindings": {
+          contract: "yomni.conversations.workspaces",
           apiVersion: 1,
         },
       },
@@ -102,8 +102,8 @@ async function fixture(t: test.TestContext) {
       activate: async () => ({
         permissions,
         services: {
-          "pal.app-workspaces.bindings": {
-            contract: "pal.conversations.workspaces",
+          "yomni.app-workspaces.bindings": {
+            contract: "yomni.conversations.workspaces",
             apiVersion: 1,
             methods: {
               snapshot: {
@@ -163,41 +163,41 @@ async function fixture(t: test.TestContext) {
       main: "worker.js",
       declarations: {},
       permissions: [
-        "pal.workspace-resources.manage",
-        "pal.workspace-resources.use",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
-        "pal.agent-support.manage",
-        "pal.fs.read",
-        "pal.fs.write",
-        "pal.process.spawn",
-        "pal.storage.read",
-        "pal.storage.write",
+        "yomni.workspace-resources.manage",
+        "yomni.workspace-resources.use",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
+        "yomni.agent-support.manage",
+        "yomni.fs.read",
+        "yomni.fs.write",
+        "yomni.process.spawn",
+        "yomni.storage.read",
+        "yomni.storage.write",
       ],
       consumes: {
         tools: {
-          contract: "pal.agent-tools.execution",
+          contract: "yomni.agent-tools.execution",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         toolsManagement: {
-          contract: "pal.agent-tools.management",
+          contract: "yomni.agent-tools.management",
           apiVersion: 1,
           autoBind: true,
         },
         preparation: {
-          contract: "pal.agent-support.workspace-preparation",
+          contract: "yomni.agent-support.workspace-preparation",
           apiVersion: 1,
           autoBind: true,
         },
         resources: {
-          contract: "pal.workspaces.resources",
+          contract: "yomni.workspaces.resources",
           apiVersion: 1,
           autoBind: true,
         },
         leases: {
-          contract: "pal.workspaces.leases",
+          contract: "yomni.workspaces.leases",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
@@ -213,9 +213,9 @@ async function fixture(t: test.TestContext) {
   await runtime.reconcile(
     new Set([
       workspace.manifest.id,
-      "pal.app-workspaces",
-      "pal.agent-tools",
-      "pal.agent-support",
+      "yomni.app-workspaces",
+      "yomni.agent-tools",
+      "yomni.agent-support",
       worktrees.id,
       worker,
     ]),
@@ -233,7 +233,7 @@ async function fixture(t: test.TestContext) {
   );
   assert.equal(worktreeHandles.workspaceLeases, undefined);
   assert.equal(
-    worktrees.permissions.includes("pal.workspace-resources.use"),
+    worktrees.permissions.includes("yomni.workspace-resources.use"),
     true,
   );
   const resources = new WorkspaceResourceClient(
@@ -271,14 +271,14 @@ async function fixture(t: test.TestContext) {
     return value;
   };
   const command = (name: string, input: unknown) => {
-    const id = `pal.worktrees.project.${name}`;
+    const id = `yomni.worktrees.project.${name}`;
     return runtime.commands.executeBound(
       worktrees.id,
       id,
       input,
       context,
       {
-        id: "pal.worktrees.project",
+        id: "yomni.worktrees.project",
         sessionId: context.sessionId,
         projectId: context.projectId!,
         locale: "en",
@@ -320,7 +320,7 @@ async function fixture(t: test.TestContext) {
 test("the registered environment accepts a startup request with no project or workspace", async (t) => {
   const host = await fixture(t);
   const view = await host.runtime.ui.request(
-    { id: "pal.worktrees.environment", sessionId: "", locale: "en" },
+    { id: "yomni.worktrees.environment", sessionId: "", locale: "en" },
     { sessionId: "", runId: "startup", signal: new AbortController().signal },
   );
   assert.equal(view.badge, "此计算机");
@@ -339,8 +339,8 @@ test("worktree creation, scanning, selection and preparation use the same regist
     5,
   );
   assert.deepEqual(host.contribution().slotContributions![0]!.commands, [
-    "pal.worktrees.project.load",
-    "pal.worktrees.project.select",
+    "yomni.worktrees.project.load",
+    "yomni.worktrees.project.select",
   ]);
   const created = (await host.tool("create", {
     name: "Managed",

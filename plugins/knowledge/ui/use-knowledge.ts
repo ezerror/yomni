@@ -63,7 +63,7 @@ export function useKnowledge(yomni: WorkbenchApi) {
   }>();
   const [ocrMode, setOcrMode] = useState(() => {
     try {
-      return localStorage.getItem("pal.knowledge.ocr") === "local"
+      return localStorage.getItem("yomni.knowledge.ocr") === "local"
         ? "local"
         : "off";
     } catch {
@@ -551,13 +551,13 @@ export function useKnowledge(yomni: WorkbenchApi) {
       );
       setProgress(undefined);
       if (!ok) throw new Error(t("Image was not uploaded. Try again."));
-      return "pal-asset:" + id;
+      return "yomni-asset:" + id;
     });
   const resolveAsset = (url: string): Promise<string> => {
-    if (!url.startsWith("pal-asset:")) return Promise.resolve(url);
+    if (!url.startsWith("yomni-asset:")) return Promise.resolve(url);
     const document = draftRef.current?.id;
     if (!document) return Promise.reject(new Error(t("Document closed")));
-    const id = url.slice("pal-asset:".length),
+    const id = url.slice("yomni-asset:".length),
       key = document + ":" + id;
     let existing = assetCache.current.get(key);
     if (existing) return existing;
@@ -605,7 +605,7 @@ export function useKnowledge(yomni: WorkbenchApi) {
       let source =
         format === "json" ? JSON.stringify(current, null, 2) : current.content;
       const images = [
-        ...new Set(source.match(/pal-asset:[a-zA-Z0-9-]+/g) ?? []),
+        ...new Set(source.match(/yomni-asset:[a-zA-Z0-9-]+/g) ?? []),
       ];
       if (images.length) {
         const { zipSync, strToU8 } = await import("fflate");
@@ -624,7 +624,7 @@ export function useKnowledge(yomni: WorkbenchApi) {
               } as Record<string, string>
             )[blob.type] ?? "img";
           const path =
-            "assets/" + image.slice("pal-asset:".length) + "." + extension;
+            "assets/" + image.slice("yomni-asset:".length) + "." + extension;
           files[path] = new Uint8Array(await blob.arrayBuffer());
           source = source.split(image).join(path);
         }

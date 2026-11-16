@@ -22,20 +22,20 @@ const info = (value: any) => ({
   isSymbolicLink: () => value.symlink,
 });
 export const realpath = (path: string): Promise<string> =>
-  execute("pal.fs.read", { operation: "realpath", path });
+  execute("yomni.fs.read", { operation: "realpath", path });
 export const readlink = (path: string): Promise<string> =>
-  execute("pal.fs.read", { operation: "readlink", path });
+  execute("yomni.fs.read", { operation: "readlink", path });
 export const lstat = async (path: string) =>
-  info(await execute("pal.fs.read", { operation: "lstat", path }));
+  info(await execute("yomni.fs.read", { operation: "lstat", path }));
 export async function readFile(path: string, encoding?: "utf8"): Promise<any> {
-  const result = await execute("pal.fs.read", {
+  const result = await execute("yomni.fs.read", {
     path,
     encoding: encoding ?? "base64",
   });
   return encoding ? result.content : Buffer.from(result.content, "base64");
 }
 export async function opendir(path: string) {
-  const entries = (await execute("pal.fs.read", {
+  const entries = (await execute("yomni.fs.read", {
     operation: "list",
     path,
   })) as any[];

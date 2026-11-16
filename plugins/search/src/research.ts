@@ -16,7 +16,7 @@ export async function researchProject(
   const groups = await Promise.all(
     input.queries.map(async (query, index) => {
       try {
-        const result = (await commands.execute("pal.search.content", {
+        const result = (await commands.execute("yomni.search.content", {
           ...query,
           offset: 0,
           limit: 12,

@@ -35,14 +35,14 @@ async function fixture(
   script = true,
   dependencies: Record<string, string> = { "is-number": "7.0.0" },
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-real-pnpm-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-real-pnpm-"));
   roots.push(root);
   const directory = join(root, "package");
   await mkdir(join(directory, "dist"), { recursive: true });
   await writeFile(
     join(directory, "package.json"),
     JSON.stringify({
-      name: "@example/pal-install-fixture",
+      name: "@example/yomni-install-fixture",
       version,
       type: "module",
       exports: "./dist/index.js",
@@ -57,16 +57,16 @@ async function fixture(
             }
           : {}),
       },
-      pal: {
+      yomni: {
         id: "example.install",
         apiVersion: 1,
         runtime: "node",
-        manifest: "./dist/pal-manifest.json",
+        manifest: "./dist/yomni-manifest.json",
       },
     }),
   );
   await writeFile(
-    join(directory, "dist/pal-manifest.json"),
+    join(directory, "dist/yomni-manifest.json"),
     JSON.stringify({ title: "Install fixture", permissions: [] }),
   );
   await writeFile(
@@ -111,7 +111,7 @@ describe("pnpm-backed plugin preparation", () => {
         signal,
         undefined,
         undefined,
-        ["@example/pal-install-fixture@1.0.0"],
+        ["@example/yomni-install-fixture@1.0.0"],
         { offline: true, network },
       );
       expect(result.ready).toBe(true);
@@ -120,7 +120,7 @@ describe("pnpm-backed plugin preparation", () => {
         await readFile(
           join(
             result.directory,
-            "node_modules/@example/pal-install-fixture/UNEXPECTED_SCRIPT",
+            "node_modules/@example/yomni-install-fixture/UNEXPECTED_SCRIPT",
           ),
           "utf8",
         ),
@@ -163,7 +163,7 @@ describe("pnpm-backed plugin preparation", () => {
   }, 60000);
 
   it.runIf(
-    (process.env.YOMNI_REAL_PNPM_TEST ?? process.env.PAL_REAL_PNPM_TEST) ===
+    (process.env.YOMNI_REAL_PNPM_TEST) ===
       "1",
   )(
     "runs explicitly approved dependency builds through pnpm",
@@ -177,7 +177,7 @@ describe("pnpm-backed plugin preparation", () => {
       const blocked = await service.installTarball(archive, sha256, signal);
       expect(blocked.ready).toBe(false);
       expect(blocked.receipt.blockedScripts).toContain(
-        "@example/pal-install-fixture@1.0.0",
+        "@example/yomni-install-fixture@1.0.0",
       );
       const ready = await service.installTarball(
         archive,
@@ -192,7 +192,7 @@ describe("pnpm-backed plugin preparation", () => {
         await readFile(
           join(
             ready.directory,
-            "node_modules/@example/pal-install-fixture/UNEXPECTED_SCRIPT",
+            "node_modules/@example/yomni-install-fixture/UNEXPECTED_SCRIPT",
           ),
           "utf8",
         ),
@@ -211,7 +211,7 @@ describe("pnpm-backed plugin preparation", () => {
         stat(
           join(
             ready.directory,
-            "node_modules/@example/pal-install-fixture/UNEXPECTED_PREPARE",
+            "node_modules/@example/yomni-install-fixture/UNEXPECTED_PREPARE",
           ),
         ),
       ).rejects.toMatchObject({ code: "ENOENT" });
@@ -232,7 +232,7 @@ describe("pnpm-backed plugin preparation", () => {
   });
 
   it.runIf(
-    (process.env.YOMNI_REAL_PNPM_TEST ?? process.env.PAL_REAL_PNPM_TEST) ===
+    (process.env.YOMNI_REAL_PNPM_TEST) ===
       "1",
   )(
     "installs real npm dependencies without scripts or host module injection",
@@ -255,18 +255,18 @@ describe("pnpm-backed plugin preparation", () => {
           await stat(
             join(
               result.directory,
-              "node_modules/@example/pal-install-fixture/dist/index.js",
+              "node_modules/@example/yomni-install-fixture/dist/index.js",
             ),
           )
         ).nlink,
       ).toBe(1);
       expect(result.receipt.blockedScripts).toEqual([
-        "@example/pal-install-fixture@1.0.0",
+        "@example/yomni-install-fixture@1.0.0",
       ]);
       expect(result.receipt.pnpm).toBe("11.28.5");
       const packageDirectory = join(
         result.directory,
-        "node_modules/@example/pal-install-fixture",
+        "node_modules/@example/yomni-install-fixture",
       );
       expect(await readdir(packageDirectory)).not.toContain(
         "UNEXPECTED_SCRIPT",
@@ -279,7 +279,7 @@ describe("pnpm-backed plugin preparation", () => {
           )
         ).result,
       ).toBe(true);
-      const offlineFile = join(root, "plugin.pal.tgz");
+      const offlineFile = join(root, "plugin.yomni.tgz");
       const offline = await packOfflineInstallation(
         result.directory,
         result.generation,
@@ -297,7 +297,7 @@ describe("pnpm-backed plugin preparation", () => {
             pathToFileURL(
               join(
                 restored.directory,
-                "node_modules/@example/pal-install-fixture/dist/index.js",
+                "node_modules/@example/yomni-install-fixture/dist/index.js",
               ),
             ).href
           )
@@ -312,7 +312,7 @@ describe("pnpm-backed plugin preparation", () => {
       await writeFile(
         join(
           restored.directory,
-          "node_modules/@example/pal-install-fixture/dist/index.js",
+          "node_modules/@example/yomni-install-fixture/dist/index.js",
         ),
         "modified",
       );
@@ -338,7 +338,7 @@ describe("pnpm-backed plugin preparation", () => {
         readFile(
           join(
             ready.directory,
-            "node_modules/@example/pal-install-fixture/UNEXPECTED_PREPARE",
+            "node_modules/@example/yomni-install-fixture/UNEXPECTED_PREPARE",
           ),
         ),
       ).rejects.toThrow();

@@ -21,7 +21,7 @@ const script = fileURLToPath(
 );
 
 async function fixture(t) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-worktree-cleanup-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-worktree-cleanup-"));
   const root = join(directory, "worktree");
   const outside = join(directory, "worktree-other");
   await mkdir(root);

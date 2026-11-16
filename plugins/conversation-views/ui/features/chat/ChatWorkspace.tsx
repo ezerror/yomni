@@ -225,10 +225,10 @@ export function ChatWorkspace({
   }, [conversation?.id]);
   const panels = usePanels();
   const { tools, revisions, open: openPluginUi } = usePluginUi();
-  const workbenchItems = useUiPosition("pal.ui.workbench");
-  const headerItems = useUiPosition("pal.conversation.header");
-  const panelItems = useUiPosition("pal.ui.panel");
-  const stageItems = useUiPosition("pal.conversation.stage");
+  const workbenchItems = useUiPosition("yomni.ui.workbench");
+  const headerItems = useUiPosition("yomni.conversation.header");
+  const panelItems = useUiPosition("yomni.ui.panel");
+  const stageItems = useUiPosition("yomni.conversation.stage");
   const descriptors = useMemo(
     () => [...workbenchItems, ...headerItems, ...panelItems, ...stageItems],
     [workbenchItems, headerItems, panelItems, stageItems],
@@ -484,7 +484,7 @@ export function ChatWorkspace({
     (item) =>
       item.conversationView &&
       item.conversationView.placement !== "workbench" &&
-      item.slot === "pal.ui.workbench" &&
+      item.slot === "yomni.ui.workbench" &&
       item.hostRenderer,
   );
   const activeConversationView =
@@ -536,7 +536,7 @@ export function ChatWorkspace({
       (item) =>
         item.id === source.workbenchId &&
         item.owner === source.owner &&
-        item.slot === "pal.conversation.header",
+        item.slot === "yomni.conversation.header",
     );
   const sourceWorkbench =
     source &&
@@ -544,7 +544,7 @@ export function ChatWorkspace({
       (item) =>
         item.id === source.workbenchId &&
         item.owner === source.owner &&
-        item.slot === "pal.ui.workbench",
+        item.slot === "yomni.ui.workbench",
     );
   const sourcePanelTarget = source?.presentation?.panel;
   const sourcePanel =
@@ -553,7 +553,7 @@ export function ChatWorkspace({
       (item) =>
         item.id === sourcePanelTarget.id &&
         item.owner === source?.owner &&
-        item.slot === "pal.ui.panel",
+        item.slot === "yomni.ui.panel",
     );
   const sourceBadge =
     presentation.showSourceBadge === false ? null : (
@@ -596,22 +596,22 @@ export function ChatWorkspace({
       (item) =>
         item.id === taskSource.workbenchId &&
         item.owner === taskSource.owner &&
-        item.slot === "pal.ui.workbench" &&
+        item.slot === "yomni.ui.workbench" &&
         item.hostRenderer,
     );
   const [taskTranscript, setTaskTranscript] = useState(false);
   useEffect(() => setTaskTranscript(false), [conversation?.id]);
   const stageDescriptor = descriptors.find(
-    (item) => item.slot === "pal.conversation.stage" && item.stage,
+    (item) => item.slot === "yomni.conversation.stage" && item.stage,
   );
   const [stageMode, setStageMode] = useState(
-    () => localStorage.getItem("pal.conversation-stage") === "on",
+    () => localStorage.getItem("yomni.conversation-stage") === "on",
   );
   const stagePanel = descriptors.find(
     (item) =>
       item.stageId === stageDescriptor?.id &&
       item.owner === stageDescriptor?.owner &&
-      item.slot === "pal.ui.panel",
+      item.slot === "yomni.ui.panel",
   );
   const stageTab = panels.tabs.find(
     (tab) => tab.stageId === stageDescriptor?.id,
@@ -659,13 +659,13 @@ export function ChatWorkspace({
         localizeMetadata(stagePanel.launcher!, i18n.language).title,
       );
       setStageMode(false);
-      localStorage.setItem("pal.conversation-stage", "off");
+      localStorage.setItem("yomni.conversation-stage", "off");
     } else if (value === "immersive") {
       moveStage(stageHome.current);
       if (stageTab) panels.close(stageTab.key);
       if (panels.visible) panels.toggle();
       setStageMode(true);
-      localStorage.setItem("pal.conversation-stage", "on");
+      localStorage.setItem("yomni.conversation-stage", "on");
     }
   };
   useEffect(() => {
@@ -1124,7 +1124,7 @@ export function ChatWorkspace({
     }
     const next = !stageMode;
     setStageMode(next);
-    localStorage.setItem("pal.conversation-stage", next ? "on" : "off");
+    localStorage.setItem("yomni.conversation-stage", next ? "on" : "off");
   };
   const visibleMessages = useMemo(() => {
     const saved = conversation?.messages ?? [];

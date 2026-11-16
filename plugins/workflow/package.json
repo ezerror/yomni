@@ -5,7 +5,7 @@
   "description": "Visual workflows with manual triggers and selectable agents",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE",
     "THIRD_PARTY_NOTICES"
@@ -31,11 +31,11 @@
     "typescript": "^5.9.2",
     "vitest": "^3.2.7"
   },
-  "pal": {
-    "id": "pal.workflow",
+  "yomni": {
+    "id": "yomni.workflow",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

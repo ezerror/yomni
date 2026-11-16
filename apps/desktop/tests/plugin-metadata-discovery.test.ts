@@ -24,7 +24,7 @@ import { writePluginPackage } from "./fixtures/plugin-package";
 
 const roots: string[] = [];
 const links: string[] = [];
-const marker = "__palMetadataDiscoveryExecuted";
+const marker = "__yomniMetadataDiscoveryExecuted";
 const globals = globalThis as typeof globalThis & Record<string, unknown>;
 afterEach(async () => {
   delete globals[marker];
@@ -38,7 +38,7 @@ afterEach(async () => {
 });
 
 async function temporary() {
-  const root = await mkdtemp(join(tmpdir(), "pal-metadata-discovery-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-metadata-discovery-"));
   roots.push(root);
   return root;
 }
@@ -239,24 +239,24 @@ describe("metadata-only plugin discovery", () => {
   it("reads complete large metadata and still validates JSON and resource paths", async () => {
     const directory = await fixture(false);
     await writeFile(
-      join(directory, "pal-manifest.json"),
+      join(directory, "yomni-manifest.json"),
       " ".repeat(2 * 1024 * 1024 + 1) +
         JSON.stringify({ title: "Large declaration", permissions: [] }),
     );
     await expect(
       localPluginSource(directory, { discovery: "metadata" }),
     ).resolves.toBeDefined();
-    await writeFile(join(directory, "pal-manifest.json"), "{ invalid json");
+    await writeFile(join(directory, "yomni-manifest.json"), "{ invalid json");
     await expect(
       localPluginSource(directory, { discovery: "metadata" }),
     ).rejects.toThrow();
     const outside = await temporary();
     await writeFile(
-      join(outside, "pal-manifest.json"),
+      join(outside, "yomni-manifest.json"),
       JSON.stringify({ title: "Outside" }),
     );
     await writePluginPackage(directory, model);
-    await rm(join(directory, "pal-manifest.json"));
+    await rm(join(directory, "yomni-manifest.json"));
     // File symlinks require elevated privileges on Windows; a directory junction
     // provides the same escaped-parent case without requiring them.
     const parentLink = join(directory, "declaration");
@@ -269,11 +269,11 @@ describe("metadata-only plugin discovery", () => {
         version: model.version,
         type: "commonjs",
         exports: "./index.cjs",
-        pal: {
+        yomni: {
           id: model.id,
           apiVersion: 1,
           runtime: "node",
-          manifest: "./declaration/pal-manifest.json",
+          manifest: "./declaration/yomni-manifest.json",
         },
       }),
     );

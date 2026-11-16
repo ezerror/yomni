@@ -23,8 +23,8 @@ const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
 const auth = await localAuthFixture();
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
-config.profiles.default.plugins["pal.user-accounts"].config = auth.config;
-config.profiles.default.plugins["pal.computer-use"].enabled = true;
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
+config.profiles.default.plugins["yomni.computer-use"].enabled = true;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
@@ -40,7 +40,7 @@ const env = {
 for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_CONFIG",
-  "PAL_CONFIG",
+  "YOMNI_CONFIG",
   "YOMNI_DEV_BRIDGE_DIR",
 ])
   delete env[key];
@@ -57,7 +57,7 @@ const labels = (id) =>
 const call = (alias, method, input) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -68,7 +68,7 @@ async function open() {
   });
   await page.waitForTimeout(250);
   await page.evaluate(() =>
-    window.dispatchEvent(new CustomEvent("pal.open-settings")),
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
   await expect(nav("常规")).toBeVisible({ timeout: 30000 });
 }
@@ -111,9 +111,9 @@ try {
     timeout: 45000,
   });
   await page.evaluate(() => {
-    localStorage.setItem("pal.locale", "zh-CN");
+    localStorage.setItem("yomni.locale", "zh-CN");
     localStorage.setItem(
-      "pal.settings.navigation.v2",
+      "yomni.settings.navigation.v2",
       JSON.stringify({
         groups: [
           {
@@ -121,14 +121,14 @@ try {
             items: [
               "builtin:general",
               "builtin:theme",
-              "slot:pal.storage-usage.settings",
+              "slot:yomni.storage-usage.settings",
             ],
           },
           { id: "models", name: "模型与连接", items: [] },
           {
             id: "plugins",
             name: "插件与运行",
-            items: ["slot:pal.network-proxy.settings"],
+            items: ["slot:yomni.network-proxy.settings"],
           },
           { id: "other", name: "其他设置", items: [] },
         ],
@@ -136,7 +136,7 @@ try {
     );
   });
   await page.reload();
-  await page.waitForFunction(() => !!globalThis.palPlatform?.services);
+  await page.waitForFunction(() => !!globalThis.yomniPlatform?.services);
   await open();
   await resizeNativeWorkbench(app, page, 1100, 1020);
   await expect
@@ -198,7 +198,7 @@ try {
           .pages()
           .find(
             (item) =>
-              item.url().startsWith("pal-plugin-ui:") &&
+              item.url().startsWith("yomni-plugin-ui:") &&
               item.url().includes("settings.html"),
           );
         return !!guest;
@@ -273,7 +273,7 @@ try {
   });
   await page.waitForTimeout(250);
   await page.evaluate(() =>
-    window.dispatchEvent(new CustomEvent("pal.open-settings")),
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
   await expect(nav("Appearance")).toBeVisible({ timeout: 30000 });
   await expect(nav("Network")).toBeVisible();

@@ -1,16 +1,16 @@
 import type { ToolContext, ToolDefinition, ToolInputPreview } from "./plugins";
 
 export const TOOL_PROVIDER_CONTRACT = {
-  contract: "pal.tools.provider",
+  contract: "yomni.tools.provider",
   apiVersion: 1,
   transport: "reference",
 } as const;
 export const TOOL_AUTHORIZATIONS_CONTRACT = {
-  contract: "pal.tools.authorizations",
+  contract: "yomni.tools.authorizations",
   apiVersion: 1,
   transport: "reference",
 } as const;
-export const TOOL_AUTHORIZATION_PERMISSION = "pal.agent-tools.authorize";
+export const TOOL_AUTHORIZATION_PERMISSION = "yomni.agent-tools.authorize";
 export type ToolAuthorizationPhase =
   | "validate"
   | "prepare"
@@ -85,12 +85,12 @@ export function toolProviderServiceId(owner: string): string {
 
 /** Tool policies and final observations use separate permission boundaries. */
 export const TOOL_GUARDS_CONTRACT = {
-  contract: "pal.tools.guards",
+  contract: "yomni.tools.guards",
   apiVersion: 1,
   transport: "reference",
 } as const;
 export const TOOL_RESULTS_CONTRACT = {
-  contract: "pal.tools.results",
+  contract: "yomni.tools.results",
   apiVersion: 1,
   transport: "reference",
 } as const;

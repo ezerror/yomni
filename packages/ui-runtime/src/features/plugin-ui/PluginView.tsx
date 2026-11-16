@@ -688,10 +688,10 @@ function PluginForm({
 function OpenUiSlot({ target, label }: { target: string; label: string }) {
   const { open } = usePluginUi();
   const panels = usePanels();
-  const panel = useUiPosition("pal.ui.panel").find(
+  const panel = useUiPosition("yomni.ui.panel").find(
     (item) => item.id === target,
   );
-  const header = useUiPosition("pal.conversation.header").find(
+  const header = useUiPosition("yomni.conversation.header").find(
     (item) => item.id === target,
   );
   return (

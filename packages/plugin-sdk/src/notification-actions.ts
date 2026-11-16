@@ -8,7 +8,7 @@ import {
   type NotificationActionInvocation,
 } from "@yomni/contracts/notifications-entry";
 import { assertServiceCallPermissions } from "./service-authority";
-import { withPalOperationContext } from "./pal-binding";
+import { withYomniOperationContext } from "./yomni-binding";
 
 /** Action callbacks stay in their source generation; the notification owner sends only values. */
 export function createNotificationActions(
@@ -27,10 +27,10 @@ export function createNotificationActions(
     ...NOTIFICATION_ACTIONS,
     methods: {
       invoke: {
-        requiredPermissions: ["pal.notifications.manage"],
+        requiredPermissions: ["yomni.notifications.manage"],
 
         async call(raw, context) {
-          assertServiceCallPermissions(context, ["pal.notifications.manage"]);
+          assertServiceCallPermissions(context, ["yomni.notifications.manage"]);
           const input = raw as NotificationActionInvocation;
           if (
             !input ||
@@ -49,7 +49,7 @@ export function createNotificationActions(
             throw new Error(
               "This action is no longer available. Open the original conversation to continue",
             );
-          await withPalOperationContext(
+          await withYomniOperationContext(
             host,
             {
               ...(context.projectId ? { projectId: context.projectId } : {}),

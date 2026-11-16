@@ -179,7 +179,7 @@ export async function syncBundledPlugin(
     },
   );
   const prepared = JSON.parse(await readFile(resultFile, "utf8"));
-  const name = pkg.pal.id.replace(/^pal\./, "");
+  const name = pkg.yomni.id.replace(/^yomni\./, "");
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name))
     throw new Error("Invalid first-party source identity");
   const entry = { ...prepared, directory: name, source };
@@ -241,7 +241,7 @@ if (
       const sourceRoot = git(["rev-parse", "--show-toplevel"]);
       if (
         resolve(sourceRoot) !== workspace ||
-        !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/(?:yomni|pal)(?:\.git)?$/.test(
+        !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/(?:yomni|yomni)(?:\.git)?$/.test(
           repository,
         )
       )

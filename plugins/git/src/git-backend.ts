@@ -17,7 +17,7 @@ async function runGit(
   binary: boolean,
 ): Promise<Buffer> {
   signal.throwIfAborted();
-  const resource = (await execute("pal.process.start", {
+  const resource = (await execute("yomni.process.start", {
     mode: "pipe",
     lifetime: "request",
     executable: "git",
@@ -51,7 +51,7 @@ async function runGit(
   try {
     for (;;) {
       signal.throwIfAborted();
-      const result = (await execute("pal.process.read", {
+      const result = (await execute("yomni.process.read", {
         processId: resource.processId,
         cursor,
         maxChars: 65536,
@@ -83,7 +83,7 @@ async function runGit(
       return Buffer.concat(chunks);
     }
   } finally {
-    await execute("pal.process.release", {
+    await execute("yomni.process.release", {
       processId: resource.processId,
     }).catch(() => {});
   }

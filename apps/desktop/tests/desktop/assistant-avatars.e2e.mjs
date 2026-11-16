@@ -22,8 +22,8 @@ const config = join(artifacts, "default.yml");
 await writeFile(
   config,
   (await readFile(join(appRoot, "config/default.yml"), "utf8")).replace(
-    "pal.user-accounts: { enabled: true }",
-    "pal.user-accounts: { enabled: false }",
+    "yomni.user-accounts: { enabled: true }",
+    "yomni.user-accounts: { enabled: false }",
   ),
 );
 const bootstrap = join(artifacts, "bootstrap.mjs");
@@ -69,7 +69,7 @@ try {
     if (["error", "warning"].includes(message.type()))
       logs.push(message.text());
   });
-  await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await page.reload();
   await page
@@ -256,7 +256,7 @@ try {
     .getByRole("button", { name: "返回聊天", exact: true })
     .click();
   await expect(contact.locator("img")).toHaveAttribute("src", wizardSrc);
-  await page.evaluate(() => localStorage.setItem("pal.locale", "en"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await resizeNativeWorkbench(application, page, 1180, 820);
   await page.reload();

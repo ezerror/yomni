@@ -13,7 +13,7 @@ import { createDynamicToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import { createSkillSource } from "@yomni/plugin-sdk/skill-source";
 import { ModelConnectionTasksClient } from "@yomni/plugin-sdk/model-cli";
 import definition from "./tool-definition.json";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 const guidance = `# Image generation
@@ -109,7 +109,7 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
           {
             connectionId: input.connectionId ?? "",
             ...(input.cliModel ? { model: input.cliModel } : {}),
-            capability: "pal.connection.image-generation",
+            capability: "yomni.connection.image-generation",
             content: `Generate exactly one image, or edit the supplied references.\nRequested size: ${input.size ?? "auto"}. Requested quality: ${input.quality ?? "auto"}. These are preferences; do not claim unsupported settings were enforced.\n\n${input.prompt}`,
             references,
           },
@@ -208,14 +208,14 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
         async run(input, execution) {
           execution.context.signal.throwIfAborted();
           switch (declaration.id) {
-            case "pal.imagegen.generate":
+            case "yomni.imagegen.generate":
               return generate(input, execution.context);
-            case "pal.imagegen.status":
+            case "yomni.imagegen.status":
               return status(execution.context);
-            case "pal.imagegen.credentials.save":
+            case "yomni.imagegen.credentials.save":
               await service.save((input as { key: string }).key);
               return status(execution.context);
-            case "pal.imagegen.credentials.clear":
+            case "yomni.imagegen.credentials.clear":
               await service.clear();
               return status(execution.context);
             default:
@@ -228,9 +228,9 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
     ...registered,
     settings: {
       commands: [
-        "pal.imagegen.status",
-        "pal.imagegen.credentials.save",
-        "pal.imagegen.credentials.clear",
+        "yomni.imagegen.status",
+        "yomni.imagegen.credentials.save",
+        "yomni.imagegen.credentials.clear",
       ],
     },
     services: {
@@ -261,9 +261,9 @@ export const activate: PluginModule<DomainPluginContext>["activate"] = async (
                   requiredPermissions: native
                     ? [
                         ...definition.requiredPermissions.filter(
-                          (permission) => permission !== "pal.network.fetch",
+                          (permission) => permission !== "yomni.network.fetch",
                         ),
-                        "pal.process.spawn",
+                        "yomni.process.spawn",
                       ]
                     : definition.requiredPermissions,
                 } as import("@yomni/contracts").ToolDefinition,

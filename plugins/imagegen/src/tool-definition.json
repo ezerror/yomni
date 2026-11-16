@@ -3,11 +3,11 @@
   "title": "Generate image",
   "description": "Generate one image, or edit authorized project images. Images are saved outside the project in an isolated, dated conversation resource directory; display the returned Markdown in the reply. Paid operation: no automatic retries. Configure the independent image model and credential in settings.",
   "requiredPermissions": [
-    "pal.network.fetch",
-    "pal.fs.read",
-    "pal.fs.write",
-    "pal.models.generate",
-    "pal.storage.read"
+    "yomni.network.fetch",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.models.generate",
+    "yomni.storage.read"
   ],
   "inputSchema": {
     "type": "object",

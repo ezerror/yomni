@@ -184,8 +184,8 @@ export class ProjectClones {
   start(input: ProjectCloneInput, locale = "en"): Promise<ProjectCloneStatus> {
     if (!this.host.tasks) throw new Error("Project cloning is unavailable");
     if (
-      !this.host.grantedPermissions.has("pal.process.spawn") ||
-      !this.host.grantedPermissions.has("pal.fs.write")
+      !this.host.grantedPermissions.has("yomni.process.spawn") ||
+      !this.host.grantedPermissions.has("yomni.fs.write")
     )
       throw new Error("CLONE_PERMISSION_REQUIRED");
     const entry: { task: TaskHandle; path?: string; error?: CloneFailure } = {

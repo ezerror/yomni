@@ -9,7 +9,7 @@ export default function TerminalToolPreview(props: PluginToolRendererProps) {
       signal: new AbortController().signal,
       command: {
         async execute<T>(id: string, input: unknown): Promise<T> {
-          if (id === "pal.terminal.presentation.read")
+          if (id === "yomni.terminal.presentation.read")
             return {
               title: props.title,
               kind: "command",

@@ -57,7 +57,7 @@ export async function defaultApplication(
     script.replace("__EXTENSION__", Buffer.from(extension).toString("base64")),
     "utf16le",
   ).toString("base64");
-  const resource = await fileCommand("pal.process.start", {
+  const resource = await fileCommand("yomni.process.start", {
     mode: "pipe",
     lifetime: "request",
     executable: "powershell.exe",
@@ -70,7 +70,7 @@ export async function defaultApplication(
   try {
     for (;;) {
       signal.throwIfAborted();
-      const response = await fileCommand("pal.process.read", {
+      const response = await fileCommand("yomni.process.read", {
         processId: resource.processId, cursor, maxChars: 65536, waitMs: 500,
       });
       cursor = response.nextCursor;
@@ -93,6 +93,6 @@ export async function defaultApplication(
       };
     }
   } finally {
-    await fileCommand("pal.process.release", { processId: resource.processId }).catch(() => {});
+    await fileCommand("yomni.process.release", { processId: resource.processId }).catch(() => {});
   }
 }

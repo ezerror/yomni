@@ -3,7 +3,7 @@ import { EngineRuntime } from "../src/engine.ts";
 import { defaultConfig } from "../src/types.ts";
 
 // Opt-in end-to-end check with the local DeepSeek model and an isolated daemon.
-const runtime = new EngineRuntime("pal-memory-deepseek-quality", () => {});
+const runtime = new EngineRuntime("yomni-memory-deepseek-quality", () => {});
 try {
   await runtime.start({
     ...defaultConfig,

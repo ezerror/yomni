@@ -22,6 +22,6 @@ export function readPluginManifest(directory: string | URL): PluginManifest {
   const metadata = parsePluginNpmPackage(pkg);
   return parsePluginPackage(
     pkg,
-    JSON.parse(readFileSync(join(root, metadata.pal.manifest), "utf8")),
+    JSON.parse(readFileSync(join(root, metadata.yomni.manifest), "utf8")),
   ).manifest;
 }

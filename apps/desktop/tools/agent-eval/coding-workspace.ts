@@ -46,8 +46,8 @@ export function parseToolCombination(
 export const codingToolPermissions = (combination: CodingToolCombination) =>
   new Set(
     combination === "workspace+search"
-      ? (["pal.fs.read", "pal.fs.write", "pal.process.spawn"] as const)
-      : (["pal.fs.read", "pal.fs.write"] as const),
+      ? (["yomni.fs.read", "yomni.fs.write", "yomni.process.spawn"] as const)
+      : (["yomni.fs.read", "yomni.fs.write"] as const),
   );
 
 export async function codingWorkspace(
@@ -120,7 +120,7 @@ export async function codingWorkspace(
     sources,
     consumerPermissions: [
       ...codingToolPermissions(toolCombination),
-      "pal.agent-support.read",
+      "yomni.agent-support.read",
     ],
     consumes: {
       prompts: { ...AGENT_SUPPORT_PROMPTS_CONTRACT, autoBind: true },
@@ -153,7 +153,7 @@ export async function codingWorkspace(
               ]),
             onResult: (id, input, result, context, signal) => {
               if (
-                id === "pal.process.start" &&
+                id === "yomni.process.start" &&
                 context.toolCallId &&
                 (input as { mode?: string })?.mode === "pipe"
               )

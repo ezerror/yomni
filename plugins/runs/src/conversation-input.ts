@@ -21,9 +21,9 @@ function redactHistory(text: string): string {
   );
 }
 
-export const RUN_EXECUTE = "pal.runs.execute";
-export const RUN_OBSERVE = "pal.runs.read";
-export const RUN_RESPOND = "pal.runs.interact";
+export const RUN_EXECUTE = "yomni.runs.execute";
+export const RUN_OBSERVE = "yomni.runs.read";
+export const RUN_RESPOND = "yomni.runs.interact";
 const target = z
   .object({ sessionId: z.string().uuid(), runId: z.string().uuid().optional() })
   .strict();

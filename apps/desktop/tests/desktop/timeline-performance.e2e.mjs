@@ -101,7 +101,7 @@ try {
     errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.evaluate(async () => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Fixture",
       protocol: "openai-chat",
       baseUrl: "https://example.test/v1",

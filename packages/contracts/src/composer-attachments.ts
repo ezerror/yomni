@@ -1,10 +1,10 @@
 import type { Attachment } from "./session";
 
 export const COMPOSER_ATTACHMENTS_CONTRACT = {
-  contract: "pal.composer.attachments",
+  contract: "yomni.composer.attachments",
   apiVersion: 1,
 } as const;
-export const COMPOSER_ATTACHMENT_DRAFT_TOPIC = "pal.composer.attachments";
+export const COMPOSER_ATTACHMENT_DRAFT_TOPIC = "yomni.composer.attachments";
 export type ComposerAttachmentChange =
   | { readonly attachmentId: string }
   | { readonly removeAnnotationId: string };

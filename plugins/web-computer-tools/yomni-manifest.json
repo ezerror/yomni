@@ -1,0 +1,31 @@
+{
+  "title": "Web and computer tools",
+  "icon": "globe",
+  "category": "web",
+  "author": "Yomni",
+  "requiresHost": {
+    "yomni.plugins.bundle": 1
+  },
+  "locales": {
+    "zh": {
+      "name": "浏览与电脑操作",
+      "description": "浏览网页、搜索网络和操作电脑。"
+    }
+  },
+  "bundle": {
+    "members": [
+      {
+        "id": "yomni.browser",
+        "version": "0.1.2"
+      },
+      {
+        "id": "yomni.websearch",
+        "version": "0.1.2"
+      },
+      {
+        "id": "yomni.computer-use",
+        "version": "0.1.0"
+      }
+    ]
+  }
+}

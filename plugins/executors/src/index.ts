@@ -10,7 +10,7 @@ import {
 } from "@yomni/contracts";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { ExecutorCatalog } from "./owner";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 const scopeInput = z.object({
   projectId: z.string().min(1).max(200).optional(),
@@ -34,7 +34,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      "pal.executors.catalog": {
+      "yomni.executors.catalog": {
         ...EXECUTOR_CATALOG_CONTRACT,
         events: {
           changed: {

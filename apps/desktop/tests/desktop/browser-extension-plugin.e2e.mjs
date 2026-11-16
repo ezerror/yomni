@@ -53,7 +53,7 @@ await Promise.all([
   writeFile(join(extensionRoot, "manifest.json"), manifestText),
   writeFile(
     join(extensionRoot, "content.js"),
-    `document.documentElement.dataset.palExtensionAcceptance=${JSON.stringify(marker)};`,
+    `document.documentElement.dataset.yomniExtensionAcceptance=${JSON.stringify(marker)};`,
   ),
   ...["Popup", "Options"].flatMap((kind) => [
     writeFile(
@@ -168,7 +168,7 @@ async function openBrowser() {
   if (await browser.isVisible()) return;
   const descriptors = await nativeServiceCall(page, "pluginCatalog", "ui");
   const descriptor = descriptors.find(
-    (item) => item.id === "pal.browser.preview",
+    (item) => item.id === "yomni.browser.preview",
   );
   assert(descriptor?.launcher, "The actual Browser launcher must be declared");
   const names = [
@@ -200,7 +200,7 @@ async function openBrowser() {
             .windows()
             .find(
               (candidate) =>
-                candidate.url().startsWith("pal-application:") &&
+                candidate.url().startsWith("yomni-application:") &&
                 new URL(candidate.url()).pathname.endsWith("/menu.html"),
             );
           return (
@@ -237,7 +237,7 @@ async function nativeState() {
         guest: guest.id,
         loaded,
         marker: await guest.executeJavaScript(
-          "document.documentElement.dataset.palExtensionAcceptance ?? ''",
+          "document.documentElement.dataset.yomniExtensionAcceptance ?? ''",
         ),
       };
     },
@@ -485,7 +485,7 @@ try {
     origin,
   );
   const setBrowserEnabled = async (enabled) => {
-    const id = "pal.browser";
+    const id = "yomni.browser";
     const prepared = await nativeServiceCall(
       page,
       "pluginManagement",

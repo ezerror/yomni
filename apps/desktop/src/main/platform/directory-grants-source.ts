@@ -109,21 +109,21 @@ export function directoryGrantsSource(
 ): PluginSource {
   return {
     manifest: parsePluginManifest({
-      id: "pal.native-directory-grants",
+      id: "yomni.native-directory-grants",
       name: "Plugin directory grants",
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.storage.write"],
+      permissions: ["yomni.storage.write"],
       contributions: ["services"],
       provides: {
-        "pal.native-directory-grants.leases": DIRECTORY_GRANTS_CONTRACT,
+        "yomni.native-directory-grants.leases": DIRECTORY_GRANTS_CONTRACT,
       },
       declarations: {
         provides: {
           access: [
             {
-              id: "pal.native-directory-grants.grant",
+              id: "yomni.native-directory-grants.grant",
               title: "Share a plugin directory",
               description:
                 "Allow file operations in a plugin-owned directory for its declared scope until its lease is released.",
@@ -135,7 +135,7 @@ export function directoryGrantsSource(
                 },
               },
               group: {
-                id: "pal.storage",
+                id: "yomni.storage",
                 title: "Plugin storage",
                 locales: { zh: { title: "插件存储" } },
               },
@@ -154,11 +154,11 @@ export function directoryGrantsSource(
     load: async () => ({
       activate: async (host) => ({
         services: {
-          "pal.native-directory-grants.leases": {
+          "yomni.native-directory-grants.leases": {
             ...DIRECTORY_GRANTS_CONTRACT,
             methods: {
               grant: {
-                requiredPermissions: ["pal.storage.write"],
+                requiredPermissions: ["yomni.storage.write"],
                 call: (input, context) =>
                   registry.grant(input, context, host.signal),
               },

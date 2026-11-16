@@ -12,7 +12,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-product-models-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-product-models-"));
   const value = await modelOwnerFixture(root);
   cleanup.push(async () => {
     await value.close();

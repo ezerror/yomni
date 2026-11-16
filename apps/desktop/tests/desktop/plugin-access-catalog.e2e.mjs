@@ -8,8 +8,8 @@ import { createTestRenderer } from "./dev-renderer.mjs";
 
 // Uses installed, locked plugin packages and the real host catalogue. The file
 // chooser selects the real npm .tgz produced by sync:plugins for review. Complete
-// offline .pal.tgz imports install immediately and do not use this review flow.
-const data = await mkdtemp(join(tmpdir(), "pal-plugin-access-"));
+// offline .yomni.tgz imports install immediately and do not use this review flow.
+const data = await mkdtemp(join(tmpdir(), "yomni-plugin-access-"));
 const artifacts = resolve(
   "artifacts/desktop/plugin-access-catalog",
   String(Date.now()),
@@ -87,15 +87,15 @@ try {
     },
   });
   page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   ) {
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "accessreview",
           displayName: "Access review",
           password,
@@ -125,21 +125,21 @@ try {
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  const installed = await page.evaluate(() => window.pal.plugins.list(null));
+  const installed = await page.evaluate(() => window.yomni.plugins.list(null));
   const agents = installed.plugins.find(
-    (plugin) => plugin.manifest.id === "pal.agents",
+    (plugin) => plugin.manifest.id === "yomni.agents",
   );
   assert(agents, "The real bundled agents plugin is installed");
   const access = agents.manifest.declarations.provides.access;
   assert.equal(access.length, 5);
   assert.deepEqual(
     [...new Set(access.map((item) => item.group.id))],
-    ["pal.agents"],
+    ["yomni.agents"],
   );
   assert.equal(access.filter((item) => item.effect === "read").length, 3);
   assert.equal(access.filter((item) => item.effect === "write").length, 2);
   const sourceAgents = JSON.parse(
-    await readFile(resolve("../../plugins/agents/pal-manifest.json"), "utf8"),
+    await readFile(resolve("../../plugins/agents/yomni-manifest.json"), "utf8"),
   );
   assert.deepEqual(
     access,
@@ -170,14 +170,14 @@ try {
   await screenshot("01-installed-list-zh-dark");
   await page
     .getByRole("textbox", { name: "搜索扩展", exact: true })
-    .fill("pal.agents");
+    .fill("yomni.agents");
   await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
   await page.locator(".mu-extension-catalog-item").focus();
   await page.keyboard.press("Enter");
   await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
   const catalogue = page.locator(".mu-extension-access-catalog");
   const provided = catalogue.locator('[data-access-role="provided"]');
-  const group = provided.locator('[data-access-group="pal.agents"]');
+  const group = provided.locator('[data-access-group="yomni.agents"]');
   const rows = group.locator(".mu-extension-access-row");
   await expect(rows).toHaveCount(5);
   await expect(provided.locator(".mu-extension-access-group")).toHaveCount(1);
@@ -212,11 +212,11 @@ try {
     name: "搜索能力",
     exact: true,
   });
-  await search.fill("pal.agents.settings.save");
+  await search.fill("yomni.agents.settings.save");
   await expect(rows).toHaveCount(1);
   await expect(rows).toHaveAttribute(
     "data-access-id",
-    "pal.agents.settings.save",
+    "yomni.agents.settings.save",
   );
   await search.fill("scope");
   await expect(rows).toHaveCount(2);
@@ -241,11 +241,11 @@ try {
     .click();
   const publicCatalogue = catalogue.locator('[data-access-role="catalog"]');
   await expect(
-    publicCatalogue.locator('[data-access-id^="pal.agents."]'),
+    publicCatalogue.locator('[data-access-id^="yomni.agents."]'),
   ).toHaveCount(0);
-  await search.fill("pal.browser.tool.devtools");
+  await search.fill("yomni.browser.tool.devtools");
   const devtools = publicCatalogue.locator(
-    '[data-access-id="pal.browser.tool.devtools"]',
+    '[data-access-id="yomni.browser.tool.devtools"]',
   );
   await expect(devtools).toHaveCount(1);
   for (const effect of ["读取", "写入"]) {
@@ -313,7 +313,7 @@ try {
   await expect(compact).toBeVisible();
   await expect(
     compact.locator(
-      '[data-access-role="provided"] [data-access-group="pal.agents"] .mu-extension-access-row',
+      '[data-access-role="provided"] [data-access-group="yomni.agents"] .mu-extension-access-row',
     ),
   ).toHaveCount(5);
   await expect(compact.locator(".mu-extension-access-toolbar")).toHaveCount(0);
@@ -323,13 +323,13 @@ try {
   await compact.scrollIntoViewIfNeeded();
   await screenshot("12-installation-review-zh-dark");
   const reviewGroup = compact.locator(
-    '[data-access-role="provided"] [data-access-group="pal.agents"]',
+    '[data-access-role="provided"] [data-access-group="yomni.agents"]',
   );
   await reviewGroup.scrollIntoViewIfNeeded();
   await screenshot("13-installation-provided-group", reviewGroup);
   await page.keyboard.press("Escape");
   await expect(review).toHaveCount(0);
-  const afterReview = await page.evaluate(() => window.pal.plugins.list(null));
+  const afterReview = await page.evaluate(() => window.yomni.plugins.list(null));
   assert.deepEqual(
     afterReview.plugins.map((plugin) => [plugin.manifest.id, plugin.state]),
     installed.plugins.map((plugin) => [plugin.manifest.id, plugin.state]),

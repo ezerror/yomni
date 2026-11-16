@@ -88,65 +88,65 @@ it("lists available public skills by default and permits explicit management of 
     sessionId = randomUUID();
   const sources = [
     builtOwnerSource("extensions"),
-    protocol("pal.skills", ["pal.skills.read", "pal.skills.manage"], {
-      "pal.skills.management": {
-        contract: "pal.skills.management",
+    protocol("yomni.skills", ["yomni.skills.read", "yomni.skills.manage"], {
+      "yomni.skills.management": {
+        contract: "yomni.skills.management",
         apiVersion: 1,
         methods: {
           resolve: {
-            requiredPermissions: ["pal.skills.manage"],
+            requiredPermissions: ["yomni.skills.manage"],
             call: async () => {
               throw new Error("Not used by list");
             },
           },
         },
       },
-      "pal.skills.catalog": {
-        contract: "pal.skills.catalog",
+      "yomni.skills.catalog": {
+        contract: "yomni.skills.catalog",
         apiVersion: 1,
         methods: {
           list: {
-            requiredPermissions: ["pal.skills.read"],
+            requiredPermissions: ["yomni.skills.read"],
             call: async () => skills,
           },
         },
       },
     }),
     protocol(
-      "pal.connectors",
-      ["pal.connectors.read", "pal.connectors.write"],
+      "yomni.connectors",
+      ["yomni.connectors.read", "yomni.connectors.write"],
       {
-        "pal.connectors.operations": {
-          contract: "pal.connectors.operations",
+        "yomni.connectors.operations": {
+          contract: "yomni.connectors.operations",
           apiVersion: 1,
           methods: {
             resolveSource: {
-              requiredPermissions: ["pal.connectors.write"],
+              requiredPermissions: ["yomni.connectors.write"],
               call: async () => {
                 throw new Error("Not used by list");
               },
             },
           },
         },
-        "pal.connectors.catalog": {
-          contract: "pal.connectors.catalog",
+        "yomni.connectors.catalog": {
+          contract: "yomni.connectors.catalog",
           apiVersion: 1,
           methods: {
             servers: {
-              requiredPermissions: ["pal.connectors.read"],
+              requiredPermissions: ["yomni.connectors.read"],
               call: servers,
             },
           },
         },
       },
     ),
-    protocol("pal.conversation-workflow", ["pal.conversation-workflow.read"], {
-      "pal.conversation-workflow.query": {
-        contract: "pal.conversations.workflow.query",
+    protocol("yomni.conversation-workflow", ["yomni.conversation-workflow.read"], {
+      "yomni.conversation-workflow.query": {
+        contract: "yomni.conversations.workflow.query",
         apiVersion: 1,
         methods: {
           get: {
-            requiredPermissions: ["pal.conversation-workflow.read"],
+            requiredPermissions: ["yomni.conversation-workflow.read"],
             call: async () => ({ id: sessionId, projectId, messages: [] }),
           },
         },

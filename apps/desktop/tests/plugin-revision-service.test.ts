@@ -44,7 +44,7 @@ const compiler = revisionCompiler(
   revisionCompilerPath(false, "unused", resolve("out/main")),
 );
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "pal-revision-api-"));
+  root = await mkdtemp(join(tmpdir(), "yomni-revision-api-"));
   plugins = new PluginService(join(root, "prefs.json"), join(root, "storage"));
   await plugins.initialize();
   revisions = new PluginRevisionService(
@@ -66,7 +66,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await plugins.close();
   const inside = relative(resolve(tmpdir()), resolve(root));
-  if (isAbsolute(inside) || !inside.startsWith("pal-revision-api-"))
+  if (isAbsolute(inside) || !inside.startsWith("yomni-revision-api-"))
     throw new Error("Invalid cleanup path");
   await rm(root, { recursive: true, force: true });
 });

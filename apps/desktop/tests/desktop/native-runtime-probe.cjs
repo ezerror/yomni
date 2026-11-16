@@ -94,12 +94,12 @@ app.whenReady().then(async () => {
     assert.equal(
       process.versions.electron,
       process.env.YOMNI_NATIVE_EXPECTED_ELECTRON ??
-        process.env.PAL_NATIVE_EXPECTED_ELECTRON,
+        process.env.YOMNI_NATIVE_EXPECTED_ELECTRON,
     );
     assert.equal(
       process.versions.node,
       process.env.YOMNI_NATIVE_EXPECTED_NODE ??
-        process.env.PAL_NATIVE_EXPECTED_NODE,
+        process.env.YOMNI_NATIVE_EXPECTED_NODE,
     );
     const path = join(profile, "native.sqlite");
     let database = new Database(path);

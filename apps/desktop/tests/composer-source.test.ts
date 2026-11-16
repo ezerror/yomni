@@ -13,7 +13,7 @@ const command = (
 });
 const request = { locale: "en", query: "" };
 it("routes explicitly selected new-conversation submissions through their declared local handler", async () => {
-  const permissions = ["pal.runs.schedule", "pal.runs.delegate"],
+  const permissions = ["yomni.runs.schedule", "yomni.runs.delegate"],
     receipt = {
       sessionId: "11111111-1111-4111-8111-111111111111",
       runId: "22222222-2222-4222-8222-222222222222",
@@ -75,17 +75,17 @@ it("admits visible command messages only with the producer conversation-write pe
   ]);
   await expect(
     invalid.call("demo.command", "execute", request),
-  ).rejects.toThrow("pal.history.write");
+  ).rejects.toThrow("yomni.history.write");
   await invalid.close();
   const source = composerSourceFixture(
     "demo",
     [
       command({
-        requiredPermissions: ["pal.history.write"],
+        requiredPermissions: ["yomni.history.write"],
         execute: async () => [{ type: "appendMessage", text: "Done" }],
       }),
     ],
-    ["pal.history.write"],
+    ["yomni.history.write"],
   );
   await expect(
     source.call("demo.command", "execute", request),
@@ -143,7 +143,7 @@ it("rejects invalid ownership, permissions and duplicate entries while preservin
   ).toThrow("ownership");
   expect(() =>
     composerSourceFixture("demo", [
-      command({ requiredPermissions: ["pal.fs.read"] }),
+      command({ requiredPermissions: ["yomni.fs.read"] }),
     ]),
   ).toThrow("permission");
   expect(() => composerSourceFixture("demo", [command(), command()])).toThrow(

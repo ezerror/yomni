@@ -11,26 +11,26 @@ export type { ConfigurationScope } from "./plugin-config";
 export type { McpServerConfig, McpServerStatus } from "./mcp";
 
 export const CONNECTOR_CATALOG_CONTRACT = {
-  contract: "pal.connectors.catalog",
+  contract: "yomni.connectors.catalog",
   apiVersion: 1,
 } as const;
 export const CONNECTOR_OPERATIONS_CONTRACT = {
-  contract: "pal.connectors.operations",
+  contract: "yomni.connectors.operations",
   apiVersion: 1,
 } as const;
 export const CONNECTOR_OAUTH_CONTRACT = {
-  contract: "pal.connectors.oauth",
+  contract: "yomni.connectors.oauth",
   apiVersion: 1,
 } as const;
 /** Explicit access to editable secret configuration, without an execution lease. */
 export const CONNECTOR_CONFIGURATION_READ_CONTRACT = {
-  contract: "pal.connectors.configuration.read",
+  contract: "yomni.connectors.configuration.read",
   apiVersion: 1,
   transport: "clone",
 } as const;
 /** Resolved headers, environment and OAuth material are private execution configuration. */
 export const MCP_CONFIGURATIONS_CONTRACT = {
-  contract: "pal.connectors.mcp-configurations",
+  contract: "yomni.connectors.mcp-configurations",
   apiVersion: 1,
   transport: "reference",
 } as const;

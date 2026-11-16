@@ -184,19 +184,19 @@ test("defaults follow the reference order regardless of contribution registratio
       "notifications",
       "network",
       "accounts",
-      "plugin:pal.pets",
+      "plugin:yomni.pets",
       "storage",
-      "plugin:pal.usage",
+      "plugin:yomni.usage",
     ],
     ["models", "plugins", "connectors"],
     [
-      "plugin:pal.browser",
-      "plugin:pal.terminal",
-      "plugin:pal.agents",
-      "plugin:pal.imagegen",
-      "plugin:pal.computer-use",
-      "plugin:pal.prompt-manager",
-      "plugin:pal.hooks",
+      "plugin:yomni.browser",
+      "plugin:yomni.terminal",
+      "plugin:yomni.agents",
+      "plugin:yomni.imagegen",
+      "plugin:yomni.computer-use",
+      "plugin:yomni.prompt-manager",
+      "plugin:yomni.hooks",
     ],
     ["plugin:example.external"],
   ];
@@ -236,7 +236,7 @@ test("every named category can be removed without losing pages or returning afte
 
 test("an available known page joins its product category while a deleted category remains deleted", () => {
   const layout = defaultSettingsNavigation(entries);
-  const page = { id: "pet", section: "plugin:pal.pets" };
+  const page = { id: "pet", section: "plugin:yomni.pets" };
   assert(
     resolveSettingsNavigation(layout, [
       ...entries,
@@ -255,14 +255,14 @@ test("migration also relocates a disabled product page without losing its stored
   const saved = {
     groups: [
       { id: "application", items: ["general"] },
-      { id: "other", items: ["page:pal.computer-use"] },
+      { id: "other", items: ["page:yomni.computer-use"] },
     ],
   };
   const migrated = migrateSettingsNavigation(saved, entries);
   assert(
     migrated.groups
       .find((group) => group.id === "plugins")
-      .items.includes("page:pal.computer-use"),
+      .items.includes("page:yomni.computer-use"),
   );
 });
 

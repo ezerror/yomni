@@ -11,26 +11,26 @@ import type {
 import type { RunSnapshot } from "./models";
 import type { ConversationRecordHistoryBase } from "./conversation-records";
 
-export const CONVERSATION_WORKFLOW_OWNER = "pal.conversation-workflow";
+export const CONVERSATION_WORKFLOW_OWNER = "yomni.conversation-workflow";
 export const CONVERSATION_WORKFLOW_QUERY = {
-  contract: "pal.conversations.workflow.query",
+  contract: "yomni.conversations.workflow.query",
   apiVersion: 1,
 } as const;
 export const CONVERSATION_WORKFLOW_WRITE = {
-  contract: "pal.conversations.workflow.write",
+  contract: "yomni.conversations.workflow.write",
   apiVersion: 1,
 } as const;
 export const CONVERSATION_WORKFLOW_RUNS = {
-  contract: "pal.conversations.workflow.runs",
+  contract: "yomni.conversations.workflow.runs",
   apiVersion: 1,
 } as const;
 export const CONVERSATION_WORKFLOW_QUEUE = {
-  contract: "pal.conversations.workflow.queue",
+  contract: "yomni.conversations.workflow.queue",
   apiVersion: 1,
 } as const;
 /** Deletion receipts only; this service grants no conversation bodies or editing rights. */
 export const CONVERSATION_WORKFLOW_CLEANUPS = {
-  contract: "pal.conversations.workflow.cleanups",
+  contract: "yomni.conversations.workflow.cleanups",
   apiVersion: 1,
 } as const;
 export interface ConversationCleanupOperations {
@@ -42,7 +42,7 @@ export interface ConversationCleanupChange {
 }
 /** Optional content owner; refs and conversation metadata remain with the record owner. */
 export const CONVERSATION_ATTACHMENT_CONTENT = {
-  contract: "pal.attachments.content",
+  contract: "yomni.attachments.content",
   apiVersion: 1,
 } as const;
 

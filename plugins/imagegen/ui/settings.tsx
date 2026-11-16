@@ -29,7 +29,7 @@ function Settings() {
       const state = await yomni.command.execute<{
         configured: boolean;
         connections?: typeof connections;
-      }>(id === "saveCredential" ? "pal.imagegen.credentials.save" : id === "clearCredential" ? "pal.imagegen.credentials.clear" : "pal.imagegen.status", id === "saveCredential" ? { key: value } : {});
+      }>(id === "saveCredential" ? "yomni.imagegen.credentials.save" : id === "clearCredential" ? "yomni.imagegen.credentials.clear" : "yomni.imagegen.status", id === "saveCredential" ? { key: value } : {});
       setConfigured(state.configured);
       setConnections(state.connections ?? []);
     } catch {

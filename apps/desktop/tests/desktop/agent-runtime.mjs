@@ -5,7 +5,7 @@ export async function enableDefaultAgent(application, page) {
   const catalog = await nativeServiceCall(page, "pluginCatalog", "list", {});
   if (
     catalog.plugins.some(
-      (p) => p.manifest.id === "pal.default-agent" && p.effectiveEnabled,
+      (p) => p.manifest.id === "yomni.default-agent" && p.effectiveEnabled,
     )
   )
     return;
@@ -21,10 +21,10 @@ export async function enableDefaultAgent(application, page) {
       page,
       "pluginManagement",
       "prepareEnable",
-      { id: "pal.default-agent", enabled: true },
+      { id: "yomni.default-agent", enabled: true },
     );
     await nativeServiceCall(page, "pluginManagement", "setEnabled", {
-      id: "pal.default-agent",
+      id: "yomni.default-agent",
       enabled: true,
       token: ticket.token,
     });

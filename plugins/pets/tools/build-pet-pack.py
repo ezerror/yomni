@@ -12,7 +12,7 @@ def main() -> None:
     args = parser.parse_args()
     source = args.source.resolve()
     manifest = json.loads((source / "pet.json").read_text(encoding="utf-8"))
-    manifest["format"] = "pal.pet"
+    manifest["format"] = "yomni.pet"
     manifest["formatVersion"] = 1
     assets = set()
     if "animationSet" in manifest:

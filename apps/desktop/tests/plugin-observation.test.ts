@@ -13,7 +13,7 @@ const event = {
 it("cancels deleted-source work without cancelling another session, and rejects already cancelled sources", async () => {
   const signals = new Map<string, AbortSignal>();
   const runtime = await setup(
-    ["pal.runs.observe"],
+    ["yomni.runs.observe"],
     async (observed, services) => {
       signals.set(observed.sessionId, services.signal);
       await new Promise<void>((resolve) =>
@@ -89,7 +89,7 @@ it("requires observation permission and isolates project evidence", async () => 
   await denied.observeRun(event, async () => "");
   expect(observer).not.toHaveBeenCalled();
   await denied.close();
-  const allowed = await setup(["pal.runs.observe"], observer);
+  const allowed = await setup(["yomni.runs.observe"], observer);
   await allowed.observeRun({ ...event, projectId: "b" }, async () => "");
   expect(observer).not.toHaveBeenCalled();
   await allowed.observeRun(event, async () => "");
@@ -99,14 +99,14 @@ it("requires observation permission and isolates project evidence", async () => 
 
 it("requires model permission and permits multiple requests during an observation", async () => {
   const generate = vi.fn(async () => "result");
-  const denied = await setup(["pal.runs.observe"], async (_event, services) => {
+  const denied = await setup(["yomni.runs.observe"], async (_event, services) => {
     await expect(services.generate("extract")).rejects.toThrow("unavailable");
   });
   await denied.observeRun(event, generate);
   expect(generate).not.toHaveBeenCalled();
   await denied.close();
   const allowed = await setup(
-    ["pal.runs.observe", "pal.models.generate"],
+    ["yomni.runs.observe", "yomni.models.generate"],
     async (_event, services) => {
       expect(await services.generate("extract")).toBe("result");
       expect(await services.generate("again")).toBe("result");
@@ -121,7 +121,7 @@ it("requires model permission and permits multiple requests during an observatio
 it("tracks background work and cancels it when the plugin is disabled", async () => {
   let signal!: AbortSignal;
   const runtime = await setup(
-    ["pal.runs.observe"],
+    ["yomni.runs.observe"],
     async (_event, services) => {
       signal = services.signal;
       await new Promise<void>((resolve) =>
@@ -157,7 +157,7 @@ it("routes explicit observations only to the requesting owner", async () => {
         apiVersion: 1,
         main: "index.cjs",
         contributions: ["runCompleted"],
-        permissions: ["pal.runs.observe"],
+        permissions: ["yomni.runs.observe"],
       },
       load: async () => ({
         activate: async () => ({

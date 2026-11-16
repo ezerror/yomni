@@ -50,7 +50,7 @@ const layerText = (greeting: string, enabled = true) =>
     },
   });
 async function temporary() {
-  const directory = await mkdtemp(join(tmpdir(), "pal-composition-cache-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-composition-cache-"));
   directories.push(directory);
   return directory;
 }

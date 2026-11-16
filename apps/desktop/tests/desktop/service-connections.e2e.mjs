@@ -32,16 +32,16 @@ async function plugin(
       version: "1.0.0",
       type: "commonjs",
       exports: "./index.cjs",
-      pal: {
+      yomni: {
         id,
         apiVersion: 1,
         runtime: "node",
-        manifest: "./pal-manifest.json",
+        manifest: "./yomni-manifest.json",
       },
     }),
   );
   await writeFile(
-    join(dir, "pal-manifest.json"),
+    join(dir, "yomni-manifest.json"),
     JSON.stringify({
       title,
       permissions: [],
@@ -152,16 +152,16 @@ const imageCommand = {
   ...command,
   id: "example.images.probe",
   title: "Inspect image bytes",
-  requiredPermissions: ["pal.fs.read"],
+  requiredPermissions: ["yomni.fs.read"],
 };
 await plugin(
   "example.images",
   "Image decoder consumer",
   {
-    permissions: ["pal.fs.read"],
+    permissions: ["yomni.fs.read"],
     consumes: {
       codec: {
-        contract: "pal.platform.image-codec",
+        contract: "yomni.platform.image-codec",
         apiVersion: 1,
         autoBind: true,
       },
@@ -275,9 +275,9 @@ async function screenshot(name) {
 async function setPlugin(id, enabled) {
   const result = await page.evaluate(
     async ({ id, enabled }) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, enabled);
+      const ticket = await window.yomni.plugins.prepareEnable(id, enabled);
       return ticket.ok
-        ? window.pal.plugins.setEnabled(id, enabled, ticket.value.token)
+        ? window.yomni.plugins.setEnabled(id, enabled, ticket.value.token)
         : ticket;
     },
     { id, enabled },
@@ -296,9 +296,9 @@ try {
       (chunk) => (stderr.push(String(chunk)), console.error(String(chunk))),
     );
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "connections",
       displayName: "Connections",
       password: "fixture-connections-123",
@@ -328,7 +328,7 @@ try {
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(() =>
-    window.pal.plugins.commandExecute({
+    window.yomni.plugins.commandExecute({
       id: "example.images.probe",
       projectId: "default",
       sessionId: "",
@@ -338,7 +338,7 @@ try {
     valid: { empty: false, width: 1, height: 1 },
     invalid: { empty: true, width: 0, height: 0 },
   });
-  const initial = await page.evaluate(() => window.pal.plugins.list(null));
+  const initial = await page.evaluate(() => window.yomni.plugins.list(null));
   await writeFile(
     join(artifacts, "initial-connections.json"),
     JSON.stringify(initial, null, 2),
@@ -354,7 +354,7 @@ try {
   ])
     assert.equal(connection(id)?.state, state);
   await page.evaluate(() =>
-    window.pal.plugins.commandExecute({
+    window.yomni.plugins.commandExecute({
       id: "example.viewer.probe",
       projectId: "default",
       sessionId: "",
@@ -365,7 +365,7 @@ try {
     "example.alpha",
   );
   await page.evaluate(() =>
-    window.pal.plugins.commandExecute({
+    window.yomni.plugins.commandExecute({
       id: "example.dynamic.probe",
       projectId: "default",
       sessionId: "",
@@ -376,7 +376,7 @@ try {
     ["example.alpha", "example.beta"],
   );
   const concurrent = (
-    await page.evaluate(() => window.pal.plugins.list(null))
+    await page.evaluate(() => window.yomni.plugins.list(null))
   ).plugins.find((p) => p.manifest.id === "example.dynamic").serviceConnections;
   assert.deepEqual(concurrent.map((value) => value.binding.provider).sort(), [
     "example.alpha",
@@ -460,7 +460,7 @@ try {
     requested.locator('[data-connection-state="selection-expired"]'),
   ).toBeVisible();
   await page.evaluate(() =>
-    window.pal.plugins.commandExecute({
+    window.yomni.plugins.commandExecute({
       id: "example.dynamic.probe",
       projectId: "default",
       sessionId: "",

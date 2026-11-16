@@ -141,7 +141,7 @@ it("Anthropic preserves signed thinking and tool blocks for continuation", async
   expect(events.find((event) => event.type === "model-blocks")).toMatchObject({
     blocks: [
       {
-        type: "pal.pi-message",
+        type: "yomni.pi-message",
         content: [
           { type: "thinking", thinking: "plan", thinkingSignature: "signed" },
           { type: "toolCall", arguments: { text: "hi" } },

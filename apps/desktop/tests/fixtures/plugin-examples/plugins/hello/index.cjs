@@ -1,5 +1,5 @@
 // Backend: no dependencies. The UI lives separately in ui/, not in the host application.
-const definition = require("./pal-manifest.json").tools[0];
+const definition = require("./yomni-manifest.json").tools[0];
 
 exports.activate = async (host) => {
   const greeting = async (context) =>

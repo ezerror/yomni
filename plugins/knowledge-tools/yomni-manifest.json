@@ -1,0 +1,31 @@
+{
+  "title": "Knowledge and memory",
+  "icon": "database",
+  "category": "productivity",
+  "author": "Yomni",
+  "requiresHost": {
+    "yomni.plugins.bundle": 1
+  },
+  "locales": {
+    "zh": {
+      "name": "知识与记忆",
+      "description": "知识文档、项目记忆与本地向量模型。"
+    }
+  },
+  "bundle": {
+    "members": [
+      {
+        "id": "yomni.knowledge",
+        "version": "0.14.0"
+      },
+      {
+        "id": "yomni.memory",
+        "version": "0.1.6"
+      },
+      {
+        "id": "yomni.local-embeddings",
+        "version": "1.0.0"
+      }
+    ]
+  }
+}

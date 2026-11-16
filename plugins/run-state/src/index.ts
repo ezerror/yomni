@@ -16,7 +16,7 @@ import {
   type PrepareRunCommit,
   type RunSessionData,
 } from "@yomni/contracts/run-state";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { RunStateStore, acknowledgeSchema } from "./store";
 
 const target = z.object({ sessionId: z.string().uuid() }).strict();

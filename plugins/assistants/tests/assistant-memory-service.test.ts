@@ -15,7 +15,7 @@ afterEach(async () => {
   await Promise.all(instances.splice(0).map((instance) => instance.dispose()));
 });
 async function fixture(model?: AssistantMemoryPorts["model"]) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-memory-schedule-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-memory-schedule-"));
   let now = "2026-10-30T08:00:00.000Z";
   const ports = {
     runtimeDirectory: resolve("runtime"),
@@ -50,7 +50,7 @@ describe("AssistantMemoryService scheduling and maintenance", () => {
       ),
       resolve("runtime/worker.py"),
       join(location, "memory.sqlite"),
-      `pal_${namespace.slice(0, 24)}`,
+      `yomni_${namespace.slice(0, 24)}`,
       join(location, "workspace"),
       async () => {
         throw new Error("Capturing evidence must not invoke a model");
@@ -234,7 +234,7 @@ describe("AssistantMemoryService scheduling and maintenance", () => {
     15000,
   );
   it("cancels a queued worker request without stopping active work or later requests", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "pal-memory-queue-"));
+    const directory = await mkdtemp(join(tmpdir(), "yomni-memory-queue-"));
     let started!: () => void;
     const modelStarted = new Promise<void>((done) => {
       started = done;
@@ -270,7 +270,7 @@ describe("AssistantMemoryService scheduling and maintenance", () => {
       await modelStarted;
       const controller = new AbortController();
       const queued = worker.request(
-        "pal_save",
+        "yomni_save",
         { text: "This cancelled write must never run" },
         30000,
         controller.signal,
@@ -283,13 +283,13 @@ describe("AssistantMemoryService scheduling and maintenance", () => {
       expect(worker.stopped).toBe(false);
       release(JSON.stringify({ candidates: [], episodes: [] }));
       expect(await active).toMatchObject({ failure_reason: null });
-      expect(await worker.request("pal_list")).toEqual([]);
+      expect(await worker.request("yomni_list")).toEqual([]);
       const completed = new AbortController();
       await worker.request("handshake", {}, 30000, completed.signal);
       completed.abort();
       expect(worker.stopped).toBe(false);
-      await worker.request("pal_save", { text: "A later write succeeds" });
-      expect(await worker.request("pal_list")).toMatchObject([
+      await worker.request("yomni_save", { text: "A later write succeeds" });
+      expect(await worker.request("yomni_list")).toMatchObject([
         { text: "A later write succeeds" },
       ]);
     } finally {

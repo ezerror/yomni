@@ -1,0 +1,1732 @@
+{
+  "title": "Runs",
+  "category": "system",
+  "permissions": [
+    "yomni.runs.observe",
+    "yomni.runs.interact",
+    "yomni.runs.intercept",
+    "yomni.runs.delegate",
+    "yomni.runs.schedule",
+    "yomni.models.generate",
+    "yomni.models.read",
+    "yomni.conversation-workflow.read",
+    "yomni.conversation-workflow.write",
+    "yomni.run-state.read",
+    "yomni.run-state.write",
+    "yomni.fs.read",
+    "yomni.workspace-resources.manage",
+    "yomni.workspace-resources.use",
+    "yomni.agent-tools.execute",
+    "yomni.agent-support.read",
+    "yomni.agent-support.manage",
+    "yomni.agent-support.observe",
+    "yomni.agent-support.intercept",
+    "yomni.runs.read",
+    "yomni.runs.execute",
+    "yomni.runs.manage",
+    "yomni.process.spawn",
+    "yomni.models.use",
+    "yomni.worktrees.read",
+    "yomni.worktrees.manage",
+    "yomni.fs.write",
+    "yomni.executors.read",
+    "yomni.agent-tools.read",
+    "yomni.agent-tools.manage",
+    "yomni.app-workspaces.write"
+  ],
+  "contributions": ["permissions", "services"],
+  "consumes": {
+    "workflowQuery": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowWrite": {
+      "contract": "yomni.conversations.workflow.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowRuns": {
+      "contract": "yomni.conversations.workflow.runs",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowQueue": {
+      "contract": "yomni.conversations.workflow.queue",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runQuery": {
+      "contract": "yomni.runs.state.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runWrite": {
+      "contract": "yomni.runs.state.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "journalQuery": {
+      "contract": "yomni.runs.journal.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "journalWrite": {
+      "contract": "yomni.runs.journal.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "modelProfiles": {
+      "contract": "yomni.models.profiles",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "modelSelection": {
+      "contract": "yomni.models.selection",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "modelInference": {
+      "contract": "yomni.models.inference",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "cliRuntime": {
+      "contract": "yomni.models.cli-runtime",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsExecution": {
+      "contract": "yomni.agent-tools.execution",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true
+    },
+    "attachmentCatalog": {
+      "contract": "yomni.attachments.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workspaceResources": {
+      "contract": "yomni.workspaces.resources",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "workspaceLeases": {
+      "contract": "yomni.workspaces.leases",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true
+    },
+    "agentRuntime": {
+      "contract": "yomni.agent.runtime",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "executors": {
+      "contract": "yomni.conversations.executors",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "context": {
+      "contract": "yomni.agent-support.context",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "prompts": {
+      "contract": "yomni.agent-support.prompts",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "hooks": {
+      "contract": "yomni.agent-support.hooks",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "changes": {
+      "contract": "yomni.agent-support.changes",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "observations": {
+      "contract": "yomni.agent-support.observations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "workspacePreparation": {
+      "contract": "yomni.agent-support.workspace-preparation",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "lifecycle": {
+      "contract": "yomni.agent-support.lifecycle",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "worktrees": {
+      "contract": "yomni.worktrees.resources",
+      "apiVersion": 1,
+      "transport": "clone",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceRead": {
+      "contract": "yomni.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceWrite": {
+      "contract": "yomni.workspaces.remote-write",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceProcess": {
+      "contract": "yomni.workspaces.remote-process",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentUploads": {
+      "contract": "yomni.attachments.uploads",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentContent": {
+      "contract": "yomni.attachments.content",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsCatalog": {
+      "contract": "yomni.agent-tools.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsManagement": {
+      "contract": "yomni.agent-tools.management",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "questions": {
+      "contract": "yomni.run.questions",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workspaceBindings": {
+      "contract": "yomni.conversations.workspaces",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "yomni.runs.query": {
+      "contract": "yomni.runs.query",
+      "apiVersion": 1
+    },
+    "yomni.runs.commands": {
+      "contract": "yomni.runs.commands",
+      "apiVersion": 1
+    },
+    "yomni.runs.control": {
+      "contract": "yomni.runs.control",
+      "apiVersion": 1
+    },
+    "yomni.runs.scheduling": {
+      "contract": "yomni.runs.scheduling",
+      "apiVersion": 1
+    },
+    "yomni.runs.delegation": {
+      "contract": "yomni.runs.delegation",
+      "apiVersion": 1
+    },
+    "yomni.runs.observations": {
+      "contract": "yomni.runs.observations",
+      "apiVersion": 1
+    },
+    "yomni.runs.observation-generation": {
+      "contract": "yomni.runs.observation-generation",
+      "apiVersion": 1
+    },
+    "yomni.runs.management": {
+      "contract": "yomni.runs.management",
+      "apiVersion": 1
+    },
+    "yomni.runs.conversations": {
+      "contract": "yomni.conversations.runs",
+      "apiVersion": 1
+    },
+    "yomni.runs.interactions": {
+      "contract": "yomni.conversations.interactions",
+      "apiVersion": 1
+    }
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.runs.query.list",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Read runs",
+          "description": "Read runs",
+          "locales": {
+            "zh": {
+              "title": "读取运行",
+              "description": "读取运行"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.query",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.runs.query.is-session-busy",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Read runs",
+          "description": "Read runs",
+          "locales": {
+            "zh": {
+              "title": "读取运行",
+              "description": "读取运行"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.query",
+            "operation": "isSessionBusy"
+          }
+        },
+        {
+          "id": "yomni.runs.query.has-unsettled-work",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Read runs",
+          "description": "Read runs",
+          "locales": {
+            "zh": {
+              "title": "读取运行",
+              "description": "读取运行"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.query",
+            "operation": "hasUnsettledWork"
+          }
+        },
+        {
+          "id": "yomni.runs.commands.start",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Manage run input",
+          "description": "Start model generation and approved tool execution; usage can incur costs",
+          "locales": {
+            "zh": {
+              "title": "管理运行输入",
+              "description": "启动模型生成与已获准的工具执行，模型用量可能产生费用"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.commands",
+            "operation": "start"
+          }
+        },
+        {
+          "id": "yomni.runs.commands.enqueue",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Manage run input",
+          "description": "Manage run input",
+          "locales": {
+            "zh": {
+              "title": "管理运行输入",
+              "description": "管理运行输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.control",
+            "operation": "enqueue"
+          }
+        },
+        {
+          "id": "yomni.runs.commands.steer-queued",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Manage run input",
+          "description": "Manage run input",
+          "locales": {
+            "zh": {
+              "title": "管理运行输入",
+              "description": "管理运行输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.control",
+            "operation": "steerQueued"
+          }
+        },
+        {
+          "id": "yomni.runs.commands.retry-queued",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Manage run input",
+          "description": "Start model generation and approved tool execution; usage can incur costs",
+          "locales": {
+            "zh": {
+              "title": "管理运行输入",
+              "description": "启动模型生成与已获准的工具执行，模型用量可能产生费用"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.commands",
+            "operation": "retryQueued"
+          }
+        },
+        {
+          "id": "yomni.runs.commands.interrupt-with-queued",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Manage run input",
+          "description": "Start model generation and approved tool execution; usage can incur costs",
+          "locales": {
+            "zh": {
+              "title": "管理运行输入",
+              "description": "启动模型生成与已获准的工具执行，模型用量可能产生费用"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.commands",
+            "operation": "interruptWithQueued"
+          }
+        },
+        {
+          "id": "yomni.runs.commands.delete-message-turn",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Manage run input",
+          "description": "Manage run input",
+          "locales": {
+            "zh": {
+              "title": "管理运行输入",
+              "description": "管理运行输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.management",
+            "operation": "deleteMessageTurn"
+          }
+        },
+        {
+          "id": "yomni.runs.commands.delete-session",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Manage run input",
+          "description": "Manage run input",
+          "locales": {
+            "zh": {
+              "title": "管理运行输入",
+              "description": "管理运行输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.management",
+            "operation": "deleteSession"
+          }
+        },
+        {
+          "id": "yomni.runs.control.cancel",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Control runs",
+          "description": "Control runs",
+          "locales": {
+            "zh": {
+              "title": "控制运行",
+              "description": "控制运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.control",
+            "operation": "cancel"
+          }
+        },
+        {
+          "id": "yomni.runs.control.cancel-session",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Control runs",
+          "description": "Control runs",
+          "locales": {
+            "zh": {
+              "title": "控制运行",
+              "description": "控制运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.control",
+            "operation": "cancelSession"
+          }
+        },
+        {
+          "id": "yomni.runs.control.cancel-all",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Control runs",
+          "description": "Control runs",
+          "locales": {
+            "zh": {
+              "title": "控制运行",
+              "description": "控制运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.management",
+            "operation": "cancelAll"
+          }
+        },
+        {
+          "id": "yomni.runs.control.continue-without-workspace-preparation",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Control runs",
+          "description": "Control runs",
+          "locales": {
+            "zh": {
+              "title": "控制运行",
+              "description": "控制运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.control",
+            "operation": "continueWithoutWorkspacePreparation"
+          }
+        },
+        {
+          "id": "yomni.runs.control.suspend-for-update",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Control runs",
+          "description": "Control runs",
+          "locales": {
+            "zh": {
+              "title": "控制运行",
+              "description": "控制运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.management",
+            "operation": "suspendForUpdate"
+          }
+        },
+        {
+          "id": "yomni.runs.control.resume-after-update",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Control runs",
+          "description": "Control runs",
+          "locales": {
+            "zh": {
+              "title": "控制运行",
+              "description": "控制运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.management",
+            "operation": "resumeAfterUpdate"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.bind-scheduled-source",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "bindScheduledSource"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.inspect-scheduled-target",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "inspectScheduledTarget"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.stop-scheduled-run",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "stopScheduledRun"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.scheduled-run-result",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "scheduledRunResult"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.scheduled-run-snapshot",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "scheduledRunSnapshot"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.scheduled-task-workspace",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "scheduledTaskWorkspace"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.start-scheduled-run",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "startScheduledRun"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.start-scheduled-role",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "startScheduledRole"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.continue-scheduled-role",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "continueScheduledRole"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.capture-scheduled-target",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Run scheduled tasks",
+          "description": "Run scheduled tasks",
+          "locales": {
+            "zh": {
+              "title": "运行计划任务",
+              "description": "运行计划任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "captureScheduledTarget"
+          }
+        },
+        {
+          "id": "yomni.runs.delegation.options",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Delegate run tasks",
+          "description": "Delegate run tasks",
+          "locales": {
+            "zh": {
+              "title": "委派运行任务",
+              "description": "委派运行任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.delegation",
+            "operation": "options"
+          }
+        },
+        {
+          "id": "yomni.runs.delegation.roles",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Delegate run tasks",
+          "description": "Delegate run tasks",
+          "locales": {
+            "zh": {
+              "title": "委派运行任务",
+              "description": "委派运行任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.delegation",
+            "operation": "roles"
+          }
+        },
+        {
+          "id": "yomni.runs.delegation.spawn",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Delegate run tasks",
+          "description": "Delegate run tasks",
+          "locales": {
+            "zh": {
+              "title": "委派运行任务",
+              "description": "委派运行任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.delegation",
+            "operation": "spawn"
+          }
+        },
+        {
+          "id": "yomni.runs.delegation.list",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Delegate run tasks",
+          "description": "Delegate run tasks",
+          "locales": {
+            "zh": {
+              "title": "委派运行任务",
+              "description": "委派运行任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.delegation",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.runs.delegation.wait",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Delegate run tasks",
+          "description": "Delegate run tasks",
+          "locales": {
+            "zh": {
+              "title": "委派运行任务",
+              "description": "委派运行任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.delegation",
+            "operation": "wait"
+          }
+        },
+        {
+          "id": "yomni.runs.delegation.stop",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Delegate run tasks",
+          "description": "Delegate run tasks",
+          "locales": {
+            "zh": {
+              "title": "委派运行任务",
+              "description": "委派运行任务"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.delegation",
+            "operation": "stop"
+          }
+        },
+        {
+          "id": "yomni.runs.observations.request-observation",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Observe completed runs",
+          "description": "Observe completed runs",
+          "locales": {
+            "zh": {
+              "title": "观察已完成运行",
+              "description": "观察已完成运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.observations",
+            "operation": "requestObservation"
+          }
+        },
+        {
+          "id": "yomni.runs.observation-generation.generate",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Generate observation text",
+          "description": "Generate observation text",
+          "locales": {
+            "zh": {
+              "title": "生成观察文本",
+              "description": "生成观察文本"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.observation-generation",
+            "operation": "generate"
+          }
+        },
+        {
+          "id": "yomni.runs.events",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Subscribe to run events",
+          "description": "Subscribe to run events",
+          "locales": {
+            "zh": {
+              "title": "订阅运行事件",
+              "description": "订阅运行事件"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.runs.query",
+            "operation": "event"
+          }
+        },
+        {
+          "id": "yomni.runs.read",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Read runs",
+          "description": "Read run state and ordered progress or completion events",
+          "locales": {
+            "zh": {
+              "title": "读取运行状态与进度、终态事件",
+              "description": "读取运行状态与进度、终态事件"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.runs.read"
+          }
+        },
+        {
+          "id": "yomni.runs.execute",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Execute conversation runs",
+          "description": "Start model generation and approved tool execution; model usage can incur costs",
+          "locales": {
+            "zh": {
+              "title": "启动模型生成与已获准工具执行，模型用量可能产生费用",
+              "description": "启动模型生成与已获准工具执行，模型用量可能产生费用"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.runs.execute"
+          }
+        },
+        {
+          "id": "yomni.runs.manage",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Manage run history and application run state",
+          "description": "Delete conversation history, stop all runs and coordinate application updates",
+          "locales": {
+            "zh": {
+              "title": "删除会话历史、停止全部运行与协调应用更新",
+              "description": "删除会话历史、停止全部运行与协调应用更新"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.runs.manage"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.scheduling-options",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Task scheduling options",
+          "description": "Task scheduling options",
+          "locales": {
+            "zh": {
+              "title": "任务调度选项",
+              "description": "任务调度选项"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "schedulingOptions"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.scheduled-target",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Validate a task target",
+          "description": "Validate a task target",
+          "locales": {
+            "zh": {
+              "title": "校验任务目标",
+              "description": "校验任务目标"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "scheduledTarget"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.prepare-scheduled",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Prepare a task conversation",
+          "description": "Prepare a task conversation",
+          "locales": {
+            "zh": {
+              "title": "准备任务会话",
+              "description": "准备任务会话"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "prepareScheduled"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.archive-scheduled-workspace",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Archive an idle task worktree",
+          "description": "Archive an idle task worktree",
+          "locales": {
+            "zh": {
+              "title": "归档空闲任务工作树",
+              "description": "归档空闲任务工作树"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "archiveScheduledWorkspace"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.scheduled-workspace-status",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Inspect a task worktree",
+          "description": "Inspect a task worktree",
+          "locales": {
+            "zh": {
+              "title": "查看任务工作树",
+              "description": "查看任务工作树"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "scheduledWorkspaceStatus"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.create-scheduled-workspace-branch",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "title": "Retain task work on a branch",
+          "description": "Retain task work on a branch",
+          "locales": {
+            "zh": {
+              "title": "将任务工作保留到分支",
+              "description": "将任务工作保留到分支"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.runs.scheduling",
+            "operation": "createScheduledWorkspaceBranch"
+          }
+        },
+        {
+          "id": "yomni.runs.scheduling.terminal",
+          "title": "Follow scheduled task completion",
+          "description": "Receive the terminal status of runs started by this caller in the selected conversation",
+          "effect": "observe",
+          "scope": "project",
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "接收计划任务终态",
+              "description": "接收本调用方在所选会话启动的运行的完成、取消或失败状态"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.runs.scheduling",
+            "operation": "terminal"
+          }
+        },
+        {
+          "id": "yomni.runs.conversations.options",
+          "title": "Read external run options",
+          "description": "Read models and agents available for external conversation runs",
+          "locales": {
+            "zh": {
+              "title": "读取外部运行选项",
+              "description": "读取外部会话运行可用的模型与智能体"
+            }
+          },
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.runs",
+            "operation": "options"
+          }
+        },
+        {
+          "id": "yomni.runs.conversations.start",
+          "title": "Submit an external conversation input",
+          "description": "Persist a transport receipt and start model generation with approved tools",
+          "locales": {
+            "zh": {
+              "title": "提交外部会话输入",
+              "description": "保存传输回执并启动模型生成与获准工具运行"
+            }
+          },
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.runs",
+            "operation": "start"
+          }
+        },
+        {
+          "id": "yomni.runs.conversations.snapshot",
+          "title": "Read a submitted run",
+          "description": "Read output and generated media belonging to this caller’s submitted run",
+          "locales": {
+            "zh": {
+              "title": "读取已提交运行",
+              "description": "读取本调用方所提交运行的输出和生成媒体"
+            }
+          },
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.runs",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "yomni.runs.conversations.stop",
+          "title": "Stop a submitted run",
+          "description": "Cancel the exact run submitted by this caller",
+          "locales": {
+            "zh": {
+              "title": "停止已提交运行",
+              "description": "取消本调用方所提交的指定运行"
+            }
+          },
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.runs",
+            "operation": "stop"
+          }
+        },
+        {
+          "id": "yomni.runs.interactions.list",
+          "title": "Read submitted run interactions",
+          "description": "Read questions and approvals from this caller’s submitted run",
+          "locales": {
+            "zh": {
+              "title": "读取已提交运行交互",
+              "description": "读取本调用方所提交运行的问题和审批"
+            }
+          },
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.interactions",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.runs.interactions.respond",
+          "title": "Respond to a submitted run",
+          "description": "Answer a question or approve an action in this caller’s submitted run",
+          "locales": {
+            "zh": {
+              "title": "回应已提交运行",
+              "description": "回答本调用方所提交运行的问题或审批动作"
+            }
+          },
+          "group": {
+            "id": "yomni.runs",
+            "title": "Runs",
+            "locales": {
+              "zh": {
+                "title": "运行"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.interactions",
+            "operation": "respond"
+          }
+        }
+      ],
+      "permissions": [
+        {
+          "id": "yomni.runs.read",
+          "title": "Read runs",
+          "description": "Read run state and ordered progress or completion events",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.runs.execute",
+          "title": "Execute conversation runs",
+          "description": "Start model generation and approved tool execution; model usage can incur costs",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.runs.manage",
+          "title": "Manage run history and application run state",
+          "description": "Delete conversation history, stop all runs and coordinate application updates",
+          "scope": "global"
+        }
+      ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "id": "yomni.agent-tools.read",
+          "reason": "Read approvals belonging to externally submitted runs"
+        },
+        {
+          "id": "yomni.agent-tools.manage",
+          "reason": "Resolve one approval in the caller’s submitted run"
+        }
+      ]
+    }
+  },
+  "optionalPermissions": [
+    "yomni.worktrees.read",
+    "yomni.worktrees.manage",
+    "yomni.fs.write",
+    "yomni.executors.read",
+    "yomni.agent-tools.read",
+    "yomni.agent-tools.manage",
+    "yomni.app-workspaces.write"
+  ],
+  "requiresHost": {
+    "yomni.context.catalog": 1,
+    "yomni.context.selectService": 1,
+    "yomni.context.lifetime": 2
+  }
+}

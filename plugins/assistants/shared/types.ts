@@ -127,7 +127,7 @@ export interface AssistantMemorySettings {
 }
 
 export const ASSISTANTS_CONTRACT = {
-  contract: "pal.assistants",
+  contract: "yomni.assistants",
   apiVersion: 1,
 } as const;
 

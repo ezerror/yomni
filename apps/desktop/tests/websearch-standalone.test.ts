@@ -18,7 +18,7 @@ it("loads independently without Puppeteer installed and publishes the packaged s
     process.platform === "win32" && process.env.LOCALAPPDATA
       ? join(process.env.LOCALAPPDATA, "Temp")
       : tmpdir();
-  const root = await mkdtemp(join(temporary, "pal-websearch-plugin-"));
+  const root = await mkdtemp(join(temporary, "yomni-websearch-plugin-"));
   const result = await build({
     entryPoints: [pluginPath("websearch/dist/index.cjs")],
     bundle: true,

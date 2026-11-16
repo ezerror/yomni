@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-computer-use-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-computer-use-ui-"));
 let app;
 const guest = (code) =>
   app.evaluate(async ({ webContents, BrowserWindow }, code) => {
@@ -49,8 +49,8 @@ try {
       async () =>
         await page.evaluate(
           async () =>
-            (await window.pal.plugins.list(null)).plugins.find(
-              (item) => item.manifest.id === "pal.computer-use",
+            (await window.yomni.plugins.list(null)).plugins.find(
+              (item) => item.manifest.id === "yomni.computer-use",
             )?.state,
         ),
     )
@@ -61,8 +61,8 @@ try {
       async () =>
         await page.evaluate(
           async () =>
-            (await window.pal.plugins.list(null)).plugins.find(
-              (item) => item.manifest.id === "pal.computer-use",
+            (await window.yomni.plugins.list(null)).plugins.find(
+              (item) => item.manifest.id === "yomni.computer-use",
             )?.globalEnabled,
         ),
     )

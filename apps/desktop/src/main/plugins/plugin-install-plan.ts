@@ -81,8 +81,8 @@ export function resolveInstallPlan(
         (current.registry !== entry.registry &&
           !(
             current.source === "local" &&
-            (entry.url.startsWith("pal-local:") ||
-              (entry.url.startsWith("pal-bundle:") &&
+            (entry.url.startsWith("yomni-local:") ||
+              (entry.url.startsWith("yomni-bundle:") &&
                 current.bundleId === root.manifest.id))
           )))
     )
@@ -125,7 +125,7 @@ export function resolveInstallPlan(
           (entry) =>
             entry.manifest.id === member.id &&
             entry.manifest.version === member.version &&
-            entry.url.startsWith("pal-bundle:"),
+            entry.url.startsWith("yomni-bundle:"),
         ),
       );
     visiting.delete(id);

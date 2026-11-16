@@ -64,7 +64,7 @@ const initial = { activeId: "project", items: [] };
 const catalog = (provider?: string) => ({
   plugins: [
     {
-      manifest: { id: "pal.app-projects" },
+      manifest: { id: "yomni.app-projects" },
       serviceConnections: [
         {
           alias: "projects",
@@ -139,7 +139,7 @@ it("keeps project updates live without rereading the management catalog for cont
 it("refreshes its own or unscoped connection records while preserving code-change invalidation", async () => {
   await mount();
   state.catalog.mockResolvedValue(catalog());
-  await change({ kind: "connections", owner: "pal.app-projects" });
+  await change({ kind: "connections", owner: "yomni.app-projects" });
   expect(state.catalog).toHaveBeenCalledTimes(2);
   expect(state.projectListeners.size).toBe(0);
   state.catalog.mockResolvedValue(catalog("replacement"));

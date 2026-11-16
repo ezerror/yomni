@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-plugin-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-plugin-ui-"));
 const plugins = bundledPluginPath("");
 const artifacts = resolve("artifacts/desktop/plugin-ui");
 await mkdir(artifacts, { recursive: true });
@@ -14,7 +14,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "pal.todo": true },
+    global: { "yomni.todo": true },
     projects: {},
   }),
 );
@@ -62,7 +62,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(
     async (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Test",
         protocol: "openai-chat",
         baseUrl,
@@ -73,24 +73,24 @@ try {
     `http://127.0.0.1:${server.address().port}/v1`,
   );
   await page.reload();
-  const projectId = (await page.evaluate(() => window.pal.projects.list()))
+  const projectId = (await page.evaluate(() => window.yomni.projects.list()))
     .activeId;
   const todo = await page.evaluate(
-    (id) => window.pal.plugins.list(id),
+    (id) => window.yomni.plugins.list(id),
     projectId,
   );
   assert.equal(
-    todo.plugins.find((plugin) => plugin.manifest.id === "pal.todo")
+    todo.plugins.find((plugin) => plugin.manifest.id === "yomni.todo")
       ?.effectiveEnabled,
     true,
     `Todo plugin is not active: ${JSON.stringify(todo)}`,
   );
   const ui = await page.evaluate(
-    (id) => window.pal.plugins.uiList(id),
+    (id) => window.yomni.plugins.uiList(id),
     projectId,
   );
   assert.ok(
-    ui.some((item) => item.id === "pal.todo.result"),
+    ui.some((item) => item.id === "yomni.todo.result"),
     `Todo UI contribution missing: ${JSON.stringify(ui)}`,
   );
   await page
@@ -144,9 +144,9 @@ try {
   await page.screenshot({ path: join(artifacts, "todo.png") });
   await panel.getByRole("button", { name: "删除", exact: true }).last().click();
   await expect(panel).not.toContainText("周末出游");
-  const projects = await page.evaluate(() => window.pal.projects.list());
+  const projects = await page.evaluate(() => window.yomni.projects.list());
   await page.evaluate(
-    (project) => window.pal.plugins.setEnabled("pal.todo", false),
+    (project) => window.yomni.plugins.setEnabled("yomni.todo", false),
     projects.activeId,
   );
   await expect(page.locator(".plugin-header-button")).toHaveCount(0);

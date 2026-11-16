@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
-const data = await mkdtemp(join(tmpdir(), "pal-public-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-public-"));
 const artifacts = resolve(
   "artifacts/desktop",
   `public-capabilities-${Date.now()}`,
@@ -19,45 +19,45 @@ await writePluginPackage(directory, {
   id,
   name: "公共层验收夹具",
   version: "1.0.0",
-  permissions: ["pal.notifications.show"],
+  permissions: ["yomni.notifications.show"],
   lightweight: { frontend: "main" },
   frontends: { main: { root: "ui", entry: "index.html" } },
   declarations: {
-    provides: { ui: [{ id: id + ".panel", slot: "pal.ui.panel" }] },
+    provides: { ui: [{ id: id + ".panel", slot: "yomni.ui.panel" }] },
     consumes: {
       commands: [
-        { id: "pal.fs.read", reason: "Test command task" },
-        { id: "pal.toast.show", reason: "Public interaction test" },
+        { id: "yomni.fs.read", reason: "Test command task" },
+        { id: "yomni.toast.show", reason: "Public interaction test" },
         {
-          id: "pal.host.interaction.close",
+          id: "yomni.host.interaction.close",
           reason: "Public interaction test",
         },
         {
-          id: "pal.host.interaction.list",
+          id: "yomni.host.interaction.list",
           reason: "Public interaction test",
         },
         {
-          id: "pal.host.interaction.respond",
+          id: "yomni.host.interaction.respond",
           reason: "Public interaction test",
         },
         {
-          id: "pal.host.interaction.action",
+          id: "yomni.host.interaction.action",
           reason: "Public interaction test",
         },
-        { id: "pal.message.show", reason: "Public interaction test" },
-        { id: "pal.message.update", reason: "Public interaction test" },
-        { id: "pal.notification.publish", reason: "Public interaction test" },
-        { id: "pal.notification.update", reason: "Public interaction test" },
-        { id: "pal.dialog.alert", reason: "Public interaction test" },
-        { id: "pal.dialog.confirm", reason: "Public interaction test" },
-        { id: "pal.dialog.prompt", reason: "Public interaction test" },
-        { id: "pal.picker.directory", reason: "Public interaction test" },
-        { id: "pal.picker.files", reason: "Public interaction test" },
-        { id: "pal.tasks.submit", reason: "Public interaction test" },
-        { id: "pal.tasks.list", reason: "Public interaction test" },
-        { id: "pal.tasks.snapshot", reason: "Public interaction test" },
-        { id: "pal.tasks.cancel", reason: "Public interaction test" },
-        { id: "pal.tasks.result", reason: "Public interaction test" },
+        { id: "yomni.message.show", reason: "Public interaction test" },
+        { id: "yomni.message.update", reason: "Public interaction test" },
+        { id: "yomni.notification.publish", reason: "Public interaction test" },
+        { id: "yomni.notification.update", reason: "Public interaction test" },
+        { id: "yomni.dialog.alert", reason: "Public interaction test" },
+        { id: "yomni.dialog.confirm", reason: "Public interaction test" },
+        { id: "yomni.dialog.prompt", reason: "Public interaction test" },
+        { id: "yomni.picker.directory", reason: "Public interaction test" },
+        { id: "yomni.picker.files", reason: "Public interaction test" },
+        { id: "yomni.tasks.submit", reason: "Public interaction test" },
+        { id: "yomni.tasks.list", reason: "Public interaction test" },
+        { id: "yomni.tasks.snapshot", reason: "Public interaction test" },
+        { id: "yomni.tasks.cancel", reason: "Public interaction test" },
+        { id: "yomni.tasks.result", reason: "Public interaction test" },
       ],
     },
   },
@@ -69,7 +69,7 @@ await writeFile(
 await build({
   stdin: {
     contents:
-      'import { pal } from "@yomni/plugin-sdk"; window.importedPal = pal; pal.ready();',
+      'import { yomni } from "@yomni/plugin-sdk"; window.importedYomni = yomni; yomni.ready();',
     resolveDir: process.cwd(),
     loader: "js",
   },
@@ -100,24 +100,24 @@ try {
     });
   }, directory);
   expect(
-    await page.evaluate(() => window.pal.plugins.importDirectory()),
+    await page.evaluate(() => window.yomni.plugins.importDirectory()),
   ).toMatchObject({ ok: true });
   expect(
     await page.evaluate(async (id) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) return ticket;
-      return window.pal.plugins.setEnabled(id, true, ticket.value.token);
+      return window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }, id),
   ).toMatchObject({ ok: true });
   await page.bringToFront();
   const surface = await page.evaluate(async (id) => {
-    const surface = await window.pal.surfaces.mount({
+    const surface = await window.yomni.surfaces.mount({
       id: id + ".panel",
       projectId: "default",
       sessionId: "",
       locale: "zh-CN",
     });
-    await window.pal.surfaces.layout(surface, {
+    await window.yomni.surfaces.layout(surface, {
       x: 400,
       y: 160,
       width: 640,
@@ -135,7 +135,7 @@ try {
         ({ webContents }) =>
           webContents
             .getAllWebContents()
-            .filter((w) => w.getURL().startsWith("pal-plugin-ui://"))
+            .filter((w) => w.getURL().startsWith("yomni-plugin-ui://"))
             .at(-1)?.id,
       );
       return !!guest;
@@ -152,47 +152,47 @@ try {
     );
   };
   await expect
-    .poll(() => execute("typeof window.importedPal?.tasks?.submit"))
+    .poll(() => execute("typeof window.importedYomni?.tasks?.submit"))
     .toBe("function");
   await execute(
-    'window.toastHandle=await palPlugin.toast.show({text:"公共提示已送达",durationMs:10000});true',
+    'window.toastHandle=await yomniPlugin.toast.show({text:"公共提示已送达",durationMs:10000});true',
   );
   await expect
     .poll(() =>
       execute(
-        'document.querySelector("[data-pal-interactions]").textContent.includes("公共提示已送达")',
+        'document.querySelector("[data-yomni-interactions]").textContent.includes("公共提示已送达")',
       ),
     )
     .toBe(true);
   await execute(
-    'await window.toastHandle.close(); window.messageHandle=await palPlugin.message.show({text:"持续信息"}); await messageHandle.update({text:"信息已更新"}); true',
+    'await window.toastHandle.close(); window.messageHandle=await yomniPlugin.message.show({text:"持续信息"}); await messageHandle.update({text:"信息已更新"}); true',
   );
   await expect
     .poll(() =>
       execute(
-        'document.querySelector("[data-pal-interactions]").textContent.includes("信息已更新")',
+        'document.querySelector("[data-yomni-interactions]").textContent.includes("信息已更新")',
       ),
     )
     .toBe(true);
   await execute(
-    'window.answer="pending";palPlugin.dialog.prompt({title:"公共输入",label:"名称"}).then(value=>window.answer=value);true',
+    'window.answer="pending";yomniPlugin.dialog.prompt({title:"公共输入",label:"名称"}).then(value=>window.answer=value);true',
   );
   await expect
     .poll(() =>
       execute(
-        '!!document.querySelector("[data-pal-interactions] dialog[open]")',
+        '!!document.querySelector("[data-yomni-interactions] dialog[open]")',
       ),
     )
     .toBe(true);
   await execute(
-    'document.querySelector("[data-pal-interactions] dialog input").value="输入已返回";document.querySelector("[data-pal-interactions] dialog form").requestSubmit();true',
+    'document.querySelector("[data-yomni-interactions] dialog input").value="输入已返回";document.querySelector("[data-yomni-interactions] dialog form").requestSubmit();true',
   );
   await expect.poll(() => execute("window.answer")).toBe("输入已返回");
   expect(
-    await execute('await palPlugin.picker.directory({title:"选择目录"})'),
+    await execute('await yomniPlugin.picker.directory({title:"选择目录"})'),
   ).toBe(directory);
   const result = await execute(
-    'window.task=await palPlugin.tasks.submit({title:"公共命令任务",command:"pal.fs.read",input:{operation:"directory",path:".",offset:0},scope:"project",notify:"never"});await task.result();await task.snapshot()',
+    'window.task=await yomniPlugin.tasks.submit({title:"公共命令任务",command:"yomni.fs.read",input:{operation:"directory",path:".",offset:0},scope:"project",notify:"never"});await task.result();await task.snapshot()',
   );
   expect(result).toMatchObject({
     status: "succeeded",
@@ -201,32 +201,32 @@ try {
   });
   await page.getByRole("button", { name: /后台任务 ·/ }).click();
   await page
-    .locator(".pal-public-tasks")
+    .locator(".yomni-public-tasks")
     .getByLabel("项目", { exact: true })
     .selectOption("");
   await page.getByLabel("显示完成记录").check();
   await expect(
-    page.locator(".pal-task-card").filter({ hasText: "公共命令任务" }),
+    page.locator(".yomni-task-card").filter({ hasText: "公共命令任务" }),
   ).toBeVisible();
   await page
-    .locator(".pal-task-card")
+    .locator(".yomni-task-card")
     .filter({ hasText: "公共命令任务" })
     .locator("header button")
     .click();
   await page.getByRole("button", { name: "查看结果", exact: true }).click();
-  await expect(page.locator(".pal-task-result")).toContainText("entries");
+  await expect(page.locator(".yomni-task-result")).toContainText("entries");
   expect(
     await execute(
-      'const notification=await palPlugin.notification.publish({title:"公共消息",body:"复用消息中心"});await palPlugin.notification.update(notification.id,{body:"更新完成"});notification.source',
+      'const notification=await yomniPlugin.notification.publish({title:"公共消息",body:"复用消息中心"});await yomniPlugin.notification.update(notification.id,{body:"更新完成"});notification.source',
     ),
   ).toBe(id);
   await execute(
-    'palPlugin.dialog.confirm({title:"重载取消"}).catch(()=>{});true',
+    'yomniPlugin.dialog.confirm({title:"重载取消"}).catch(()=>{});true',
   );
   await expect
     .poll(() =>
       execute(
-        '!!document.querySelector("[data-pal-interactions] dialog[open]")',
+        '!!document.querySelector("[data-yomni-interactions] dialog[open]")',
       ),
     )
     .toBe(true);
@@ -235,28 +235,28 @@ try {
     guest,
   );
   await expect
-    .poll(() => execute("typeof window.importedPal?.tasks?.get"))
+    .poll(() => execute("typeof window.importedYomni?.tasks?.get"))
     .toBe("function");
   await expect
     .poll(() =>
       execute(
-        'document.querySelectorAll("[data-pal-interactions] dialog[open]").length',
+        'document.querySelectorAll("[data-yomni-interactions] dialog[open]").length',
       ),
     )
     .toBe(0);
   expect(
     await execute(
-      `(await (await palPlugin.tasks.get(${JSON.stringify(result.id)})).snapshot()).status`,
+      `(await (await yomniPlugin.tasks.get(${JSON.stringify(result.id)})).snapshot()).status`,
     ),
   ).toBe("succeeded");
   await execute(
-    'window.cancelledAnswer="pending";palPlugin.dialog.confirm({title:"等待取消"}).then(value=>window.cancelledAnswer=value,()=>window.cancelledAnswer="cancelled");true',
+    'window.cancelledAnswer="pending";yomniPlugin.dialog.confirm({title:"等待取消"}).then(value=>window.cancelledAnswer=value,()=>window.cancelledAnswer="cancelled");true',
   );
   await expect
     .poll(() => execute('!!document.querySelector("dialog[open]")'))
     .toBe(true);
   await page.evaluate(
-    (surface) => window.pal.surfaces.suspendPanel(surface),
+    (surface) => window.yomni.surfaces.suspendPanel(surface),
     surface,
   );
   await expect.poll(() => execute("window.cancelledAnswer")).toBe("cancelled");
@@ -296,9 +296,9 @@ try {
         await app.evaluate(async ({ webContents }) => {
           const guest = webContents
             .getAllWebContents()
-            .find((item) => item.getURL().startsWith("pal-plugin-ui://"));
+            .find((item) => item.getURL().startsWith("yomni-plugin-ui://"));
           return guest?.executeJavaScript(
-            `(async()=>({html:document.body.innerHTML,list:await palPlugin.command.execute("pal.host.interaction.list",{}).catch(e=>String(e))}))()`,
+            `(async()=>({html:document.body.innerHTML,list:await yomniPlugin.command.execute("yomni.host.interaction.list",{}).catch(e=>String(e))}))()`,
           );
         }),
         null,

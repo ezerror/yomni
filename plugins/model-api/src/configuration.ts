@@ -91,7 +91,7 @@ export async function discover(
   raw: unknown,
   context: ServiceCallContext,
 ): Promise<readonly string[]> {
-  assertServiceCallPermissions(context, ["pal.models.write"]);
+  assertServiceCallPermissions(context, ["yomni.models.write"]);
   const input = request.parse(raw) as ModelEndpointRequest;
   const config = await endpoint(host, input, context);
   const response = await fetch(
@@ -157,7 +157,7 @@ export async function test(
   raw: unknown,
   context: ServiceCallContext,
 ): Promise<ModelEndpointTestResult> {
-  assertServiceCallPermissions(context, ["pal.models.write"]);
+  assertServiceCallPermissions(context, ["yomni.models.write"]);
   const input = request
     .extend({ model: id })
     .parse(raw) as ModelEndpointTestRequest;

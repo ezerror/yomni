@@ -4,25 +4,25 @@ import type {
 } from "./preference-scope";
 import type { MetadataLocales } from "./localization";
 
-export const SKILLS_OWNER = "pal.skills";
+export const SKILLS_OWNER = "yomni.skills";
 export const SKILL_CATALOG_CONTRACT = {
-  contract: "pal.skills.catalog",
+  contract: "yomni.skills.catalog",
   apiVersion: 1,
 } as const;
 export const SKILL_INSTRUCTIONS_CONTRACT = {
-  contract: "pal.skills.instructions",
+  contract: "yomni.skills.instructions",
   apiVersion: 1,
 } as const;
 export const SKILL_MANAGEMENT_CONTRACT = {
-  contract: "pal.skills.management",
+  contract: "yomni.skills.management",
   apiVersion: 1,
 } as const;
 export const SKILL_SOURCE_CONTRACT = {
-  contract: "pal.skills.source",
+  contract: "yomni.skills.source",
   apiVersion: 1,
 } as const;
 export const SKILL_VALIDATION_CONTRACT = {
-  contract: "pal.skills.validation",
+  contract: "yomni.skills.validation",
   apiVersion: 1,
 } as const;
 export interface SkillValidationReference {

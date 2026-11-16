@@ -29,7 +29,7 @@ const context = () => ({
   signal: signal(),
 });
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "pal-turn-changes-"));
+  root = await mkdtemp(join(tmpdir(), "yomni-turn-changes-"));
   workspace = join(root, "repo");
   storage = join(root, "data");
   await mkdir(workspace);
@@ -48,12 +48,12 @@ afterEach(async () => {
 describe("per-turn Git changes", () => {
   it("tracks all project files regardless of visualization-like names", async () => {
     const changes = new WorkspaceChangeReview(storage);
-    await mkdir(join(workspace, ".pal/visualizations"), { recursive: true });
-    await mkdir(join(workspace, "src/.pal/visualizations"), {
+    await mkdir(join(workspace, ".yomni/visualizations"), { recursive: true });
+    await mkdir(join(workspace, "src/.yomni/visualizations"), {
       recursive: true,
     });
     await writeFile(
-      join(workspace, ".pal/visualizations/scene.html"),
+      join(workspace, ".yomni/visualizations/scene.html"),
       "<svg>Scratch</svg>\n",
     );
     await writeFile(
@@ -61,39 +61,39 @@ describe("per-turn Git changes", () => {
       "<html>User project</html>\n",
     );
     await writeFile(
-      join(workspace, "src/.pal/visualizations/page.html"),
+      join(workspace, "src/.yomni/visualizations/page.html"),
       "<html>Nested project</html>\n",
     );
-    await writeFile(join(workspace, ".pal/settings.json"), "{}\n");
+    await writeFile(join(workspace, ".yomni/settings.json"), "{}\n");
     const untracked = await changes.current(context(), { kind: "uncommitted" });
     expect(untracked.files.map((file) => file.path).sort()).toEqual([
-      ".pal/settings.json",
-      ".pal/visualizations/scene.html",
+      ".yomni/settings.json",
+      ".yomni/visualizations/scene.html",
       "four-seasons-simulator.html",
-      "src/.pal/visualizations/page.html",
+      "src/.yomni/visualizations/page.html",
     ]);
     // Deliberate Git ownership wins for explicit reviews, including immutable
     // comparisons. This is not a filename-wide HTML exclusion or ignore rule.
-    git("add", ".pal/visualizations/scene.html");
+    git("add", ".yomni/visualizations/scene.html");
     const staged = await changes.current(context(), { kind: "staged" });
     expect(staged.files.map((file) => file.path)).toContain(
-      ".pal/visualizations/scene.html",
+      ".yomni/visualizations/scene.html",
     );
     git("commit", "-qm", "Track selected visualization explicitly");
     await writeFile(
-      join(workspace, ".pal/visualizations/scene.html"),
+      join(workspace, ".yomni/visualizations/scene.html"),
       "<svg>Deliberate edit</svg>\n",
     );
     const tracked = await changes.current(context(), { kind: "unstaged" });
     expect(tracked.files.map((file) => file.path)).toContain(
-      ".pal/visualizations/scene.html",
+      ".yomni/visualizations/scene.html",
     );
     const committed = await changes.current(context(), {
       kind: "commit",
       ref: git("rev-parse", "HEAD").trim(),
     });
     expect(committed.files.map((file) => file.path)).toEqual([
-      ".pal/visualizations/scene.html",
+      ".yomni/visualizations/scene.html",
     ]);
   });
   it("compares staged, unstaged, immutable commits and branches independently", async () => {

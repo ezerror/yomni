@@ -8,7 +8,7 @@ import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-user-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-user-ui-"));
 let app;
 const launch = () =>
   electron.launch({
@@ -37,7 +37,7 @@ try {
   let page = await app.firstWindow();
   await expect(page.getByRole("heading", { name: "创建管理员" })).toBeVisible();
   const locked = await page.evaluate(() =>
-    window.pal.projects.list().then(
+    window.yomni.projects.list().then(
       () => false,
       () => true,
     ),
@@ -73,7 +73,7 @@ try {
   await expect(page.getByRole("heading", { name: "欢迎回来" })).toBeVisible();
   expect(
     await page.evaluate(() =>
-      window.pal.projects.list().then(
+      window.yomni.projects.list().then(
         () => false,
         () => true,
       ),
@@ -86,7 +86,7 @@ try {
   ).toHaveCount(0);
   expect(
     await page.evaluate(() =>
-      window.pal.userAccounts.list().then(
+      window.yomni.userAccounts.list().then(
         () => false,
         () => true,
       ),
@@ -110,7 +110,7 @@ try {
     page.getByRole("button", { name: "账户菜单", exact: true }),
   ).toBeVisible();
   expect(
-    (await page.evaluate(() => window.pal.userAccounts.session())).user
+    (await page.evaluate(() => window.yomni.userAccounts.session())).user
       .username,
   ).toBe("member");
   await settings(page);
@@ -125,9 +125,9 @@ try {
   await settings(page);
   await page.getByRole("button", { name: "管理 member" }).click();
   await page.evaluate(() => {
-    const preferences = JSON.parse(localStorage.getItem("pal.theme") ?? "{}");
+    const preferences = JSON.parse(localStorage.getItem("yomni.theme") ?? "{}");
     localStorage.setItem(
-      "pal.theme",
+      "yomni.theme",
       JSON.stringify({ ...preferences, mode: "dark" }),
     );
   });

@@ -48,7 +48,7 @@ async function harness(
   isolated = false,
   nativeMode = true,
 ) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-role-run-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-role-run-"));
   let dataOwner = await startConversationRuntime({
     root: join(directory, "data"),
     content: true,
@@ -175,15 +175,15 @@ async function harness(
       title: "Report",
       description: "Report",
       inputSchema: { type: "object" },
-      requiredPermissions: ["pal.storage.write"],
+      requiredPermissions: ["yomni.storage.write"],
     },
     execute: report,
   });
   for (const [id, permissions, execute] of [
-    ["read_fixture", ["pal.fs.read"], read],
-    ["write_fixture", ["pal.fs.write"], write],
-    ["spawn_fixture", ["pal.runs.delegate"], write],
-    ["schedule_fixture", ["pal.runs.schedule"], write],
+    ["read_fixture", ["yomni.fs.read"], read],
+    ["write_fixture", ["yomni.fs.write"], write],
+    ["spawn_fixture", ["yomni.runs.delegate"], write],
+    ["schedule_fixture", ["yomni.runs.schedule"], write],
   ] as const)
     registry.register("workspace", {
       definition: {
@@ -212,11 +212,11 @@ async function harness(
     registry,
     approvals,
     new Set([
-      "pal.fs.read",
-      "pal.fs.write",
-      "pal.storage.write",
-      "pal.runs.delegate",
-      "pal.runs.schedule",
+      "yomni.fs.read",
+      "yomni.fs.write",
+      "yomni.storage.write",
+      "yomni.runs.delegate",
+      "yomni.runs.schedule",
     ]),
   );
   const adapter: ModelAdapter = {
@@ -485,13 +485,13 @@ async function harness(
     ) =>
       runtime.commands.executeBound(
         native.source.manifest.id,
-        "pal.interaction.presentation." + name,
+        "yomni.interaction.presentation." + name,
         input,
         context,
         request,
         [
-          "pal.interaction.presentation.read",
-          "pal.interaction.presentation.respond",
+          "yomni.interaction.presentation.read",
+          "yomni.interaction.presentation.respond",
         ],
       ),
     executor,
@@ -1012,7 +1012,7 @@ test("workflow tools expose native questions and owner reporting without changin
       signal: h.lifetime.signal,
     };
     const request = {
-      id: "pal.interaction.result",
+      id: "yomni.interaction.result",
       sessionId: h.target.sessionId,
       toolCallId: "fixture-call",
       locale: "en",
@@ -1434,7 +1434,7 @@ test("default read-only task roles receive explicit workflow tools without inher
         title: "Foreign",
         description: "Foreign",
         inputSchema: { type: "object" },
-        requiredPermissions: ["pal.storage.write"],
+        requiredPermissions: ["yomni.storage.write"],
       },
       execute: h.write,
     });

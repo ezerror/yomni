@@ -23,7 +23,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const npm =
   process.env.npm_execpath ??
   join(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
-const consumer = await mkdtemp(join(tmpdir(), "pal-independent-"));
+const consumer = await mkdtemp(join(tmpdir(), "yomni-independent-"));
 const evidence = join(
   root,
   "artifacts/m1-independent-delivery",
@@ -93,7 +93,7 @@ try {
         if (error.code === "ENOENT") return {};
         throw error;
       });
-    if (metadata.pal) targets.push({ id: metadata.pal.id, source });
+    if (metadata.yomni) targets.push({ id: metadata.yomni.id, source });
   }
   targets.push({
     id: "example.pass-through-agent",
@@ -174,7 +174,7 @@ try {
   }
   results.passed =
     results.plugins.length === targets.length &&
-    results.plugins.some((plugin) => plugin.id === "pal.default-agent") &&
+    results.plugins.some((plugin) => plugin.id === "yomni.default-agent") &&
     results.plugins.some(
       (plugin) => plugin.id === "example.pass-through-agent",
     );

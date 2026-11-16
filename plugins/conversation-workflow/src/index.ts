@@ -24,7 +24,7 @@ import {
 } from "@yomni/contracts/conversation-workflow";
 import { conversationRecordsClient } from "@yomni/plugin-sdk/conversation-records";
 import { runStateClient } from "@yomni/plugin-sdk/run-state";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { ConversationWorkflow } from "./conversation-workflow";
 import { WorkflowCleanupStore } from "./cleanup-store";
 import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support";

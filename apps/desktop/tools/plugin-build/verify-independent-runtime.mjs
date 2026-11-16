@@ -38,7 +38,7 @@ try {
       await readFile(join(plugin.target, "package.json"), "utf8"),
     );
     for (const file of [
-      pkg.pal.manifest,
+      pkg.yomni.manifest,
       "dist",
       "package.json",
       "node_modules",

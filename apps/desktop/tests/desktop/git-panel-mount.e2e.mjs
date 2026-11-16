@@ -10,7 +10,7 @@ import { bundledPluginPath } from "./bundled-plugins.mjs";
 // use automatic JSX and cannot detect a missing classic React binding in dist.
 const source = await readFile(
   process.env.YOMNI_TEST_REVIEW_MODULE ??
-    process.env.PAL_TEST_REVIEW_MODULE ??
+    process.env.YOMNI_TEST_REVIEW_MODULE ??
     bundledPluginPath("git", "dist/ui/host.js"),
   "utf8",
 );
@@ -50,20 +50,20 @@ const harness = await build({
         for(const [key,value] of Object.entries(colors)) document.getElementById("panel").style.setProperty("--mu-"+key,value);
         if(fresh) sequence++;root.render(
         React.createElement(Boundary, {key: sequence}, React.createElement(Review, {
-          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"pal.ui.panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
+          snapshot: {locale:window.reviewLocale ?? "zh-CN", slot:"yomni.ui.panel", view:{title:"变更审查",children:[],data}, theme:{mode}},
           active:true,
           api:{toast:{show:async(input)=>{window.toasts.push(input);return {id:"toast",close:async()=>{}};}},
           command:{onChanged:()=>()=>{},isAvailable:async()=>window.fileAvailable !== false,execute:async(id,input)=>{
             window.commandCalls.push({id,input});
-            if(id === "pal.files.open") {if(window.failOpen) throw Error("Open failed");return {opened:true};}
+            if(id === "yomni.files.open") {if(window.failOpen) throw Error("Open failed");return {opened:true};}
             if(id === window.failCommand) throw Error("Operation failed");
-            if(id === "pal.git.review.patch") return {patch:window.patchText};
-            if(id === "pal.clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
-            if(id === "pal.git.review.load" && window.scopeFixtures) {
+            if(id === "yomni.git.review.patch") return {patch:window.patchText};
+            if(id === "yomni.clipboard.write") {if(window.holdCopy) await new Promise(resolve=>window.finishCopy=resolve);window.clipboardWrites.push(input.text);return;}
+            if(id === "yomni.git.review.load" && window.scopeFixtures) {
               if(window.delayScope) await new Promise(resolve=>setTimeout(resolve,window.delayScope));
               return structuredClone(window.scopeFixtures[input.scope.kind]);
             }
-            if(id === "pal.git.review.load" && window.scopeResult) return window.scopeResult;
+            if(id === "yomni.git.review.load" && window.scopeResult) return window.scopeResult;
             return data;
           }}}
         }))
@@ -110,10 +110,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ...((process.env.YOMNI_TEST_BROWSER)
       ? {
           executablePath:
-            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+            process.env.YOMNI_TEST_BROWSER,
         }
       : process.platform === "win32"
         ? { channel: "msedge" }
@@ -597,7 +597,7 @@ try {
   await expect(page.locator(".review-files")).toBeVisible();
   const readsBeforeNavigation = await page.evaluate(
     () =>
-      window.commandCalls.filter((call) => call.id === "pal.git.review.load")
+      window.commandCalls.filter((call) => call.id === "yomni.git.review.load")
         .length,
   );
   await page
@@ -614,7 +614,7 @@ try {
   assert.equal(
     await page.evaluate(
       () =>
-        window.commandCalls.filter((call) => call.id === "pal.git.review.load")
+        window.commandCalls.filter((call) => call.id === "yomni.git.review.load")
           .length,
     ),
     readsBeforeNavigation,
@@ -828,7 +828,7 @@ try {
     ),
   ]);
   await page.evaluate(() => {
-    window.failCommand = "pal.clipboard.write";
+    window.failCommand = "yomni.clipboard.write";
   });
   await page.getByRole("button", { name: "查看选项", exact: true }).click();
   await page
@@ -840,7 +840,7 @@ try {
   assert.equal(await page.evaluate(() => window.clipboardWrites.length), 1);
   await page.evaluate(() => {
     window.toasts = [];
-    window.failCommand = "pal.git.review.load";
+    window.failCommand = "yomni.git.review.load";
   });
   await page.getByRole("button", { name: "刷新", exact: true }).click();
   await expect.poll(() => page.evaluate(() => window.toasts.length)).toBe(1);
@@ -855,7 +855,7 @@ try {
     .poll(() => page.evaluate(() => window.toasts))
     .toEqual([{ text: "无法打开文件，请检查文件查看器", level: "error" }]);
   assert.deepEqual(await page.evaluate(() => window.commandCalls.at(-1)), {
-    id: "pal.files.open",
+    id: "yomni.files.open",
     input: { path: "example.js" },
   });
   await page.evaluate(

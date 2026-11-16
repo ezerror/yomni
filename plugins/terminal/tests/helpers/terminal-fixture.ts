@@ -18,7 +18,7 @@ const manifest = readPluginManifest(new URL("../..", import.meta.url));
 /** Only supplies the SDK lifecycle contract; no dependency on host internals. */
 export async function terminalFixture() {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "pal-terminal-test-")),
+    await mkdtemp(join(tmpdir(), "yomni-terminal-test-")),
   );
   const lifetime = new AbortController();
   const resources = new ResourceLifetime(lifetime.signal);

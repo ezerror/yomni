@@ -18,7 +18,7 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
 });
 async function setup() {
-  const dir = await mkdtemp(join(tmpdir(), "pal-scheduler-test-"));
+  const dir = await mkdtemp(join(tmpdir(), "yomni-scheduler-test-"));
   directories.push(dir);
   const path = join(dir, "jobs.json");
   const store = new ScheduleStore(path);

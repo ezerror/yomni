@@ -39,7 +39,7 @@ function runCommand(
 
 async function fixture(work: (root: string, shell: string) => Promise<void>) {
   const root = await realpath(
-    await mkdtemp(join(tmpdir(), "pal-terminal-test-")),
+    await mkdtemp(join(tmpdir(), "yomni-terminal-test-")),
   );
   try {
     const shell = await findShell();

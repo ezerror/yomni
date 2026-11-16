@@ -52,9 +52,9 @@ try {
   app = await electron.launch({ args: [bootstrap], env });
   app.process().stderr?.on("data", (chunk) => stderr.push(String(chunk)));
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "exit-fixture",
       displayName: "Exit fixture",
       password: "exit-fixture-123456",
@@ -64,12 +64,12 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await expect(page.locator(".workspace")).toBeVisible();
   const mounted = await page.evaluate(() =>
-    window.pal.plugins.workspaceSlotCall({
+    window.yomni.plugins.workspaceSlotCall({
       projectId: "independent",
       locale: "en",
       request: {
         operation: "mount",
-        slot: "pal.app-shell.workspace-modes",
+        slot: "yomni.app-shell.workspace-modes",
         context: {},
       },
     }),
@@ -86,7 +86,7 @@ try {
   });
   const snapshot = await page.evaluate(
     (mount) =>
-      window.pal.plugins.workspaceSlotCall({
+      window.yomni.plugins.workspaceSlotCall({
         projectId: "independent",
         locale: "en",
         request: { operation: "snapshot", mount },
@@ -104,8 +104,8 @@ try {
       locale: "en",
       request: { operation: "dispose", mount },
     };
-    await window.pal.plugins.workspaceSlotCall(request);
-    await window.pal.plugins.workspaceSlotCall(request);
+    await window.yomni.plugins.workspaceSlotCall(request);
+    await window.yomni.plugins.workspaceSlotCall(request);
   }, mounted.id);
   const exited = once(app.process(), "exit", {
     signal: AbortSignal.timeout(20000),

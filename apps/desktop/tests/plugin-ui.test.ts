@@ -21,7 +21,7 @@ it("notifies the owning contribution when a mounted UI is removed", async () => 
     "example.panel",
     {
       id: "example.panel.view",
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
       scope: "project",
       requiredPermissions: [],
       render: async () => ({ title: "Panel", children: [] }),
@@ -48,7 +48,7 @@ it("unmounts with the original admitted context after its request ends and ignor
   const registry = new UiRegistry(() => true);
   const contribution = {
     id: "example.panel.view",
-    slot: "pal.ui.panel" as const,
+    slot: "yomni.ui.panel" as const,
     scope: "project" as const,
     requiredPermissions: [],
     render: async () => ({ title: "Panel", children: [] }),
@@ -114,7 +114,7 @@ it("waits for a cancelled renderer's actual work before releasing its owner reso
     "example.panel",
     {
       id: "example.panel.view",
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
       requiredPermissions: [],
       render: async () => {
         await working;
@@ -141,7 +141,7 @@ it("native session mount requires a declared workbench action and revocable gran
   let granted = true;
   const contribution = {
     id: "example.canvas.home",
-    slot: "pal.ui.workbench" as const,
+    slot: "yomni.ui.workbench" as const,
     hostRenderer: "home",
     workbench: { title: "Canvas" },
     conversationView: {
@@ -150,8 +150,8 @@ it("native session mount requires a declared workbench action and revocable gran
       sessionMountAction: "sessions.mount",
     },
     requiredPermissions: [
-      "pal.history.read" as const,
-      "pal.storage.write" as const,
+      "yomni.history.read" as const,
+      "yomni.storage.write" as const,
     ],
     actions: ["sessions.mount"],
     act: async () => {},
@@ -168,8 +168,8 @@ it("native session mount requires a declared workbench action and revocable gran
   for (const invalid of [
     withoutAct,
     { ...contribution, actions: [] },
-    { ...contribution, requiredPermissions: ["pal.history.read" as const] },
-    { ...contribution, requiredPermissions: ["pal.storage.write" as const] },
+    { ...contribution, requiredPermissions: ["yomni.history.read" as const] },
+    { ...contribution, requiredPermissions: ["yomni.storage.write" as const] },
     {
       ...contribution,
       conversationView: {
@@ -193,7 +193,7 @@ it("workbench network icons remain a validated public descriptor", () => {
     "example.canvas",
     {
       id: "example.canvas.home",
-      slot: "pal.ui.workbench",
+      slot: "yomni.ui.workbench",
       hostRenderer: "home",
       requiredPermissions: [],
       workbench: { title: "Canvas", icon: "network" },
@@ -206,7 +206,7 @@ it("workbench network icons remain a validated public descriptor", () => {
 it("native conversation requests require an explicit workbench and model generation grant", () => {
   const contribution = {
     id: "example.canvas.home",
-    slot: "pal.ui.workbench" as const,
+    slot: "yomni.ui.workbench" as const,
     hostRenderer: "home",
     workbench: { title: "Canvas" },
     conversationView: {
@@ -215,8 +215,8 @@ it("native conversation requests require an explicit workbench and model generat
       nativeRequests: true,
     },
     requiredPermissions: [
-      "pal.history.read" as const,
-      "pal.models.generate" as const,
+      "yomni.history.read" as const,
+      "yomni.models.generate" as const,
     ],
     render: async () => ({ title: "Canvas", children: [] }),
   };
@@ -224,7 +224,7 @@ it("native conversation requests require an explicit workbench and model generat
   registry.register("example.canvas", contribution, context.signal);
   expect(registry.list("p")[0]?.conversationView?.nativeRequests).toBe(true);
   for (const invalid of [
-    { ...contribution, requiredPermissions: ["pal.history.read" as const] },
+    { ...contribution, requiredPermissions: ["yomni.history.read" as const] },
     {
       ...contribution,
       conversationView: {
@@ -246,7 +246,7 @@ it("independent material workbenches explicitly require history and storage gran
   const registry = new UiRegistry(() => available);
   const contribution = {
     id: "example.canvas.home",
-    slot: "pal.ui.workbench" as const,
+    slot: "yomni.ui.workbench" as const,
     hostRenderer: "home",
     workbench: { title: "Canvas" },
     conversationView: {
@@ -255,8 +255,8 @@ it("independent material workbenches explicitly require history and storage gran
       materials: true,
     },
     requiredPermissions: [
-      "pal.history.read" as const,
-      "pal.storage.write" as const,
+      "yomni.history.read" as const,
+      "yomni.storage.write" as const,
     ],
     render: async () => ({ title: "Canvas", children: [] }),
   };
@@ -265,8 +265,8 @@ it("independent material workbenches explicitly require history and storage gran
   available = false;
   expect(registry.list("p")).toEqual([]);
   for (const invalid of [
-    { ...contribution, requiredPermissions: ["pal.history.read" as const] },
-    { ...contribution, requiredPermissions: ["pal.storage.write" as const] },
+    { ...contribution, requiredPermissions: ["yomni.history.read" as const] },
+    { ...contribution, requiredPermissions: ["yomni.storage.write" as const] },
     {
       ...contribution,
       conversationView: {
@@ -320,10 +320,10 @@ it("terminal bindings require a declared native panel and enforce revocation on 
   const controller = new AbortController();
   const contribution = {
     id: "example.term.panel",
-    slot: "pal.ui.panel" as const,
+    slot: "yomni.ui.panel" as const,
     frontend: "term",
     nativeCapabilities: ["terminal" as const],
-    requiredPermissions: ["pal.process.spawn" as const],
+    requiredPermissions: ["yomni.process.spawn" as const],
     render: async () => ({ title: "Terminal", children: [] }),
     bindTerminal: () => ({
       snapshot: () => ({
@@ -373,7 +373,7 @@ it("panel stage references remain within the contributing plugin", () => {
   const registry = new UiRegistry(() => true);
   const panel = {
     id: "example.pet.panel",
-    slot: "pal.ui.panel" as const,
+    slot: "yomni.ui.panel" as const,
     stageId: "example.pet.stage",
     requiredPermissions: [],
     render: async () => ({ title: "Pet", children: [] }),
@@ -382,7 +382,7 @@ it("panel stage references remain within the contributing plugin", () => {
   expect(registry.list("p")[0]?.stageId).toBe("example.pet.stage");
   for (const invalid of [
     { ...panel, stageId: "other.pet.stage" },
-    { ...panel, slot: "pal.conversation.header" as const },
+    { ...panel, slot: "yomni.conversation.header" as const },
   ]) {
     const isolated = new UiRegistry(() => true);
     expect(() =>
@@ -401,7 +401,7 @@ it("stage composer themes accept colors, never host CSS or executable styling", 
   };
   const contribution = {
     id: "example.stage.home",
-    slot: "pal.conversation.stage" as const,
+    slot: "yomni.conversation.stage" as const,
     frontend: "home",
     requiredPermissions: [],
     stage: {
@@ -436,7 +436,7 @@ it("result actions require a call binding and declared action; approvals remain 
   let invoked = 0;
   const contribution = {
     id: "example.console.result",
-    slot: "pal.tool.result" as const,
+    slot: "yomni.tool.result" as const,
     requiredPermissions: [],
     toolNames: ["example_console"],
     actions: ["send"],
@@ -476,7 +476,7 @@ it("result actions require a call binding and declared action; approvals remain 
     {
       ...contribution,
       id: "example.console.approval",
-      slot: "pal.tool.approval",
+      slot: "yomni.tool.approval",
     },
     context.signal,
   );
@@ -518,11 +518,11 @@ it("TODO UI and tool share storage; contributions revoke with owner enable state
   try {
     expect(runtime.ui.list("p")).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ id: "pal.todo.panel", owner: "pal.todo" }),
+        expect.objectContaining({ id: "yomni.todo.panel", owner: "yomni.todo" }),
       ]),
     );
     const request = {
-      id: "pal.todo.panel",
+      id: "yomni.todo.panel",
       sessionId: "one",
       locale: "zh-CN",
     };
@@ -565,7 +565,7 @@ it("UI registry accepts arbitrary plugin IDs, rejects invalid views and revokes 
   const registry = new UiRegistry(() => enabled);
   const descriptor = {
     id: "example.notes.panel",
-    slot: "pal.conversation.before-composer" as const,
+    slot: "yomni.conversation.before-composer" as const,
     requiredPermissions: [],
   };
   const signal = new AbortController().signal;
@@ -622,13 +622,13 @@ it("UI registry accepts arbitrary plugin IDs, rejects invalid views and revokes 
 it("bounds embedded documents to extension slots and allows declared overlay actions", async () => {
   const registry = new UiRegistry(() => true);
   for (const slot of [
-    "pal.conversation.composer",
-    "pal.conversation.composer.dock",
-    "pal.sidebar.footer.action",
-    "pal.settings.general.item",
-    "pal.settings.theme.item",
-    "pal.window.overlay",
-    "pal.ui.panel",
+    "yomni.conversation.composer",
+    "yomni.conversation.composer.dock",
+    "yomni.sidebar.footer.action",
+    "yomni.settings.general.item",
+    "yomni.settings.theme.item",
+    "yomni.window.overlay",
+    "yomni.ui.panel",
   ] as const) {
     const id = `example.embed.${slot}`;
     registry.register(
@@ -649,7 +649,7 @@ it("bounds embedded documents to extension slots and allows declared overlay act
       context.signal,
     );
     const request = { id, sessionId: context.sessionId, locale: "en" };
-    if (slot === "pal.ui.panel")
+    if (slot === "yomni.ui.panel")
       await expect(registry.request(request, context)).rejects.toThrow(
         "embedded surface slot",
       );
@@ -658,7 +658,7 @@ it("bounds embedded documents to extension slots and allows declared overlay act
         data: { custom: true },
         surface: { width: 70 },
       });
-    if (slot === "pal.window.overlay")
+    if (slot === "yomni.window.overlay")
       await expect(
         registry.request({ ...request, action: { id: "go" } }, context),
       ).resolves.toMatchObject({ title: "Guest" });
@@ -671,7 +671,7 @@ it("exposes validated conversation stages without host capabilities", () => {
     "example.pet",
     {
       id: "example.pet.stage",
-      slot: "pal.conversation.stage",
+      slot: "yomni.conversation.stage",
       stage: { title: "Example Stage" },
       frontend: "scene",
       requiredPermissions: [],
@@ -681,7 +681,7 @@ it("exposes validated conversation stages without host capabilities", () => {
   );
   expect(registry.list("p")[0]).toMatchObject({
     owner: "example.pet",
-    slot: "pal.conversation.stage",
+    slot: "yomni.conversation.stage",
     stage: { title: "Example Stage" },
   });
   expect(() =>
@@ -689,7 +689,7 @@ it("exposes validated conversation stages without host capabilities", () => {
       "example.bad",
       {
         id: "example.bad.stage",
-        slot: "pal.conversation.stage",
+        slot: "yomni.conversation.stage",
         requiredPermissions: [],
         render: async () => ({ title: "Bad", children: [] }),
       },

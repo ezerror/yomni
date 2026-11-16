@@ -41,7 +41,7 @@ function fixture(requirement: Partial<PluginServiceRequirement> = {}) {
   ) => {
     const source: PluginSource = {
       manifest: manifest(id, {
-        permissions: permission ? ["pal.storage.read"] : [],
+        permissions: permission ? ["yomni.storage.read"] : [],
         provides: { [id + ".records"]: offer },
         declarations: {
           provides: {
@@ -72,7 +72,7 @@ function fixture(requirement: Partial<PluginServiceRequirement> = {}) {
                 ...offer,
                 methods: {
                   list: {
-                    requiredPermissions: permission ? ["pal.storage.read"] : [],
+                    requiredPermissions: permission ? ["yomni.storage.read"] : [],
                     call: () => invoke(id),
                   },
                 },

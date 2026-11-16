@@ -1,7 +1,7 @@
 import type { ConversationRecordSnapshot } from "./conversation-records";
 
 export const HISTORY_SEARCH_CONTRACT = {
-  contract: "pal.conversations.search",
+  contract: "yomni.conversations.search",
   apiVersion: 1,
 } as const;
 export type HistorySearchDocument = Pick<

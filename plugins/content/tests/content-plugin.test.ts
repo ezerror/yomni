@@ -43,9 +43,9 @@ async function fixture(root?: string) {
   const built = await (compiled ??= buildPlugin(
     fileURLToPath(new URL("../", import.meta.url)),
   ));
-  root ??= await mkdtemp(join(tmpdir(), "pal-content-owner-"));
+  root ??= await mkdtemp(join(tmpdir(), "yomni-content-owner-"));
   const directory = root;
-  const storage = join(root, "pal.content");
+  const storage = join(root, "yomni.content");
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -66,17 +66,17 @@ async function fixture(root?: string) {
   const consumers = [
     {
       id: "example.content-workflow",
-      permissions: ["pal.fs.read", "pal.fs.write"],
+      permissions: ["yomni.fs.read", "yomni.fs.write"],
       aliases: Object.keys(contracts),
     },
     {
       id: "example.content-reader",
-      permissions: ["pal.fs.read"],
+      permissions: ["yomni.fs.read"],
       aliases: ["catalog", "materialsRead"],
     },
     {
       id: "example.content-uploader",
-      permissions: ["pal.fs.write"],
+      permissions: ["yomni.fs.write"],
       aliases: ["uploads", "materialsWrite"],
     },
   ];
@@ -329,7 +329,7 @@ it("routes Office and audio through standard declared providers with metadata-on
     ATTACHMENT_AUDIO_CAPABILITY,
   ];
   const registration = owner.runtime.providers.register(
-    "pal.host.attachments",
+    "yomni.host.attachments",
     capabilities,
     [],
     new AbortController().signal,
@@ -355,7 +355,7 @@ it("routes Office and audio through standard declared providers with metadata-on
     title: "Parse attachment",
     visibility: "public" as const,
     readOnly: true,
-    requiredPermissions: ["pal.fs.read"],
+    requiredPermissions: ["yomni.fs.read"],
     inputSchema: capability.inputSchema,
   }));
   const providers = capabilities.map((capability, index) => ({
@@ -373,7 +373,7 @@ it("routes Office and audio through standard declared providers with metadata-on
     version: "1.0.0",
     apiVersion: 1,
     main: "parser.js",
-    permissions: ["pal.fs.read"],
+    permissions: ["yomni.fs.read"],
     contributions: ["commands", "providers"],
     declarations: { provides: { commands, providers } },
   };

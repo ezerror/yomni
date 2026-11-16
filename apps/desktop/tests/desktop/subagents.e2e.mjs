@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-subagents-desktop-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-subagents-desktop-"));
 const artifacts = resolve("artifacts/desktop/subagents");
 await mkdir(artifacts, { recursive: true });
 const errors = [];
@@ -103,10 +103,10 @@ try {
   const page = await application.firstWindow({ timeout: 15000 });
   console.log("Subagents fixture: window ready");
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   const profile = await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Subagent fixture",
         protocol: "openai-chat",
         baseUrl,
@@ -122,11 +122,11 @@ try {
     page.getByRole("textbox", { name: "消息", exact: true }),
   ).toBeEditable();
   const plugins = await page.evaluate(async () => {
-    const projects = await window.pal.projects.list();
-    return window.pal.plugins.list(projects.activeId);
+    const projects = await window.yomni.projects.list();
+    return window.yomni.plugins.list(projects.activeId);
   });
   const subagents = plugins.plugins.find(
-    (plugin) => plugin.manifest.id === "pal.subagents",
+    (plugin) => plugin.manifest.id === "yomni.subagents",
   );
   assert.equal(
     subagents?.state,
@@ -229,7 +229,7 @@ try {
     "等待授权",
   );
   await page.waitForFunction(async () =>
-    (await window.pal.approvals.list()).some(
+    (await window.yomni.approvals.list()).some(
       (item) => item.call.name === "filesystem_read",
     ),
   );
@@ -250,13 +250,13 @@ try {
     { timeout: 15000 },
   );
   const persisted = await page.evaluate(async () => {
-    const projects = await window.pal.projects.list();
-    const list = (await window.pal.conversations.list(projects.activeId)).value;
+    const projects = await window.yomni.projects.list();
+    const list = (await window.yomni.conversations.list(projects.activeId)).value;
     const child = list.find((item) => item.delegationSource);
     return {
-      child: (await window.pal.conversations.get(child.id)).value,
+      child: (await window.yomni.conversations.get(child.id)).value,
       parent: (
-        await window.pal.conversations.get(
+        await window.yomni.conversations.get(
           child.delegationSource.parentSessionId,
         )
       ).value,
@@ -358,7 +358,7 @@ try {
   application = await launch();
   const restarted = await application.firstWindow({ timeout: 15000 });
   restarted.on("pageerror", (error) => errors.push(error.message));
-  await restarted.waitForFunction(() => !!window.pal);
+  await restarted.waitForFunction(() => !!window.yomni);
   await restarted.getByRole("button", { name: "设置", exact: true }).click();
   await restarted
     .locator(".settings-nav")

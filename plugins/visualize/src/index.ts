@@ -18,7 +18,7 @@ import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTool, type ToolContext } from "@yomni/plugin-sdk/agent";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { VisualizationStore } from "./store";
 import { visualizationSourceDirectory } from "./directories";
 import { visualizationDirective } from "./reference";
@@ -111,7 +111,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
               .strict()
               .parse(input);
             const bound = await boundScope(execution.context);
-            if (command.id === "pal.visualize.state") {
+            if (command.id === "yomni.visualize.state") {
               await store.saveState(bound, value.path, value.state);
               return null;
             }
@@ -119,16 +119,16 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         });
       yomni.ui.register({
-        id: "pal.visualize.content",
-        slot: "pal.ui.panel",
+        id: "yomni.visualize.content",
+        slot: "yomni.ui.panel",
         hostRenderer: "visualization",
         messagePresentation: true,
         contentDirective: "visualize",
         sandboxDocuments: true,
         requiredPermissions: [
-          "pal.storage.read",
-          "pal.storage.write",
-          "pal.browser.control",
+          "yomni.storage.read",
+          "yomni.storage.write",
+          "yomni.browser.control",
         ],
         commands: manifest.declarations.provides.commands.map((x) => x.id),
         commandInvalidation: "manual",
@@ -150,7 +150,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       ...ui,
       services: {
         ...ui?.services,
-        "pal.visualize.skill-source": createSkillSource(
+        "yomni.visualize.skill-source": createSkillSource(
           host,
           [
             {

@@ -16,7 +16,7 @@ import { UserAccountsClient } from "@yomni/plugin-sdk/user-accounts";
 import { activate } from "../src/index";
 import { authBackend } from "./auth-fixture";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterEach(async () => {
@@ -44,7 +44,7 @@ async function fixture(authentication = true) {
       version: "1.0.0",
       main: "fixture",
       declarations: {},
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       provides: { "example.secure-storage.codec": SECURE_STORAGE_CONTRACT },
     }),
     load: async () => ({
@@ -54,11 +54,11 @@ async function fixture(authentication = true) {
             ...SECURE_STORAGE_CONTRACT,
             methods: {
               status: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async () => ({ available: true }),
               },
               encrypt: {
-                requiredPermissions: ["pal.storage.write"],
+                requiredPermissions: ["yomni.storage.write"],
                 call: async (input) => ({
                   ciphertext:
                     "sealed:" +
@@ -68,7 +68,7 @@ async function fixture(authentication = true) {
                 }),
               },
               decrypt: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async (input) => ({
                   value: Buffer.from(
                     (input as { ciphertext: string }).ciphertext.slice(7),
@@ -94,8 +94,8 @@ async function fixture(authentication = true) {
       main: "fixture",
       declarations: {},
       permissions: [
-        "pal.user-accounts.read",
-        ...(authentication ? ["pal.user-accounts.authenticate"] : []),
+        "yomni.user-accounts.read",
+        ...(authentication ? ["yomni.user-accounts.authenticate"] : []),
       ],
       consumes: {
         session: { ...USER_ACCOUNTS_SESSION_CONTRACT, autoBind: true },
@@ -151,9 +151,9 @@ it("routes personal authentication through public v2 services and emits sanitize
     /private-refresh|access_token|role|password/,
   );
   expect(f.manifest.provides).not.toHaveProperty(
-    "pal.user-accounts.management",
+    "yomni.user-accounts.management",
   );
-  expect(f.manifest.permissions).not.toContain("pal.user-accounts.manage");
+  expect(f.manifest.permissions).not.toContain("yomni.user-accounts.manage");
   await f.client.logout();
   expect((await f.client.session()).user).toBeNull();
 });

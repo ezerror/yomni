@@ -282,7 +282,7 @@ export class PageAutomation<
                 let directory = this.uploads.get(wc);
                 if (!directory) {
                   directory = {
-                    path: await mkdtemp(join(tmpdir(), "pal-browser-upload-")),
+                    path: await mkdtemp(join(tmpdir(), "yomni-browser-upload-")),
                     count: 0,
                   };
                   this.uploads.set(wc, directory);

@@ -10,7 +10,7 @@ const data = await mkdtemp(join(tmpdir(), "df-input-queue-"));
 const config = join(data, "overlay.yml");
 await writeFile(
   config,
-  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n",
+  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: yomni.default-agent, service: yomni.default-agent.runtime }\n",
 );
 const requests = [];
 let release;
@@ -49,10 +49,10 @@ try {
       filePaths: [plugin],
     });
   }, bundledPluginPath("default-agent"));
-  await page.evaluate(() => window.pal.plugins.importDirectory());
+  await page.evaluate(() => window.yomni.plugins.importDirectory());
   await enableDefaultAgent(app, page);
   await page.evaluate(async (baseUrl) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "fixture",
       protocol: "openai-chat",
       baseUrl,

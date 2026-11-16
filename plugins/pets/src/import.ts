@@ -402,7 +402,7 @@ export async function importPet(
   }
   let file = path.resolve(input),
     info = await stat(file);
-  if (info.isFile() && [".palpet", ".zip"].includes(path.extname(file).toLowerCase()))
+  if (info.isFile() && [".yomnipet", ".palpet", ".zip"].includes(path.extname(file).toLowerCase()))
     return withPetArchive(file, (manifest) => importPet(manifest, options));
   if (info.isDirectory()) {
     const current = path.join(file, "pet.json"),
@@ -424,7 +424,8 @@ export async function importPet(
   );
   if (!data || typeof data !== "object" || Array.isArray(data))
     throw new Error("宠物清单必须是对象");
-  if (data.format !== undefined && (data.format !== "pal.pet" || data.formatVersion !== 1))
+  if (data.format === "pal.pet") data.format = "yomni.pet";
+  if (data.format !== undefined && (data.format !== "yomni.pet" || data.formatVersion !== 1))
     throw new Error("不支持的 Yomni 宠物包版本");
   for (const field of ["id", "displayName", "spritesheetPath"])
     if (

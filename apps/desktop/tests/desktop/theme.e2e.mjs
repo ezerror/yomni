@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
-const data = await mkdtemp(join(tmpdir(), "pal-theme-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-theme-"));
 const env = {
   ...process.env,
   YOMNI_TEST_DATA: data,
@@ -23,10 +23,10 @@ try {
     password: "Theme-test-123!",
   });
   const enabled = await page.evaluate(async () => {
-    const plan = await window.pal.plugins.prepareEnable("pal.terminal", true);
+    const plan = await window.yomni.plugins.prepareEnable("yomni.terminal", true);
     if (!plan.ok) return plan;
-    return window.pal.plugins.setEnabled(
-      "pal.terminal",
+    return window.yomni.plugins.setEnabled(
+      "yomni.terminal",
       true,
       plan.value.token,
     );
@@ -65,7 +65,7 @@ try {
     .poll(() => read("!!document.querySelector('.terminal-settings-ui')"))
     .toBe(true);
   await read(
-    "window.themeMarker='preserved';window.themeChanges=[];palPlugin.onThemeChanged(t=>themeChanges.push(t.mode));true",
+    "window.themeMarker='preserved';window.themeChanges=[];yomniPlugin.onThemeChanged(t=>themeChanges.push(t.mode));true",
   );
   const setMode = async (mode) => {
     await page.getByRole("button", { name: "账户菜单", exact: true }).click();
@@ -88,7 +88,7 @@ try {
       await app.evaluate(({ nativeTheme }) => nativeTheme.themeSource),
     ).toBe(mode);
     await expect
-      .poll(() => read("palPlugin.snapshot().then(s=>s.theme.mode)"))
+      .poll(() => read("yomniPlugin.snapshot().then(s=>s.theme.mode)"))
       .toBe(mode);
     await expect
       .poll(() =>

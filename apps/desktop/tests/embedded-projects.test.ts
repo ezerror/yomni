@@ -12,7 +12,7 @@ import {
 import { projectOwnerSources } from "./fixtures/project-owner";
 
 it("gives project controls and external readers the same packaged project owner and committed events", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-project-consumers-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-project-consumers-"));
   const providers = await projectOwnerSources();
   const runtime = new PluginRuntime(
     [],
@@ -34,8 +34,8 @@ it("gives project controls and external readers the same packaged project owner 
         main: "fixture.js",
         declarations: {},
         permissions: [
-          "pal.app-projects.read",
-          ...(writable ? ["pal.app-projects.write"] : []),
+          "yomni.app-projects.read",
+          ...(writable ? ["yomni.app-projects.write"] : []),
         ],
         consumes: {
           projects: { ...PROJECT_CATALOG_CONTRACT, autoBind: true },
@@ -84,7 +84,7 @@ it("gives project controls and external readers the same packaged project owner 
     });
     expect(
       JSON.parse(
-        await readFile(join(root, "pal.app-projects", "catalog.json"), "utf8"),
+        await readFile(join(root, "yomni.app-projects", "catalog.json"), "utf8"),
       ).items[0].name,
     ).toBe("Renamed");
     const pending = stream.next().then(

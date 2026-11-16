@@ -19,7 +19,7 @@ afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
 async function setup(sources: readonly PluginSource[] = []) {
-  const root = await mkdtemp(join(tmpdir(), "pal-skill-discovery-")),
+  const root = await mkdtemp(join(tmpdir(), "yomni-skill-discovery-")),
     h = await extensionOwnerFixture(root, { sources });
   cleanups.push(async () => {
     await h.close();
@@ -141,7 +141,7 @@ it("keeps enablement in owner preferences, ignores file switches and preserves i
   )!;
   expect(entry.enabled).toBe(true);
   await h.client.setEnabled([entry.id], false);
-  await h.restart(["pal.skills"]);
+  await h.restart(["yomni.skills"]);
   expect(
     (await h.client.list()).find((item) => item.id === entry.id)?.enabled,
   ).toBe(false);
@@ -163,7 +163,7 @@ it("uses the later global root for duplicate invocations and does not fall back 
   )!;
   await h.client.setEnabled([winner.id], false);
   await expect(h.client.read("review")).rejects.toThrow(/unavailable/);
-  await h.restart(["pal.skills"]);
+  await h.restart(["yomni.skills"]);
   await expect(h.client.read("review")).rejects.toThrow(/unavailable/);
 });
 it("keeps workspace overrides local and refreshes a session's resources before the next skill read", async () => {
@@ -172,7 +172,7 @@ it("keeps workspace overrides local and refreshes a session's resources before t
   const a = await h.resources.allocate(),
     b = await h.resources.allocate();
   await skill(join(a.path, ".agents/skills/review"), "Review", "A");
-  await skill(join(b.path, ".pal/skills/review"), "Review", "B");
+  await skill(join(b.path, ".yomni/skills/review"), "Review", "B");
   const ac = h.client.withScope({ sessionId: "a" }),
     bc = h.client.withScope({ sessionId: "b" });
   expect(
@@ -207,12 +207,12 @@ it("selects a user copy over a static provider and restores the provider after e
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.storage.read"],
+      permissions: ["yomni.storage.read"],
       declarations: {},
       skills: [metadata],
       provides: {
         "example.skills.source": {
-          contract: "pal.skills.source",
+          contract: "yomni.skills.source",
           apiVersion: 1,
         },
       },

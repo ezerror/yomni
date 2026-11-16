@@ -45,7 +45,7 @@ export class FileChangeEvents {
   private readonly listeners = new Set<Listener>();
 
   readonly service: PluginService = {
-    contract: "pal.filesystem.changes",
+    contract: "yomni.filesystem.changes",
     apiVersion: 1,
     transport: "reference",
     methods: {

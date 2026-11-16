@@ -20,11 +20,11 @@ const manifest = (id: string, extra: Partial<PluginManifest> = {}) =>
     apiVersion: 1,
     main: "index.js",
     declarations: {},
-    permissions: ["pal.fs.read"],
+    permissions: ["yomni.fs.read"],
     ...extra,
   });
 async function fixture(
-  permissions: string[] = ["pal.fs.read"],
+  permissions: string[] = ["yomni.fs.read"],
   changes: PluginUiChange[] = [],
 ) {
   const enabled = new Set([
@@ -48,7 +48,7 @@ async function fixture(
             ...contract,
             methods: {
               generate: {
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 call: async (
                   _input: unknown,
                   call: import("@yomni/contracts").ServiceCallContext,

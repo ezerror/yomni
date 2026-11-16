@@ -5,7 +5,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-install-prompt-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-install-prompt-"));
 const plugin = join(data, "fixture");
 await mkdir(plugin);
 await writePluginPackage(join(plugin), {
@@ -64,12 +64,12 @@ try {
   await page.getByRole("button", { name: "暂不开启", exact: true }).click();
   const status = () =>
     page.evaluate(async () =>
-      (await window.pal.plugins.list(null)).plugins.find(
+      (await window.yomni.plugins.list(null)).plugins.find(
         (p) => p.manifest.id === "test.install-prompt",
       ),
     );
   expect((await status()).globalEnabled).toBe(false);
-  await page.evaluate(() => window.pal.plugins.remove("test.install-prompt"));
+  await page.evaluate(() => window.yomni.plugins.remove("test.install-prompt"));
   await importPlugin();
   await page.getByRole("button", { name: "立即开启", exact: true }).click();
   const trust = page.getByRole("dialog");

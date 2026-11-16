@@ -49,7 +49,7 @@ export function loadRenderer(
           ? { projectId: domainProjectId(projectId)! }
           : {}),
       });
-      performance.measure("pal:trusted-renderer:fetch", {
+      performance.measure("yomni:trusted-renderer:fetch", {
         start: started,
         end: performance.now(),
       });

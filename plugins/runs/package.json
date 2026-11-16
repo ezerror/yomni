@@ -5,7 +5,7 @@
   "description": "Run execution, queue scheduling and durable terminal orchestration",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -30,11 +30,11 @@
     "@yomni/tool-runtime": "0.1.0",
     "@yomni/model-catalog": "0.1.0"
   },
-  "pal": {
-    "id": "pal.runs",
+  "yomni": {
+    "id": "yomni.runs",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

@@ -72,16 +72,16 @@ export class FileCommandService {
       (path, execution) => this.policy.authorize(path, false, execution),
       this.importChatFile,
     );
-    runtime.permissions.define("pal.fs", FILE_PERMISSION_DEFINITIONS);
+    runtime.permissions.define("yomni.fs", FILE_PERMISSION_DEFINITIONS);
     runtime.commands.register(
-      "pal.files",
+      "yomni.files",
       [
         {
-          id: "pal.files.save-as",
+          id: "yomni.files.save-as",
           title: "Save file as",
           visibility: "public",
           readOnly: false,
-          requiredPermissions: ["pal.fs.read", "pal.fs.write"],
+          requiredPermissions: ["yomni.fs.read", "yomni.fs.write"],
           inputSchema: {
             type: "object",
             additionalProperties: false,
@@ -117,12 +117,12 @@ export class FileCommandService {
       true,
     );
     runtime.commands.register(
-      "pal.fs",
+      "yomni.fs",
       FILE_COMMAND_DEFINITIONS.map((definition) => ({
         ...definition,
         run: (input, execution) =>
           this.execute(
-            definition.id === "pal.fs.write" ? "pal.fs.write" : "pal.fs.read",
+            definition.id === "yomni.fs.write" ? "yomni.fs.write" : "yomni.fs.read",
             input as Record<string, unknown>,
             execution,
           ),
@@ -132,7 +132,7 @@ export class FileCommandService {
     );
   }
   private async execute(
-    permission: "pal.fs.read" | "pal.fs.write",
+    permission: "yomni.fs.read" | "yomni.fs.write",
     input: Record<string, unknown>,
     execution: PluginCommandExecution,
   ): Promise<unknown> {
@@ -142,7 +142,7 @@ export class FileCommandService {
     ]);
     const check = () => signal.throwIfAborted();
     check();
-    const write = permission === "pal.fs.write";
+    const write = permission === "yomni.fs.write";
     if (write && input.operation === "commit")
       return this.transactions.commit(input, signal, (path, write, cleanup) =>
         this.policy.authorize(

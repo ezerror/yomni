@@ -13,7 +13,7 @@ const loaded = await loadConfigFromFile(
 const renderer = loaded.config;
 const legacy =
   (process.env.YOMNI_MARKDOWN_LEGACY_WORKER_RESOLUTION ??
-    process.env.PAL_MARKDOWN_LEGACY_WORKER_RESOLUTION) === "1";
+    process.env.YOMNI_MARKDOWN_LEGACY_WORKER_RESOLUTION) === "1";
 if (legacy)
   renderer.resolve.alias = renderer.resolve.alias.filter(
     (item) => item.find !== "hast-util-from-html-isomorphic",

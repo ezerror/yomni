@@ -16,7 +16,7 @@ const bundle = await build({
       import {MarkdownImage} from './src/renderer/src/features/chat/MarkdownImage';
       import {ToolCard} from './src/renderer/src/features/chat/ToolCard';
       import './src/renderer/src/features/chat/tool-cards.css';
-      window.reads=0; window.pal={attachments:{localImage:async(project,session,path)=>{
+      window.reads=0; window.yomni={attachments:{localImage:async(project,session,path)=>{
         window.reads++; window.bound={project,session,path}; return 'data:image/png;base64,${png}';
       }}};
       const root=createRoot(document.getElementById('root'));
@@ -88,7 +88,7 @@ try {
     headless: true,
     channel:
       process.env.YOMNI_TEST_BROWSER ??
-      process.env.PAL_TEST_BROWSER ??
+      process.env.YOMNI_TEST_BROWSER ??
       "chrome",
   });
   const page = await browser.newPage({

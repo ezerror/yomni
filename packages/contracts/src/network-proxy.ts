@@ -334,22 +334,22 @@ export interface NetworkProxyTestResult {
 
 /** Preferences are owned by the network plugin; native ports do not persist settings. */
 export const NETWORK_PROXY_QUERY_CONTRACT = {
-  contract: "pal.network-proxy.query",
+  contract: "yomni.network-proxy.query",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const NETWORK_PROXY_MANAGEMENT_CONTRACT = {
-  contract: "pal.network-proxy.management",
+  contract: "yomni.network-proxy.management",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const NATIVE_NETWORK_STATUS_CONTRACT = {
-  contract: "pal.platform.network.status",
+  contract: "yomni.platform.network.status",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const NATIVE_NETWORK_PROXY_CONTRACT = {
-  contract: "pal.platform.network.proxy",
+  contract: "yomni.platform.network.proxy",
   apiVersion: 1,
   transport: "clone",
 } as const;

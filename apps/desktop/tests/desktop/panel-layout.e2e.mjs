@@ -26,9 +26,9 @@ try {
   });
   const page = await app.firstWindow();
   await page.evaluate(async () => {
-    for (const id of ["pal.browser", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.browser", "yomni.websearch"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
@@ -44,7 +44,7 @@ try {
           .getAllWebContents()
           .some(
             (w) =>
-              w.getURL().startsWith("pal-plugin-ui:") &&
+              w.getURL().startsWith("yomni-plugin-ui:") &&
               w.getURL().endsWith("index.html"),
           ),
       ),
@@ -55,11 +55,11 @@ try {
       .getAllWebContents()
       .find(
         (w) =>
-          w.getURL().startsWith("pal-plugin-ui:") &&
+          w.getURL().startsWith("yomni-plugin-ui:") &&
           w.getURL().endsWith("index.html"),
       );
     await wc.executeJavaScript(
-      `window.palPlugin.webPreview.command({type:'navigate',url:${JSON.stringify(url)}})`,
+      `window.yomniPlugin.webPreview.command({type:'navigate',url:${JSON.stringify(url)}})`,
     );
   }, url);
   const visible = () =>
@@ -124,7 +124,7 @@ try {
         if (!guide) return null;
         return guide.webContents
           .executeJavaScript(
-            "document.body.hasAttribute('data-pal-resize-guide')",
+            "document.body.hasAttribute('data-yomni-resize-guide')",
           )
           .then((loaded) => ({
             loaded,

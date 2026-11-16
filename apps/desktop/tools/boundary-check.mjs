@@ -2,7 +2,7 @@
 /**
  * Enforces the boundary between the substrate and the plugins.
  *
- * A plugin is an npm package with package.json.pal, an independent declaration and no
+ * A plugin is an npm package with package.json.yomni, an independent declaration and no
  * source tree at all. Two rules follow from that, and both are checked here.
  *
  *   1. Nothing in the substrate — `apps/desktop/src/`, `packages/`, `tools/`, `tests/` —
@@ -91,11 +91,11 @@ const SKIP = new Set([
   ".git",
 ]);
 const pluginRoot =
-  args.length || !(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
+  args.length || !(process.env.YOMNI_PLUGINS_DIR)
     ? "plugins"
     : relative(
         repoRoot,
-        resolve(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR),
+        resolve(process.env.YOMNI_PLUGINS_DIR),
       )
         .split(sep)
         .join("/");
@@ -109,12 +109,12 @@ const pluginSourceRoots = (
 )
   .filter((entry) => entry.isDirectory())
   .map((entry) => `${pluginRoot}/${entry.name}/src`);
-if (process.env.YOMNI_EXAMPLES_DIR ?? process.env.PAL_EXAMPLES_DIR)
+if (process.env.YOMNI_EXAMPLES_DIR)
   pluginSourceRoots.push(
     relative(
       repoRoot,
       resolve(
-        process.env.YOMNI_EXAMPLES_DIR ?? process.env.PAL_EXAMPLES_DIR,
+        process.env.YOMNI_EXAMPLES_DIR,
         "pass-through-agent/src",
       ),
     )

@@ -2,18 +2,18 @@ import type { PluginCommandDeclaration } from "./plugin-declarations";
 export const CONNECTION_TASK_COMMAND_DEFINITIONS: readonly PluginCommandDeclaration[] =
   [
     {
-      id: "pal.host.connections.list",
+      id: "yomni.host.connections.list",
       title: "List task connections",
       visibility: "public",
       readOnly: true,
-      requiredPermissions: ["pal.models.generate"],
+      requiredPermissions: ["yomni.models.generate"],
       inputSchema: { type: "object", additionalProperties: false },
     },
     {
-      id: "pal.host.connections.run",
+      id: "yomni.host.connections.run",
       title: "Run connection task",
       visibility: "public",
-      requiredPermissions: ["pal.models.generate", "pal.fs.read"],
+      requiredPermissions: ["yomni.models.generate", "yomni.fs.read"],
       inputSchema: {
         type: "object",
         additionalProperties: false,

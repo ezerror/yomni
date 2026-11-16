@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 it("loads the real prompt manager, resolves workspace provenance and applies saved edits to real default Agent requests", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-prompt-integration-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-prompt-integration-"));
   roots.push(root);
   const workspace = join(root, "project");
   await mkdir(workspace);
@@ -35,7 +35,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
   const defaults = join(root, "default.yml");
   await writeFile(
     defaults,
-    "version: 1\nprofile: default\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n    plugins:\n      pal.default-agent: { enabled: true }\n      pal.prompt-manager: { enabled: true }\n      pal.agent-support: { enabled: true }\n      example.prompt-run: { enabled: true }\n      example.project-policy: { enabled: true }\n",
+    "version: 1\nprofile: default\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: yomni.default-agent, service: yomni.default-agent.runtime }\n    plugins:\n      yomni.default-agent: { enabled: true }\n      yomni.prompt-manager: { enabled: true }\n      yomni.agent-support: { enabled: true }\n      example.prompt-run: { enabled: true }\n      example.project-policy: { enabled: true }\n",
   );
   const owners = ["agent-support", "default-agent", "prompt-manager"].map(
     builtOwnerSource,
@@ -52,7 +52,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
           name: "Project policy fixture",
           version: "0.0.0",
           main: "fixture.cjs",
-          permissions: ["pal.agent-support.read", "pal.fs.read"],
+          permissions: ["yomni.agent-support.read", "yomni.fs.read"],
           declarations: {},
           promptSections: [
             {
@@ -93,14 +93,14 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
           version: "1.0.0",
           main: "fixture.cjs",
           permissions: [
-            "pal.agent-support.read",
-            "pal.agent-support.intercept",
+            "yomni.agent-support.read",
+            "yomni.agent-support.intercept",
           ],
           declarations: {},
           consumes: {
             agent: { ...AGENT_RUNTIME_CONTRACT, autoBind: true },
             prompts: {
-              contract: "pal.agent-support.prompts",
+              contract: "yomni.agent-support.prompts",
               apiVersion: 1,
               autoBind: true,
             },
@@ -128,39 +128,39 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     expect(
       service
         .settingsList("one")
-        .find((page) => page.id === "pal.prompt-manager")?.width,
+        .find((page) => page.id === "yomni.prompt-manager")?.width,
     ).toBe("wide");
     const snapshot = service.settingsSnapshot(
-      "pal.prompt-manager",
+      "yomni.prompt-manager",
       "one",
       "zh-CN",
     );
-    expect(snapshot.data.pluginNames?.["pal.default-agent"]).toBe(
+    expect(snapshot.data.pluginNames?.["yomni.default-agent"]).toBe(
       service
         .list("one")
-        .plugins.find((item) => item.manifest.id === "pal.default-agent")
+        .plugins.find((item) => item.manifest.id === "yomni.default-agent")
         ?.manifest.locales?.["zh-CN"]?.name ??
         service
           .list("one")
-          .plugins.find((item) => item.manifest.id === "pal.default-agent")
+          .plugins.find((item) => item.manifest.id === "yomni.default-agent")
           ?.manifest.name,
     );
     const state = (await service.settingsCommand(
-      "pal.prompt-manager",
+      "yomni.prompt-manager",
       "one",
-      "pal.prompt-manager.read",
+      "yomni.prompt-manager.read",
       { scope: "project" },
       { signal: new AbortController().signal, locale: "en" },
     )) as { revision: number; blocks: PromptDocumentBlock[] };
     const base = state.blocks.find((block) => block.kind === "base")!;
     const project = state.blocks.find((block) => block.source === "AGENTS.md")!;
-    expect(base.owner).toBe("pal.default-agent");
+    expect(base.owner).toBe("yomni.default-agent");
     expect(project.owner).toBe("example.project-policy");
     expect(project.text).toContain("项目原文");
     await service.settingsCommand(
-      "pal.prompt-manager",
+      "yomni.prompt-manager",
       "one",
-      "pal.prompt-manager.save",
+      "yomni.prompt-manager.save",
       {
         scope: "project",
         revision: state.revision,
@@ -237,7 +237,7 @@ it("loads the real prompt manager, resolves workspace provenance and applies sav
     }
     expect(await run("one")).toContain("用户编辑的基础提示词");
     expect(await run("one")).toContain("用户编辑的项目提示词");
-    await service.setEnabled("pal.prompt-manager", false);
+    await service.setEnabled("yomni.prompt-manager", false);
     const restored = await run("one");
     expect(restored).toContain("你是 Yomni");
     expect(restored).toContain("项目原文");

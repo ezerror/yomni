@@ -21,7 +21,7 @@ it("opens conversations through a live host workbench lease and preserves projec
         {
           id: "example.board",
           owner: "example",
-          slot: "pal.ui.workbench",
+          slot: "yomni.ui.workbench",
           hostRenderer: "fixture",
         },
       ],
@@ -88,7 +88,7 @@ it("cancels late reads and actions after close while keeping foreign and unknown
         {
           id: "example.panel",
           owner: "example",
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           hostRenderer: "fixture",
           sandboxDocuments: true,
         },
@@ -137,11 +137,11 @@ it("cancels late reads and actions after close while keeping foreign and unknown
       call(foreign, { token, operation: "document-release", input: "url" }),
     ).rejects.toThrow("Host panel closed");
     await call(event, { token, operation: "close" });
-    for (const id of ["pal.host.interaction.list", "pal.dialog.confirm"])
+    for (const id of ["yomni.host.interaction.list", "yomni.dialog.confirm"])
       await expect(
         call(event, {
           token,
-          operation: "pal.command.execute",
+          operation: "yomni.command.execute",
           input: { id, input: {} },
         }),
       ).rejects.toMatchObject({ name: "AbortError" });
@@ -185,7 +185,7 @@ it.each(["navigation", "destroyed", "suspend"])(
         {
           id: "example.panel",
           owner: "example",
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           hostRenderer: "fixture",
           commands: ["example.read"],
         },
@@ -237,14 +237,14 @@ it.each(["navigation", "destroyed", "suspend"])(
       else if (trigger === "destroyed") sender.emit("destroyed");
       else await call(event, { token, operation: "suspend" });
     };
-    for (const id of ["example.read", "pal.host.interaction.list"]) {
+    for (const id of ["example.read", "yomni.host.interaction.list"]) {
       const { token } = await open();
       const ready = new Promise<void>((resolve) => {
         started = resolve;
       });
       const pending = call(event, {
         token,
-        operation: "pal.command.execute",
+        operation: "yomni.command.execute",
         input: { id, input: {} },
       });
       await ready;
@@ -263,7 +263,7 @@ it.each(["navigation", "destroyed", "suspend"])(
     });
     const pending = call(event, {
       token,
-      operation: "pal.command.execute",
+      operation: "yomni.command.execute",
       input: { id: "example.read", input: {} },
     });
     const failure = new DOMException("Backend failed", "AbortError");
@@ -297,7 +297,7 @@ it.each(["abort", "deactivated"])(
               {
                 id: "example.panel",
                 owner: "example",
-                slot: "pal.ui.panel",
+                slot: "yomni.ui.panel",
                 hostRenderer: "fixture",
               },
             ]
@@ -383,7 +383,7 @@ it("preserves independent workspace identity across panel render, refresh and co
         {
           id: "example.panel",
           owner: "example",
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           hostRenderer: "fixture",
           commands: ["example.read"],
         },
@@ -433,7 +433,7 @@ it("preserves independent workspace identity across panel render, refresh and co
   });
   await handler("plugins:host-panel-call")(event, {
     token,
-    operation: "pal.command.execute",
+    operation: "yomni.command.execute",
     input: { id: "example.read", input: {} },
   });
   expect(contexts).toHaveLength(3);

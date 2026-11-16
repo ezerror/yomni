@@ -1,6 +1,6 @@
 import { applicationServices } from "@yomni/plugin-sdk/application-clients";
 
-export const WINDOW_PREFERENCES_OWNER = "pal.app-conversations";
+export const WINDOW_PREFERENCES_OWNER = "yomni.app-conversations";
 export type CloseBehavior = "ask" | "hide" | "exit";
 
 export async function closeBehavior(): Promise<CloseBehavior> {

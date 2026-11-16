@@ -1,4 +1,4 @@
-.pal-task-center {
+.yomni-task-center {
   z-index: var(--mu-z-popup, 600);
   pointer-events: auto;
   width: min(340px, calc(100vw - 24px));
@@ -15,25 +15,25 @@
   font: var(--mu-font-ui-weight, 430) 12px/1.5 var(--mu-font);
   outline: none;
 }
-.pal-task-center-head {
+.yomni-task-center-head {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--mu-line);
 }
-.pal-task-center-head strong {
+.yomni-task-center-head strong {
   font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
 }
-.pal-task-center-head > span {
+.yomni-task-center-head > span {
   margin-right: auto;
   color: var(--mu-muted);
   font-size: 11px;
 }
-.pal-task-center .mu-icon-button,
-.pal-task-card .mu-icon-button {
+.yomni-task-center .mu-icon-button,
+.yomni-task-card .mu-icon-button {
   width: 26px;
   min-width: 26px;
   height: 26px;
@@ -42,19 +42,19 @@
   flex: none;
   border-radius: 6px;
 }
-.pal-task-center-scroll {
+.yomni-task-center-scroll {
   max-height: min(400px, calc(100vh - 140px));
   overflow: auto;
   overscroll-behavior: contain;
 }
-.pal-task-filters {
+.yomni-task-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 6px;
   padding: 10px 12px;
   border-bottom: 1px solid var(--mu-line);
 }
-.pal-task-filters .mu-select-trigger {
+.yomni-task-filters .mu-select-trigger {
   min-width: 0;
   width: 100%;
   height: 28px;
@@ -62,34 +62,34 @@
   padding: 3px 8px;
   font-size: 11px;
 }
-.pal-task-card {
+.yomni-task-card {
   padding: 12px;
   border-bottom: 1px solid var(--mu-line);
 }
-.pal-task-card:last-child {
+.yomni-task-card:last-child {
   border-bottom: 0;
 }
-.pal-task-main {
+.yomni-task-main {
   display: flex;
   align-items: flex-start;
   gap: 9px;
 }
-.pal-task-main > svg {
+.yomni-task-main > svg {
   margin-top: 4px;
   flex: none;
   color: var(--mu-muted);
 }
-.pal-task-succeeded .pal-task-main > svg {
+.yomni-task-succeeded .yomni-task-main > svg {
   color: var(--mu-success);
 }
-.pal-task-failed .pal-task-main > svg {
+.yomni-task-failed .yomni-task-main > svg {
   color: var(--mu-danger);
 }
-.pal-task-copy {
+.yomni-task-copy {
   min-width: 0;
   flex: 1;
 }
-.pal-task-title {
+.yomni-task-title {
   display: block;
   width: 100%;
   padding: 0;
@@ -102,15 +102,15 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.pal-task-title:hover {
+.yomni-task-title:hover {
   color: var(--mu-ink);
 }
-.pal-task-title:focus-visible,
-.pal-task-history:focus-visible,
-.pal-task-center-trigger:focus-visible {
+.yomni-task-title:focus-visible,
+.yomni-task-history:focus-visible,
+.yomni-task-center-trigger:focus-visible {
   border-radius: 4px;
 }
-.pal-task-meta {
+.yomni-task-meta {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 8px;
@@ -118,48 +118,48 @@
   color: var(--mu-muted);
   font-size: 11px;
 }
-.pal-task-meta > span:first-child {
+.yomni-task-meta > span:first-child {
   max-width: 210px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pal-task-detail {
+.yomni-task-detail {
   margin: 8px 0 0 24px;
   color: var(--mu-muted);
   font-size: 11px;
 }
-.pal-task-detail p {
+.yomni-task-detail p {
   margin: 4px 0;
 }
-.pal-task-error {
+.yomni-task-error {
   margin: 6px 0 0 24px;
   color: var(--mu-danger);
   font-size: 11px;
 }
-.pal-task-result {
+.yomni-task-result {
   max-height: 180px;
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 11px;
 }
-.pal-task-list nav {
+.yomni-task-list nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 6px 12px;
   color: var(--mu-muted);
 }
-.pal-progress {
+.yomni-progress {
   display: grid;
   gap: 5px;
   margin: 9px 0 0;
 }
-.pal-task-card .pal-progress {
+.yomni-task-card .yomni-progress {
   margin-left: 24px;
 }
-.pal-progress progress {
+.yomni-progress progress {
   appearance: none;
   border: 0;
   border-radius: 4px;
@@ -169,16 +169,16 @@
   background: var(--mu-soft);
   accent-color: var(--mu-ink);
 }
-.pal-progress progress::-webkit-progress-bar {
+.yomni-progress progress::-webkit-progress-bar {
   background: var(--mu-soft);
   border-radius: 4px;
 }
-.pal-progress progress::-webkit-progress-value {
+.yomni-progress progress::-webkit-progress-value {
   background: var(--mu-accent-text, var(--mu-accent));
   border-radius: 4px;
   transition: width 180ms ease;
 }
-.pal-progress progress:indeterminate {
+.yomni-progress progress:indeterminate {
   background: linear-gradient(
     90deg,
     var(--mu-soft) 20%,
@@ -186,12 +186,12 @@
     var(--mu-soft) 80%
   );
   background-size: 200% 100%;
-  animation: pal-task-pending 1.6s linear infinite;
+  animation: yomni-task-pending 1.6s linear infinite;
 }
-.pal-progress progress:indeterminate::-webkit-progress-bar {
+.yomni-progress progress:indeterminate::-webkit-progress-bar {
   background: transparent;
 }
-.pal-progress-caption {
+.yomni-progress-caption {
   display: flex;
   justify-content: space-between;
   gap: 6px;
@@ -200,15 +200,15 @@
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
-.pal-progress-caption > span:first-child {
+.yomni-progress-caption > span:first-child {
   flex: 1;
   overflow-wrap: anywhere;
 }
-.pal-progress-caption > span:last-child {
+.yomni-progress-caption > span:last-child {
   white-space: nowrap;
   margin-left: auto;
 }
-.pal-task-history {
+.yomni-task-history {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -223,10 +223,10 @@
   cursor: pointer;
   text-align: left;
 }
-.pal-task-history > span {
+.yomni-task-history > span {
   margin-left: auto;
 }
-.pal-task-empty {
+.yomni-task-empty {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -236,7 +236,7 @@
   color: var(--mu-muted);
   font-size: 12px;
 }
-.pal-task-center-trigger {
+.yomni-task-center-trigger {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -250,12 +250,12 @@
   background: transparent;
   cursor: pointer;
 }
-.pal-task-center-trigger:hover,
-.pal-task-center-trigger[data-state="open"] {
+.yomni-task-center-trigger:hover,
+.yomni-task-center-trigger[data-state="open"] {
   background: var(--mu-soft);
   color: var(--mu-ink);
 }
-.pal-task-count {
+.yomni-task-count {
   position: absolute;
   right: 1px;
   top: 0;
@@ -268,7 +268,7 @@
   font: 9px/12px var(--mu-font);
   text-align: center;
 }
-.pal-task-center-ring {
+.yomni-task-center-ring {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -279,19 +279,19 @@
   transform: rotate(-90deg);
   pointer-events: none;
 }
-@keyframes pal-task-pending {
+@keyframes yomni-task-pending {
   to {
     background-position: -200% 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pal-progress progress {
+  .yomni-progress progress {
     animation: none;
   }
-  .pal-progress progress::-webkit-progress-value {
+  .yomni-progress progress::-webkit-progress-value {
     transition: none;
   }
 }
-[data-motion="reduced"] .pal-progress progress {
+[data-motion="reduced"] .yomni-progress progress {
   animation: none;
 }

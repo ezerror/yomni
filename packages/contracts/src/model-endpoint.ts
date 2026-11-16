@@ -8,12 +8,12 @@ import type {
 
 /** Owner metadata selection; does not expose credentials or perform network I/O. */
 export const MODEL_ENDPOINT_SELECTION_CONTRACT = {
-  contract: "pal.models.endpoints",
+  contract: "yomni.models.endpoints",
   apiVersion: 1,
 } as const;
 /** API provider-owned configuration discovery and health checks. */
 export const MODEL_ENDPOINT_CONTRACT = {
-  contract: "pal.models.endpoint",
+  contract: "yomni.models.endpoint",
   apiVersion: 1,
 } as const;
 export interface ModelEndpointSelection {

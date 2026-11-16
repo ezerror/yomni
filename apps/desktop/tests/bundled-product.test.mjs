@@ -14,7 +14,7 @@ import {
 import { inspectInstaller } from "../tools/distribution/installer-inventory.mjs";
 
 async function withFixture(run) {
-  const root = await mkdtemp(join(tmpdir(), "pal-bundled-product-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-bundled-product-"));
   try {
     await run(await productFixture(root));
   } finally {
@@ -37,7 +37,7 @@ it("derives and verifies a product subset from the same lock without source or d
     ).toEqual(f.lock);
     const actual = await verifyBundledProduct(f.product, selected);
     expect(actual.bundledPlugins).toEqual([
-      { id: "pal.fixture", version: "0.1.0" },
+      { id: "yomni.fixture", version: "0.1.0" },
     ]);
     expect(() =>
       selectBundledPlugins(f.lock, {
@@ -54,7 +54,7 @@ it("rejects changed provenance, invalid composition and unexpected package files
       "source lock",
     );
     await writeFile(
-      join(f.product, "resources/plugins/extra.pal.tgz"),
+      join(f.product, "resources/plugins/extra.yomni.tgz"),
       "extra",
     );
     await expect(verifyBundledProduct(f.product)).rejects.toThrow(

@@ -29,16 +29,16 @@ export async function writePluginPackage(directory, model) {
       description,
       type: "commonjs",
       ...(lightweight ? {} : { exports: `./${main.replace(/^\.\//, "")}` }),
-      pal: {
+      yomni: {
         id,
         apiVersion,
         runtime: lightweight ? "frontend" : "node",
-        manifest: "./pal-manifest.json",
+        manifest: "./yomni-manifest.json",
       },
     }),
   );
   await writeFile(
-    join(directory, "pal-manifest.json"),
+    join(directory, "yomni-manifest.json"),
     JSON.stringify({
       title: name,
       permissions: [],

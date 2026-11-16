@@ -73,7 +73,7 @@ test("guest host reads use command authorization and do not retain direct IPC en
     () => true,
     () => [],
     () => lifetime.signal,
-    (_owner, id) => declared && id === "pal.frontend.list-models",
+    (_owner, id) => declared && id === "yomni.frontend.list-models",
   );
   const listModels = vi.fn(() => ["Example model"]);
   const context = {
@@ -102,13 +102,13 @@ test("guest host reads use command authorization and do not retain direct IPC en
       ),
     listModels,
   } as never);
-  expect(ipc.handlers.has("pal.frontend.list-models")).toBe(false);
-  expect(ipc.handlers.has("pal.frontend.public")).toBe(false);
+  expect(ipc.handlers.has("yomni.frontend.list-models")).toBe(false);
+  expect(ipc.handlers.has("yomni.frontend.public")).toBe(false);
   const frame = {};
   const event = { sender: { mainFrame: frame }, senderFrame: frame };
-  const execute = ipc.handlers.get("pal.command.execute")!;
+  const execute = ipc.handlers.get("yomni.command.execute")!;
   const input = {
-    id: "pal.frontend.list-models",
+    id: "yomni.frontend.list-models",
     input: { args: [] },
     epoch: 0,
   };

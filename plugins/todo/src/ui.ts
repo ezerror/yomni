@@ -2,7 +2,7 @@ import type { PluginUiContribution } from "@yomni/plugin-sdk";
 import type { ToolContribution } from "@yomni/plugin-sdk/agent";
 
 type Todo = { id: string; content: string; status: string };
-const permissions = ["pal.storage.read", "pal.storage.write"] as const;
+const permissions = ["yomni.storage.read", "yomni.storage.write"] as const;
 const words = (locale: string) =>
   locale.startsWith("zh")
     ? {
@@ -47,8 +47,8 @@ export function todoUi(
 ): PluginUiContribution[] {
   return [
     {
-      id: "pal.todo.panel",
-      slot: "pal.conversation.before-composer",
+      id: "yomni.todo.panel",
+      slot: "yomni.conversation.before-composer",
       hostRenderer: "todo-panel",
       viewLimits: { maxChars: 5000000, maxValues: 30000 },
       icon: "checklist",

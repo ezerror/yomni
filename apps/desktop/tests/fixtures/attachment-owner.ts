@@ -13,24 +13,24 @@ import {
 import { builtPlugin } from "../built-plugin";
 
 export async function attachmentOwnerSource() {
-  return (await builtPlugin("pal.content")).source;
+  return (await builtPlugin("yomni.content")).source;
 }
 export function connectAttachmentClient(
   runtime: Pick<PluginRuntime, "services">,
 ) {
   const definitions = [
-    ["content", "pal.content.attachments", ATTACHMENT_CONTENT_CONTRACT],
-    ["catalog", "pal.content.catalog", ATTACHMENT_CATALOG_CONTRACT],
-    ["uploads", "pal.content.uploads", ATTACHMENT_UPLOADS_CONTRACT],
-    ["imports", "pal.content.imports", ATTACHMENT_IMPORTS_CONTRACT],
+    ["content", "yomni.content.attachments", ATTACHMENT_CONTENT_CONTRACT],
+    ["catalog", "yomni.content.catalog", ATTACHMENT_CATALOG_CONTRACT],
+    ["uploads", "yomni.content.uploads", ATTACHMENT_UPLOADS_CONTRACT],
+    ["imports", "yomni.content.imports", ATTACHMENT_IMPORTS_CONTRACT],
     [
       "materialsRead",
-      "pal.content.materials.read",
+      "yomni.content.materials.read",
       ATTACHMENT_MATERIALS_READ_CONTRACT,
     ],
     [
       "materialsWrite",
-      "pal.content.materials.write",
+      "yomni.content.materials.write",
       ATTACHMENT_MATERIALS_WRITE_CONTRACT,
     ],
   ] as const;
@@ -39,7 +39,7 @@ export function connectAttachmentClient(
       definitions.map(([alias, service, contract]) => [
         alias,
         runtime.services.hostHandle(
-          { provider: "pal.content", service },
+          { provider: "yomni.content", service },
           contract,
         ),
       ]),

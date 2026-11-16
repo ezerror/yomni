@@ -42,7 +42,7 @@ export async function executeAssistantOperation<T>(
 ): Promise<T> {
   const invoke = <TResult>(name: string, value?: unknown) => {
     api.signal.throwIfAborted();
-    return api.command.execute<TResult>("pal.app-assistants.ui", {
+    return api.command.execute<TResult>("yomni.app-assistants.ui", {
       operation: name,
       ...(value === undefined ? {} : { input: value }),
     });

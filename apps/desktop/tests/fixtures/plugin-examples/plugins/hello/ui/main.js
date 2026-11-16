@@ -1,5 +1,5 @@
 // This script can be replaced by a bundled React/Vue app. It receives only this plugin's SDK.
-const api = window.palPlugin;
+const api = window.yomniPlugin;
 const element = (id) => document.getElementById(id);
 let current;
 let busy = false;
@@ -15,7 +15,7 @@ function render(snapshot) {
   element("input").placeholder = zh ? "输入一句问候" : "Enter a greeting";
   element("save").textContent = zh ? "保存" : "Save";
   element("panel").hidden =
-    snapshot.slot === "pal.tool.approval" || snapshot.slot === "pal.ui.panel";
+    snapshot.slot === "yomni.tool.approval" || snapshot.slot === "yomni.ui.panel";
   element("panel").textContent = zh
     ? "在右侧打开问候工作台 →"
     : "Open greeting workspace →";

@@ -5,7 +5,7 @@
   "description": "Personal assistants, agents, teams and prompt configuration.",
   "license": "GPL-3.0-only",
   "files": [
-    "pal-manifest.json"
+    "yomni-manifest.json"
   ],
   "scripts": {
     "build": "yomni-plugin-build .",
@@ -15,10 +15,10 @@
   "devDependencies": {
     "@yomni/plugin-build": "0.1.0"
   },
-  "pal": {
-    "id": "pal.assistant-tools",
+  "yomni": {
+    "id": "yomni.assistant-tools",
     "apiVersion": 1,
     "runtime": "bundle",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   }
 }

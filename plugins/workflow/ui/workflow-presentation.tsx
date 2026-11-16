@@ -5,7 +5,7 @@ import {
   type ToolInputPreview,
 } from "@yomni/contracts";
 import type { WorkflowGraph } from "../src/graph";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import WorkflowTool from "./workflow-tool";
 import { workflowText } from "./i18n";
 
@@ -48,7 +48,7 @@ export default function WorkflowPresentation({
       const current = ++revision;
       try {
         const value = await api.command.execute(
-          "pal.workflow.presentation.read",
+          "yomni.workflow.presentation.read",
           {},
         );
         if (alive && current === revision && !api.signal.aborted) {
@@ -78,7 +78,7 @@ export default function WorkflowPresentation({
     setBusy(true);
     setError("");
     try {
-      await api.command.execute("pal.workflow.presentation.act", {
+      await api.command.execute("yomni.workflow.presentation.act", {
         action,
         value,
       });

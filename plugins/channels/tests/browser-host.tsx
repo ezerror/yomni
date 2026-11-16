@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import * as uiFull from "@yomni/ui";
 import type { PluginSurfaceSnapshot } from "@yomni/contracts";
 // @ts-expect-error The desktop injects the same trusted renderer singleton.
-globalThis.__palTrustedRenderer = { react: React, uiFull };
+globalThis.__yomniTrustedRenderer = { react: React, uiFull };
 // @ts-expect-error Served by the fixture host.
 const { default: Workbench } = await import("/workbench.js");
 const listeners = new Set<() => void>();

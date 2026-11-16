@@ -17,7 +17,7 @@ import test from "node:test";
 const workspace = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const cli = join(workspace, "packages/plugin-build/src/dev.mjs");
 test("external compiler CLI resolves the requested host and forwards development arguments", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dev-entrypoints-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dev-entrypoints-"));
   try {
     const host = join(root, "host"),
       plugin = join(root, "external");
@@ -117,7 +117,7 @@ test("ordinary development uses locked plugins while explicit plugin development
   };
   assert.equal(run().mode, "bundled");
   const one = run("--plugin", "agent-support");
-  assert.equal(one.id, "pal.agent-support");
+  assert.equal(one.id, "yomni.agent-support");
   assert.equal(one.directory, join(workspace, "plugins", "agent-support"));
   const all = run("--plugin", "all");
   assert.ok(all.plugins.length > 1);

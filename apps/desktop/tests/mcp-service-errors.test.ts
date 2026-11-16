@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { connectorsOwnerFixture } from "./fixtures/connectors-owner";
 it("distinguishes missing configuration from a retryable live connection failure through the owner service", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-connectors-errors-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-connectors-errors-"));
   const f = await connectorsOwnerFixture(root);
   try {
     await expect(f.mcp.connect("missing")).rejects.toMatchObject({

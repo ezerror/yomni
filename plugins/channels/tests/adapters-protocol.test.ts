@@ -155,12 +155,12 @@ describe("platform normalization", () => {
           message_id: 2,
           chat: { id: -20, type: "supergroup" },
           from: { id: 3 },
-          text: "@pal_bot read",
+          text: "@yomni_bot read",
           message_thread_id: 77,
           photo: [{ file_id: "small" }, { file_id: "large" }],
         },
       },
-      "pal_bot",
+      "yomni_bot",
     )!;
     expect(message.threadId).toBe("77");
     expect(message.mentioned).toBe(true);
@@ -594,7 +594,7 @@ describe("real transport lifecycles with local platform endpoints", () => {
       vi.fn(async (input, init) => {
         const path = String(input);
         if (path.endsWith("/getMe"))
-          return response({ ok: true, result: { id: 1, username: "pal" } });
+          return response({ ok: true, result: { id: 1, username: "yomni" } });
         if (path.endsWith("/deleteWebhook"))
           return response({ ok: true, result: true });
         if (path.endsWith("/getUpdates")) {

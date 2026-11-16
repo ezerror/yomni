@@ -54,7 +54,7 @@ export function MermaidDiagram({
         document.body.append(container);
         try {
           const { svg } = await mermaid.render(
-            `pal-mermaid-${++sequence}`,
+            `yomni-mermaid-${++sequence}`,
             source,
             container,
           );

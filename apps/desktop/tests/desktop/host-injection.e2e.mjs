@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-host-injection-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-host-injection-"));
 const app = await electron.launch({
   args: [resolve("tests/desktop/bootstrap.mjs")],
   env: {
@@ -19,22 +19,22 @@ try {
   page.setDefaultTimeout(12000);
   await expect(
     page.evaluate(async () => {
-      const project = await window.pal.projects.list();
-      return window.pal.plugins.hostInjection(
-        "pal.glass-theme",
+      const project = await window.yomni.projects.list();
+      return window.yomni.plugins.hostInjection(
+        "yomni.glass-theme",
         project.activeId,
       );
     }),
   ).rejects.toThrow();
   await page.evaluate(async () => {
-    const project = await window.pal.projects.list();
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.glass-theme",
+    const project = await window.yomni.projects.list();
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.glass-theme",
       true,
     );
     if (!ticket.ok) throw new Error("Failed to prepare host injection grant");
-    const enabled = await window.pal.plugins.setEnabled(
-      "pal.glass-theme",
+    const enabled = await window.yomni.plugins.setEnabled(
+      "yomni.glass-theme",
       true,
       ticket.value.token,
     );
@@ -48,10 +48,10 @@ try {
   };
   await select("浅色主题", "Glass Theme");
   await expect
-    .poll(() => page.locator("html").getAttribute("data-pal-glass"))
+    .poll(() => page.locator("html").getAttribute("data-yomni-glass"))
     .toBe("on");
   await expect(
-    page.locator('style[data-host-injection="pal.glass-theme"]'),
+    page.locator('style[data-host-injection="yomni.glass-theme"]'),
   ).toHaveCount(1);
   await expect
     .poll(() =>
@@ -94,17 +94,17 @@ try {
   await page.getByRole("button", { name: "主题设置", exact: true }).click();
   await select("浅色主题", "Yomni");
   await expect
-    .poll(() => page.locator("html").getAttribute("data-pal-glass"))
+    .poll(() => page.locator("html").getAttribute("data-yomni-glass"))
     .toBeNull();
   await select("浅色主题", "Glass Theme");
   await expect
-    .poll(() => page.locator("html").getAttribute("data-pal-glass"))
+    .poll(() => page.locator("html").getAttribute("data-yomni-glass"))
     .toBe("on");
   await select("显示模式", "深色");
   await select("深色主题", "Glass Theme");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect
-    .poll(() => page.locator("html").getAttribute("data-pal-glass"))
+    .poll(() => page.locator("html").getAttribute("data-yomni-glass"))
     .toBe("on");
   await expect
     .poll(() =>
@@ -116,10 +116,10 @@ try {
     )
     .toBe("#101a2a");
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.terminal", true);
     if (!ticket.ok) throw new Error("Failed to prepare preview plugin");
-    const enabled = await window.pal.plugins.setEnabled(
-      "pal.terminal",
+    const enabled = await window.yomni.plugins.setEnabled(
+      "yomni.terminal",
       true,
       ticket.value.token,
     );
@@ -132,7 +132,7 @@ try {
       const guest = app
         .context()
         .pages()
-        .find((candidate) => candidate.url().startsWith("pal-plugin-ui://"));
+        .find((candidate) => candidate.url().startsWith("yomni-plugin-ui://"));
       return (
         guest?.evaluate(() =>
           document
@@ -143,18 +143,18 @@ try {
     })
     .toBe(true);
   await page.evaluate(async () => {
-    const project = await window.pal.projects.list();
-    const result = await window.pal.plugins.setEnabled(
-      "pal.glass-theme",
+    const project = await window.yomni.projects.list();
+    const result = await window.yomni.plugins.setEnabled(
+      "yomni.glass-theme",
       false,
     );
     if (!result.ok) throw new Error("Failed to disable host injection");
   });
   await expect
-    .poll(() => page.locator("html").getAttribute("data-pal-glass"))
+    .poll(() => page.locator("html").getAttribute("data-yomni-glass"))
     .toBeNull();
   await expect(
-    page.locator('style[data-host-injection="pal.glass-theme"]'),
+    page.locator('style[data-host-injection="yomni.glass-theme"]'),
   ).toHaveCount(0);
   console.log("PASS: opt-in host injection loads and fully detaches");
 } finally {

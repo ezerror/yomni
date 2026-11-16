@@ -41,7 +41,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       },
     ],
     services: {
-      "pal.app-shell.appearance": {
+      "yomni.app-shell.appearance": {
         ...APPLICATION_APPEARANCE_CONTRACT,
         methods: {
           snapshot: {

@@ -12,14 +12,14 @@ export function registerFileChatCommand(
   importFile?: (path: string) => Promise<import("@yomni/contracts").Attachment>,
 ): void {
   runtime.commands.register(
-    "pal.files",
+    "yomni.files",
     [
       {
-        id: "pal.files.add-to-chat",
+        id: "yomni.files.add-to-chat",
         title: "Add file to chat",
         visibility: "public",
         readOnly: false,
-        requiredPermissions: ["pal.fs.read"],
+        requiredPermissions: ["yomni.fs.read"],
         inputSchema: {
           type: "object",
           additionalProperties: false,

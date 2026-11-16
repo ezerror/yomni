@@ -3,7 +3,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_channel_id",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk normalizes platform callbacks and preserves ephemeral webhook: text$"
@@ -15,7 +15,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_parse_inbound_text",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk normalizes platform callbacks and preserves ephemeral webhook: text$"
@@ -27,7 +27,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_parse_inbound_with_webhook",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk normalizes platform callbacks and preserves ephemeral webhook: text$"
@@ -39,7 +39,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_parse_inbound_picture",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk normalizes platform callbacks and preserves ephemeral webhook: picture$"
@@ -51,7 +51,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_picture_download_code_is_resolved_and_persisted",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/adapters-protocol.test.ts",
         "titlePattern": "^real transport lifecycles with local platform endpoints connects DingTalk Stream, ACKs ping/callback and downloads authenticated media$"
@@ -63,7 +63,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_fetch_remote_media_uses_http_url_directly",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk downloads an HTTP attachment directly without treating it as a download code$"
@@ -75,7 +75,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_direct_local_file_uses_openapi_even_with_session_webhook",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk uploads local bytes with OpenAPI despite a session webhook: file$"
@@ -87,14 +87,14 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_stream_handler_has_pre_start",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Python dingtalk-stream ChatbotHandler.pre_start继承兼容性测试；Yomni直接实现Stream WebSocket协议，不加载该Python SDK。实际Stream连接与ACK另有行为回归。"
   },
   {
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_stream_handler_process_dispatches",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/adapters-protocol.test.ts",
         "titlePattern": "^real transport lifecycles with local platform endpoints connects DingTalk Stream, ACKs ping/callback and downloads authenticated media$"
@@ -106,14 +106,14 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_stream_client_pre_start_with_handler",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Python dingtalk-stream ChatbotHandler.pre_start继承兼容性测试；Yomni直接实现Stream WebSocket协议，不加载该Python SDK。实际Stream连接与ACK另有行为回归。"
   },
   {
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_stream_client_stop_closes_connection_and_task",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/adapters-protocol.test.ts",
         "titlePattern": "^real transport lifecycles with local platform endpoints connects DingTalk Stream, ACKs ping/callback and downloads authenticated media$"
@@ -125,7 +125,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_session_webhook_sends_markdown",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk selects webhook markdown or text at the platform boundary: 3500$"
@@ -137,7 +137,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelUnit.test_session_webhook_uses_text_for_long_messages",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk selects webhook markdown or text at the platform boundary: 3501$"
@@ -149,7 +149,7 @@
     "sourceFile": "tests/channels/test_dingtalk.py",
     "sourceTest": "TestDingTalkChannelIntegration.test_get_access_token",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk uploads local bytes with OpenAPI despite a session webhook: file$"
@@ -161,7 +161,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_channel_id",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu authenticates and receives SDK events with lifecycle cleanup: feishu$"
@@ -173,7 +173,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_config_creation",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu authenticates and receives SDK events with lifecycle cleanup: feishu$"
@@ -185,7 +185,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_text",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu normalizes text routes: text$"
@@ -197,7 +197,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_sticker",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu retains sticker identity$"
@@ -209,7 +209,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_post_with_emotion_and_image",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu retains rich post emotion, title and embedded media$"
@@ -221,7 +221,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_group_mention_sets_bot_mentioned",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu normalizes text routes: mention$"
@@ -233,7 +233,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_group_without_mention",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu normalizes text routes: group$"
@@ -245,7 +245,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_image",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu builds authenticated escaped resource URLs: image$"
@@ -257,7 +257,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_file",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu builds authenticated escaped resource URLs: file$"
@@ -269,7 +269,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_deduplication",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/core.test.ts",
         "titlePattern": "^message lifecycle does not dispatch the same platform delivery twice$"
@@ -285,7 +285,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_thread_message",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu normalizes text routes: thread$"
@@ -297,7 +297,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_parse_inbound_group_without_thread",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu normalizes text routes: group$"
@@ -309,7 +309,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_deliver_uses_reply_api_inside_thread",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu replies inside the original thread and edits streaming posts$"
@@ -321,7 +321,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_deliver_falls_back_to_chat_send_when_reply_fails",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu falls back to the concrete chat after an unavailable source reply$"
@@ -333,7 +333,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_resolve_push_subject_keeps_chat_handle_for_thread_subject",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu uploads native local image bytes and routes proactive messages to their chat$"
@@ -345,7 +345,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelUnit.test_resolve_push_subject_enriches_sparse_metadata",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu uploads native local image bytes and routes proactive messages to their chat$"
@@ -357,7 +357,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelIntegration.test_get_tenant_access_token",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu authenticates and receives SDK events with lifecycle cleanup: feishu$"
@@ -369,7 +369,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelIntegration.test_get_bot_info",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu authenticates and receives SDK events with lifecycle cleanup: feishu$"
@@ -381,14 +381,14 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelIntegration.test_list_chats",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源integration函数绕过通道方法，使用私有HTTP对象探测任意平台API，且不要求平台成功；Yomni公开输出为文本/附件及原生交互契约，不提供任意平台API/card透传。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelIntegration.test_channel_start_stop",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu authenticates and receives SDK events with lifecycle cleanup: feishu$"
@@ -400,7 +400,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelIntegration.test_send_text_to_bot_self",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu uploads native local image bytes and routes proactive messages to their chat$"
@@ -412,28 +412,28 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuExtendedFeatures.test_send_card_message",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源integration函数绕过通道方法，使用私有HTTP对象探测任意平台API，且不要求平台成功；Yomni公开输出为文本/附件及原生交互契约，不提供任意平台API/card透传。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuExtendedFeatures.test_feishu_api_capabilities",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源integration函数绕过通道方法，使用私有HTTP对象探测任意平台API，且不要求平台成功；Yomni公开输出为文本/附件及原生交互契约，不提供任意平台API/card透传。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_init_accepts_constraints",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Python ChannelConstraints对象构造/对象同一性不属于Yomni适配器接口；对应账号fields.constraints业务行为由core-parity的runtime约束用例覆盖，显示开关沿用ChannelAccount。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_parse_content_parts_image",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu builds authenticated escaped resource URLs: image$"
@@ -445,7 +445,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_parse_content_parts_file",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu builds authenticated escaped resource URLs: file$"
@@ -457,7 +457,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_build_resource_url_escapes_identifiers",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu builds authenticated escaped resource URLs: file$"
@@ -469,7 +469,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_on_message_event_builds_payload",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu authenticates and receives SDK events with lifecycle cleanup: feishu$"
@@ -481,7 +481,7 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_on_ws_reconnected_refreshes_session",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu authenticates and receives SDK events with lifecycle cleanup: feishu$"
@@ -493,63 +493,63 @@
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_ws_is_unhealthy_when_thread_missing",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源测试断言Python后台thread/loop/orphan集合及其私有watchdog状态；Yomni使用Node SDK异步WebSocket，无Python线程可加入/遗弃。Node连接/重连回调与强制停止已由适配器生命周期测试覆盖。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_ws_is_unhealthy_when_reconnect_stale",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源测试断言Python后台thread/loop/orphan集合及其私有watchdog状态；Yomni使用Node SDK异步WebSocket，无Python线程可加入/遗弃。Node连接/重连回调与强制停止已由适配器生命周期测试覆盖。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_ws_is_unhealthy_when_activity_stale",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源测试断言Python后台thread/loop/orphan集合及其私有watchdog状态；Yomni使用Node SDK异步WebSocket，无Python线程可加入/遗弃。Node连接/重连回调与强制停止已由适配器生命周期测试覆盖。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_ws_is_healthy_when_recently_active",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源测试断言Python后台thread/loop/orphan集合及其私有watchdog状态；Yomni使用Node SDK异步WebSocket，无Python线程可加入/遗弃。Node连接/重连回调与强制停止已由适配器生命周期测试覆盖。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_stop_ws_client_refuses_to_clear_live_thread_without_force",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源测试断言Python后台thread/loop/orphan集合及其私有watchdog状态；Yomni使用Node SDK异步WebSocket，无Python线程可加入/遗弃。Node连接/重连回调与强制停止已由适配器生命周期测试覆盖。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_stop_ws_client_force_orphans_live_thread",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源测试断言Python后台thread/loop/orphan集合及其私有watchdog状态；Yomni使用Node SDK异步WebSocket，无Python线程可加入/遗弃。Node连接/重连回调与强制停止已由适配器生命周期测试覆盖。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_restart_skips_when_previous_thread_still_alive",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "源测试断言Python后台thread/loop/orphan集合及其私有watchdog状态；Yomni使用Node SDK异步WebSocket，无Python线程可加入/遗弃。Node连接/重连回调与强制停止已由适配器生命周期测试覆盖。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_init_preserves_custom_constraints",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Python ChannelConstraints对象构造/对象同一性不属于Yomni适配器接口；对应账号fields.constraints业务行为由core-parity的runtime约束用例覆盖，显示开关沿用ChannelAccount。"
   },
   {
     "sourceFile": "tests/channels/test_feishu.py",
     "sourceTest": "TestFeishuChannelExtendedUnit.test_on_message_event_skips_bot",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu ignores bot callbacks and malformed content$"
@@ -561,7 +561,7 @@
     "sourceFile": "tests/channels/test_send_local_media.py",
     "sourceTest": "TestFeishuLocalImage.test_local_image_uploads_via_load_media_bytes",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity Feishu uploads native local image bytes and routes proactive messages to their chat$"
@@ -573,7 +573,7 @@
     "sourceFile": "tests/channels/test_send_local_media.py",
     "sourceTest": "TestDingTalkLocalImage.test_local_image_uploads_via_load_media_bytes",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity DingTalk uploads local bytes with OpenAPI despite a session webhook: image$"
@@ -585,7 +585,7 @@
     "sourceFile": "tests/channels/test_send_local_media.py",
     "sourceTest": "TestWeComLocalImage.test_local_file_uses_native_upload",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom uploads native local media to its callback or concrete chat: 'file' callback=false$"
@@ -597,7 +597,7 @@
     "sourceFile": "tests/channels/test_typing_indicator.py",
     "sourceTest": "TestNoOpTypingChannels.test_dingtalk_typing_is_noop",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity runs without an optional native typing API: dingtalk$"
@@ -609,7 +609,7 @@
     "sourceFile": "tests/channels/test_typing_indicator.py",
     "sourceTest": "TestNoOpTypingChannels.test_feishu_typing_is_noop",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity runs without an optional native typing API: feishu$"
@@ -621,7 +621,7 @@
     "sourceFile": "tests/channels/test_typing_indicator.py",
     "sourceTest": "TestNoOpTypingChannels.test_wecom_typing_is_noop",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity runs without an optional native typing API: wecom$"
@@ -633,7 +633,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_config_creation",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom decrypts inbound media through the SDK before forwarding bytes$"
@@ -645,7 +645,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_config_with_ws_url",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom decrypts inbound media through the SDK before forwarding bytes$"
@@ -657,7 +657,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_channel_init",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom decrypts inbound media through the SDK before forwarding bytes$"
@@ -669,14 +669,14 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_channel_init_with_constraints",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Python构造器constraints对象非Yomni公开接口；对应业务采用账号fields.constraints，由core-parity真实runtime用例覆盖。"
   },
   {
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_parse_inbound_text",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom routes direct senders and rejects empty malformed transport frames$"
@@ -688,7 +688,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_parse_inbound_text_with_chat_id",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom preserves platform content and encryption metadata: text$"
@@ -700,14 +700,14 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_parse_inbound_returns_existing",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Python parse_inbound接受InboundMessage对象的同一性快捷路径；Yomni解析函数只接受平台WsFrame，已解析ChannelMessage直接进入公共runtime，无对应二次parse接口。"
   },
   {
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_parse_inbound_image",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom preserves platform content and encryption metadata: image$"
@@ -719,7 +719,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_parse_inbound_file",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom preserves platform content and encryption metadata: file$"
@@ -731,7 +731,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_parse_inbound_mixed_preserves_text_image_and_aeskey",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom preserves platform content and encryption metadata: mixed$"
@@ -743,7 +743,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_persist_media_downloads_and_decrypts_with_aeskey",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom decrypts inbound media through the SDK before forwarding bytes$"
@@ -755,7 +755,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_parse_inbound_empty_payload",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom routes direct senders and rejects empty malformed transport frames$"
@@ -767,7 +767,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_default_constraints",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity uses WeCom reply defaults and accepts explicit overrides$"
@@ -779,7 +779,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_send_text_proactive_uses_send_message",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom sends proactive markdown and keeps one stream identity through final output$"
@@ -791,7 +791,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_send_media_uploads_and_replies_natively",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom uploads native local media to its callback or concrete chat: 'file' callback=true$"
@@ -803,7 +803,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_send_media_proactive_uses_chat_id",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom uploads native local media to its callback or concrete chat: 'image' callback=false$"
@@ -815,7 +815,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComChannelUnit.test_resolve_push_subject_enriches_sparse_metadata",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom sends proactive markdown and keeps one stream identity through final output$"
@@ -827,7 +827,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComStreamConstraints.test_stream_acquires_one_rate_slot_for_whole_reply",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity reserves one rate slot for the whole streamed reply$"
@@ -839,7 +839,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComStreamConstraints.test_message_event_media_is_uploaded_instead_of_dropped",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom uploads native local media to its callback or concrete chat: 'file' callback=true$"
@@ -851,7 +851,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComStreamConstraints.test_first_token_timeout_emits_placeholder",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity emits the configured first\\-token placeholder while the native snapshot is pending$"
@@ -863,7 +863,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComStreamConstraints.test_first_token_timeout_skipped_when_strategy_none",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity does not emit a timeout placeholder when the strategy is none$"
@@ -875,7 +875,7 @@
     "sourceFile": "tests/channels/test_wecom.py",
     "sourceTest": "TestWeComStreamConstraints.test_error_path_uses_constraints_placeholder_text",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity uses configured placeholder text for a failed native run$"

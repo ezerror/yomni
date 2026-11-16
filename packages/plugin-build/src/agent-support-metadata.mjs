@@ -1,12 +1,12 @@
 /** Domain declarations are compiled into ordinary services, never interpreted by the kernel. */
 export const supportProviderKinds = {
   context: [
-    "pal.agent-support.context-provider",
+    "yomni.agent-support.context-provider",
     "read",
     [["collect", "Collect relevant context", "收集相关上下文", "read"]],
   ],
   prompts: [
-    "pal.agent-support.prompt-provider",
+    "yomni.agent-support.prompt-provider",
     "read",
     [
       ["catalog", "Read prompt declarations", "读取提示词声明", "read"],
@@ -14,12 +14,12 @@ export const supportProviderKinds = {
     ],
   ],
   promptEditor: [
-    "pal.agent-support.prompt-editor-provider",
+    "yomni.agent-support.prompt-editor-provider",
     "intercept",
     [["edits", "Read prompt overrides", "读取提示词覆盖", "read"]],
   ],
   hooks: [
-    "pal.agent-support.prompt-hook-provider",
+    "yomni.agent-support.prompt-hook-provider",
     "intercept",
     [
       ["catalog", "Read prompt hooks", "读取消息拦截声明", "read"],
@@ -27,7 +27,7 @@ export const supportProviderKinds = {
     ],
   ],
   lifecycle: [
-    "pal.agent-support.lifecycle-provider",
+    "yomni.agent-support.lifecycle-provider",
     "observe",
     [
       ["catalog", "Read lifecycle observers", "读取生命周期订阅声明", "read"],
@@ -41,7 +41,7 @@ export const supportProviderKinds = {
     ],
   ],
   changes: [
-    "pal.agent-support.change-provider",
+    "yomni.agent-support.change-provider",
     "manage",
     [
       [
@@ -55,7 +55,7 @@ export const supportProviderKinds = {
     ],
   ],
   cleanups: [
-    "pal.agent-support.cleanup-provider",
+    "yomni.agent-support.cleanup-provider",
     "manage",
     [
       [
@@ -67,7 +67,7 @@ export const supportProviderKinds = {
     ],
   ],
   observations: [
-    "pal.agent-support.observation-provider",
+    "yomni.agent-support.observation-provider",
     "observe",
     [
       ["catalog", "Read completion observers", "读取运行完成订阅声明", "read"],
@@ -76,7 +76,7 @@ export const supportProviderKinds = {
     ],
   ],
   workspace: [
-    "pal.agent-support.workspace-preparation-provider",
+    "yomni.agent-support.workspace-preparation-provider",
     "manage",
     [
       ["plan", "Plan workspace preparation", "规划工作区准备操作", "read"],
@@ -138,21 +138,21 @@ export function inferAgentSupportMetadata(owner, declaration) {
   if (!kinds.length) return result;
   result.requiresHost = {
     ...result.requiresHost,
-    "pal.context.catalog": 1,
-    "pal.context.lifetime": 2,
-    "pal.context.withCallPolicy": 1,
-    "pal.services.callerAuthority": 1,
+    "yomni.context.catalog": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.services.callerAuthority": 1,
   };
   result.permissions = [
     ...new Set([
       ...(result.permissions ?? []),
-      ...kinds.map(([, permission]) => `pal.agent-support.${permission}`),
+      ...kinds.map(([, permission]) => `yomni.agent-support.${permission}`),
     ]),
   ];
   result.optionalPermissions = [
     ...new Set([
       ...(result.optionalPermissions ?? []),
-      ...kinds.map(([, permission]) => `pal.agent-support.${permission}`),
+      ...kinds.map(([, permission]) => `yomni.agent-support.${permission}`),
     ]),
   ];
   result.declarations ??= {};
@@ -175,7 +175,7 @@ export function inferAgentSupportMetadata(owner, declaration) {
         description: title,
         locales: { zh: { title: zh, description: zh } },
         group: {
-          id: "pal.agent-support",
+          id: "yomni.agent-support",
           title: "Agent support",
           locales: { zh: { title: "运行扩展" } },
         },
@@ -185,16 +185,16 @@ export function inferAgentSupportMetadata(owner, declaration) {
       });
     }
   if (
-    result.permissions.includes("pal.models.generate") &&
+    result.permissions.includes("yomni.models.generate") &&
     offers.some(
       (offer) => offer.contract === supportProviderKinds.observations[0],
     )
   ) {
-    result.requiresHost["pal.context.selectService"] = 1;
+    result.requiresHost["yomni.context.selectService"] = 1;
     result.consumes = {
       ...result.consumes,
       observationGeneration: {
-        contract: "pal.runs.observation-generation",
+        contract: "yomni.runs.observation-generation",
         apiVersion: 1,
         optional: true,
         autoBind: true,

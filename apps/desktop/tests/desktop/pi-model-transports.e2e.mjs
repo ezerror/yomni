@@ -25,7 +25,7 @@ const server = createServer(async (request, response) => {
       request.headers[anthropic ? "x-api-key" : "authorization"],
       anthropic ? "fixture-key" : "Bearer fixture-key",
     );
-    assert.equal(request.headers["x-pal-test"], "pi-unification");
+    assert.equal(request.headers["x-yomni-test"], "pi-unification");
     assert.equal(body.max_tokens, 128);
     assert.equal(body.model, "fixture");
     if (anthropic && requests.some((entry) => entry.path === request.url)) {
@@ -124,9 +124,9 @@ try {
     },
   });
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "pi-transport-test",
       displayName: "Acceptance",
       password: "isolated-test-password-123",
@@ -137,12 +137,12 @@ try {
   await enableDefaultAgent(app, page);
   const base = `http://127.0.0.1:${server.address().port}`;
   const result = await page.evaluate(async (base) => {
-    const conversation = await window.pal.conversations.create("default");
+    const conversation = await window.yomni.conversations.create("default");
     if (!conversation.ok) throw new Error(conversation.error.message);
     const profiles = [];
     for (const protocol of ["openai-chat", "anthropic-messages"])
       profiles.push(
-        await window.pal.models.saveProfile({
+        await window.yomni.models.saveProfile({
           name: `Pi ${protocol}`,
           protocol,
           baseUrl:
@@ -150,7 +150,7 @@ try {
               ? `${base}/api/v1`
               : `${base}/anthropic/proxy/messages`,
           apiKey: "fixture-key",
-          headers: { "X-Pal-Test": "pi-unification" },
+          headers: { "X-Yomni-Test": "pi-unification" },
           defaultModel: "fixture",
           models: ["fixture"],
           enabled: true,
@@ -169,7 +169,7 @@ try {
           off();
           reject(new Error("Local fixture run timed out"));
         }, 30000);
-        const off = window.pal.runs.onEvent((event) => {
+        const off = window.yomni.runs.onEvent((event) => {
           if (event.sessionId !== conversation.value.id) return;
           if (event.type === "run.failed" || event.type === "run.completed") {
             clearTimeout(timer);
@@ -179,7 +179,7 @@ try {
           }
         });
         try {
-          const start = await window.pal.runs.start({
+          const start = await window.yomni.runs.start({
             sessionId: conversation.value.id,
             projectId: "default",
             content: "Reply from the local fixture.",
@@ -202,7 +202,7 @@ try {
       });
       turns.push(completed);
     }
-    const saved = await window.pal.conversations.get(conversation.value.id);
+    const saved = await window.yomni.conversations.get(conversation.value.id);
     if (!saved.ok) throw new Error(saved.error.message);
     return { turns, saved: saved.value, anthropicProfile: profiles[1].id };
   }, base);
@@ -211,7 +211,7 @@ try {
     ["PI_OPENAI_OK", "PI_ANTHROPIC_OK", "PI_OPENAI_OK", "PI_ANTHROPIC_OK"],
   );
   for (const turn of result.turns)
-    assert.equal(turn.modelBlocks?.[0]?.type, "pal.pi-message");
+    assert.equal(turn.modelBlocks?.[0]?.type, "yomni.pi-message");
   assert.equal(requests.length, 4);
   assert.equal(
     result.saved.messages.filter((message) => message.role === "assistant")
@@ -232,14 +232,14 @@ try {
   page = await workspacePage(app);
   const restored = await page.evaluate(
     async ({ sessionId, profileId }) => {
-      const saved = await window.pal.conversations.get(sessionId);
+      const saved = await window.yomni.conversations.get(sessionId);
       if (!saved.ok) throw new Error(saved.error.message);
       const completed = await new Promise(async (resolve, reject) => {
         const timer = setTimeout(() => {
           off();
           reject(new Error("Restarted fixture timed out"));
         }, 30000);
-        const off = window.pal.runs.onEvent((event) => {
+        const off = window.yomni.runs.onEvent((event) => {
           if (event.sessionId !== sessionId) return;
           if (event.type === "run.completed" || event.type === "run.failed") {
             clearTimeout(timer);
@@ -250,7 +250,7 @@ try {
           }
         });
         try {
-          const start = await window.pal.runs.start({
+          const start = await window.yomni.runs.start({
             sessionId,
             projectId: "default",
             content: "Continue after restarting.",
@@ -275,7 +275,7 @@ try {
   assert(
     restored.saved.messages
       .filter((message) => message.role === "assistant")
-      .every((message) => message.modelBlocks?.[0]?.type === "pal.pi-message"),
+      .every((message) => message.modelBlocks?.[0]?.type === "yomni.pi-message"),
   );
   assert.equal(requests.length, 5);
   assert.deepEqual(errors, []);

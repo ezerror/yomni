@@ -4,7 +4,7 @@ export async function createTestRenderer(data) {
   let renderer;
   if (
     (process.env.YOMNI_TEST_DEV_RENDERER ??
-      process.env.PAL_TEST_DEV_RENDERER) !== "0"
+      process.env.YOMNI_TEST_DEV_RENDERER) !== "0"
   ) {
     const { createServer } = await import("vite");
     const { default: react } = await import("@vitejs/plugin-react");

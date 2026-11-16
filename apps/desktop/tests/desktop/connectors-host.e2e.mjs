@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-connector-host-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-connector-host-"));
 const plugins = join(data, "empty-plugins");
 const output = resolve("artifacts/connector-settings/host");
 await mkdir(plugins);
@@ -110,10 +110,10 @@ try {
     page.getByRole("button", { name: "保存", exact: true }),
   ).toBeEnabled();
   await expect(page.getByLabel("Token", { exact: true })).toHaveValue("");
-  const accounts = await page.evaluate(() => window.pal.connectors.list());
+  const accounts = await page.evaluate(() => window.yomni.connectors.list());
   expect(accounts).toHaveLength(1);
   expect(JSON.stringify(accounts)).not.toContain("electron-only-fixture-token");
-  expect(await page.evaluate(() => window.pal.mcp.list())).toEqual([]);
+  expect(await page.evaluate(() => window.yomni.mcp.list())).toEqual([]);
   expect(await readFile(join(data, "connectors.json"), "utf8")).not.toContain(
     "electron-only-fixture-token",
   );
@@ -133,7 +133,7 @@ try {
   await row.getByRole("switch").click();
   await expect(row).toContainText("已连接");
   const connected = await page.evaluate(() =>
-    window.pal.connectors.list({ projectId: null }),
+    window.yomni.connectors.list({ projectId: null }),
   );
   expect(
     connected.find((item) => item.name === "Local MCP fixture"),
@@ -146,8 +146,8 @@ try {
   for (const mode of ["light", "dark"]) {
     await page.evaluate((mode) => {
       localStorage.setItem(
-        "pal.theme",
-        JSON.stringify({ mode, lightThemeId: "pal", darkThemeId: "pal" }),
+        "yomni.theme",
+        JSON.stringify({ mode, lightThemeId: "yomni", darkThemeId: "yomni" }),
       );
     }, mode);
     await page.reload();

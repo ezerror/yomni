@@ -28,13 +28,13 @@ try {
   });
   app.process().stderr?.on("data", (chunk) => {
     stderr.push(String(chunk));
-    if ((process.env.YOMNI_E2E_VERBOSE ?? process.env.PAL_E2E_VERBOSE) === "1")
+    if ((process.env.YOMNI_E2E_VERBOSE ?? process.env.YOMNI_E2E_VERBOSE) === "1")
       process.stderr.write(chunk);
   });
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "project-owner",
       displayName: "Project owner",
       password: "fixture-project-owner-123",
@@ -63,19 +63,19 @@ try {
     )
     .toBe(true);
   page.on("pageerror", (error) => errors.push(error.message));
-  const initial = await page.evaluate(() => window.pal.projects.list());
+  const initial = await page.evaluate(() => window.yomni.projects.list());
   assert(initial.items.some((item) => item.id === "default"));
-  const status = await page.evaluate(() => window.pal.plugins.list(null));
+  const status = await page.evaluate(() => window.yomni.plugins.list(null));
   assert.equal(
-    status.plugins.find((plugin) => plugin.manifest.id === "pal.app-projects")
+    status.plugins.find((plugin) => plugin.manifest.id === "yomni.app-projects")
       ?.state,
     "active",
   );
   assert(initial.items.every((item) => item.resourceId));
   assert(!initial.items.some((item) => item.id === "independent"));
   const drafts = await page.evaluate(async () => {
-    const first = await window.pal.conversations.create(null);
-    const second = await window.pal.conversations.create(null);
+    const first = await window.yomni.conversations.create(null);
+    const second = await window.yomni.conversations.create(null);
     if (!first.ok || !second.ok)
       throw new Error(JSON.stringify({ first, second }));
     return { first: first.value, second: second.value };
@@ -91,7 +91,7 @@ try {
     drafts.second.workspaceBinding.path,
   );
   const independentWorkspace = await page.evaluate(
-    async (id) => window.pal.conversations.workspace("independent", id),
+    async (id) => window.yomni.conversations.workspace("independent", id),
     drafts.first.id,
   );
   assert.equal(
@@ -113,19 +113,19 @@ try {
       filePaths: [path],
     });
   }, directory);
-  await page.evaluate(() => window.pal.projects.importDirectory());
-  const imported = await page.evaluate(() => window.pal.projects.list());
+  await page.evaluate(() => window.yomni.projects.importDirectory());
+  const imported = await page.evaluate(() => window.yomni.projects.list());
   const project = imported.items.find((item) => item.source === "local");
   assert(project);
   const rename = await page.evaluate(
-    (id) => window.pal.projects.rename(id, "Owner persistence"),
+    (id) => window.yomni.projects.rename(id, "Owner persistence"),
     project.id,
   );
   assert.equal(rename.ok, true, JSON.stringify(rename));
   await expect
     .poll(
       async () =>
-        (await page.evaluate(() => window.pal.projects.list())).items.find(
+        (await page.evaluate(() => window.yomni.projects.list())).items.find(
           (item) => item.id === project.id,
         )?.name,
     )
@@ -152,7 +152,7 @@ try {
   const files = await readdir(data, { recursive: true });
   const catalogs = files.filter((path) => path.endsWith("projects.json"));
   assert.equal(catalogs.length, 1, JSON.stringify(catalogs));
-  assert(catalogs[0].includes("pal.app-projects"), catalogs[0]);
+  assert(catalogs[0].includes("yomni.app-projects"), catalogs[0]);
   const disk = JSON.parse(await readFile(join(data, catalogs[0]), "utf8"));
   assert(
     disk.items.some(
@@ -160,7 +160,7 @@ try {
     ),
   );
   const removed = await page.evaluate(
-    (id) => window.pal.projects.remove(id),
+    (id) => window.yomni.projects.remove(id),
     project.id,
   );
   assert.equal(removed.ok, true, JSON.stringify(removed));

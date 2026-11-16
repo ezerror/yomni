@@ -352,7 +352,7 @@ function ConnectionDialog({
           <Button
             size="small"
             variant="primary"
-            disabled={busy || (draft.mode === "local" && !(draft.provider === "pal" ? draft.modelId.trim() : draft.model.trim()))}
+            disabled={busy || (draft.mode === "local" && !(draft.provider === "yomni" ? draft.modelId.trim() : draft.model.trim()))}
             onClick={() => {
               void act("configure", JSON.stringify({ ...draft, key })).then(
                 (result) => {
@@ -391,14 +391,14 @@ function ConnectionDialog({
                 })
               }
               options={[
-                { value: "pal", label: "Yomni 已配置模型" },
+                { value: "yomni", label: "Yomni 已配置模型" },
                 { value: "ollama", label: "高级：本机 Ollama" },
                 { value: "openai", label: "高级：OpenAI 兼容服务" },
                 { value: "anthropic", label: "高级：Anthropic" },
                 { value: "gemini", label: "高级：Gemini" },
               ]}
             />
-            {draft.provider === "pal" ? (
+            {draft.provider === "yomni" ? (
               <div className="memory-model-choice">
                 <ModelSelect
                   label="用于整理记忆的模型"
@@ -443,7 +443,7 @@ function ConnectionDialog({
             onChange={(url) => patch({ url })}
           />
         )}
-        {(draft.mode === "remote" || (draft.provider !== "ollama" && draft.provider !== "pal")) && (
+        {(draft.mode === "remote" || (draft.provider !== "ollama" && draft.provider !== "yomni")) && (
           <Input
             label={draft.mode === "local" ? "模型 API Key" : "服务 API Key"}
             type="password"

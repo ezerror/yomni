@@ -21,8 +21,8 @@ const config = join(dir, "default.yml");
 await writeFile(
   config,
   (await readFile(join(desktop, "config/default.yml"), "utf8")).replace(
-    "pal.user-accounts: { enabled: true }",
-    "pal.user-accounts: { enabled: false }",
+    "yomni.user-accounts: { enabled: true }",
+    "yomni.user-accounts: { enabled: false }",
   ),
 );
 const bootstrap = join(dir, "bootstrap.mjs");
@@ -385,7 +385,7 @@ try {
   const projects = (
     await nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "projects",
       "snapshot",
     )

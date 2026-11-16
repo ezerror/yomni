@@ -100,10 +100,10 @@ const env = {
   YOMNI_TEST_CLOSE_DIALOG: "1",
   YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
   YOMNI_TRUSTED_CORE_PLUGINS_DIR:
-    process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR,
+    process.env.YOMNI_PLUGINS_DIR,
   ELECTRON_RENDERER_URL:
     process.env.YOMNI_STARTUP_RENDERER_URL ??
-    process.env.PAL_STARTUP_RENDERER_URL ??
+    process.env.YOMNI_STARTUP_RENDERER_URL ??
     "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -131,14 +131,14 @@ try {
   });
   await app.context().addInitScript(() => {
     performance.setResourceTimingBufferSize(10000);
-    if (!localStorage.getItem("pal.locale"))
-      localStorage.setItem("pal.locale", "en");
-    localStorage.setItem("pal.settingsPresentation", "modal");
+    if (!localStorage.getItem("yomni.locale"))
+      localStorage.setItem("yomni.locale", "en");
+    localStorage.setItem("yomni.settingsPresentation", "modal");
   });
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "startup-loading",
       displayName: "Startup loading",
       password: "startup-loading-123",
@@ -147,7 +147,7 @@ try {
   let page;
   if (
     process.env.YOMNI_STARTUP_RENDERER_URL ??
-    process.env.PAL_STARTUP_RENDERER_URL
+    process.env.YOMNI_STARTUP_RENDERER_URL
   ) {
     await expect
       .poll(
@@ -161,7 +161,7 @@ try {
                   .url()
                   .startsWith(
                     process.env.YOMNI_STARTUP_RENDERER_URL ??
-                      process.env.PAL_STARTUP_RENDERER_URL,
+                      process.env.YOMNI_STARTUP_RENDERER_URL,
                   ) &&
                 !candidate.url().includes("#"),
             ),
@@ -177,7 +177,7 @@ try {
             .url()
             .startsWith(
               process.env.YOMNI_STARTUP_RENDERER_URL ??
-                process.env.PAL_STARTUP_RENDERER_URL,
+                process.env.YOMNI_STARTUP_RENDERER_URL,
             ) &&
           !candidate.url().includes("#"),
       );
@@ -198,7 +198,7 @@ try {
   await verifyWorkspaceLayout(page, "cold-start-before-settings");
   if (
     process.env.YOMNI_STARTUP_RENDERER_URL ??
-    process.env.PAL_STARTUP_RENDERER_URL
+    process.env.YOMNI_STARTUP_RENDERER_URL
   )
     for (const name of initial)
       assert(
@@ -245,7 +245,7 @@ try {
   await page.setViewportSize({ width: 1400, height: 900 });
   // These entry points remain usable the first time their code is requested.
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("pal.open-settings")),
+    window.dispatchEvent(new Event("yomni.open-settings")),
   );
   await expect(page.locator(".settings-dialog")).toBeVisible();
   await expect(
@@ -275,8 +275,8 @@ try {
   await expect(page.locator(".settings-dialog")).not.toBeVisible();
   await page.evaluate(() => {
     localStorage.setItem(
-      "pal.theme",
-      JSON.stringify({ mode: "dark", lightThemeId: "pal", darkThemeId: "pal" }),
+      "yomni.theme",
+      JSON.stringify({ mode: "dark", lightThemeId: "yomni", darkThemeId: "yomni" }),
     );
   });
   await page.reload();
@@ -333,7 +333,7 @@ try {
   await page.locator(".activity-bar").getByRole("button").first().click();
   const address = `http://127.0.0.1:${server.address().port}`;
   const saved = await page.evaluate(async (address) => {
-    const profile = await window.pal.models.saveProfile({
+    const profile = await window.yomni.models.saveProfile({
       name: "Deferred fixture",
       protocol: "openai-chat",
       baseUrl: address,
@@ -342,7 +342,7 @@ try {
       models: ["fixture"],
       enabled: true,
     });
-    const conversation = await window.pal.conversations.create("default");
+    const conversation = await window.yomni.conversations.create("default");
     if (!conversation.ok) throw new Error(conversation.error.message);
     const sessionId = conversation.value.id;
     await new Promise(async (done, reject) => {
@@ -350,7 +350,7 @@ try {
         off();
         reject(new Error("Fixture run timed out"));
       }, 30000);
-      const off = window.pal.runs.onEvent((event) => {
+      const off = window.yomni.runs.onEvent((event) => {
         if (
           event.sessionId === sessionId &&
           ["run.completed", "run.failed"].includes(event.type)
@@ -362,7 +362,7 @@ try {
             : done();
         }
       });
-      const result = await window.pal.runs.start({
+      const result = await window.yomni.runs.start({
         sessionId,
         projectId: "default",
         content: "Deferred message acceptance",
@@ -378,15 +378,15 @@ try {
         reject(new Error(result.error.message));
       }
     });
-    const account = (await window.pal.userAccounts.session()).user.id;
-    localStorage.setItem(`pal:workspace-scope:${account}`, "default");
+    const account = (await window.yomni.userAccounts.session()).user.id;
+    localStorage.setItem(`yomni:workspace-scope:${account}`, "default");
     localStorage.setItem(
-      `pal:last-conversation:${JSON.stringify([account, "default"])}`,
+      `yomni:last-conversation:${JSON.stringify([account, "default"])}`,
       sessionId,
     );
     localStorage.setItem(
-      "pal.theme",
-      JSON.stringify({ mode: "dark", lightThemeId: "pal", darkThemeId: "pal" }),
+      "yomni.theme",
+      JSON.stringify({ mode: "dark", lightThemeId: "yomni", darkThemeId: "yomni" }),
     );
     return { sessionId };
   }, address);
@@ -445,7 +445,7 @@ try {
     animations: "disabled",
   });
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("pal.open-settings")),
+    window.dispatchEvent(new Event("yomni.open-settings")),
   );
   await expect(page.locator(".settings-nav")).toBeVisible();
   await page.locator(".settings-nav").getByRole("button").nth(3).click();
@@ -465,7 +465,7 @@ try {
   await page.keyboard.press("Escape");
   await expect(page.locator(".settings-dialog")).not.toBeVisible();
   await page.setViewportSize({ width: 760, height: 800 });
-  await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Deferred ready", exact: true }),

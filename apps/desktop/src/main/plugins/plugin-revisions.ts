@@ -31,7 +31,7 @@ export function revisionPackage(files: RevisionFiles) {
   const pkg = parsePluginNpmPackage(raw);
   return parsePluginPackage(
     raw,
-    JSON.parse(files[pkg.pal.manifest.slice(2)] ?? "null"),
+    JSON.parse(files[pkg.yomni.manifest.slice(2)] ?? "null"),
   );
 }
 

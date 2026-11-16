@@ -121,7 +121,7 @@ async function main() {
           generatedAt: new Date().toISOString(),
           bundleHash:
             process.env.YOMNI_EVAL_BUNDLE_HASH ??
-            process.env.PAL_EVAL_BUNDLE_HASH ??
+            process.env.YOMNI_EVAL_BUNDLE_HASH ??
             null,
           runtimeCommit: execFileSync("git", ["rev-parse", "HEAD"], {
             encoding: "utf8",

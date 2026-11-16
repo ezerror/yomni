@@ -12,19 +12,19 @@ describe("plugin manifest", () => {
       permissions: [],
     };
     expect(
-      parsePluginManifest({ ...base, extensions: ["pal.ui.panel"] }).extensions,
-    ).toEqual(["pal.ui.panel"]);
+      parsePluginManifest({ ...base, extensions: ["yomni.ui.panel"] }).extensions,
+    ).toEqual(["yomni.ui.panel"]);
     expect(() =>
       parsePluginManifest({
         ...base,
-        extensions: ["pal.ui.panel", "pal.ui.panel"],
+        extensions: ["yomni.ui.panel", "yomni.ui.panel"],
       }),
     ).toThrow("extensions");
-    expect(() => parsePluginManifest({ ...base, id: "pal.host" })).toThrow(
+    expect(() => parsePluginManifest({ ...base, id: "yomni.host" })).toThrow(
       "id",
     );
     expect(() =>
-      parsePluginManifest({ ...base, id: "pal.host.sessions" }),
+      parsePluginManifest({ ...base, id: "yomni.host.sessions" }),
     ).toThrow("id");
   });
   it("accepts current settings fields and rejects the removed group field", () => {
@@ -58,7 +58,7 @@ describe("plugin manifest", () => {
       name: "Settings injection",
       version: "1.0.0",
       main: "index.cjs",
-      permissions: ["pal.host.inject"],
+      permissions: ["yomni.host.inject"],
       frontends: { assets: { root: "dist/ui", entry: "index.html" } },
       settings: {
         title: "Appearance",
@@ -185,7 +185,7 @@ it("requires a declared frontend and explicit host.inject grant for host code", 
     name: "Glass",
     version: "1.0.0",
     main: "dist/index.cjs",
-    permissions: ["pal.host.inject"],
+    permissions: ["yomni.host.inject"],
     frontends: { assets: { root: "dist/ui", entry: "index.html" } },
     hostInjection: {
       frontend: "assets",
@@ -195,7 +195,7 @@ it("requires a declared frontend and explicit host.inject grant for host code", 
   };
   expect(parsePluginManifest(base).hostInjection).toEqual(base.hostInjection);
   expect(() => parsePluginManifest({ ...base, permissions: [] })).toThrow(
-    "pal.host.inject",
+    "yomni.host.inject",
   );
   expect(() =>
     parsePluginManifest({

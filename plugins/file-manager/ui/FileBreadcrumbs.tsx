@@ -43,7 +43,7 @@ function DirectoryPicker({
     try {
       const result = await api.command.execute<{
         result?: { entries?: Entry[] };
-      }>("pal.file-manager.list", { path: directory });
+      }>("yomni.file-manager.list", { path: directory });
       if (epoch !== generation.current) return;
       loaded.current.add(directory);
       setDirectories((previous) => ({

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-layout-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-layout-"));
 await mkdir(join(data, "plugins"));
 const env = {
   ...process.env,
@@ -43,7 +43,7 @@ try {
     page.locator(".project-select").filter({ hasText: "Sample" }),
   ).toHaveAttribute("aria-expanded", "true");
   const removedProjectId = await page.evaluate(
-    async () => (await window.pal.projects.list()).activeId,
+    async () => (await window.yomni.projects.list()).activeId,
   );
   assert.notEqual(removedProjectId, "independent");
   await app.evaluate(({ dialog }) => {
@@ -59,15 +59,15 @@ try {
   await expect(page.locator(".project-select")).toHaveCount(2);
   await page.evaluate((id) => {
     localStorage.setItem(
-      `pal.composer.draft.v1:${encodeURIComponent(id)}:new`,
+      `yomni.composer.draft.v1:${encodeURIComponent(id)}:new`,
       JSON.stringify({ input: "discard me", attachments: [] }),
     );
     localStorage.setItem(
-      `pal.composer.draft.v1:${encodeURIComponent(id)}:session`,
+      `yomni.composer.draft.v1:${encodeURIComponent(id)}:session`,
       JSON.stringify({ input: "discard this too", attachments: [] }),
     );
     localStorage.setItem(
-      "pal.composer.draft.v1:default:new",
+      "yomni.composer.draft.v1:default:new",
       JSON.stringify({ input: "keep me", attachments: [] }),
     );
   }, removedProjectId);
@@ -112,12 +112,12 @@ try {
   const remainingDrafts = await page.evaluate(
     (id) => ({
       removedNew: localStorage.getItem(
-        `pal.composer.draft.v1:${encodeURIComponent(id)}:new`,
+        `yomni.composer.draft.v1:${encodeURIComponent(id)}:new`,
       ),
       removedSession: localStorage.getItem(
-        `pal.composer.draft.v1:${encodeURIComponent(id)}:session`,
+        `yomni.composer.draft.v1:${encodeURIComponent(id)}:session`,
       ),
-      defaultNew: localStorage.getItem("pal.composer.draft.v1:default:new"),
+      defaultNew: localStorage.getItem("yomni.composer.draft.v1:default:new"),
     }),
     removedProjectId,
   );

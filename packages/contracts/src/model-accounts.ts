@@ -9,15 +9,15 @@ export interface VendorModel {
   readonly reasoningEfforts: readonly import("./model-profiles").ReasoningEffort[];
 }
 export const MODEL_ACCOUNTS_CONTRACT = {
-  contract: "pal.models.accounts",
+  contract: "yomni.models.accounts",
   apiVersion: 1,
 } as const;
 export const MODEL_ACCOUNT_OPERATIONS_CONTRACT = {
-  contract: "pal.models.account-operations",
+  contract: "yomni.models.account-operations",
   apiVersion: 1,
 } as const;
 export const MODEL_ACCOUNT_LOGIN_CONTRACT = {
-  contract: "pal.models.account-login",
+  contract: "yomni.models.account-login",
   apiVersion: 1,
 } as const;
 export interface VendorLoginStatus {

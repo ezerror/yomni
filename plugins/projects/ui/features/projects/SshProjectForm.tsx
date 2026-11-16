@@ -221,7 +221,7 @@ export function SshProjectForm({
       )}
       {editor && (
         <ApplicationContribution
-          slot="pal.app-projects.connection-editor"
+          slot="yomni.app-projects.connection-editor"
           ownerProps={{
             open: true,
             onClose: () => setEditor(false),

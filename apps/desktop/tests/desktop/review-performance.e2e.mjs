@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-review-host-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-review-host-"));
 const artifacts = resolve("artifacts/review-performance/host-profile");
 await mkdir(artifacts, { recursive: true });
 const workspace = join(data, "workspace");
@@ -33,19 +33,19 @@ for (let i = 0; i < 4; i++)
       "\n",
     ) + '\nconsole.log("changed");\n',
   );
-const bundled = await prepareBundledPlugins(["pal.git"], join(data, "bundle"));
+const bundled = await prepareBundledPlugins(["yomni.git"], join(data, "bundle"));
 await mkdir(join(data, "plugins"));
 await cp(join(bundled, "git"), join(data, "plugins/git"), { recursive: true });
 if (
   process.env.YOMNI_TEST_REVIEW_DIRECTORY ??
-  process.env.PAL_TEST_REVIEW_DIRECTORY
+  process.env.YOMNI_TEST_REVIEW_DIRECTORY
 ) {
   const source = resolve(
     process.env.YOMNI_TEST_REVIEW_DIRECTORY ??
-      process.env.PAL_TEST_REVIEW_DIRECTORY,
+      process.env.YOMNI_TEST_REVIEW_DIRECTORY,
   );
   await Promise.all(
-    ["package.json", "pal-manifest.json"].map((file) =>
+    ["package.json", "yomni-manifest.json"].map((file) =>
       cp(join(source, `${file}`), join(data, `plugins/git/${file}`)),
     ),
   );
@@ -128,15 +128,15 @@ try {
   app = await electron.launch({ args: [bootstrap], env });
   page = await app.firstWindow();
   page.setDefaultTimeout(12000);
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   )
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "review-test",
           displayName: "Review test",
           password,
@@ -155,8 +155,8 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.git", true);
-    await window.pal.plugins.setEnabled("pal.git", true, ticket.value.token);
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.git", true);
+    await window.yomni.plugins.setEnabled("yomni.git", true, ticket.value.token);
   });
   await page
     .locator(".project-row")

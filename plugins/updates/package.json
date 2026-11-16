@@ -5,7 +5,7 @@
   "description": "Application release checks, downloads and restart installation",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -34,10 +34,10 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3"
   },
-  "pal": {
-    "id": "pal.updates",
+  "yomni": {
+    "id": "yomni.updates",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   }
 }

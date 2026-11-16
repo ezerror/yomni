@@ -42,8 +42,8 @@ const tool: Extract<AgentEvent, { type: "external-tool" }> = {
   status: "completed",
 };
 beforeEach(async () => {
-  profile = await mkdtemp(join(tmpdir(), "pal-image-profile-"));
-  workspace = await mkdtemp(join(tmpdir(), "pal-codex-images-"));
+  profile = await mkdtemp(join(tmpdir(), "yomni-image-profile-"));
+  workspace = await mkdtemp(join(tmpdir(), "yomni-codex-images-"));
   request = {
     workspacePath: workspace,
     sessionId: "session",

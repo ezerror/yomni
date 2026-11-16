@@ -1,6 +1,6 @@
 /** Provider-owned embedding requests. Credentials stay in the selected provider. */
 export const MODEL_EMBEDDINGS_CONTRACT = {
-  contract: "pal.models.embeddings",
+  contract: "yomni.models.embeddings",
   apiVersion: 1,
 } as const;
 export interface ModelEmbeddingsRequest {
@@ -14,7 +14,7 @@ export interface ResolvedModelTransport {
   readonly provider: import("./model-profiles").ModelProviderReference;
 }
 export const MODEL_WORKER_TRANSPORT_CONTRACT = {
-  contract: "pal.models.worker-transport",
+  contract: "yomni.models.worker-transport",
   apiVersion: 1,
   transport: "reference",
 } as const;

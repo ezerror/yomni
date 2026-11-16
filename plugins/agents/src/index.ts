@@ -7,7 +7,7 @@ import type {
   ToolContribution,
   PluginCommandContribution,
 } from "@yomni/contracts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { AgentStore } from "./store.ts";
 import { settingsCommands } from "./ui.ts";
 import { describeRoles } from "./role-catalog.ts";
@@ -24,14 +24,14 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       host,
       store,
       manifest.declarations.provides.commands
-        .filter((command) => command.id.startsWith("pal.agents.settings."))
+        .filter((command) => command.id.startsWith("yomni.agents.settings."))
         .map((command) => ({ ...command, visibility: "private" as const })),
     );
     const tools: ToolContribution[] = manifest.tools.map((definition) => ({
       definition: {
         ...definition,
         contextCategory: "agents",
-        requiredPermissions: ["pal.runs.delegate"],
+        requiredPermissions: ["yomni.runs.delegate"],
       },
       async execute(input, context) {
         const runs = delegation(host, context);
@@ -79,7 +79,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       commands,
       tools,
       services: {
-        "pal.agents.source": createExecutorSource(host, {
+        "yomni.agents.source": createExecutorSource(host, {
           subscribe: (listener, scope) =>
             store.onChanged((projectId) => {
               if (projectId === null || projectId === scope.projectId)
@@ -104,7 +104,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       },
       settings: {
         commands: commands
-          .filter((command) => command.id.startsWith("pal.agents.settings."))
+          .filter((command) => command.id.startsWith("yomni.agents.settings."))
           .map((command) => command.id),
       },
     };

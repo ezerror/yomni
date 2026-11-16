@@ -15,21 +15,21 @@ const top = (event: Electron.IpcMainInvokeEvent) => {
   return event.sender;
 };
 export function registerTerminal(service: TerminalService): void {
-  ipcMain.handle("pal.frontend.terminal-attach", (event) =>
+  ipcMain.handle("yomni.frontend.terminal-attach", (event) =>
     service.attach(top(event)),
   );
-  ipcMain.handle("pal.frontend.terminal-write", (event, value) => {
+  ipcMain.handle("yomni.frontend.terminal-write", (event, value) => {
     const input = z
       .object({ id, data: z.string().max(65536) })
       .strict()
       .parse(value);
     service.write(top(event), input.id, input.data);
   });
-  ipcMain.handle("pal.frontend.terminal-resize", (event, value) => {
+  ipcMain.handle("yomni.frontend.terminal-resize", (event, value) => {
     const input = dimensions.extend({ id }).strict().parse(value);
     service.resize(top(event), input.id, input.cols, input.rows);
   });
-  ipcMain.handle("pal.frontend.terminal-close", (event, value) => {
+  ipcMain.handle("yomni.frontend.terminal-close", (event, value) => {
     const input = z.object({ id }).strict().parse(value);
     service.close(top(event), input.id);
   });

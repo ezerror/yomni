@@ -2,19 +2,19 @@ import { BROWSER_OPEN_CAPABILITY, normalizeBrowserUrl } from "@yomni/contracts";
 import type { PluginRuntime } from "@yomni/plugin-host";
 export function registerBrowserNavigation(runtime: PluginRuntime): void {
   const signal = new AbortController().signal;
-  const allowed = [{ id: "pal.host.browser.open", version: 1 }];
+  const allowed = [{ id: "yomni.host.browser.open", version: 1 }];
   runtime.providers.register(
-    "pal.host.browser",
+    "yomni.host.browser",
     [BROWSER_OPEN_CAPABILITY],
     [],
     signal,
     true,
   );
   runtime.commands.register(
-    "pal.host.browser",
+    "yomni.host.browser",
     [
       {
-        id: "pal.host.browser.open",
+        id: "yomni.host.browser.open",
         title: "Open web page",
         visibility: "public",
         readOnly: false,
@@ -24,8 +24,8 @@ export function registerBrowserNavigation(runtime: PluginRuntime): void {
           const url = normalizeBrowserUrl((input as { url: string }).url);
           return (
             (await runtime.providers.execute(
-              "pal.host.browser",
-              "pal.host.browser.open",
+              "yomni.host.browser",
+              "yomni.host.browser.open",
               1,
               { url },
               execution.context,
@@ -40,8 +40,8 @@ export function registerBrowserNavigation(runtime: PluginRuntime): void {
     true,
     (context) =>
       runtime.providers.isAvailable(
-        "pal.host.browser",
-        "pal.host.browser.open",
+        "yomni.host.browser",
+        "yomni.host.browser.open",
         1,
         context,
         {

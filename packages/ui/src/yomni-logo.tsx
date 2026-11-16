@@ -57,6 +57,3 @@ export function YomniLogo(props: SVGProps<SVGSVGElement>) {
     </svg>
   );
 }
-
-/** @deprecated Use YomniLogo. Kept for existing plugin renderers. */
-export const PalLogo = YomniLogo;

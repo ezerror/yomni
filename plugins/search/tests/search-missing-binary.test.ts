@@ -7,7 +7,7 @@ vi.mock("@vscode/ripgrep", () => {
 });
 it("search manifest remains importable when its optional runtime binary is missing", async () => {
   const plugin = await import("../src");
-  expect(manifest.id).toBe("pal.search");
+  expect(manifest.id).toBe("yomni.search");
   await expect(
     plugin.activate({
       pluginId: manifest.id,

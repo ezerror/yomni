@@ -8,7 +8,7 @@ type Scope = Pick<
 
 export function createComposerStartJournal(localStorage: Storage) {
 const keyFor = (scope: Scope) =>
-  `pal.composer.start.v1:${[scope.projectId ?? "", scope.workbenchId, scope.workspaceKey, scope.draftId].map(encodeURIComponent).join(":")}`;
+  `yomni.composer.start.v1:${[scope.projectId ?? "", scope.workbenchId, scope.workspaceKey, scope.draftId].map(encodeURIComponent).join(":")}`;
 const receiptSchema = z
   .object({
     revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),

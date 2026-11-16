@@ -5,7 +5,7 @@ import ts from "typescript";
 import { expect, it } from "vitest";
 
 it("typechecks a replacement Agent using only the distributed contracts outside the workspace", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-agent-contract-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-agent-contract-"));
   try {
     const target = join(root, "node_modules/@yomni/contracts");
     await mkdir(target, { recursive: true });
@@ -66,7 +66,7 @@ it("typechecks a replacement Agent using only the distributed contracts outside 
     // mkdtemp creates this test-owned directory; verify its scope before removal.
     const path = relative(tmpdir(), root);
     if (
-      path.startsWith("pal-agent-contract-") &&
+      path.startsWith("yomni-agent-contract-") &&
       !path.includes("/") &&
       !path.includes("\\") &&
       !isAbsolute(path)

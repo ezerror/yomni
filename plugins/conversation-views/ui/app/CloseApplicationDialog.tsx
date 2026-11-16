@@ -87,7 +87,7 @@ export function CloseApplicationDialog({
         }
         await show();
         if (id === "new-conversation")
-          window.dispatchEvent(new Event("pal.new-conversation"));
+          window.dispatchEvent(new Event("yomni.new-conversation"));
         else if (id.startsWith(TRAY_CONVERSATION_PREFIX))
           window.dispatchEvent(
             new CustomEvent(WORKBENCH_OPEN_CONVERSATION, {

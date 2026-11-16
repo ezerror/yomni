@@ -13,7 +13,7 @@ import {
 } from "@yomni/contracts/notifications-entry";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 
-export const NATIVE_NOTIFICATIONS_OWNER = "pal.platform-native-notifications";
+export const NATIVE_NOTIFICATIONS_OWNER = "yomni.platform-native-notifications";
 export interface NativeNotificationObject {
   on(event: "click" | "close" | "failed", callback: () => void): unknown;
   show(): void;
@@ -37,7 +37,7 @@ const showInput = idInput
   })
   .strict();
 const group = {
-  id: "pal.platform.notifications",
+  id: "yomni.platform.notifications",
   title: "Native notifications",
   locales: { zh: { title: "原生通知" } },
 };
@@ -118,7 +118,7 @@ export function nativeNotificationsSource(
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.notifications.show"],
+      permissions: ["yomni.notifications.show"],
       contributions: ["services"],
       provides: {
         [`${NATIVE_NOTIFICATIONS_OWNER}.native`]: NATIVE_NOTIFICATIONS,
@@ -156,9 +156,9 @@ export function nativeNotificationsSource(
           readOnly: boolean,
           call: (input: unknown, context: ServiceCallContext) => unknown,
         ): PluginServiceMethod => ({
-          requiredPermissions: ["pal.notifications.show"],
+          requiredPermissions: ["yomni.notifications.show"],
           call: async (input, context) => {
-            assertServiceCallPermissions(context, ["pal.notifications.show"], {
+            assertServiceCallPermissions(context, ["yomni.notifications.show"], {
               readOnly,
             });
             return call(input, context);
@@ -232,7 +232,7 @@ export function nativeNotificationsSource(
               },
               events: {
                 event: {
-                  requiredPermissions: ["pal.notifications.show"],
+                  requiredPermissions: ["yomni.notifications.show"],
                   subscribe(emitEvent, context) {
                     const values = listeners.get(context.caller) ?? new Set();
                     const listener = (event: NativeNotificationEvent) =>

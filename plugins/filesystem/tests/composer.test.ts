@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { workspaceMentions } from "../src/composer";
 
 it("pages matching project files, resolves versions, and rejects traversal and binary files", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-mentions-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-mentions-"));
   const context = { workspacePath: root, projectId: "p", sessionId: "s", runId: "composer", signal: new AbortController().signal };
   try {
     await Promise.all(Array.from({ length: 55 }, (_, index) => writeFile(join(root, `note-${String(index).padStart(2, "0")}.txt`), "original")));
@@ -37,7 +37,7 @@ it("pages matching project files, resolves versions, and rejects traversal and b
 });
 
 it("uses Git ignore rules for file mentions when the workspace is a repository", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-mentions-git-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-mentions-git-"));
   const context = { workspacePath: root, projectId: "p", sessionId: "s", runId: "composer", signal: new AbortController().signal };
   try {
     execFileSync("git", ["init", "-q"], { cwd: root });

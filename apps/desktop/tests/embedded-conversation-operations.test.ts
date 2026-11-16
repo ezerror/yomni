@@ -15,8 +15,8 @@ import {
   type SessionId,
 } from "@yomni/contracts";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
-const CONVERSATION_OWNER = "pal.app-conversations",
-  CONVERSATION_READ = "pal.app-conversations.read";
+const CONVERSATION_OWNER = "yomni.app-conversations",
+  CONVERSATION_READ = "yomni.app-conversations.read";
 import {
   appShellSource,
   APP_SHELL_OWNER,
@@ -35,12 +35,13 @@ import { CONVERSATION_RECORDS_WRITE } from "@yomni/contracts/conversation-record
 
 it("routes workspace and external conversation observers through declared project and conversation providers", async () => {
   const directory = await mkdtemp(
-    join(tmpdir(), "pal-embedded-conversations-"),
+    join(tmpdir(), "yomni-embedded-conversations-"),
   );
   const sessionId = "aee48aaf-974c-4bd4-9b93-56e77809a18b" as SessionId;
+  let projectId = "";
   let initial: Conversation = {
     id: sessionId,
-    projectId: "default",
+    projectId: projectId,
     title: "Before",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -56,7 +57,7 @@ it("routes workspace and external conversation observers through declared projec
     ),
   ];
   const workflow = owners.find(
-    (source) => source.manifest.id === "pal.conversation-workflow",
+    (source) => source.manifest.id === "yomni.conversation-workflow",
   )!;
   const loadWorkflow = workflow.load.bind(workflow);
   workflow.load = async () => {
@@ -66,16 +67,16 @@ it("routes workspace and external conversation observers through declared projec
       async activate(host) {
         const result = (await module.activate(host))!;
         const event =
-          result.services!["pal.conversation-workflow.query"]!.events!.changed!;
+          result.services!["yomni.conversation-workflow.query"]!.events!.changed!;
         const subscribe = event.subscribe.bind(event);
         return {
           ...result,
           services: {
             ...result.services,
-            "pal.conversation-workflow.query": {
-              ...result.services!["pal.conversation-workflow.query"]!,
+            "yomni.conversation-workflow.query": {
+              ...result.services!["yomni.conversation-workflow.query"]!,
               events: {
-                ...result.services!["pal.conversation-workflow.query"]!.events,
+                ...result.services!["yomni.conversation-workflow.query"]!.events,
                 changed: {
                   ...event,
                   subscribe(emit, context) {
@@ -97,7 +98,12 @@ it("routes workspace and external conversation observers through declared projec
   const initialProjects = await isolatedProjectOwner(directory);
   const projects = initialProjects.projects;
   const projectProvider = initialProjects.source;
-  const expectedWorkspace = projects.get("default").path;
+  const workspace = join(directory, "workspace");
+  await mkdir(workspace);
+  await projects.importDirectory(workspace);
+  projectId = projects.snapshot().activeId;
+  initial = { ...initial, projectId };
+  const expectedWorkspace = projects.get(projectId).path;
   const removableDirectory = join(directory, "removable");
   await mkdir(removableDirectory);
   await projects.importDirectory(removableDirectory);
@@ -165,12 +171,12 @@ it("routes workspace and external conversation observers through declared projec
     conversations = connectConversationClient(runtime);
     await runtime.services
       .hostHandle(
-        { provider: "pal.conversations", service: "pal.conversations.write" },
+        { provider: "yomni.conversations", service: "yomni.conversations.write" },
         CONVERSATION_RECORDS_WRITE,
       )
       .call("create", {
         id: sessionId,
-        projectId: "default",
+        projectId: projectId,
         title: "Before",
         initial: {
           messages: [],
@@ -185,14 +191,14 @@ it("routes workspace and external conversation observers through declared projec
         .map((service) => service.contract)
         .sort(),
     ).toEqual([
-      "pal.conversations.catalog",
-      "pal.conversations.events",
-      "pal.conversations.history",
-      "pal.conversations.operations",
+      "yomni.conversations.catalog",
+      "yomni.conversations.events",
+      "yomni.conversations.history",
+      "yomni.conversations.operations",
     ]);
     const read = handles!.conversations!;
     const queryList = runtime.services.resolve(
-      "pal.conversation-workflow.query",
+      "yomni.conversation-workflow.query",
     )!.methods.list!;
     const list = queryList.call.bind(queryList);
     vi.spyOn(queryList, "call").mockImplementationOnce(
@@ -205,8 +211,8 @@ it("routes workspace and external conversation observers through declared projec
     try {
       const slow = read.call(
         "list",
-        { projectId: "default" },
-        { projectId: "default" },
+        { projectId: projectId },
+        { projectId: projectId },
       );
       await Promise.all([
         expect(slow).resolves.toEqual([
@@ -229,10 +235,10 @@ it("routes workspace and external conversation observers through declared projec
     const write = runtime.serviceHandle(
       APP_SHELL_OWNER,
       "conversationOperations",
-      "default",
+      projectId,
     );
     expect(
-      await read.call("get", { id: sessionId }, { projectId: "default" }),
+      await read.call("get", { id: sessionId }, { projectId: projectId }),
     ).toEqual(initial);
     await expect(
       read.call("get", { id: sessionId }, { projectId: "independent" }),
@@ -240,17 +246,17 @@ it("routes workspace and external conversation observers through declared projec
     expect(
       await read.call(
         "workspace",
-        { projectId: "default", sessionId },
-        { projectId: "default" },
+        { projectId: projectId, sessionId },
+        { projectId: projectId },
       ),
     ).toEqual({
-      projectId: "default",
+      projectId: projectId,
       sessionId,
       source: "project",
       path: expectedWorkspace,
     });
     const stream = read.subscribe("changed", {
-      projectId: "default",
+      projectId: projectId,
       sessionId,
     });
     expect(observers).toBe(2);
@@ -258,10 +264,10 @@ it("routes workspace and external conversation observers through declared projec
     await write.call(
       "update",
       { id: sessionId, patch: { title: "After" } },
-      { projectId: "default" },
+      { projectId: projectId },
     );
     const event = (await next).value as ConversationCatalogEvent;
-    expect(event).toEqual({ sessionId, projectId: "default", deleted: false });
+    expect(event).toEqual({ sessionId, projectId: projectId, deleted: false });
     expect((await conversations.get(sessionId))?.title).toBe("After");
     expect(notifications).toContainEqual({
       alias: "conversations",
@@ -269,14 +275,14 @@ it("routes workspace and external conversation observers through declared projec
     });
     const notificationCount = notifications.length;
     vi.spyOn(
-      runtime.services.resolve("pal.conversations.write")!.methods.commit!,
+      runtime.services.resolve("yomni.conversations.write")!.methods.commit!,
       "call",
     ).mockRejectedValueOnce(new Error("disk full"));
     await expect(
       write.call(
         "update",
         { id: sessionId, patch: { title: "Unsaved" } },
-        { projectId: "default" },
+        { projectId: projectId },
       ),
     ).rejects.toThrow("disk full");
     expect((await conversations.get(sessionId))?.title).toBe("After");
@@ -287,7 +293,7 @@ it("routes workspace and external conversation observers through declared projec
     );
     const created = (await create.call("create", {})) as Conversation;
     const projectCatalog = runtime.services.hostHandle(
-      { provider: "pal.app-projects", service: "pal.app-projects.catalog" },
+      { provider: "yomni.app-projects", service: "yomni.app-projects.catalog" },
       PROJECT_CATALOG_CONTRACT,
     );
     await expect(
@@ -312,7 +318,7 @@ it("routes workspace and external conversation observers through declared projec
       removableId,
     );
     vi.spyOn(
-      runtime.services.resolve("pal.app-projects.operations")!.methods.remove!,
+      runtime.services.resolve("yomni.app-projects.operations")!.methods.remove!,
       "call",
     ).mockRejectedValueOnce(new Error("catalog full"));
     await expect(
@@ -345,7 +351,7 @@ it("routes workspace and external conversation observers through declared projec
 });
 
 it("retains a project removal delivered while the initial catalog snapshot is in flight", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pal-project-race-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-project-race-"));
   const initialProjects = await isolatedProjectOwner(directory);
   const raceDirectory = join(directory, "race");
   await mkdir(raceDirectory);
@@ -377,13 +383,13 @@ it("retains a project removal delivered while the initial catalog snapshot is in
       return {
         async activate(context: PluginContext) {
           const contributions = (await module.activate(context))!;
-          const service = contributions.services!["pal.app-projects.catalog"]!;
+          const service = contributions.services!["yomni.app-projects.catalog"]!;
           const snapshot = service.methods.snapshot!;
           return {
             ...contributions,
             services: {
               ...contributions.services,
-              "pal.app-projects.catalog": {
+              "yomni.app-projects.catalog": {
                 ...service,
                 methods: {
                   ...service.methods,
@@ -438,8 +444,8 @@ it("retains a project removal delivered while the initial catalog snapshot is in
     await runtime.services
       .hostHandle(
         {
-          provider: "pal.app-projects",
-          service: "pal.app-projects.operations",
+          provider: "yomni.app-projects",
+          service: "yomni.app-projects.operations",
         },
         PROJECT_OPERATIONS_CONTRACT,
       )

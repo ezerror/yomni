@@ -9,7 +9,7 @@ afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-config-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-config-"));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   let context!: PluginContext;
   const source = {

@@ -21,7 +21,7 @@ const blocks: PromptDocumentBlock[] = [
     source: "AGENTS.md",
     text: "Original project",
   },
-  { owner: "pal.host", id: "role", kind: "runtime", text: "Host role" },
+  { owner: "yomni.host", id: "role", kind: "runtime", text: "Host role" },
 ];
 const request = { projectId: "one", signal: new AbortController().signal };
 
@@ -45,7 +45,7 @@ describe("prompt document", () => {
         },
         { owner: "other", id: "base", originalText: "", text: "Unrelated" },
         {
-          owner: "pal.host",
+          owner: "yomni.host",
           id: "role",
           originalText: "",
           text: "Replace role",
@@ -127,7 +127,7 @@ describe("prompt document", () => {
           },
         }),
       });
-    add("allowed", ["pal.prompts.read"]);
+    add("allowed", ["yomni.prompts.read"]);
     add("denied", []);
     add("writer", [], true);
     await runtime.reconcile(new Set(["allowed", "denied", "writer"]));

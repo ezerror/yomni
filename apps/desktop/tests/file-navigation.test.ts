@@ -14,7 +14,7 @@ import { DefaultProviderStore } from "../src/main/plugins/providers/default-prov
 import { registerFileNavigation } from "../src/main/plugins/navigation/file-navigation-service";
 let directory: string;
 beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), "pal-providers-"));
+  directory = await mkdtemp(join(tmpdir(), "yomni-providers-"));
 });
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
@@ -42,7 +42,7 @@ const refs = [{ id: definition.id, version: 1 }];
 async function fixture() {
   const enabled = new Set(["example", "caller", "one", "two"]);
   const grants = new Map<string, readonly PluginPermission[]>(
-    ["caller", "one", "two"].map((owner) => [owner, ["pal.fs.read"]]),
+    ["caller", "one", "two"].map((owner) => [owner, ["yomni.fs.read"]]),
   );
   const consumed = new Set(["caller", "one"]);
   const commands = new CommandRegistry(
@@ -183,14 +183,14 @@ describe("generic capability providers", () => {
   it("enforces consumer declarations, both parties' permissions and UI capability admission", async () => {
     const f = await fixture();
     const called = vi.fn(async () => null);
-    f.add("one", called, ["pal.fs.read"]);
+    f.add("one", called, ["yomni.fs.read"]);
     expect(f.available()).toBe(true);
     f.grants.set("caller", []);
     expect(f.available()).toBe(true); // Explicit provider approval can delegate the operation.
-    f.grants.set("caller", ["pal.fs.read"]);
+    f.grants.set("caller", ["yomni.fs.read"]);
     f.grants.set("one", []);
     expect(f.available()).toBe(false);
-    f.grants.set("one", ["pal.fs.read"]);
+    f.grants.set("one", ["yomni.fs.read"]);
     f.consumed.clear();
     expect(f.available()).toBe(false);
     f.consumed.add("caller");
@@ -226,7 +226,7 @@ describe("generic capability providers", () => {
           finish = resolve;
         }),
     );
-    const dispose = f.add("one", called, ["pal.fs.read"]);
+    const dispose = f.add("one", called, ["yomni.fs.read"]);
     const pending = f.run();
     const failure = expect(pending).rejects.toThrow();
     await vi.waitFor(() => expect(called).toHaveBeenCalled());
@@ -358,7 +358,7 @@ describe("generic capability providers", () => {
       [
         {
           id: "one.file-provider",
-          capability: "pal.files.open",
+          capability: "yomni.files.open",
           version: 1,
           title: "File viewer",
           command: "one.file",
@@ -368,7 +368,7 @@ describe("generic capability providers", () => {
     );
     expect(
       await f.commands.executeHost(
-        "pal.files.open",
+        "yomni.files.open",
         { path: "src/file.ts" },
         context(),
         request,
@@ -408,30 +408,30 @@ it("migrates unversioned preferences without capability-specific mapping", async
     path,
     JSON.stringify({
       "example.preview": "one.provider",
-      "pal.files.open": "pal.file-manager.panel",
+      "yomni.files.open": "yomni.file-manager.panel",
     }),
   );
   const defaults = new DefaultProviderStore(path);
   await defaults.initialize();
   expect(defaults.get("example.preview", 1)).toBe("one.provider");
-  expect(defaults.get("pal.files.open", 1)).toBe("pal.file-manager.panel");
+  expect(defaults.get("yomni.files.open", 1)).toBe("yomni.file-manager.panel");
   expect(defaults.get("example.preview", 2)).toBeUndefined();
 });
 
 it("uses the same registration and dispatcher for a host-owned implementation", async () => {
   const f = await fixture();
   const definition = {
-    id: "pal.host.preview",
+    id: "yomni.host.preview",
     version: 1,
     title: "Host preview",
     inputSchema: { type: "object" },
   };
   const signal = new AbortController().signal;
   f.commands.register(
-    "pal.host",
+    "yomni.host",
     [
       {
-        id: "pal.host.render",
+        id: "yomni.host.render",
         title: "Host render",
         visibility: "public",
         requiredPermissions: [],
@@ -443,15 +443,15 @@ it("uses the same registration and dispatcher for a host-owned implementation", 
     true,
   );
   f.providers.register(
-    "pal.host",
+    "yomni.host",
     [definition],
     [
       {
-        id: "pal.host.viewer",
+        id: "yomni.host.viewer",
         capability: definition.id,
         version: 1,
         title: "Host viewer",
-        command: "pal.host.render",
+        command: "yomni.host.render",
       },
     ],
     signal,
@@ -460,10 +460,10 @@ it("uses the same registration and dispatcher for a host-owned implementation", 
   expect(
     f.providers.catalog(context()).find((item) => item.id === definition.id)
       ?.providers,
-  ).toEqual([{ id: "pal.host.viewer", title: "Host viewer" }]);
+  ).toEqual([{ id: "yomni.host.viewer", title: "Host viewer" }]);
   expect(
     await f.providers.execute(
-      "pal.host",
+      "yomni.host",
       definition.id,
       1,
       {},
@@ -478,13 +478,13 @@ it("rejects plugin registrations in trusted host namespaces", async () => {
   const f = await fixture();
   expect(() =>
     f.providers.register(
-      "pal.files",
-      [{ ...definition, id: "pal.files.fake" }],
+      "yomni.files",
+      [{ ...definition, id: "yomni.files.fake" }],
       [],
       new AbortController().signal,
     ),
   ).toThrow("reserved");
   expect(() =>
-    f.providers.register("pal.host.fake", [], [], new AbortController().signal),
+    f.providers.register("yomni.host.fake", [], [], new AbortController().signal),
   ).toThrow("reserved");
 });

@@ -26,7 +26,7 @@ import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
 import type { ToolContext } from "@yomni/contracts";
 import { activate } from "../src/index";
 import pkg from "../package.json";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -35,10 +35,10 @@ afterEach(async () => {
 async function fixture(
   options: { privateConfigs?: boolean; spawn?: boolean } = {},
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-connectors-owner-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-connectors-owner-"));
   const enabled = new Set([
-    "pal.connectors",
-    "pal.agent-tools",
+    "yomni.connectors",
+    "yomni.agent-tools",
     "example.consumer",
     "example.platform",
   ]);
@@ -53,7 +53,7 @@ async function fixture(
   });
   runtime.add({
     manifest: parsePluginManifest({
-      id: pkg.pal.id,
+      id: pkg.yomni.id,
       name: pkg.name,
       version: pkg.version,
       apiVersion: 1,
@@ -67,11 +67,11 @@ async function fixture(
     await readFile(new URL("package.json", managerRoot), "utf8"),
   );
   const managerDeclaration = JSON.parse(
-    await readFile(new URL("pal-manifest.json", managerRoot), "utf8"),
+    await readFile(new URL("yomni-manifest.json", managerRoot), "utf8"),
   );
   runtime.add({
     manifest: parsePluginManifest({
-      id: managerPkg.pal.id,
+      id: managerPkg.yomni.id,
       name: managerPkg.name,
       version: managerPkg.version,
       apiVersion: 1,
@@ -95,17 +95,17 @@ async function fixture(
       main: "embedded",
       declarations: {},
       permissions: [
-        "pal.storage.read",
-        "pal.storage.write",
-        "pal.process.spawn",
+        "yomni.storage.read",
+        "yomni.storage.write",
+        "yomni.process.spawn",
       ],
       provides: {
         "example.platform.secrets": {
-          contract: "pal.platform.secure-storage",
+          contract: "yomni.platform.secure-storage",
           apiVersion: 1,
         },
         "example.platform.shell": {
-          contract: "pal.platform.shell",
+          contract: "yomni.platform.shell",
           apiVersion: 1,
         },
       },
@@ -115,15 +115,15 @@ async function fixture(
         activate: async () => ({
           services: {
             "example.platform.secrets": {
-              contract: "pal.platform.secure-storage",
+              contract: "yomni.platform.secure-storage",
               apiVersion: 1,
               methods: {
                 status: {
-                  requiredPermissions: ["pal.storage.read"],
+                  requiredPermissions: ["yomni.storage.read"],
                   call: async () => ({ available: true }),
                 },
                 encrypt: {
-                  requiredPermissions: ["pal.storage.write"],
+                  requiredPermissions: ["yomni.storage.write"],
                   call: async (input) => ({
                     ciphertext:
                       "sealed:" +
@@ -133,7 +133,7 @@ async function fixture(
                   }),
                 },
                 decrypt: {
-                  requiredPermissions: ["pal.storage.read"],
+                  requiredPermissions: ["yomni.storage.read"],
                   call: async (input) => ({
                     value: Buffer.from(
                       (input as { ciphertext: string }).ciphertext.slice(7),
@@ -144,11 +144,11 @@ async function fixture(
               },
             },
             "example.platform.shell": {
-              contract: "pal.platform.shell",
+              contract: "yomni.platform.shell",
               apiVersion: 1,
               methods: {
                 openExternal: {
-                  requiredPermissions: ["pal.process.spawn"],
+                  requiredPermissions: ["yomni.process.spawn"],
                   call: async (input) =>
                     browser((input as { url: string }).url),
                 },
@@ -168,31 +168,31 @@ async function fixture(
       main: "embedded",
       declarations: {},
       permissions: [
-        "pal.connectors.read",
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
-        "pal.connectors.write",
-        ...(options.spawn === false ? [] : ["pal.process.spawn"]),
-        "pal.network.fetch",
+        "yomni.connectors.read",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
+        "yomni.connectors.write",
+        ...(options.spawn === false ? [] : ["yomni.process.spawn"]),
+        "yomni.network.fetch",
         ...(options.privateConfigs === false
           ? []
-          : ["pal.connectors.configurations.read"]),
+          : ["yomni.connectors.configurations.read"]),
       ],
       consumes: {
         toolCatalog: {
-          contract: "pal.agent-tools.catalog",
+          contract: "yomni.agent-tools.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         toolExecution: {
-          contract: "pal.agent-tools.execution",
+          contract: "yomni.agent-tools.execution",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         toolManagement: {
-          contract: "pal.agent-tools.management",
+          contract: "yomni.agent-tools.management",
           apiVersion: 1,
           autoBind: true,
         },
@@ -500,11 +500,11 @@ describe("connectors owner through ordinary declared services", () => {
       { readOnly: true },
       {
         permissionBudget: [
-          "pal.connectors.read",
-          "pal.connectors.write",
-          "pal.network.fetch",
-          "pal.storage.read",
-          "pal.storage.write",
+          "yomni.connectors.read",
+          "yomni.connectors.write",
+          "yomni.network.fetch",
+          "yomni.storage.read",
+          "yomni.storage.write",
         ],
       },
     ])
@@ -526,7 +526,7 @@ describe("connectors owner through ordinary declared services", () => {
           .filter((line) => line.includes('"started"')).length === 2,
     );
     await f.runtime.close();
-    const path = join(f.root, "pal.connectors", "connectors.json"),
+    const path = join(f.root, "yomni.connectors", "connectors.json"),
       state = JSON.parse(await readFile(path, "utf8"));
     const row = state.records.find((row: { id: string }) => row.id === id);
     const payload = JSON.parse(
@@ -543,7 +543,7 @@ describe("connectors owner through ordinary declared services", () => {
         .filter((line) => line.includes('"started"')),
     ).toHaveLength(2);
     expect(
-      f.runtime.list().find((row) => row.manifest.id === "pal.connectors")
+      f.runtime.list().find((row) => row.manifest.id === "yomni.connectors")
         ?.state,
     ).toBe("active");
   });
@@ -589,7 +589,7 @@ describe("connectors owner through ordinary declared services", () => {
       "sensitive-key",
     );
     expect(
-      await readFile(join(f.root, "pal.connectors", "connectors.json"), "utf8"),
+      await readFile(join(f.root, "yomni.connectors", "connectors.json"), "utf8"),
     ).not.toContain("sensitive-key");
     const lifetime = new AbortController();
     const snapshot = await f.client.snapshot(
@@ -606,8 +606,8 @@ describe("connectors owner through ordinary declared services", () => {
     expect(f.context.services?.configurations).toBeUndefined();
     await expect(
       f.context.selectService!("configurations", {
-        provider: "pal.connectors",
-        service: "pal.connectors.configurations",
+        provider: "yomni.connectors",
+        service: "yomni.connectors.configurations",
       }),
     ).rejects.toMatchObject({ code: "PERMISSION" });
   });
@@ -675,7 +675,7 @@ describe("connectors owner through ordinary declared services", () => {
     await f.runtime.reconcile(f.enabled, {});
     expect(snapshot.signal.aborted).toBe(true);
     expect(running(pid)).toBe(true);
-    f.enabled.delete("pal.connectors");
+    f.enabled.delete("yomni.connectors");
     await f.runtime.reconcile(f.enabled, {});
     await waitFor(() => !running(pid));
   });
@@ -704,7 +704,7 @@ describe("connectors owner through ordinary declared services", () => {
       (await f.client.list({ projectId: "project-a" }))[0]?.authState,
     ).toBe("signed-in");
     expect(
-      await readFile(join(f.root, "pal.connectors", "oauth.json"), "utf8"),
+      await readFile(join(f.root, "yomni.connectors", "oauth.json"), "utf8"),
     ).not.toContain("private-oauth-token");
     expect(
       JSON.stringify(await f.client.list({ projectId: "project-a" })),

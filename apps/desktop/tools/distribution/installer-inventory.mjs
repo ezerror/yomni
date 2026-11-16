@@ -11,7 +11,7 @@ const exec = promisify(execFile);
 /** Windows ships libarchive tar. Read known members, never execute the installer. */
 export async function inspectInstaller(bytes, expected) {
   const payload = readInstallerPayload(bytes);
-  const root = await mkdtemp(join(tmpdir(), "pal-installer-inventory-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-installer-inventory-"));
   const archive = join(root, "application.7z");
   const product = join(root, "product");
   const tar =

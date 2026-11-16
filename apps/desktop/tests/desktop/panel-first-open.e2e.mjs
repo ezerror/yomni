@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
-const data = await mkdtemp(join(tmpdir(), "pal-dock-native-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-dock-native-"));
 let app;
 try {
   app = await electron.launch({
@@ -24,18 +24,18 @@ try {
     },
   });
   const page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal?.plugins);
+  await page.waitForFunction(() => !!window.yomni?.plugins);
   if (
     await page.evaluate(
       async () =>
-        window.pal.userAccounts &&
-        (await window.pal.userAccounts.session()).setupRequired,
+        window.yomni.userAccounts &&
+        (await window.yomni.userAccounts.session()).setupRequired,
     )
   ) {
     await page.locator(".account-login").waitFor();
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "panel-fixture",
           displayName: "Panel fixture",
           password,
@@ -48,7 +48,7 @@ try {
     const prototype = Object.getPrototypeOf(webContents.getAllWebContents()[0]);
     const execute = prototype.executeJavaScript;
     prototype.executeJavaScript = function (source, ...rest) {
-      if (source.includes("__palThemeRevision"))
+      if (source.includes("__yomniThemeRevision"))
         source = `(() => { const requestAnimationFrame = () => 0; return (${source}); })()`;
       return execute.call(this, source, ...rest);
     };
@@ -60,9 +60,9 @@ try {
     });
   });
   await page.evaluate(async () => {
-    for (const id of ["pal.browser", "pal.notifications", "pal.terminal"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.browser", "yomni.notifications", "yomni.terminal"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
@@ -76,7 +76,7 @@ try {
         .getAllWebContents()
         .filter(
           (item) =>
-            item.getURL().startsWith("pal-plugin-ui:") &&
+            item.getURL().startsWith("yomni-plugin-ui:") &&
             (item.getURL().endsWith("index.html") ||
               item.getURL().endsWith("terminal.html")),
         )
@@ -103,7 +103,7 @@ try {
     .toBeGreaterThan(0);
   if (
     process.env.YOMNI_PANEL_CAPTURE_DIR ??
-    process.env.PAL_PANEL_CAPTURE_DIR
+    process.env.YOMNI_PANEL_CAPTURE_DIR
   ) {
     const bytes = await app.evaluate(
       async ({ BrowserWindow, desktopCapturer }) => {
@@ -120,13 +120,13 @@ try {
       },
     );
     await mkdir(
-      process.env.YOMNI_PANEL_CAPTURE_DIR ?? process.env.PAL_PANEL_CAPTURE_DIR,
+      process.env.YOMNI_PANEL_CAPTURE_DIR,
       { recursive: true },
     );
     await writeFile(
       join(
         process.env.YOMNI_PANEL_CAPTURE_DIR ??
-          process.env.PAL_PANEL_CAPTURE_DIR,
+          process.env.YOMNI_PANEL_CAPTURE_DIR,
         "new-conversation-browser.png",
       ),
       Buffer.from(bytes, "base64"),

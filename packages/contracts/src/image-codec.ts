@@ -1,6 +1,6 @@
 /** Generic in-memory platform decoder; paths and application records never cross this port. */
 export const IMAGE_CODEC_CONTRACT = {
-  contract: "pal.platform.image-codec",
+  contract: "yomni.platform.image-codec",
   apiVersion: 1,
 } as const;
 export interface ImageCodecInspectInput {

@@ -9,7 +9,7 @@ import {
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { z } from "zod";
 import { StorageUsageService } from "./storage-usage";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 export const activate: PluginModule["activate"] = async (host) => {
   const service = new StorageUsageService(
     () =>
@@ -27,13 +27,13 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      "pal.storage-usage.query": {
+      "yomni.storage-usage.query": {
         ...STORAGE_USAGE_CONTRACT,
         methods: Object.fromEntries(
           (["read", "refresh"] as const).map((operation) => [
             operation,
             {
-              requiredPermissions: ["pal.storage-usage.read"],
+              requiredPermissions: ["yomni.storage-usage.read"],
               call: async (
                 input: unknown,
                 context: import("@yomni/contracts/plugin").ServiceCallContext,
@@ -41,7 +41,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 z.object({}).strict().parse(input);
                 assertServiceCallPermissions(
                   context,
-                  ["pal.storage-usage.read"],
+                  ["yomni.storage-usage.read"],
                   { readOnly: true },
                 );
                 return service[operation]();
@@ -51,11 +51,11 @@ export const activate: PluginModule["activate"] = async (host) => {
         ),
         events: {
           changed: {
-            requiredPermissions: ["pal.storage-usage.read"],
+            requiredPermissions: ["yomni.storage-usage.read"],
             subscribe: (emit, context) => {
               assertServiceCallPermissions(
                 context,
-                ["pal.storage-usage.read"],
+                ["yomni.storage-usage.read"],
                 { readOnly: true },
               );
               return service.subscribe(emit);

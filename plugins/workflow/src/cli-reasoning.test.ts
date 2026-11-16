@@ -9,7 +9,7 @@ import type {
   ScheduledRunTarget,
   ToolContext,
 } from "@yomni/contracts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { normalizeGraph } from "./graph";
 import {
   normalizeWorkflowNodeSelections,
@@ -255,7 +255,7 @@ it("keeps node inheritance implicit, persists explicit Follow CLI", () => {
 });
 
 it("normalizes global selections before target validation and preserves global/node native choices across reopening", async () => {
-  const storagePath = await mkdtemp(join(tmpdir(), "pal-workflow-cli-"));
+  const storagePath = await mkdtemp(join(tmpdir(), "yomni-workflow-cli-"));
   const signal = new AbortController().signal;
   const target = vi.fn(
     async (projectId: string, sessionId: string, selection: ModelSelection) => {

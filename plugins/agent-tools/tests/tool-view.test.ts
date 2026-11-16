@@ -38,14 +38,14 @@ it("composes real approvals, previews, live execution and persisted results with
       tools: [definition],
       provides: {
         "example.render.tools": {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
       },
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           optional: true,
@@ -84,29 +84,29 @@ it("composes real approvals, previews, live execution and persisted results with
       main: "test",
       declarations: {},
       permissions: [
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
       ],
       consumes: {
         catalog: {
-          contract: "pal.agent-tools.catalog",
+          contract: "yomni.agent-tools.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         execution: {
-          contract: "pal.agent-tools.execution",
+          contract: "yomni.agent-tools.execution",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         management: {
-          contract: "pal.agent-tools.management",
+          contract: "yomni.agent-tools.management",
           apiVersion: 1,
           autoBind: true,
         },
         approvals: {
-          contract: "pal.agent-tools.approvals",
+          contract: "yomni.agent-tools.approvals",
           apiVersion: 1,
           autoBind: true,
         },
@@ -146,8 +146,8 @@ it("composes real approvals, previews, live execution and persisted results with
   client = client.withScope(scope);
   const view = (callId: string, phase: "approval" | "result" = "result") =>
     client.view({ sessionId: conversation.id, callId, phase, locale: "en" });
-  expect(h.runtime.slots.owner("pal.agent-tools.ui.tool.result")).toBe(
-    "pal.agent-tools",
+  expect(h.runtime.slots.owner("yomni.agent-tools.ui.tool.result")).toBe(
+    "yomni.agent-tools",
   );
   const approvalCall = {
     id: "external",
@@ -298,12 +298,12 @@ it("composes real approvals, previews, live execution and persisted results with
       .list()
       .filter(
         (entry) =>
-          entry.state === "active" && entry.manifest.id !== "pal.agent-tools",
+          entry.state === "active" && entry.manifest.id !== "yomni.agent-tools",
       )
       .map((entry) => entry.manifest.id),
   );
   await h.runtime.reconcile(selected);
   expect(
-    h.runtime.slots.owner("pal.agent-tools.ui.tool.result"),
+    h.runtime.slots.owner("yomni.agent-tools.ui.tool.result"),
   ).toBeUndefined();
 });

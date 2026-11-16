@@ -13,21 +13,21 @@ import type {
   ConversationRecordReceipt,
 } from "./conversation-records";
 
-export const RUN_STATE_OWNER = "pal.run-state";
+export const RUN_STATE_OWNER = "yomni.run-state";
 export const RUN_STATE_QUERY = {
-  contract: "pal.runs.state.query",
+  contract: "yomni.runs.state.query",
   apiVersion: 1,
 } as const;
 export const RUN_STATE_WRITE = {
-  contract: "pal.runs.state.write",
+  contract: "yomni.runs.state.write",
   apiVersion: 1,
 } as const;
 export const RUN_JOURNAL_QUERY = {
-  contract: "pal.runs.journal.query",
+  contract: "yomni.runs.journal.query",
   apiVersion: 1,
 } as const;
 export const RUN_JOURNAL_WRITE = {
-  contract: "pal.runs.journal.write",
+  contract: "yomni.runs.journal.write",
   apiVersion: 1,
 } as const;
 

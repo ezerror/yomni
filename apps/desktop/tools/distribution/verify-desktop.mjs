@@ -22,7 +22,7 @@ import { verifyBundledProduct } from "./bundled-product.mjs";
 if (!process.argv[2])
   throw new Error("Usage: verify-desktop.mjs <portable-directory>");
 const source = resolve(process.argv[2]);
-const testRoot = await mkdtemp(join(tmpdir(), "pal-packaged-verification-"));
+const testRoot = await mkdtemp(join(tmpdir(), "yomni-packaged-verification-"));
 const product = join(testRoot, "product");
 const evidence = resolve("artifacts/desktop", "packaged-" + Date.now());
 await mkdir(evidence, { recursive: true });
@@ -148,20 +148,20 @@ try {
   await writeFile(
     join(fixtureRoot, "package/package.json"),
     JSON.stringify({
-      name: "pal-delivery-fixture",
+      name: "yomni-delivery-fixture",
       version: "1.0.0",
       type: "commonjs",
       exports: "./dist/index.cjs",
-      pal: {
+      yomni: {
         id,
         apiVersion: 1,
         runtime: "node",
-        manifest: "./pal-manifest.json",
+        manifest: "./yomni-manifest.json",
       },
     }),
   );
   await writeFile(
-    join(fixtureRoot, "package/pal-manifest.json"),
+    join(fixtureRoot, "package/yomni-manifest.json"),
     JSON.stringify({
       title: manifest.name,
       permissions: [],
@@ -229,7 +229,7 @@ try {
     "package.json",
   );
   const metadata = JSON.parse(await readFile(file, "utf8"));
-  metadata.pal.id = "invalid.changed";
+  metadata.yomni.id = "invalid.changed";
   await writeFile(file, JSON.stringify(metadata));
   await expect(verifyBundledProduct(product)).rejects.toThrow();
   result.steps.push(

@@ -3,7 +3,7 @@ import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-settings-presentation-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-settings-presentation-"));
 const artifacts = resolve(
   "artifacts/desktop",
   `settings-presentation-${Date.now()}`,

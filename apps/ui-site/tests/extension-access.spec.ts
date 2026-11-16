@@ -75,7 +75,7 @@ test("supports keyboard disclosure, translated installation review and narrow th
   page,
 }) => {
   await page.goto("/extension-access.html");
-  const firstRow = page.locator('[data-access-id="pal.storage.read"]');
+  const firstRow = page.locator('[data-access-id="yomni.storage.read"]');
   await expect(firstRow.locator(".mu-extension-access-description")).toHaveText(
     "Read this plugin's saved values.",
   );
@@ -86,7 +86,7 @@ test("supports keyboard disclosure, translated installation review and narrow th
   await details.focus();
   await details.press("Enter");
   await expect(firstRow.locator("details")).toHaveAttribute("open", "");
-  await expect(firstRow.locator("code").first()).toHaveText("pal.storage.read");
+  await expect(firstRow.locator("code").first()).toHaveText("yomni.storage.read");
   await expect(
     firstRow.getByText("Load the plugin's settings page.", { exact: false }),
   ).toBeVisible();

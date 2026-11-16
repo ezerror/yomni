@@ -40,16 +40,16 @@ it("frontend manifest paths and IPC bindings reject authority injection", () => 
   expect(() =>
     actionSchema.parse({ id: "save", sessionId: "another-session" }),
   ).toThrow();
-  expect(assetPath("pal-plugin-ui://one/main.js", "pal-plugin-ui://one")).toBe(
+  expect(assetPath("yomni-plugin-ui://one/main.js", "yomni-plugin-ui://one")).toBe(
     "main.js",
   );
   for (const url of [
     "https://remote.example/main.js",
-    "pal-plugin-ui://two/main.js",
-    "pal-plugin-ui://one/%2e%2e%2fsecret.js",
-    "pal-plugin-ui://one/%5csecret.js",
+    "yomni-plugin-ui://two/main.js",
+    "yomni-plugin-ui://one/%2e%2e%2fsecret.js",
+    "yomni-plugin-ui://one/%5csecret.js",
   ])
-    expect(() => assetPath(url, "pal-plugin-ui://one")).toThrow();
+    expect(() => assetPath(url, "yomni-plugin-ui://one")).toThrow();
 });
 it("complete frontend assets are served only from their declared root", async () => {
   const root = await mkdtemp(join(tmpdir(), "df-frontend-"));
@@ -98,7 +98,7 @@ it("runtime rejects undeclared frontend and preserves ordinary contributions", a
         ui: [
           {
             id: "example.ui.panel",
-            slot: "pal.ui.panel",
+            slot: "yomni.ui.panel",
             frontend: "undeclared",
             requiredPermissions: [],
             render: async () => ({ title: "bad", children: [] }),

@@ -57,7 +57,7 @@ export async function buildCandidate(sources) {
   const pkg = JSON.parse(files["package.json"] ?? "null");
   const { manifest } = parsePluginPackage(
     pkg,
-    JSON.parse(files[pkg.pal.manifest.replace(/^\.\//, "")] ?? "null"),
+    JSON.parse(files[pkg.yomni.manifest.replace(/^\.\//, "")] ?? "null"),
   );
   resolveEntry("/candidate", manifest.main);
   if (
@@ -82,7 +82,7 @@ export async function buildCandidate(sources) {
       ? {
           stdin: {
             contents: `import * as implementation from "./src/index.ts"; export * from "./src/index.ts"; import { __bindPluginModule } from ${JSON.stringify(sdkName)}; const bound = __bindPluginModule(implementation); export const activate = bound.activate; export const deactivate = bound.deactivate;`,
-            sourcefile: "pal-candidate-entry.ts",
+            sourcefile: "yomni-candidate-entry.ts",
             loader: "ts",
           },
         }
@@ -170,8 +170,8 @@ export async function buildCandidate(sources) {
   });
   return {
     "package.json": files["package.json"],
-    [pkg.pal.manifest.replace(/^\.\//, "")]:
-      files[pkg.pal.manifest.replace(/^\.\//, "")],
+    [pkg.yomni.manifest.replace(/^\.\//, "")]:
+      files[pkg.yomni.manifest.replace(/^\.\//, "")],
     [manifest.main.replace(/^\.\//, "")]:
       manifest.main.endsWith(".cjs") ||
       (manifest.main.endsWith(".js") && pkg.type === "commonjs")
@@ -261,7 +261,7 @@ async function buildFrontend(
           ),
         });
         return {
-          contents: `const css = ${JSON.stringify(css.outputFiles[0].text)}; __palModuleStyles.push(css); export default css;`,
+          contents: `const css = ${JSON.stringify(css.outputFiles[0].text)}; __yomniModuleStyles.push(css); export default css;`,
           loader: "js",
           watchFiles: Object.keys(css.metafile.inputs).map((path) =>
             resolve(path),
@@ -394,7 +394,7 @@ async function buildFrontend(
           return { path: "application", namespace: "frontend-platform" };
       });
       builder.onLoad({ filter: /.*/, namespace: "frontend-platform" }, () => ({
-        contents: "export function applicationPlatform() { return __palModulePlatform; }",
+        contents: "export function applicationPlatform() { return __yomniModulePlatform; }",
         loader: "js",
       }));
       builder.onResolve({ filter: /^(react-dom|react-i18next|i18next|@yomni\/ui-runtime(?:\/(?:theme|preference-storage))?)$/ }, args => ({ path: args.path, namespace: "frontend-shared" }));
@@ -407,7 +407,7 @@ async function buildFrontend(
         if (!exports.length && args.path.startsWith("@yomni/ui-runtime"))
           throw new Error("Build @yomni/ui-runtime before compiling UI contributions");
         return {
-          contents: `const shared = globalThis.__palTrustedRenderer.${field}; export default shared; ${exports.map(name => `export const ${name} = shared.${name};`).join(" ")}`,
+          contents: `const shared = globalThis.__yomniTrustedRenderer.${field}; export default shared; ${exports.map(name => `export const ${name} = shared.${name};`).join(" ")}`,
           loader: "js",
         };
       });
@@ -435,20 +435,20 @@ async function buildFrontend(
       builder.onLoad({ filter: /.*/, namespace: "host-react" }, (args) => ({
         contents:
           args.path === "react/jsx-runtime"
-            ? `const React = globalThis.__palTrustedRenderer.react; export const Fragment = React.Fragment; export function jsx(type, props, key) { return React.createElement(type, key === undefined ? props : { ...props, key }); } export const jsxs = jsx;`
+            ? `const React = globalThis.__yomniTrustedRenderer.react; export const Fragment = React.Fragment; export function jsx(type, props, key) { return React.createElement(type, key === undefined ? props : { ...props, key }); } export const jsxs = jsx;`
             : args.path === "react"
-            ? `const React = globalThis.__palTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
+            ? `const React = globalThis.__yomniTrustedRenderer.react; export default React; ${reactExports.map((name) => `export const ${name} = React.${name};`).join(" ")}`
             : args.path === "@yomni/ui/markdown.css"
-              ? `export default globalThis.__palTrustedRenderer.uiMarkdownCss;`
+              ? `export default globalThis.__yomniTrustedRenderer.uiMarkdownCss;`
               : args.path === "@yomni/ui/markdown"
-                ? `const UI = globalThis.__palTrustedRenderer.uiMarkdown; ${markdownExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
+                ? `const UI = globalThis.__yomniTrustedRenderer.uiMarkdown; ${markdownExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
                 : args.path === "@yomni/ui/tool-execution"
-                  ? `const UI = globalThis.__palTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
+                  ? `const UI = globalThis.__yomniTrustedRenderer.uiToolExecution; ${toolUiExports.map((name) => `export const ${name} = UI.${name};`).join(" ")}`
                   : sharedUiEntries
                       .get(args.path)
                       .map(
                         (name) =>
-                          `export const ${name} = /* @__PURE__ */ (() => globalThis.__palTrustedRenderer.uiFull.${name})();`,
+                          `export const ${name} = /* @__PURE__ */ (() => globalThis.__yomniTrustedRenderer.uiFull.${name})();`,
                       )
                       .join(" "),
         loader: "js",
@@ -526,7 +526,7 @@ async function buildFrontend(
         },
         assetNames: "assets/[name]-[hash]",
         format: "iife",
-        ...(hostModule ? { globalName: "__palFrontendExports", write: false } : {}),
+        ...(hostModule ? { globalName: "__yomniFrontendExports", write: false } : {}),
         jsx: "automatic",
         tsconfigRaw: {
           compilerOptions: { jsx: "react-jsx" },
@@ -549,7 +549,7 @@ async function buildFrontend(
         for (const output of compiled.outputFiles) {
           await mkdir(dirname(output.path), { recursive: true });
           await writeFile(output.path, output.path === outfile
-            ? `export function createPalFrontendModule(__palModulePlatform) {\nconst __palModuleStyles = [];\n${output.text}\nreturn { ...__palFrontendExports, __palModuleStyles };\n}\n`
+            ? `export function createYomniFrontendModule(__yomniModulePlatform) {\nconst __yomniModuleStyles = [];\n${output.text}\nreturn { ...__yomniFrontendExports, __yomniModuleStyles };\n}\n`
             : output.contents);
         }
       }
@@ -625,15 +625,15 @@ export async function buildPlugin(directory) {
   const description = await readPluginDescription(root);
   if (description.manifest.bundle) {
     const required = description.rawDeclaration.requiresHost ??= {};
-    if ((required["pal.plugins.bundle"] ?? 0) < 1) {
-      required["pal.plugins.bundle"] = 1;
+    if ((required["yomni.plugins.bundle"] ?? 0) < 1) {
+      required["yomni.plugins.bundle"] = 1;
       description.metadataChanged = true;
     }
   }
   if (Object.keys(description.manifest.hostRenderers ?? {}).length) {
     const required = description.rawDeclaration.requiresHost ??= {};
-    if ((required["pal.ui.workbench.hostRenderer"] ?? 0) < 2) {
-      required["pal.ui.workbench.hostRenderer"] = 2;
+    if ((required["yomni.ui.workbench.hostRenderer"] ?? 0) < 2) {
+      required["yomni.ui.workbench.hostRenderer"] = 2;
       description.metadataChanged = true;
     }
   }
@@ -707,7 +707,7 @@ export async function buildPlugin(directory) {
               stdin: {
                 contents: `import * as implementation from ${JSON.stringify(entry)}; export * from ${JSON.stringify(entry)}; import { __bindPluginModule } from ${JSON.stringify("@yomni/plugin-sdk")}; const bound = __bindPluginModule(implementation); export const activate = bound.activate; export const deactivate = bound.deactivate;`,
                 resolveDir: root,
-                sourcefile: "pal-plugin-entry.ts",
+                sourcefile: "yomni-plugin-entry.ts",
                 loader: "ts",
               },
             }
@@ -759,7 +759,7 @@ export async function buildPlugin(directory) {
       root,
       manifest,
       dependencyCheck,
-      pkg?.palBuild?.frontendAliases,
+      pkg?.yomniBuild?.frontendAliases,
       runtimeDependencies,
     );
   } catch (cause) {

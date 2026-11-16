@@ -5,7 +5,7 @@
   "description": "Model providers, API and CLI connections, network and usage.",
   "license": "GPL-3.0-only",
   "files": [
-    "pal-manifest.json"
+    "yomni-manifest.json"
   ],
   "scripts": {
     "build": "yomni-plugin-build .",
@@ -15,10 +15,10 @@
   "devDependencies": {
     "@yomni/plugin-build": "0.1.0"
   },
-  "pal": {
-    "id": "pal.model-connections",
+  "yomni": {
+    "id": "yomni.model-connections",
     "apiVersion": 1,
     "runtime": "bundle",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   }
 }

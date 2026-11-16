@@ -45,7 +45,7 @@ async function terminalRuntime(transport: {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.fs.read", "pal.process.spawn"],
+      permissions: ["yomni.fs.read", "yomni.process.spawn"],
       declarations: {},
       provides: {
         "example.remote.read": REMOTE_WORKSPACE_READ,
@@ -59,11 +59,11 @@ async function terminalRuntime(transport: {
             ...REMOTE_WORKSPACE_READ,
             methods: {
               status: {
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 call: async () => ({ connected: () => true }),
               },
               file: {
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 call: async (input) => {
                   const value = input as { operation: string; args: any[] };
                   return transport.file(value.operation, value.args);
@@ -75,7 +75,7 @@ async function terminalRuntime(transport: {
             ...REMOTE_WORKSPACE_PROCESS,
             methods: {
               directory: {
-                requiredPermissions: ["pal.process.spawn"],
+                requiredPermissions: ["yomni.process.spawn"],
                 call: async (input) => {
                   const value = input as { root: string; input: string };
                   return value.input.startsWith("ssh://")
@@ -84,11 +84,11 @@ async function terminalRuntime(transport: {
                 },
               },
               pty: {
-                requiredPermissions: ["pal.process.spawn"],
+                requiredPermissions: ["yomni.process.spawn"],
                 call: async () => transport.pty(),
               },
               spawn: {
-                requiredPermissions: ["pal.process.spawn"],
+                requiredPermissions: ["yomni.process.spawn"],
                 call: async () => transport.spawn(),
               },
             },
@@ -104,11 +104,11 @@ async function terminalRuntime(transport: {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.process.spawn"],
+      permissions: ["yomni.process.spawn"],
       declarations: {
         consumes: {
           commands: ["open", "read"].map((name) => ({
-            id: `pal.terminal.${name}`,
+            id: `yomni.terminal.${name}`,
             reason: "Use this public terminal operation",
           })),
         },
@@ -169,11 +169,11 @@ it("dispatches registered public terminal commands across plugins with scoped ow
     const execute = (name: string, input: unknown, ctx = context) =>
       registry.executeBound(
         "example.client",
-        "pal.terminal." + name,
+        "yomni.terminal." + name,
         input,
         ctx,
         { id: "example.client.panel", locale: "en", sessionId: ctx.sessionId },
-        ["pal.terminal." + name],
+        ["yomni.terminal." + name],
       );
     const tab = (await execute("open", {})) as { tabId: string };
     expect(await execute("read", { tabId: tab.tabId })).toMatchObject({
@@ -225,7 +225,7 @@ it("panel commands transport schema-sized escaped input directly and reject over
     const commands = f.runtime.commands;
     const panel = f.runtime.ui
       .list("a")
-      .find((item) => item.id === "pal.terminal.panel")!;
+      .find((item) => item.id === "yomni.terminal.panel")!;
     const context = {
       projectId: "a",
       sessionId: "session-a",
@@ -240,7 +240,7 @@ it("panel commands transport schema-sized escaped input directly and reject over
     };
     const execute = (id: string, input: unknown) =>
       commands.executeBound(
-        "pal.terminal",
+        "yomni.terminal",
         id,
         input,
         context,
@@ -248,23 +248,23 @@ it("panel commands transport schema-sized escaped input directly and reject over
         panel.commands!,
       );
     const tab = (await commands.executeBound(
-      "pal.terminal",
-      "pal.terminal.open",
+      "yomni.terminal",
+      "yomni.terminal.open",
       {},
       context,
       request,
-      ["pal.terminal.open"],
+      ["yomni.terminal.open"],
     )) as { tabId: string };
     const ui = f.runtime.ui;
     for (const data of ["x".repeat(5000), "\u0000".repeat(65536)]) {
-      await ui.command(request, context, "pal.terminal.input", {
+      await ui.command(request, context, "yomni.terminal.input", {
         tabId: tab.tabId,
         data,
       });
       expect(write).toHaveBeenLastCalledWith(data);
     }
     await expect(
-      execute("pal.terminal.input", {
+      execute("yomni.terminal.input", {
         tabId: tab.tabId,
         data: "x".repeat(65537),
       }),

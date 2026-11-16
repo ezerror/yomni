@@ -39,7 +39,7 @@ const codec = {
 async function fixture(
   execute?: (command: string) => ReturnType<typeof localSpawn>,
 ) {
-  const root = await mkdtemp(localJoin(tmpdir(), "pal-ssh-test-"));
+  const root = await mkdtemp(localJoin(tmpdir(), "yomni-ssh-test-"));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   let handshakes = 0;
   const clients = new Set<any>();
@@ -133,7 +133,7 @@ async function fixture(
 }
 
 async function linuxFixture() {
-  const root = await mkdtemp(localJoin(tmpdir(), "pal-linux-ssh-test-"));
+  const root = await mkdtemp(localJoin(tmpdir(), "yomni-linux-ssh-test-"));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   const linuxPath = (path: string) =>
     "/mnt/" + path[0]!.toLowerCase() + path.slice(2).replaceAll("\\", "/");
@@ -364,7 +364,7 @@ describe("SSH connection and workspace routing", () => {
 // Uses a real encrypted SSH connection and a Linux shell. On Windows opt in with
 // YOMNI_SSH_WSL_TEST=1; ordinary CI uses its native POSIX shell.
 const posix =
-  process.platform !== "win32" || (process.env.YOMNI_SSH_WSL_TEST ?? process.env.PAL_SSH_WSL_TEST) === "1";
+  process.platform !== "win32" || (process.env.YOMNI_SSH_WSL_TEST) === "1";
 describe.skipIf(!posix)("SSH Linux workspace integration", () => {
   it("reads and writes through file handles, preserves atomic rename/link and runs Git remotely", async () => {
     const execute = (command: string) => {
@@ -372,7 +372,7 @@ describe.skipIf(!posix)("SSH Linux workspace integration", () => {
         return localSpawn("/bin/sh", ["-lc", command], { stdio: "pipe" });
       const commandPath = localJoin(
         tmpdir(),
-        "pal-ssh-command-" + randomUUID() + ".sh",
+        "yomni-ssh-command-" + randomUUID() + ".sh",
       );
       writeFileSync(commandPath, command.replace(/\r\n/g, "\n"));
       cleanups.push(() => rm(commandPath, { force: true }));
@@ -394,7 +394,7 @@ describe.skipIf(!posix)("SSH Linux workspace integration", () => {
     cleanups.push(uninstall);
     const root = workspaceUri(
       profile.id,
-      `/tmp/pal-ssh-workspace-${randomUUID()}`,
+      `/tmp/yomni-ssh-workspace-${randomUUID()}`,
     );
     await files.mkdir(root);
     cleanups.push(() => files.rm(root, { recursive: true, force: true }));

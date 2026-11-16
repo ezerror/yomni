@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Search DuckDuckGo/Bing and read public rendered web pages with an isolated system browser.",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE",
     "NOTICE"
@@ -38,11 +38,11 @@
     "access": "public"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.websearch",
+  "yomni": {
+    "id": "yomni.websearch",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

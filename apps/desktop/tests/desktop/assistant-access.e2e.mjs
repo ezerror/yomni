@@ -27,9 +27,9 @@ try {
     },
   });
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "assistant-access-test",
       displayName: "Acceptance",
       password: "isolated-test-password-123",
@@ -58,13 +58,13 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   const source = JSON.parse(
     await readFile(
-      resolve("../../plugins/assistants/pal-manifest.json"),
+      resolve("../../plugins/assistants/yomni-manifest.json"),
       "utf8",
     ),
   );
-  const installed = await page.evaluate(() => window.pal.plugins.list(null));
+  const installed = await page.evaluate(() => window.yomni.plugins.list(null));
   const assistant = installed.plugins.find(
-    (plugin) => plugin.manifest.id === "pal.app-assistants",
+    (plugin) => plugin.manifest.id === "yomni.app-assistants",
   );
   assert(assistant, "The ordinary bundled assistant package is installed");
   assert.deepEqual(
@@ -99,7 +99,7 @@ try {
   await appearance("zh-CN", "dark", 1280);
   await page.getByRole("button", { name: "插件", exact: true }).first().click();
   const filter = page.getByRole("textbox", { name: "搜索扩展", exact: true });
-  await filter.fill("pal.app-assistants");
+  await filter.fill("yomni.app-assistants");
   const card = page.locator(".mu-extension-catalog-item");
   await expect(card).toHaveCount(1);
   await screenshot("01-list-zh-dark");
@@ -108,7 +108,7 @@ try {
   await expect(page.locator(".mu-extension-detail-header")).toBeVisible();
   const catalog = page.locator(".mu-extension-access-catalog");
   const group = catalog.locator(
-    '[data-access-role="provided"] [data-access-group="pal.app-assistants"]',
+    '[data-access-role="provided"] [data-access-group="yomni.app-assistants"]',
   );
   const rows = group.locator(".mu-extension-access-row");
   const definitions = source.declarations.provides.access;
@@ -125,7 +125,7 @@ try {
     if (!(await page.locator(".mu-extension-detail-header").isVisible())) {
       await page
         .getByRole("textbox", { name: /搜索扩展|Search.*extensions/ })
-        .fill("pal.app-assistants");
+        .fill("yomni.app-assistants");
       await expect(card).toHaveCount(1);
       await card.focus();
       await page.keyboard.press("Enter");
@@ -172,7 +172,7 @@ try {
     name: "Search capabilities",
     exact: true,
   });
-  await search.fill("pal.app-assistants.ui");
+  await search.fill("yomni.app-assistants.ui");
   await expect(rows).toHaveCount(1);
   for (const name of ["Read", "Write"]) {
     await catalog

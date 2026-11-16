@@ -6,16 +6,16 @@ import { PluginRuntime } from "@yomni/plugin-host";
 import { builtPlugin } from "./built-plugin";
 
 it("connects the built Models settings owner to CLI and account providers across provider disable and restore", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pal-model-services-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-model-services-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
     async (id) => join(directory, id),
   );
   const selected = new Set([
-    "pal.models",
-    "pal.model-cli",
-    "pal.model-accounts",
+    "yomni.models",
+    "yomni.model-cli",
+    "yomni.model-accounts",
   ]);
   try {
     for (const id of selected) runtime.add((await builtPlugin(id)).source);
@@ -27,13 +27,13 @@ it("connects the built Models settings owner to CLI and account providers across
         error,
       })),
     ).toEqual([
-      { id: "pal.models", state: "active", error: undefined },
-      { id: "pal.model-cli", state: "active", error: undefined },
-      { id: "pal.model-accounts", state: "active", error: undefined },
+      { id: "yomni.models", state: "active", error: undefined },
+      { id: "yomni.model-cli", state: "active", error: undefined },
+      { id: "yomni.model-accounts", state: "active", error: undefined },
     ]);
     const connections = () =>
-      runtime.serviceHandle("pal.models", "connections");
-    const accounts = () => runtime.serviceHandle("pal.models", "accounts");
+      runtime.serviceHandle("yomni.models", "connections");
+    const accounts = () => runtime.serviceHandle("yomni.models", "accounts");
     const originalConnections = connections();
     const originalAccounts = accounts();
     const adapters = await originalConnections.call("adapters", {});
@@ -50,15 +50,15 @@ it("connects the built Models settings owner to CLI and account providers across
       ]),
     );
     expect(
-      runtime.serviceHandle("pal.models", "connectionOperations"),
+      runtime.serviceHandle("yomni.models", "connectionOperations"),
     ).toBeDefined();
     expect(
-      runtime.serviceHandle("pal.models", "accountOperations"),
+      runtime.serviceHandle("yomni.models", "accountOperations"),
     ).toBeDefined();
-    expect(runtime.serviceHandle("pal.models", "accountLogin")).toBeDefined();
+    expect(runtime.serviceHandle("yomni.models", "accountLogin")).toBeDefined();
 
-    await runtime.reconcile(new Set(["pal.models"]));
-    expect(runtime.available("pal.models")).toBe(true);
+    await runtime.reconcile(new Set(["yomni.models"]));
+    expect(runtime.available("yomni.models")).toBe(true);
     await expect(originalConnections.call("list", {})).rejects.toThrow();
     await expect(originalAccounts.call("list", {})).rejects.toThrow();
 

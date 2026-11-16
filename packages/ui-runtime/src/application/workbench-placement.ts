@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { insertSidebarEntry, type SidebarDropEdge } from "./sidebar-drag";
 
-export const WORKBENCH_DRAG_TYPE = "application/x-pal-workbench";
-export const WORKBENCH_PLACEMENT_KEY = "pal.sidebar.workbench-entries";
+export const WORKBENCH_DRAG_TYPE = "application/x-yomni-workbench";
+export const WORKBENCH_PLACEMENT_KEY = "yomni.sidebar.workbench-entries";
 
 export function parseWorkbenchPlacement(value: string | null): string[] {
   try {

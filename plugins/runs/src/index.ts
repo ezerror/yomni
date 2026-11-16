@@ -76,7 +76,7 @@ import type {
   StartRunInput,
   ToolContext,
 } from "./domain";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { ConversationWorkspaceClient } from "@yomni/plugin-sdk/workspace-bindings";
 
 const argumentsInput = z.object({ args: z.array(z.unknown()) }).strict();
@@ -469,8 +469,8 @@ export const activate: PluginModule["activate"] = async (host) => {
         dispose: () => support(scope).disposeChanges(capture.id),
       };
     },
-    (owner, projectId) => available(owner, projectId, "pal.runs.delegate"),
-    (owner, projectId) => available(owner, projectId, "pal.runs.schedule"),
+    (owner, projectId) => available(owner, projectId, "yomni.runs.delegate"),
+    (owner, projectId) => available(owner, projectId, "yomni.runs.schedule"),
     {
       beforePrompt: async ({ signal, ...request }) => {
         const decision = await support(
@@ -526,7 +526,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         row.available &&
         row.enabled &&
         row.manifest.provides?.[reference.source]?.contract ===
-          "pal.executors.source",
+          "yomni.executors.source",
     );
   const executorSourceChanges = host.catalog?.changes(host.signal);
   const watchingExecutorSources = (async () => {
@@ -926,7 +926,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         .parse(args[1]);
       if (
         !context.callerAuthority!.grantedPermissions.includes(
-          "pal.conversation-workflow.write",
+          "yomni.conversation-workflow.write",
         )
       )
         throw new Error(
@@ -1156,10 +1156,10 @@ export const activate: PluginModule["activate"] = async (host) => {
     const policy = {
       ...(scheduled ? { scheduledOwner: context.caller } : {}),
       nativeProcess:
-        authority.grantedPermissions.includes("pal.process.spawn") &&
+        authority.grantedPermissions.includes("yomni.process.spawn") &&
         !authority.readOnly &&
         (!authority.permissionBudget ||
-          authority.permissionBudget.includes("pal.process.spawn")),
+          authority.permissionBudget.includes("yomni.process.spawn")),
       ...(permissionBudget ? { permissionBudget } : {}),
       ...(authority.readOnly || restrictions?.readOnly
         ? { readOnly: true }
@@ -1202,11 +1202,11 @@ export const activate: PluginModule["activate"] = async (host) => {
     services: {
       ...externalServices,
       [`${OWNER}.query`]: {
-        ...group(RUN_EXECUTION_QUERY, RUN_QUERY_METHODS, "pal.runs.read"),
+        ...group(RUN_EXECUTION_QUERY, RUN_QUERY_METHODS, "yomni.runs.read"),
         events: {
           event: {
             completion: true,
-            requiredPermissions: ["pal.runs.read"],
+            requiredPermissions: ["yomni.runs.read"],
             subscribe(emit, context) {
               const forward = (event: RunEvent, projectId?: string) => {
                 if (
@@ -1225,30 +1225,30 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${OWNER}.commands`]: group(
         RUN_EXECUTION_COMMANDS,
         RUN_COMMAND_METHODS,
-        "pal.runs.execute",
+        "yomni.runs.execute",
       ),
       [`${OWNER}.control`]: group(
         RUN_EXECUTION_CONTROL,
         RUN_CONTROL_METHODS,
-        "pal.runs.interact",
+        "yomni.runs.interact",
       ),
       [`${OWNER}.management`]: group(
         RUN_EXECUTION_MANAGEMENT,
         RUN_MANAGEMENT_METHODS,
-        "pal.runs.manage",
+        "yomni.runs.manage",
       ),
       [`${OWNER}.scheduling`]: {
         ...group(
           RUN_EXECUTION_SCHEDULING,
           RUN_SCHEDULING_METHODS,
-          "pal.runs.schedule",
+          "yomni.runs.schedule",
         ),
         events: {
           terminal: {
             completion: true,
-            requiredPermissions: ["pal.runs.schedule"],
+            requiredPermissions: ["yomni.runs.schedule"],
             subscribe(emit, context) {
-              assertServiceCallPermissions(context, ["pal.runs.schedule"], {
+              assertServiceCallPermissions(context, ["yomni.runs.schedule"], {
                 readOnly: true,
               });
               if (!context.sessionId)
@@ -1285,19 +1285,19 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${OWNER}.delegation`]: group(
         RUN_EXECUTION_DELEGATION,
         RUN_DELEGATION_METHODS,
-        "pal.runs.delegate",
+        "yomni.runs.delegate",
         true,
       ),
       [`${OWNER}.observations`]: group(
         RUN_EXECUTION_OBSERVATIONS,
         RUN_OBSERVATION_METHODS,
-        "pal.runs.observe",
+        "yomni.runs.observe",
       ),
       [`${OWNER}.observation-generation`]: {
         ...RUN_OBSERVATION_GENERATION,
         methods: {
           generate: {
-            requiredPermissions: ["pal.models.generate"],
+            requiredPermissions: ["yomni.models.generate"],
             call: (input, context) =>
               budgets.generate(
                 z

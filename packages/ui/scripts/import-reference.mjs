@@ -6,12 +6,12 @@ import crypto from "node:crypto";
 const projects = [
   {
     name: "ask",
-    root: "D:/pal-reference/Modeta_ui_before2",
+    root: "D:/yomni-reference/Modeta_ui_before2",
     entry: "registry/default/ask-user-questions.tsx",
   },
   {
     name: "todo",
-    root: "D:/pal-reference/Modeta_ui_before",
+    root: "D:/yomni-reference/Modeta_ui_before",
     entry: "components/agents/todo-list.tsx",
   },
 ];
@@ -93,7 +93,7 @@ for (const project of projects) {
 }
 fs.mkdirSync(path.join(ui, "src/reference/fonts"), { recursive: true });
 fs.copyFileSync(
-  "D:/pal-reference/Modeta_ui_before2/public/fonts/InterVariable.ttf",
+  "D:/yomni-reference/Modeta_ui_before2/public/fonts/InterVariable.ttf",
   path.join(ui, "src/reference/fonts/InterVariable.ttf"),
 );
 // Geist-Variable.woff2 is checked in (official Geist font distribution); its

@@ -41,7 +41,7 @@ import { activate, deactivate } from "../src/index";
 it("runs four webpage reads on separate browser lanes and closes every lane", async () => {
   let contributions: Awaited<ReturnType<typeof activate>>;
   const host = {
-    pluginId: "pal.websearch",
+    pluginId: "yomni.websearch",
     storagePath: "unused",
     grantedPermissions: new Set(manifest.permissions),
     signal: new AbortController().signal,

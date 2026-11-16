@@ -291,7 +291,7 @@ it("writes streaming drafts without rewriting record history, then archives only
   );
   const historyPath = join(
     owner.root,
-    "pal.conversations",
+    "yomni.conversations",
     "records",
     `${id}.jsonl`,
   );

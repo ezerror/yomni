@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-responsive-panels-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-responsive-panels-"));
 const artifacts = resolve("artifacts/desktop/responsive-panels");
 await mkdir(artifacts, { recursive: true });
 const app = await electron.launch({
@@ -54,7 +54,7 @@ try {
       .toBe(true);
   };
   const toggleLeft = () =>
-    page.evaluate(() => window.dispatchEvent(new Event("pal.toggle-sidebar")));
+    page.evaluate(() => window.dispatchEvent(new Event("yomni.toggle-sidebar")));
   const openRight = () => page.locator(".panel-toggle").click();
   const closeRight = () =>
     right.getByRole("button", { name: "收起面板", exact: true }).click();

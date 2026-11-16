@@ -12,7 +12,7 @@ import { activate } from "../src/index";
 import type { PluginContext, ToolContext } from "@yomni/contracts";
 
 it("uses bound history for branch tools and returns a separate editable source", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-visualize-tools-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-visualize-tools-"));
   try {
     const workspace = join(root, "workspace");
     await mkdir(workspace);
@@ -50,7 +50,7 @@ it("uses bound history for branch tools and returns a separate editable source",
       return { sessionIds: ["parent"] };
     });
     const host = {
-      pluginId: "pal.visualize",
+      pluginId: "yomni.visualize",
       storagePath: join(root, "store"),
       resourcePath: join(import.meta.dirname, ".."),
       signal: context.signal,
@@ -88,12 +88,12 @@ it("uses bound history for branch tools and returns a separate editable source",
     expect(result.sourcePath).toContain("/branch/sources/branch-run/");
     expect(await readFile(source, "utf8")).toBe("<p>Spring</p>");
     await commands
-      .get("pal.visualize.state")!
+      .get("yomni.visualize.state")!
       .run({ path: published, state: { modelContent: { day: 2 } } }, {
         context: branch,
       } as never);
     const parent = (await commands
-      .get("pal.visualize.open")!
+      .get("yomni.visualize.open")!
       .run({ path: published }, { context } as never)) as { state: unknown };
     expect(parent.state).toBeNull();
     expect(call).toHaveBeenCalledOnce();
@@ -103,14 +103,14 @@ it("uses bound history for branch tools and returns a separate editable source",
       execution: { runId: branch.runId },
     };
     const skill = await provider.serviceCall(
-      "pal.skills.source",
+      "yomni.skills.source",
       "read",
       request,
       branch,
     );
     expect(skill).toContain("/branch/sources/branch-run/<title>.html");
     const resources = (await provider.serviceCall(
-      "pal.skills.source",
+      "yomni.skills.source",
       "resources",
       request,
       branch,
@@ -120,7 +120,7 @@ it("uses bound history for branch tools and returns a separate editable source",
       kind: "file",
     });
     const page = (await provider.serviceCall(
-      "pal.skills.source",
+      "yomni.skills.source",
       "resource",
       { ...request, path: "assets/tweak.js", offset: 0 },
       branch,
@@ -135,7 +135,7 @@ it("uses bound history for branch tools and returns a separate editable source",
     );
     await expect(
       provider.serviceCall(
-        "pal.skills.source",
+        "yomni.skills.source",
         "read",
         { ...request, execution: undefined },
         branch,

@@ -66,18 +66,18 @@ export async function exerciseApiManagement(page, screenshotPath) {
     "false",
   );
   const result = await page.evaluate(async () => {
-    const [profile] = await globalThis.palPlatform.services.call(
+    const [profile] = await globalThis.yomniPlatform.services.call(
       "profiles",
       "list",
       {},
     );
-    const draft = await globalThis.palPlatform.services.call(
+    const draft = await globalThis.yomniPlatform.services.call(
       "workflowWrite",
       "create",
       { args: [undefined] },
     );
     try {
-      await globalThis.palPlatform.services.call("runsCommands", "start", {
+      await globalThis.yomniPlatform.services.call("runsCommands", "start", {
         args: [
           {
             sessionId: draft.id,
@@ -99,7 +99,7 @@ export async function exerciseApiManagement(page, screenshotPath) {
   assert.equal(
     (
       await page.evaluate(() =>
-        globalThis.palPlatform.services.call("workflowQuery", "list", {
+        globalThis.yomniPlatform.services.call("workflowQuery", "list", {
           args: [undefined],
         }),
       )

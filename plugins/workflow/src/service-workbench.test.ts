@@ -39,7 +39,7 @@ const graph = (prompt: string) => ({
   edges: [{ source: "manual", target: "review" }],
 });
 async function fixture(legacy?: string) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-workflow-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-workflow-"));
   directories.push(directory);
   if (legacy !== undefined)
     await writeFile(join(directory, "workflows.json"), legacy);

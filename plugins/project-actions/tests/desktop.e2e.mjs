@@ -15,12 +15,12 @@ import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { prepareBundledPlugins } from "../../../tools/bundled-plugins.mjs";
 
-const host = resolve((process.env.YOMNI_HOST_WORKSPACE ?? process.env.PAL_HOST_WORKSPACE) || "../..", "apps/desktop");
+const host = resolve((process.env.YOMNI_HOST_WORKSPACE) || "../..", "apps/desktop");
 const hostRequire = createRequire(join(host, "package.json"));
 const { version } = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
 );
-const root = await mkdtemp(join(tmpdir(), "pal-project-actions-desktop-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-project-actions-desktop-"));
 const profile = join(root, "profile"),
   workspace = join(root, "workspace"),
   plugins = join(root, "plugins");
@@ -30,9 +30,9 @@ await Promise.all([
   mkdir(join(plugins, "project-actions"), { recursive: true }),
 ]);
 const pluginRoot =
-  (process.env.YOMNI_TEST_BUNDLED ?? process.env.PAL_TEST_BUNDLED) === "1"
+  (process.env.YOMNI_TEST_BUNDLED) === "1"
     ? await prepareBundledPlugins(
-        ["pal.project-actions", "pal.git", "pal.worktrees", "pal.terminal"],
+        ["yomni.project-actions", "yomni.git", "yomni.worktrees", "yomni.terminal"],
         join(root, "bundled"),
       )
     : resolve(host, "../../plugins");
@@ -82,9 +82,9 @@ let page;
 try {
   page = await app.firstWindow();
   page.setDefaultTimeout(15000);
-  await page.waitForFunction(() => !!window.pal?.userAccounts);
+  await page.waitForFunction(() => !!window.yomni?.userAccounts);
   if (
-    (await page.evaluate(() => window.pal.userAccounts.session())).setupRequired
+    (await page.evaluate(() => window.yomni.userAccounts.session())).setupRequired
   ) {
     await page
       .getByLabel("用户名", { exact: true })
@@ -121,29 +121,29 @@ try {
       checkboxChecked: false,
     });
   }, workspace);
-  await page.evaluate(() => window.pal.projects.importDirectory());
-  const projectId = (await page.evaluate(() => window.pal.projects.list()))
+  await page.evaluate(() => window.yomni.projects.importDirectory());
+  const projectId = (await page.evaluate(() => window.yomni.projects.list()))
     .activeId;
   const sessionId = await page.evaluate(async (projectId) => {
     for (const id of [
-      "pal.project-actions",
-      "pal.terminal",
-      "pal.worktrees",
-      "pal.git",
+      "yomni.project-actions",
+      "yomni.terminal",
+      "yomni.worktrees",
+      "yomni.git",
     ]) {
-      const target = id === "pal.worktrees" ? null : projectId;
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      const target = id === "yomni.worktrees" ? null : projectId;
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
-      const enabled = await window.pal.plugins.setEnabled(
+      const enabled = await window.yomni.plugins.setEnabled(
         id,
         true,
         ticket.value.token,
       );
       if (!enabled.ok) throw Error(JSON.stringify(enabled));
     }
-    const created = await window.pal.conversations.create(projectId);
+    const created = await window.yomni.conversations.create(projectId);
     if (!created.ok) throw Error(JSON.stringify(created));
-    await window.pal.conversations.update(created.value.id, {
+    await window.yomni.conversations.update(created.value.id, {
       title: "内置项目操作验收",
     });
     return created.value.id;
@@ -199,7 +199,7 @@ async function verify(page, projectId, git, sessionId) {
     .poll(async () =>
       page.evaluate(
         async ({ projectId, sessionId }) =>
-          (await window.pal.conversations.workspace(projectId, sessionId)).value
+          (await window.yomni.conversations.workspace(projectId, sessionId)).value
             .path,
         { projectId, sessionId },
       ),
@@ -255,9 +255,9 @@ async function verify(page, projectId, git, sessionId) {
   await page.screenshot({ path: "artifacts/builtin-light.png" });
   await page.evaluate(() =>
     localStorage.setItem(
-      "pal.theme",
+      "yomni.theme",
       JSON.stringify({
-        ...JSON.parse(localStorage.getItem("pal.theme") || "{}"),
+        ...JSON.parse(localStorage.getItem("yomni.theme") || "{}"),
         mode: "dark",
       }),
     ),
@@ -268,7 +268,7 @@ async function verify(page, projectId, git, sessionId) {
   await page.evaluate(() => {
     document.documentElement.dataset.theme = "dark";
     document.documentElement.style.colorScheme = "dark";
-    window.dispatchEvent(new Event("pal.theme-change"));
+    window.dispatchEvent(new Event("yomni.theme-change"));
   });
   await expect(
     page.locator(".plugin-header-slot [data-theme=dark]"),
@@ -276,9 +276,9 @@ async function verify(page, projectId, git, sessionId) {
   await page.screenshot({ path: "artifacts/builtin-dark.png" });
   await page.evaluate(() =>
     localStorage.setItem(
-      "pal.theme",
+      "yomni.theme",
       JSON.stringify({
-        ...JSON.parse(localStorage.getItem("pal.theme") || "{}"),
+        ...JSON.parse(localStorage.getItem("yomni.theme") || "{}"),
         mode: "light",
       }),
     ),
@@ -289,7 +289,7 @@ async function verify(page, projectId, git, sessionId) {
   await page.evaluate(() => {
     document.documentElement.dataset.theme = "light";
     document.documentElement.style.colorScheme = "light";
-    window.dispatchEvent(new Event("pal.theme-change"));
+    window.dispatchEvent(new Event("yomni.theme-change"));
   });
   await page.getByRole("button", { name: "提交改动", exact: true }).click();
   const commitDialog = page.getByRole("dialog", {
@@ -309,12 +309,12 @@ async function verify(page, projectId, git, sessionId) {
     .toBe("builtin project actions acceptance");
   await expect(commitDialog).toHaveCount(0);
   await page.evaluate(async (projectId) => {
-    const result = await window.pal.plugins.setEnabled("pal.git", false);
+    const result = await window.yomni.plugins.setEnabled("yomni.git", false);
     if (!result.ok) throw Error(JSON.stringify(result));
   }, projectId);
   await expect(changes).toHaveCount(0);
   await page.evaluate(async () => {
-    const result = await window.pal.plugins.setEnabled("pal.worktrees", false);
+    const result = await window.yomni.plugins.setEnabled("yomni.worktrees", false);
     if (!result.ok) throw Error(JSON.stringify(result));
   });
   await expect(workspaces).toHaveCount(0);

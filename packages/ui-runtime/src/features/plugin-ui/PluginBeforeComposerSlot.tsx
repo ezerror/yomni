@@ -9,7 +9,7 @@ import { HostToolRenderer } from "./HostToolRenderer";
 /** Session-scoped inline plugin surfaces above the native chat input. */
 export function PluginBeforeComposerSlot() {
   const { sessionId } = usePluginUi();
-  const items = useUiPosition("pal.conversation.before-composer", {
+  const items = useUiPosition("yomni.conversation.before-composer", {
     active: !!sessionId,
   });
   if (!sessionId) return null;

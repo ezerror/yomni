@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-queue-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-queue-"));
 const id = randomUUID();
 const now = new Date().toISOString();
 const message = (content) => ({
@@ -71,7 +71,7 @@ try {
   ).toHaveCount(3);
   await page.screenshot({ path: join(data, "queue-layout.png") });
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" })),
   );
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
@@ -133,7 +133,7 @@ try {
   const retryFailure = await page.evaluate(
     async ({ id, profileId }) => {
       try {
-        const result = await window.pal.runs.retryQueued({
+        const result = await window.yomni.runs.retryQueued({
           sessionId: id,
           projectId: "default",
           selection: {
@@ -177,7 +177,7 @@ try {
   const rejected = await page.evaluate(
     async ({ id, messageId }) => {
       try {
-        await window.pal.conversations.changeQueuedInput(
+        await window.yomni.conversations.changeQueuedInput(
           id,
           "default",
           messageId,
@@ -207,7 +207,7 @@ try {
   // Remove through the real host API while the renderer still has its snapshot.
   await page.evaluate(
     async ({ id, messageId }) => {
-      await window.pal.conversations.changeQueuedInput(
+      await window.yomni.conversations.changeQueuedInput(
         id,
         "default",
         messageId,
@@ -240,7 +240,7 @@ try {
   // The final remaining item can disappear without unmounting the editor.
   await page.evaluate(
     async ({ id, messageId }) => {
-      await window.pal.conversations.changeQueuedInput(
+      await window.yomni.conversations.changeQueuedInput(
         id,
         "default",
         messageId,
@@ -274,7 +274,7 @@ try {
   await page.getByRole("button", { name: "清空剩余队列", exact: true }).click();
   await page.evaluate(
     async ({ id, messageId }) => {
-      await window.pal.conversations.changeQueuedInput(
+      await window.yomni.conversations.changeQueuedInput(
         id,
         "default",
         messageId,

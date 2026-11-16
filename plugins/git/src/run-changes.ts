@@ -468,7 +468,7 @@ export class WorkspaceChangeReview {
   }
   summary(review: ChangeReview): Omit<RunChangesSummary, "owner" | "runId"> {
     return {
-      panelId: "pal.git.panel",
+      panelId: "yomni.git.panel",
       resource: JSON.stringify({ runId: review.runId }),
       files: review.files.map(
         ({

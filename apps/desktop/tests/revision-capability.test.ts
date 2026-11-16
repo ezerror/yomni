@@ -24,10 +24,10 @@ it("does not inject removed history, revision or observation request ports even 
     [
       "test.allowed",
       [
-        "pal.plugins.manage",
-        "pal.history.read",
-        "pal.runs.observe",
-        "pal.models.generate",
+        "yomni.plugins.manage",
+        "yomni.history.read",
+        "yomni.runs.observe",
+        "yomni.models.generate",
       ],
     ],
     ["test.denied", []],

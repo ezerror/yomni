@@ -158,7 +158,7 @@ describe("service channels", () => {
         apiVersion: 1,
         methods: {
           run: {
-            requiredPermissions: ["pal.process.spawn"],
+            requiredPermissions: ["yomni.process.spawn"],
             call: async () => true,
           },
         },

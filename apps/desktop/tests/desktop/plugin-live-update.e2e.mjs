@@ -6,7 +6,7 @@ import { join, resolve, relative, isAbsolute } from "node:path";
 import { c } from "tar";
 import { setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-live-update-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-live-update-"));
 const id = "example.live-update";
 async function archive(version) {
   const root = join(data, `v${version}`);
@@ -19,16 +19,16 @@ async function archive(version) {
       version,
       type: "commonjs",
       exports: "./dist/index.cjs",
-      pal: {
+      yomni: {
         id,
         apiVersion: 1,
         runtime: "node",
-        manifest: "./pal-manifest.json",
+        manifest: "./yomni-manifest.json",
       },
     }),
   );
   await writeFile(
-    join(pkg, "pal-manifest.json"),
+    join(pkg, "yomni-manifest.json"),
     JSON.stringify({
       title: "Live update fixture",
       permissions: [],
@@ -73,9 +73,9 @@ try {
       });
     }, file);
     const result = await page.evaluate(async () => {
-      const planned = await window.pal.plugins.market.importPackage();
+      const planned = await window.yomni.plugins.market.importPackage();
       if (!planned.ok || !planned.value) return { planned };
-      const confirmed = await window.pal.plugins.market.confirmInstall(
+      const confirmed = await window.yomni.plugins.market.confirmInstall(
         planned.value.token,
       );
       return { planned, confirmed };
@@ -84,14 +84,14 @@ try {
     assert.equal(result.confirmed.ok, true, JSON.stringify(result.confirmed));
     if (index === 0) {
       const enabled = await page.evaluate(
-        (pluginId) => window.pal.plugins.setEnabled(pluginId, true),
+        (pluginId) => window.yomni.plugins.setEnabled(pluginId, true),
         id,
       );
       assert.equal(enabled.ok, true, JSON.stringify(enabled));
     }
     const status = await page.evaluate(async (pluginId) => {
-      const project = (await window.pal.projects.list()).activeId;
-      return (await window.pal.plugins.list(project)).plugins.find(
+      const project = (await window.yomni.projects.list()).activeId;
+      return (await window.yomni.plugins.list(project)).plugins.find(
         (plugin) => plugin.manifest.id === pluginId,
       );
     }, id);
@@ -101,7 +101,7 @@ try {
     if (index === 0)
       await page.evaluate(() => {
         window.__liveUpdateChanges = [];
-        window.pal.plugins.onUiChanged((event) =>
+        window.yomni.plugins.onUiChanged((event) =>
           window.__liveUpdateChanges.push(event),
         );
       });

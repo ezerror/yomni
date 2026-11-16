@@ -86,7 +86,7 @@ import { scopedUiSession } from "../../../packages/ui-runtime/src/features/plugi
 const descriptor = {
   id: "fixture.project-view",
   owner: "fixture",
-  slot: "pal.conversation.composer.dock",
+  slot: "yomni.conversation.composer.dock",
   scope: "project",
 } as PluginUiDescriptor;
 const flush = async () => {

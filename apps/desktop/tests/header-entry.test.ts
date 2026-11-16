@@ -9,7 +9,7 @@ it("admits a plugin-owned header with no host button label or card content and d
     "fixture",
     {
       id: "fixture.entry",
-      slot: "pal.conversation.header",
+      slot: "yomni.conversation.header",
       hostRenderer: "entry",
       requiredPermissions: [],
       actions: ["open-own-panel"],
@@ -50,7 +50,7 @@ it("rejects legacy header frontends that require the removed host-owned card", (
       "fixture",
       {
         id: "fixture.entry",
-        slot: "pal.conversation.header",
+        slot: "yomni.conversation.header",
         frontend: "legacy",
         requiredPermissions: [],
         render: async () => ({ title: "Legacy", children: [] }),

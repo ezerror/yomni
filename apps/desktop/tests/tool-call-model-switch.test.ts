@@ -41,7 +41,7 @@ import {
 } from "./fixtures/conversation-runtime";
 
 it("continues calling tools across account/API switches after closing and reopening saved history", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-model-switch-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-model-switch-"));
   const calls: { protocol: string; body: any }[] = [];
   const executions: { id: string; turn: number }[] = [];
   const approvedNames: string[] = [];
@@ -61,11 +61,11 @@ it("continues calling tools across account/API switches after closing and reopen
       expect(body.tools).toHaveLength(2);
       expect(JSON.stringify(body.tools)).not.toContain("Lookup fixture data");
       const router = body.tools.find(
-        (tool: any) => (tool.function?.name ?? tool.name) === "pal_tool_call",
+        (tool: any) => (tool.function?.name ?? tool.name) === "yomni_tool_call",
       );
       expect(router).toBeDefined();
       const searching = round === 0;
-      const callName = searching ? "pal_tool_search" : "pal_tool_call";
+      const callName = searching ? "yomni_tool_search" : "yomni_tool_call";
       const routedInput = searching
         ? { query: "lookup" }
         : { tool: "lookup", input: { turn } };
@@ -275,11 +275,11 @@ it("continues calling tools across account/API switches after closing and reopen
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.models.providers.publish", "pal.models.generate"],
+      permissions: ["yomni.models.providers.publish", "yomni.models.generate"],
       declarations: {},
       consumes: {
         registry: {
-          contract: "pal.models.providers",
+          contract: "yomni.models.providers",
           apiVersion: 1,
           autoBind: true,
         },
@@ -393,14 +393,14 @@ it("continues calling tools across account/API switches after closing and reopen
               tools: tools.map((tool) => tool.definition),
               provides: {
                 "fixture.tools.provider": {
-                  contract: "pal.tools.provider",
+                  contract: "yomni.tools.provider",
                   apiVersion: 1,
                   transport: "reference",
                 },
               },
               consumes: {
                 toolAuthorizations: {
-                  contract: "pal.tools.authorizations",
+                  contract: "yomni.tools.authorizations",
                   apiVersion: 1,
                   transport: "reference",
                   optional: true,

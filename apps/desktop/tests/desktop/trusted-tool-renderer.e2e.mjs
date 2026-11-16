@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-trusted-renderer-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-trusted-renderer-"));
 const plugins = bundledPluginPath("");
 const server = createServer(async (request, response) => {
   let body = "";
@@ -55,7 +55,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(
     async (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Test",
         protocol: "openai-chat",
         baseUrl,
@@ -95,9 +95,9 @@ try {
       BrowserWindow.getAllWindows()[0]?.contentView.children.length,
   );
   assert.equal(nativeViewsAfter, nativeViewsBefore);
-  const project = await page.evaluate(() => window.pal.projects.list());
+  const project = await page.evaluate(() => window.yomni.projects.list());
   await page.evaluate(
-    (id) => window.pal.plugins.setEnabled("pal.todo", false),
+    (id) => window.yomni.plugins.setEnabled("yomni.todo", false),
     project.activeId,
   );
   await expect(page.locator(".mu-tool-execution")).toHaveCount(0);

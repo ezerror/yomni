@@ -10,10 +10,10 @@ import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 const host = resolve(import.meta.dirname, "../..");
 process.chdir(host);
 const require = createRequire(join(host, "package.json"));
-const data = await mkdtemp(join(tmpdir(), "pal-workflow-workbench-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-workflow-workbench-"));
 const oldWorkflowPath = join(
   data,
-  "data/plugins/storage/pal.workflow/workflows.json",
+  "data/plugins/storage/yomni.workflow/workflows.json",
 );
 const oldWorkflowData = JSON.stringify({
   version: 1,
@@ -21,16 +21,16 @@ const oldWorkflowData = JSON.stringify({
   tasks: [],
   modes: { old: true },
 });
-await mkdir(join(data, "data/plugins/storage/pal.workflow"), {
+await mkdir(join(data, "data/plugins/storage/yomni.workflow"), {
   recursive: true,
 });
 await writeFile(oldWorkflowPath, oldWorkflowData);
 const artifacts = join(host, "artifacts/workflow-workbench");
 await mkdir(artifacts, { recursive: true });
 const bundled = await prepareBundledPlugins([
-  "pal.workflow",
-  "pal.default-agent",
-  "pal.agents",
+  "yomni.workflow",
+  "yomni.default-agent",
+  "yomni.agents",
 ]);
 const requests = [];
 const server = createServer(async (request, response) => {
@@ -76,11 +76,11 @@ try {
     env,
   });
   page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
-  const account = await page.evaluate(() => window.pal.userAccounts.session());
+  await page.waitForFunction(() => !!window.yomni);
+  const account = await page.evaluate(() => window.yomni.userAccounts.session());
   if (account.setupRequired)
     await page.evaluate(() =>
-      window.pal.userAccounts.setup({
+      window.yomni.userAccounts.setup({
         username: "workflow-test",
         displayName: "Workflow test",
         password: "isolated-workflow-test-2026",
@@ -109,9 +109,9 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   const baseUrl = `http://127.0.0.1:${server.address().port}/v1`;
   await page.evaluate(async (baseUrl) => {
-    localStorage.setItem("pal.locale", "en");
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" }));
-    await window.pal.models.saveProfile({
+    localStorage.setItem("yomni.locale", "en");
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "light" }));
+    await window.yomni.models.saveProfile({
       name: "Workflow fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -141,10 +141,10 @@ try {
         },
       },
     });
-    for (const id of ["pal.workflow", "pal.default-agent", "pal.agents"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+    for (const id of ["yomni.workflow", "yomni.default-agent", "yomni.agents"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
-      const enabled = await window.pal.plugins.setEnabled(
+      const enabled = await window.yomni.plugins.setEnabled(
         id,
         true,
         ticket.value.token,
@@ -154,7 +154,7 @@ try {
   }, baseUrl);
   await page.evaluate(
     async (executable) => {
-      const connection = await window.pal.connections.save({
+      const connection = await window.yomni.connections.save({
         name: "Workflow CLI fixture",
         adapterId: "codex",
         executable,
@@ -162,7 +162,7 @@ try {
         enabled: true,
         models: ["workflow-cli-a", "workflow-cli-b"],
       });
-      await window.pal.connections.inspect(connection.id);
+      await window.yomni.connections.inspect(connection.id);
     },
     join(host, "tests/fixtures/workflow-cli-rpc.mjs"),
   );
@@ -173,12 +173,12 @@ try {
       .getByRole("navigation", { name: /Workbench navigation|工作台导航/ })
       .getByRole("button", { name: label, exact: true })
       .click();
-    await expect(page.locator(".pal-wf-workbench")).toBeVisible();
+    await expect(page.locator(".yomni-wf-workbench")).toBeVisible();
   };
   const snapshot = () =>
     page.evaluate(() =>
-      window.pal.plugins.uiRequest({
-        id: "pal.workflow.workbench",
+      window.yomni.plugins.uiRequest({
+        id: "yomni.workflow.workbench",
         projectId: "default",
         sessionId: "",
         locale: "en",
@@ -195,8 +195,8 @@ try {
   // Exercise the real independent settings page, not only the store/schema fixtures.
   await page.evaluate(() =>
     window.dispatchEvent(
-      new CustomEvent("pal.open-settings", {
-        detail: { pluginId: "pal.agents" },
+      new CustomEvent("yomni.open-settings", {
+        detail: { pluginId: "yomni.agents" },
       }),
     ),
   );
@@ -209,7 +209,7 @@ try {
           .pages()
           .find(
             (candidate) =>
-              candidate.url().startsWith("pal-plugin-ui://") &&
+              candidate.url().startsWith("yomni-plugin-ui://") &&
               candidate.url().includes("settings.html"),
           );
         return !!settings;
@@ -235,7 +235,7 @@ try {
       "已保存，将在新会话中生效",
     );
     const savedRole = await settings.evaluate(() =>
-      palPlugin.command.execute("pal.agents.settings.read", {}),
+      yomniPlugin.command.execute("yomni.agents.settings.read", {}),
     );
     assert.equal(
       savedRole.rows.find((row) => row.id === "planner").selection
@@ -260,14 +260,14 @@ try {
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
   const descriptors = await page.evaluate(() =>
-    window.pal.plugins.uiList("default", ""),
+    window.yomni.plugins.uiList("default", ""),
   );
-  assert(!descriptors.some((item) => item.id === "pal.workflow.panel"));
+  assert(!descriptors.some((item) => item.id === "yomni.workflow.panel"));
   assert(
     descriptors.some(
       (item) =>
-        item.id === "pal.workflow.workbench" &&
-        item.slot === "pal.ui.workbench",
+        item.id === "yomni.workflow.workbench" &&
+        item.slot === "yomni.ui.workbench",
     ),
   );
   await open();
@@ -282,8 +282,8 @@ try {
   await expect(
     page.locator('.react-flow__node[data-id="manual-trigger"]'),
   ).toBeVisible();
-  const workbenchBounds = await page.locator(".pal-wf-workbench").boundingBox();
-  const canvasBounds = await page.locator(".pal-wf-fill").boundingBox();
+  const workbenchBounds = await page.locator(".yomni-wf-workbench").boundingBox();
+  const canvasBounds = await page.locator(".yomni-wf-fill").boundingBox();
   assert(
     Math.abs(canvasBounds.width - workbenchBounds.width) < 4,
     "Canvas must fill the desktop workbench width",
@@ -361,14 +361,14 @@ try {
     page.getByRole("textbox", { name: "Message", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: /Open.*Workflow node/ }).click();
-  await expect(page.locator(".pal-wf-side-panel")).toBeVisible();
+  await expect(page.locator(".yomni-wf-side-panel")).toBeVisible();
   await capture("desktop-executor-source-canvas");
   await open();
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
   await open();
   await page
-    .locator(".pal-wf-definition-grid")
+    .locator(".yomni-wf-definition-grid")
     .getByRole("button", { name: "Selected reviewer workflow", exact: true })
     .click();
   await page.locator('.react-flow__node[data-id="task-1"]').click();
@@ -415,7 +415,7 @@ try {
     (flow) => flow.id !== first.id && flow.id !== second.id,
   );
   const bound = await page.evaluate(
-    (id) => window.pal.conversations.get(id),
+    (id) => window.yomni.conversations.get(id),
     third.nodes["task-1"].sessionId,
   );
   assert(bound.ok && bound.value);
@@ -450,19 +450,19 @@ try {
     page.getByRole("menuitem", { name: "Edit workflow", exact: true }),
   ).toHaveCount(0);
   await page.evaluate(() => {
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" }));
-    localStorage.setItem("pal.locale", "zh-CN");
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" }));
+    localStorage.setItem("yomni.locale", "zh-CN");
   });
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
   await open("工作流");
-  await expect(page.locator(".pal-wf-workbench")).toHaveAttribute(
+  await expect(page.locator(".yomni-wf-workbench")).toHaveAttribute(
     "data-theme",
     "dark",
   );
   await capture("desktop-list-dark");
   await page
-    .locator(".pal-wf-definition-grid")
+    .locator(".yomni-wf-definition-grid")
     .getByRole("button", { name: "Selected reviewer workflow", exact: true })
     .click();
   await page.locator('.react-flow__node[data-id="task-1"]').click();
@@ -478,7 +478,7 @@ try {
   await page.waitForFunction(() => innerWidth <= 800);
   await capture("desktop-editor-dark-narrow");
   const overflow = await page
-    .locator(".pal-wf-workbench")
+    .locator(".yomni-wf-workbench")
     .evaluate((root) => root.scrollWidth - root.clientWidth);
   assert(overflow <= 1, `Workflow workbench overflows by ${overflow}px`);
 
@@ -489,8 +489,8 @@ try {
       ?.setSize(1400, 900),
   );
   await page.evaluate(() => {
-    localStorage.setItem("pal.locale", "en");
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" }));
+    localStorage.setItem("yomni.locale", "en");
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "light" }));
   });
   await page.reload();
   await expect(page.locator(".workspace")).toBeVisible();
@@ -537,7 +537,7 @@ try {
     await expect(page.locator(".workspace")).toBeVisible();
     await open();
     await page
-      .locator(".pal-wf-definition-grid")
+      .locator(".yomni-wf-definition-grid")
       .getByRole("button", { name: cliWorkflowName, exact: true })
       .click();
     await page.locator('.react-flow__node[data-id="task-1"]').click();

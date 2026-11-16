@@ -12,7 +12,7 @@ import { ProjectClient } from "../../../tools/test-fixtures/project-client";
 import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 
 it("reconnects the read projection with durable cleanup intact and acknowledges it through the new connection", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-project-client-cleanup-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-project-client-cleanup-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -36,7 +36,7 @@ it("reconnects the read projection with durable cleanup intact and acknowledges 
         apiVersion: 1,
         main: "test",
         declarations: {},
-        permissions: ["pal.app-projects.read", "pal.app-projects.write"],
+        permissions: ["yomni.app-projects.read", "yomni.app-projects.write"],
         consumes: {
           catalog: { ...PROJECT_CATALOG_CONTRACT, autoBind: true },
           operations: { ...PROJECT_OPERATIONS_CONTRACT, autoBind: true },
@@ -73,7 +73,7 @@ it("reconnects the read projection with durable cleanup intact and acknowledges 
     await projects.markPluginCleanupDone(id);
     expect(
       JSON.parse(
-        await readFile(join(root, "pal.app-projects/catalog.json"), "utf8"),
+        await readFile(join(root, "yomni.app-projects/catalog.json"), "utf8"),
       ).pendingPluginCleanupIds,
     ).toEqual([]);
     expect(projects.pendingPluginCleanupIds()).toEqual([]);

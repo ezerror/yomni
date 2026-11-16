@@ -24,8 +24,9 @@ import {
 import { networkSource } from "./platform/network-source";
 import { NativeNetworkAdapter } from "./platform/native-network";
 import { storageSource, measureNativeStorage } from "./platform/storage-source";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { profilePaths } from "./infrastructure/profile-paths";
+import { migrateYomniProfile } from "./infrastructure/yomni-migration";
 import {
   restoredWindow,
   trackWorkspaceWindow,
@@ -124,18 +125,41 @@ async function trustedShippedPlugins(root: string, configFile: string) {
 app.setName(branding.name);
 if (process.platform === "win32") app.setAppUserModelId(branding.appId);
 // Yomni's profile root is separate from Electron's Chromium-managed directory.
-const paths = profilePaths(
-  (process.env.YOMNI_DATA_DIR ?? process.env.PAL_DATA_DIR) ||
-    (process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA) ||
-    join(app.getPath("home"), ".pal"),
-);
+const home = app.getPath("home");
+const requestedProfile = process.env.YOMNI_DATA_DIR || process.env.YOMNI_TEST_DATA || process.env.PAL_DATA_DIR || process.env.PAL_TEST_DATA;
+const explicitProfile = requestedProfile && resolve(requestedProfile) !== join(home, ".yomni") ? requestedProfile : undefined;
+const legacyProfile = explicitProfile || join(home, ".pal");
+let holdingLegacyProfile = false;
+if (existsSync(legacyProfile) && !existsSync(join(explicitProfile || join(home, ".yomni"), ".yomni-migration-v1.json"))) {
+  app.setPath("userData", profilePaths(legacyProfile).electron);
+  holdingLegacyProfile = app.requestSingleInstanceLock();
+  if (!holdingLegacyProfile) {
+    dialog.showErrorBox("Yomni upgrade", "Close the application using this profile, then restart Yomni to migrate your data.");
+    app.exit(1);
+  }
+}
+let migratedProfile: string;
+try { migratedProfile = migrateYomniProfile(home, explicitProfile, () => {
+  if (holdingLegacyProfile) { app.releaseSingleInstanceLock(); holdingLegacyProfile = false; }
+}); }
+catch (error) {
+  console.error("Yomni profile upgrade failed", error);
+  dialog.showErrorBox("Yomni upgrade", "Your original profile has been preserved. Close other instances, check free disk space and restart Yomni to finish the upgrade. If this repeats, restore the original profile or inspect the startup log.");
+  app.exit(1);
+  throw error;
+}
+const paths = profilePaths(migratedProfile);
+if (holdingLegacyProfile) app.releaseSingleInstanceLock();
 for (const directory of [paths.electron, paths.logs])
   mkdirSync(directory, { recursive: true });
 app.setPath("userData", paths.electron);
 
 protocol.registerSchemesAsPrivileged([
+  // Read-only upgrade origins are registered before Chromium starts.
+  { scheme: "pal-application", privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  { scheme: "pal-plugin-ui", privileges: { standard: true, secure: true, supportFetchAPI: true } },
   {
-    scheme: "pal-application",
+    scheme: "yomni-application",
     privileges: {
       standard: true,
       secure: true,
@@ -144,15 +168,15 @@ protocol.registerSchemesAsPrivileged([
     },
   },
   {
-    scheme: "pal-sandbox-document",
+    scheme: "yomni-sandbox-document",
     privileges: { standard: true, secure: true },
   },
   {
-    scheme: "pal-plugin-document",
+    scheme: "yomni-plugin-document",
     privileges: { standard: true, secure: true },
   },
   {
-    scheme: "pal-plugin-ui",
+    scheme: "yomni-plugin-ui",
     privileges: {
       standard: true,
       secure: true,
@@ -173,7 +197,7 @@ let pendingApplicationInput = {
   cwd: process.cwd(),
 };
 const primaryInstance =
-  !!(process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA) ||
+  !!(process.env.YOMNI_TEST_DATA) ||
   app.requestSingleInstanceLock();
 if (!primaryInstance) {
   app.quit();
@@ -247,7 +271,7 @@ app.whenReady().then(async () => {
   const startupStages: { stage: string; ms: number }[] = [];
   const startupMark = (stage: string) => {
     if (
-      (process.env.YOMNI_STARTUP_PROFILE ?? process.env.PAL_STARTUP_PROFILE) ===
+      (process.env.YOMNI_STARTUP_PROFILE) ===
       "1"
     )
       startupStages.push({ stage, ms: Math.round(process.uptime() * 1000) });
@@ -263,14 +287,14 @@ app.whenReady().then(async () => {
   const selectedPluginRoot =
     pluginDirectoryArgument(process.argv) ??
     process.env.YOMNI_PLUGINS_DIR ??
-    process.env.PAL_PLUGINS_DIR;
+    process.env.YOMNI_PLUGINS_DIR;
   const trustedCorePluginsDirectory =
     process.env.YOMNI_TRUSTED_CORE_PLUGINS_DIR ??
-    process.env.PAL_TRUSTED_CORE_PLUGINS_DIR;
+    process.env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
   const configurationOverride =
-    process.env.YOMNI_CONFIG ?? process.env.PAL_CONFIG;
+    process.env.YOMNI_CONFIG;
   const developmentBridgeDirectory =
-    process.env.YOMNI_DEV_BRIDGE_DIR ?? process.env.PAL_DEV_BRIDGE_DIR;
+    process.env.YOMNI_DEV_BRIDGE_DIR;
   const bundledRoot = await (app.isPackaged || !selectedPluginRoot
     ? productPluginRoot(
         shippedPlugins,
@@ -497,13 +521,13 @@ app.whenReady().then(async () => {
         __dirname,
         selectedPluginRoot,
         process.env.YOMNI_DEFAULT_CONFIG ??
-          process.env.PAL_DEFAULT_CONFIG ??
+          process.env.YOMNI_DEFAULT_CONFIG ??
           bundledConfig,
         bundledRoot,
       ),
       development:
         !app.isPackaged &&
-        !!(process.env.YOMNI_DEV_BRIDGE_DIR ?? process.env.PAL_DEV_BRIDGE_DIR),
+        !!(process.env.YOMNI_DEV_BRIDGE_DIR),
       configurationWorkspace: async (projectId, sessionId) =>
         (
           await workspaceBindings.context({
@@ -522,7 +546,7 @@ app.whenReady().then(async () => {
                 ? resolve(trustedCorePluginsDirectory)
                 : bundledRoot,
               process.env.YOMNI_DEFAULT_CONFIG ??
-                process.env.PAL_DEFAULT_CONFIG ??
+                process.env.YOMNI_DEFAULT_CONFIG ??
                 resolve(__dirname, "../../config/default.yml"),
             )
           : {},
@@ -572,6 +596,7 @@ app.whenReady().then(async () => {
   await plugins.refresh();
   startupMark("plugins-initialized");
   applicationWindows = new PluginWindowHost({
+    userData: paths.electron,
     delivery: windowDelivery,
     preload: join(__dirname, "../preload/application.cjs"),
     select: (slot) => plugins.windowFrontend(slot),
@@ -691,10 +716,10 @@ app.whenReady().then(async () => {
   let closed = false;
   const shutdownMark = (phase: string) => {
     if (
-      (process.env.YOMNI_STARTUP_PROFILE ?? process.env.PAL_STARTUP_PROFILE) ===
+      (process.env.YOMNI_STARTUP_PROFILE) ===
       "1"
     )
-      console.info("[pal.shutdown]", phase);
+      console.info("[yomni.shutdown]", phase);
   };
   // Drain the owners while Node is running normally, then enter Electron quit.
   // Every UI uses the same application port; closing a window still asks its UI.
@@ -725,10 +750,10 @@ app.whenReady().then(async () => {
   });
   startupMark("services-initialized");
   if (
-    (process.env.YOMNI_STARTUP_PROFILE ?? process.env.PAL_STARTUP_PROFILE) ===
+    (process.env.YOMNI_STARTUP_PROFILE) ===
     "1"
   )
-    console.info("[pal.startup]", JSON.stringify(startupStages));
+    console.info("[yomni.startup]", JSON.stringify(startupStages));
   applicationReady = true;
   showMainWindow();
   if (!app.isPackaged && developmentBridgeDirectory) {

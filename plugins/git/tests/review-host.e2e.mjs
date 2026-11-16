@@ -13,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
 import { prepareBundledPlugins } from "../../../tools/bundled-plugins.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-review-host-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-review-host-"));
 const artifacts = resolve("artifacts/desktop/git-panel-host");
 await mkdir(artifacts, { recursive: true });
 const workspace = join(data, "workspace");
@@ -28,7 +28,7 @@ git("add", ".");
 git("commit", "-m", "Initial docs");
 await writeFile(join(workspace, "help.md"), "# Help\r\nUpdated text\r\n");
 const bundled = await prepareBundledPlugins(
-  ["pal.git", "pal.file-manager", "pal.terminal"],
+  ["yomni.git", "yomni.file-manager", "yomni.terminal"],
   join(data, "bundle"),
 );
 await mkdir(join(data, "plugins"));
@@ -40,7 +40,7 @@ for (const name of ["file-manager", "terminal"])
   );
 {
   const source = resolve(
-    (process.env.YOMNI_TEST_REVIEW_DIRECTORY ?? process.env.PAL_TEST_REVIEW_DIRECTORY) ?? "../../plugins/git",
+    (process.env.YOMNI_TEST_REVIEW_DIRECTORY) ?? "../../plugins/git",
   );
   await symlink(
     source,
@@ -80,8 +80,8 @@ const session = {
       createdAt: now,
       uiAttachments: [
         {
-          owner: "pal.git",
-          id: "pal.git.panel",
+          owner: "yomni.git",
+          id: "yomni.git.panel",
           resource: JSON.stringify({ runId }),
         },
       ],
@@ -104,7 +104,7 @@ for (const file of capturedFiles)
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const captureDirectory = join(
   data,
-  "plugin-storage/pal.git/turn-changes",
+  "plugin-storage/yomni.git/turn-changes",
   digest(id),
 );
 await mkdir(captureDirectory, { recursive: true });
@@ -176,15 +176,15 @@ try {
   app = await electron.launch({ args: [bootstrap], env });
   page = await app.firstWindow();
   page.setDefaultTimeout(12000);
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   )
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "review-test",
           displayName: "Review test",
           password,
@@ -226,9 +226,9 @@ try {
     else errors.push(m.text());
   });
   await page.evaluate(async () => {
-    for (const id of ["pal.git", "pal.terminal", "pal.file-manager"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.git", "yomni.terminal", "yomni.file-manager"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page
@@ -243,10 +243,10 @@ try {
     .click();
   await page.evaluate(
     (sessionId) =>
-      window.pal.plugins.setDefaultProvider({
-        capability: "pal.files.open",
+      window.yomni.plugins.setDefaultProvider({
+        capability: "yomni.files.open",
         version: 1,
-        provider: "pal.file-manager.panel",
+        provider: "yomni.file-manager.panel",
         projectId: "default",
         sessionId,
       }),

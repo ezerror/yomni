@@ -9,7 +9,7 @@ import type { ToolDefinition } from "@yomni/contracts/agent";
  * declared once, in the manifest, and the plugin code only supplies behaviour.
  *
  * ```ts
- * import manifest from "../pal-manifest.json";
+ * import manifest from "../yomni-manifest.json";
  * import { declaredTool } from "@yomni/plugin-sdk";
  *
  * const definition = declaredTool(manifest, "todo_manage");

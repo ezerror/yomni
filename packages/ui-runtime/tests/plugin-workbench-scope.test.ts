@@ -73,7 +73,7 @@ import { Button } from "@yomni/ui/primitives";
 const descriptor = {
   id: "fixture.workbench",
   owner: "fixture",
-  slot: "pal.ui.workbench",
+  slot: "yomni.ui.workbench",
   workbench: { title: "Fixture" },
 } satisfies PluginUiDescriptor;
 const ownerResolver = hooks.resolveProjectId;

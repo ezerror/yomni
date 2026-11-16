@@ -8,7 +8,7 @@ import {
   type ModelInferenceResult,
   type ModelInferenceOutputEvent,
 } from "@yomni/contracts/model-inference";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { inference } from "./inference";
 import { MODEL_ENDPOINT_CONTRACT } from "@yomni/contracts/model-endpoint";
 import { discover, test } from "./configuration";
@@ -46,7 +46,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_EMBEDDINGS_CONTRACT,
         methods: {
           embed: {
-            requiredPermissions: ["pal.models.generate"],
+            requiredPermissions: ["yomni.models.generate"],
             call: (input, context) => background.embed(input, context),
           },
         },
@@ -55,7 +55,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_WORKER_TRANSPORT_CONTRACT,
         methods: {
           lease: {
-            requiredPermissions: ["pal.models.generate"],
+            requiredPermissions: ["yomni.models.generate"],
             call: (input, context) => background.lease(input, context),
           },
         },
@@ -67,11 +67,11 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_ENDPOINT_CONTRACT,
         methods: {
           discover: {
-            requiredPermissions: ["pal.models.write"],
+            requiredPermissions: ["yomni.models.write"],
             call: (input, context) => discover(host, input, context),
           },
           test: {
-            requiredPermissions: ["pal.models.write"],
+            requiredPermissions: ["yomni.models.write"],
             call: (input, context) => test(host, input, context),
           },
         },

@@ -276,7 +276,7 @@ export class AssistantMemoryService {
       executable,
       join(root, "worker.py"),
       join(this.location(id), "memory.sqlite"),
-      `pal_${this.namespace(id).slice(0, 24)}`,
+      `yomni_${this.namespace(id).slice(0, 24)}`,
       this.ports.workspace?.(id) ?? join(this.location(id), "workspace"),
       async (request, signal) => {
         if (!this.ports.model) {
@@ -535,7 +535,7 @@ export class AssistantMemoryService {
     return (
       await this.call<Omit<AssistantMemoryEntry, "assistantId">[]>(
         id,
-        "pal_list",
+        "yomni_list",
         {},
         false,
         false,
@@ -584,7 +584,7 @@ export class AssistantMemoryService {
     if (!input.text.trim()) throw new Error("Provide the memory to save");
     const entry = await this.call<Omit<AssistantMemoryEntry, "assistantId">>(
       id,
-      "pal_save",
+      "yomni_save",
       { ...input, kind: input.kind ?? "note" },
       false,
       false,
@@ -600,7 +600,7 @@ export class AssistantMemoryService {
   ): Promise<boolean> {
     const result = await this.call<boolean>(
       id,
-      "pal_remove",
+      "yomni_remove",
       { id: entryId },
       false,
       false,
@@ -620,7 +620,7 @@ export class AssistantMemoryService {
       Omit<AssistantMemoryEntry, "assistantId">[]
     >(
       id,
-      "pal_search",
+      "yomni_search",
       { query, limit: options.limit ?? 12 },
       false,
       false,
@@ -644,7 +644,7 @@ export class AssistantMemoryService {
     if (maxChars <= 0) return "";
     return this.call<string>(
       id,
-      "pal_recall",
+      "yomni_recall",
       { query, maxChars, sessionId },
       false,
       false,

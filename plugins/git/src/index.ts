@@ -3,7 +3,7 @@ import type { PluginContext } from "@yomni/contracts/plugin";
 import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { withCommands } from "./adapters/host";
 import { ReviewCommands, type ReviewInput } from "./commands/review";
 import { WorkspaceChangeReview } from "./run-changes";
@@ -24,7 +24,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           ...definition,
           visibility: definition.visibility as "public" | "private",
           run: async (input, execution) => {
-            if (definition.id === "pal.git.project.load")
+            if (definition.id === "yomni.git.project.load")
               return executeWithCommands(execution.command, async () => {
                 const root = await repository(execution.context).catch(
                   (error) => {
@@ -47,30 +47,30 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                   files: current.files.length,
                 };
               });
-            if (definition.id === "pal.git.project.open") {
+            if (definition.id === "yomni.git.project.open") {
               if (!host.panels)
                 throw new Error("Review navigation unavailable");
               await host.panels.open(
-                "pal.git.panel",
+                "yomni.git.panel",
                 undefined,
                 execution.context,
               );
               return { opened: true };
             }
-            if (definition.id === "pal.git.review.preview")
+            if (definition.id === "yomni.git.review.preview")
               return commands.preview(input as ReviewInput, execution);
-            if (definition.id === "pal.git.review.open") {
+            if (definition.id === "yomni.git.review.open") {
               const { runId } = input as ReviewInput;
               if (!runId || !host.panels)
                 throw new Error("Review navigation unavailable");
               await host.panels.open(
-                "pal.git.panel",
+                "yomni.git.panel",
                 undefined,
                 execution.context,
               );
               return { opened: true };
             }
-            return definition.id === "pal.git.review.patch"
+            return definition.id === "yomni.git.review.patch"
               ? commands.patch(input as ReviewInput, execution)
               : commands.load(input as ReviewInput, execution);
           },

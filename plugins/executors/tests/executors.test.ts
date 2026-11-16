@@ -33,7 +33,7 @@ async function built(name: string): Promise<PluginSource> {
     resourcePath: root,
     manifest: parsePluginPackage(
       JSON.parse(await readFile(join(root, "package.json"), "utf8")),
-      JSON.parse(await readFile(join(root, "pal-manifest.json"), "utf8")),
+      JSON.parse(await readFile(join(root, "yomni-manifest.json"), "utf8")),
     ).manifest,
     load: async () => {
       const path = require.resolve(join(root, "dist/index.cjs"));
@@ -66,7 +66,7 @@ function source(
         permissions: [EXECUTOR_READ_PERMISSION],
         optionalPermissions: [EXECUTOR_READ_PERMISSION],
         provides: {
-          [id + ".source"]: { contract: "pal.executors.source", apiVersion: 1 },
+          [id + ".source"]: { contract: "yomni.executors.source", apiVersion: 1 },
         },
       },
       load: async () => {
@@ -105,9 +105,9 @@ function source(
   };
 }
 async function fixture(sources: readonly PluginSource[]) {
-  const root = await mkdtemp(join(tmpdir(), "pal-executors-")),
+  const root = await mkdtemp(join(tmpdir(), "yomni-executors-")),
     wanted = new Set([
-      "pal.executors",
+      "yomni.executors",
       "test.consumer",
       ...sources.map((source) => source.manifest.id),
     ]);
@@ -134,7 +134,7 @@ async function fixture(sources: readonly PluginSource[]) {
       permissions: [EXECUTOR_READ_PERMISSION],
       consumes: {
         catalog: {
-          contract: "pal.conversations.executors",
+          contract: "yomni.conversations.executors",
           apiVersion: 1,
           autoBind: true,
         },
@@ -153,7 +153,7 @@ async function fixture(sources: readonly PluginSource[]) {
       .filter(
         (row) =>
           row.manifest.id === "test.consumer" ||
-          row.manifest.id === "pal.executors",
+          row.manifest.id === "yomni.executors",
       )
       .map((row) => row.state),
   ).toEqual(["active", "active"]);
@@ -182,7 +182,7 @@ const agent: ConversationExecutorDefinition = {
 it("loads the real default-agent source only when its public catalog is requested, without projects, models or runs", async () => {
   const h = await fixture([await built("default-agent")]);
   expect(
-    h.runtime.list().find((row) => row.manifest.id === "pal.default-agent")
+    h.runtime.list().find((row) => row.manifest.id === "yomni.default-agent")
       ?.state,
   ).toBe("inactive");
   const catalog = await h.client.list(h.context);
@@ -192,13 +192,13 @@ it("loads the real default-agent source only when its public catalog is requeste
       name: "Yomni",
       description: "Start a conversation with the selected model",
       kind: "default",
-      reference: { source: "pal.default-agent.executors", id: "default" },
+      reference: { source: "yomni.default-agent.executors", id: "default" },
     },
   ]);
   expect(
     await h.client.resolve(catalog.items[0]!.reference, h.context),
   ).toMatchObject({
-    owner: "pal.default-agent",
+    owner: "yomni.default-agent",
     definition: { kind: "default", revision: "1" },
   });
 });

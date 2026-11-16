@@ -14,7 +14,7 @@ import {
 } from "@yomni/contracts/network-transport";
 import { streamNetworkResponse } from "@yomni/plugin-sdk/network-transport";
 import { z } from "zod";
-export const NATIVE_NETWORK_OWNER = "pal.native-network";
+export const NATIVE_NETWORK_OWNER = "yomni.native-network";
 export interface NativeNetworkPorts {
   start(): void;
   close(): Promise<void>;
@@ -60,8 +60,8 @@ const request = z
   .strict();
 /** Native effects only: no settings file, domain startup stage, or plugin-specific proxy policy. */
 export function networkSource(ports: NativeNetworkPorts): PluginSource {
-  const read = "pal.native-network.read",
-    manage = "pal.native-network.manage";
+  const read = "yomni.native-network.read",
+    manage = "yomni.native-network.manage";
   const definitions = [
     {
       id: read,
@@ -101,12 +101,12 @@ export function networkSource(ports: NativeNetworkPorts): PluginSource {
       apiVersion: 1,
       version: "1.0.0",
       main: "embedded",
-      permissions: [read, manage, "pal.network.fetch"],
+      permissions: [read, manage, "yomni.network.fetch"],
       contributions: ["permissions", "services"],
       provides: {
-        "pal.native-network.status": NATIVE_NETWORK_STATUS_CONTRACT,
-        "pal.native-network.proxy": NATIVE_NETWORK_PROXY_CONTRACT,
-        "pal.native-network.transport": NATIVE_NETWORK_TRANSPORT_CONTRACT,
+        "yomni.native-network.status": NATIVE_NETWORK_STATUS_CONTRACT,
+        "yomni.native-network.proxy": NATIVE_NETWORK_PROXY_CONTRACT,
+        "yomni.native-network.transport": NATIVE_NETWORK_TRANSPORT_CONTRACT,
       },
       declarations: {
         provides: {
@@ -184,7 +184,7 @@ export function networkSource(ports: NativeNetworkPorts): PluginSource {
         return {
           permissions: definitions,
           services: {
-            "pal.native-network.status": {
+            "yomni.native-network.status": {
               ...NATIVE_NETWORK_STATUS_CONTRACT,
               methods: {
                 resolve: {
@@ -206,7 +206,7 @@ export function networkSource(ports: NativeNetworkPorts): PluginSource {
                 },
               },
             },
-            "pal.native-network.proxy": {
+            "yomni.native-network.proxy": {
               ...NATIVE_NETWORK_PROXY_CONTRACT,
               methods: {
                 configure: {
@@ -269,11 +269,11 @@ export function networkSource(ports: NativeNetworkPorts): PluginSource {
                 },
               },
             },
-            "pal.native-network.transport": {
+            "yomni.native-network.transport": {
               ...NATIVE_NETWORK_TRANSPORT_CONTRACT,
               methods: {
                 fetch: {
-                  requiredPermissions: ["pal.network.fetch"],
+                  requiredPermissions: ["yomni.network.fetch"],
 
                   call: async () => {
                     throw new Error("Use the network response stream");

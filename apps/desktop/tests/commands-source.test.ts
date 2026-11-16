@@ -108,10 +108,10 @@ it("invokes published menu and native commands through ordinary services with op
       }),
     });
     runtime.commands.register(
-      "pal.host.example",
+      "yomni.host.example",
       [
         {
-          id: "pal.host.example.echo",
+          id: "yomni.host.example.echo",
           title: "Echo",
           inputSchema: { type: "object" },
           requiredPermissions: [],
@@ -171,7 +171,7 @@ it("invokes published menu and native commands through ordinary services with op
     expect(seen).toEqual([{ sessionId: "session-only", locale: "en" }]);
     expect(
       await client.execute({
-        id: "pal.host.example.echo",
+        id: "yomni.host.example.echo",
         input: { value: 7 },
         workspacePath: "C:/chosen",
       }),

@@ -17,7 +17,7 @@ import {
 } from "@yomni/contracts/agent-support";
 import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
 import { agentSupportContributions } from "../../../packages/plugin-sdk/src/agent-support-provider";
-import { bindPluginModule } from "../../../packages/plugin-sdk/src/pal-binding";
+import { bindPluginModule } from "../../../packages/plugin-sdk/src/yomni-binding";
 import { readPluginManifest } from "./fixtures/plugin-package";
 import { pluginPath } from "../tools/workspace-paths.mjs";
 
@@ -52,7 +52,7 @@ async function fixture(
     catalogReads?: (pluginId?: string) => void;
   } = {},
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-agent-support-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-agent-support-"));
   const manager = readPluginManifest(directory);
   const enabled = new Set([
     manager.id,
@@ -134,15 +134,15 @@ async function fixture(
         consumes: Object.fromEntries(
           Object.values(manager.provides ?? {}).map((offer) => [
             {
-              "pal.agent-support.context": "context",
-              "pal.agent-support.prompts": "prompts",
-              "pal.agent-support.hooks": "hooks",
-              "pal.agent-support.lifecycle": "lifecycle",
-              "pal.agent-support.changes": "changes",
-              "pal.agent-support.cleanup-catalog": "cleanupCatalog",
-              "pal.agent-support.cleanups": "cleanups",
-              "pal.agent-support.observations": "observations",
-              "pal.agent-support.workspace-preparation": "workspace",
+              "yomni.agent-support.context": "context",
+              "yomni.agent-support.prompts": "prompts",
+              "yomni.agent-support.hooks": "hooks",
+              "yomni.agent-support.lifecycle": "lifecycle",
+              "yomni.agent-support.changes": "changes",
+              "yomni.agent-support.cleanup-catalog": "cleanupCatalog",
+              "yomni.agent-support.cleanups": "cleanups",
+              "yomni.agent-support.observations": "observations",
+              "yomni.agent-support.workspace-preparation": "workspace",
             }[offer.contract]!,
             { ...offer, autoBind: true },
           ]),
@@ -508,9 +508,9 @@ describe("Agent support owner through ordinary services", () => {
       ],
     });
     await f.client().setPendingCleanups(["example.support-source"]);
-    f.enabled.delete("pal.agent-support");
+    f.enabled.delete("yomni.agent-support");
     await f.runtime.reconcile(f.enabled, {}, f.startup);
-    f.enabled.add("pal.agent-support");
+    f.enabled.add("yomni.agent-support");
     await f.runtime.reconcile(f.enabled, {}, f.startup);
     expect(await f.client().pendingCleanupOwners()).toEqual([
       "example.support-source",

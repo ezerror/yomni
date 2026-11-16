@@ -20,7 +20,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
 `;
 
 it("starts stdio with arguments, environment and cwd, then revokes tools on close", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-stdio-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-stdio-"));
 
   const connection = new McpConnection(
     {

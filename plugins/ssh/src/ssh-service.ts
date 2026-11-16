@@ -822,7 +822,7 @@ export class SshService implements RemoteWorkspaceTransport {
       exitCode: null,
       signalCode: null,
       killed: false,
-      palRemote: true,
+      yomniRemote: true,
     });
     let channel: ClientChannel | undefined,
       stopped = false,

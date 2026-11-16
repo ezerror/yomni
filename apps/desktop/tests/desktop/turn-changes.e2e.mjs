@@ -24,15 +24,15 @@ import {RunStatistics} from "./../../plugins/workbench/src/frontend/features/cha
 import {TurnChangesCard} from "../../plugins/git/ui/TurnChangesCard";
 import {reviewController} from "../../plugins/git/ui/review-controller";
 import "../../plugins/git/ui/turn-changes.css";
-function TurnChanges({summary}) {return React.createElement(TurnChangesCard,{snapshot:{locale:"en",view:{data:{...summary,reviewScope:"preview"}}},api:{command:{execute:async(id,args)=>{if(id.endsWith(".open")){const path=reviewController("preview").getSnapshot().navigation?.path;window.opens.push(["pal.git.panel","Turn changes",path?summary.files.find(f=>f.path===path)?.resource:summary.resource]);}}},toast:{show:async()=>{}}}})}
+function TurnChanges({summary}) {return React.createElement(TurnChangesCard,{snapshot:{locale:"en",view:{data:{...summary,reviewScope:"preview"}}},api:{command:{execute:async(id,args)=>{if(id.endsWith(".open")){const path=reviewController("preview").getSnapshot().navigation?.path;window.opens.push(["yomni.git.panel","Turn changes",path?summary.files.find(f=>f.path===path)?.resource:summary.resource]);}}},toast:{show:async()=>{}}}})}
 window.opens=[];
 const root=createRoot(document.getElementById("app"));let key=0;
-window.showSummary=files=>root.render(React.createElement(TurnChanges,{key:++key,summary:{owner:"pal.git",panelId:"pal.git.panel",resource:"turn-resource",runId:"run",files,added:3,removed:1}}));
+window.showSummary=files=>root.render(React.createElement(TurnChanges,{key:++key,summary:{owner:"yomni.git",panelId:"yomni.git.panel",resource:"turn-resource",runId:"run",files,added:3,removed:1}}));
 
 const h=React.createElement;
 window.showResponsive=(theme="light",mount=root,portalContainer)=>mount.render(h(UiProvider,{theme,density:"compact",portalContainer},
 h("div",{className:"workspace",style:{container:"conversation / inline-size"}},
-h(TurnChanges,{summary:{owner:"pal.git",panelId:"pal.git.panel",files:[{path:"very/long/path/example-file.ts",added:3,removed:1}],added:3,removed:1}}),
+h(TurnChanges,{summary:{owner:"yomni.git",panelId:"yomni.git.panel",files:[{path:"very/long/path/example-file.ts",added:3,removed:1}],added:3,removed:1}}),
 h(RunStatistics,{cumulative:true,metrics:{model:"very-long-model-name",durationMs:10200,usage:{inputTokens:64000,outputTokens:2000,cacheReadTokens:62000}}}),
 h(PromptInputSurface,{className:"composer"},
 h("textarea",{placeholder:"Tell Yomni what you want to accomplish…"}),
@@ -96,7 +96,7 @@ window.ready=true;
                 : args.path === "react-i18next"
                   ? 'export const useTranslation=()=>({i18n:{language:"en"},t:(key,vars={})=>({"review.summary.single":"Edited "+vars.file,"review.summary.edited":"Edited "+vars.count+" files","review.summary.view":"View changes","review.summary.title":"Turn changes","review.summary.more":"Show "+vars.count+" more "+(vars.count===1?"file":"files"),"review.summary.collapse":"Collapse files"}[key]??key)});'
                   : args.path.endsWith("PluginUiProvider")
-                    ? 'export const usePluginUi=()=>({descriptors:[{id:"pal.git.panel",owner:"pal.git",slot:"pal.ui.panel"}]});'
+                    ? 'export const usePluginUi=()=>({descriptors:[{id:"yomni.git.panel",owner:"yomni.git",slot:"yomni.ui.panel"}]});'
                     : "export const usePanels=()=>({open:(...args)=>window.opens.push(args),moveToRegion:()=>{}});",
         }));
       },
@@ -122,10 +122,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ...((process.env.YOMNI_TEST_BROWSER)
       ? {
           executablePath:
-            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+            process.env.YOMNI_TEST_BROWSER,
         }
       : process.platform === "win32"
         ? { channel: "msedge" }
@@ -181,7 +181,7 @@ try {
   );
   await page.keyboard.press("Enter");
   assert.deepEqual(await page.evaluate(() => window.opens), [
-    ["pal.git.panel", "Turn changes", "file-resource"],
+    ["yomni.git.panel", "Turn changes", "file-resource"],
   ]);
   await mkdir("artifacts/desktop/turn-changes", { recursive: true });
   await page.screenshot({ path: "artifacts/desktop/turn-changes/single.png" });
@@ -235,7 +235,7 @@ try {
 
   await rows.nth(2).click();
   assert.deepEqual(await page.evaluate(() => window.opens.at(-1)), [
-    "pal.git.panel",
+    "yomni.git.panel",
     "Turn changes",
     "readme-resource",
   ]);

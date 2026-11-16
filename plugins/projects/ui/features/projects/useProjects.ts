@@ -35,7 +35,7 @@ export function useProjects() {
         const catalog = await services.plugins.list();
         if (!alive || request !== version || !isCurrent()) return;
         const connection = catalog.plugins
-          .find((item) => item.manifest.id === metadata.pal.id)
+          .find((item) => item.manifest.id === metadata.yomni.id)
           ?.serviceConnections?.find((item) => item.alias === "projects");
         const nextBinding =
           connection?.state === "connected" ||
@@ -80,7 +80,7 @@ export function useProjects() {
       if (
         affectsPluginDeclarations(event) ||
         (event.kind === "connections" &&
-          (!event.owner || event.owner === metadata.pal.id))
+          (!event.owner || event.owner === metadata.yomni.id))
       )
         changed();
     }, platform);

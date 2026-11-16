@@ -1,6 +1,6 @@
 import type { PluginModule } from "@yomni/plugin-sdk";
 import { declaredTool } from "@yomni/plugin-sdk/agent";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import pkg from "../package.json";
 export const activate: PluginModule["activate"] = async () => ({
   tools: [
@@ -21,8 +21,8 @@ export const activate: PluginModule["activate"] = async () => ({
   ],
   ui: [
     {
-      id: pkg.pal.id + ".panel",
-      slot: "pal.ui.panel",
+      id: pkg.yomni.id + ".panel",
+      slot: "yomni.ui.panel",
       frontend: "main",
       launcher: { title: manifest.title, icon: "box" },
       requiredPermissions: [],

@@ -35,7 +35,7 @@ async function consumer(name: string) {
 it("creates and dispatches a scheduler task through ordinary Run services with no project or injected scheduling capability", async () => {
   const scheduler = await consumer("scheduler");
   const h = await runOwnerFixture({ sources: [scheduler.source] });
-  const ui = scheduler.ui("pal.scheduler.workbench");
+  const ui = scheduler.ui("yomni.scheduler.workbench");
   const context: ToolContext = {
     sessionId: "",
     runId: "scheduler-ui",
@@ -65,7 +65,7 @@ it("creates and dispatches a scheduler task through ordinary Run services with n
   const record = (await h.workflow.catalog())[0]!;
   expect(record.projectId).toBeUndefined();
   expect((await h.workflow.get(record.id))?.scheduledSource?.owner).toBe(
-    "pal.scheduler",
+    "yomni.scheduler",
   );
 });
 
@@ -73,7 +73,7 @@ it("runs a reusable workflow through the public scheduling service and preserves
   const workflow = await consumer("workflow");
   const h = await runOwnerFixture({ sources: [workflow.source] });
   const resource = await h.resources.allocate();
-  const ui = workflow.ui("pal.workflow.workbench");
+  const ui = workflow.ui("yomni.workflow.workbench");
   const context: ToolContext = {
     sessionId: "",
     runId: "workflow-ui",
@@ -123,5 +123,5 @@ it("runs a reusable workflow through the public scheduling service and preserves
   const record = await h.workflow.get((await h.workflow.catalog())[0]!.id);
   expect(record?.projectId).toBeUndefined();
   expect(record?.workspaceBinding?.resourceId).toBe(resource.id);
-  expect(record?.scheduledSource?.owner).toBe("pal.workflow");
+  expect(record?.scheduledSource?.owner).toBe("yomni.workflow");
 });

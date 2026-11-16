@@ -55,7 +55,7 @@ const message = (
   ...patch,
 });
 async function fixture(ports: Partial<ChannelRuntimePorts> = {}) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-framework-parity-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-framework-parity-"));
   cleanup.push(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, "channels.json");
   const codec = {

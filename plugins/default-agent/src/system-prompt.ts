@@ -59,7 +59,7 @@ export function withSystemPolicy(
     .join("\n\n");
   return [
     {
-      id: "pal.default-agent.system-policy",
+      id: "yomni.default-agent.system-policy",
       role: "system",
       createdAt: new Date(0).toISOString(),
       content:

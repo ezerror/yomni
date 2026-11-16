@@ -14,7 +14,7 @@ import type { ConversationWorkflowClient as ConversationService } from "@yomni/p
 import { inheritedConversationOrigins } from "./inherited-origins";
 import { conversationClient } from "./conversation-clients";
 
-const OWNER = "pal.app-conversations";
+const OWNER = "yomni.app-conversations";
 const HISTORY = `${OWNER}.history`;
 const EVENTS = `${OWNER}.events`;
 const MAX_EVENTS = 512;
@@ -143,11 +143,11 @@ export async function conversationHistory(
   return {
     services: {
       [HISTORY]: {
-        contract: "pal.conversations.history",
+        contract: "yomni.conversations.history",
         apiVersion: 1,
         methods: {
           inheritedOrigins: {
-            requiredPermissions: ["pal.history.read"],
+            requiredPermissions: ["yomni.history.read"],
             async call(input, context) {
               const value = input as {
                 sessionId?: unknown;
@@ -182,7 +182,7 @@ export async function conversationHistory(
             },
           },
           list: {
-            requiredPermissions: ["pal.history.read"],
+            requiredPermissions: ["yomni.history.read"],
             async call(_input, context) {
               const items = await conversations.list(context.projectId);
               context.signal.throwIfAborted();
@@ -208,7 +208,7 @@ export async function conversationHistory(
             },
           },
           snapshot: {
-            requiredPermissions: ["pal.history.read"],
+            requiredPermissions: ["yomni.history.read"],
             async call(input, context): Promise<PluginConversationSnapshot> {
               const sessionId = (input as { sessionId?: unknown })?.sessionId;
               if (typeof sessionId !== "string" || !sessionId)
@@ -278,11 +278,11 @@ export async function conversationHistory(
         },
       },
       [EVENTS]: {
-        contract: "pal.conversations.events",
+        contract: "yomni.conversations.events",
         apiVersion: 1,
         methods: {
           since: {
-            requiredPermissions: ["pal.runs.observe"],
+            requiredPermissions: ["yomni.runs.observe"],
             async call(input, context): Promise<PluginConversationEventsPage> {
               const after = (input as { cursor?: unknown })?.cursor;
               if (
@@ -309,7 +309,7 @@ export async function conversationHistory(
         },
         events: {
           changed: {
-            requiredPermissions: ["pal.runs.observe"],
+            requiredPermissions: ["yomni.runs.observe"],
             subscribe(emit, context) {
               const listener = (event: PluginConversationEvent) => {
                 if (

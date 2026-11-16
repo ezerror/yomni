@@ -5,7 +5,7 @@
   "description": "API-key model inference over standard model services",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -32,11 +32,11 @@
     "vitest": "^3.2.7",
     "@yomni/model-transport": "0.1.0"
   },
-  "pal": {
-    "id": "pal.model-api",
+  "yomni": {
+    "id": "yomni.model-api",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

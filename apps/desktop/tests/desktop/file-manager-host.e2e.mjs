@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-file-registration-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-file-registration-"));
 const projects = ["default", "second"];
 await mkdir(join(data, "sessions/conversations"), { recursive: true });
 const records = projects.map((projectId) => ({
@@ -82,7 +82,7 @@ for (const id of projects) {
   await writeFile(join(data, id, "same.txt"), id === "default" ? "A" : "B");
 }
 const bundled = await prepareBundledPlugins(
-  ["pal.file-manager", "pal.filesystem"],
+  ["yomni.file-manager", "yomni.filesystem"],
   join(data, "bundled-cache"),
 );
 for (const name of ["file-manager", "filesystem"]) {
@@ -93,14 +93,14 @@ for (const name of ["file-manager", "filesystem"]) {
 }
 if (
   process.env.YOMNI_TEST_FILE_MANAGER_DIRECTORY ??
-  process.env.PAL_TEST_FILE_MANAGER_DIRECTORY
+  process.env.YOMNI_TEST_FILE_MANAGER_DIRECTORY
 ) {
   const source = resolve(
     process.env.YOMNI_TEST_FILE_MANAGER_DIRECTORY ??
-      process.env.PAL_TEST_FILE_MANAGER_DIRECTORY,
+      process.env.YOMNI_TEST_FILE_MANAGER_DIRECTORY,
   );
   await Promise.all(
-    ["package.json", "pal-manifest.json"].map((file) =>
+    ["package.json", "yomni-manifest.json"].map((file) =>
       cp(join(source, `${file}`), join(data, `plugins/file-manager/${file}`)),
     ),
   );
@@ -113,7 +113,7 @@ const inspectionCommand = {
   id: "example.review-fixture.inspect",
   title: "Inspect",
   readOnly: true,
-  requiredPermissions: ["pal.fs.read"],
+  requiredPermissions: ["yomni.fs.read"],
   inputSchema: {
     type: "object",
     properties: { relativePath: { type: "string" } },
@@ -134,7 +134,7 @@ const inspectionSlots = [
   },
   ...Array.from({ length: 55 }, (_, i) => ({
     id: "example.review-fixture.item" + String(i).padStart(2, "0"),
-    target: { slot: "pal.file-manager.ui.file.menu", version: 1 },
+    target: { slot: "yomni.file-manager.ui.file.menu", version: 1 },
     commands: [inspectionCommand.id],
     content: {
       title: "检查文件 " + i,
@@ -163,18 +163,18 @@ await writePluginPackage(join(data, "plugins/review/"), {
   name: "Review fixture",
   version: "1.0.0",
   main: "index.cjs",
-  permissions: ["pal.fs.read"],
+  permissions: ["yomni.fs.read"],
   contributions: ["commands", "slotContributions"],
   declarations: {
     provides: { commands: [inspectionCommand] },
     consumes: {
       commands: [
-        { id: "pal.file-manager.read", reason: "Inspect the selected file" },
+        { id: "yomni.file-manager.read", reason: "Inspect the selected file" },
       ],
       slots: inspectionSlots,
     },
   },
-  requiresHost: { "pal.plugin.slots": 1 },
+  requiresHost: { "yomni.plugin.slots": 1 },
   hostRenderers: {
     floating: { root: "ui", entry: "floating.js" },
     bad: { root: "ui", entry: "bad.js" },
@@ -183,14 +183,14 @@ await writePluginPackage(join(data, "plugins/review/"), {
 await writeFile(
   join(data, "plugins/review/index.cjs"),
   `exports.activate = async () => ({
-    commands:[{...${JSON.stringify(inspectionCommand)},run:async(input,execution)=>({selected:input.relativePath,root:execution.context.workspacePath,project:execution.context.projectId,content:(await execution.command.execute("pal.file-manager.read",{path:input.relativePath})).result.content})}],
+    commands:[{...${JSON.stringify(inspectionCommand)},run:async(input,execution)=>({selected:input.relativePath,root:execution.context.workspacePath,project:execution.context.projectId,content:(await execution.command.execute("yomni.file-manager.read",{path:input.relativePath})).result.content})}],
     slotContributions:${JSON.stringify(inspectionSlots)}
   });`,
 );
 await mkdir(join(data, "plugins/review/ui"), { recursive: true });
 await writeFile(
   join(data, "plugins/review/ui/floating.js"),
-  `const React=globalThis.__palTrustedRenderer.react; export default function Ball({api}) {const [text,setText]=React.useState("检查当前项目文件");return React.createElement("button",{onClick:async()=>{const result=await api.command.execute("example.review-fixture.inspect",{relativePath:"same.txt"});setText("检查完成："+result.content);}},text);}`,
+  `const React=globalThis.__yomniTrustedRenderer.react; export default function Ball({api}) {const [text,setText]=React.useState("检查当前项目文件");return React.createElement("button",{onClick:async()=>{const result=await api.command.execute("example.review-fixture.inspect",{relativePath:"same.txt"});setText("检查完成："+result.content);}},text);}`,
 );
 await writeFile(
   join(data, "plugins/review/ui/bad.js"),
@@ -201,12 +201,12 @@ const demoSlots = [
   {
     id: "example.slot-demo.widgets",
     version: 1,
-    kind: { id: "pal.ui.floating-widget", version: 1 },
+    kind: { id: "yomni.ui.floating-widget", version: 1 },
   },
   {
     id: "example.slot-demo.menu",
     version: 1,
-    kind: { id: "pal.ui.file.menu", version: 1 },
+    kind: { id: "yomni.ui.file.menu", version: 1 },
   },
 ];
 await writePluginPackage(join(data, "plugins/slot-demo/"), {
@@ -215,25 +215,25 @@ await writePluginPackage(join(data, "plugins/slot-demo/"), {
   name: "Slot demo",
   version: "1.0.0",
   main: "index.cjs",
-  permissions: ["pal.fs.read"],
+  permissions: ["yomni.fs.read"],
   contributions: ["slots"],
   declarations: {
     provides: {
       slots: demoSlots,
       ui: [
-        { id: "example.slot-demo.isolated", slot: "pal.ui.panel" },
-        { id: "example.slot-demo.panel", slot: "pal.ui.panel" },
+        { id: "example.slot-demo.isolated", slot: "yomni.ui.panel" },
+        { id: "example.slot-demo.panel", slot: "yomni.ui.panel" },
       ],
     },
   },
-  extensions: ["pal.ui.panel"],
-  requiresHost: { "pal.plugin.slots": 1, "pal.plugin.hostPanel": 1 },
+  extensions: ["yomni.ui.panel"],
+  requiresHost: { "yomni.plugin.slots": 1, "yomni.plugin.hostPanel": 1 },
   frontends: { isolated: { root: "isolated", entry: "index.html" } },
   hostRenderers: { main: { root: "ui", entry: "main.js" } },
 });
 await writeFile(
   join(data, "plugins/slot-demo/index.cjs"),
-  `exports.activate=async()=>({slots:${JSON.stringify(demoSlots)},ui:[{id:"example.slot-demo.isolated",slot:"pal.ui.panel",scope:"project",frontend:"isolated",requiredPermissions:["pal.fs.read"],launcher:{title:"隔离插槽演示",icon:"box"},render:async()=>({title:"隔离插槽演示",children:[]})},{id:"example.slot-demo.panel",slot:"pal.ui.panel",scope:"project",hostRenderer:"main",requiredPermissions:["pal.fs.read"],launcher:{title:"插槽演示",icon:"box"},render:async()=>({title:"插槽演示",children:[]})}]});`,
+  `exports.activate=async()=>({slots:${JSON.stringify(demoSlots)},ui:[{id:"example.slot-demo.isolated",slot:"yomni.ui.panel",scope:"project",frontend:"isolated",requiredPermissions:["yomni.fs.read"],launcher:{title:"隔离插槽演示",icon:"box"},render:async()=>({title:"隔离插槽演示",children:[]})},{id:"example.slot-demo.panel",slot:"yomni.ui.panel",scope:"project",hostRenderer:"main",requiredPermissions:["yomni.fs.read"],launcher:{title:"插槽演示",icon:"box"},render:async()=>({title:"插槽演示",children:[]})}]});`,
 );
 await mkdir(join(data, "plugins/slot-demo/isolated"), { recursive: true });
 await writeFile(
@@ -243,7 +243,7 @@ await writeFile(
 await writeFile(
   join(data, "plugins/slot-demo/isolated/main.js"),
   `
-(async()=>{try{const api=window.palPlugin;await api.ready();const mount=await api.slots.mount({slot:"example.slot-demo.menu",context:{file:{relativePath:"same.txt"}}});let item;mount.subscribe(snapshot=>{item=snapshot.contributions[0];document.querySelector('#status').textContent=item?'ready':'empty';},error=>document.querySelector('#status').textContent=String(error));document.querySelector('#inspect').onclick=async()=>{try{const result=await mount.invoke(item,{command:'example.review-fixture.inspect',input:{relativePath:'same.txt'}});document.querySelector('#status').textContent='isolated:'+result.content;}catch(error){document.querySelector('#status').textContent=String(error);}};}catch(error){document.querySelector('#status').textContent=String(error);}})();
+(async()=>{try{const api=window.yomniPlugin;await api.ready();const mount=await api.slots.mount({slot:"example.slot-demo.menu",context:{file:{relativePath:"same.txt"}}});let item;mount.subscribe(snapshot=>{item=snapshot.contributions[0];document.querySelector('#status').textContent=item?'ready':'empty';},error=>document.querySelector('#status').textContent=String(error));document.querySelector('#inspect').onclick=async()=>{try{const result=await mount.invoke(item,{command:'example.review-fixture.inspect',input:{relativePath:'same.txt'}});document.querySelector('#status').textContent='isolated:'+result.content;}catch(error){document.querySelector('#status').textContent=String(error);}};}catch(error){document.querySelector('#status').textContent=String(error);}})();
 `,
 );
 const require = createRequire(import.meta.url);
@@ -255,15 +255,15 @@ await writePluginPackage(join(data, "plugins/fs-preview/"), {
   version: "1.0.0",
   lightweight: { frontend: "main" },
   frontends: { main: { root: "ui", entry: "index.html" } },
-  extensions: ["pal.ui.panel"],
+  extensions: ["yomni.ui.panel"],
   declarations: {
     provides: {
-      ui: [{ id: "example.fs-preview.panel", slot: "pal.ui.panel" }],
+      ui: [{ id: "example.fs-preview.panel", slot: "yomni.ui.panel" }],
     },
     consumes: {
       commands: [
-        { id: "pal.fs.read", reason: "预览授权文件" },
-        { id: "pal.fs.write", reason: "保存授权文件" },
+        { id: "yomni.fs.read", reason: "预览授权文件" },
+        { id: "yomni.fs.write", reason: "保存授权文件" },
       ],
     },
   },
@@ -274,7 +274,7 @@ await writeFile(
 );
 await writeFile(
   join(data, "plugins/fs-preview/ui/panel.js"),
-  'window.readFs=(input)=>window.palPlugin.command.execute("pal.fs.read",input);window.writeFs=(input)=>window.palPlugin.command.execute("pal.fs.write",input);window.palPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
+  'window.readFs=(input)=>window.yomniPlugin.command.execute("yomni.fs.read",input);window.writeFs=(input)=>window.yomniPlugin.command.execute("yomni.fs.write",input);window.yomniPlugin.ready().then(()=>document.querySelector("#fs-status").textContent="ready");',
 );
 const reactExports = Object.keys(require("react")).filter(
   (key) => /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) && key !== "default",
@@ -300,7 +300,7 @@ await build({
           namespace: "shared",
         }));
         build.onLoad({ filter: /.*/, namespace: "shared" }, () => ({
-          contents: `const R=globalThis.__palTrustedRenderer.react;export default R;${reactExports.map((key) => `export const ${key}=R.${key};`).join("")}`,
+          contents: `const R=globalThis.__yomniTrustedRenderer.react;export default R;${reactExports.map((key) => `export const ${key}=R.${key};`).join("")}`,
           loader: "js",
         }));
       },
@@ -342,15 +342,15 @@ try {
   page.setDefaultTimeout(15000);
   console.log("Window ready");
   page.on("pageerror", (error) => console.error("RENDERER:", error.message));
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   ) {
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "files-test",
           displayName: "Files test",
           password,
@@ -378,14 +378,14 @@ try {
   console.log("Account ready");
   await page.evaluate(async () => {
     for (const id of [
-      "pal.file-manager",
-      "pal.filesystem",
+      "yomni.file-manager",
+      "yomni.filesystem",
       "example.review-fixture",
       "example.slot-demo",
       "example.fs-preview",
     ]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page
@@ -509,27 +509,27 @@ try {
   const result = await page.evaluate(
     async ({ sessionId, directory }) => {
       const request = {
-        id: "pal.file-manager.panel",
+        id: "yomni.file-manager.panel",
         sessionId,
         locale: "en",
         resource: JSON.stringify({ path: directory }),
       };
-      const opened = await window.pal.plugins.hostPanelOpen(request);
-      const listing = await window.pal.plugins.hostPanelCall(
+      const opened = await window.yomni.plugins.hostPanelOpen(request);
+      const listing = await window.yomni.plugins.hostPanelCall(
         opened.token,
         "command",
-        { id: "pal.file-manager.list", input: { path: "" } },
+        { id: "yomni.file-manager.list", input: { path: "" } },
       );
-      const mounted = await window.pal.plugins.hostPanelCall(
+      const mounted = await window.yomni.plugins.hostPanelCall(
         opened.token,
         "slots",
         {
           operation: "mount",
-          slot: "pal.file-manager.ui.file.menu",
+          slot: "yomni.file-manager.ui.file.menu",
           context: { file: { relativePath: "same.txt" } },
         },
       );
-      const inspected = await window.pal.plugins.hostPanelCall(
+      const inspected = await window.yomni.plugins.hostPanelCall(
         opened.token,
         "slots",
         {
@@ -540,17 +540,17 @@ try {
           input: { relativePath: "same.txt" },
         },
       );
-      await window.pal.plugins.hostPanelCall(opened.token, "suspend");
+      await window.yomni.plugins.hostPanelCall(opened.token, "suspend");
       let rejected = false;
       try {
-        await window.pal.plugins.hostPanelCall(opened.token, "command", {
-          id: "pal.file-manager.read",
+        await window.yomni.plugins.hostPanelCall(opened.token, "command", {
+          id: "yomni.file-manager.read",
           input: { path: "same.txt" },
         });
       } catch {
         rejected = true;
       }
-      await window.pal.plugins.hostPanelCall(opened.token, "close");
+      await window.yomni.plugins.hostPanelCall(opened.token, "close");
       return {
         rootName: opened.view.data.rootName,
         listing,
@@ -598,7 +598,7 @@ try {
     ({ webContents }) =>
       webContents
         .getAllWebContents()
-        .filter((w) => w.getURL().startsWith("pal-plugin-ui://")).length,
+        .filter((w) => w.getURL().startsWith("yomni-plugin-ui://")).length,
   );
   expect(isolated).toBe(0);
   await mkdir("artifacts/desktop/file-manager-host", { recursive: true });
@@ -606,16 +606,16 @@ try {
     path: "artifacts/desktop/file-manager-host/host.png",
   });
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.file-manager", false),
+    window.yomni.plugins.setEnabled("yomni.file-manager", false),
   );
   await expect(page.locator("[data-host-plugin-panel]")).toHaveCount(0);
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.file-manager",
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.file-manager",
       true,
     );
-    await window.pal.plugins.setEnabled(
-      "pal.file-manager",
+    await window.yomni.plugins.setEnabled(
+      "yomni.file-manager",
       true,
       ticket.value.token,
     );
@@ -646,17 +646,17 @@ try {
     page.getByRole("button", { name: "检查完成：A", exact: true }),
   ).toBeVisible();
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("example.review-fixture", false),
+    window.yomni.plugins.setEnabled("example.review-fixture", false),
   );
   await expect(
     page.getByRole("button", { name: "检查完成：A", exact: true }),
   ).toHaveCount(0);
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
+    const ticket = await window.yomni.plugins.prepareEnable(
       "example.review-fixture",
       true,
     );
-    await window.pal.plugins.setEnabled(
+    await window.yomni.plugins.setEnabled(
       "example.review-fixture",
       true,
       ticket.value.token,
@@ -683,7 +683,7 @@ try {
     app.evaluate(async ({ webContents }) => {
       for (const guest of webContents
         .getAllWebContents()
-        .filter((w) => w.getURL().startsWith("pal-plugin-ui://"))) {
+        .filter((w) => w.getURL().startsWith("yomni-plugin-ui://"))) {
         try {
           const value = await guest.executeJavaScript(
             "document.querySelector('#status')?.textContent",
@@ -697,7 +697,7 @@ try {
   await app.evaluate(async ({ webContents }) => {
     for (const guest of webContents
       .getAllWebContents()
-      .filter((w) => w.getURL().startsWith("pal-plugin-ui://"))) {
+      .filter((w) => w.getURL().startsWith("yomni-plugin-ui://"))) {
       await guest
         .executeJavaScript("document.querySelector('#inspect')?.click()")
         .catch(() => {});
@@ -719,7 +719,7 @@ try {
     app.evaluate(async ({ webContents }, expression) => {
       for (const guest of webContents
         .getAllWebContents()
-        .filter((w) => w.getURL().startsWith("pal-plugin-ui://"))) {
+        .filter((w) => w.getURL().startsWith("yomni-plugin-ui://"))) {
         if (
           await guest
             .executeJavaScript('!!document.querySelector("#fs-status")')
@@ -749,7 +749,7 @@ try {
     join(data, "second"),
   );
   await page.evaluate(() =>
-    window.pal.plugins.fileAccess.choose(
+    window.yomni.plugins.fileAccess.choose(
       "example.fs-preview",
       "default",
       false,
@@ -764,17 +764,17 @@ try {
     ),
   ).toContain("PermissionDenied");
   await page.evaluate(() =>
-    window.pal.plugins.fileAccess.choose("example.fs-preview", "default", true),
+    window.yomni.plugins.fileAccess.choose("example.fs-preview", "default", true),
   );
   await fsGuest(
     `window.writeFs({operation:"create",path:${JSON.stringify(join(data, "second", "granted.txt"))}})`,
   );
   await page.evaluate(async () => {
-    for (const grant of await window.pal.plugins.fileAccess.list(
+    for (const grant of await window.yomni.plugins.fileAccess.list(
       "example.fs-preview",
       "default",
     ))
-      await window.pal.plugins.fileAccess.remove(
+      await window.yomni.plugins.fileAccess.remove(
         "example.fs-preview",
         grant.id,
       );

@@ -463,7 +463,7 @@ class WeixinAdapter implements ChannelAdapter {
           msg: {
             from_user_id: "",
             to_user_id: user,
-            client_id: `pal-weixin-${randomUUID()}`,
+            client_id: `yomni-weixin-${randomUUID()}`,
             message_type: 2,
             message_state: 2,
             context_token: context || null,
@@ -523,7 +523,7 @@ class WeixinAdapter implements ChannelAdapter {
       const key = randomBytes(16);
       const encrypted = encryptWeixinMedia(bytes, key);
       const md5 = createHash("md5").update(bytes).digest("hex");
-      const filekey = `pal_${randomUUID().replaceAll("-", "").slice(0, 8)}_${md5.slice(0, 8)}`;
+      const filekey = `yomni_${randomUUID().replaceAll("-", "").slice(0, 8)}_${md5.slice(0, 8)}`;
       const isImage =
         attachment.kind === "image" ||
         attachment.mimeType?.startsWith("image/");

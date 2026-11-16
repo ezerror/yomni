@@ -43,12 +43,12 @@ async function harness(stall = false, delegate = true) {
         version: "1",
         apiVersion: 1,
         main: "test",
-        permissions: ["pal.executors.read"],
-        optionalPermissions: ["pal.executors.read"],
+        permissions: ["yomni.executors.read"],
+        optionalPermissions: ["yomni.executors.read"],
         declarations: {},
         provides: {
           [`${owner}.source`]: {
-            contract: "pal.executors.source",
+            contract: "yomni.executors.source",
             apiVersion: 1,
           },
         },
@@ -92,14 +92,14 @@ async function harness(stall = false, delegate = true) {
       tools,
       provides: {
         "example.tools.provider": {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
       },
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           optional: true,
@@ -219,8 +219,8 @@ it("runs unrelated executor sources with the same local ID through a frozen ordi
     });
     expect(h.requests.at(-1)?.tools.map((tool) => tool.id)).toEqual([
       "read_fixture",
-      "pal_tool_search",
-      "pal_tool_call",
+      "yomni_tool_search",
+      "yomni_tool_call",
     ]);
     expect(JSON.stringify(h.requests.at(-1)?.messages)).toContain(
       `${source} original instructions`,
@@ -245,8 +245,8 @@ it("runs unrelated executor sources with the same local ID through a frozen ordi
     expect(next?.executionBinding).toEqual(first?.executionBinding);
     expect(h.requests.at(-1)?.tools.map((tool) => tool.id)).toEqual([
       "read_fixture",
-      "pal_tool_search",
-      "pal_tool_call",
+      "yomni_tool_search",
+      "yomni_tool_call",
     ]);
     expect(
       h.resolve.mock.calls.filter(

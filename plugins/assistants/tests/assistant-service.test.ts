@@ -23,7 +23,7 @@ const memory = () => ({
   dispose: vi.fn(async () => {}),
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-assistant-plugin-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-assistant-plugin-"));
   roots.push(root);
   const rows = new Map<string, Conversation>();
   let sequence = 1;

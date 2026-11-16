@@ -25,7 +25,7 @@ async function fixture() {
       title: "Write",
       description: "Write a note",
       inputSchema: { type: "object" },
-      requiredPermissions: ["pal.fs.write"],
+      requiredPermissions: ["yomni.fs.write"],
     },
     execute: async () => ({}),
   };
@@ -34,7 +34,7 @@ async function fixture() {
     definition: {
       ...write.definition,
       id: "read",
-      requiredPermissions: ["pal.fs.read"],
+      requiredPermissions: ["yomni.fs.read"],
     },
     execute: async () => ({}),
   });
@@ -45,7 +45,7 @@ async function fixture() {
       () => "",
       () => "fixture.runner",
       () => {},
-      (permission) => permission === "pal.fs.read",
+      (permission) => permission === "yomni.fs.read",
     );
   const approvals = create();
   const controller = new AbortController();

@@ -13,7 +13,7 @@ import { config, settings } from "./config";
 import { fetchDefinition, fetchPage } from "./fetch";
 import { searchDefinition } from "./search";
 import { searchWeb } from "./engines";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 let drivers: BrowserDriver[] = [];
 const activateContributions: PluginModule["activate"] = async (host) => {
   const diagnostics = new SearchDiagnostics(host.storagePath);
@@ -151,11 +151,11 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         visibility: declaration.visibility as "public" | "private",
         async run(input, execution) {
           execution.context.signal.throwIfAborted();
-          if (declaration.id === "pal.websearch.search")
+          if (declaration.id === "yomni.websearch.search")
             return tools[0]!.execute(input, execution.context);
-          if (declaration.id === "pal.websearch.fetch")
+          if (declaration.id === "yomni.websearch.fetch")
             return tools[1]!.execute(input, execution.context);
-          if (declaration.id === "pal.websearch.diagnostics")
+          if (declaration.id === "yomni.websearch.diagnostics")
             return diagnostics.read();
           return scanBrowsers();
         },
@@ -164,7 +164,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
   return {
     ...registered,
     settings: {
-      commands: ["pal.websearch.browsers", "pal.websearch.diagnostics"],
+      commands: ["yomni.websearch.browsers", "yomni.websearch.diagnostics"],
     },
     tools: tools.map((tool, index) => ({
       ...tool,
@@ -174,7 +174,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         return host
           .command(context)
           .execute(
-            index === 0 ? "pal.websearch.search" : "pal.websearch.fetch",
+            index === 0 ? "yomni.websearch.search" : "yomni.websearch.fetch",
             input,
           );
       },

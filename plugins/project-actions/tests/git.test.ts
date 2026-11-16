@@ -19,7 +19,7 @@ const exec = promisify(execFile);
 async function repository(t: {
   after: (cleanup: () => Promise<void>) => void;
 }) {
-  const root = await mkdtemp(join(tmpdir(), "pal-project-actions-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-project-actions-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const git: GitRunner = async (args) =>
     (await exec("git", args, { cwd: root, windowsHide: true })).stdout;
@@ -98,7 +98,7 @@ test("rename records consume the old path and binary numstats stay numeric", () 
 });
 test("commit and push reaches the configured local remote", async (t) => {
   const { root, git } = await repository(t);
-  const remote = await mkdtemp(join(tmpdir(), "pal-actions-remote-"));
+  const remote = await mkdtemp(join(tmpdir(), "yomni-actions-remote-"));
   t.after(() => rm(remote, { recursive: true, force: true }));
   await exec("git", ["init", "--bare", remote], { windowsHide: true });
   await writeFile(join(root, "file"), "first\n");
@@ -153,10 +153,10 @@ test("process resources release even when output is lost", async () => {
     ),
     /输出过多/,
   );
-  assert.equal(calls.at(-1), "pal.process.release");
+  assert.equal(calls.at(-1), "yomni.process.release");
 });
 test("concurrent script edits preserve both entries and isolate projects", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "pal-scripts-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-scripts-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const store = new ScriptStore(root);
   await Promise.all([

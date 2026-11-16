@@ -42,7 +42,7 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
     Buffer.from("remote companion"),
   );
   server.files.set("/workspace/sub/entry.txt", Buffer.from("subdirectory"));
-  const root = await mkdtemp(join(tmpdir(), "pal-ssh-cjs-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-ssh-cjs-"));
   cleanup.push(async () => {
     const path = relative(tmpdir(), root);
     if (!path || path.startsWith("..") || isAbsolute(path))
@@ -50,8 +50,8 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
     await rm(root, { recursive: true, force: true });
   });
   const enabled = new Set([
-      "pal.ssh",
-      "pal.skills",
+      "yomni.ssh",
+      "yomni.skills",
       "example.consumer",
       "example.process",
       "example.ui",
@@ -111,7 +111,7 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.fs.read", "pal.fs.write", "pal.process.spawn"],
+      permissions: ["yomni.fs.read", "yomni.fs.write", "yomni.process.spawn"],
       declarations: {},
       provides: {
         "example.consumer.operations": {
@@ -150,7 +150,7 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.process.spawn"],
+      permissions: ["yomni.process.spawn"],
       declarations: {},
       provides: {
         "example.process.operations": {
@@ -178,15 +178,15 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
       apiVersion: 1,
       main: "test",
       permissions: [
-        "pal.ssh.read",
-        "pal.ssh.manage",
-        "pal.ssh.connect",
-        "pal.skills.read",
-        "pal.skills.manage",
-        "pal.storage.read",
-        "pal.storage.write",
-        "pal.fs.read",
-        "pal.fs.write",
+        "yomni.ssh.read",
+        "yomni.ssh.manage",
+        "yomni.ssh.connect",
+        "yomni.skills.read",
+        "yomni.skills.manage",
+        "yomni.storage.read",
+        "yomni.storage.write",
+        "yomni.fs.read",
+        "yomni.fs.write",
       ],
       declarations: {},
       consumes: {
@@ -264,7 +264,7 @@ test("actual CJS plugin shares its explicit SDK workspace binding and uses real 
   );
   const processOnly = runtime.serviceHandle("example.ui", "processWorkspace");
   expect(await processOnly.call("permissions", {})).toEqual([
-    "pal.process.spawn",
+    "yomni.process.spawn",
   ]);
   expect(
     await processOnly.call("directory", {

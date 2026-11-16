@@ -6,13 +6,13 @@ describe("plugin command registry", () => {
     let granted = false;
     const registry = new CommandRegistry(
       () => true,
-      () => (granted ? ["pal.storage.read"] : []),
+      () => (granted ? ["yomni.storage.read"] : []),
     );
     const run = vi.fn();
     const base = {
       title: "Open",
       inputSchema: { type: "object", additionalProperties: false },
-      requiredPermissions: ["pal.storage.read"],
+      requiredPermissions: ["yomni.storage.read"],
     };
     const dispose = registry.register(
       "demo",
@@ -55,21 +55,21 @@ describe("plugin command registry", () => {
           ...base,
           id: "demo.read",
           title: "Read",
-          requiredPermissions: ["pal.fs.read"],
+          requiredPermissions: ["yomni.fs.read"],
           run: (_input, execution) => execution.context.workspacePath,
         },
         {
           ...base,
           id: "demo.write",
           title: "Write",
-          requiredPermissions: ["pal.fs.write"],
+          requiredPermissions: ["yomni.fs.write"],
           run: () => "write",
         },
         {
           ...base,
           id: "demo.aggregate",
           title: "Aggregate",
-          requiredPermissions: ["pal.fs.read"],
+          requiredPermissions: ["yomni.fs.read"],
           run: (input, execution) =>
             execution.command.execute(
               (input as { write?: boolean }).write ? "demo.write" : "demo.read",
@@ -316,7 +316,7 @@ describe("plugin command registry", () => {
     command.id = "demo.mutated";
     command.visibility = "public";
     command.readOnly = false;
-    command.requiredPermissions.push("pal.fs.write");
+    command.requiredPermissions.push("yomni.fs.write");
     command.inputSchema.properties.value.type = "number";
     command.run = () => "replacement";
     const published = registry.bound("demo", "demo.read");
@@ -498,10 +498,10 @@ describe("plugin command registry", () => {
     ).toThrow("Invalid plugin command");
     expect(() =>
       registry.register(
-        "pal.host",
+        "yomni.host",
         [
           {
-            id: "pal.host.projects.list",
+            id: "yomni.host.projects.list",
             title: "Forged",
             run() {},
             inputSchema: { type: "object" },

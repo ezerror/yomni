@@ -44,7 +44,7 @@
     "test:visualizations": "node tests/desktop/visualizations.e2e.mjs",
     "test:visualization-layout": "node tests/desktop/visualization-layout.e2e.mjs",
     "test:file-manager-tree": "node tests/desktop/file-manager-tree-mount.e2e.mjs",
-    "check:extensions": "vitest run tests/pal-extension-contracts.test.ts",
+    "check:extensions": "vitest run tests/yomni-extension-contracts.test.ts",
     "test:render-performance": "node tests/desktop/render-performance.e2e.mjs"
   },
   "dependencies": {

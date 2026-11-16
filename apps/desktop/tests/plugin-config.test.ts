@@ -41,7 +41,7 @@ const manifest = parsePluginManifest({
   },
 });
 it("global-only plugins share writes across projects and ignore legacy project overrides", async () => {
-  const file = join(await temporary("pal-global-config-"), "settings.json");
+  const file = join(await temporary("yomni-global-config-"), "settings.json");
   let definition = manifest;
   const store = new PluginConfigStore(file, () => definition);
   await store.initialize();
@@ -63,7 +63,7 @@ it("global-only plugins share writes across projects and ignore legacy project o
   expect(store.read(manifest.id).values.greeting).toBe("shared");
 });
 it("persists explicit overrides, detects concurrent/global conflicts, and clears inheritance without copying globals", async () => {
-  const file = join(await temporary("pal-config-"), "settings.json");
+  const file = join(await temporary("yomni-config-"), "settings.json");
   const store = new PluginConfigStore(file, () => manifest);
   await store.initialize();
   await store.update({

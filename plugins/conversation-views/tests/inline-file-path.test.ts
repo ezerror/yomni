@@ -18,8 +18,8 @@ it("keeps branch names and expressions as ordinary code", () => {
   }
 });
 it("separates named link targets from positions", () => {
-  expect(parseFileReference("D:/pal/AGENTS.md:150")).toEqual({
-    path: "D:/pal/AGENTS.md",
+  expect(parseFileReference("D:/yomni/AGENTS.md:150")).toEqual({
+    path: "D:/yomni/AGENTS.md",
     line: 150,
   });
   expect(parseFileReference("src/app.ts#L12C3-L15C8")).toEqual({

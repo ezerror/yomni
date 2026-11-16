@@ -6,7 +6,7 @@ import { ToolRegistry } from "@yomni/tool-runtime";
 import { SkillRegistry } from "../../../packages/agent-host/src/skill-registry";
 
 it("returns readable metadata and bounded immediate resource paths", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-skill-metadata-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-skill-metadata-"));
   try {
     await mkdir(join(root, "references"));
     await writeFile(join(root, "SKILL.md"), "instructions");

@@ -6,7 +6,7 @@ import { expect, it } from "vitest";
 import { PluginService } from "../src/main/plugins/plugin-service";
 
 it("loads contract plugins from disk, preserves bindings through enable writes and switches after restart", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-service-binding-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-service-binding-"));
   const globalComposition = join(root, "config.yml");
   const context = {
     sessionId: "s",
@@ -124,7 +124,7 @@ it("loads contract plugins from disk, preserves bindings through enable writes a
     if (
       inside.startsWith("..") ||
       isAbsolute(inside) ||
-      !inside.startsWith("pal-service-binding-")
+      !inside.startsWith("yomni-service-binding-")
     )
       throw new Error("Unsafe fixture cleanup");
     await rm(root, { recursive: true, force: true });

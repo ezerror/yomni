@@ -145,7 +145,7 @@ export class ToolRegistry {
   }
 
   private validateName(id: string): void {
-    if (["tool_result_read", "pal_tool_search", "pal_tool_call"].includes(id))
+    if (["tool_result_read", "yomni_tool_search", "yomni_tool_call"].includes(id))
       throw new Error("Tool ID is reserved by the kernel");
     if (!/^[a-zA-Z0-9_]{1,64}$/.test(id))
       throw new Error(

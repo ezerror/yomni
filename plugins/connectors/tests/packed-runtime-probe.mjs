@@ -85,15 +85,15 @@ if (mode === "--worker") {
     await readFile(join(root, "package/package.json"), "utf8"),
   );
   const declaration = JSON.parse(
-    await readFile(join(root, "package/pal-manifest.json"), "utf8"),
+    await readFile(join(root, "package/yomni-manifest.json"), "utf8"),
   );
   const tag = process.versions.electron ? "electron" : "node",
     log = join(root, "mcp-" + tag + ".log");
   const enabled = new Set([
-    pkg.pal.id,
+    pkg.yomni.id,
     "example.platform",
     "example.consumer",
-    "pal.agent-tools",
+    "yomni.agent-tools",
   ]);
   const runtime = new PluginRuntime(
     [],
@@ -104,11 +104,11 @@ if (mode === "--worker") {
     await readFile(join(root, "manager/package/package.json"), "utf8"),
   );
   const managerDeclaration = JSON.parse(
-    await readFile(join(root, "manager/package/pal-manifest.json"), "utf8"),
+    await readFile(join(root, "manager/package/yomni-manifest.json"), "utf8"),
   );
   runtime.add({
     manifest: parsePluginManifest({
-      id: managerPkg.pal.id,
+      id: managerPkg.yomni.id,
       name: managerPkg.name,
       version: managerPkg.version,
       apiVersion: 1,
@@ -120,7 +120,7 @@ if (mode === "--worker") {
   });
   runtime.add({
     manifest: parsePluginManifest({
-      id: pkg.pal.id,
+      id: pkg.yomni.id,
       name: pkg.name,
       version: pkg.version,
       apiVersion: 1,
@@ -137,10 +137,10 @@ if (mode === "--worker") {
       apiVersion: 1,
       main: "embedded",
       declarations: {},
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       provides: {
         "example.platform.secrets": {
-          contract: "pal.platform.secure-storage",
+          contract: "yomni.platform.secure-storage",
           apiVersion: 1,
         },
       },
@@ -150,21 +150,21 @@ if (mode === "--worker") {
         activate: async () => ({
           services: {
             "example.platform.secrets": {
-              contract: "pal.platform.secure-storage",
+              contract: "yomni.platform.secure-storage",
               apiVersion: 1,
               methods: {
                 status: {
-                  requiredPermissions: ["pal.storage.read"],
+                  requiredPermissions: ["yomni.storage.read"],
                   call: async () => ({ available: true }),
                 },
                 encrypt: {
-                  requiredPermissions: ["pal.storage.write"],
+                  requiredPermissions: ["yomni.storage.write"],
                   call: async ({ value }) => ({
                     ciphertext: Buffer.from(value).toString("base64"),
                   }),
                 },
                 decrypt: {
-                  requiredPermissions: ["pal.storage.read"],
+                  requiredPermissions: ["yomni.storage.read"],
                   call: async ({ ciphertext }) => ({
                     value: Buffer.from(ciphertext, "base64").toString(),
                   }),
@@ -185,50 +185,50 @@ if (mode === "--worker") {
       main: "embedded",
       declarations: {},
       permissions: [
-        "pal.connectors.read",
-        "pal.connectors.write",
-        "pal.connectors.configurations.read",
-        "pal.process.spawn",
-        "pal.network.fetch",
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
+        "yomni.connectors.read",
+        "yomni.connectors.write",
+        "yomni.connectors.configurations.read",
+        "yomni.process.spawn",
+        "yomni.network.fetch",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
       ],
       consumes: {
         toolCatalog: {
-          contract: "pal.agent-tools.catalog",
+          contract: "yomni.agent-tools.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         toolExecution: {
-          contract: "pal.agent-tools.execution",
+          contract: "yomni.agent-tools.execution",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         toolManagement: {
-          contract: "pal.agent-tools.management",
+          contract: "yomni.agent-tools.management",
           apiVersion: 1,
           autoBind: true,
         },
         catalog: {
-          contract: "pal.connectors.catalog",
+          contract: "yomni.connectors.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         operations: {
-          contract: "pal.connectors.operations",
+          contract: "yomni.connectors.operations",
           apiVersion: 1,
           autoBind: true,
         },
         configurations: {
-          contract: "pal.connectors.mcp-configurations",
+          contract: "yomni.connectors.mcp-configurations",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         tools: {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
@@ -307,7 +307,7 @@ if (mode === "--worker") {
     );
     assert.equal(snapshot.signal.aborted, false);
     const pid = JSON.parse((await readFile(log, "utf8")).split("\n")[0]).pid;
-    enabled.delete(pkg.pal.id);
+    enabled.delete(pkg.yomni.id);
     await runtime.reconcile(enabled, {});
     assert.equal(snapshot.signal.aborted, true);
     assert.throws(() => process.kill(pid, 0));
@@ -327,7 +327,7 @@ if (mode === "--worker") {
   if (!mode || !input || input.startsWith("--"))
     throw new Error("Expected connector and Agent tools npm archive paths");
   const archive = await realpath(resolve(mode));
-  const root = await mkdtemp(join(tmpdir(), "pal-connectors-packed-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-connectors-packed-"));
   try {
     execFileSync("tar", ["-xf", archive, "-C", root], { windowsHide: true });
     await mkdir(join(root, "manager"));
@@ -351,7 +351,7 @@ if (mode === "--worker") {
     );
     const sdk = fileURLToPath(
       new URL(
-        "../../../packages/plugin-sdk/src/pal-binding.ts",
+        "../../../packages/plugin-sdk/src/yomni-binding.ts",
         import.meta.url,
       ),
     );
@@ -406,7 +406,7 @@ if (mode === "--worker") {
     if (
       !rel.startsWith("..") &&
       !isAbsolute(rel) &&
-      rel.startsWith("pal-connectors-packed-")
+      rel.startsWith("yomni-connectors-packed-")
     )
       await rm(root, { recursive: true, force: true });
   }

@@ -15,7 +15,7 @@ function fixture(call?: Connection["call"]) {
   const connections: Connection[] = [];
   const host = {
     storagePath: ".",
-    pluginId: "pal.computer-use",
+    pluginId: "yomni.computer-use",
     grantedPermissions: new Set(),
     signal: new AbortController().signal,
     config: {

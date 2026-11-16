@@ -128,24 +128,24 @@ const manifestSchema = z.object({
   extensions: z
     .array(
       z.enum([
-        "pal.ui.panel",
-        "pal.ui.workbench",
-        "pal.conversation.before-composer",
-        "pal.conversation.header",
-        "pal.conversation.composer",
-        "pal.conversation.composer.dock",
-        "pal.sidebar.footer.action",
-        "pal.settings.general.item",
-        "pal.settings.theme.item",
-        "pal.conversation.welcome.hero",
-        "pal.conversation.welcome.context",
-        "pal.conversation.welcome.body",
-        "pal.composer.environment",
-        "pal.conversation.stage",
-        "pal.window.overlay",
-        "pal.tool.result",
-        "pal.tool.approval",
-        "pal.ui.settings",
+        "yomni.ui.panel",
+        "yomni.ui.workbench",
+        "yomni.conversation.before-composer",
+        "yomni.conversation.header",
+        "yomni.conversation.composer",
+        "yomni.conversation.composer.dock",
+        "yomni.sidebar.footer.action",
+        "yomni.settings.general.item",
+        "yomni.settings.theme.item",
+        "yomni.conversation.welcome.hero",
+        "yomni.conversation.welcome.context",
+        "yomni.conversation.welcome.body",
+        "yomni.composer.environment",
+        "yomni.conversation.stage",
+        "yomni.window.overlay",
+        "yomni.tool.result",
+        "yomni.tool.approval",
+        "yomni.ui.settings",
       ]),
     )
     .refine(
@@ -486,12 +486,12 @@ export function parsePluginManifest(input: unknown): PluginManifest {
         return `${issue.path.join(".")}: ${String(received).slice(0, 120)}`;
       });
       throw new Error(
-        `插件与当前 Pal 不兼容：当前宿主不支持以下声明：${details.join("；")}。请升级 Pal 后重试；如果刚刚更新过，请完全退出并重新启动。若最新版仍不支持，请联系插件作者检查兼容性声明。`,
+        `插件与当前 Yomni 不兼容：当前宿主不支持以下声明：${details.join("；")}。请升级 Yomni 后重试；如果刚刚更新过，请完全退出并重新启动。若最新版仍不支持，请联系插件作者检查兼容性声明。`,
       );
     }
     throw new Error(
       `插件清单格式无效，请联系插件作者修复：${result.error.issues
-        .map((issue) => issue.path.join(".") || "pal-manifest.json")
+        .map((issue) => issue.path.join(".") || "yomni-manifest.json")
         .join("、")}。`,
     );
   }
@@ -559,8 +559,8 @@ export function parsePluginManifest(input: unknown): PluginManifest {
     } else if (
       !parsed.permissions.includes(
         connector.connection.config.command
-          ? "pal.process.spawn"
-          : "pal.network.fetch",
+          ? "yomni.process.spawn"
+          : "yomni.network.fetch",
       )
     ) {
       throw new Error("Connector transport requires its plugin permission");
@@ -657,17 +657,17 @@ export function parsePluginManifest(input: unknown): PluginManifest {
       parsed.httpRoutes?.length ||
       parsed.settings ||
       parsed.theme ||
-      parsed.extensions?.some((slot) => slot !== "pal.ui.panel")
+      parsed.extensions?.some((slot) => slot !== "yomni.ui.panel")
     )
       throw new Error(
         "Lightweight panels cannot declare backend contributions",
       );
-    return { ...parsed, extensions: ["pal.ui.panel"] };
+    return { ...parsed, extensions: ["yomni.ui.panel"] };
   }
   if (!parsed.main) throw new Error("Plugin entry required");
   if (parsed.hostInjection) {
-    if (!parsed.permissions.includes("pal.host.inject"))
-      throw new Error("Host injection requires pal.host.inject permission");
+    if (!parsed.permissions.includes("yomni.host.inject"))
+      throw new Error("Host injection requires yomni.host.inject permission");
     if (!Object.hasOwn(parsed.frontends ?? {}, parsed.hostInjection.frontend))
       throw new Error("Host injection frontend must be declared");
   }

@@ -117,7 +117,7 @@ export async function verifyBundledProduct(product, expected) {
     const inspected = await inspectPluginPackage(directory);
     const metadata = inspected.package;
     if (
-      metadata.pal?.id !== item.id ||
+      metadata.yomni?.id !== item.id ||
       metadata.name !== item.packageName ||
       metadata.version !== item.version
     )
@@ -139,7 +139,7 @@ export async function verifyBundledProduct(product, expected) {
     !Object.keys(capabilities).length ||
     Object.entries(capabilities).some(
       ([key, value]) =>
-        !key.startsWith("pal.") || !Number.isSafeInteger(value) || value < 1,
+        !key.startsWith("yomni.") || !Number.isSafeInteger(value) || value < 1,
     )
   )
     throw new Error("Packaged host capabilities missing or invalid");

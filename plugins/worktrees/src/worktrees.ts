@@ -151,7 +151,7 @@ export class WorktreeManager {
       try {
         await report?.({ label: "正在准备工作空间", detail: `Preparing worktree (${input.ref})` });
         const args = unborn
-          ? ["worktree", "add", "--orphan", "-b", input.branch ?? `pal/${id.slice(0, 8)}`, "--", target]
+          ? ["worktree", "add", "--orphan", "-b", input.branch ?? `yomni/${id.slice(0, 8)}`, "--", target]
           : ["worktree", "add", "--no-checkout", ...(input.branch ? ["-b", input.branch] : ["--detach"]), "--", target, base];
         const registered = performance.now();
         await this.git(repo.root, args, signal, item.workers);

@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { runApi } from "../../app/run-api";
-const key = "pal.conversations.unread";
+const key = "yomni.conversations.unread";
 let unread: ReadonlySet<string> = new Set<string>();
 try {
   const saved: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");

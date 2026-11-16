@@ -43,9 +43,9 @@ export function useBottomPanelToggle() {
     }
   });
   useEffect(() => {
-    window.addEventListener("pal.toggle-bottom-panel", toggle);
+    window.addEventListener("yomni.toggle-bottom-panel", toggle);
     return () => {
-      window.removeEventListener("pal.toggle-bottom-panel", toggle);
+      window.removeEventListener("yomni.toggle-bottom-panel", toggle);
     };
   }, [toggle]);
 }

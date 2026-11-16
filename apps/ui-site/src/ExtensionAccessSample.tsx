@@ -30,7 +30,7 @@ export function ExtensionAccessSample({
   });
   const requested: ExtensionAccessRow[] = [
     row({
-      id: "pal.storage.read",
+      id: "yomni.storage.read",
       title: t("Read plugin storage", "读取插件存储"),
       description: t(
         "Read this plugin's saved values.",
@@ -43,7 +43,7 @@ export function ExtensionAccessSample({
       parameters: ["key"],
     }),
     row({
-      id: "pal.storage.write",
+      id: "yomni.storage.write",
       title: t("Write plugin storage", "写入插件存储"),
       description: t(
         "Save or remove this plugin's stored values.",
@@ -55,7 +55,7 @@ export function ExtensionAccessSample({
       parameters: ["key", "value"],
     }),
     row({
-      id: "pal.runs.delegate",
+      id: "yomni.runs.delegate",
       title: t("Delegate a run", "委派运行"),
       description: t(
         "Start an agent run in the selected project.",
@@ -136,7 +136,7 @@ export function ExtensionAccessSample({
     ...requested,
     ...provided,
     row({
-      id: "pal.network.fetch",
+      id: "yomni.network.fetch",
       title: t("Send an HTTP request", "发送 HTTP 请求"),
       description: t(
         "Request data from an external service.",

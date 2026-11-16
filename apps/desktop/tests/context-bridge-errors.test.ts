@@ -11,7 +11,7 @@ import {
 import { encodeBridgeApi } from "../src/preload/bridge-errors";
 import { bridgeErrorApi } from "../../../packages/plugin-sdk/src/bridge-errors";
 import { applicationPlatform } from "../../../packages/plugin-sdk/src/application";
-import { yomni } from "../../../packages/plugin-sdk/src/frontend-pal";
+import { yomni } from "../../../packages/plugin-sdk/src/frontend-yomni";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -58,7 +58,7 @@ it("returns successful business objects, HostResult values, arrays and bytes by 
       },
     },
     {
-      __palHostBridgeError: "v1",
+      __yomniHostBridgeError: "v1",
       name: "RemoteHostError",
       error: {
         code: "CANCELLED",
@@ -169,8 +169,8 @@ it("uses the same facade in the application and standalone public SDK entry poin
       },
     },
   });
-  vi.stubGlobal("palPlatform", raw);
-  vi.stubGlobal("palPlugin", raw);
+  vi.stubGlobal("yomniPlatform", raw);
+  vi.stubGlobal("yomniPlugin", raw);
   expect(applicationPlatform()).toBe(applicationPlatform());
   await expect(yomni.command.execute("fixture", {})).rejects.toMatchObject({
     code: "CONFLICT",
@@ -186,7 +186,7 @@ it("keeps standalone top-level methods bound to their captured raw API", () => {
       return this === api;
     },
   };
-  vi.stubGlobal("palPlugin", api);
+  vi.stubGlobal("yomniPlugin", api);
   const ready = yomni.ready;
   expect(ready()).toBe(true);
   expect(yomni.ready).toBe(ready);

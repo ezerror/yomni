@@ -17,7 +17,7 @@ import { useConversationActivity } from "../features/conversations/useConversati
 import { useConversationUnread } from "../features/conversations/conversation-read-state";
 const NotificationEntry = (props: Record<string, unknown>) => (
   <ApplicationContribution
-    slot="pal.app-conversations.notification-entry"
+    slot="yomni.app-conversations.notification-entry"
     context={{}}
     ownerProps={props}
   />
@@ -89,7 +89,7 @@ export function Sidebar({
   const platform = useApplicationPlatform();
   const [layout, setLayout] = useSidebarLayout();
   const [showProjectChats, setShowProjectChats] = useState(
-    () => localStorage.getItem("pal.sidebar.recent-projects") !== "false",
+    () => localStorage.getItem("yomni.sidebar.recent-projects") !== "false",
   );
   const personal = items.filter(
     (item) =>
@@ -198,7 +198,7 @@ export function Sidebar({
                             ? () =>
                                 setShowProjectChats((value) => {
                                   localStorage.setItem(
-                                    "pal.sidebar.recent-projects",
+                                    "yomni.sidebar.recent-projects",
                                     String(!value),
                                   );
                                   return !value;

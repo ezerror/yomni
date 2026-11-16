@@ -9,7 +9,7 @@ export function usePluginComposerModes() {
   const platform = useApplicationPlatform();
   const { projectId, sessionId, revisions } = usePluginUi();
   const { i18n } = useTranslation();
-  const modes = useUiPosition("pal.conversation.before-composer").filter(
+  const modes = useUiPosition("yomni.conversation.before-composer").filter(
     (item) => item.composerMode && (sessionId || item.scope === "project"),
   );
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});

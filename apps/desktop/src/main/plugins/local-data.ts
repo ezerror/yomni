@@ -59,7 +59,7 @@ export function localData(
   };
   return {
     hasSecret: async (key) => {
-      secretKey(key, "pal.storage.read");
+      secretKey(key, "yomni.storage.read");
       const records = await readJson<Record<string, string>>(
         await secretFile(),
         {},
@@ -72,7 +72,7 @@ export function localData(
       );
     },
     getSecret: async (key) => {
-      secretKey(key, "pal.storage.read");
+      secretKey(key, "yomni.storage.read");
       const records = await readJson<Record<string, string>>(
         await secretFile(),
         {},
@@ -97,7 +97,7 @@ export function localData(
       }
     },
     setSecret: async (key, value) => {
-      secretKey(key, "pal.storage.write");
+      secretKey(key, "yomni.storage.write");
       if (typeof value !== "string" || value.length > 65536)
         throw new Error("Invalid secret value");
       const secure = await encryption();
@@ -114,7 +114,7 @@ export function localData(
       check();
     },
     deleteSecret: async (key) => {
-      secretKey(key, "pal.storage.write");
+      secretKey(key, "yomni.storage.write");
       await updateSecrets(await secretFile(), async (records) => {
         check();
         delete records[key];
@@ -123,7 +123,7 @@ export function localData(
       check();
     },
     protect: async (text) => {
-      secretKey("protected-data", "pal.storage.write");
+      secretKey("protected-data", "yomni.storage.write");
       const secure = await encryption();
       check();
       return secure
@@ -131,7 +131,7 @@ export function localData(
         .toString("base64");
     },
     unprotect: async (ciphertext) => {
-      secretKey("protected-data", "pal.storage.read");
+      secretKey("protected-data", "yomni.storage.read");
       const secure = await encryption();
       check();
       try {

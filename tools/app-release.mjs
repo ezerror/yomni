@@ -105,7 +105,7 @@ export async function createReleaseMetadata({
   });
 }
 
-/** Publish a canonical feed plus the exact format understood by old PAL clients. */
+/** Publish a canonical feed plus the exact format understood by old YOMNI clients. */
 export async function writeReleaseAssets(output, installer, metadata) {
   await mkdir(output, { recursive: true });
   const legacyFilename = `${productBrand.legacyName}-Setup-${metadata.version}-x64.exe`;
@@ -186,7 +186,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     })
   ).stdout.trim();
   const gh =
-    (process.env.YOMNI_GH_COMMAND ?? process.env.PAL_GH_COMMAND) || "gh";
+    (process.env.YOMNI_GH_COMMAND) || "gh";
   const distributionTarget = source;
   if (publish) {
     if (dirty)
@@ -204,7 +204,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
       })
     ).stdout.trim();
     if (
-      !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/(?:yomni|pal)(?:\.git)?$/.test(
+      !/^(https:\/\/github\.com\/|git@github\.com:)ezerror\/(?:yomni|yomni)(?:\.git)?$/.test(
         origin,
       )
     )
@@ -248,7 +248,7 @@ export async function releaseApplication(args = process.argv.slice(2)) {
     ? await readFile(resolve(noteFile), "utf8")
     : releaseNotes(
         await readFile(
-          resolve(root, "../pal-docs/releases/pal/RELEASE_NOTES_ZH.md"),
+          resolve(root, "../yomni-docs/releases/yomni/RELEASE_NOTES_ZH.md"),
           "utf8",
         ),
         version,

@@ -1,13 +1,13 @@
 export const RESOURCE_CONTENT_READ_CONTRACT = {
-  contract: "pal.content.resources.read",
+  contract: "yomni.content.resources.read",
   apiVersion: 1,
 } as const;
 export const RESOURCE_CONTENT_WRITE_CONTRACT = {
-  contract: "pal.content.resources.write",
+  contract: "yomni.content.resources.write",
   apiVersion: 1,
 } as const;
 export const RESOURCE_CONTENT_PRESENTATION_CONTRACT = {
-  contract: "pal.content.resources.presentation",
+  contract: "yomni.content.resources.presentation",
   apiVersion: 1,
 } as const;
 export interface ResourceContentBytes {

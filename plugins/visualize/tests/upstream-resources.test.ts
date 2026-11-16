@@ -54,7 +54,7 @@ it("reads companion skill resources through relative data pages", async () => {
 });
 
 it("keeps installation-owned resource pages inside their selected skill directory", async () => {
-  const temporary = await mkdtemp(join(tmpdir(), "pal-skill-root-"));
+  const temporary = await mkdtemp(join(tmpdir(), "yomni-skill-root-"));
   const inside = join(temporary, "plugin"),
     outside = join(temporary, "outside");
   await mkdir(inside);

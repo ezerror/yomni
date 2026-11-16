@@ -57,7 +57,7 @@ export function useLiveFiles(options: Options) {
     const paths = new Set<string>();
     const stamps = new Map<string, string | null>();
     const execute = <T>(id: string, input: unknown) =>
-      options.api.command.execute<T>(`pal.file-manager.${id}`, input);
+      options.api.command.execute<T>(`yomni.file-manager.${id}`, input);
     const schedule = () => {
       if (alive && !timer && !running)
         timer = setTimeout(() => {

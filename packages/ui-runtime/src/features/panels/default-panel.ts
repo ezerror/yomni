@@ -8,7 +8,7 @@ export function defaultPanel(
   return descriptors
     .filter(
       (item) =>
-        item.slot === "pal.ui.panel" && item.launcher?.defaultRegion === region,
+        item.slot === "yomni.ui.panel" && item.launcher?.defaultRegion === region,
     )
     .sort(
       (a, b) =>

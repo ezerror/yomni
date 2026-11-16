@@ -53,7 +53,7 @@ it("owns native objects per caller and closes them with their real caller and pr
         version: "1",
         apiVersion: 1,
         main: "test",
-        permissions: ["pal.notifications.show"],
+        permissions: ["yomni.notifications.show"],
         declarations: {},
         consumes: { native: { ...NATIVE_NOTIFICATIONS, autoBind: true } },
       },

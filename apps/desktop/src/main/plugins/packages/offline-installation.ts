@@ -99,7 +99,7 @@ export async function readPluginInstallation(
   )
     throw new Error("Plugin installation declaration changed");
   if (
-    receipt.id !== inspected.package.pal.id ||
+    receipt.id !== inspected.package.yomni.id ||
     receipt.version !== inspected.package.version ||
     receipt.packageName !== inspected.package.name
   )

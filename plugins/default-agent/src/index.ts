@@ -10,11 +10,11 @@ import { createExecutorSource } from "@yomni/plugin-sdk/executors";
 
 const activateContributions: PluginModule["activate"] = async (host) => ({
   promptPolicy: {
-    id: "pal.default-agent.system-policy",
+    id: "yomni.default-agent.system-policy",
     text: BASE_SYSTEM_POLICY,
   },
   services: {
-    "pal.default-agent.executors": createExecutorSource(host, {
+    "yomni.default-agent.executors": createExecutorSource(host, {
       list: async () => ({
         title: "Yomni",
         items: [
@@ -40,7 +40,7 @@ const activateContributions: PluginModule["activate"] = async (host) => ({
         };
       },
     }),
-    "pal.default-agent.runtime": {
+    "yomni.default-agent.runtime": {
       ...AGENT_RUNTIME_CONTRACT,
       methods: {
         run: {

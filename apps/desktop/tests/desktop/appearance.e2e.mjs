@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 import { join, resolve } from "node:path";
 import { appearancePresets } from "../../../../packages/ui/dist/appearance.js";
-const data = await mkdtemp(join(tmpdir(), "pal-appearance-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-appearance-"));
 const env = {
   ...process.env,
   YOMNI_TEST_DATA: data,

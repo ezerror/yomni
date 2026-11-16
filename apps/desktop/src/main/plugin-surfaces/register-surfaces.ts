@@ -39,7 +39,7 @@ export function registerSurfaces(
     event: Electron.IpcMainInvokeEvent;
   }>();
   service.registerHostCommands(
-    "pal.host.frontend",
+    "yomni.host.frontend",
     FRONTEND_COMMAND_DEFINITIONS.map((definition) => ({
       ...definition,
       run: (input, execution) => {
@@ -63,10 +63,10 @@ export function registerSurfaces(
     }
     ipcMain.handle(channel, (event, ...args) => {
       if (
-        (channel.startsWith("pal.frontend.") ||
-          channel.startsWith("pal.command.") ||
-          channel.startsWith("pal.service.")) &&
-        channel !== "pal.frontend.ready"
+        (channel.startsWith("yomni.frontend.") ||
+          channel.startsWith("yomni.command.") ||
+          channel.startsWith("yomni.service.")) &&
+        channel !== "yomni.frontend.ready"
       )
         service.assertGuestActive(event.sender);
       return listener(event, ...args);
@@ -82,7 +82,7 @@ export function registerSurfaces(
       .parse(raw);
     service.resolvePageScope(event.sender, value.requestId, value.sessionId);
   });
-  ipcMain.handle("pal.frontend.slots", (event, raw: unknown) =>
+  ipcMain.handle("yomni.frontend.slots", (event, raw: unknown) =>
     hostIpcResult(() => {
       service.assertGuestActive(event.sender);
       if (event.senderFrame !== event.sender.mainFrame)
@@ -97,7 +97,7 @@ export function registerSurfaces(
       return service.slotCall(event.sender, input.request, input.epoch);
     }),
   );
-  handle("pal.frontend.providers", (event, raw: unknown) => {
+  handle("yomni.frontend.providers", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const value = z
@@ -112,7 +112,7 @@ export function registerSurfaces(
       .parse(raw);
     return service.providerCall(event.sender, value, value.epoch);
   });
-  handle("pal.service.call", (event, raw: unknown) => {
+  handle("yomni.service.call", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const value = frontendServiceCallSchema
@@ -122,7 +122,7 @@ export function registerSurfaces(
       service.serviceCall(event.sender, value, value.epoch),
     );
   });
-  handle("pal.service.open", (event, raw: unknown) => {
+  handle("yomni.service.open", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const value = frontendServiceOpenSchema
@@ -133,7 +133,7 @@ export function registerSurfaces(
     );
   });
   for (const operation of ["next", "close"] as const)
-    handle(`pal.service.${operation}`, (event, raw: unknown) => {
+    handle(`yomni.service.${operation}`, (event, raw: unknown) => {
       if (event.senderFrame !== event.sender.mainFrame)
         throw new Error("Top frame required");
       const value = frontendServiceChannelSchema
@@ -145,7 +145,7 @@ export function registerSurfaces(
           : service.serviceClose(event.sender, value.id, value.epoch),
       );
     });
-  handle("pal.command.isAvailable", (event, raw: unknown) => {
+  handle("yomni.command.isAvailable", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const value = z
@@ -157,7 +157,7 @@ export function registerSurfaces(
       .parse(raw);
     return service.commandAvailable(event.sender, value.id, value.epoch);
   });
-  handle("pal.command.execute", (event, raw: unknown) => {
+  handle("yomni.command.execute", (event, raw: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const input = z
@@ -186,7 +186,7 @@ export function registerSurfaces(
       input.epoch,
     );
   });
-  handle("pal.frontend.context", (event, epoch: unknown) => {
+  handle("yomni.frontend.context", (event, epoch: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.currentContext(
@@ -195,17 +195,17 @@ export function registerSurfaces(
     );
   });
 
-  handle("pal.frontend.list-models", (event) => {
+  handle("yomni.frontend.list-models", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.listModels(event.sender);
   });
-  handle("pal.frontend.pick-workspace-directory", (event) => {
+  handle("yomni.frontend.pick-workspace-directory", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.pickWorkspaceDirectory(event.sender);
   });
-  handle("pal.frontend.focus-composer-draft", (event, value: unknown) => {
+  handle("yomni.frontend.focus-composer-draft", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const input = z
@@ -227,7 +227,7 @@ export function registerSurfaces(
         z.union([z.literal(""), z.string().uuid()]).parse(sessionId),
       ),
   );
-  handle("pal.frontend.request-conversation", (event, value: unknown) => {
+  handle("yomni.frontend.request-conversation", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const input = z
@@ -335,13 +335,13 @@ export function registerSurfaces(
       .parse(value);
     return service.importMaterials(parent(event), input);
   });
-  handle("pal.frontend.materials-upload", (event, value: unknown) => {
+  handle("yomni.frontend.materials-upload", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const files = materialFiles.parse(value);
     return service.uploadMaterials(event.sender, files);
   });
-  handle("pal.frontend.materials-resolve", (event, value: unknown) => {
+  handle("yomni.frontend.materials-resolve", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.resolveMaterials(
@@ -349,7 +349,7 @@ export function registerSurfaces(
       z.array(z.string().uuid()).parse(value),
     );
   });
-  handle("pal.frontend.materials-extract", (event, value: unknown) => {
+  handle("yomni.frontend.materials-extract", (event, value: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.extractMaterial(
@@ -358,7 +358,7 @@ export function registerSurfaces(
     );
   });
   handle(
-    "pal.frontend.extract-conversation-attachment",
+    "yomni.frontend.extract-conversation-attachment",
     (event, value: unknown) => {
       if (event.senderFrame !== event.sender.mainFrame)
         throw new Error("Top frame required");
@@ -412,7 +412,7 @@ export function registerSurfaces(
     },
   );
   handle(
-    "pal.frontend.focus-conversation-message",
+    "yomni.frontend.focus-conversation-message",
     (event, messageId: unknown, sessionId: unknown, mode: unknown) => {
       if (event.senderFrame !== event.sender.mainFrame)
         throw new Error("Top frame required");
@@ -424,7 +424,7 @@ export function registerSurfaces(
       );
     },
   );
-  handle("pal.frontend.copy-text", (event, input: unknown) => {
+  handle("yomni.frontend.copy-text", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw Error("Top frame required");
     return service.copyText(
@@ -516,7 +516,7 @@ export function registerSurfaces(
     if (parsed && !parsed.success) return;
     service.resizeGuide.show(window, parsed ? parsed.data : null);
   });
-  handle("pal.frontend.open-settings", (event, page) => {
+  handle("yomni.frontend.open-settings", (event, page) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     service.openSettings(
@@ -528,7 +528,7 @@ export function registerSurfaces(
         .parse(page),
     );
   });
-  handle("pal.frontend.open-conversation", (event, input: unknown) => {
+  handle("yomni.frontend.open-conversation", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.openConversation(
@@ -536,12 +536,12 @@ export function registerSurfaces(
       z.string().uuid().parse(input),
     );
   });
-  handle("pal.frontend.ready", (event) => {
+  handle("yomni.frontend.ready", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     service.ready(event.sender);
   });
-  handle("pal.frontend.snapshot", (event, epoch: unknown) => {
+  handle("yomni.frontend.snapshot", (event, epoch: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.invoke(
@@ -551,7 +551,7 @@ export function registerSurfaces(
     );
   });
   handle(
-    "pal.frontend.settings",
+    "yomni.frontend.settings",
     (event, operation: unknown, input: unknown) => {
       if (event.senderFrame !== event.sender.mainFrame)
         throw new Error("Top frame required");
@@ -578,7 +578,7 @@ export function registerSurfaces(
       return service.settings(event.sender, op, value);
     },
   );
-  handle("pal.frontend.action", (event, input: unknown) => {
+  handle("yomni.frontend.action", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     const action = actionSchema
@@ -593,12 +593,12 @@ export function registerSurfaces(
       action.epoch,
     );
   });
-  ipcMain.on("pal.frontend.pong", (event) => {
+  ipcMain.on("yomni.frontend.pong", (event) => {
     if (event.senderFrame === event.sender.mainFrame)
       service.pong(event.sender);
   });
   handle(
-    "pal.frontend.open-panel",
+    "yomni.frontend.open-panel",
     (event, input: unknown, resource: unknown) => {
       if (event.senderFrame !== event.sender.mainFrame)
         throw new Error("Top frame required");
@@ -609,7 +609,7 @@ export function registerSurfaces(
       );
     },
   );
-  handle("pal.frontend.open-file", (event, input: unknown) => {
+  handle("yomni.frontend.open-file", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.openFile(

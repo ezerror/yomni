@@ -45,7 +45,7 @@ describe("theme preference migration", () => {
       ).toBe("warm-ink");
       expect(
         preferences[mode === "light" ? "darkThemeId" : "lightThemeId"],
-      ).toBe("pal");
+      ).toBe("yomni");
       expect(themeAppearance(preferences).palette).toBe("warm-ink");
       expect(themeAccent(preferences)).toBe("#c4492d");
       expect(pluginThemeSnapshot(preferences).colors).toMatchObject(
@@ -136,8 +136,8 @@ describe("theme preference migration", () => {
         }),
     });
     const preferences = readThemePreferences();
-    expect(preferences.lightThemeId).toBe("pal");
-    expect(preferences.darkThemeId).toBe("pal");
+    expect(preferences.lightThemeId).toBe("yomni");
+    expect(preferences.darkThemeId).toBe("yomni");
   });
 
   it("replaces retired mode choices and retains explicit accent overrides", () => {
@@ -152,8 +152,8 @@ describe("theme preference migration", () => {
           }),
       });
       const preferences = readThemePreferences();
-      expect(preferences.lightThemeId).toBe("pal");
-      expect(preferences.darkThemeId).toBe("pal");
+      expect(preferences.lightThemeId).toBe("yomni");
+      expect(preferences.darkThemeId).toBe("yomni");
       expect(themeAccent(preferences)).toBe("#123456");
     }
   });
@@ -163,12 +163,12 @@ describe("theme preference migration", () => {
       getItem: () =>
         JSON.stringify({
           mode: "system",
-          themePluginId: "pal.starlight-theme",
+          themePluginId: "yomni.starlight-theme",
         }),
     });
     const preferences = readThemePreferences();
-    expect(preferences.lightThemeId).toBe("plugin:pal.starlight-theme");
-    expect(preferences.darkThemeId).toBe("plugin:pal.starlight-theme");
+    expect(preferences.lightThemeId).toBe("plugin:yomni.starlight-theme");
+    expect(preferences.darkThemeId).toBe("plugin:yomni.starlight-theme");
   });
 });
 
@@ -188,7 +188,7 @@ describe("Codex-inspired typography", () => {
         JSON.stringify({
           mode: "light",
           ...previous,
-          lightAppearance: { ...appearancePresets.pal, typography: previous },
+          lightAppearance: { ...appearancePresets.yomni, typography: previous },
         }),
     });
     const preferences = readThemePreferences();

@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Browse and edit project files in a hierarchical side panel.",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -41,17 +41,17 @@
     "pdfjs-dist": "^6.4.299"
   },
   "license": "MIT",
-  "palBuild": {
+  "yomniBuild": {
     "frontendAliases": {
       "shiki": "./ui/editor/shiki-runtime.ts",
       "@pierre/theming/themes": "./ui/editor/review-themes.ts"
     }
   },
-  "pal": {
-    "id": "pal.file-manager",
+  "yomni": {
+    "id": "yomni.file-manager",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

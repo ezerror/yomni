@@ -20,7 +20,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-project-clone-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-project-clone-"));
   roots.push(root);
   const repository = join(root, "source");
   await mkdir(repository);

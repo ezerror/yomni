@@ -1,0 +1,45 @@
+{
+  "title": "空文件统计",
+  "workspaceTargets": ["local"],
+  "frontends": {
+    "main": {
+      "root": "dist/ui",
+      "entry": "index.html"
+    }
+  },
+  "requiresHost": {
+    "yomni.plugin.lightweight": 1,
+    "yomni.plugin.declarations": 1,
+    "yomni.plugin.files.commands": 2,
+    "yomni.frontend.context": 1,
+    "yomni.command.execute": 1
+  },
+  "declarations": {
+    "provides": {
+      "ui": [
+        {
+          "id": "yomni.empty-files.panel",
+          "slot": "yomni.ui.panel",
+          "description": "在右侧面板显示当前项目的空文件统计。"
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.fs.read",
+          "reason": "分页读取当前项目目录项和文件大小，统计零字节文件；不读取正文。"
+        },
+        {
+          "id": "yomni.frontend.context",
+          "reason": "Read current context and copy scan results"
+        },
+        {
+          "id": "yomni.frontend.copy-text",
+          "reason": "Read current context and copy scan results"
+        }
+      ]
+    }
+  },
+  "frontend": "main"
+}

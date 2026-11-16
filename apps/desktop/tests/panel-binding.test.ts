@@ -46,7 +46,7 @@ function fixture() {
       {
         id: "example.panel",
         owner: "example",
-        slot: "pal.ui.panel",
+        slot: "yomni.ui.panel",
         frontend: "main",
         scope: "project",
       },
@@ -72,7 +72,7 @@ function fixture() {
       request,
       owner: "example",
       projectId: request.projectId,
-      slot: "pal.ui.panel",
+      slot: "yomni.ui.panel",
       panelGroup: id,
       panelBinding: new PanelBinding(),
       workspacePath: await service.plugins.configurationDirectory(
@@ -135,7 +135,7 @@ it("closes a settings view and cancels its requests without closing another view
   const first = await service.mount(parent, request);
   const second = await service.mount(parent, { ...request, projectId: "b" });
   const entry = service.entries.get(first);
-  entry.slot = "pal.ui.settings";
+  entry.slot = "yomni.ui.settings";
   entry.request = {
     kind: "settings",
     id: "example",
@@ -492,9 +492,9 @@ it("command/context resolve a bound directory without file permission; legacy wo
   const entry = {
     projectId: "a",
     workspacePath: "root-a",
-    owner: "pal.terminal",
+    owner: "yomni.terminal",
     view: { webContents: sender },
-    request: { id: "pal.terminal.panel", sessionId: "session-a" },
+    request: { id: "yomni.terminal.panel", sessionId: "session-a" },
   };
   service.workspaceGuest = (_sender: unknown, requireFileRead = true) => {
     if (requireFileRead) throw new Error("File permission required");
@@ -504,9 +504,9 @@ it("command/context resolve a bound directory without file permission; legacy wo
     configurationDirectory: async () => "root-a",
     uiList: () => [
       {
-        id: "pal.terminal.panel",
-        owner: "pal.terminal",
-        commands: ["pal.terminal.list"],
+        id: "yomni.terminal.panel",
+        owner: "yomni.terminal",
+        commands: ["yomni.terminal.list"],
       },
     ],
   };
@@ -517,7 +517,7 @@ it("command/context resolve a bound directory without file permission; legacy wo
     service.currentWorkspace(sender, 0, false),
   ).resolves.toMatchObject({ path: "root-a" });
   await expect(
-    service.executeCommand(sender, "pal.terminal.list", {}, 0),
+    service.executeCommand(sender, "yomni.terminal.list", {}, 0),
   ).resolves.toEqual({ terminals: [] });
   await expect(service.currentWorkspace(sender, 0)).rejects.toThrow(
     "File permission required",

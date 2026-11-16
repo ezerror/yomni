@@ -28,7 +28,7 @@ const fixture = await localAuthFixture();
 const config = parse(
   await readFile(join(desktop, "config/default.yml"), "utf8"),
 );
-config.profiles.default.plugins["pal.user-accounts"].config = fixture.config;
+config.profiles.default.plugins["yomni.user-accounts"].config = fixture.config;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const env = {
@@ -69,9 +69,9 @@ const appearance = async (locale, mode, width = 1180) => {
   await nativeServiceCall(page, "appearance", "setMode", { mode });
   await page.evaluate(
     ({ locale, mode }) => {
-      localStorage.setItem("pal.locale", locale);
-      const theme = JSON.parse(localStorage.getItem("pal.theme") || "{}");
-      localStorage.setItem("pal.theme", JSON.stringify({ ...theme, mode }));
+      localStorage.setItem("yomni.locale", locale);
+      const theme = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
+      localStorage.setItem("yomni.theme", JSON.stringify({ ...theme, mode }));
     },
     { locale, mode },
   );
@@ -323,7 +323,7 @@ try {
     await app.evaluate(({ BrowserWindow }) => {
       const window = BrowserWindow.getAllWindows().find(
         (window) =>
-          window.webContents.getURL().startsWith("pal-application:") &&
+          window.webContents.getURL().startsWith("yomni-application:") &&
           window.webContents.getURL().includes("index.html"),
       );
       window?.setTitle("Yomni 模式切换预览");

@@ -1,6 +1,6 @@
 import React from "react";
 import Result from "./todo-result";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { localizeMetadata, type ToolDefinition } from "@yomni/contracts";
 interface Props {
   context: {

@@ -6,7 +6,7 @@ export const workbenchModelKey = (
   contributionId: string,
   workspaceKey: string,
 ) =>
-  `pal.workbench.model.v1:${[projectId, contributionId, workspaceKey].map(encodeURIComponent).join(":")}`;
+  `yomni.workbench.model.v1:${[projectId, contributionId, workspaceKey].map(encodeURIComponent).join(":")}`;
 
 export function readWorkbenchModel(key: string): ModelSelection | undefined {
   try {

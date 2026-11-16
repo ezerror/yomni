@@ -16,7 +16,7 @@ import { PluginService } from "../src/main/plugins/plugin-service";
 import { registerPluginUiIpc } from "../src/main/ipc/register-plugin-ui-ipc";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
 import { AsyncLocalStorage } from "node:async_hooks";
-const WORKSPACE_SHELL_OWNER = "pal.app-shell";
+const WORKSPACE_SHELL_OWNER = "yomni.app-shell";
 
 beforeEach(() => vi.mocked(ipcMain.handle).mockClear());
 

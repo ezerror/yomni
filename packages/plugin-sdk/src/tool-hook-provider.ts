@@ -12,7 +12,7 @@ import {
   type ToolHookDefinition,
   type ToolHookInvocation,
 } from "@yomni/contracts/tool-provider";
-import { withPalOperationContext } from "./pal-binding";
+import { withYomniOperationContext } from "./yomni-binding";
 
 export function validateToolHookDefinition(value: ToolHookDefinition): void {
   if (
@@ -60,8 +60,8 @@ export function createToolHookProviders(
       ?.manifest.provides ?? {};
   const services: Record<string, PluginService> = {};
   for (const [kind, contract, permission] of [
-    ["guard", TOOL_GUARDS_CONTRACT, "pal.tools.intercept"],
-    ["result", TOOL_RESULTS_CONTRACT, "pal.runs.observe"],
+    ["guard", TOOL_GUARDS_CONTRACT, "yomni.tools.intercept"],
+    ["result", TOOL_RESULTS_CONTRACT, "yomni.runs.observe"],
   ] as const) {
     const hooks = new Map(
       contributions.filter((hook) => hook[kind]).map((hook) => [hook.id, hook]),
@@ -193,7 +193,7 @@ export function createToolHookProviders(
                 ...(caller.readOnly ? { readOnly: true } : {}),
               },
               () =>
-                withPalOperationContext(host, context, () =>
+                withYomniOperationContext(host, context, () =>
                   kind === "guard"
                     ? hook.guard!(request)
                     : hook.result!({ ...request, content: value.content! }),

@@ -285,7 +285,7 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
         appSecret: required(account, "app_secret", "secret"),
         domain: domain(),
         loggerLevel: LoggerLevel.fatal,
-        source: "pal",
+        source: "yomni",
         handshakeTimeoutMs: 20000,
         onReady: () => {
           if (!scope.signal.aborted) host.status("connected");
@@ -415,7 +415,7 @@ export const createFeishuAdapter: ChannelAdapterFactory = (account, host) => {
           fail = reject;
         });
         session.task = registerApp({
-          source: "pal",
+          source: "yomni",
           domain:
             platform() === "lark"
               ? "accounts.larksuite.com"

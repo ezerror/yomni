@@ -1,0 +1,632 @@
+{
+  "title": "Content",
+  "category": "system",
+  "permissions": [
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.conversation-workflow.read"
+  ],
+  "contributions": ["services"],
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.content.attachments.clone",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Clone attachment content",
+          "description": "Copy the actual bytes and metadata to a new independent attachment",
+          "locales": {
+            "zh": {
+              "title": "克隆附件内容",
+              "description": "将真实字节与元数据复制为独立附件"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.content",
+            "operation": "clone"
+          }
+        },
+        {
+          "id": "yomni.content.attachments.remove",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Remove attachment content",
+          "description": "Remove managed attachment data and its cached extraction",
+          "locales": {
+            "zh": {
+              "title": "移除附件内容",
+              "description": "移除受管理的附件数据及解析缓存"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.content",
+            "operation": "remove"
+          }
+        },
+        {
+          "id": "yomni.content.catalog.get",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Read an attachment file",
+          "description": "Resolve a managed attachment file and metadata",
+          "locales": {
+            "zh": {
+              "title": "读取附件文件",
+              "description": "解析受管理的附件文件与元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.catalog",
+            "operation": "get"
+          }
+        },
+        {
+          "id": "yomni.content.catalog.resolve",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Resolve attachment metadata",
+          "description": "Read validated attachment metadata",
+          "locales": {
+            "zh": {
+              "title": "解析附件元数据",
+              "description": "读取已验证的附件元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.catalog",
+            "operation": "resolve"
+          }
+        },
+        {
+          "id": "yomni.content.catalog.image",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Read an image attachment",
+          "description": "Read PNG or JPEG bytes as model image content",
+          "locales": {
+            "zh": {
+              "title": "读取图像附件",
+              "description": "将PNG或JPEG字节读取为模型图像内容"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.catalog",
+            "operation": "image"
+          }
+        },
+        {
+          "id": "yomni.content.catalog.bytes",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Read attachment bytes",
+          "description": "Read the original managed attachment content for display or export",
+          "locales": {
+            "zh": {
+              "title": "读取附件内容",
+              "description": "读取受管理附件的原始内容，用于展示或导出"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.catalog",
+            "operation": "bytes"
+          }
+        },
+        {
+          "id": "yomni.content.catalog.read",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Read attachment text",
+          "description": "Read a bounded page of actual text with source revision",
+          "locales": {
+            "zh": {
+              "title": "读取附件正文",
+              "description": "按来源版本分页读取真实正文"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.catalog",
+            "operation": "read"
+          }
+        },
+        {
+          "id": "yomni.content.catalog.extract",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Extract attachment text",
+          "description": "Extract text from the actual file using the owned worker or a declared parser provider",
+          "locales": {
+            "zh": {
+              "title": "提取附件正文",
+              "description": "通过所属worker或已声明解析提供方提取真实文件正文"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.catalog",
+            "operation": "extract"
+          }
+        },
+        {
+          "id": "yomni.content.uploads.upload",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Upload an attachment",
+          "description": "Persist uploaded attachment bytes and metadata",
+          "locales": {
+            "zh": {
+              "title": "上传附件",
+              "description": "保存上传附件字节与元数据"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.uploads",
+            "operation": "upload"
+          }
+        },
+        {
+          "id": "yomni.content.uploads.upload-many",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Upload attachment files",
+          "description": "Upload a bounded batch with rollback on failure",
+          "locales": {
+            "zh": {
+              "title": "批量上传附件",
+              "description": "上传有数量限制的附件批次并在失败时回滚"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.uploads",
+            "operation": "uploadMany"
+          }
+        },
+        {
+          "id": "yomni.content.imports.import-file",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Import an attachment file",
+          "description": "Read an existing file into managed attachment storage",
+          "locales": {
+            "zh": {
+              "title": "导入附件文件",
+              "description": "将已有文件读取到受管理的附件存储"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.imports",
+            "operation": "importFile"
+          }
+        },
+        {
+          "id": "yomni.content.imports.import-files",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Import attachment files",
+          "description": "Import a bounded batch of existing files",
+          "locales": {
+            "zh": {
+              "title": "批量导入附件",
+              "description": "导入有数量限制的已有文件批次"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.imports",
+            "operation": "importFiles"
+          }
+        },
+        {
+          "id": "yomni.content.materials.read.resolve",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Resolve scoped materials",
+          "description": "Read attachment metadata owned by the caller and project",
+          "locales": {
+            "zh": {
+              "title": "解析范围内的材料",
+              "description": "读取属于调用方与项目的附件元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.materials.read",
+            "operation": "resolve"
+          }
+        },
+        {
+          "id": "yomni.content.materials.read.extract",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Extract scoped material text",
+          "description": "Extract text after validating material provenance",
+          "locales": {
+            "zh": {
+              "title": "提取材料正文",
+              "description": "验证材料来源后提取正文"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.materials.read",
+            "operation": "extract"
+          }
+        },
+        {
+          "id": "yomni.content.materials.write.upload",
+          "group": {
+            "id": "yomni.content",
+            "title": "Attachment content",
+            "locales": {
+              "zh": {
+                "title": "附件内容"
+              }
+            }
+          },
+          "title": "Upload scoped materials",
+          "description": "Persist material bytes and bind their provenance to the calling source",
+          "locales": {
+            "zh": {
+              "title": "上传范围内的材料",
+              "description": "保存材料字节并将来源绑定到调用方"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.attachments.materials.write",
+            "operation": "upload"
+          }
+        },
+        {
+          "id": "yomni.content.resources-read.read",
+          "title": "Read a resource from this conversation",
+          "description": "Read a resource from this conversation.",
+          "locales": {
+            "zh": {
+              "title": "读取当前对话中的资源",
+              "description": "读取当前对话中的资源。"
+            }
+          },
+          "group": {
+            "id": "yomni.content",
+            "title": "Content resources",
+            "locales": {
+              "zh": {
+                "title": "内容资源"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.content.resources.read",
+            "operation": "read"
+          }
+        },
+        {
+          "id": "yomni.content.resources-presentation.read",
+          "title": "Display a resource from this conversation",
+          "description": "Display a resource from this conversation.",
+          "locales": {
+            "zh": {
+              "title": "展示当前对话中的资源",
+              "description": "展示当前对话中的资源。"
+            }
+          },
+          "group": {
+            "id": "yomni.content",
+            "title": "Content resources",
+            "locales": {
+              "zh": {
+                "title": "内容资源"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.content.resources.presentation",
+            "operation": "read"
+          }
+        },
+        {
+          "id": "yomni.content.resources-write.prepare",
+          "title": "Prepare generated resource storage",
+          "description": "Prepare generated resource storage.",
+          "locales": {
+            "zh": {
+              "title": "准备生成资源存储",
+              "description": "准备生成资源存储。"
+            }
+          },
+          "group": {
+            "id": "yomni.content",
+            "title": "Content resources",
+            "locales": {
+              "zh": {
+                "title": "内容资源"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.content.resources.write",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "yomni.content.resources-write.save",
+          "title": "Save an immutable generated resource",
+          "description": "Save an immutable generated resource.",
+          "locales": {
+            "zh": {
+              "title": "保存不可变的生成资源",
+              "description": "保存不可变的生成资源。"
+            }
+          },
+          "group": {
+            "id": "yomni.content",
+            "title": "Content resources",
+            "locales": {
+              "zh": {
+                "title": "内容资源"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.content.resources.write",
+            "operation": "save"
+          }
+        },
+        {
+          "id": "yomni.content.resources-write.remove",
+          "title": "Remove a generated resource",
+          "description": "Remove a generated resource.",
+          "locales": {
+            "zh": {
+              "title": "移除生成资源",
+              "description": "移除生成资源。"
+            }
+          },
+          "group": {
+            "id": "yomni.content",
+            "title": "Content resources",
+            "locales": {
+              "zh": {
+                "title": "内容资源"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.content.resources.write",
+            "operation": "remove"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "capabilities": [
+        {
+          "id": "yomni.host.attachments.extract-document",
+          "version": 1,
+          "reason": "Extract Office attachment text through a document provider"
+        },
+        {
+          "id": "yomni.host.attachments.transcribe-audio",
+          "version": 1,
+          "reason": "Transcribe audio attachments through a speech provider"
+        }
+      ],
+      "access": [
+        {
+          "reason": "Validate the actual conversation and its attachment membership before storing or reading resources.",
+          "id": "yomni.conversation-workflow.get"
+        }
+      ]
+    }
+  },
+  "provides": {
+    "yomni.content.attachments": {
+      "contract": "yomni.attachments.content",
+      "apiVersion": 1
+    },
+    "yomni.content.catalog": {
+      "contract": "yomni.attachments.catalog",
+      "apiVersion": 1
+    },
+    "yomni.content.uploads": {
+      "contract": "yomni.attachments.uploads",
+      "apiVersion": 1
+    },
+    "yomni.content.imports": {
+      "contract": "yomni.attachments.imports",
+      "apiVersion": 1
+    },
+    "yomni.content.materials.read": {
+      "contract": "yomni.attachments.materials.read",
+      "apiVersion": 1
+    },
+    "yomni.content.materials.write": {
+      "contract": "yomni.attachments.materials.write",
+      "apiVersion": 1
+    },
+    "yomni.content.resources-read": {
+      "contract": "yomni.content.resources.read",
+      "apiVersion": 1
+    },
+    "yomni.content.resources-presentation": {
+      "contract": "yomni.content.resources.presentation",
+      "apiVersion": 1
+    },
+    "yomni.content.resources-write": {
+      "contract": "yomni.content.resources.write",
+      "apiVersion": 1
+    }
+  },
+  "locales": {
+    "zh": {
+      "name": "内容",
+      "description": "附件存储、真实正文解析与材料来源管理"
+    }
+  },
+  "optionalPermissions": ["yomni.conversation-workflow.read"],
+  "consumes": {
+    "workflowQuery": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  }
+}

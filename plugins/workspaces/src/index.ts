@@ -6,7 +6,7 @@ import type {
   PluginPermissionDefinition,
   PluginServiceMethod,
 } from "@yomni/contracts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import {
   WORKSPACE_RESOURCES_CONTRACT,
   WORKSPACE_LEASES_CONTRACT,
@@ -15,7 +15,7 @@ import {
 import { WorkspaceResources } from "./resources";
 import { WorkspaceStore } from "./store";
 
-const OWNER = "pal.workspace-resources";
+const OWNER = "yomni.workspace-resources";
 const MANAGE = `${OWNER}.manage`;
 const USE = `${OWNER}.use`;
 const empty = z.object({}).strict();

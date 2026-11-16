@@ -41,7 +41,7 @@ type ThemeEntry = {
 };
 const builtins: ThemeEntry[] = [
   {
-    id: "pal",
+    id: "yomni",
     name: "Yomni",
     light: true,
     dark: true,

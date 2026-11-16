@@ -27,7 +27,7 @@ export async function runHookCommand(
   const input = JSON.stringify(payload) + "\n";
   const windows =
     !isRemotePath(context.workspacePath) && process.platform === "win32";
-  const started = (await commands.execute("pal.process.start", {
+  const started = (await commands.execute("yomni.process.start", {
     mode: "pipe",
     executable: windows ? "powershell.exe" : "/bin/sh",
     args: windows
@@ -46,13 +46,13 @@ export async function runHookCommand(
   try {
     // A refused pipe delivery can be an intentional early close. The host keeps
     // the process alive; always collect its real exit/output under the same deadline.
-    await commands.execute("pal.process.send-input", {
+    await commands.execute("yomni.process.send-input", {
       processId: started.processId,
       data: input,
     });
     for (;;) {
       context.signal.throwIfAborted();
-      const read = (await commands.execute("pal.process.read", {
+      const read = (await commands.execute("yomni.process.read", {
         processId: started.processId,
         cursor,
         maxChars: 32768,
@@ -77,7 +77,7 @@ export async function runHookCommand(
   } finally {
     if (!context.signal.aborted)
       await commands
-        .execute("pal.process.stop", { processId: started.processId })
+        .execute("yomni.process.stop", { processId: started.processId })
         .catch(() => {});
   }
 }

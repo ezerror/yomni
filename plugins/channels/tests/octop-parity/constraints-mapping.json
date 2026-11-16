@@ -3,7 +3,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_reply_timeout_default",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_reply_timeout_default$"
@@ -15,7 +15,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_send_rate_limit_default_none",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_send_rate_limit_default_none$"
@@ -27,7 +27,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_typing_keepalive_interval_default",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_typing_keepalive_interval_default$"
@@ -39,7 +39,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_timeout_strategy_default",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_timeout_strategy_default$"
@@ -51,7 +51,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_placeholder_texts_default_is_list_of_three",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_placeholder_texts_default_is_list_of_three$"
@@ -63,7 +63,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_tool_hint_throttle_default",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_tool_hint_throttle_default$"
@@ -75,7 +75,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_show_tool_hints_default_true",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_show_tool_hints_default_true$"
@@ -87,7 +87,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_tool_hint_template_default",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_tool_hint_template_default$"
@@ -99,7 +99,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsDefaults.test_show_thinking_default_false",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsDefaults test_show_thinking_default_false$"
@@ -111,7 +111,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_reply_timeout",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_reply_timeout$"
@@ -123,7 +123,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_send_rate_limit",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_send_rate_limit$"
@@ -135,7 +135,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_typing_keepalive_interval",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_typing_keepalive_interval$"
@@ -147,7 +147,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_timeout_strategy",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_timeout_strategy$"
@@ -159,7 +159,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_placeholder_texts",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_placeholder_texts$"
@@ -171,7 +171,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_tool_hint_throttle",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_tool_hint_throttle$"
@@ -183,7 +183,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_show_tool_hints_false",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_show_tool_hints_false$"
@@ -195,7 +195,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_tool_hint_template",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_tool_hint_template$"
@@ -207,7 +207,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_custom_show_thinking_true",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_custom_show_thinking_true$"
@@ -219,7 +219,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestChannelConstraintsCustom.test_placeholder_texts_independent_across_instances",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestChannelConstraintsCustom test_placeholder_texts_independent_across_instances$"
@@ -231,7 +231,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestPlaceholderTextProperty.test_returns_string_from_list",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_returns_string_from_list$"
@@ -243,7 +243,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestPlaceholderTextProperty.test_single_item_always_returned",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_single_item_always_returned$"
@@ -255,7 +255,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestPlaceholderTextProperty.test_empty_list_returns_fallback",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_empty_list_returns_fallback$"
@@ -267,7 +267,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestPlaceholderTextProperty.test_randomness_covers_multiple_entries",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestPlaceholderTextProperty test_randomness_covers_multiple_entries$"
@@ -279,7 +279,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestToolHintTemplate.test_format_with_tool_name",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestToolHintTemplate test_format_with_tool_name$"
@@ -291,7 +291,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestToolHintTemplate.test_format_custom_template",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestToolHintTemplate test_format_custom_template$"
@@ -303,7 +303,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestToolHintTemplate.test_format_with_empty_tool_name",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestToolHintTemplate test_format_with_empty_tool_name$"
@@ -315,7 +315,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestToolHintTemplate.test_format_with_special_characters",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestToolHintTemplate test_format_with_special_characters$"
@@ -327,7 +327,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestToolHintMessage.test_prefers_metadata_tool_hint_text",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestToolHintMessage test_prefers_metadata_tool_hint_text$"
@@ -339,7 +339,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestToolHintMessage.test_falls_back_to_constraints_template",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestToolHintMessage test_falls_back_to_constraints_template$"
@@ -351,7 +351,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestToolHintMessage.test_end_phase_uses_end_template",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestToolHintMessage test_end_phase_uses_end_template$"
@@ -363,7 +363,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestRateLimiter.test_allows_within_limit",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestRateLimiter test_allows_within_limit$"
@@ -375,7 +375,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestRateLimiter.test_blocks_when_limit_exceeded",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestRateLimiter test_blocks_when_limit_exceeded$"
@@ -387,7 +387,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestRateLimiter.test_window_expiry_frees_slots",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestRateLimiter test_window_expiry_frees_slots$"
@@ -399,7 +399,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestRateLimiter.test_available_property",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestRateLimiter test_available_property$"
@@ -411,7 +411,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestRateLimiter.test_available_recovers_after_window",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestRateLimiter test_available_recovers_after_window$"
@@ -423,7 +423,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestRateLimiter.test_reset_clears_all_timestamps",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestRateLimiter test_reset_clears_all_timestamps$"
@@ -435,7 +435,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestRateLimiter.test_concurrent_acquires_respect_limit",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestRateLimiter test_concurrent_acquires_respect_limit$"
@@ -447,7 +447,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestReplyTimeoutGuard.test_fires_callback_at_80_percent",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_fires_callback_at_80_percent$"
@@ -459,7 +459,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestReplyTimeoutGuard.test_cancel_prevents_firing",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_cancel_prevents_firing$"
@@ -471,7 +471,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestReplyTimeoutGuard.test_fired_property_false_initially",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_fired_property_false_initially$"
@@ -483,7 +483,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestReplyTimeoutGuard.test_zero_timeout_does_not_start",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_zero_timeout_does_not_start$"
@@ -495,7 +495,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestReplyTimeoutGuard.test_negative_timeout_does_not_start",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_negative_timeout_does_not_start$"
@@ -507,7 +507,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestReplyTimeoutGuard.test_cancel_is_idempotent",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_cancel_is_idempotent$"
@@ -519,7 +519,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestReplyTimeoutGuard.test_cancel_without_start",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestReplyTimeoutGuard test_cancel_without_start$"
@@ -531,7 +531,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestTypingKeepalive.test_calls_send_typing_periodically",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestTypingKeepalive test_calls_send_typing_periodically$"
@@ -543,7 +543,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestTypingKeepalive.test_stop_prevents_further_calls",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestTypingKeepalive test_stop_prevents_further_calls$"
@@ -555,7 +555,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestTypingKeepalive.test_zero_interval_does_not_start",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestTypingKeepalive test_zero_interval_does_not_start$"
@@ -567,7 +567,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestTypingKeepalive.test_negative_interval_does_not_start",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestTypingKeepalive test_negative_interval_does_not_start$"
@@ -579,7 +579,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestTypingKeepalive.test_stop_is_idempotent",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestTypingKeepalive test_stop_is_idempotent$"
@@ -591,7 +591,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestTypingKeepalive.test_stop_without_start",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestTypingKeepalive test_stop_without_start$"
@@ -603,7 +603,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestTypingKeepalive.test_first_call_is_immediate",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestTypingKeepalive test_first_call_is_immediate$"
@@ -615,7 +615,7 @@
     "sourceFile": "tests/test_constraints.py",
     "sourceTest": "TestTypingKeepalive.test_exception_in_send_typing_stops_loop",
     "status": "covered",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/constraints-parity.test.ts",
         "titlePattern": "^Octop constraints parity TestTypingKeepalive test_exception_in_send_typing_stops_loop$"

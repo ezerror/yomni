@@ -8,7 +8,7 @@ import {
   MODEL_CLI_RUNTIME_CONTRACT,
   MODEL_CONNECTION_TASKS_CONTRACT,
 } from "@yomni/contracts/model-cli";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { ModelCliOwner } from "./owner";
 
 export const activate: PluginModule["activate"] = async (host) => {
@@ -26,7 +26,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             (method) => [
               method,
               {
-                requiredPermissions: ["pal.model-cli.read"],
+                requiredPermissions: ["yomni.model-cli.read"],
                 call: (
                   input: unknown,
                   context: import("@yomni/contracts/plugin").ServiceCallContext,
@@ -43,7 +43,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             (method) => [
               method,
               {
-                requiredPermissions: ["pal.model-cli.write"],
+                requiredPermissions: ["yomni.model-cli.write"],
                 call: (
                   input: unknown,
                   context: import("@yomni/contracts/plugin").ServiceCallContext,
@@ -57,7 +57,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_CLI_RUNTIME_CONTRACT,
         methods: {
           run: {
-            requiredPermissions: ["pal.models.generate", "pal.process.spawn"],
+            requiredPermissions: ["yomni.models.generate", "yomni.process.spawn"],
             call: async () => {
               throw new Error("Use the native CLI event stream");
             },
@@ -69,11 +69,11 @@ export const activate: PluginModule["activate"] = async (host) => {
         ...MODEL_CONNECTION_TASKS_CONTRACT,
         methods: {
           list: {
-            requiredPermissions: ["pal.models.generate"],
+            requiredPermissions: ["yomni.models.generate"],
             call: (_input, context) => owner.taskList(context),
           },
           run: {
-            requiredPermissions: ["pal.models.generate", "pal.process.spawn"],
+            requiredPermissions: ["yomni.models.generate", "yomni.process.spawn"],
             call: (input, context) => owner.task(input, context),
           },
         },

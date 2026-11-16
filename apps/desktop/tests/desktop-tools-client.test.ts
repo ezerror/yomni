@@ -25,9 +25,9 @@ afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-desktop-tools-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-desktop-tools-"));
   const enabled = new Set([
-    "pal.agent-tools",
+    "yomni.agent-tools",
     "test.reader",
     "test.runner",
     DESKTOP_TOOLS_OWNER,
@@ -53,7 +53,7 @@ async function fixture() {
     id: "read",
     title: "Read",
     description: "Read a note",
-    requiredPermissions: ["pal.fs.read"],
+    requiredPermissions: ["yomni.fs.read"],
     inputSchema: { type: "object" },
   };
   runtime.add({
@@ -63,20 +63,20 @@ async function fixture() {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.fs.read"],
+      permissions: ["yomni.fs.read"],
       tools: [definition],
       declarations: {},
       contributions: ["services"],
       provides: {
         "test.reader.tools": {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
       },
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           optional: true,
@@ -114,7 +114,7 @@ async function fixture() {
       apiVersion: 1,
       main: "test",
       declarations: {},
-      permissions: ["pal.agent-tools.execute"],
+      permissions: ["yomni.agent-tools.execute"],
       consumes: {
         execution: { ...AGENT_TOOLS_EXECUTION_CONTRACT, autoBind: true },
       },

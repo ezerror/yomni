@@ -227,8 +227,8 @@ for (const name of names) {
                         path: format === "cjs" ? args.path.replace(/\.js$/, ".cjs") : args.path,
                         external: true,
                       }));
-                    builder.onResolve({ filter: /^\.\/pal-binding$/ }, () => ({
-                      path: "./internal/pal-binding.cjs",
+                    builder.onResolve({ filter: /^\.\/yomni-binding$/ }, () => ({
+                      path: "./internal/yomni-binding.cjs",
                       external: true,
                     }));
                     builder.onResolve(
@@ -250,8 +250,8 @@ for (const name of names) {
 // binding module. The plugin compiler then embeds that module once per plugin.
 // Independent entry bundles must not create separate identity/operation stores.
 await build({
-  entryPoints: [join(packages, "plugin-sdk/src/pal-binding.ts")],
-  outfile: join(packages, "plugin-sdk/dist/internal/pal-binding.cjs"),
+  entryPoints: [join(packages, "plugin-sdk/src/yomni-binding.ts")],
+  outfile: join(packages, "plugin-sdk/dist/internal/yomni-binding.cjs"),
   bundle: true,
   packages: "external",
   platform: "node",

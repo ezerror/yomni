@@ -59,7 +59,7 @@ test("terminal execute uses the description as heading and keeps command output 
   const panel = page.locator(".tools-fixture-preview");
   await expect(panel.locator(".mu-tool-execution-target")).toHaveText("构建项目并检查产物");
   await expect(panel.locator(".mu-agent-terminal")).toContainText("npm run build");
-  await expect(panel.locator(".mu-agent-terminal")).not.toContainText("D:/projects/pal");
+  await expect(panel.locator(".mu-agent-terminal")).not.toContainText("D:/projects/yomni");
   await page.getByRole("combobox", { name: "执行状态", exact: true }).click();
   await page.getByRole("option", { name: "执行失败", exact: true }).click();
   await expect(panel.getByRole("alert")).toHaveCount(1);

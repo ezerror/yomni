@@ -15,7 +15,7 @@ vi.mock("@yomni/plugin-sdk/application-clients", () => ({
   },
 }));
 vi.mock("@yomni/plugin-sdk/application-react-context", () => ({
-  useApplicationPlatform: () => (globalThis as any).palPlatform,
+  useApplicationPlatform: () => (globalThis as any).yomniPlatform,
 }));
 vi.mock("react", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react")>()),
@@ -92,7 +92,7 @@ function fixture() {
   const runs = hooks.runs;
   const ui = hooks.ui;
   const open = vi.fn<(...args: any[]) => Promise<{ token: string }>>();
-  vi.stubGlobal("palPlatform", {
+  vi.stubGlobal("yomniPlatform", {
     ui: {
       toolSlotOpen: open,
       toolSlotCall: vi.fn(async () => null),

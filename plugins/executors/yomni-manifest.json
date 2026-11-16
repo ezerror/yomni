@@ -1,0 +1,154 @@
+{
+  "title": "Agents and teams",
+  "category": "system",
+  "locales": {
+    "zh": {
+      "name": "智能体与团队",
+      "description": "从插件公开服务汇总可用的智能体与团队。"
+    }
+  },
+  "permissions": ["yomni.executors.read"],
+  "contributions": ["services", "permissions"],
+  "requiresHost": {
+    "yomni.context.catalog": 1,
+    "yomni.context.selectService": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.lifetime": 2
+  },
+  "provides": {
+    "yomni.executors.catalog": {
+      "contract": "yomni.conversations.executors",
+      "apiVersion": 1
+    }
+  },
+  "consumes": {
+    "sources": {
+      "contract": "yomni.executors.source",
+      "apiVersion": 1,
+      "optional": true,
+      "bindingMode": "dynamic",
+      "autoBind": true
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.executors.read",
+          "title": "Read agents and teams",
+          "description": "Read selectable agent catalogs and execution policies.",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.executors.read",
+          "title": "Read available agents and teams",
+          "description": "Read agent catalogs and resolve the selected execution policy.",
+          "locales": {
+            "zh": {
+              "title": "读取智能体与团队",
+              "description": "读取智能体目录和所选执行策略。"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.executors.read"
+          }
+        },
+        {
+          "id": "yomni.executors.catalog.list",
+          "title": "List agents and teams",
+          "description": "Read selectable entries and their management pages.",
+          "locales": {
+            "zh": {
+              "title": "列出智能体与团队",
+              "description": "读取可选条目及其管理页面。"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.executors",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.executors.catalog.changed",
+          "title": "Observe available agents and teams",
+          "description": "Observe changes to agent sources and selectable entries.",
+          "locales": {
+            "zh": {
+              "title": "订阅智能体与团队变化",
+              "description": "订阅智能体来源及可选条目的变化。"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.conversations.executors",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.executors.catalog.resolve",
+          "title": "Resolve a selected agent or team",
+          "description": "Read the current policy from its enabled source.",
+          "locales": {
+            "zh": {
+              "title": "读取所选智能体或团队",
+              "description": "从已启用的来源读取当前策略。"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.executors",
+            "operation": "resolve"
+          }
+        }
+      ]
+    }
+  }
+}

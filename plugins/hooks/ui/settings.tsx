@@ -113,7 +113,7 @@ function HookSettings() {
     setError("");
     setMessage("");
     try {
-      const next = await yomni.command.execute<State>("pal.hooks.read", {
+      const next = await yomni.command.execute<State>("yomni.hooks.read", {
         scope: nextScope,
       });
       if (version !== loadVersion.current) return;
@@ -147,7 +147,7 @@ function HookSettings() {
     setBusy(true);
     setError("");
     try {
-      const next = await yomni.command.execute<State>("pal.hooks.save", {
+      const next = await yomni.command.execute<State>("yomni.hooks.save", {
         scope,
         revision: state.revision,
         rules,

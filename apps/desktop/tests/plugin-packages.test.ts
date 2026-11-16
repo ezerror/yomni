@@ -73,7 +73,7 @@ it("keeps plugin sources outside the host and uses the published workspace build
     // Identity, entry and build script: the same three files any plugin needs.
     expect(manifest.main).toBe("./dist/index.cjs");
     const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
-    expect(pkg.pal.id).toBe(manifest.id);
+    expect(pkg.yomni.id).toBe(manifest.id);
     expect(pkg.name).toMatch(/^@yomni\/plugin-/);
     if (pkg.scripts.build === "node tools/build.mjs") {
       expect(

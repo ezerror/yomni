@@ -1,0 +1,551 @@
+{
+  "title": "TODO",
+  "permissions": [
+    "yomni.runs.observe",
+    "yomni.agent-support.read",
+    "yomni.agent-support.manage"
+  ],
+  "contributions": ["services"],
+  "author": "Yomni",
+  "category": "tasks",
+  "icon": "tasks",
+  "extensions": ["yomni.conversation.before-composer"],
+  "hostRenderers": {
+    "todo-result": {
+      "entry": "todo-result.js",
+      "root": "dist/ui"
+    },
+    "todo-panel": {
+      "entry": "todo-panel.js",
+      "root": "dist/ui"
+    },
+    "todo-presentation": {
+      "root": "dist/ui",
+      "entry": "todo-presentation.js"
+    }
+  },
+  "tools": [
+    {
+      "id": "todo_manage",
+      "description": "Manage conversation TODOs: get/add/update/delete. For multiple new tasks, call add ONCE with content as a JSON string array (one task per element). Update/delete accepts todoId string or array; batch updates share content/status. Every action returns the full list. Use real returned IDs; never invent IDs. A batch is validated and saved atomically.",
+      "locales": {
+        "en": {
+          "title": "Manage tasks"
+        },
+        "zh-CN": {
+          "description": "管理当前会话待办。多个任务用 content 数组一次新增；todoId 数组可批量更新、删除。整批校验后一次保存，返回完整列表。"
+        }
+      },
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": ["get", "add", "update", "delete"]
+          },
+          "content": {
+            "oneOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            ]
+          },
+          "status": {
+            "enum": ["pending", "inProgress", "completed", "cancelled"]
+          },
+          "todoId": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array",
+                "uniqueItems": true
+              }
+            ]
+          }
+        },
+        "required": ["action"],
+        "type": "object"
+      },
+      "presentation": {
+        "icon": "list",
+        "kind": "tasks",
+        "metrics": [
+          {
+            "format": "count",
+            "label": "项任务",
+            "labelEn": "tasks",
+            "path": "todos"
+          }
+        ],
+        "targets": ["action"],
+        "tone": "teal"
+      },
+      "requiredPermissions": ["yomni.storage.read", "yomni.storage.write"],
+      "title": "管理任务清单",
+      "loadingMode": "resident"
+    }
+  ],
+  "locales": {
+    "en": {
+      "description": "Manage conversation tasks with atomic batch operations and a live panel."
+    },
+    "zh-CN": {
+      "name": "待办清单"
+    }
+  },
+  "requiresHost": {
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.context.command": 1,
+    "yomni.plugin.slots": 1,
+    "yomni.plugin.declarations": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.selectService": 1,
+    "yomni.context.catalog": 1,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.todo.manage",
+          "title": "Manage conversation tasks",
+          "description": "Read, add, update or delete tasks and their completion state in the current conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "管理会话任务",
+              "description": "读取、添加、更新或删除当前会话任务及其完成状态。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.tasks",
+            "title": "Tasks",
+            "locales": {
+              "zh-CN": {
+                "title": "任务"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.todo.manage"
+          }
+        },
+        {
+          "id": "yomni.todo.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.todo.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "yomni.todo.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "yomni.todo.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "yomni.todo.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "yomni.todo.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "yomni.todo.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "yomni.todo.support.prompt-provider.catalog",
+          "title": "Read prompt declarations",
+          "description": "Read prompt declarations",
+          "locales": {
+            "zh": {
+              "title": "读取提示词声明",
+              "description": "读取提示词声明"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.todo.support.prompt-provider.provide",
+          "title": "Read a prompt section",
+          "description": "Read a prompt section",
+          "locales": {
+            "zh": {
+              "title": "读取提示词片段",
+              "description": "读取提示词片段"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "yomni.todo.support.cleanup-provider.deliver",
+          "title": "Remove deleted conversation data",
+          "description": "Remove deleted conversation data",
+          "locales": {
+            "zh": {
+              "title": "清理已删除会话的数据",
+              "description": "清理已删除会话的数据"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.cleanup-provider",
+            "operation": "deliver"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.todo.manage",
+          "title": "管理任务清单",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.storage.read", "yomni.storage.write"],
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "enum": ["get", "add", "update", "delete"]
+              },
+              "content": {
+                "oneOf": [
+                  {
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                ]
+              },
+              "status": {
+                "enum": ["pending", "inProgress", "completed", "cancelled"]
+              },
+              "todoId": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "minItems": 1,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                ]
+              }
+            },
+            "required": ["action"],
+            "type": "object"
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "yomni.todo.panel",
+          "slot": "yomni.conversation.before-composer",
+          "description": "当前会话待办摘要"
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.todo.result",
+          "target": {
+            "slot": "yomni.agent-tools.ui.tool.result",
+            "version": 1
+          },
+          "content": {
+            "toolNames": ["todo_manage"],
+            "component": {
+              "module": "todo-presentation",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ]
+    }
+  },
+  "promptSections": [
+    {
+      "id": "yomni.todo.tool-guidance",
+      "description": "TODO tool usage guidance",
+      "mode": "static",
+      "text": "Use the task list for multi-step work whose progress benefits from explicit tracking. Batch related updates and only use IDs returned by the tool.",
+      "when": {
+        "anyToolAvailable": ["todo_manage"]
+      }
+    }
+  ],
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "yomni.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "yomni.todo.tools": {
+      "contract": "yomni.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.todo.agent-support.cleanups": {
+      "contract": "yomni.agent-support.cleanup-provider",
+      "apiVersion": 1
+    },
+    "yomni.todo.agent-support.prompts": {
+      "contract": "yomni.agent-support.prompt-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["yomni.agent-support.read", "yomni.agent-support.manage"]
+}

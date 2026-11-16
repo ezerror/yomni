@@ -30,7 +30,7 @@ export function planPluginInstallWorkspace(
   const packageJson =
     JSON.stringify(
       {
-        name: "pal-plugin-installation",
+        name: "yomni-plugin-installation",
         version: "0.0.0",
         private: true,
         dependencies: { [plugin.name]: plugin.version },

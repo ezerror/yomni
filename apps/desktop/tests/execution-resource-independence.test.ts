@@ -7,7 +7,7 @@ import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
 import { projectOwnerSources } from "./fixtures/project-owner";
 
 it("keeps an independent execution lease when the project owner stops", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-execution-resources-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-execution-resources-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -24,17 +24,17 @@ it("keeps an independent execution lease when the project owner stops", async ()
       main: "test",
       declarations: {},
       permissions: [
-        "pal.workspace-resources.manage",
-        "pal.workspace-resources.use",
+        "yomni.workspace-resources.manage",
+        "yomni.workspace-resources.use",
       ],
       consumes: {
         resources: {
-          contract: "pal.workspaces.resources",
+          contract: "yomni.workspaces.resources",
           apiVersion: 1,
           autoBind: true,
         },
         leases: {
-          contract: "pal.workspaces.leases",
+          contract: "yomni.workspaces.leases",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
@@ -61,7 +61,7 @@ it("keeps an independent execution lease when the project owner stops", async ()
     await runtime.reconcile(selected);
     const directory = await resources.allocate();
     const lease = await resources.acquire(directory.id);
-    selected.delete("pal.app-projects");
+    selected.delete("yomni.app-projects");
     await runtime.reconcile(selected);
     expect(runtime.available(EXECUTION_RESOURCES_OWNER)).toBe(true);
     expect(lease.signal.aborted).toBe(false);

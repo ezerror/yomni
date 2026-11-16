@@ -40,9 +40,9 @@ function fixture() {
     .mockResolvedValue({ view, url: "about:blank" } as never);
   const port = { close: vi.fn(), snapshot: vi.fn(() => ({ id: "old-pty" })) };
   const descriptor = {
-    id: "pal.terminal.panel",
-    owner: "pal.terminal",
-    slot: "pal.ui.panel",
+    id: "yomni.terminal.panel",
+    owner: "yomni.terminal",
+    slot: "yomni.ui.panel",
     frontend: "terminal",
     nativeCapabilities: ["terminal"],
   };

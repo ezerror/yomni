@@ -102,7 +102,7 @@ export async function initializeAcp(
 ): Promise<AcpHandshake> {
   const result = await rpc.request<AcpHandshake>("initialize", {
     protocolVersion: 1,
-    clientInfo: { name: "pal", version: "0.1.0" },
+    clientInfo: { name: "yomni", version: "0.1.0" },
     clientCapabilities: {
       fs: { readTextFile: clientActions, writeTextFile: clientActions },
       terminal: clientActions,

@@ -138,7 +138,7 @@ it("invalidates an injection asset apply in flight and reads the latest director
           manifest: {
             id: "example.injection",
             hostInjection: {},
-            permissions: ["pal.host.inject"],
+            permissions: ["yomni.host.inject"],
           },
         },
       ],

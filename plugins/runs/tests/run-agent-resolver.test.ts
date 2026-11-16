@@ -70,12 +70,12 @@ describe("RunAgentResolver", () => {
       };
       expect(
         dependencies.executor!.definitions(context).map((tool) => tool.id),
-      ).toEqual(["pal_tool_search", "pal_tool_call"]);
+      ).toEqual(["yomni_tool_search", "yomni_tool_call"]);
       const found = JSON.parse(
         await dependencies.executor!.execute(
           {
             id: "search",
-            name: "pal_tool_search",
+            name: "yomni_tool_search",
             input: { query: "read_fixture" },
           },
           context,
@@ -153,22 +153,22 @@ describe("RunAgentResolver", () => {
       {
         id: "read",
         concurrency: "independent-read",
-        requiredPermissions: ["pal.fs.read"],
+        requiredPermissions: ["yomni.fs.read"],
       },
       {
         id: "write",
         concurrency: "independent-read",
-        requiredPermissions: ["pal.fs.write"],
+        requiredPermissions: ["yomni.fs.write"],
       },
       {
         id: "command",
         concurrency: "independent-read",
-        requiredPermissions: ["pal.process.spawn"],
+        requiredPermissions: ["yomni.process.spawn"],
       },
       { id: "question", executionKind: "interaction", requiredPermissions: [] },
       { id: "delegate", requiredPermissions: [] },
-      { id: "web_search", requiredPermissions: ["pal.network.fetch"] },
-      { id: "notify", requiredPermissions: ["pal.notifications.show"] },
+      { id: "web_search", requiredPermissions: ["yomni.network.fetch"] },
+      { id: "notify", requiredPermissions: ["yomni.notifications.show"] },
     ];
     const resolver = new RunAgentResolver(
       undefined,

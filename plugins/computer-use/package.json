@@ -4,9 +4,9 @@
   "type": "module",
   "description": "Native desktop automation with window screenshots, accessibility and background input through Cua Driver.",
   "license": "MIT",
-  "files": ["pal-manifest.json", "dist", "LICENSE", "NOTICE"],
+  "files": ["yomni-manifest.json", "dist", "LICENSE", "NOTICE"],
   "exports": "./dist/index.cjs",
-  "pal": {"id": "pal.computer-use", "apiVersion": 1, "runtime": "node", "manifest": "./pal-manifest.json"},
+  "yomni": {"id": "yomni.computer-use", "apiVersion": 1, "runtime": "node", "manifest": "./yomni-manifest.json"},
   "scripts": {
     "build": "yomni-plugin-build .",
     "pack": "yomni-plugin pack .",

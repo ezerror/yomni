@@ -17,7 +17,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 async function directory() {
-  const root = await mkdtemp(join(tmpdir(), "pal-files-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-files-"));
   roots.push(root);
   return root;
 }

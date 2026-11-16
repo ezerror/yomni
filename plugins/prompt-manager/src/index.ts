@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { promptBlockKey } from "@yomni/plugin-sdk/agent";
 import { PromptStore, validateEdits } from "./store";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { AgentSupportClient } from "@yomni/plugin-sdk/agent-support";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 

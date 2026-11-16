@@ -21,7 +21,7 @@ function source(id: string): PluginCatalogEntry {
       apiVersion: 1,
       permissions: [],
       provides: {
-        [id + ".source"]: { contract: "pal.executors.source", apiVersion: 1 },
+        [id + ".source"]: { contract: "yomni.executors.source", apiVersion: 1 },
       },
     },
     enabled: true,

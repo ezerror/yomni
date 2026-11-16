@@ -21,8 +21,8 @@ export function appShellSource(
       declarations: {},
       permissions: [
         EXECUTOR_READ_PERMISSION,
-        "pal.app-projects.read",
-        "pal.app-projects.write",
+        "yomni.app-projects.read",
+        "yomni.app-projects.write",
         CONVERSATION_READ,
         CONVERSATION_WRITE,
       ],
@@ -35,22 +35,22 @@ export function appShellSource(
           bindingMode: "dynamic",
         },
         projects: {
-          contract: "pal.projects.catalog",
+          contract: "yomni.projects.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         projectOperations: {
-          contract: "pal.projects.operations",
+          contract: "yomni.projects.operations",
           apiVersion: 1,
           autoBind: true,
         },
         conversations: {
-          contract: "pal.conversations.catalog",
+          contract: "yomni.conversations.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         conversationOperations: {
-          contract: "pal.conversations.operations",
+          contract: "yomni.conversations.operations",
           apiVersion: 1,
           autoBind: true,
         },

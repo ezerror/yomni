@@ -16,7 +16,7 @@ import {
   type GitState,
 } from "./git";
 import { ScriptStore, type ProjectScript } from "./scripts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import type { TaskHandle } from "@yomni/contracts";
 
@@ -96,15 +96,15 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       slots: manifest.declarations.provides.slots,
       ui: [
         {
-          id: "pal.project-actions.header",
-          slot: "pal.conversation.header",
+          id: "yomni.project-actions.header",
+          slot: "yomni.conversation.header",
           hostRenderer: "entry",
           requiredPermissions: [
-            "pal.fs.read",
-            "pal.fs.write",
-            "pal.process.spawn",
-            "pal.storage.read",
-            "pal.storage.write",
+            "yomni.fs.read",
+            "yomni.fs.write",
+            "yomni.process.spawn",
+            "yomni.storage.read",
+            "yomni.storage.write",
           ],
           actions: Object.keys(labels),
           actionLimits: { maxValueChars: 20000 },
@@ -221,10 +221,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                       if (!script)
                         throw new ActionError("脚本已不存在，请刷新后重试。");
                       const terminal = (await client.execute(
-                        "pal.terminal.open",
+                        "yomni.terminal.open",
                         { cwd: root },
                       )) as { tabId: string };
-                      await client.execute("pal.terminal.send", {
+                      await client.execute("yomni.terminal.send", {
                         tabId: terminal.tabId,
                         input: script.command,
                       });

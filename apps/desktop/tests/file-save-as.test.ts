@@ -27,7 +27,7 @@ afterEach(async () => {
     await rm(path, { recursive: true, force: true });
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-save-as-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-save-as-"));
   roots.push(root);
   const project = join(root, "project"),
     outside = join(root, "outside");

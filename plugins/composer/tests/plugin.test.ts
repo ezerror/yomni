@@ -52,7 +52,7 @@ async function fixture(projectId?: string) {
     descriptor: {
       id: "example.canvas",
       owner: "example.canvas",
-      slot: "pal.ui.workbench",
+      slot: "yomni.ui.workbench",
       conversationView: {
         nativeComposer: true,
         nativeRequests: true,
@@ -133,43 +133,43 @@ async function fixture(projectId?: string) {
   });
   const sources = [
     serviceSource(
-      "pal.ui-frames",
-      ["pal.ui-frames.read", "pal.ui-frames.write"],
+      "yomni.ui-frames",
+      ["yomni.ui-frames.read", "yomni.ui-frames.write"],
       {
-        "pal.ui-frames.views": {
+        "yomni.ui-frames.views": {
           ...UI_FRAMES_CONTRACT,
           methods: {
             snapshot: {
-              requiredPermissions: ["pal.ui-frames.read"],
+              requiredPermissions: ["yomni.ui-frames.read"],
               call: async () => structuredClone(frame),
             },
             action: {
-              requiredPermissions: ["pal.ui-frames.write"],
+              requiredPermissions: ["yomni.ui-frames.write"],
               call: action,
             },
           },
         },
       },
     ),
-    serviceSource("pal.runs", ["pal.runs.execute"], {
-      "pal.runs.commands": {
-        contract: "pal.runs.commands",
+    serviceSource("yomni.runs", ["yomni.runs.execute"], {
+      "yomni.runs.commands": {
+        contract: "yomni.runs.commands",
         apiVersion: 1,
         methods: {
-          start: { requiredPermissions: ["pal.runs.execute"], call: started },
+          start: { requiredPermissions: ["yomni.runs.execute"], call: started },
         },
       },
     }),
     serviceSource(
-      "pal.conversation-workflow",
-      ["pal.conversation-workflow.read"],
+      "yomni.conversation-workflow",
+      ["yomni.conversation-workflow.read"],
       {
-        "pal.conversation-workflow.query": {
-          contract: "pal.conversations.workflow.query",
+        "yomni.conversation-workflow.query": {
+          contract: "yomni.conversations.workflow.query",
           apiVersion: 1,
           methods: {
             get: {
-              requiredPermissions: ["pal.conversation-workflow.read"],
+              requiredPermissions: ["yomni.conversation-workflow.read"],
               call: async () => conversation,
             },
           },
@@ -183,11 +183,11 @@ async function fixture(projectId?: string) {
         version: "1.0.0",
         apiVersion: 1,
         main: "test",
-        permissions: ["pal.composer.read", "pal.composer.write"],
+        permissions: ["yomni.composer.read", "yomni.composer.write"],
         contributions: ["services"],
         provides: {
           "example.canvas.source": {
-            contract: "pal.composer.source",
+            contract: "yomni.composer.source",
             apiVersion: 1,
             transport: "clone",
           },
@@ -198,12 +198,12 @@ async function fixture(projectId?: string) {
         activate: async () => ({
           services: {
             "example.canvas.source": {
-              contract: "pal.composer.source",
+              contract: "yomni.composer.source",
               apiVersion: 1,
               transport: "clone",
               methods: {
                 catalog: {
-                  requiredPermissions: ["pal.composer.read"],
+                  requiredPermissions: ["yomni.composer.read"],
                   call: async () => ({
                     revision: "1",
                     definitions: [
@@ -217,7 +217,7 @@ async function fixture(projectId?: string) {
                   }),
                 },
                 call: {
-                  requiredPermissions: ["pal.composer.write"],
+                  requiredPermissions: ["yomni.composer.write"],
                   call: async () => ({ text: "draft", truncated: false }),
                 },
               },
@@ -253,7 +253,7 @@ async function fixture(projectId?: string) {
         version: "1.0.0",
         apiVersion: 1,
         main: "test",
-        permissions: ["pal.composer.read", "pal.composer.write"],
+        permissions: ["yomni.composer.read", "yomni.composer.write"],
         declarations: {},
         consumes: { drafts: { ...COMPOSER_DRAFTS_CONTRACT, autoBind: true } },
       }),
@@ -266,7 +266,7 @@ async function fixture(projectId?: string) {
     await runtime.reconcile(
       new Set([
         ...sources.map((source) => source.manifest.id),
-        "pal.composer",
+        "yomni.composer",
         "example.frontend",
       ]),
     );

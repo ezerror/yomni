@@ -10,12 +10,12 @@ test("file manager contributes file-reference guidance through prompt sections",
   try {
     const contributions = await activate(host);
     const manifest = JSON.parse(
-      readFileSync(new URL("../pal-manifest.json", import.meta.url), "utf8"),
+      readFileSync(new URL("../yomni-manifest.json", import.meta.url), "utf8"),
     );
     assert.equal(contributions.promptSections, undefined);
     const sections = manifest.promptSections;
     assert.equal(sections[0].mode, "static");
-    assert.equal(sections[0].id, "pal.file-manager.file-references");
+    assert.equal(sections[0].id, "yomni.file-manager.file-references");
     assert.match(sections[0].text, /D:\/project\/AGENTS.md:150/);
     assert.match(sections[0].text, /分支名、命令、变量/);
     assert.match(sections[0].text, /不要编造路径或行号/);

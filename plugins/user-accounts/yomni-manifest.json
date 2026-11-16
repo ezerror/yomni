@@ -1,0 +1,691 @@
+{
+  "permissions": [
+    "yomni.user-accounts.read",
+    "yomni.user-accounts.authenticate",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.fs.read",
+    "yomni.plugins.read",
+    "yomni.commands.read",
+    "yomni.commands.invoke",
+    "yomni.app-shell.appearance.read",
+    "yomni.app-shell.appearance.write",
+    "yomni.network.fetch",
+    "yomni.process.spawn"
+  ],
+  "optionalPermissions": [
+    "yomni.commands.read",
+    "yomni.commands.invoke",
+    "yomni.app-shell.appearance.read",
+    "yomni.app-shell.appearance.write",
+    "yomni.plugins.read"
+  ],
+  "requiresHost": {
+    "yomni.context.lifetime": 2,
+    "yomni.services.callerAuthority": 1,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "contributions": [
+    "permissions",
+    "services"
+  ],
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.user-accounts.read",
+          "title": "Read the current account",
+          "description": "View the current sign-in status and account profile",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.user-accounts.authenticate",
+          "title": "Sign in and update your profile",
+          "description": "Register, sign in or out, and update your own profile and password",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.user-accounts.session.session",
+          "title": "Read the current account",
+          "description": "View the current sign-in status and public account profile",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.session",
+            "operation": "session"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取当前账户",
+              "description": "查看当前登录状态和公开账户资料"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.session.snapshot",
+          "title": "Read account session updates",
+          "description": "Read the current account session with its update version",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.session",
+            "operation": "snapshot"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取账户状态更新",
+              "description": "读取当前账户状态及更新版本"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.authentication.login",
+          "title": "Sign in",
+          "description": "Sign in with your email and password",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "login"
+          },
+          "locales": {
+            "zh": {
+              "title": "登录账户",
+              "description": "使用邮箱和密码登录"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.authentication.logout",
+          "title": "Sign out",
+          "description": "Sign out on this device",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "logout"
+          },
+          "locales": {
+            "zh": {
+              "title": "退出登录",
+              "description": "退出此设备的登录"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.authentication.change-password",
+          "title": "Change your password",
+          "description": "Confirm your current password and set a new one",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "changePassword"
+          },
+          "locales": {
+            "zh": {
+              "title": "修改自己的密码",
+              "description": "验证当前密码并设置新密码"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.authentication.set-avatar",
+          "title": "Update your avatar",
+          "description": "Choose or remove the current account avatar",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "setAvatar"
+          },
+          "locales": {
+            "zh": {
+              "title": "更新个人头像",
+              "description": "选择或移除当前账户头像"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.session.changed",
+          "title": "Observe sign-in changes",
+          "description": "Receive changes to the signed-in account and its profile",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.user-accounts.session",
+            "operation": "changed"
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅登录状态变化",
+              "description": "接收当前登录账户及资料的变化"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.read",
+          "title": "Read the current account",
+          "description": "View the current sign-in status and account profile",
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.user-accounts.read"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取当前账户",
+              "description": "查看当前登录状态和账户资料"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.authenticate",
+          "title": "Sign in and update your profile",
+          "description": "Register, sign in or out, and update your own profile and password",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.user-accounts.authenticate"
+          },
+          "locales": {
+            "zh": {
+              "title": "登录与更新个人资料",
+              "description": "注册、登录或退出，并更新自己的资料和密码"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.user-accounts.authentication.register",
+          "title": "Create your account",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "register"
+          },
+          "locales": {
+            "zh": {
+              "title": "创建个人账户",
+              "description": "创建个人账户"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Create your account"
+        },
+        {
+          "id": "yomni.user-accounts.authentication.login-o-auth",
+          "title": "Sign in with a provider",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "loginOAuth"
+          },
+          "locales": {
+            "zh": {
+              "title": "使用第三方账户登录",
+              "description": "使用第三方账户登录"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Sign in with a provider"
+        },
+        {
+          "id": "yomni.user-accounts.authentication.verify-email",
+          "title": "Verify your email",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "verifyEmail"
+          },
+          "locales": {
+            "zh": {
+              "title": "验证邮箱",
+              "description": "验证邮箱"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Verify your email"
+        },
+        {
+          "id": "yomni.user-accounts.authentication.resend-verification",
+          "title": "Resend verification code",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "resendVerification"
+          },
+          "locales": {
+            "zh": {
+              "title": "重发验证码",
+              "description": "重发验证码"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Resend verification code"
+        },
+        {
+          "id": "yomni.user-accounts.authentication.request-password-reset",
+          "title": "Request a password reset",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "requestPasswordReset"
+          },
+          "locales": {
+            "zh": {
+              "title": "申请重置密码",
+              "description": "申请重置密码"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Request a password reset"
+        },
+        {
+          "id": "yomni.user-accounts.authentication.complete-password-reset",
+          "title": "Reset your password",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "completePasswordReset"
+          },
+          "locales": {
+            "zh": {
+              "title": "重置自己的密码",
+              "description": "重置自己的密码"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Reset your password"
+        },
+        {
+          "id": "yomni.user-accounts.authentication.update-profile",
+          "title": "Update your profile",
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.user-accounts.authentication",
+            "operation": "updateProfile"
+          },
+          "locales": {
+            "zh": {
+              "title": "更新个人资料",
+              "description": "更新个人资料"
+            }
+          },
+          "group": {
+            "id": "yomni.user-accounts",
+            "title": "Personal account",
+            "locales": {
+              "zh": {
+                "title": "个人账户"
+              }
+            }
+          },
+          "description": "Update your profile"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.user-accounts.plugin-manager",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.plugin-manager-view",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.user-accounts.settings",
+          "target": {
+            "slot": "yomni.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Account",
+            "icon": "users",
+            "order": 100,
+            "locales": {
+              "zh-CN": {
+                "title": "个人账户"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "accounts"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.user-accounts.account-gate",
+          "target": {
+            "kind": "yomni.app-shell.account-gate-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "account-gate",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.user-accounts.account-menu",
+          "target": {
+            "kind": "yomni.app-shell.account-menu-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "account-menu",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "provides": {
+    "yomni.user-accounts.session": {
+      "contract": "yomni.user-accounts.session",
+      "apiVersion": 2
+    },
+    "yomni.user-accounts.authentication": {
+      "contract": "yomni.user-accounts.authentication",
+      "apiVersion": 2
+    }
+  },
+  "consumes": {
+    "secureStorage": {
+      "contract": "yomni.platform.secure-storage",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "images": {
+      "contract": "yomni.platform.image-codec",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "userSession": {
+      "contract": "yomni.user-accounts.session",
+      "apiVersion": 2,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "userAuthentication": {
+      "contract": "yomni.user-accounts.authentication",
+      "apiVersion": 2,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginCatalog": {
+      "contract": "yomni.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginAssets": {
+      "contract": "yomni.plugins.assets",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "commandsQuery": {
+      "contract": "yomni.commands.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "commandsInvocations": {
+      "contract": "yomni.commands.invocations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "appearance": {
+      "contract": "yomni.app-shell.appearance",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "shell": {
+      "contract": "yomni.platform.shell",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "title": "User accounts",
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    },
+    "account-gate": {
+      "root": "dist/ui",
+      "entry": "AccountGate.js"
+    },
+    "account-menu": {
+      "root": "dist/ui",
+      "entry": "AccountMenu.js"
+    }
+  },
+  "config": {
+    "supabaseUrl": {
+      "type": "string",
+      "title": "Supabase project URL",
+      "default": "https://zfrtpbnufuyxqrlghzhs.supabase.co",
+      "maxLength": 2000,
+      "locales": {
+        "zh-CN": {
+          "title": "Supabase 项目 URL"
+        }
+      }
+    },
+    "supabasePublishableKey": {
+      "type": "string",
+      "title": "Supabase publishable key",
+      "default": "sb_publishable_K1Nls6k08T99IBt3k2_VpQ_lVzLY03Z",
+      "maxLength": 1000,
+      "locales": {
+        "zh-CN": {
+          "title": "Supabase 公开密钥"
+        }
+      }
+    },
+    "callbackPort": {
+      "type": "number",
+      "title": "Sign-in callback port",
+      "default": 43183,
+      "minimum": 1024,
+      "maximum": 65535,
+      "locales": {
+        "zh-CN": {
+          "title": "登录回调端口"
+        }
+      }
+    }
+  }
+}

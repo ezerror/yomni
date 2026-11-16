@@ -128,10 +128,10 @@ export async function localPluginSource(
       );
       if (
         (process.env.YOMNI_STARTUP_PROFILE ??
-          process.env.PAL_STARTUP_PROFILE) === "1"
+          process.env.YOMNI_STARTUP_PROFILE) === "1"
       )
         console.info(
-          "[pal.plugin.load]",
+          "[yomni.plugin.load]",
           JSON.stringify({
             id: manifest.id,
             verificationMs: Math.round(verified - started),

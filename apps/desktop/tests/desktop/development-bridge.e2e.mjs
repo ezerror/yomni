@@ -3,7 +3,7 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-const root = await mkdtemp(join(tmpdir(), "pal-development-desktop-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-development-desktop-"));
 const bridge = join(root, "bridge"),
   data = join(root, "data");
 await mkdir(bridge);
@@ -22,7 +22,7 @@ const application = await electron.launch({
 });
 try {
   const page = await application.firstWindow();
-  await page.waitForFunction(() => !!window.pal?.plugins);
+  await page.waitForFunction(() => !!window.yomni?.plugins);
   let confirmations = 0;
   await application.evaluate(({ dialog }) => {
     globalThis.__developmentConfirmations = 0;
@@ -57,10 +57,10 @@ try {
       permissions: [],
       declarations: {
         provides: {
-          ui: [{ id: "example.development.panel", slot: "pal.ui.panel" }],
+          ui: [{ id: "example.development.panel", slot: "yomni.ui.panel" }],
         },
       },
-      extensions: ["pal.ui.panel"],
+      extensions: ["yomni.ui.panel"],
       frontends: { main: { root: "ui", entry: "index.html" } },
     };
     await writePluginPackage(join(directory), manifest);
@@ -68,7 +68,7 @@ try {
       join(directory, "index.cjs"),
       broken
         ? "exports.activate = () => { throw new Error('broken activation'); };"
-        : `exports.activate = () => ({ui:[{id:'example.development.panel',slot:'pal.ui.panel',frontend:'main',launcher:{title:'Development panel',icon:'box'},requiredPermissions:[],render:async()=>({title:'Development panel',children:[],data:{revision:'${name}'}})}]});`,
+        : `exports.activate = () => ({ui:[{id:'example.development.panel',slot:'yomni.ui.panel',frontend:'main',launcher:{title:'Development panel',icon:'box'},requiredPermissions:[],render:async()=>({title:'Development panel',children:[],data:{revision:'${name}'}})}]});`,
     );
     await writeFile(
       join(directory, "ui/index.html"),
@@ -86,7 +86,7 @@ try {
   }
   expect((await deploy("first")).status).toBe(200);
   const snapshot = await page.evaluate(async () =>
-    window.pal.plugins.list((await window.pal.projects.list()).activeId ?? ""),
+    window.yomni.plugins.list((await window.yomni.projects.list()).activeId ?? ""),
   );
   expect(
     snapshot.plugins.find((p) => p.manifest.id === "example.development")
@@ -98,7 +98,7 @@ try {
     application.evaluate(async ({ webContents }) => {
       const guest = webContents
         .getAllWebContents()
-        .find((item) => item.getURL().startsWith("pal-plugin-ui:"));
+        .find((item) => item.getURL().startsWith("yomni-plugin-ui:"));
       return guest ? guest.executeJavaScript("document.body.innerText") : "";
     });
   await expect.poll(guestText).toContain("development-first");
@@ -119,7 +119,7 @@ try {
     ).status,
   ).toBe(200);
   const after = await page.evaluate(async () =>
-    window.pal.plugins.list((await window.pal.projects.list()).activeId ?? ""),
+    window.yomni.plugins.list((await window.yomni.projects.list()).activeId ?? ""),
   );
   expect(
     after.plugins.some((p) => p.manifest.id === "example.development"),

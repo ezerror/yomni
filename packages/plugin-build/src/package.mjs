@@ -45,7 +45,7 @@ const listing = JSON.parse(
   run(["pack", "--dry-run", "--json", "--ignore-scripts"], directory),
 )[0];
 if (
-  description.package.pal.runtime === "node" &&
+  description.package.yomni.runtime === "node" &&
   !listing.files.some(
     (file) => file.path === description.manifest.main.replace(/^\.\//, ""),
   )
@@ -53,7 +53,7 @@ if (
   throw new Error(
     `Build output ${description.manifest.main} is missing from the npm package. Check the build command and package.json files.`,
   );
-const staging = await mkdtemp(join(tmpdir(), "pal-npm-pack-"));
+const staging = await mkdtemp(join(tmpdir(), "yomni-npm-pack-"));
 try {
   let bytes = 0;
   for (const file of listing.files) {
@@ -76,7 +76,7 @@ try {
     await mkdir(dirname(destination), { recursive: true });
     await cp(input, destination);
   }
-  const declaration = join(staging, description.package.pal.manifest);
+  const declaration = join(staging, description.package.yomni.manifest);
   await writeFile(
     declaration,
     JSON.stringify(
@@ -98,7 +98,7 @@ try {
   console.log(
     JSON.stringify(
       {
-        id: description.package.pal.id,
+        id: description.package.yomni.id,
         version: description.package.version,
         package: description.package.name,
         file: join(output, result.filename),

@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-sidebar-organization-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-sidebar-organization-"));
 const artifacts = resolve(
   "artifacts/desktop",
   `sidebar-organization-${Date.now()}`,
@@ -59,11 +59,11 @@ try {
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   await page.setViewportSize({ width: 1200, height: 900 });
   await page.evaluate(() => {
-    localStorage.setItem("pal.locale", "en");
-    localStorage.setItem("pal.sidebar.recent-projects", "false");
+    localStorage.setItem("yomni.locale", "en");
+    localStorage.setItem("yomni.sidebar.recent-projects", "false");
   });
   await page.reload();
   const sidebar = page.locator(".app-sidebar");
@@ -72,7 +72,7 @@ try {
   const projectRow = (id) => project(id).locator(".project-drag-row");
   const organization = () =>
     page.evaluate(() =>
-      JSON.parse(localStorage.getItem("pal.sidebar.organization") ?? "null"),
+      JSON.parse(localStorage.getItem("yomni.sidebar.organization") ?? "null"),
     );
   await expect(sidebar.locator(".project-tree")).toHaveCount(5);
   await expect(
@@ -100,7 +100,7 @@ try {
   await chats.nth(2).dragTo(chats.first(), { targetPosition: { x: 80, y: 2 } });
   await expect(chats.first()).toContainText("Chat 3");
   assert.equal(
-    await page.evaluate(() => localStorage.getItem("pal.sidebar.project-sort")),
+    await page.evaluate(() => localStorage.getItem("yomni.sidebar.project-sort")),
     "manual",
   );
   // Both pin scopes go through the real renderer menu and persisted host API.

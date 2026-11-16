@@ -96,7 +96,7 @@ export function useBrowser(
       let multiple = true;
       try {
         multiple =
-          localStorage.getItem("pal.browser.multiple-tabs") !== "false";
+          localStorage.getItem("yomni.browser.multiple-tabs") !== "false";
       } catch {}
       if (initial.multipleTabs === false) multiple = false;
       const checkpoint = restored.current;
@@ -215,7 +215,7 @@ export function useBrowser(
         });
         accept(claimed);
         if (claimed.openRequest)
-          await api.command.execute("pal.browser.open", {
+          await api.command.execute("yomni.browser.open", {
             url: claimed.openRequest.url,
             separatePanel: true,
           });

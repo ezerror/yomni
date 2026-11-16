@@ -105,7 +105,7 @@ export async function windowsOpenWith(
     }),
   ).toString("base64");
   const script = `$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=New-Object Text.UTF8Encoding($false)\nAdd-Type -AssemblyName System.Drawing\nAdd-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'\n${source}\n'@\n$value=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${input}')) | ConvertFrom-Json\n$apps=@([OpenWithShell]::Read($value.extension,$value.selected,$value.path))\nConvertTo-Json -InputObject $apps -Compress -Depth 3`;
-  const resource = await fileCommand("pal.process.start", {
+  const resource = await fileCommand("yomni.process.start", {
     mode: "pipe",
     lifetime: "request",
     executable: "powershell.exe",
@@ -127,7 +127,7 @@ export async function windowsOpenWith(
   try {
     for (;;) {
       signal.throwIfAborted();
-      const result = await fileCommand("pal.process.read", {
+      const result = await fileCommand("yomni.process.read", {
         processId: resource.processId,
         cursor,
         maxChars: 65536,
@@ -158,7 +158,7 @@ export async function windowsOpenWith(
         }));
     }
   } finally {
-    await fileCommand("pal.process.release", {
+    await fileCommand("yomni.process.release", {
       processId: resource.processId,
     }).catch(() => {});
   }

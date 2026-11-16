@@ -6,7 +6,7 @@ export const conversationModelKey = (
   projectId: string | undefined,
   sessionId: string,
 ) =>
-  `pal.conversation.model.v1:${encodeURIComponent(projectId ?? "")}:${encodeURIComponent(sessionId)}`;
+  `yomni.conversation.model.v1:${encodeURIComponent(projectId ?? "")}:${encodeURIComponent(sessionId)}`;
 
 export function conversationModelLocked(
   conversation: Conversation | null,

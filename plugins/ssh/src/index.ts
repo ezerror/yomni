@@ -21,7 +21,7 @@ import {
 } from "@yomni/contracts/ssh";
 import { SECURE_STORAGE_CONTRACT } from "@yomni/contracts/secure-storage";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { SshService } from "./ssh-service";
 import { profileId, profileInput } from "./schema";
 import { WorkspacePorts } from "./workspace-ports";
@@ -141,7 +141,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       .permissions as PluginPermissionDefinition[],
     services: {
       ...ports.services(),
-      "pal.ssh.catalog": {
+      "yomni.ssh.catalog": {
         ...SSH_CATALOG,
         methods: {
           list: method(READ, true, (raw) => {
@@ -159,7 +159,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
       },
-      "pal.ssh.management": {
+      "yomni.ssh.management": {
         ...SSH_MANAGEMENT,
         methods: {
           save: method(MANAGE, false, (raw) => {
@@ -182,7 +182,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.ssh.operations": {
+      "yomni.ssh.operations": {
         ...SSH_OPERATIONS,
         methods: {
           connect: method(CONNECT, false, (raw) => {

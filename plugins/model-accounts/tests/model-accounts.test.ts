@@ -17,11 +17,11 @@ import { ModelAccountsClient } from "../../../packages/plugin-sdk/src/model-acco
 import { AccountStore } from "../src/account-store";
 import { AccountService } from "../src/account-service";
 import modelsPackage from "../../models/package.json";
-import modelsDeclaration from "../../models/pal-manifest.json";
+import modelsDeclaration from "../../models/yomni-manifest.json";
 import { activate as models } from "../../models/src/index";
 import { ModelProviders } from "../../models/src/providers";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { activate } from "../src/index";
 
 const fake = vi.hoisted(() => ({
@@ -118,7 +118,7 @@ function factory(credentials: CredentialStore): MutableModels {
 }
 async function fixture(secure = true) {
   fake.create = vi.fn(factory);
-  const root = await mkdtemp(join(tmpdir(), "pal-model-accounts-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-model-accounts-"));
   const enabled = new Set([
     owner.id,
     provider.id,
@@ -144,21 +144,21 @@ async function fixture(secure = true) {
     manifest: {
       ...base("test.platform"),
       permissions: [
-        "pal.storage.read",
-        "pal.storage.write",
-        "pal.process.spawn",
+        "yomni.storage.read",
+        "yomni.storage.write",
+        "yomni.process.spawn",
       ],
       provides: {
         ...(secure
           ? {
               "test.platform.secure": {
-                contract: "pal.platform.secure-storage",
+                contract: "yomni.platform.secure-storage",
                 apiVersion: 1,
               },
             }
           : {}),
         "test.platform.shell": {
-          contract: "pal.platform.shell",
+          contract: "yomni.platform.shell",
           apiVersion: 1,
         },
       },
@@ -170,15 +170,15 @@ async function fixture(secure = true) {
             ...(secure
               ? {
                   "test.platform.secure": {
-                    contract: "pal.platform.secure-storage",
+                    contract: "yomni.platform.secure-storage",
                     apiVersion: 1,
                     methods: {
                       status: {
-                        requiredPermissions: ["pal.storage.read"],
+                        requiredPermissions: ["yomni.storage.read"],
                         call: async () => ({ available: true }),
                       },
                       encrypt: {
-                        requiredPermissions: ["pal.storage.write"],
+                        requiredPermissions: ["yomni.storage.write"],
                         call: async (input: unknown) => ({
                           ciphertext: Buffer.from(
                             (input as { value: string }).value,
@@ -186,7 +186,7 @@ async function fixture(secure = true) {
                         }),
                       },
                       decrypt: {
-                        requiredPermissions: ["pal.storage.read"],
+                        requiredPermissions: ["yomni.storage.read"],
                         call: async (input: unknown) => ({
                           value: Buffer.from(
                             (input as { ciphertext: string }).ciphertext,
@@ -199,11 +199,11 @@ async function fixture(secure = true) {
                 }
               : {}),
             "test.platform.shell": {
-              contract: "pal.platform.shell",
+              contract: "yomni.platform.shell",
               apiVersion: 1,
               methods: {
                 openExternal: {
-                  requiredPermissions: ["pal.process.spawn"],
+                  requiredPermissions: ["yomni.process.spawn"],
                   call: async (input: unknown) => {
                     opened.push((input as { url: string }).url);
                   },
@@ -228,10 +228,10 @@ async function fixture(secure = true) {
   runtime.add({
     manifest: {
       ...base("test.observer"),
-      permissions: ["pal.models.read"],
+      permissions: ["yomni.models.read"],
       consumes: {
         profiles: {
-          contract: "pal.models.profiles",
+          contract: "yomni.models.profiles",
           apiVersion: 1,
           autoBind: true,
         },
@@ -249,40 +249,40 @@ async function fixture(secure = true) {
       manifest: {
         ...base(id),
         permissions: [
-          "pal.model-accounts.read",
-          "pal.model-accounts.write",
-          "pal.models.read",
-          "pal.models.use",
-          "pal.models.generate",
+          "yomni.model-accounts.read",
+          "yomni.model-accounts.write",
+          "yomni.models.read",
+          "yomni.models.use",
+          "yomni.models.generate",
         ],
         consumes: {
           catalog: {
-            contract: "pal.models.accounts",
+            contract: "yomni.models.accounts",
             apiVersion: 1,
             autoBind: true,
           },
           operations: {
-            contract: "pal.models.account-operations",
+            contract: "yomni.models.account-operations",
             apiVersion: 1,
             autoBind: true,
           },
           login: {
-            contract: "pal.models.account-login",
+            contract: "yomni.models.account-login",
             apiVersion: 1,
             autoBind: true,
           },
           profiles: {
-            contract: "pal.models.profiles",
+            contract: "yomni.models.profiles",
             apiVersion: 1,
             autoBind: true,
           },
           selection: {
-            contract: "pal.models.selection",
+            contract: "yomni.models.selection",
             apiVersion: 1,
             autoBind: true,
           },
           inference: {
-            contract: "pal.models.inference",
+            contract: "yomni.models.inference",
             apiVersion: 1,
             autoBind: true,
           },
@@ -689,7 +689,7 @@ describe("model account owner", () => {
 });
 
 it("serializes credential refreshes, enforces vendor scope and refuses a delayed write after close", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-account-credential-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-account-credential-"));
   const store = new AccountStore(join(root, "accounts.json"), {
     encrypt: async (value) => Buffer.from(value).toString("base64"),
     decrypt: async (value) => Buffer.from(value, "base64").toString(),
@@ -767,7 +767,7 @@ it("rejects read-only and reduced-budget account inference before any paid HTTP 
   vi.stubGlobal("fetch", fetcher);
   for (const policy of [
     { readOnly: true },
-    { permissionBudget: ["pal.model-accounts.read"] },
+    { permissionBudget: ["yomni.model-accounts.read"] },
   ]) {
     const output = await f.actor.withCallPolicy!(policy, () =>
       collect(f.handles.inference!.stream("generate", f.input(id))),

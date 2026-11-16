@@ -49,10 +49,10 @@ export async function inspectPluginPackage(
   const root = await realpath(directory);
   const packageInput = await json(root, "./package.json");
   const pkg = parsePluginNpmPackage(packageInput);
-  const declarationInput = await json(root, pkg.pal.manifest);
+  const declarationInput = await json(root, pkg.yomni.manifest);
   const inspected = parsePluginPackage(packageInput, declarationInput);
   if (options.validateResources === false) return inspected;
-  if (pkg.pal.runtime === "node") await resource(root, inspected.manifest.main);
+  if (pkg.yomni.runtime === "node") await resource(root, inspected.manifest.main);
   for (const frontend of Object.values(inspected.manifest.frontends ?? {}))
     await resource(root, "./" + frontend.root + "/" + frontend.entry);
   for (const renderer of Object.values(inspected.manifest.hostRenderers ?? {}))

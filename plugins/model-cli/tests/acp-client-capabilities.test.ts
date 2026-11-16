@@ -86,7 +86,7 @@ it("forwards ACP v1 stdio fields and rejects an unrepresentable cwd", () => {
 });
 
 it("serves ACP file and terminal requests inside the project", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-acp-client-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-acp-client-"));
   const outside = join(dirname(root), `${basename(root)}-outside.txt`);
   const replies: unknown[] = [];
   const errors: string[] = [];

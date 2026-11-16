@@ -8,13 +8,13 @@ import {
   type SettingsNavigationLayout,
 } from "./settings-navigation-layout";
 
-const key = "pal.settings.navigation.v4";
+const key = "yomni.settings.navigation.v4";
 const legacyKeys = [
-  "pal.settings.navigation.v3",
-  "pal.settings.navigation.v2",
-  "pal.settings.navigation.v1",
+  "yomni.settings.navigation.v3",
+  "yomni.settings.navigation.v2",
+  "yomni.settings.navigation.v1",
 ];
-const changed = "pal.settings.navigation.changed";
+const changed = "yomni.settings.navigation.changed";
 const read = () =>
   parseSettingsNavigation(
     localStorage.getItem(key) ??
@@ -32,7 +32,7 @@ export function useSettingsNavigation(
   const [saved, setSaved] = useState(read);
   useEffect(() => {
     if (localStorage.getItem(key) || !ready) return;
-    const migrated = localStorage.getItem("pal.settings.navigation.v3")
+    const migrated = localStorage.getItem("yomni.settings.navigation.v3")
       ? migrateRemoteConnectionsNavigation(read(), entries)
       : migrateSettingsNavigation(read(), entries);
     if (migrated) {

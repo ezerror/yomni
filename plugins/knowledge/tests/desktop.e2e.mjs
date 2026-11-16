@@ -251,9 +251,9 @@ try {
     .getByRole("button", { name: "主页", exact: true })
     .click();
   const conversation = await page.evaluate(async () => {
-    const result = await window.pal.conversations.create("default");
+    const result = await window.yomni.conversations.create("default");
     if (!result.ok) throw Error(JSON.stringify(result));
-    const updated = await window.pal.conversations.update(result.value.id, {
+    const updated = await window.yomni.conversations.update(result.value.id, {
       title: "知识库新版验收",
     });
     if (!updated.ok) throw Error(JSON.stringify(updated));

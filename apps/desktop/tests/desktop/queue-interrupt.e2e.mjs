@@ -5,11 +5,11 @@ import { mkdtemp, writeFile, readFile, access } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-queue-interrupt-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-queue-interrupt-"));
 const config = join(data, "overlay.yml");
 await writeFile(
   config,
-  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: pal.default-agent, service: pal.default-agent.runtime }\n",
+  "version: 1\nprofiles:\n  default:\n    services:\n      host:\n        agent: { provider: yomni.default-agent, service: yomni.default-agent.runtime }\n",
 );
 const requests = [];
 const answer = "**Replacement finished**\n\n```js\nconst result = 2;\n```";
@@ -62,17 +62,17 @@ try {
     });
   }, bundledPluginPath("default-agent"));
   await page.evaluate(async (baseUrl) => {
-    await window.pal.plugins.importDirectory();
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.default-agent",
+    await window.yomni.plugins.importDirectory();
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.default-agent",
       true,
     );
-    await window.pal.plugins.setEnabled(
-      "pal.default-agent",
+    await window.yomni.plugins.setEnabled(
+      "yomni.default-agent",
       true,
       ticket.value.token,
     );
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Queue fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -127,10 +127,10 @@ try {
   ).toBeVisible();
   await expect(page.locator(".queued-inputs")).toHaveCount(0);
   const saved = await page.evaluate(async () => {
-    const sessions = await window.pal.conversations
+    const sessions = await window.yomni.conversations
       .list("default")
       .then((result) => result.value);
-    return window.pal.conversations
+    return window.yomni.conversations
       .get(sessions[0].id)
       .then((result) => result.value);
   });
@@ -190,7 +190,7 @@ try {
     "true",
   );
   const bookmarked = await page.evaluate(
-    (id) => window.pal.conversations.get(id).then((result) => result.value),
+    (id) => window.yomni.conversations.get(id).then((result) => result.value),
     saved.id,
   );
   expect(bookmarked.bookmarkedMessageIds).toEqual([
@@ -268,7 +268,7 @@ try {
       page.evaluate(
         async () =>
           (
-            await window.pal.conversations
+            await window.yomni.conversations
               .list("default")
               .then((result) => result.value)
           ).length,
@@ -277,10 +277,10 @@ try {
     .toBe(2);
   await expect(input).toHaveValue("");
   const branch = await page.evaluate(async (sourceId) => {
-    const list = await window.pal.conversations
+    const list = await window.yomni.conversations
       .list("default")
       .then((result) => result.value);
-    return window.pal.conversations
+    return window.yomni.conversations
       .get(list.find((item) => item.id !== sourceId).id)
       .then((result) => result.value);
   }, saved.id);
@@ -290,14 +290,14 @@ try {
   );
   expect(branch.run).toBeUndefined();
   const source = await page.evaluate(
-    (id) => window.pal.conversations.get(id).then((result) => result.value),
+    (id) => window.yomni.conversations.get(id).then((result) => result.value),
     saved.id,
   );
   expect(source.messages).toEqual(saved.messages);
   expect(
     await page.evaluate(
       (id) =>
-        JSON.parse(localStorage.getItem(`pal.composer.draft.v1:default:${id}`))
+        JSON.parse(localStorage.getItem(`yomni.composer.draft.v1:default:${id}`))
           .input,
       saved.id,
     ),
@@ -318,11 +318,11 @@ try {
   expect(originalFile.id).not.toBe(copiedFile.id);
   await page.evaluate(
     async ({ branchId, sourceId }) => {
-      const renamed = await window.pal.conversations.update(branchId, {
+      const renamed = await window.yomni.conversations.update(branchId, {
         title: "Independent branch",
       });
       if (!renamed.ok) throw new Error(renamed.error.message);
-      await window.pal.conversations.delete(sourceId);
+      await window.yomni.conversations.delete(sourceId);
     },
     { branchId: branch.id, sourceId: saved.id },
   );
@@ -345,7 +345,7 @@ try {
   await expect(page.getByText(/来源对话或消息已不可用/)).toBeVisible();
   expect(
     await page.evaluate(
-      (id) => window.pal.conversations.get(id).then((result) => result.value),
+      (id) => window.yomni.conversations.get(id).then((result) => result.value),
       branch.id,
     ),
   ).not.toBeNull();
@@ -370,7 +370,7 @@ try {
   await expect
     .poll(() =>
       page.evaluate(async () => {
-        const result = await window.pal.runs.list();
+        const result = await window.yomni.runs.list();
         return result.ok
           ? result.value.filter((run) => run.status === "completed").length
           : -1;
@@ -387,12 +387,12 @@ try {
     "Replacement finished",
   );
   const editedBranch = await page.evaluate(async (parentId) => {
-    const sessions = await window.pal.conversations
+    const sessions = await window.yomni.conversations
       .list("default")
       .then((result) => result.value);
     const values = await Promise.all(
       sessions.map((item) =>
-        window.pal.conversations.get(item.id).then((result) => result.value),
+        window.yomni.conversations.get(item.id).then((result) => result.value),
       ),
     );
     return values.find((item) => item.branchedFrom?.sessionId === parentId);
@@ -405,7 +405,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.yomni.conversations.get(id).then((result) => result.value),
         branch.id,
       )
     ).messages,
@@ -424,7 +424,7 @@ try {
   await expect
     .poll(() =>
       page.evaluate(async () => {
-        const result = await window.pal.runs.list();
+        const result = await window.yomni.runs.list();
         return result.ok
           ? result.value.filter((run) => run.status === "completed").length
           : -1;
@@ -440,7 +440,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.yomni.conversations.get(id).then((result) => result.value),
         editedBranch.id,
       )
     ).messages,
@@ -450,12 +450,12 @@ try {
     data,
   );
   const regenerated = await page.evaluate(async (sourceId) => {
-    const sessions = await window.pal.conversations
+    const sessions = await window.yomni.conversations
       .list("default")
       .then((result) => result.value);
     const values = await Promise.all(
       sessions.map((item) =>
-        window.pal.conversations.get(item.id).then((result) => result.value),
+        window.yomni.conversations.get(item.id).then((result) => result.value),
       ),
     );
     return values.find((item) => item.branchedFrom?.sessionId === sourceId);
@@ -472,7 +472,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.yomni.conversations.get(id).then((result) => result.value),
         regenerated.id,
       )
     ).messages,
@@ -485,7 +485,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.yomni.conversations.get(id).then((result) => result.value),
         regenerated.id,
       )
     ).messages,
@@ -493,7 +493,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.yomni.conversations.get(id).then((result) => result.value),
         editedBranch.id,
       )
     ).messages,
@@ -512,7 +512,7 @@ try {
         (
           await page.evaluate(
             (id) =>
-              window.pal.conversations.get(id).then((result) => result.value),
+              window.yomni.conversations.get(id).then((result) => result.value),
             regenerated.id,
           )
         ).run?.status,
@@ -529,7 +529,7 @@ try {
   expect(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.yomni.conversations.get(id).then((result) => result.value),
         regenerated.id,
       )
     ).messages,

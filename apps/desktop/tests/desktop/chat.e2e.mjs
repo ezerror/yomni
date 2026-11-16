@@ -18,7 +18,7 @@ import {
   goToConversations,
 } from "./profile-flows.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-desktop-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-desktop-"));
 const artifacts = resolve("artifacts/desktop", `chat-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 let modelRequests = 0,
@@ -65,7 +65,7 @@ const server = createServer(async (request, response) => {
     if (
       completionRequests === 1 &&
       !names.includes("todo_manage") &&
-      !names.includes("pal_tool_call")
+      !names.includes("yomni_tool_call")
     ) {
       response.writeHead(400, { "Content-Type": "application/json" });
       response.end(
@@ -95,7 +95,7 @@ const server = createServer(async (request, response) => {
                   id: "call_native_todo",
                   type: "function",
                   function: {
-                    name: direct ? "todo_manage" : "pal_tool_call",
+                    name: direct ? "todo_manage" : "yomni_tool_call",
                     arguments: JSON.stringify(
                       direct
                         ? { action: "add", content: "Native acceptance task" }
@@ -169,7 +169,7 @@ async function closeApplication(application) {
   if (page)
     void page
       .evaluate(() =>
-        globalThis.palPlatform.services.call("application", "quit", {}),
+        globalThis.yomniPlatform.services.call("application", "quit", {}),
       )
       .catch(() => {});
   else
@@ -230,7 +230,7 @@ try {
   assert.equal(
     (
       await page.evaluate(() =>
-        globalThis.palPlatform.services.call("workflowQuery", "catalog", {
+        globalThis.yomniPlatform.services.call("workflowQuery", "catalog", {
           args: [],
         }),
       )
@@ -281,7 +281,7 @@ try {
   await expect(page.getByRole("status")).toHaveText(/保存成功/);
   await page.screenshot({ path: join(artifacts, "settings.png") });
   const profiles = await page.evaluate(() =>
-    globalThis.palPlatform.services.call("profiles", "list", {}),
+    globalThis.yomniPlatform.services.call("profiles", "list", {}),
   );
   assert.equal(
     profiles.length,
@@ -297,7 +297,7 @@ try {
   assert.equal(
     (
       await page.evaluate(() =>
-        globalThis.palPlatform.services.call("workflowQuery", "catalog", {
+        globalThis.yomniPlatform.services.call("workflowQuery", "catalog", {
           args: [],
         }),
       )
@@ -313,7 +313,7 @@ try {
     "metrics",
   );
   await page.evaluate(() =>
-    globalThis.palPlatform.services.call("toolsManagement", "setApprovalMode", {
+    globalThis.yomniPlatform.services.call("toolsManagement", "setApprovalMode", {
       mode: "full",
     }),
   );
@@ -352,7 +352,7 @@ try {
   assert.equal(
     (
       await page.evaluate(() =>
-        globalThis.palPlatform.services.call("workflowQuery", "catalog", {
+        globalThis.yomniPlatform.services.call("workflowQuery", "catalog", {
           args: [],
         }),
       )
@@ -379,12 +379,12 @@ try {
   ).toContainText("64");
   assert.ok(
     await page.evaluate(async () => {
-      const [summary] = await globalThis.palPlatform.services.call(
+      const [summary] = await globalThis.yomniPlatform.services.call(
         "workflowQuery",
         "catalog",
         { args: [] },
       );
-      const conversation = await globalThis.palPlatform.services.call(
+      const conversation = await globalThis.yomniPlatform.services.call(
         "workflowQuery",
         "get",
         { args: [summary.id] },
@@ -500,7 +500,7 @@ try {
   assert.equal(
     (
       await reopened.evaluate(() =>
-        globalThis.palPlatform.services.call("workflowQuery", "catalog", {
+        globalThis.yomniPlatform.services.call("workflowQuery", "catalog", {
           args: [],
         }),
       )

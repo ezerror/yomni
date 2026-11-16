@@ -75,7 +75,7 @@ class FixtureRpc implements AgentRpc {
               type: "commandExecution",
               command: "pwd",
               status: "completed",
-              aggregatedOutput: "D:/pal",
+              aggregatedOutput: "D:/yomni",
             },
           },
         });
@@ -301,7 +301,7 @@ describe("Codex external runtime", () => {
         name: "commandExecution",
         input: { command: "pwd" },
         status: "completed",
-        output: "D:/pal",
+        output: "D:/yomni",
       },
       { type: "text-delta", text: "answer" },
       { type: "completed" },

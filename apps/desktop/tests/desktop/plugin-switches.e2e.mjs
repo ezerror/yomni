@@ -22,11 +22,11 @@ for (const name of [
   "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
 ])
   delete env[name];
-if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) {
   env.YOMNI_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
 }
 const errors = [],
@@ -81,7 +81,7 @@ try {
     .click();
   const raw = JSON.parse(
     await readFile(
-      resolve("../../plugins/websearch/pal-manifest.json"),
+      resolve("../../plugins/websearch/yomni-manifest.json"),
       "utf8",
     ),
   );
@@ -191,7 +191,7 @@ try {
       async () => {
         for (const target of app.windows()) {
           if (
-            target.url().startsWith("pal-plugin-ui:") &&
+            target.url().startsWith("yomni-plugin-ui:") &&
             (await target.locator(".terminal-settings-ui").count())
           )
             terminal = target;
@@ -218,7 +218,7 @@ try {
       .flatMap((window) =>
         window.contentView.children
           .filter((view) =>
-            view.webContents?.getURL().startsWith("pal-plugin-ui:"),
+            view.webContents?.getURL().startsWith("yomni-plugin-ui:"),
           )
           .map((view) => ({
             url: view.webContents.getURL(),
@@ -239,7 +239,7 @@ try {
   const closed = app.waitForEvent("close");
   void nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     "application",
     "quit",
   ).catch(() => {});

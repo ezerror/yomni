@@ -59,8 +59,8 @@ export function createComposerSource(
     if (
       entry.handlesSubmit &&
       (!entry.submit ||
-        !entry.requiredPermissions.includes("pal.runs.schedule") ||
-        !entry.requiredPermissions.includes("pal.runs.delegate"))
+        !entry.requiredPermissions.includes("yomni.runs.schedule") ||
+        !entry.requiredPermissions.includes("yomni.runs.delegate"))
     )
       throw new Error(
         "Submission routing requires scheduling and delegation permissions",
@@ -68,7 +68,7 @@ export function createComposerSource(
     if (
       entry.audioInput &&
       (entry.kind !== "action" ||
-        !entry.requiredPermissions.includes("pal.audio.record"))
+        !entry.requiredPermissions.includes("yomni.audio.record"))
     )
       throw new Error(
         "Audio input requires an action and audio.record permission",
@@ -87,17 +87,17 @@ export function createComposerSource(
     ...COMPOSER_SOURCE_CONTRACT,
     methods: {
       catalog: {
-        requiredPermissions: ["pal.composer.read"],
+        requiredPermissions: ["yomni.composer.read"],
         call: async (input, context) => {
           z.object({}).strict().parse(input);
-          assertServiceCallPermissions(context, ["pal.composer.read"], {
+          assertServiceCallPermissions(context, ["yomni.composer.read"], {
             readOnly: true,
           });
           return structuredClone(catalog);
         },
       },
       call: {
-        requiredPermissions: ["pal.composer.coordinate"],
+        requiredPermissions: ["yomni.composer.coordinate"],
 
         call: async (raw, context) => {
           const input = z
@@ -118,7 +118,7 @@ export function createComposerSource(
             .parse(raw) as ComposerSourceInvocation;
           const readOnly =
             input.operation === "search" || input.operation === "resolve";
-          assertServiceCallPermissions(context, ["pal.composer.coordinate"], {
+          assertServiceCallPermissions(context, ["yomni.composer.coordinate"], {
             readOnly,
           });
           if (
@@ -207,10 +207,10 @@ export function createComposerSource(
           if (input.operation === "execute" && Array.isArray(output)) {
             if (
               output.some((edit) => edit.type === "appendMessage") &&
-              !entry.requiredPermissions.includes("pal.history.write")
+              !entry.requiredPermissions.includes("yomni.history.write")
             )
               throw new Error(
-                "Appending a conversation message requires pal.history.write",
+                "Appending a conversation message requires yomni.history.write",
               );
             if (
               output.some(

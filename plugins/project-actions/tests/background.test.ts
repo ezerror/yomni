@@ -8,14 +8,14 @@ import type { PluginContext } from "@yomni/plugin-sdk";
 import { ResourceLifetime } from "../../../packages/plugin-host/src/resource-lifetime";
 
 test("header snapshots return while Git is deferred, and refresh does not duplicate a running job", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "pal-actions-background-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-actions-background-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const signal = new AbortController().signal;
   const tasks: ((signal: AbortSignal) => Promise<void>)[] = [];
   const calls: string[] = [];
   let args: string[] = [];
   const host = {
-    pluginId: "pal.project-actions",
+    pluginId: "yomni.project-actions",
     signal,
     storagePath: directory,
     lifetime: new ResourceLifetime(signal),

@@ -24,7 +24,7 @@ import { AGENT_SUPPORT_PROVIDER_CONTRACTS } from "@yomni/contracts/agent-support
 import { createToolProvider } from "@yomni/plugin-sdk/tool-provider";
 import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workflow";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { SkillsOwner } from "./owner";
 import { SkillInstaller } from "./installer";
 
@@ -134,8 +134,8 @@ export const activate: PluginModule["activate"] = async (host) => {
           assertServiceCallPermissions(context, permissions, {
             readOnly: !permissions.some(
               (permission) =>
-                permission === "pal.storage.write" ||
-                permission === "pal.fs.write",
+                permission === "yomni.storage.write" ||
+                permission === "yomni.fs.write",
             ),
           });
           const authority = context.callerAuthority;
@@ -202,21 +202,21 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      "pal.skills.catalog": {
+      "yomni.skills.catalog": {
         ...SKILL_CATALOG_CONTRACT,
         methods: {
-          list: method(["pal.skills.read"], async (input, context) =>
+          list: method(["yomni.skills.read"], async (input, context) =>
             owner.list(discoveryData(input), callScope(context)),
           ),
-          refresh: method(["pal.skills.read"], async (input, context) =>
+          refresh: method(["yomni.skills.read"], async (input, context) =>
             owner.list(discoveryData(input), callScope(context)),
           ),
         },
       },
-      "pal.skills.instructions": {
+      "yomni.skills.instructions": {
         ...SKILL_INSTRUCTIONS_CONTRACT,
         methods: {
-          read: method(["pal.storage.read"], async (input, context) => {
+          read: method(["yomni.storage.read"], async (input, context) => {
             const value = target.parse(input);
             return owner.read(
               value.id,
@@ -228,7 +228,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               value.execution,
             );
           }),
-          resources: method(["pal.storage.read"], async (input, context) => {
+          resources: method(["yomni.storage.read"], async (input, context) => {
             const value = target.parse(input);
             return owner.resources(
               value.id,
@@ -240,7 +240,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               value.execution,
             );
           }),
-          resource: method(["pal.storage.read"], async (input, context) => {
+          resource: method(["yomni.storage.read"], async (input, context) => {
             const value = target
               .extend({
                 path: z.string().min(1).max(4096),
@@ -262,11 +262,11 @@ export const activate: PluginModule["activate"] = async (host) => {
           }),
         },
       },
-      "pal.skills.management": {
+      "yomni.skills.management": {
         ...SKILL_MANAGEMENT_CONTRACT,
         methods: {
           setEnabled: method(
-            ["pal.skills.manage", "pal.storage.write"],
+            ["yomni.skills.manage", "yomni.storage.write"],
             async (input, context) => {
               const value = z
                 .object({
@@ -284,7 +284,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               );
             },
           ),
-          roots: method(["pal.skills.manage"], async (input, context) => {
+          roots: method(["yomni.skills.manage"], async (input, context) => {
             z.object({}).strict().parse(input);
             if (context.projectId || context.sessionId)
               throw new Error(
@@ -293,7 +293,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             return owner.preferences.snapshot().roots;
           }),
           addRoot: method(
-            ["pal.skills.manage", "pal.fs.read", "pal.storage.write"],
+            ["yomni.skills.manage", "yomni.fs.read", "yomni.storage.write"],
             async (input, context) => {
               const value = z
                 .object({ path: z.string().min(1).max(4096) })
@@ -307,7 +307,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             },
           ),
           removeRoot: method(
-            ["pal.skills.manage", "pal.storage.write"],
+            ["yomni.skills.manage", "yomni.storage.write"],
             async (input, context) => {
               const value = z.object({ id: text }).strict().parse(input);
               if (context.projectId || context.sessionId)
@@ -322,7 +322,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             },
           ),
           resolve: method(
-            ["pal.skills.manage", "pal.fs.read", "pal.fs.write"],
+            ["yomni.skills.manage", "yomni.fs.read", "yomni.fs.write"],
             async (input, context) => {
               const value = z
                 .object({
@@ -335,7 +335,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 /^https?:\/\//i.test(value.source ?? "") ||
                 /^[\w.-]+\/[\w.-]+@/.test(value.source ?? "")
               )
-                requirePermission(context, "pal.network.fetch");
+                requirePermission(context, "yomni.network.fetch");
               return installer.resolve(
                 {
                   ...(value.source ? { source: value.source } : {}),
@@ -350,7 +350,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             },
             120000,
           ),
-          preview: method(["pal.skills.manage"], async (input, context) =>
+          preview: method(["yomni.skills.manage"], async (input, context) =>
             installer.preview(
               z.object({ id: text }).strict().parse(input).id,
               context.caller,
@@ -359,10 +359,10 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
           install: method(
             [
-              "pal.skills.manage",
-              "pal.fs.read",
-              "pal.fs.write",
-              "pal.storage.write",
+              "yomni.skills.manage",
+              "yomni.fs.read",
+              "yomni.fs.write",
+              "yomni.storage.write",
             ],
             async (input, context) => {
               const value = discovery
@@ -395,7 +395,7 @@ export const activate: PluginModule["activate"] = async (host) => {
             120000,
           ),
           forget: method(
-            ["pal.skills.manage", "pal.storage.write"],
+            ["yomni.skills.manage", "yomni.storage.write"],
             async (input, context) => {
               const value = z.object({ id: text }).strict().parse(input);
               const record = owner.preferences
@@ -411,19 +411,19 @@ export const activate: PluginModule["activate"] = async (host) => {
           ),
         },
       },
-      "pal.skills.tools": createToolProvider(host, tools),
-      "pal.skills.agent-support.prompts": {
+      "yomni.skills.tools": createToolProvider(host, tools),
+      "yomni.skills.agent-support.prompts": {
         ...AGENT_SUPPORT_PROVIDER_CONTRACTS.prompts,
         methods: {
-          catalog: method(["pal.agent-support.read"], async () => ({
+          catalog: method(["yomni.agent-support.read"], async () => ({
             declarations: manifest.promptSections,
           })),
           provide: method(
-            ["pal.agent-support.read"],
+            ["yomni.agent-support.read"],
             async (input, context) => {
               const value = z
                 .object({
-                  id: z.literal("pal.skills.available"),
+                  id: z.literal("yomni.skills.available"),
                   request: z
                     .object({
                       projectId: text.optional(),

@@ -55,7 +55,7 @@ async function built(name: string): Promise<PluginSource> {
   const root = join(rootPlugins, name),
     pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8")),
     declaration = JSON.parse(
-      await readFile(join(root, "pal-manifest.json"), "utf8"),
+      await readFile(join(root, "yomni-manifest.json"), "utf8"),
     );
   return {
     manifest: parsePluginPackage(pkg, declaration).manifest,
@@ -74,7 +74,7 @@ async function listen(server: Server) {
   return `http://127.0.0.1:${address.port}/v1`;
 }
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-runs-real-api-")),
+  const root = await mkdtemp(join(tmpdir(), "yomni-runs-real-api-")),
     selected = new Set<string>(),
     requests: Record<string, unknown>[] = [],
     attacks: { model: string; run: string }[] = [];
@@ -180,10 +180,10 @@ async function fixture() {
   const secure: PluginSource = {
     manifest: {
       ...bare("test.secure"),
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       provides: {
         "test.secure.bytes": {
-          contract: "pal.platform.secure-storage",
+          contract: "yomni.platform.secure-storage",
           apiVersion: 1,
         },
       },
@@ -192,15 +192,15 @@ async function fixture() {
       activate: async () => ({
         services: {
           "test.secure.bytes": {
-            contract: "pal.platform.secure-storage",
+            contract: "yomni.platform.secure-storage",
             apiVersion: 1,
             methods: {
               status: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async () => ({ available: true }),
               },
               encrypt: {
-                requiredPermissions: ["pal.storage.write"],
+                requiredPermissions: ["yomni.storage.write"],
                 call: async (raw) => ({
                   ciphertext: Buffer.from(
                     (raw as { value: string }).value,
@@ -208,7 +208,7 @@ async function fixture() {
                 }),
               },
               decrypt: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async (raw) => ({
                   value: Buffer.from(
                     (raw as { ciphertext: string }).ciphertext,
@@ -234,30 +234,30 @@ async function fixture() {
     inputSchema: { type: "object", additionalProperties: false },
   });
   const definitions = [
-    definition("read_note", "pal.fs.read"),
-    definition("write_note", "pal.fs.write"),
+    definition("read_note", "yomni.fs.read"),
+    definition("write_note", "yomni.fs.write"),
   ];
   runtime.add({
     manifest: parsePluginManifest({
       ...bare("test.tools"),
       permissions: [
-        "pal.fs.read",
-        "pal.fs.write",
-        "pal.models.generate",
-        "pal.runs.execute",
+        "yomni.fs.read",
+        "yomni.fs.write",
+        "yomni.models.generate",
+        "yomni.runs.execute",
       ],
-      optionalPermissions: ["pal.runs.execute"],
+      optionalPermissions: ["yomni.runs.execute"],
       tools: definitions,
       provides: {
         "test.tools.provider": {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
         },
       },
       consumes: {
         toolAuthorizations: {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
@@ -265,12 +265,12 @@ async function fixture() {
           bindingMode: "dynamic",
         },
         inference: {
-          contract: "pal.models.inference",
+          contract: "yomni.models.inference",
           apiVersion: 1,
           autoBind: true,
         },
         commands: {
-          contract: "pal.runs.commands",
+          contract: "yomni.runs.commands",
           apiVersion: 1,
           autoBind: true,
           optional: true,
@@ -369,28 +369,28 @@ async function fixture() {
     resources!: WorkspaceResourceClient,
     handles!: Readonly<Record<string, ServiceHandle>>;
   const contracts: Record<string, string> = {
-    query: "pal.runs.query",
-    commands: "pal.runs.commands",
-    control: "pal.runs.control",
-    management: "pal.runs.management",
-    scheduling: "pal.runs.scheduling",
-    workflowQuery: "pal.conversations.workflow.query",
-    workflowWrite: "pal.conversations.workflow.write",
-    workflowRuns: "pal.conversations.workflow.runs",
-    workflowQueue: "pal.conversations.workflow.queue",
-    resources: "pal.workspaces.resources",
-    leases: "pal.workspaces.leases",
-    modelOperations: "pal.models.operations",
-    modelProfiles: "pal.models.profiles",
-    inference: "pal.models.inference",
-    toolsManagement: "pal.agent-tools.management",
+    query: "yomni.runs.query",
+    commands: "yomni.runs.commands",
+    control: "yomni.runs.control",
+    management: "yomni.runs.management",
+    scheduling: "yomni.runs.scheduling",
+    workflowQuery: "yomni.conversations.workflow.query",
+    workflowWrite: "yomni.conversations.workflow.write",
+    workflowRuns: "yomni.conversations.workflow.runs",
+    workflowQueue: "yomni.conversations.workflow.queue",
+    resources: "yomni.workspaces.resources",
+    leases: "yomni.workspaces.leases",
+    modelOperations: "yomni.models.operations",
+    modelProfiles: "yomni.models.profiles",
+    inference: "yomni.models.inference",
+    toolsManagement: "yomni.agent-tools.management",
   };
   const permissions = [
     ...new Set([
       ...(await built("runs")).manifest.permissions,
-      "pal.models.write",
-      "pal.models.use",
-      "pal.agent-tools.manage",
+      "yomni.models.write",
+      "yomni.models.use",
+      "yomni.agent-tools.manage",
     ]),
   ];
   runtime.add({
@@ -449,7 +449,7 @@ async function fixture() {
     apiKey: "test-secret",
     defaultModel: "fixture",
     models: ["fixture"],
-    runtimeProvider: { owner: "pal.model-api", id: "api" },
+    runtimeProvider: { owner: "yomni.model-api", id: "api" },
     modelBudgets: { fixture: { maxOutputTokens: 64 } },
   })) as ModelProfile;
   const tools = new AgentToolsClient({ management: handles.toolsManagement! });
@@ -502,13 +502,13 @@ it("executes a granted run with a tool-only budget through the real API owner, w
     conversation = await h.conversation();
   h.nextAttack();
   await h.host.withCallPolicy!(
-    { permissionBudget: ["pal.runs.execute", "pal.fs.read"] },
+    { permissionBudget: ["yomni.runs.execute", "yomni.fs.read"] },
     () =>
       h.runs.start({
         sessionId: conversation.id,
         content: "Use the read tool",
         toolRestrictions: {
-          permissionBudget: ["pal.runs.execute", "pal.fs.read", "pal.fs.write"],
+          permissionBudget: ["yomni.runs.execute", "yomni.fs.read", "yomni.fs.write"],
           readOnly: false,
         },
         selection: h.selection,
@@ -549,7 +549,7 @@ it("rejects readonly and missing-semantic-permission public starts and retries b
     h.host.withCallPolicy!({ readOnly: true }, () => h.runs.start(input)),
   ).rejects.toThrow(/authorized/);
   await expect(
-    h.host.withCallPolicy!({ permissionBudget: ["pal.fs.read"] }, () =>
+    h.host.withCallPolicy!({ permissionBudget: ["yomni.fs.read"] }, () =>
       h.runs.start(input),
     ),
   ).rejects.toThrow(/authorized/);
@@ -571,7 +571,7 @@ it("starts a read-only role through the scheduled semantic permission while reta
   h.nextAttack();
   const target = { sessionId: conversation.id, selection: h.selection };
   await h.host.withCallPolicy!(
-    { permissionBudget: ["pal.runs.schedule", "pal.fs.read"] },
+    { permissionBudget: ["yomni.runs.schedule", "yomni.fs.read"] },
     () =>
       h.runs.startScheduledRole(
         target,
@@ -624,7 +624,7 @@ it("retries queued input through the same semantic execution guard and real API 
   const release = h.holdNext();
   h.nextFailure();
   const started = await h.host.withCallPolicy!(
-    { permissionBudget: ["pal.runs.execute", "pal.fs.read"] },
+    { permissionBudget: ["yomni.runs.execute", "yomni.fs.read"] },
     () =>
       h.runs.start({
         sessionId: conversation.id,
@@ -648,7 +648,7 @@ it("retries queued input through the same semantic execution guard and real API 
     .poll(() => h.runs.isSessionBusy(conversation.id), { timeout: 5000 })
     .toBe(false);
   await h.host.withCallPolicy!(
-    { permissionBudget: ["pal.runs.execute", "pal.fs.read"] },
+    { permissionBudget: ["yomni.runs.execute", "yomni.fs.read"] },
     () =>
       h.runs.retryQueued({
         sessionId: conversation.id,

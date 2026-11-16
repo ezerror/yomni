@@ -12,7 +12,7 @@ import type {
 } from "@yomni/contracts/platform-window";
 
 const windowCall = (operation: string) =>
-  ipcRenderer.invoke("pal.application.window", { operation });
+  ipcRenderer.invoke("yomni.application.window", { operation });
 let closeSubscriptions = 0;
 const api: ApplicationPlatform = {
   ui: createPluginUiHostApi(),
@@ -20,7 +20,7 @@ const api: ApplicationPlatform = {
   surfaces: createSurfaceApi(),
   services: createFrontendServiceTransport((operation, input) =>
     ipcRenderer
-      .invoke(`pal.application.service.${operation}`, input)
+      .invoke(`yomni.application.service.${operation}`, input)
       .then(unwrapHostResult),
   ),
   window: {
@@ -29,19 +29,19 @@ const api: ApplicationPlatform = {
         _event: Electron.IpcRendererEvent,
         value: import("@yomni/contracts/platform-window").PlatformWindowDelivery,
       ) => listener(value);
-      ipcRenderer.on("pal.application.delivery", receive);
+      ipcRenderer.on("yomni.application.delivery", receive);
       return () =>
-        ipcRenderer.removeListener("pal.application.delivery", receive);
+        ipcRenderer.removeListener("yomni.application.delivery", receive);
     },
     respondDelivery: (id, result) =>
-      ipcRenderer.invoke("pal.application.delivery-response", { id, result }),
-    input: () => ipcRenderer.invoke("pal.application.input"),
+      ipcRenderer.invoke("yomni.application.delivery-response", { id, result }),
+    input: () => ipcRenderer.invoke("yomni.application.input"),
     onInputChanged(listener) {
       const changed = (_event: Electron.IpcRendererEvent, value: unknown) =>
         listener(value);
-      ipcRenderer.on("pal.application.input.changed", changed);
+      ipcRenderer.on("yomni.application.input.changed", changed);
       return () =>
-        ipcRenderer.removeListener("pal.application.input.changed", changed);
+        ipcRenderer.removeListener("yomni.application.input.changed", changed);
     },
     state: () => windowCall("state"),
     minimize: () => windowCall("minimize"),
@@ -51,44 +51,44 @@ const api: ApplicationPlatform = {
     show: () => windowCall("show"),
     hide: () => windowCall("hide"),
     completeClose: (choice) =>
-      ipcRenderer.invoke("pal.application.close-choice", { choice }),
+      ipcRenderer.invoke("yomni.application.close-choice", { choice }),
     setBadgeCount: (count, description) =>
-      ipcRenderer.invoke("pal.application.badge", {
+      ipcRenderer.invoke("yomni.application.badge", {
         count,
         ...(description === undefined ? {} : { description }),
       }),
     onCloseRequested(listener) {
       const requested = () => listener();
-      ipcRenderer.on("pal.application.close-requested", requested);
+      ipcRenderer.on("yomni.application.close-requested", requested);
       if (closeSubscriptions++ === 0)
-        void ipcRenderer.invoke("pal.application.close-listen", {
+        void ipcRenderer.invoke("yomni.application.close-listen", {
           active: true,
         });
       return () => {
         ipcRenderer.removeListener(
-          "pal.application.close-requested",
+          "yomni.application.close-requested",
           requested,
         );
         if (--closeSubscriptions === 0)
           void ipcRenderer
-            .invoke("pal.application.close-listen", { active: false })
+            .invoke("yomni.application.close-listen", { active: false })
             .catch(() => {});
       };
     },
     zoom: () =>
-      ipcRenderer.invoke("pal.application.zoom", { operation: "read" }),
+      ipcRenderer.invoke("yomni.application.zoom", { operation: "read" }),
     setZoom: (value) =>
-      ipcRenderer.invoke("pal.application.zoom", { operation: "write", value }),
+      ipcRenderer.invoke("yomni.application.zoom", { operation: "write", value }),
     setAppearance: (input) =>
-      ipcRenderer.invoke("pal.application.appearance", input),
+      ipcRenderer.invoke("yomni.application.appearance", input),
     onChanged(listener) {
       const changed = (
         _event: Electron.IpcRendererEvent,
         value: PlatformWindowState,
       ) => listener(value);
-      ipcRenderer.on("pal.application.window.changed", changed);
+      ipcRenderer.on("yomni.application.window.changed", changed);
       return () =>
-        ipcRenderer.removeListener("pal.application.window.changed", changed);
+        ipcRenderer.removeListener("yomni.application.window.changed", changed);
     },
   },
   browserGuests: {
@@ -107,102 +107,102 @@ const api: ApplicationPlatform = {
   },
   tray: {
     set: (input) =>
-      ipcRenderer.invoke("pal.application.tray", { operation: "set", input }),
+      ipcRenderer.invoke("yomni.application.tray", { operation: "set", input }),
     clear: () =>
-      ipcRenderer.invoke("pal.application.tray", { operation: "clear" }),
+      ipcRenderer.invoke("yomni.application.tray", { operation: "clear" }),
     onActivate(listener) {
       const receive = () => listener();
-      ipcRenderer.on("pal.application.tray.activate", receive);
+      ipcRenderer.on("yomni.application.tray.activate", receive);
       return () =>
-        ipcRenderer.removeListener("pal.application.tray.activate", receive);
+        ipcRenderer.removeListener("yomni.application.tray.activate", receive);
     },
     onAction(listener) {
       const receive = (
         _event: Electron.IpcRendererEvent,
         value: { id: string },
       ) => listener(value);
-      ipcRenderer.on("pal.application.tray.action", receive);
+      ipcRenderer.on("yomni.application.tray.action", receive);
       return () =>
-        ipcRenderer.removeListener("pal.application.tray.action", receive);
+        ipcRenderer.removeListener("yomni.application.tray.action", receive);
     },
   },
   clipboard: {
     readText: () =>
-      ipcRenderer.invoke("pal.application.clipboard", {
+      ipcRenderer.invoke("yomni.application.clipboard", {
         operation: "readText",
       }),
     writeText: (text) =>
-      ipcRenderer.invoke("pal.application.clipboard", {
+      ipcRenderer.invoke("yomni.application.clipboard", {
         operation: "writeText",
         text,
       }),
   },
   overlays: {
     open: (input) =>
-      ipcRenderer.invoke("pal.application.overlay", {
+      ipcRenderer.invoke("yomni.application.overlay", {
         operation: "open",
         input,
       }),
     layout: (id, input) =>
-      ipcRenderer.invoke("pal.application.overlay", {
+      ipcRenderer.invoke("yomni.application.overlay", {
         operation: "layout",
         id,
         input,
       }),
     setInput: (id, input) =>
-      ipcRenderer.invoke("pal.application.overlay", {
+      ipcRenderer.invoke("yomni.application.overlay", {
         operation: "input",
         id,
         input,
       }),
     close: (id) =>
-      ipcRenderer.invoke("pal.application.overlay", { operation: "close", id }),
+      ipcRenderer.invoke("yomni.application.overlay", { operation: "close", id }),
     onOutsidePointer(listener) {
       const receive = (
         _event: Electron.IpcRendererEvent,
         value: { id: string },
       ) => listener(value);
-      ipcRenderer.on("pal.application.overlay.outside", receive);
+      ipcRenderer.on("yomni.application.overlay.outside", receive);
       return () =>
-        ipcRenderer.removeListener("pal.application.overlay.outside", receive);
+        ipcRenderer.removeListener("yomni.application.overlay.outside", receive);
     },
     onClosed(listener) {
       const changed = (
         _event: Electron.IpcRendererEvent,
         value: { id: string },
       ) => listener(value);
-      ipcRenderer.on("pal.application.overlay.closed", changed);
+      ipcRenderer.on("yomni.application.overlay.closed", changed);
       return () =>
-        ipcRenderer.removeListener("pal.application.overlay.closed", changed);
+        ipcRenderer.removeListener("yomni.application.overlay.closed", changed);
     },
   },
   dialogs: {
     pickPaths: (input) =>
-      ipcRenderer.invoke("pal.application.dialog", {
+      ipcRenderer.invoke("yomni.application.dialog", {
         operation: "pickPaths",
         input,
       }),
     saveFile: (input) =>
-      ipcRenderer.invoke("pal.application.dialog", {
+      ipcRenderer.invoke("yomni.application.dialog", {
         operation: "saveFile",
         input,
       }),
   },
   systemTheme: {
-    current: () => ipcRenderer.invoke("pal.application.system-theme"),
+    current: () => ipcRenderer.invoke("yomni.application.system-theme"),
     onChanged(listener) {
       const changed = (
         _event: Electron.IpcRendererEvent,
         theme: "light" | "dark",
       ) => listener(theme);
-      ipcRenderer.on("pal.application.system-theme.changed", changed);
+      ipcRenderer.on("yomni.application.system-theme.changed", changed);
       return () =>
         ipcRenderer.removeListener(
-          "pal.application.system-theme.changed",
+          "yomni.application.system-theme.changed",
           changed,
         );
     },
   },
-  info: () => ipcRenderer.invoke("pal.application.info"),
+  info: () => ipcRenderer.invoke("yomni.application.info"),
 };
-contextBridge.exposeInMainWorld("palPlatform", encodeBridgeApi(api));
+contextBridge.exposeInMainWorld("yomniPlatform", encodeBridgeApi(api));

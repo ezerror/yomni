@@ -1,6 +1,6 @@
 import { localizeMetadata, type ToolDefinition } from "@yomni/contracts";
 import { describe, expect, it } from "vitest";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 describe("terminal control titles", () => {
   it("provides English metadata for every terminal control operation", () => {

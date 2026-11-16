@@ -22,10 +22,10 @@ import {
 
 it("activates the actual workbench package and contributes its windows without loading domain providers", async () => {
   const directory = fileURLToPath(new URL("../", import.meta.url));
-  const storage = await mkdtemp(join(tmpdir(), "pal-workbench-window-"));
+  const storage = await mkdtemp(join(tmpdir(), "yomni-workbench-window-"));
   const { manifest } = parsePluginPackage(
     JSON.parse(await readFile(join(directory, "package.json"), "utf8")),
-    JSON.parse(await readFile(join(directory, "pal-manifest.json"), "utf8")),
+    JSON.parse(await readFile(join(directory, "yomni-manifest.json"), "utf8")),
   );
   const runtime = new PluginRuntime(
     [],
@@ -59,7 +59,7 @@ it("activates the actual workbench package and contributes its windows without l
   ];
   runtime.add({
     manifest: parsePluginManifest({
-      id: "pal.platform-electron",
+      id: "yomni.platform-electron",
       name: "Native window ports",
       version: "1.0.0",
       apiVersion: 1,
@@ -89,8 +89,8 @@ it("activates the actual workbench package and contributes its windows without l
       apiVersion: 1,
       main: "fixture",
       permissions: [
-        "pal.app-shell.appearance.read",
-        "pal.app-shell.appearance.write",
+        "yomni.app-shell.appearance.read",
+        "yomni.app-shell.appearance.write",
       ],
       consumes: {
         appearance: { ...APPLICATION_APPEARANCE_CONTRACT, autoBind: true },
@@ -104,7 +104,7 @@ it("activates the actual workbench package and contributes its windows without l
     }),
   });
   const wanted = new Set([
-    "pal.platform-electron",
+    "yomni.platform-electron",
     manifest.id,
     "example.appearance-client",
   ]);
@@ -117,27 +117,27 @@ it("activates the actual workbench package and contributes its windows without l
         error,
       })),
     ).toEqual([
-      { id: "pal.platform-electron", state: "active", error: undefined },
-      { id: "pal.app-shell", state: "active", error: undefined },
+      { id: "yomni.platform-electron", state: "active", error: undefined },
+      { id: "yomni.app-shell", state: "active", error: undefined },
       { id: "example.appearance-client", state: "active", error: undefined },
     ]);
     expect(
       runtime.slots.resolve(
-        "pal.platform-electron",
+        "yomni.platform-electron",
         PLATFORM_MAIN_WINDOW_SLOT,
         {},
         "",
       ).matches,
     ).toMatchObject([
       {
-        owner: "pal.app-shell",
+        owner: "yomni.app-shell",
         contribution: { content: { frontend: "main" } },
       },
     ]);
     // Projects owns the default mode; Shell only declares the mode slot.
     expect(
       runtime.slots.resolve(
-        "pal.app-shell",
+        "yomni.app-shell",
         WORKSPACE_MODE_SLOT,
         { locale: "en" },
         "",
@@ -172,8 +172,8 @@ it("activates the actual workbench package and contributes its windows without l
         error,
       })),
     ).toEqual([
-      { id: "pal.platform-electron", state: "active", error: undefined },
-      { id: "pal.app-shell", state: "active", error: undefined },
+      { id: "yomni.platform-electron", state: "active", error: undefined },
+      { id: "yomni.app-shell", state: "active", error: undefined },
       { id: "example.appearance-client", state: "active", error: undefined },
     ]);
     expect(

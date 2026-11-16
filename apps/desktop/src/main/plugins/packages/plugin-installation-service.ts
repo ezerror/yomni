@@ -87,7 +87,7 @@ export class PluginInstallationService {
     sha256: string,
     signal: AbortSignal,
     onOutput?: (text: string) => void,
-    expected?: { name: string; version: string; pal: { id: string } },
+    expected?: { name: string; version: string; yomni: { id: string } },
     approvedBuilds: readonly string[] = [],
     options: { offline?: boolean; network?: PluginPnpmNetwork } = {},
   ) {
@@ -111,12 +111,12 @@ export class PluginInstallationService {
         expected &&
         (inspected.package.name !== expected.name ||
           inspected.package.version !== expected.version ||
-          inspected.package.pal.id !== expected.pal.id)
+          inspected.package.yomni.id !== expected.yomni.id)
       )
         throw new Error(
           "Downloaded npm metadata differs from archive identity",
         );
-      key = inspected.package.pal.id;
+      key = inspected.package.yomni.id;
       if (this.busy.has(key))
         throw new Error("Plugin installation already in progress");
       this.busy.add(key);
@@ -178,7 +178,7 @@ export class PluginInstallationService {
         join(workspace, "node_modules", inspected.package.name),
       );
       if (
-        installed.package.pal.id !== key ||
+        installed.package.yomni.id !== key ||
         installed.package.version !== inspected.package.version ||
         installed.package.name !== inspected.package.name
       )

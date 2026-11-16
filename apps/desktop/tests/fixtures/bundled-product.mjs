@@ -7,7 +7,7 @@ import { stageBundledPlugins } from "../../tools/distribution/bundled-product.mj
 
 export async function productFixture(
   root,
-  capabilities = { "pal.plugin.api": 1 },
+  capabilities = { "yomni.plugin.api": 1 },
 ) {
   const product = join(root, "product");
   const resources = join(product, "resources");
@@ -26,7 +26,7 @@ export async function productFixture(
     profiles: {
       default: {
         plugins: {
-          "pal.fixture": { enabled: true },
+          "yomni.fixture": { enabled: true },
           "example.catalog-skill": { enabled: true },
         },
       },

@@ -13,8 +13,8 @@ import {
 } from "@yomni/contracts";
 import { inferHostRequirements } from "../../../packages/plugin-build/dist/requirements.mjs";
 
-const routingCapability = "pal.ui.workspace-mode.conversation-routing";
-const layoutCapability = "pal.ui.workspace-mode.layout";
+const routingCapability = "yomni.ui.workspace-mode.conversation-routing";
+const layoutCapability = "yomni.ui.workspace-mode.layout";
 it("requires shared-layout support for a mode opting into a persistent shell", () => {
   const shared = mode({ layout: "shared" });
   expect(requiredHostCapabilities(shared)[layoutCapability]).toBe(2);
@@ -28,7 +28,7 @@ it("requires shared-layout support for a mode opting into a persistent shell", (
 it("admits shared and legacy mode content through the published workspace kind", async () => {
   const manifest = JSON.parse(
     await readFile(
-      new URL("../../../plugins/workbench/pal-manifest.json", import.meta.url),
+      new URL("../../../plugins/workbench/yomni-manifest.json", import.meta.url),
       "utf8",
     ),
   );
@@ -132,7 +132,7 @@ it("keeps version-one workspace contributions compatible when they do not use co
   const legacy = mode();
   const oldHost = { ...HOST_CAPABILITIES };
   delete oldHost[routingCapability];
-  expect(requiredHostCapabilities(legacy)["pal.ui.workspace-mode"]).toBe(1);
+  expect(requiredHostCapabilities(legacy)["yomni.ui.workspace-mode"]).toBe(1);
   expect(requiredHostCapabilities(legacy)).not.toHaveProperty(
     routingCapability,
   );
@@ -161,7 +161,7 @@ it.each([
     await sourceFixture(source, async (root) => {
       const result = inferHostRequirements(root, mode());
       expect(result).toMatchObject({
-        "pal.ui.workspace-mode": 1,
+        "yomni.ui.workspace-mode": 1,
         [routingCapability]: 1,
       });
       expect(
@@ -176,7 +176,7 @@ it("does not require routing for ordinary workspace snapshot access", async () =
     'import type { PluginWorkspaceModeProps } from "@yomni/contracts"; export const render = (props: PluginWorkspaceModeProps) => props.snapshot.projectId;',
     async (root) => {
       const result = inferHostRequirements(root, mode());
-      expect(result["pal.ui.workspace-mode"]).toBe(1);
+      expect(result["yomni.ui.workspace-mode"]).toBe(1);
       expect(result).not.toHaveProperty(routingCapability);
     },
   );

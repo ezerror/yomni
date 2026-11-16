@@ -10,20 +10,20 @@ export async function readTarget(
   const parts = path.split(/[\\/]/).filter((part) => part && part !== ".");
   if (parts.some((part) => part === ".."))
     throw new Error("Path is outside project");
-  const root = (await commands.execute("pal.fs.read", {
+  const root = (await commands.execute("yomni.fs.read", {
     operation: "realpath",
     path: workspace,
   })) as string;
   let target = root;
   for (const part of parts) {
     target = join(target, part);
-    const info = (await commands.execute("pal.fs.read", {
+    const info = (await commands.execute("yomni.fs.read", {
       operation: "lstat",
       path: target,
     })) as { symlink: boolean };
     if (info.symlink) throw new Error("Symlink reads are not supported");
   }
-  target = (await commands.execute("pal.fs.read", {
+  target = (await commands.execute("yomni.fs.read", {
     operation: "realpath",
     path: target,
   })) as string;

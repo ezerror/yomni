@@ -11,7 +11,7 @@ import { chromium, expect } from "@playwright/test";
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(import.meta.url);
 const module = require(join(root, "dist/index.cjs"));
-const storage = await mkdtemp(join(tmpdir(), "pal-scheduler-ui-"));
+const storage = await mkdtemp(join(tmpdir(), "yomni-scheduler-ui-"));
 const controller = new AbortController(),
   listeners = new Set();
 let theme = "light",
@@ -33,14 +33,14 @@ const changed = () => {
   for (const response of listeners) response.write("data: changed\n\n");
 };
 const plugin = await module.activate({
-  pluginId: "pal.scheduler",
+  pluginId: "yomni.scheduler",
   storagePath: storage,
   signal: controller.signal,
   grantedPermissions: new Set([
-    "pal.runs.schedule",
-    "pal.runs.observe",
-    "pal.storage.read",
-    "pal.storage.write",
+    "yomni.runs.schedule",
+    "yomni.runs.observe",
+    "yomni.storage.read",
+    "yomni.storage.write",
   ]),
   invalidateUi: changed,
   resources: { signal: () => controller.signal },

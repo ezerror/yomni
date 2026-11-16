@@ -52,9 +52,9 @@ function publicUser(user: User): UserAccount {
         typeof value === "string" && value.trim().length > 0,
     ) ?? "Yomni";
   const avatar =
-    meta.pal_avatar === null
+    meta.yomni_avatar === null
       ? undefined
-      : publicAvatar(meta.pal_avatar ?? meta.avatar_url);
+      : publicAvatar(meta.yomni_avatar ?? meta.avatar_url);
   return {
     id: user.id,
     email: user.email ?? "",
@@ -437,7 +437,7 @@ export class UserAccountService {
       this.requireUser();
       if (avatar !== null && !publicAvatar(avatar))
         throw new Error("account.avatarTooLarge");
-      const result = await auth.updateUser({ data: { pal_avatar: avatar } });
+      const result = await auth.updateUser({ data: { yomni_avatar: avatar } });
       if (result.error) throw result.error;
       this.current = publicUser(result.data.user);
       this.notify();

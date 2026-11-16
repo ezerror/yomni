@@ -1,8 +1,8 @@
 import type { ModelProfile, ModelSelection } from "./models";
 import type { ConversationExecutorRef } from "./conversation-executors";
 
-export const WORKSPACE_MODE_KIND = "pal.app-shell.workspace-mode";
-export const WORKSPACE_MODE_SLOT = "pal.app-shell.workspace-modes";
+export const WORKSPACE_MODE_KIND = "yomni.app-shell.workspace-mode";
+export const WORKSPACE_MODE_SLOT = "yomni.app-shell.workspace-modes";
 
 /** Host-selected target; the resolver reads ownership through its ordinary public services. */
 export interface WorkspaceConversationResolutionInput {

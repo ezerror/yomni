@@ -254,17 +254,17 @@ export function PanelProvider({
           if (alive) setLaunchError(String(cause));
         });
     };
-    window.addEventListener("pal.open-child", handler);
+    window.addEventListener("yomni.open-child", handler);
     return () => {
       alive = false;
-      window.removeEventListener("pal.open-child", handler);
+      window.removeEventListener("yomni.open-child", handler);
     };
   }, [sessionId, actions]);
   useEffect(() => {
     const openHostPanel = (event: Event) => {
       const detail = (event as CustomEvent<{ id: string; title: string }>)
         .detail;
-      if (!detail || !/^pal\.[a-z0-9.-]+$/.test(detail.id)) return;
+      if (!detail || !/^yomni\.[a-z0-9.-]+$/.test(detail.id)) return;
       const key = JSON.stringify(["host.injected", detail.id]);
       setTabs((current) =>
         current.some((tab) => tab.key === key)
@@ -293,11 +293,11 @@ export function PanelProvider({
       setTabs((current) => current.filter((tab) => tab.key !== key));
       setLayout((current) => closeTabs(current, [key]));
     };
-    window.addEventListener("pal.host-panel-open", openHostPanel);
-    window.addEventListener("pal.host-panel-close", closeHostPanel);
+    window.addEventListener("yomni.host-panel-open", openHostPanel);
+    window.addEventListener("yomni.host-panel-close", closeHostPanel);
     return () => {
-      window.removeEventListener("pal.host-panel-open", openHostPanel);
-      window.removeEventListener("pal.host-panel-close", closeHostPanel);
+      window.removeEventListener("yomni.host-panel-open", openHostPanel);
+      window.removeEventListener("yomni.host-panel-close", closeHostPanel);
     };
   }, [setTabs, setLayout]);
   const [stageTargets, setStageTargets] = useState(
@@ -335,7 +335,7 @@ export function PanelProvider({
       region?: DockRegion,
     ) => {
       const descriptor = descriptors.find(
-        (item) => item.id === id && item.slot === "pal.ui.panel",
+        (item) => item.id === id && item.slot === "yomni.ui.panel",
       );
       if (!descriptor) return;
       if (
@@ -477,8 +477,8 @@ export function PanelProvider({
           ...(target.resource ? { resource: target.resource } : {}),
         };
     };
-    window.addEventListener("pal.notification-panel", handler);
-    return () => window.removeEventListener("pal.notification-panel", handler);
+    window.addEventListener("yomni.notification-panel", handler);
+    return () => window.removeEventListener("yomni.notification-panel", handler);
   }, [sessionId, descriptors]);
   useEffect(
     () =>
@@ -564,7 +564,7 @@ export function PanelProvider({
       openWeb: (url, _title) => {
         void scopedCommands(projectId, sessionId, platform)
           .execute({
-            id: "pal.host.browser.open",
+            id: "yomni.host.browser.open",
             input: { url },
             locale: i18n.language,
           })
@@ -582,7 +582,7 @@ export function PanelProvider({
           .resolveWorkspace(projectId, sessionId)
           .then((scope) =>
             scopedCommands(projectId, sessionId, platform).execute({
-              id: "pal.files.open",
+              id: "yomni.files.open",
               input: { ...location, path },
               locale: i18n.language,
               ...(scope.path ? { workspacePath: scope.path } : {}),

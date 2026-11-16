@@ -1,5 +1,5 @@
 export const LINK_PREVIEW_CONTRACT = {
-  contract: "pal.link-preview.metadata",
+  contract: "yomni.link-preview.metadata",
   apiVersion: 1,
   transport: "clone",
 } as const;

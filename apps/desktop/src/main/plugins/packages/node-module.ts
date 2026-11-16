@@ -18,7 +18,7 @@ export async function loadNodePlugin(
     loaded = require(entry);
   } else {
     const url = pathToFileURL(entry);
-    url.searchParams.set("palActivation", randomUUID());
+    url.searchParams.set("yomniActivation", randomUUID());
     loaded = await import(/* @vite-ignore */ url.href);
   }
   if (!loaded || typeof (loaded as PluginModule).activate !== "function")

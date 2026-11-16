@@ -17,7 +17,7 @@ const evidence = resolve(
   `packaged-${Date.now()}`,
 );
 await mkdir(evidence, { recursive: true });
-const data = await mkdtemp(join(tmpdir(), "pal-m5-packaged-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-m5-packaged-"));
 const overlay = join(data, "overlay.yml");
 const selected = (provider, service) =>
   writeFile(
@@ -79,22 +79,22 @@ async function send(page, message) {
   await page.getByRole("button", { name: "发送", exact: true }).click();
 }
 try {
-  await selected("pal.default-agent", "pal.default-agent.runtime");
+  await selected("yomni.default-agent", "yomni.default-agent.runtime");
   await rename(agentDirectory, heldDirectory);
   held = true;
   let page = await launch();
   const empty = await page.evaluate(async () =>
-    window.pal.plugins.list((await window.pal.projects.list()).activeId),
+    window.yomni.plugins.list((await window.yomni.projects.list()).activeId),
   );
   assert.ok(
-    !empty.plugins.some((item) => item.manifest.id === "pal.default-agent"),
+    !empty.plugins.some((item) => item.manifest.id === "yomni.default-agent"),
   );
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await expect(page.locator(".settings-nav")).toBeVisible();
   await page.screenshot({ path: join(evidence, "without-agent-settings.png") });
   await page.getByRole("button", { name: "返回对话", exact: true }).click();
   await page.evaluate(async (baseUrl) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "M5 fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -105,7 +105,7 @@ try {
   await page.reload();
   await page.evaluate(() => {
     window.failures = [];
-    window.pal.runs.onEvent((event) => {
+    window.yomni.runs.onEvent((event) => {
       if (event.type === "run.failed") window.failures.push(event);
     });
   });
@@ -125,12 +125,12 @@ try {
     });
   }, example);
   await page.evaluate(async () => {
-    await window.pal.plugins.importDirectory();
-    const ticket = await window.pal.plugins.prepareEnable(
+    await window.yomni.plugins.importDirectory();
+    const ticket = await window.yomni.plugins.prepareEnable(
       "example.pass-through-agent",
       true,
     );
-    await window.pal.plugins.setEnabled(
+    await window.yomni.plugins.setEnabled(
       "example.pass-through-agent",
       true,
       ticket.value.token,
@@ -152,7 +152,7 @@ try {
   app = undefined;
   await rename(heldDirectory, agentDirectory);
   held = false;
-  await selected("pal.default-agent", "pal.default-agent.runtime");
+  await selected("yomni.default-agent", "yomni.default-agent.runtime");
   page = await launch();
   await enableDefaultAgent(app, page);
   await send(page, "default provider probe");

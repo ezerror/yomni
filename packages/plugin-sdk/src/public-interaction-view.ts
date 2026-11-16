@@ -12,28 +12,28 @@ export function mountPublicInteractions(
   options: { dialogStyles?: string; locale?: () => string } = {},
 ): () => void {
   const root = document.createElement("div");
-  root.setAttribute("data-pal-interactions", "");
+  root.setAttribute("data-yomni-interactions", "");
   container.append(root);
   if (container !== document.body) root.style.position = "absolute";
   const style = document.createElement("style");
-  style.textContent = `[data-pal-interactions]{position:fixed;inset:0;pointer-events:none;z-index:2147483600;color:var(--text,var(--mu-ink,#333));font:13px system-ui}[data-pal-interactions] .pal-notices{position:absolute;right:16px;bottom:16px;display:grid;gap:8px;max-width:min(420px,calc(100vw - 32px));max-height:45vh;overflow:auto}[data-pal-interactions] .pal-notices.messages{top:16px;bottom:auto}[data-pal-interactions] section,[data-pal-interactions] details{pointer-events:auto;border:1px solid var(--border,var(--mu-line,#8886));background:var(--surface,var(--mu-card,#fff));border-radius:8px;padding:12px;box-shadow:0 3px 14px #0002;overflow-wrap:anywhere}[data-pal-interactions] button,[data-pal-interactions] input{font:inherit;color:inherit;background:transparent;border:1px solid var(--border,var(--mu-line,#8886));border-radius:5px;padding:5px 10px}[data-pal-interactions] section[data-level="error"],[data-pal-interactions] button[data-tone="danger"]{border-color:var(--danger,var(--mu-danger,#b42318))}[data-pal-interactions] section[data-level="warning"]{border-color:var(--warning,#b7791f)}[data-pal-interactions] section[data-level="success"]{border-color:var(--success,var(--mu-success,#19834a))}[data-pal-interactions] button{cursor:pointer;margin-inline-end:6px}[data-pal-interactions] p{margin:6px 0 10px;white-space:pre-wrap}[data-pal-interactions] small{opacity:.65}[data-pal-interactions] dialog{pointer-events:auto;color:inherit;background:var(--surface,var(--mu-card,#fff));border:1px solid var(--border,var(--mu-line,#8886));border-radius:12px;padding:24px;width:min(420px,calc(100vw - 80px))}[data-pal-interactions] dialog::backdrop{background:#0006}[data-pal-interactions] h2{font-size:18px}[data-pal-interactions] footer{display:flex;justify-content:end;margin-top:20px}[data-pal-interactions] label{display:grid;gap:6px}`;
-  style.textContent += `[data-pal-interactions] .pal-notices:not(.messages){right:12px;bottom:12px}[data-pal-interactions] section[data-kind="toast"]{border:0;border-radius:7px;padding:8px 12px;background:var(--text,var(--mu-ink,#222));color:var(--bg,var(--mu-page,#fff));box-shadow:0 4px 18px #0003;font-size:12px}[data-pal-interactions] section[data-kind="toast"] p{margin:0}`;
+  style.textContent = `[data-yomni-interactions]{position:fixed;inset:0;pointer-events:none;z-index:2147483600;color:var(--text,var(--mu-ink,#333));font:13px system-ui}[data-yomni-interactions] .yomni-notices{position:absolute;right:16px;bottom:16px;display:grid;gap:8px;max-width:min(420px,calc(100vw - 32px));max-height:45vh;overflow:auto}[data-yomni-interactions] .yomni-notices.messages{top:16px;bottom:auto}[data-yomni-interactions] section,[data-yomni-interactions] details{pointer-events:auto;border:1px solid var(--border,var(--mu-line,#8886));background:var(--surface,var(--mu-card,#fff));border-radius:8px;padding:12px;box-shadow:0 3px 14px #0002;overflow-wrap:anywhere}[data-yomni-interactions] button,[data-yomni-interactions] input{font:inherit;color:inherit;background:transparent;border:1px solid var(--border,var(--mu-line,#8886));border-radius:5px;padding:5px 10px}[data-yomni-interactions] section[data-level="error"],[data-yomni-interactions] button[data-tone="danger"]{border-color:var(--danger,var(--mu-danger,#b42318))}[data-yomni-interactions] section[data-level="warning"]{border-color:var(--warning,#b7791f)}[data-yomni-interactions] section[data-level="success"]{border-color:var(--success,var(--mu-success,#19834a))}[data-yomni-interactions] button{cursor:pointer;margin-inline-end:6px}[data-yomni-interactions] p{margin:6px 0 10px;white-space:pre-wrap}[data-yomni-interactions] small{opacity:.65}[data-yomni-interactions] dialog{pointer-events:auto;color:inherit;background:var(--surface,var(--mu-card,#fff));border:1px solid var(--border,var(--mu-line,#8886));border-radius:12px;padding:24px;width:min(420px,calc(100vw - 80px))}[data-yomni-interactions] dialog::backdrop{background:#0006}[data-yomni-interactions] h2{font-size:18px}[data-yomni-interactions] footer{display:flex;justify-content:end;margin-top:20px}[data-yomni-interactions] label{display:grid;gap:6px}`;
+  style.textContent += `[data-yomni-interactions] .yomni-notices:not(.messages){right:12px;bottom:12px}[data-yomni-interactions] section[data-kind="toast"]{border:0;border-radius:7px;padding:8px 12px;background:var(--text,var(--mu-ink,#222));color:var(--bg,var(--mu-page,#fff));box-shadow:0 4px 18px #0003;font-size:12px}[data-yomni-interactions] section[data-kind="toast"] p{margin:0}`;
   style.textContent += `
-[data-pal-interactions] .pal-notices:not(.messages){right:4px;bottom:4px}
-[data-pal-interactions] .pal-toast-wrap{position:relative;padding:8px;pointer-events:auto}
-[data-pal-interactions] button.pal-toast-close,[data-pal-interactions] button.pal-toast-close:hover,[data-pal-interactions] button.pal-toast-close:active{position:absolute;top:14px;left:14px;width:20px;height:20px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;border:0;background:var(--text,var(--mu-ink,#171717));color:var(--bg,var(--mu-page,#fff));opacity:0;pointer-events:none}
-[data-pal-interactions] .pal-toast-wrap:hover .pal-toast-close,[data-pal-interactions] .pal-toast-wrap:focus-within .pal-toast-close{opacity:1;pointer-events:auto}
-[data-pal-interactions] .pal-toast-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+[data-yomni-interactions] .yomni-notices:not(.messages){right:4px;bottom:4px}
+[data-yomni-interactions] .yomni-toast-wrap{position:relative;padding:8px;pointer-events:auto}
+[data-yomni-interactions] button.yomni-toast-close,[data-yomni-interactions] button.yomni-toast-close:hover,[data-yomni-interactions] button.yomni-toast-close:active{position:absolute;top:14px;left:14px;width:20px;height:20px;padding:0;margin:0;display:grid;place-items:center;border-radius:50%;border:0;background:var(--text,var(--mu-ink,#171717));color:var(--bg,var(--mu-page,#fff));opacity:0;pointer-events:none}
+[data-yomni-interactions] .yomni-toast-wrap:hover .yomni-toast-close,[data-yomni-interactions] .yomni-toast-wrap:focus-within .yomni-toast-close{opacity:1;pointer-events:auto}
+[data-yomni-interactions] .yomni-toast-close:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 `;
   style.textContent += options.dialogStyles ?? "";
-  style.textContent += `[data-pal-interactions] :focus:not(#pal-focus-reset#pal-focus-reset#pal-focus-reset){outline:none!important}`;
+  style.textContent += `[data-yomni-interactions] :focus:not(#yomni-focus-reset#yomni-focus-reset#yomni-focus-reset){outline:none!important}`;
   root.append(style);
   const notices = document.createElement("div");
-  notices.className = "pal-notices";
+  notices.className = "yomni-notices";
   notices.setAttribute("aria-live", "polite");
   root.append(notices);
   const messages = document.createElement("div");
-  messages.className = "pal-notices messages";
+  messages.className = "yomni-notices messages";
   root.append(messages);
   let alive = true,
     sequence = 0,
@@ -72,9 +72,9 @@ export function mountPublicInteractions(
       section.append(button("关闭", () => safe(api.respond(item.id, null))));
     if (item.kind === "toast") {
       const wrapper = document.createElement("div");
-      wrapper.className = "pal-toast-wrap";
+      wrapper.className = "yomni-toast-wrap";
       const close = button("×", () => safe(api.respond(item.id, null)));
-      close.className = "pal-toast-close";
+      close.className = "yomni-toast-close";
       close.textContent = "";
       const icon = document.createElementNS(
         "http://www.w3.org/2000/svg",
@@ -133,27 +133,27 @@ export function mountPublicInteractions(
         form = document.createElement("form"),
         title = document.createElement("h2"),
         body = document.createElement("p");
-      d.className = "pal-dialog";
+      d.className = "yomni-dialog";
       const english = (
         options.locale?.() ||
         document.documentElement.lang ||
         navigator.language
       ).startsWith("en");
       title.textContent = item.title ?? "";
-      title.id = "pal-public-title";
+      title.id = "yomni-public-title";
       d.setAttribute("aria-labelledby", title.id);
       body.textContent = item.text;
-      body.id = "pal-public-content";
+      body.id = "yomni-public-content";
       if (item.text) d.setAttribute("aria-describedby", body.id);
       const heading = document.createElement("header");
-      heading.className = "pal-dialog-heading";
+      heading.className = "yomni-dialog-heading";
       const headingCopy = document.createElement("div");
-      headingCopy.className = "pal-dialog-heading-copy";
+      headingCopy.className = "yomni-dialog-heading-copy";
       headingCopy.append(title);
       if (item.description) {
         const description = document.createElement("p");
-        description.className = "pal-dialog-description";
-        description.id = "pal-public-description";
+        description.className = "yomni-dialog-description";
+        description.id = "yomni-public-description";
         description.textContent = item.description;
         headingCopy.append(description);
         d.setAttribute(
@@ -162,7 +162,7 @@ export function mountPublicInteractions(
         );
       }
       const iconBox = document.createElement("span");
-      iconBox.className = "pal-dialog-icon";
+      iconBox.className = "yomni-dialog-icon";
       const icon = document.createElementNS(
         "http://www.w3.org/2000/svg",
         "svg",

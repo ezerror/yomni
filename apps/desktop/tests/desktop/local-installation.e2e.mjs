@@ -60,7 +60,7 @@ try {
       page.getByRole("textbox", { name: "消息", exact: true }),
     ).toBeEditable({ timeout: 30000 });
     const plugins = await page.evaluate(async () =>
-      window.pal.plugins.list((await window.pal.projects.list()).activeId),
+      window.yomni.plugins.list((await window.yomni.projects.list()).activeId),
     );
     expect(plugins.errors).toEqual([]);
     const active = plugins.plugins

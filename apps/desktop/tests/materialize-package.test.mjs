@@ -30,7 +30,7 @@ async function fixturePackage(
 }
 
 async function withInstallation(run) {
-  const root = await mkdtemp(join(tmpdir(), "pal-materialize-optional-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-materialize-optional-"));
   const installation = join(root, "installation");
   const source = join(installation, "node_modules/app");
   const destination = join(root, "materialized");
@@ -188,7 +188,7 @@ it("still rejects an installed optional dependency linked outside the preparatio
 it.each([true, false])(
   "keeps ancestor host packages outside the prepared graph (optional=%s)",
   async (optional) => {
-    const root = await mkdtemp(join(tmpdir(), "pal-materialize-peer-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-materialize-peer-"));
     const installation = join(root, "installation");
     const source = join(installation, "node_modules", "fixture");
     const hostPeer = join(root, "node_modules", "host-only-peer");
@@ -231,7 +231,7 @@ it.each([true, false])(
 );
 
 it("runs after relocation with conflicting versions and dependency cycles, without source links", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-materialize-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-materialize-"));
   const installation = join(root, "installation");
   const source = join(installation, "node_modules/app");
   const pkg = async (path, name, dependencies, code) => {
@@ -303,7 +303,7 @@ it("runs after relocation with conflicting versions and dependency cycles, witho
 });
 
 it("ignores optional dependencies and peers found only in an ancestor host installation", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-materialize-optional-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-materialize-optional-"));
   const installation = join(root, "installation"),
     source = join(installation, "node_modules/app");
   const writePackage = async (directory, data) => {
@@ -346,7 +346,7 @@ it("ignores optional dependencies and peers found only in an ancestor host insta
 });
 
 it("reports a required dependency missing when only a host copy exists", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-materialize-required-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-materialize-required-"));
   const installation = join(root, "installation"),
     source = join(installation, "node_modules/app");
   try {
@@ -373,7 +373,7 @@ it("reports a required dependency missing when only a host copy exists", async (
 });
 
 it("rejects optional dependency symlinks that escape from an otherwise contained candidate", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-materialize-link-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-materialize-link-"));
   const installation = join(root, "installation"),
     source = join(installation, "node_modules/app");
   try {

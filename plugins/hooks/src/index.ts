@@ -13,7 +13,7 @@ import {
 import { HookStore, type HookEvent } from "./store";
 import { HookHistory, type HookRecord } from "./history";
 import { runHookCommand } from "./runner";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 function matches(pattern: string | undefined, name: string): boolean {
   if (!pattern) return true;
@@ -56,7 +56,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             durationMs: Math.round(performance.now() - start),
           })
           .catch((error) =>
-            console.warn("[pal.hooks] history unavailable", error),
+            console.warn("[yomni.hooks] history unavailable", error),
           );
       };
       try {
@@ -78,13 +78,13 @@ const activateContributions: PluginModule["activate"] = async (host) => {
           const message = `钩子「${rule.name}」${outcome.timedOut ? "执行超时" : before ? "阻止了操作" : "报告了错误"}${reason ? `：${reason}` : ""}`;
           await record(before ? "blocked" : "failed", outcome.code);
           if (before) return message;
-          console.warn(`[pal.hooks] ${event}: ${message}`);
+          console.warn(`[yomni.hooks] ${event}: ${message}`);
         } else if (outcome.code === 1) {
           const message = (outcome.stderr || outcome.stdout)
             .trim()
             .slice(0, 300);
           await record("warned", 1);
-          console.warn(`[pal.hooks] ${event}: ${rule.name}: ${message}`);
+          console.warn(`[yomni.hooks] ${event}: ${rule.name}: ${message}`);
         } else {
           await record("passed", outcome.code);
         }
@@ -104,7 +104,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
     try {
       await invoke(event, context, payload, toolName);
     } catch (error) {
-      console.warn(`[pal.hooks] ${event} failed`, error);
+      console.warn(`[yomni.hooks] ${event} failed`, error);
     }
   };
   const registered = await definePlugin((yomni) => {

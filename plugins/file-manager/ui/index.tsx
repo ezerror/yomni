@@ -158,7 +158,7 @@ export default function App({
   const [multiple, setMultiple] = useState(() => {
     if (restored.multiple !== undefined) return restored.multiple;
     try {
-      return localStorage.getItem("pal.file-manager.multiple-tabs") !== "false";
+      return localStorage.getItem("yomni.file-manager.multiple-tabs") !== "false";
     } catch {
       return true;
     }
@@ -219,7 +219,7 @@ export default function App({
     data?.allowPluginMenu !== false;
   const fileSlot = useSlots({
     api,
-    slot: "pal.file-manager.ui.file.menu",
+    slot: "yomni.file-manager.ui.file.menu",
     context: {
       file: {
         relativePath: [data?.menuBasePath, contextMenu?.entry?.path]
@@ -299,14 +299,14 @@ export default function App({
       const sequence = ++readSequence.current;
       try {
         if (/^(?:https?:|\/\/)/i.test(href)) {
-          if (!(await api.command.isAvailable("pal.host.browser.open")))
+          if (!(await api.command.isAvailable("yomni.host.browser.open")))
             throw new Error(
               zh ? "没有可用的浏览器提供者" : "No browser provider available",
             );
           if (!activeBinding.current || revision !== bindingRevision.current)
             return;
           await api.command.execute<{ opened: boolean }>(
-            "pal.host.browser.open",
+            "yomni.host.browser.open",
             {
               url: href,
             },
@@ -316,14 +316,14 @@ export default function App({
         }
         if (/^[a-z][a-z0-9+.-]*:/i.test(href))
           throw new Error(zh ? "不支持此链接类型" : "Unsupported link type");
-        if (!(await api.command.isAvailable("pal.files.open")))
+        if (!(await api.command.isAvailable("yomni.files.open")))
           throw new Error(
             zh ? "没有可用的文件打开方式" : "No file opener available",
           );
         if (!activeBinding.current || revision !== bindingRevision.current)
           return;
         const response = await api.command.execute<{ result?: Result }>(
-          "pal.file-manager.follow-link",
+          "yomni.file-manager.follow-link",
           { path, href, multiple },
         );
         if (
@@ -474,7 +474,7 @@ export default function App({
           : undefined;
       if (!operation) {
         operation = api.command.execute<{ result?: Result }>(
-          `pal.file-manager.${id}`,
+          `yomni.file-manager.${id}`,
           value,
         );
         if (id === "read") {
@@ -535,7 +535,7 @@ export default function App({
           if (savingFile && isSaveConflict(e)) {
             try {
               const response = await api.command.execute<{ result?: Result }>(
-                "pal.file-manager.read",
+                "yomni.file-manager.read",
                 { path: value.path },
               );
               const disk = response.result;
@@ -635,7 +635,7 @@ export default function App({
               version?: string;
               size?: number;
             };
-          }>("pal.file-manager.save-as", {
+          }>("yomni.file-manager.save-as", {
             path: source.file.path,
             version: source.file.version,
             ...(!source.file.readOnly &&
@@ -686,8 +686,8 @@ export default function App({
       } else {
         await api.command.execute(
           action === "terminal"
-            ? "pal.file-manager.context-action"
-            : "pal.file-manager.open",
+            ? "yomni.file-manager.context-action"
+            : "yomni.file-manager.open",
           action === "terminal"
             ? { path: source.file.path, action: "terminal" }
             : {
@@ -735,7 +735,7 @@ export default function App({
     setBusy(true);
     try {
       const response = await api.command.execute<{ result?: Result }>(
-        "pal.file-manager.read",
+        "yomni.file-manager.read",
         { path },
       );
       if (!activeBinding.current || revision !== bindingRevision.current)
@@ -917,7 +917,7 @@ export default function App({
       }));
     setMultiple(enabled);
     try {
-      localStorage.setItem("pal.file-manager.multiple-tabs", String(enabled));
+      localStorage.setItem("yomni.file-manager.multiple-tabs", String(enabled));
     } catch {
       /* optional preference */
     }
@@ -1499,7 +1499,7 @@ export default function App({
                   loadPage={async (path, offset, version) => {
                     const data = await api.command.execute<{
                       result: { type: "file" } & FileData;
-                    }>("pal.file-manager.read", { path, offset, version });
+                    }>("yomni.file-manager.read", { path, offset, version });
                     return data.result;
                   }}
                 />

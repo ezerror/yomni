@@ -21,7 +21,7 @@ import { writePluginPackage } from "./fixtures/plugin-package.ts";
 const exec = promisify(execFile);
 
 it("packs inferred lifecycle, completion and owner leases so older hosts reject admission before activation", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-lifecycle-pack-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-lifecycle-pack-"));
   try {
     await mkdir(join(root, "src"));
     const manifest = {
@@ -79,11 +79,11 @@ it("packs inferred lifecycle, completion and owner leases so older hosts reject 
     `,
     );
     const required = {
-      "pal.context.lifetime": 2,
-      "pal.services.context.ownerSignal": 1,
-      "pal.services.context.authorizationSignal": 1,
-      "pal.services.context.finalization": 1,
-      "pal.services.events.completion": 1,
+      "yomni.context.lifetime": 2,
+      "yomni.services.context.ownerSignal": 1,
+      "yomni.services.context.authorizationSignal": 1,
+      "yomni.services.context.finalization": 1,
+      "yomni.services.events.completion": 1,
     };
     expect(inferHostRequirements(root, manifest)).toMatchObject(required);
     await buildPlugin(root);
@@ -105,14 +105,14 @@ it("packs inferred lifecycle, completion and owner leases so older hosts reject 
       await readFile(join(extracted, "package/package.json"), "utf8"),
     );
     const declaration = JSON.parse(
-      await readFile(join(extracted, "package/pal-manifest.json"), "utf8"),
+      await readFile(join(extracted, "package/yomni-manifest.json"), "utf8"),
     );
     const packed = parsePluginPackage(pkg, declaration).manifest;
     expect(packed.requiresHost).toMatchObject(required);
     expect(hostCompatibilityIssues(packed)).toEqual([]);
-    const oldHost = { ...HOST_CAPABILITIES, "pal.context.lifetime": 1 };
+    const oldHost = { ...HOST_CAPABILITIES, "yomni.context.lifetime": 1 };
     for (const key of Object.keys(required))
-      if (key !== "pal.context.lifetime") delete oldHost[key];
+      if (key !== "yomni.context.lifetime") delete oldHost[key];
     expect(hostCompatibilityIssues(packed, oldHost)).toEqual(
       expect.arrayContaining(
         Object.entries(required).map(

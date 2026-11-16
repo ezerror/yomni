@@ -74,16 +74,16 @@ function Application() {
   return (
     <>
       <ApplicationContribution
-        slot="pal.app-shell.account-gate"
+        slot="yomni.app-shell.account-gate"
         ownerProps={{ children: workspace, onAccountChange: setAccountKey }}
         fallback={workspace}
       />
       <DesktopAppearanceProvider overlay>
         <ApplicationContribution
-          slot="pal.app-shell.effects"
+          slot="yomni.app-shell.effects"
           ownerProps={{ workspaceAvailable }}
         />
-        <ApplicationContribution slot="pal.app-shell.public-interactions" />
+        <ApplicationContribution slot="yomni.app-shell.public-interactions" />
       </DesktopAppearanceProvider>
     </>
   );

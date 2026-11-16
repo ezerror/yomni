@@ -8,7 +8,7 @@ import { CodexAdapter } from "../src/adapters/codex-adapter";
 import type { AgentRpc } from "../src/transport/stdio-rpc";
 
 it("separates CLI account ownership, persists model capabilities and isolates managed homes", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-connections-unit-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-connections-unit-"));
   const homes: (string | undefined)[] = [];
   const methods: string[] = [];
   const adapter = {

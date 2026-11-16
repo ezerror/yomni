@@ -18,8 +18,8 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-ssh-owner-"));
-  const enabled = new Set(["pal.ssh", "example.ui", "example.secure"]);
+  const root = await mkdtemp(join(tmpdir(), "yomni-ssh-owner-"));
+  const enabled = new Set(["yomni.ssh", "example.ui", "example.secure"]);
   const runtime = new PluginRuntime(
     [],
     (id) => enabled.has(id),
@@ -40,7 +40,7 @@ async function fixture() {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       declarations: {},
       provides: { "example.secure.storage": SECURE_STORAGE_CONTRACT },
     },
@@ -51,11 +51,11 @@ async function fixture() {
             ...SECURE_STORAGE_CONTRACT,
             methods: {
               status: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async () => ({ available: true }),
               },
               encrypt: {
-                requiredPermissions: ["pal.storage.write"],
+                requiredPermissions: ["yomni.storage.write"],
                 call: async (raw) => ({
                   ciphertext: Buffer.from(
                     (raw as { value: string }).value,
@@ -63,7 +63,7 @@ async function fixture() {
                 }),
               },
               decrypt: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async (raw) => ({
                   value: Buffer.from(
                     (raw as { ciphertext: string }).ciphertext,
@@ -84,7 +84,7 @@ async function fixture() {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.ssh.read", "pal.ssh.manage", "pal.ssh.connect"],
+      permissions: ["yomni.ssh.read", "yomni.ssh.manage", "yomni.ssh.connect"],
       declarations: {},
       consumes: {
         catalog: { ...SSH_CATALOG, autoBind: true },
@@ -131,7 +131,7 @@ test("owns projectless profiles and encrypts saved credentials through a normal 
   expect(saved).not.toHaveProperty("secret");
   expect(saved).not.toHaveProperty("encryptedSecret");
   const bytes = await readFile(
-    join(f.root, "pal.ssh", "connections.json"),
+    join(f.root, "yomni.ssh", "connections.json"),
     "utf8",
   );
   expect(bytes).not.toContain("not-plain-text");

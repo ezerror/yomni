@@ -1,10 +1,10 @@
 import type { FrontendServiceTransport } from "./frontend-services";
 
-export const PLATFORM_WINDOW_CONTENT_KIND = "pal.platform-electron.window.view";
-export const PLATFORM_MAIN_WINDOW_SLOT = "pal.platform-electron.window.content";
+export const PLATFORM_WINDOW_CONTENT_KIND = "yomni.platform-electron.window.view";
+export const PLATFORM_MAIN_WINDOW_SLOT = "yomni.platform-electron.window.content";
 
 export const PLATFORM_WINDOW_DELIVERY_CONTRACT = {
-  contract: "pal.platform.window-delivery",
+  contract: "yomni.platform.window-delivery",
   apiVersion: 1,
 } as const;
 
@@ -87,7 +87,7 @@ export interface ApplicationPlatform {
 }
 
 export const PLATFORM_APPLICATION_CONTRACT = {
-  contract: "pal.platform.application",
+  contract: "yomni.platform.application",
   apiVersion: 1,
 } as const;
 export interface PlatformApplicationInfo {

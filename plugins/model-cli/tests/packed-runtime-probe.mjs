@@ -18,7 +18,7 @@ if (mode === "--worker") {
   const jobs = [];
   const publications = [];
   const result = await activate({
-    pluginId: "pal.model-cli",
+    pluginId: "yomni.model-cli",
     storagePath: join(root, "state"),
     signal: controller.signal,
     lifetime: {
@@ -34,7 +34,7 @@ if (mode === "--worker") {
     callerAuthority: {
       pluginId: "example.pack-consumer",
       manifest: { id: "example.pack-consumer" },
-      grantedPermissions: ["pal.process.spawn", "pal.models.generate"],
+      grantedPermissions: ["yomni.process.spawn", "yomni.models.generate"],
       signal: controller.signal,
       available: () => !controller.signal.aborted,
     },
@@ -45,7 +45,7 @@ if (mode === "--worker") {
     sessionId: randomUUID(),
   };
   const connection = await result.services[
-    "pal.model-cli.operations"
+    "yomni.model-cli.operations"
   ].methods.save.call(
     {
       name: "Packed CLI",
@@ -58,12 +58,12 @@ if (mode === "--worker") {
     context,
   );
   const info = await result.services[
-    "pal.model-cli.operations"
+    "yomni.model-cli.operations"
   ].methods.inspect.call({ id: connection.id }, context);
   assert.equal(info.account.label, "fixture@example.test");
   const events = [];
   for await (const event of result.services[
-    "pal.model-cli.runtime"
+    "yomni.model-cli.runtime"
   ].methods.run.stream(
     {
       profileId: connection.id,
@@ -116,7 +116,7 @@ if (mode === "--worker") {
 } else {
   if (!mode) throw new Error("Expected the npm archive path");
   const source = await realpath(resolve(mode));
-  const root = await mkdtemp(join(tmpdir(), "pal-cli-packed-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-cli-packed-"));
   try {
     execFileSync("tar", ["-xf", source, "-C", root], { windowsHide: true });
     await copyFile(fileURLToPath(import.meta.url), join(root, "probe.mjs"));

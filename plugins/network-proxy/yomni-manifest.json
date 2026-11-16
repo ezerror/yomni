@@ -1,0 +1,313 @@
+{
+  "title": "Network",
+  "category": "system",
+  "permissions": [
+    "yomni.network-proxy.read",
+    "yomni.network-proxy.manage",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.network.fetch",
+    "yomni.native-network.read",
+    "yomni.native-network.manage"
+  ],
+  "requiresHost": {
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "provides": {
+    "yomni.network-proxy.query": {
+      "contract": "yomni.network-proxy.query",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "yomni.network-proxy.management": {
+      "contract": "yomni.network-proxy.management",
+      "apiVersion": 1,
+      "transport": "clone"
+    },
+    "yomni.network-proxy.transport": {
+      "contract": "yomni.network.transport",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "consumes": {
+    "nativeStatus": {
+      "contract": "yomni.platform.network.status",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "nativeProxy": {
+      "contract": "yomni.platform.network.proxy",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "nativeTransport": {
+      "contract": "yomni.platform.network.transport",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    },
+    "networkQuery": {
+      "contract": "yomni.network-proxy.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "networkManagement": {
+      "contract": "yomni.network-proxy.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.network-proxy.read",
+          "title": "Read network preferences",
+          "description": "Read the selected outbound proxy mode and endpoint",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.network-proxy.manage",
+          "title": "Change and test network preferences",
+          "description": "Persist and apply the outbound proxy and test its connection",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.network-proxy.read",
+          "title": "Read network preferences",
+          "description": "Read the selected outbound proxy mode and endpoint",
+          "group": {
+            "id": "yomni.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取网络偏好",
+              "description": "读取已选择的出站代理模式和地址"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.network-proxy.read"
+          }
+        },
+        {
+          "id": "yomni.network-proxy.manage",
+          "title": "Change and test network preferences",
+          "description": "Persist and apply the outbound proxy and test its connection",
+          "group": {
+            "id": "yomni.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "修改和测试网络偏好",
+              "description": "保存并应用出站代理并测试连接"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.network-proxy.manage"
+          }
+        },
+        {
+          "id": "yomni.network-proxy.snapshot",
+          "title": "Read network preferences",
+          "description": "Read network preferences",
+          "group": {
+            "id": "yomni.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取网络偏好",
+              "description": "读取网络偏好"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.network-proxy.query",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "yomni.network-proxy.save",
+          "title": "Save the outbound proxy",
+          "description": "Save the outbound proxy",
+          "group": {
+            "id": "yomni.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "保存出站代理",
+              "description": "保存出站代理"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.network-proxy.management",
+            "operation": "save"
+          }
+        },
+        {
+          "id": "yomni.network-proxy.test",
+          "title": "Test a proxy connection",
+          "description": "Test a proxy connection",
+          "group": {
+            "id": "yomni.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "测试代理连接",
+              "description": "测试代理连接"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.network-proxy.management",
+            "operation": "test"
+          }
+        },
+        {
+          "id": "yomni.network-proxy.fetch",
+          "title": "Request a network byte stream",
+          "description": "Request a network byte stream",
+          "group": {
+            "id": "yomni.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "请求网络字节流",
+              "description": "请求网络字节流"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.network.transport",
+            "operation": "fetch"
+          }
+        },
+        {
+          "id": "yomni.network-proxy.resolve",
+          "title": "Resolve application proxy routing",
+          "description": "Resolve application proxy routing",
+          "group": {
+            "id": "yomni.network-proxy",
+            "title": "Network",
+            "locales": {
+              "zh": {
+                "title": "网络"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "解析应用代理路由",
+              "description": "解析应用代理路由"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.network-proxy.query",
+            "operation": "resolve"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.network-proxy.settings",
+          "target": {
+            "slot": "yomni.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Network",
+            "icon": "globe",
+            "order": 70,
+            "locales": {
+              "zh-CN": {
+                "title": "网络"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "network"
+            }
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    }
+  }
+}

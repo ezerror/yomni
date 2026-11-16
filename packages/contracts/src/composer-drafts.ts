@@ -3,14 +3,14 @@ import type {
   NativeConversationReceipt,
 } from "./plugin-surface";
 import type { RunExecutionInput } from "./run-execution";
-export const COMPOSER_DRAFTS_OWNER = "pal.composer";
+export const COMPOSER_DRAFTS_OWNER = "yomni.composer";
 export const COMPOSER_DRAFTS_CONTRACT = {
-  contract: "pal.composer.drafts",
+  contract: "yomni.composer.drafts",
   apiVersion: 1,
   transport: "clone",
 } as const;
-export const COMPOSER_READ_PERMISSION = "pal.composer.read";
-export const COMPOSER_WRITE_PERMISSION = "pal.composer.write";
+export const COMPOSER_READ_PERMISSION = "yomni.composer.read";
+export const COMPOSER_WRITE_PERMISSION = "yomni.composer.write";
 export interface ComposerDraftStart {
   readonly binding: NativeComposerDraftBinding;
   readonly input: Omit<RunExecutionInput, "projectId">;

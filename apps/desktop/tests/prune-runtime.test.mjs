@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { pruneRuntime } from "../tools/distribution/prune-runtime.mjs";
 
 test("runtime pruning preserves current native files and directories, licenses and executable JS", async () => {
-  const temporary = await mkdtemp(join(tmpdir(), "pal-runtime-"));
+  const temporary = await mkdtemp(join(tmpdir(), "yomni-runtime-"));
   const root = join(temporary, "staging", "app", "node_modules");
   const target = `${process.platform}-${process.arch}`;
   const kept = [

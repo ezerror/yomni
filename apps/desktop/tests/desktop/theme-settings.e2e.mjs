@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-theme-settings-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-theme-settings-"));
 const artifacts = resolve("artifacts/desktop", `theme-settings-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const env = {

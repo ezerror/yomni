@@ -10,8 +10,8 @@ import {
   useSidebarOrganization,
 } from "./sidebar-organization";
 
-export const sidebarProjectDragType = "application/x-pal-project";
-const sectionDragType = "application/x-pal-section";
+export const sidebarProjectDragType = "application/x-yomni-project";
+const sectionDragType = "application/x-yomni-section";
 
 export function SidebarSection({
   id,

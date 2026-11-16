@@ -81,7 +81,7 @@ function resourceGate() {
 }
 
 async function harness(plugin = source) {
-  const root = await mkdtemp(join(tmpdir(), "pal-attachment-reader-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-attachment-reader-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   let attachments: AttachmentClient;
   const contentSource = await attachmentOwnerSource();
@@ -122,13 +122,13 @@ async function harness(plugin = source) {
     return {
       activate: async (host) => {
         const contributions = (await module.activate(host))!;
-        const service = contributions.services!["pal.content.resources-read"]!;
+        const service = contributions.services!["yomni.content.resources-read"]!;
         const read = service.methods.read!;
         return {
           ...contributions,
           services: {
             ...contributions.services,
-            "pal.content.resources-read": {
+            "yomni.content.resources-read": {
               ...service,
               methods: {
                 ...service.methods,
@@ -152,7 +152,7 @@ async function harness(plugin = source) {
   };
   const permissions = [
     {
-      id: "pal.conversation-workflow.read",
+      id: "yomni.conversation-workflow.read",
       title: "Read workflow",
       description: "Read attachment membership in the test conversation",
       scope: "global" as const,
@@ -160,7 +160,7 @@ async function harness(plugin = source) {
   ];
   runtime.add({
     manifest: parsePluginManifest({
-      id: "pal.conversation-workflow",
+      id: "yomni.conversation-workflow",
       name: "Workflow protocol fixture",
       version: "1",
       apiVersion: 1,
@@ -168,8 +168,8 @@ async function harness(plugin = source) {
       permissions: permissions.map((item) => item.id),
       declarations: { provides: { permissions } },
       provides: {
-        "pal.conversation-workflow.query": {
-          contract: "pal.conversations.workflow.query",
+        "yomni.conversation-workflow.query": {
+          contract: "yomni.conversations.workflow.query",
           apiVersion: 1,
         },
       },
@@ -178,12 +178,12 @@ async function harness(plugin = source) {
       activate: async () => ({
         permissions,
         services: {
-          "pal.conversation-workflow.query": {
-            contract: "pal.conversations.workflow.query",
+          "yomni.conversation-workflow.query": {
+            contract: "yomni.conversations.workflow.query",
             apiVersion: 1,
             methods: {
               get: {
-                requiredPermissions: ["pal.conversation-workflow.read"],
+                requiredPermissions: ["yomni.conversation-workflow.read"],
                 call: async (input) => {
                   if (
                     (input as { args: string[] }).args[0] !== context.sessionId
@@ -207,7 +207,7 @@ async function harness(plugin = source) {
       }),
     }),
   });
-  enabled.add("pal.conversation-workflow");
+  enabled.add("yomni.conversation-workflow");
   runtime.add(contentSource);
   runtime.add(plugin);
   await runtime.reconcile(enabled);

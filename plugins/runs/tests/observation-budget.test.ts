@@ -12,7 +12,7 @@ afterEach(async () => {
   for (const dispose of disposers.splice(0)) await dispose();
 });
 async function fixture(block = false) {
-  const root = await mkdtemp(join(tmpdir(), "pal-observation-budget-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-observation-budget-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -39,7 +39,7 @@ async function fixture(block = false) {
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.models.generate"],
+      permissions: ["yomni.models.generate"],
       declarations: {},
       provides: { "test.budgets.generation": RUN_OBSERVATION_GENERATION },
     }),
@@ -52,7 +52,7 @@ async function fixture(block = false) {
               ...RUN_OBSERVATION_GENERATION,
               methods: {
                 generate: {
-                  requiredPermissions: ["pal.models.generate"],
+                  requiredPermissions: ["yomni.models.generate"],
                   call: (input, context) =>
                     budgets.generate(
                       input as { token: string; instructions: string },
@@ -75,7 +75,7 @@ async function fixture(block = false) {
         version: "1.0.0",
         apiVersion: 1,
         main: "embedded",
-        permissions: ["pal.models.generate"],
+        permissions: ["yomni.models.generate"],
         declarations: {},
         consumes: {
           generate: { ...RUN_OBSERVATION_GENERATION, autoBind: true },

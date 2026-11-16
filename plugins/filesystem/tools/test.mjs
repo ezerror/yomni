@@ -9,7 +9,7 @@ const host = resolve(root, "../../apps/desktop");
 const runner = createRequire(import.meta.url).resolve("vitest/vitest.mjs");
 if (!existsSync(runner))
   throw new Error(
-    "Filesystem tests require the prepared Yomni workspace; run npm run setup in pal first.",
+    "Filesystem tests require the prepared Yomni workspace; run npm run setup in yomni first.",
   );
 const args = process.argv.slice(2);
 const integration = args[0] === "--integration";

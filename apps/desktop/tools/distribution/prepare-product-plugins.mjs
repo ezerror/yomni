@@ -9,7 +9,7 @@ const staging = await mkdtemp(join(root, "product-plugins-"));
 try {
   const config = parse(
     await readFile(
-      (process.env.YOMNI_DEFAULT_CONFIG ?? process.env.PAL_DEFAULT_CONFIG) ||
+      (process.env.YOMNI_DEFAULT_CONFIG) ||
         "config/default.yml",
       "utf8",
     ),

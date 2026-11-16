@@ -115,7 +115,7 @@ it.each([false, true])(
       loadURL: vi.fn(async () => {}),
     });
     host.attach(window as never, PLATFORM_MAIN_WINDOW_SLOT);
-    const invoke = electron.handlers.get("pal.application.window")!;
+    const invoke = electron.handlers.get("yomni.application.window")!;
     const event = { sender, senderFrame: sender.mainFrame };
     await invoke(event, { operation: "show" });
     expect(window.restore).not.toHaveBeenCalled();
@@ -286,22 +286,22 @@ it("loads a declared root frontend, uses its ordinary data services and releases
     loadURL: vi.fn(async (_url: string) => {}),
   });
   const initialInput = {
-    arguments: ["pal.exe", "--example-view=first"],
+    arguments: ["yomni.exe", "--example-view=first"],
     cwd: "C:/work",
   };
   host.setInput(window as never, initialInput);
   host.attach(window as never, PLATFORM_MAIN_WINDOW_SLOT);
   const url = window.loadURL.mock.calls[0]![0];
-  const html = await electron.protocols.get("pal-application")!(
+  const html = await electron.protocols.get("yomni-application")!(
     new Request(url),
   );
   expect(await html.text()).toContain("assets/app.js");
-  const asset = await electron.protocols.get("pal-application")!(
+  const asset = await electron.protocols.get("yomni-application")!(
     new Request(new URL("assets/app.js", url)),
   );
   expect(await asset.text()).toContain("loaded = true");
   const event = { sender, senderFrame: sender.mainFrame };
-  const clipboard = electron.handlers.get("pal.application.clipboard")!;
+  const clipboard = electron.handlers.get("yomni.application.clipboard")!;
   expect(await clipboard(event, { operation: "readText" })).toBe("clipboard");
   let finishWrite!: () => void;
   const write = new Promise<void>((resolve) => {
@@ -320,23 +320,23 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   expect(clipboardSettled).toBe(false);
   finishWrite();
   await expect(copied).resolves.toBeUndefined();
-  expect(await electron.handlers.get("pal.application.input")!(event)).toEqual(
+  expect(await electron.handlers.get("yomni.application.input")!(event)).toEqual(
     initialInput,
   );
   const nextInput = {
-    arguments: ["pal.exe", "--example-view=second"],
+    arguments: ["yomni.exe", "--example-view=second"],
     cwd: "D:/work",
   };
   host.setInput(window as never, nextInput);
-  expect(await electron.handlers.get("pal.application.input")!(event)).toEqual(
+  expect(await electron.handlers.get("yomni.application.input")!(event)).toEqual(
     nextInput,
   );
   expect(sender.send).toHaveBeenCalledWith(
-    "pal.application.input.changed",
+    "yomni.application.input.changed",
     nextInput,
   );
   const transport = createFrontendServiceTransport((operation, input) =>
-    electron.handlers.get(`pal.application.service.${operation}`)!(
+    electron.handlers.get(`yomni.application.service.${operation}`)!(
       event,
       input,
     ).then(unwrapHostResult),
@@ -346,7 +346,7 @@ it("loads a declared root frontend, uses its ordinary data services and releases
     { input: { value: 1 }, caller: "example.ui", sessionId: "first" },
   );
   expect(
-    await electron.handlers.get("pal.application.window")!(event, {
+    await electron.handlers.get("yomni.application.window")!(event, {
       operation: "state",
     }),
   ).toMatchObject({ focused: true });
@@ -356,7 +356,7 @@ it("loads a declared root frontend, uses its ordinary data services and releases
     source: "example.data",
     retryable: true,
   });
-  const overlays = electron.handlers.get("pal.application.overlay")!;
+  const overlays = electron.handlers.get("yomni.application.overlay")!;
   const { id } = await overlays(event, {
     operation: "open",
     input: { owner: "example.ui", frontend: "layer", input: { locale: "en" } },
@@ -367,7 +367,7 @@ it("loads a declared root frontend, uses its ordinary data services and releases
     senderFrame: view.webContents.mainFrame,
   };
   expect(
-    await electron.handlers.get("pal.application.input")!(layerEvent),
+    await electron.handlers.get("yomni.application.input")!(layerEvent),
   ).toEqual({ locale: "en" });
   await overlays(event, {
     operation: "layout",
@@ -382,24 +382,24 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   });
   await overlays(event, { operation: "input", id, input: { locale: "zh" } });
   expect(view.webContents.send).toHaveBeenCalledWith(
-    "pal.application.input.changed",
+    "yomni.application.input.changed",
     { locale: "zh" },
   );
   // Native guests sit outside the root DOM. The page decides how to dismiss its layers.
   const guest = { id: 77, hostWebContents: sender };
-  electron.listeners.get("pal.platform.pointer")!({ sender: guest });
-  expect(sender.send).toHaveBeenCalledWith("pal.application.overlay.outside", {
+  electron.listeners.get("yomni.platform.pointer")!({ sender: guest });
+  expect(sender.send).toHaveBeenCalledWith("yomni.application.overlay.outside", {
     id,
   });
   expect(view.webContents.close).not.toHaveBeenCalled();
-  await electron.handlers.get("pal.application.close-listen")!(event, {
+  await electron.handlers.get("yomni.application.close-listen")!(event, {
     active: true,
   });
   const requestedClose = { preventDefault: vi.fn() };
   window.emit("close", requestedClose);
   expect(requestedClose.preventDefault).toHaveBeenCalledOnce();
-  expect(sender.send).toHaveBeenCalledWith("pal.application.close-requested");
-  const closeChoice = electron.handlers.get("pal.application.close-choice")!;
+  expect(sender.send).toHaveBeenCalledWith("yomni.application.close-requested");
+  const closeChoice = electron.handlers.get("yomni.application.close-choice")!;
   await closeChoice(event, { choice: "hide" });
   expect(window.hide).toHaveBeenCalledOnce();
   await closeChoice(event, { choice: "cancel" });
@@ -414,14 +414,14 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   window.emit("close", quittingClose);
   expect(quittingClose.preventDefault).not.toHaveBeenCalled();
   const channel = unwrapHostResult(
-    await electron.handlers.get("pal.application.service.open")!(event, {
+    await electron.handlers.get("yomni.application.service.open")!(event, {
       alias: "data",
       method: "changed",
       kind: "subscription",
     }),
   ) as { id: string };
   const cancelled = expect(
-    electron.handlers.get("pal.application.service.next")!(event, channel),
+    electron.handlers.get("yomni.application.service.next")!(event, channel),
   ).resolves.toMatchObject({
     ok: false,
     error: {
@@ -442,7 +442,7 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   );
   for (let attempt = 0; attempt < 2; ++attempt)
     expect(
-      await electron.handlers.get("pal.application.service.close")!(
+      await electron.handlers.get("yomni.application.service.close")!(
         event,
         channel,
       ),
@@ -450,7 +450,7 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   expect(view.webContents.close).toHaveBeenCalledTimes(1);
   expect(window.contentView.children).toEqual([]);
   expect(
-    (await electron.protocols.get("pal-application")!(new Request(url))).status,
+    (await electron.protocols.get("yomni-application")!(new Request(url))).status,
   ).toBe(404);
   await expect(data.call("echo", {})).rejects.toMatchObject({
     code: "CANCELLED",

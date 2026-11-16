@@ -3,7 +3,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_channel_id",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity keeps stable distinct account identities and excludes unknown private fields from public views$"
@@ -15,7 +15,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_lifecycle",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity cleans each adapter once across disconnect and credential probes$"
@@ -27,7 +27,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_reply_text",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity starts the reply only after durable acceptance and never for a duplicate$"
@@ -39,21 +39,21 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_parse_inbound_string",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "The test exercises EchoChannel-specific Python string parsing. Yomni requires a normalized ChannelMessage at the host callback; each actual platform parser has its own executable source mapping."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_parse_inbound_message_passthrough",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "The Python overload returning the identical InboundMessage object is not exposed by Yomni; transports always provide typed native envelopes rather than a Python model pass-through API."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_handle_inbound",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity starts the reply only after durable acceptance and never for a duplicate$"
@@ -65,7 +65,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_platform_preprocessing_runs_before_shared_group_policy",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity shares recent context policy across platforms and preprocesses before activation$"
@@ -77,7 +77,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_push_text",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/enterprise-parity.test.ts",
         "titlePattern": "^Octop enterprise parity WeCom sends proactive markdown and keeps one stream identity through final output$"
@@ -89,7 +89,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_resolve_push_subject_merges_known_and_strips_ephemeral",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/framework-parity.test.ts",
         "titlePattern": "^Octop framework parity never persists callback tokens or webhooks in durable native routes$"
@@ -101,14 +101,14 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_enqueue_without_callback_warns",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "A Yomni adapter cannot be created without its mandatory host.receive capability, so there is no callback-less enqueue API or warning path to reproduce."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_set_enqueue_callback",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity starts the reply only after durable acceptance and never for a duplicate$"
@@ -120,7 +120,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_clean_output_strips_think_tags",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity strips raw closed and unclosed reasoning blocks from native output"
@@ -132,7 +132,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_clean_output_unclosed_think",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity strips raw closed and unclosed reasoning blocks from native output"
@@ -144,7 +144,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_handle_inbound_delta_accumulation",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/framework-parity.test.ts",
         "titlePattern": "^Octop framework parity relays cumulative native text without duplicating complete snapshots$"
@@ -156,7 +156,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_handle_inbound_media_download",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity downloads passive media while URLs are live and never fetches it again at activation$"
@@ -168,7 +168,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_thinking_event_with_show_thinking_true",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=true$"
@@ -180,7 +180,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_thinking_event_with_show_thinking_false",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=false$"
@@ -192,7 +192,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_thinking_delta_accumulation_with_show_thinking_true",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=true$"
@@ -204,7 +204,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_thinking_delta_discarded_with_show_thinking_false",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=false$"
@@ -216,7 +216,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_flush_sends_accumulated_delta",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/framework-parity.test.ts",
         "titlePattern": "^Octop framework parity relays cumulative native text without duplicating complete snapshots$"
@@ -228,7 +228,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_flush_sends_accumulated_thinking_and_delta",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=true$"
@@ -240,7 +240,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_flush_on_empty_buffer",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/framework-parity.test.ts",
         "titlePattern": "^Octop framework parity ignores empty running buffers and host private state rather than emitting phantom content$"
@@ -252,7 +252,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_thinking_delta_and_delta_separate_buffers",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=true$"
@@ -264,7 +264,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_message_event_respects_rate_limiting",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity reserves one rate slot for the whole streamed reply$"
@@ -276,7 +276,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_error_event_respects_rate_limiting",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity uses configured placeholder text for a failed native run$"
@@ -288,7 +288,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_clean_output_called_for_raw_think_tags",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity strips raw closed and unclosed reasoning blocks from native output"
@@ -300,7 +300,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_wecom_forced_show_thinking_false",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity uses WeCom reply defaults and accepts explicit overrides$"
@@ -312,7 +312,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_weixin_forced_show_thinking_false",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity uses WeCom reply defaults and accepts explicit overrides$"
@@ -324,7 +324,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestBaseChannel.test_constraint_respected_across_event_sequence",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity keeps native thinking and tool buffers separate with display=false$"
@@ -336,7 +336,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestLoadMediaBytes.test_data_field_wins_over_local_path_and_url",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity prefers inbound bytes over URLs and forwards all native output media$"
@@ -348,28 +348,28 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestLoadMediaBytes.test_local_path_without_backend_raises",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Yomni deliberately does not allow arbitrary plugin local_path reads. Host-owned attachment bytes replace the private Python MediaBackend API."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestLoadMediaBytes.test_invalid_base64_raises_value_error",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "ChannelAttachment.data is a Uint8Array, not a base64 string. Platform-specific encoded-media validation is tested in its own adapter, rather than inventing a new generic decode API."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestLoadMediaBytes.test_local_path_falls_through_when_no_data",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Host attachment ownership materializes file bytes before the channel snapshot; the Python filesystem backend selection API does not exist in this plugin."
   },
   {
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestLoadMediaBytes.test_url_only_caches_to_backend",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity downloads passive media while URLs are live and never fetches it again at activation$"
@@ -381,7 +381,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestRateLimitAcquisition.test_reply_text_acquires_once",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity reserves one rate slot for the whole streamed reply$"
@@ -393,7 +393,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestRateLimitAcquisition.test_push_text_acquires_once",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity reserves one rate slot for the whole streamed reply$"
@@ -405,7 +405,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestRateLimitAcquisition.test_reply_content_acquires_once_for_multi_part",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity prefers inbound bytes over URLs and forwards all native output media$"
@@ -417,7 +417,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestRateLimitAcquisition.test_send_media_internal_text_fallback_no_double_acquire",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity prefers inbound bytes over URLs and forwards all native output media$"
@@ -429,7 +429,7 @@
     "sourceFile": "tests/test_channel.py",
     "sourceTest": "TestRateLimitAcquisition.test_no_limiter_no_acquire",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity does not acquire a quota when the channel has no send limiter$"
@@ -441,7 +441,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_channel_kind_matches_builtin_map",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
@@ -453,7 +453,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_from_dict_strips_strings_and_ignores_unknown",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
@@ -465,7 +465,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_qq_alias_client_secret_to_secret",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
@@ -477,7 +477,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_explicit_field_wins_over_alias",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
@@ -489,7 +489,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_dingtalk_aliases",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity normalizes reference credential aliases without overriding explicit fields$"
@@ -501,7 +501,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_missing_credentials_reports_empty_fields",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity validates configured credentials while allowing disabled drafts$"
@@ -513,14 +513,14 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_base_missing_credentials_default_empty",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Python abstract ChannelConfig construction has no Yomni equivalent; every persisted native account has an actual channel kind and its declared required credential schema."
   },
   {
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_weixin_from_dict_flat_token",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
@@ -532,7 +532,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_weixin_from_dict_accounts_array",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
@@ -544,7 +544,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_weixin_skips_tokenless_accounts_and_reports_missing",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
@@ -556,7 +556,7 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_weixin_no_token_reports_missing",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity rejects tokenless Weixin account arrays while preserving valid configured accounts$"
@@ -568,14 +568,14 @@
     "sourceFile": "tests/test_channel_config.py",
     "sourceTest": "test_channel_credentials_error_carries_structured_data",
     "status": "not-applicable",
-    "palTests": [],
+    "yomniTests": [],
     "reason": "Yomni public actions use an actionable generic credential error without returning Python exception attributes; required-field rejection is covered separately."
   },
   {
     "sourceFile": "tests/test_group_context.py",
     "sourceTest": "test_mention_recent_buffers_passive_messages_and_attaches_them_to_mention",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity shares recent context policy across platforms and preprocesses before activation$"
@@ -587,7 +587,7 @@
     "sourceFile": "tests/test_group_context.py",
     "sourceTest": "test_mention_recent_retains_a_passive_file_only_message",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity retains passive file-only group messages until the next mention$"
@@ -599,7 +599,7 @@
     "sourceFile": "tests/test_group_context.py",
     "sourceTest": "test_mention_only_never_retains_passive_group_chatter",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity does not retain history under mention_only policy$"
@@ -611,7 +611,7 @@
     "sourceFile": "tests/test_group_context.py",
     "sourceTest": "test_always_activation_requires_explicit_full_visibility",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity requires explicit full visibility for always activation and applies per-group overrides$"
@@ -623,7 +623,7 @@
     "sourceFile": "tests/test_group_context.py",
     "sourceTest": "test_full_visibility_can_activate_every_group_message",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity requires explicit full visibility for always activation and applies per-group overrides$"
@@ -635,7 +635,7 @@
     "sourceFile": "tests/test_group_context.py",
     "sourceTest": "test_context_expires_and_is_cleared_after_reply",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity expires group context and clears it after a successful reply$"
@@ -647,7 +647,7 @@
     "sourceFile": "tests/test_group_context.py",
     "sourceTest": "test_per_group_override_can_disable_history",
     "status": "adapted",
-    "palTests": [
+    "yomniTests": [
       {
         "file": "tests/octop-parity/core-parity.test.ts",
         "titlePattern": "^Octop runtime parity requires explicit full visibility for always activation and applies per-group overrides$"

@@ -5,7 +5,7 @@ import { expect, onTestFinished, test } from "vitest";
 import { AttachmentService } from "../src/attachment-service";
 
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-materials-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-materials-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
   const scope = { owner: "plugin.canvas", projectId: "project" };
   return { root, scope, service: new AttachmentService(root) };

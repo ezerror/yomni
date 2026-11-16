@@ -4,7 +4,7 @@ import { composerSourceContributions } from "@yomni/plugin-sdk/composer-source";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import type { PluginCommandDeclaration } from "@yomni/contracts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { declaredTool, type ToolContext } from "@yomni/plugin-sdk/agent";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { readWorkspace } from "./read";
@@ -29,7 +29,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
   const changeEvents = new FileChangeEvents(
     (context) =>
       host.serviceEvents?.hasSubscribers(
-        "pal.filesystem.changes",
+        "yomni.filesystem.changes",
         "applied",
         context,
       ) ?? false,
@@ -63,7 +63,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         requiredPermissions: definition.requiredPermissions,
         inputSchema: definition.inputSchema,
         run: (input, execution) => {
-          if (definition.id === "pal.filesystem.extract-attachment") {
+          if (definition.id === "yomni.filesystem.extract-attachment") {
             if (!host.resourcePath)
               throw new Error(
                 "The document parser is unavailable. Reinstall the Filesystem plugin and try again",
@@ -87,7 +87,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
             );
           }
           return withFileCommands(execution.command, async () => {
-            const action = definition.id.slice("pal.filesystem.".length);
+            const action = definition.id.slice("yomni.filesystem.".length);
             if (action.startsWith("preview-")) {
               const operation = action.slice("preview-".length) as
                 | "create"
@@ -124,8 +124,8 @@ const activateContributions: PluginModule["activate"] = async (host) => {
   return {
     ...registered,
     services: {
-      "pal.filesystem.changes": changeEvents.service,
-      "pal.filesystem.bytes": createFilesystemByteService(host),
+      "yomni.filesystem.changes": changeEvents.service,
+      "yomni.filesystem.bytes": createFilesystemByteService(host),
     },
     composer: [
       {
@@ -170,7 +170,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
               const input = raw as Record<string, unknown>;
               const key = action === "copy" ? "phase" : "mode";
               const preview = (await client(context).execute(
-                `pal.filesystem.preview-${action}`,
+                `yomni.filesystem.preview-${action}`,
                 input,
               )) as { previewId: string };
               await context.reportProgress?.("文件改动已准备，等待执行");
@@ -187,7 +187,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
           }),
       execute: async (input: unknown, context: ToolContext) => {
         if (action !== "read") await context.reportProgress?.("正在写入文件");
-        return client(context).execute(`pal.filesystem.${action}`, input);
+        return client(context).execute(`yomni.filesystem.${action}`, input);
       },
     })),
   };

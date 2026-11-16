@@ -1,6 +1,6 @@
 /** Byte reads use the same workspace and filesystem authority as other file operations. */
 export const FILESYSTEM_BYTES_CONTRACT = {
-  contract: "pal.filesystem.bytes",
+  contract: "yomni.filesystem.bytes",
   apiVersion: 1,
   transport: "clone",
 } as const;

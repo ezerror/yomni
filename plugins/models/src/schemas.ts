@@ -128,7 +128,7 @@ export const publication = z
     embeddings: z
       .object({
         id,
-        contract: z.literal("pal.models.embeddings"),
+        contract: z.literal("yomni.models.embeddings"),
         apiVersion: z.literal(1),
         transport: z.literal("clone").optional(),
       })
@@ -137,7 +137,7 @@ export const publication = z
     workerTransport: z
       .object({
         id,
-        contract: z.literal("pal.models.worker-transport"),
+        contract: z.literal("yomni.models.worker-transport"),
         apiVersion: z.literal(1),
         transport: z.literal("reference"),
       })

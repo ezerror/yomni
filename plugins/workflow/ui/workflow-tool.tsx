@@ -87,7 +87,7 @@ export default function WorkflowTool({
       awaitingInput={Boolean(snapshot?.pending && !snapshot.active)}
     >
       {flow && graph ? (
-        <div className="pal-wf-result">
+        <div className="yomni-wf-result">
           <WorkflowCanvas
             graph={graph}
             models={snapshot?.models}
@@ -111,12 +111,12 @@ export default function WorkflowTool({
             </p>
           )}
           {validationError && (
-            <p className="pal-wf-validation-error" role="alert">
+            <p className="yomni-wf-validation-error" role="alert">
               {validationError}
             </p>
           )}
           {flow.status === "draft" && (
-            <div className="pal-wf-actions">
+            <div className="yomni-wf-actions">
               <Button
                 size="small"
                 variant="quiet"
@@ -144,8 +144,8 @@ export default function WorkflowTool({
           {flow.status === "draft" &&
             snapshot?.pending &&
             (feedbackOpen ? (
-              <div className="pal-wf-feedback pal-wf-review">
-                <div className="pal-wf-review-heading">
+              <div className="yomni-wf-feedback yomni-wf-review">
+                <div className="yomni-wf-review-heading">
                   <span>
                     <MessageSquarePlus size={15} />
                     {zh ? "让 Agent 修改" : "Request a revision"}
@@ -166,7 +166,7 @@ export default function WorkflowTool({
                   rows={3}
                 />
                 <Button
-                  className="pal-wf-review-submit"
+                  className="yomni-wf-review-submit"
                   size="small"
                   variant="primary"
                   disabled={busy || !feedback.trim()}
@@ -178,7 +178,7 @@ export default function WorkflowTool({
                 </Button>
               </div>
             ) : (
-              <div className="pal-wf-feedback-trigger">
+              <div className="yomni-wf-feedback-trigger">
                 <Button
                   size="small"
                   variant="quiet"
@@ -200,7 +200,7 @@ export default function WorkflowTool({
             </Button>
           )}
           {flow.status === "failed" && (
-            <div className="pal-wf-feedback">
+            <div className="yomni-wf-feedback">
               <Textarea
                 label={zh ? "续跑说明" : "Continue instructions"}
                 value={prompt}
@@ -223,8 +223,8 @@ export default function WorkflowTool({
           )}
         </div>
       ) : previewGraph ? (
-        <div className="pal-wf-result pal-wf-generating">
-          <div className="pal-wf-generating-status" role="status">
+        <div className="yomni-wf-result yomni-wf-generating">
+          <div className="yomni-wf-generating-status" role="status">
             {t("Generating workflow", "正在生成工作流")} (
             {previewGraph.nodes.length} {t("nodes", "节点")},{" "}
             {previewGraph.edges.length} {t("connections", "连线")})

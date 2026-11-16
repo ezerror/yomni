@@ -7,7 +7,7 @@ import { bookmarkView } from "./data/bookmark-view";
 import { faviconUrl } from "./data/favicon";
 import { normalizeBrowserUrl } from "@yomni/contracts";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { browserTools } from "./tools";
 import { BrowserDataActions } from "./data/actions";
 import { BrowserExtensionActions } from "./extensions/actions";
@@ -31,7 +31,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
             const input = raw as Record<string, any>;
             const context = execution.context;
             context.signal.throwIfAborted();
-            const name = declaration.id.slice("pal.browser.".length);
+            const name = declaration.id.slice("yomni.browser.".length);
             if (name.startsWith("tool.")) {
               const tool = tools.find(
                 (tool) =>
@@ -50,7 +50,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 await host.webPages.execute(
                   {
                     type: "create",
-                    panel: "pal.browser.preview",
+                    panel: "yomni.browser.preview",
                     resource: JSON.stringify({
                       key: crypto.randomUUID(),
                       url,
@@ -63,7 +63,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 return { opened: true };
               }
               await host.panels.open(
-                "pal.browser.preview",
+                "yomni.browser.preview",
                 JSON.stringify({ key: crypto.randomUUID(), url }),
                 context,
               );
@@ -125,8 +125,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           },
         });
       yomni.ui.register({
-        id: "pal.browser.preview",
-        slot: "pal.ui.panel",
+        id: "yomni.browser.preview",
+        slot: "yomni.ui.panel",
         persistentSession: true,
         launcher: {
           multiple: true,
@@ -138,23 +138,23 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         hostRenderer: "browser",
         restoreVersion: 1,
         nativeCapabilities: ["web-preview"],
-        nativeHandlers: { browserExtensions: "pal.browser.extensions" },
+        nativeHandlers: { browserExtensions: "yomni.browser.extensions" },
         requiredPermissions: [
-          "pal.network.fetch",
-          "pal.browser.control",
-          "pal.fs.read",
-          "pal.storage.read",
-          "pal.storage.write",
-          "pal.process.spawn",
+          "yomni.network.fetch",
+          "yomni.browser.control",
+          "yomni.fs.read",
+          "yomni.storage.read",
+          "yomni.storage.write",
+          "yomni.process.spawn",
         ],
         commandLimits: { maxInputChars: 4000 },
         commands: [
-          "pal.browser.open",
-          "pal.browser.new-tab",
-          "pal.browser.visit",
-          "pal.browser.bookmark",
-          "pal.browser.data",
-          "pal.browser.extensions",
+          "yomni.browser.open",
+          "yomni.browser.new-tab",
+          "yomni.browser.visit",
+          "yomni.browser.bookmark",
+          "yomni.browser.data",
+          "yomni.browser.extensions",
         ],
         async render(request, context) {
           let url = "";
@@ -204,9 +204,9 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       ...registered,
       services: {
         ...registered?.services,
-        "pal.browser.annotations": browserAnnotations(host),
+        "yomni.browser.annotations": browserAnnotations(host),
       },
-      settings: { timeoutMs: 120000, commands: ["pal.browser.data"] },
+      settings: { timeoutMs: 120000, commands: ["yomni.browser.data"] },
       tools: tools.map((tool) => ({
         ...tool,
         execute(input, context) {
@@ -214,7 +214,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           return host
             .command(context)
             .execute(
-              "pal.browser.tool." +
+              "yomni.browser.tool." +
                 tool.definition.id.slice(8).replaceAll("_", "-"),
               input,
             );

@@ -40,9 +40,9 @@ import {
   LOCAL_EMBEDDINGS_OPERATIONS_CONTRACT,
 } from "@yomni/contracts/local-embeddings";
 
-export const DESKTOP_DATA_OWNER = "pal.desktop-data-client";
-export const DESKTOP_WORKSPACE_OWNER = "pal.desktop-workspace-client";
-export const DESKTOP_CONTENT_OWNER = "pal.desktop-content-client";
+export const DESKTOP_DATA_OWNER = "yomni.desktop-data-client";
+export const DESKTOP_WORKSPACE_OWNER = "yomni.desktop-workspace-client";
+export const DESKTOP_CONTENT_OWNER = "yomni.desktop-content-client";
 
 /** Declared native presentation clients; persistence and application rules belong to their providers. */
 export const desktopDataSource: PluginSource = {
@@ -53,10 +53,10 @@ export const desktopDataSource: PluginSource = {
     version: "1.0.0",
     main: "embedded",
     permissions: [
-      "pal.conversation-workflow.read",
-      "pal.conversation-workflow.write",
-      "pal.run-state.read",
-      "pal.run-state.write",
+      "yomni.conversation-workflow.read",
+      "yomni.conversation-workflow.write",
+      "yomni.run-state.read",
+      "yomni.run-state.write",
     ],
     declarations: {},
     consumes: {
@@ -79,7 +79,7 @@ export const desktopWorkspaceSource: PluginSource = {
     apiVersion: 1,
     version: "1.0.0",
     main: "embedded",
-    permissions: ["pal.app-workspaces.read", "pal.app-workspaces.write"],
+    permissions: ["yomni.app-workspaces.read", "yomni.app-workspaces.write"],
     declarations: {},
     consumes: {
       workspaceBindings: { ...WORKSPACE_BINDING_CONTRACT, autoBind: true },
@@ -94,7 +94,7 @@ export const desktopContentSource: PluginSource = {
     apiVersion: 1,
     version: "1.0.0",
     main: "embedded",
-    permissions: ["pal.fs.read", "pal.fs.write"],
+    permissions: ["yomni.fs.read", "yomni.fs.write"],
     declarations: {},
     consumes: {
       attachmentContent: { ...ATTACHMENT_CONTENT_CONTRACT, autoBind: true },
@@ -119,7 +119,7 @@ export const desktopDataSources = [
   desktopContentSource,
 ];
 
-export const DESKTOP_MODELS_OWNER = "pal.desktop-models-client";
+export const DESKTOP_MODELS_OWNER = "yomni.desktop-models-client";
 export const desktopModelsSource: PluginSource = {
   manifest: {
     id: DESKTOP_MODELS_OWNER,
@@ -129,11 +129,11 @@ export const desktopModelsSource: PluginSource = {
     main: "embedded",
     declarations: {},
     permissions: [
-      "pal.models.read",
-      "pal.models.write",
-      "pal.models.use",
-      "pal.models.generate",
-      "pal.process.spawn",
+      "yomni.models.read",
+      "yomni.models.write",
+      "yomni.models.use",
+      "yomni.models.generate",
+      "yomni.process.spawn",
     ],
     consumes: {
       profiles: { ...MODEL_PROFILES_CONTRACT, autoBind: true },
@@ -175,7 +175,7 @@ export const desktopModelsSource: PluginSource = {
   },
   load: async () => ({ activate: async () => ({}) }),
 };
-export const DESKTOP_ACCOUNTS_OWNER = "pal.desktop-model-accounts-client";
+export const DESKTOP_ACCOUNTS_OWNER = "yomni.desktop-model-accounts-client";
 export const desktopAccountsSource: PluginSource = {
   manifest: {
     id: DESKTOP_ACCOUNTS_OWNER,
@@ -184,7 +184,7 @@ export const desktopAccountsSource: PluginSource = {
     version: "1.0.0",
     main: "embedded",
     declarations: {},
-    permissions: ["pal.model-accounts.read", "pal.model-accounts.write"],
+    permissions: ["yomni.model-accounts.read", "yomni.model-accounts.write"],
     consumes: {
       catalog: { ...MODEL_ACCOUNTS_CONTRACT, autoBind: true },
       operations: { ...MODEL_ACCOUNT_OPERATIONS_CONTRACT, autoBind: true },

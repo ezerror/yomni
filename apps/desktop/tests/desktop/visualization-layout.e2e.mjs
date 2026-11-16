@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
-const data = await mkdtemp(join(tmpdir(), "pal-layout-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-layout-"));
 const artifacts = resolve(
   "artifacts/desktop/visualization-layout",
   String(Date.now()),
@@ -22,10 +22,10 @@ let stage = 0,
   requestError;
 const original =
   (process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE ??
-  process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE)
+  process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE)
     ? await readFile(
         process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE ??
-          process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE,
+          process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE,
         "utf8",
       )
     : `<div id="wx-beijing-today"><h2>Responsive chart</h2><svg id="wx-chart" style="width:100%;display:block"></svg><p>Responsive layout regression</p></div><script>const root=document.querySelector('#wx-beijing-today'),svg=document.querySelector('svg');function draw() { svg.setAttribute('height',root.clientWidth<500?'300':'200');svg.innerHTML='<rect width="90%" height="100" fill="var(--viz-series-1)"/>'; } draw();new ResizeObserver(draw).observe(root);</script>`;
@@ -185,7 +185,7 @@ try {
   let page = await workspacePage(app);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => !!window.pal?.models);
+  await page.waitForFunction(() => !!window.yomni?.models);
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find(
       (window) => !window.webContents.isOffscreen(),
@@ -203,7 +203,7 @@ try {
   await enableDefaultAgent(app, page);
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Layout acceptance",
         protocol: "openai-chat",
         baseUrl,
@@ -288,9 +288,9 @@ try {
   await page.waitForTimeout(300);
   assert.equal((await layout()).id, first.id);
   await page.evaluate(() => {
-    const current = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+    const current = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
     localStorage.setItem(
-      "pal.theme",
+      "yomni.theme",
       JSON.stringify({ ...current, mode: "dark" }),
     );
   });
@@ -358,7 +358,7 @@ try {
         offscreen: false,
         fixture:
           process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE ??
-          process.env.PAL_VISUALIZATION_LAYOUT_FIXTURE ??
+          process.env.YOMNI_VISUALIZATION_LAYOUT_FIXTURE ??
           "responsive fixture",
         idle: first,
         recovered: await layout(),

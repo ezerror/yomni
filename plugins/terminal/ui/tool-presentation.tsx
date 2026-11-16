@@ -46,7 +46,7 @@ export default function TerminalPresentation({
           title: string;
           kind?: "command" | "control";
           data: AgentTerminalData;
-        }>("pal.terminal.presentation.read", {});
+        }>("yomni.terminal.presentation.read", {});
         if (alive && selected === sequence && !api.signal.aborted) {
           setView(value);
           setError("");
@@ -73,7 +73,7 @@ export default function TerminalPresentation({
     setBusy(true);
     setError("");
     try {
-      await api.command.execute("pal.terminal.presentation.act", {
+      await api.command.execute("yomni.terminal.presentation.act", {
         action,
         ...(value === undefined ? {} : { value }),
       });

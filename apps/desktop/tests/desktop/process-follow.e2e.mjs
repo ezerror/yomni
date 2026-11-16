@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 
-const data = await mkdtemp(join(tmpdir(), "pal-process-follow-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-process-follow-"));
 await mkdir(join(data, "plugins"));
 await mkdir(join(data, "sessions", "conversations"), { recursive: true });
 const id = randomUUID(),

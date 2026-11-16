@@ -11,7 +11,7 @@ import { chromium, expect } from "@playwright/test";
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(import.meta.url);
 const pluginModule = require(join(root, "dist/index.cjs"));
-const storagePath = await mkdtemp(join(tmpdir(), "pal-workflow-ui-"));
+const storagePath = await mkdtemp(join(tmpdir(), "yomni-workflow-ui-"));
 const controller = new AbortController();
 const listeners = new Set();
 const background = new Set();
@@ -94,17 +94,17 @@ const context = {
   signal: controller.signal,
 };
 const plugin = await pluginModule.activate({
-  pluginId: "pal.workflow",
+  pluginId: "yomni.workflow",
   storagePath,
   signal: controller.signal,
   grantedPermissions: new Set([
-    "pal.runs.schedule",
-    "pal.runs.delegate",
-    "pal.storage.read",
-    "pal.storage.write",
-    "pal.history.read",
-    "pal.runs.observe",
-    "pal.process.spawn",
+    "yomni.runs.schedule",
+    "yomni.runs.delegate",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.history.read",
+    "yomni.runs.observe",
+    "yomni.process.spawn",
   ]),
   invalidateUi: changed,
   resources: { signal: () => controller.signal },
@@ -172,13 +172,13 @@ const plugin = await pluginModule.activate({
     stop: async () => {},
   },
 });
-const ui = plugin.ui.find((entry) => entry.id === "pal.workflow.workbench");
+const ui = plugin.ui.find((entry) => entry.id === "yomni.workflow.workbench");
 assert(ui);
-assert(!plugin.ui.some((entry) => entry.id === "pal.workflow.panel"));
+assert(!plugin.ui.some((entry) => entry.id === "yomni.workflow.panel"));
 const request = { id: ui.id, projectId: "default", sessionId: "", locale };
 const snapshot = async () => ({
   locale,
-  slot: "pal.ui.workbench",
+  slot: "yomni.ui.workbench",
   theme: { mode: theme, accent: "#ef6624", colors: {} },
   view: await ui.render(request, context),
 });
@@ -289,7 +289,7 @@ try {
     await expect
       .poll(() =>
         page.evaluate(() =>
-          [...document.querySelectorAll(".pal-wf-viewport")].every(
+          [...document.querySelectorAll(".yomni-wf-viewport")].every(
             (viewport) => {
               const bounds = viewport.getBoundingClientRect();
               return [...viewport.querySelectorAll(".react-flow__node")].every(
@@ -343,7 +343,7 @@ try {
   await expect(
     page.getByRole("combobox", { name: "Workflow context", exact: true }),
   ).toHaveCount(0);
-  const canvasBounds = await page.locator(".pal-wf-viewport").boundingBox();
+  const canvasBounds = await page.locator(".yomni-wf-viewport").boundingBox();
   assert(
     canvasBounds.height >= 760 && canvasBounds.width >= 1170,
     "The editor fills the available workbench",
@@ -439,7 +439,7 @@ try {
   await page.locator('.react-flow__node[data-id="task-1"]').click();
   await capture("workflow-editor-light");
   await page.request.post(`${base}/theme`, { data: "dark" });
-  await expect(page.locator(".pal-wf-workbench")).toHaveAttribute(
+  await expect(page.locator(".yomni-wf-workbench")).toHaveAttribute(
     "data-theme",
     "dark",
   );
@@ -450,12 +450,12 @@ try {
     .getByRole("button", { name: "Close details", exact: true })
     .click();
   await page.getByRole("button", { name: "Run workflow", exact: true }).click();
-  await expect(page.locator(".pal-wf-run-detail")).toBeVisible();
+  await expect(page.locator(".yomni-wf-run-detail")).toBeVisible();
   await expect
     .poll(async () => (await snapshot()).view.data.flows[0]?.status)
     .toBe("completed");
   await expect(
-    page.locator(".mu-management-header-actions .pal-wf-run-status"),
+    page.locator(".mu-management-header-actions .yomni-wf-run-status"),
   ).toHaveText("Completed");
   assert.deepEqual(
     dispatched[0].executor,
@@ -478,10 +478,10 @@ try {
     name: "Run history",
     exact: true,
   });
-  await expect(history.locator(".pal-wf-run-row")).toHaveCount(1);
+  await expect(history.locator(".yomni-wf-run-row")).toHaveCount(1);
   await capture("workflow-history-dialog-dark");
-  await history.locator(".pal-wf-run-row").click();
-  await expect(page.locator(".pal-wf-run-detail")).toBeVisible();
+  await history.locator(".yomni-wf-run-row").click();
+  await expect(page.locator(".yomni-wf-run-detail")).toBeVisible();
   await page
     .getByRole("button", { name: "Back to workflow", exact: true })
     .click();
@@ -587,7 +587,7 @@ try {
       .click();
     await expect.poll(() => dispatched.length).toBe(before + 1);
     await expect(
-      page.locator(".mu-management-header-actions .pal-wf-run-status"),
+      page.locator(".mu-management-header-actions .yomni-wf-run-status"),
     ).toHaveText("Completed");
     assert.equal(dispatched.at(-1).selection.cliReasoning, expected);
     await page
@@ -730,7 +730,7 @@ try {
     await page?.evaluate(() =>
       [
         ...document.querySelectorAll(
-          ".pal-wf,.pal-wf-viewport,.react-flow__node",
+          ".yomni-wf,.yomni-wf-viewport,.react-flow__node",
         ),
       ].map((element) => ({
         className: element.className,

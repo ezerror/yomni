@@ -18,7 +18,7 @@ import {
   type RemoteWorkspaceTransport,
   type WorkspacePty,
 } from "./workspace-transport";
-import { currentPalOperationContext } from "./pal-binding";
+import { currentYomniOperationContext } from "./yomni-binding";
 
 const writing = (operation: string, args: unknown[]) => {
   if (operation === "open")
@@ -53,7 +53,7 @@ const contracts = {
 export function workspaceServices(host: PluginContext): void {
   const owned = AsyncResource.bind(<T>(operation: () => T) => operation());
   const scope = (): ServiceCallScope & { signal: AbortSignal } => {
-    const context = currentPalOperationContext({ context: host });
+    const context = currentYomniOperationContext({ context: host });
     return {
       signal: context?.signal ?? host.signal,
       ...(context?.projectId ? { projectId: context.projectId } : {}),
@@ -178,7 +178,7 @@ export function workspaceServices(host: PluginContext): void {
         exitCode: null,
         signalCode: null,
         killed: false,
-        palRemote: true,
+        yomniRemote: true,
       });
       let remote: ChildProcess | undefined,
         finished = false;

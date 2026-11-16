@@ -12,7 +12,7 @@ it("activates trusted inline modules and keeps explicit action budgets scoped to
   const act = vi.fn(async () => {});
   const contribution = {
     id: "example.inline.tasks",
-    slot: "pal.conversation.before-composer" as const,
+    slot: "yomni.conversation.before-composer" as const,
     hostRenderer: "tasks",
     requiredPermissions: [],
     actions: ["save"],
@@ -32,7 +32,7 @@ it("activates trusted inline modules and keeps explicit action budgets scoped to
           ui: [
             {
               id: "example.inline.tasks",
-              slot: "pal.conversation.before-composer",
+              slot: "yomni.conversation.before-composer",
             },
           ],
         },
@@ -43,7 +43,7 @@ it("activates trusted inline modules and keeps explicit action budgets scoped to
       version: "0.1.0",
       main: "index.cjs",
       permissions: [],
-      extensions: ["pal.conversation.before-composer"],
+      extensions: ["yomni.conversation.before-composer"],
       hostRenderers: { tasks: { entry: "tasks.js", root: "ui" } },
     },
     load: async () => ({ activate: async () => ({ ui: [contribution] }) }),
@@ -55,7 +55,7 @@ it("activates trusted inline modules and keeps explicit action budgets scoped to
   try {
     await runtime.reconcile(new Set(["example.inline"]));
     expect(runtime.ui.list("p")).toMatchObject([
-      { slot: "pal.conversation.before-composer", hostRenderer: "tasks" },
+      { slot: "yomni.conversation.before-composer", hostRenderer: "tasks" },
     ]);
     await runtime.ui.request(
       {

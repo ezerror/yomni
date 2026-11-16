@@ -93,11 +93,11 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.YOMNI_PLUGINS_DIR;
 delete env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
-if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) {
   env.YOMNI_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
 }
 result.pluginRoot =
@@ -108,7 +108,7 @@ const packageLock = JSON.parse(
 result.pluginGenerations = await Promise.all(
   packageLock.plugins
     .filter((item) =>
-      ["pal.runs", "pal.app-conversations", "pal.agent-tools"].includes(
+      ["yomni.runs", "yomni.app-conversations", "yomni.agent-tools"].includes(
         item.id,
       ),
     )
@@ -149,7 +149,7 @@ try {
   const call = (alias, method, value = {}) =>
     nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       alias,
       method,
       value,
@@ -179,7 +179,7 @@ try {
     await input.press("Enter");
   };
   const previewJournal = async (name) => {
-    const journals = join(data, "data/plugins/storage/pal.run-state/state");
+    const journals = join(data, "data/plugins/storage/yomni.run-state/state");
     for (const entry of await readdir(journals)) {
       if (!entry.endsWith(".events.jsonl")) continue;
       const events = await readFile(join(journals, entry), "utf8");
@@ -295,7 +295,7 @@ try {
     page.getByRole("log").getByText(file, { exact: true }).first(),
   ).toBeVisible();
   await page.evaluate(() =>
-    window.palPlatform.services.call("appearance", "setMode", { mode: "dark" }),
+    window.yomniPlatform.services.call("appearance", "setMode", { mode: "dark" }),
   );
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.screenshot({ path: join(artifacts, "history.png") });
@@ -314,7 +314,7 @@ try {
   if (page && !page.isClosed()) {
     result.liveSnapshots = await nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "runsQuery",
       "list",
       { args: [] },
@@ -398,7 +398,7 @@ try {
       const closed = app.waitForEvent("close", { timeout: 20000 });
       void nativeContributionCall(
         page,
-        ["pal.app-shell.workspace"],
+        ["yomni.app-shell.workspace"],
         "application",
         "quit",
       ).catch(() => {});

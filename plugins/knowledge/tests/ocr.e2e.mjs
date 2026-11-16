@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { localOcr } from "../src/ocr.ts";
 
-const run = promisify(execFile), root = await mkdtemp(join(tmpdir(), "pal-knowledge-ocr-"));
+const run = promisify(execFile), root = await mkdtemp(join(tmpdir(), "yomni-knowledge-ocr-"));
 try {
   const fixture = String.raw`
 from PIL import Image, ImageDraw, ImageFont

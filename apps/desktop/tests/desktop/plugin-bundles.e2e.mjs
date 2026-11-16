@@ -24,7 +24,7 @@ const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
 const auth = await localAuthFixture();
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
-config.profiles.default.plugins["pal.user-accounts"].config = auth.config;
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
 const configFile = join(artifacts, "default.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
@@ -44,7 +44,7 @@ let app, page;
 const call = (alias, method, input = {}) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -126,13 +126,13 @@ async function checkPluginTab(english = false) {
     result.standaloneScreenshot = true;
   }
   const search = page.getByRole("textbox");
-  await search.fill("pal.git");
+  await search.fill("yomni.git");
   await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
   await expect(
     card(english ? "Development tools" : "开发工具包"),
   ).toBeVisible();
   await expect(card(english ? "Change Review" : "变更审查")).toHaveCount(0);
-  await search.fill("pal.native-storage");
+  await search.fill("yomni.native-storage");
   await expect(page.locator(".mu-extension-catalog-item")).toHaveCount(1);
   await expect(card(english ? "System components" : "系统组件")).toBeVisible();
   await search.fill("no-matching-extension");
@@ -170,7 +170,7 @@ try {
   const initial = await catalog();
   assert.equal(memberIds(initial).size, 77);
   const system = initial.plugins.find(
-    (item) => item.manifest.id === "pal.system-components",
+    (item) => item.manifest.id === "yomni.system-components",
   );
   assert.equal(system.manifest.bundle.members.length, 39);
   assert.ok(
@@ -193,7 +193,7 @@ try {
     0,
   );
   assert.equal(
-    initial.plugins.find((item) => item.manifest.id === "pal.computer-use")
+    initial.plugins.find((item) => item.manifest.id === "yomni.computer-use")
       .enabled,
     false,
   );
@@ -234,7 +234,7 @@ try {
       );
       const state = await catalog();
       assert.equal(
-        state.plugins.find((item) => item.manifest.id === "pal.git").enabled,
+        state.plugins.find((item) => item.manifest.id === "yomni.git").enabled,
         false,
       );
       await page.locator(".mu-extension-back").click();
@@ -316,7 +316,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await catalog()).plugins.find((item) => item.manifest.id === "pal.git")
+        (await catalog()).plugins.find((item) => item.manifest.id === "yomni.git")
           .enabled,
     )
     .toBe(false);
@@ -348,7 +348,7 @@ try {
   await checkPluginTab();
   assert.equal(
     (await catalog()).plugins.find(
-      (item) => item.manifest.id === "pal.computer-use",
+      (item) => item.manifest.id === "yomni.computer-use",
     ).enabled,
     false,
   );

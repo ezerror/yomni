@@ -40,7 +40,7 @@ import type {
 } from "@yomni/contracts";
 import { activate } from "../src/index";
 import pkg from "../package.json";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -52,14 +52,14 @@ async function builtSource(name: string): Promise<PluginSource> {
     await readFile(join(root, "package.json"), "utf8"),
   );
   const declaration = JSON.parse(
-    await readFile(join(root, "pal-manifest.json"), "utf8"),
+    await readFile(join(root, "yomni-manifest.json"), "utf8"),
   );
   return {
     manifest: parsePluginManifest({
-      id: description.pal.id,
+      id: description.yomni.id,
       name: description.name,
       version: description.version,
-      apiVersion: description.pal.apiVersion,
+      apiVersion: description.yomni.apiVersion,
       main: description.exports,
       ...declaration,
     }),
@@ -72,12 +72,12 @@ async function builtSource(name: string): Promise<PluginSource> {
   };
 }
 async function fixture(root?: string, options: { spawn?: boolean } = {}) {
-  root ??= await mkdtemp(join(tmpdir(), "pal-cli-owner-"));
+  root ??= await mkdtemp(join(tmpdir(), "yomni-cli-owner-"));
   const directory = root;
   const enabled = new Set([
-    "pal.models",
-    "pal.model-cli",
-    "pal.agent-tools",
+    "yomni.models",
+    "yomni.model-cli",
+    "yomni.agent-tools",
     "example.cli-consumer",
     "example.image-codec",
     "example.shell",
@@ -94,10 +94,10 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
   runtime.add(await builtSource("models"));
   runtime.add({
     manifest: parsePluginManifest({
-      id: pkg.pal.id,
+      id: pkg.yomni.id,
       name: pkg.name,
       version: pkg.version,
-      apiVersion: pkg.pal.apiVersion,
+      apiVersion: pkg.yomni.apiVersion,
       main: "embedded",
       ...manifest,
     }),
@@ -115,11 +115,11 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
       version: "1",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.process.spawn"],
+      permissions: ["yomni.process.spawn"],
       declarations: {},
       provides: {
         "example.shell.browser": {
-          contract: "pal.platform.shell",
+          contract: "yomni.platform.shell",
           apiVersion: 1,
         },
       },
@@ -129,11 +129,11 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
         activate: async () => ({
           services: {
             "example.shell.browser": {
-              contract: "pal.platform.shell",
+              contract: "yomni.platform.shell",
               apiVersion: 1,
               methods: {
                 openExternal: {
-                  requiredPermissions: ["pal.process.spawn"],
+                  requiredPermissions: ["yomni.process.spawn"],
                   call: openExternal,
                 },
               },
@@ -149,11 +149,11 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
       version: "1",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.fs.read"],
+      permissions: ["yomni.fs.read"],
       declarations: {},
       provides: {
         "example.image-codec.inspect": {
-          contract: "pal.platform.image-codec",
+          contract: "yomni.platform.image-codec",
           apiVersion: 1,
         },
       },
@@ -163,11 +163,11 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
         activate: async () => ({
           services: {
             "example.image-codec.inspect": {
-              contract: "pal.platform.image-codec",
+              contract: "yomni.platform.image-codec",
               apiVersion: 1,
               methods: {
                 inspect: {
-                  requiredPermissions: ["pal.fs.read"],
+                  requiredPermissions: ["yomni.fs.read"],
                   call: decoder,
                 },
               },
@@ -178,17 +178,17 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
   });
   runtime.add({
     manifest: parsePluginManifest({
-      id: "pal.agent-tools",
+      id: "yomni.agent-tools",
       name: "Approval UI fixture",
       version: "1",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.agent-tools.execute"],
+      permissions: ["yomni.agent-tools.execute"],
       declarations: {
         provides: {
           permissions: [
             {
-              id: "pal.agent-tools.execute",
+              id: "yomni.agent-tools.execute",
               title: "Use approval UI",
               description: "Request action approval",
               scope: "global",
@@ -197,8 +197,8 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
         },
       },
       provides: {
-        "pal.agent-tools.approvals": {
-          contract: "pal.agent-tools.approvals",
+        "yomni.agent-tools.approvals": {
+          contract: "yomni.agent-tools.approvals",
           apiVersion: 1,
         },
       },
@@ -208,23 +208,23 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
         activate: async () => ({
           permissions: [
             {
-              id: "pal.agent-tools.execute",
+              id: "yomni.agent-tools.execute",
               title: "Use approval UI",
               description: "Request action approval",
               scope: "global",
             },
           ],
           services: {
-            "pal.agent-tools.approvals": {
-              contract: "pal.agent-tools.approvals",
+            "yomni.agent-tools.approvals": {
+              contract: "yomni.agent-tools.approvals",
               apiVersion: 1,
               methods: {
                 mode: {
-                  requiredPermissions: ["pal.agent-tools.execute"],
+                  requiredPermissions: ["yomni.agent-tools.execute"],
                   call: async () => "ask",
                 },
                 request: {
-                  requiredPermissions: ["pal.agent-tools.execute"],
+                  requiredPermissions: ["yomni.agent-tools.execute"],
                   call: (input, context) =>
                     new Promise<boolean>((resolve, reject) => {
                       const abort = () => reject(context.signal.reason);
@@ -258,13 +258,13 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
       apiVersion: 1,
       main: "embedded",
       permissions: [
-        "pal.model-cli.read",
-        "pal.model-cli.write",
-        "pal.models.read",
-        "pal.models.write",
-        "pal.models.use",
-        "pal.models.generate",
-        ...(options.spawn === false ? [] : ["pal.process.spawn"]),
+        "yomni.model-cli.read",
+        "yomni.model-cli.write",
+        "yomni.models.read",
+        "yomni.models.write",
+        "yomni.models.use",
+        "yomni.models.generate",
+        ...(options.spawn === false ? [] : ["yomni.process.spawn"]),
       ],
       declarations: {},
       consumes: {
@@ -282,27 +282,27 @@ async function fixture(root?: string, options: { spawn?: boolean } = {}) {
           bindingMode: "dynamic",
         },
         profiles: {
-          contract: "pal.models.profiles",
+          contract: "yomni.models.profiles",
           apiVersion: 1,
           autoBind: true,
         },
         selection: {
-          contract: "pal.models.selection",
+          contract: "yomni.models.selection",
           apiVersion: 1,
           autoBind: true,
         },
         modelOperations: {
-          contract: "pal.models.operations",
+          contract: "yomni.models.operations",
           apiVersion: 1,
           autoBind: true,
         },
         modelCatalog: {
-          contract: "pal.models.catalog",
+          contract: "yomni.models.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         endpoints: {
-          contract: "pal.models.endpoints",
+          contract: "yomni.models.endpoints",
           apiVersion: 1,
           autoBind: true,
         },
@@ -437,8 +437,8 @@ describe("native CLI owner", () => {
     });
     await expect(
       f.consumer.selectService!("runtime", {
-        provider: "pal.model-cli",
-        service: "pal.model-cli.runtime",
+        provider: "yomni.model-cli",
+        service: "yomni.model-cli.runtime",
       }),
     ).rejects.toMatchObject({ code: "PERMISSION" });
     await expect(f.client.inspect(connection.id)).rejects.toMatchObject({
@@ -459,7 +459,7 @@ describe("native CLI owner", () => {
     const connection = await f.save();
     for (const policy of [
       { readOnly: true },
-      { permissionBudget: ["pal.model-cli.read", "pal.model-cli.write"] },
+      { permissionBudget: ["yomni.model-cli.read", "yomni.model-cli.write"] },
     ]) {
       await expect(
         f.consumer.withCallPolicy!(policy, () =>
@@ -486,8 +486,8 @@ describe("native CLI owner", () => {
     await writeFile(join(f.root, "complete.jsonl"), "");
     for (const policy of [
       { readOnly: true },
-      { permissionBudget: ["pal.models.generate"] },
-      { permissionBudget: ["pal.process.spawn"] },
+      { permissionBudget: ["yomni.models.generate"] },
+      { permissionBudget: ["yomni.process.spawn"] },
     ])
       await expect(
         f.consumer.withCallPolicy!(policy, async () => {
@@ -506,7 +506,7 @@ describe("native CLI owner", () => {
     expect(await client.list()).toContainEqual(
       expect.objectContaining({
         id: connection.id,
-        capabilities: ["pal.connection.image-generation"],
+        capabilities: ["yomni.connection.image-generation"],
       }),
     );
     const bytes = Uint8Array.from(
@@ -526,7 +526,7 @@ describe("native CLI owner", () => {
       {
         connectionId: connection.id,
         model: "fixture",
-        capability: "pal.connection.image-generation",
+        capability: "yomni.connection.image-generation",
         content: "Create one image",
         references: [{ bytes }],
       },
@@ -544,12 +544,12 @@ describe("native CLI owner", () => {
       1,
     );
     const jobs = await readdir(
-      join(f.root, "pal.model-cli", "connection-jobs"),
+      join(f.root, "yomni.model-cli", "connection-jobs"),
     );
     expect(
       JSON.parse(
         await readFile(
-          join(f.root, "pal.model-cli", "connection-jobs", jobs[0]!),
+          join(f.root, "yomni.model-cli", "connection-jobs", jobs[0]!),
           "utf8",
         ),
       ),
@@ -568,15 +568,15 @@ describe("native CLI owner", () => {
     };
     for (const policy of [
       { readOnly: true },
-      { permissionBudget: ["pal.models.generate"] },
-      { permissionBudget: ["pal.process.spawn"] },
+      { permissionBudget: ["yomni.models.generate"] },
+      { permissionBudget: ["yomni.process.spawn"] },
     ])
       await expect(
         f.consumer.withCallPolicy!(policy, () =>
           client.run(
             {
               connectionId: connection.id,
-              capability: "pal.connection.image-generation",
+              capability: "yomni.connection.image-generation",
               content: "Create",
             },
             context,
@@ -598,7 +598,7 @@ describe("native CLI owner", () => {
       client.run(
         {
           connectionId: connection.id,
-          capability: "pal.connection.image-generation",
+          capability: "yomni.connection.image-generation",
           content: "Create",
           references: [
             {
@@ -744,7 +744,7 @@ describe("native CLI owner", () => {
         ).toBe(true),
       );
       f.enabled.delete(
-        target === "caller" ? "example.cli-consumer" : "pal.model-cli",
+        target === "caller" ? "example.cli-consumer" : "yomni.model-cli",
       );
       await f.runtime.reconcile(f.enabled);
       await rejected;

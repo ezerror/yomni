@@ -70,7 +70,7 @@ export function AccountMenu({
   const [preferences, setPreferences] = useState(readThemePreferences);
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(() =>
-    Number(localStorage.getItem("pal.zoom") ?? "1"),
+    Number(localStorage.getItem("yomni.zoom") ?? "1"),
   );
   const [menuRevision, setMenuRevision] = useState(0);
   useEffect(() => {
@@ -85,7 +85,7 @@ export function AccountMenu({
       .catch((error) => alive && setError(accountError(error, i18n.language)));
     const changed = () => setPreferences(readThemePreferences());
     window.addEventListener(THEME_CHANGE_EVENT, changed);
-    const zoom = Number(localStorage.getItem("pal.zoom") ?? "1");
+    const zoom = Number(localStorage.getItem("yomni.zoom") ?? "1");
     void platform.window
       .setZoom(Number.isFinite(zoom) ? Math.min(1.5, Math.max(0.8, zoom)) : 1)
       .catch(console.warn);
@@ -154,7 +154,7 @@ export function AccountMenu({
   const mode = resolvedThemeMode(preferences.mode);
   const appearance = themeAppearance(preferences);
   const themeOptions = [
-    { id: "pal", title: "Yomni" },
+    { id: "yomni", title: "Yomni" },
     ...Object.entries(codexThemePresets)
       .filter(([, preset]) => preset[mode])
       .map(([id, preset]) => ({ id: `codex:${id}`, title: preset.label })),
@@ -267,7 +267,7 @@ export function AccountMenu({
           void platform.window
             .setZoom(factor)
             .then(() => {
-              localStorage.setItem("pal.zoom", String(factor));
+              localStorage.setItem("yomni.zoom", String(factor));
               setZoom(factor);
             })
             .catch((error) => setError(accountError(error, i18n.language)));

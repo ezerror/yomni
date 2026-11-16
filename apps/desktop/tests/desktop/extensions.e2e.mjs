@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-extensions-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-extensions-"));
 const artifacts = resolve("artifacts/desktop/extensions");
 await mkdir(artifacts, { recursive: true });
 const skill = join(data, "SKILL.md");
@@ -25,8 +25,8 @@ try {
   const page = await app.firstWindow();
   assert.equal(
     await page.evaluate(async () => {
-      const project = (await window.pal.projects.list()).activeId;
-      const result = await window.pal.plugins.setEnabled("pal.terminal", true);
+      const project = (await window.yomni.projects.list()).activeId;
+      const result = await window.yomni.plugins.setEnabled("yomni.terminal", true);
       return result.ok === false && result.error.code === "INVALID_STATE";
     }),
     true,

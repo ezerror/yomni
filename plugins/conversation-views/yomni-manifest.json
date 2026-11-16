@@ -1,0 +1,1664 @@
+{
+  "category": "system",
+  "permissions": [
+    "yomni.app-conversations.read",
+    "yomni.app-conversations.write",
+    "yomni.app-projects.read",
+    "yomni.workspace-resources.manage",
+    "yomni.conversation-workflow.read",
+    "yomni.conversation-workflow.write",
+    "yomni.history.read",
+    "yomni.runs.read",
+    "yomni.runs.interact",
+    "yomni.runs.observe",
+    "yomni.app-workspaces.read",
+    "yomni.app-workspaces.write",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.process.spawn",
+    "yomni.plugins.read",
+    "yomni.plugins.manage",
+    "yomni.plugins.presentation.read",
+    "yomni.plugins.presentation.respond",
+    "yomni.user-accounts.read",
+    "yomni.user-accounts.authenticate",
+    "yomni.app-projects.write",
+    "yomni.composer.read",
+    "yomni.composer.write",
+    "yomni.runs.execute",
+    "yomni.runs.manage",
+    "yomni.skills.read",
+    "yomni.skills.manage",
+    "yomni.models.read",
+    "yomni.models.write",
+    "yomni.models.use",
+    "yomni.model-accounts.read",
+    "yomni.model-accounts.write",
+    "yomni.model-cli.read",
+    "yomni.model-cli.write",
+    "yomni.agent-tools.read",
+    "yomni.agent-tools.manage",
+    "yomni.connectors.read",
+    "yomni.connectors.write",
+    "yomni.connectors.configurations.read",
+    "yomni.executors.read",
+    "yomni.updates.read",
+    "yomni.updates.manage",
+    "yomni.notifications.read",
+    "yomni.notifications.manage",
+    "yomni.app-shell.appearance.read",
+    "yomni.app-shell.appearance.write",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.commands.read",
+    "yomni.commands.invoke",
+    "yomni.network-proxy.read",
+    "yomni.network-proxy.manage",
+    "yomni.link-preview.read",
+    "yomni.storage-usage.read",
+    "yomni.ssh.read",
+    "yomni.ssh.manage",
+    "yomni.ssh.connect",
+    "yomni.browser.control"
+  ],
+  "optionalPermissions": [
+    "yomni.runs.read",
+    "yomni.runs.interact",
+    "yomni.app-projects.read",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.process.spawn",
+    "yomni.plugins.read",
+    "yomni.plugins.manage",
+    "yomni.plugins.presentation.read",
+    "yomni.plugins.presentation.respond",
+    "yomni.user-accounts.read",
+    "yomni.user-accounts.authenticate",
+    "yomni.app-projects.write",
+    "yomni.composer.read",
+    "yomni.composer.write",
+    "yomni.runs.execute",
+    "yomni.runs.manage",
+    "yomni.skills.read",
+    "yomni.skills.manage",
+    "yomni.models.read",
+    "yomni.models.write",
+    "yomni.models.use",
+    "yomni.model-accounts.read",
+    "yomni.model-accounts.write",
+    "yomni.model-cli.read",
+    "yomni.model-cli.write",
+    "yomni.agent-tools.read",
+    "yomni.agent-tools.manage",
+    "yomni.connectors.read",
+    "yomni.connectors.write",
+    "yomni.connectors.configurations.read",
+    "yomni.executors.read",
+    "yomni.updates.read",
+    "yomni.updates.manage",
+    "yomni.notifications.read",
+    "yomni.notifications.manage",
+    "yomni.app-shell.appearance.read",
+    "yomni.app-shell.appearance.write",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.commands.read",
+    "yomni.commands.invoke",
+    "yomni.network-proxy.read",
+    "yomni.network-proxy.manage",
+    "yomni.link-preview.read",
+    "yomni.storage-usage.read",
+    "yomni.ssh.read",
+    "yomni.ssh.manage",
+    "yomni.ssh.connect",
+    "yomni.browser.control"
+  ],
+  "contributions": ["permissions", "services", "kinds", "slots"],
+  "consumes": {
+    "runQuery": {
+      "contract": "yomni.runs.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "runControl": {
+      "contract": "yomni.runs.control",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true
+    },
+    "workspaceResources": {
+      "contract": "yomni.workspaces.resources",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowQuery": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowWrite": {
+      "contract": "yomni.conversations.workflow.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowRuns": {
+      "contract": "yomni.conversations.workflow.runs",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workflowQueue": {
+      "contract": "yomni.conversations.workflow.queue",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "historySearch": {
+      "contract": "yomni.conversations.search",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "workspaceBindings": {
+      "contract": "yomni.conversations.workspaces",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "application": {
+      "contract": "yomni.platform.application",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "composerDrafts": {
+      "contract": "yomni.composer.drafts",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "skills": {
+      "contract": "yomni.skills.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "skillManagement": {
+      "contract": "yomni.skills.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "updateQuery": {
+      "contract": "yomni.updates.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "updateOperations": {
+      "contract": "yomni.updates.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginCatalog": {
+      "contract": "yomni.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginConfiguration": {
+      "contract": "yomni.plugins.configuration",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginManagement": {
+      "contract": "yomni.plugins.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginAssets": {
+      "contract": "yomni.plugins.assets",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "platformInteractions": {
+      "contract": "yomni.platform.interactions",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "platformTasks": {
+      "contract": "yomni.platform.tasks",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "userSession": {
+      "contract": "yomni.user-accounts.session",
+      "apiVersion": 2,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "userAuthentication": {
+      "contract": "yomni.user-accounts.authentication",
+      "apiVersion": 2,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "executors": {
+      "contract": "yomni.conversations.executors",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "projectOperations": {
+      "contract": "yomni.projects.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "runsQuery": {
+      "contract": "yomni.runs.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "runsCommands": {
+      "contract": "yomni.runs.commands",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "runsControl": {
+      "contract": "yomni.runs.control",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "runsManagement": {
+      "contract": "yomni.runs.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "history": {
+      "contract": "yomni.conversations.search",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "localCatalog": {
+      "contract": "yomni.models.local-embeddings.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "localOperations": {
+      "contract": "yomni.models.local-embeddings.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "profiles": {
+      "contract": "yomni.models.profiles",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelOperations": {
+      "contract": "yomni.models.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelCatalog": {
+      "contract": "yomni.models.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelSelection": {
+      "contract": "yomni.models.selection",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelEndpoints": {
+      "contract": "yomni.models.endpoints",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "modelEndpointProvider": {
+      "contract": "yomni.models.endpoint",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "accounts": {
+      "contract": "yomni.models.accounts",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "accountOperations": {
+      "contract": "yomni.models.account-operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "accountLogin": {
+      "contract": "yomni.models.account-login",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connections": {
+      "contract": "yomni.models.cli-catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectionOperations": {
+      "contract": "yomni.models.cli-operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachments": {
+      "contract": "yomni.attachments.content",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentCatalog": {
+      "contract": "yomni.attachments.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentUploads": {
+      "contract": "yomni.attachments.uploads",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentImports": {
+      "contract": "yomni.attachments.imports",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "materialsRead": {
+      "contract": "yomni.attachments.materials.read",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "materialsWrite": {
+      "contract": "yomni.attachments.materials.write",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsCatalog": {
+      "contract": "yomni.agent-tools.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsManagement": {
+      "contract": "yomni.agent-tools.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectors": {
+      "contract": "yomni.connectors.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectorOperations": {
+      "contract": "yomni.connectors.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectorOauth": {
+      "contract": "yomni.connectors.oauth",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "connectorConfigurationRead": {
+      "contract": "yomni.connectors.configuration.read",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationsQuery": {
+      "contract": "yomni.notifications.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationsManagement": {
+      "contract": "yomni.notifications.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "appearance": {
+      "contract": "yomni.app-shell.appearance",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "commandsQuery": {
+      "contract": "yomni.commands.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "commandsInvocations": {
+      "contract": "yomni.commands.invocations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "networkQuery": {
+      "contract": "yomni.network-proxy.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "networkManagement": {
+      "contract": "yomni.network-proxy.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "linkPreview": {
+      "contract": "yomni.link-preview.metadata",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "storageUsage": {
+      "contract": "yomni.storage-usage.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshCatalog": {
+      "contract": "yomni.ssh.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshManagement": {
+      "contract": "yomni.ssh.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "sshOperations": {
+      "contract": "yomni.ssh.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "filesystemBytes": {
+      "contract": "yomni.filesystem.bytes",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "composerQuery": {
+      "contract": "yomni.composer.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "composerOperations": {
+      "contract": "yomni.composer.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "browserAnnotations": {
+      "contract": "yomni.browser.annotations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.app-conversations.read",
+          "title": "Read conversations",
+          "description": "Read conversation messages and working directories, and observe saved changes",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.app-conversations.write",
+          "title": "Manage conversations",
+          "description": "Create, edit, branch and delete conversations and queued messages",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.app-conversations.read",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read conversations",
+          "description": "Read conversation messages and working directories, and observe saved changes",
+          "locales": {
+            "zh": {
+              "title": "读取会话",
+              "description": "读取会话消息与工作目录，并订阅保存后的变化"
+            }
+          },
+          "effect": "read",
+          "effects": ["read", "observe"],
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.app-conversations.read"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.write",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Manage conversations",
+          "description": "Create, edit, branch and delete conversations and queued messages",
+          "locales": {
+            "zh": {
+              "title": "管理会话",
+              "description": "创建、编辑、分支、删除会话并管理待发送消息"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.app-conversations.write"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.catalog.list",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "List conversations",
+          "description": "Read conversations in a selected project",
+          "locales": {
+            "zh": {
+              "title": "列出会话",
+              "description": "读取所选项目中的会话列表"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.catalog",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.catalog.get",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read conversation details",
+          "description": "Read saved messages, settings and run state for a conversation",
+          "locales": {
+            "zh": {
+              "title": "读取会话详情",
+              "description": "读取会话保存的消息、设置和运行状态"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.catalog",
+            "operation": "get"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.catalog.search",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Search conversations",
+          "description": "Search conversation titles and message content across selected projects",
+          "locales": {
+            "zh": {
+              "title": "搜索会话",
+              "description": "在所选项目中搜索会话标题和消息内容"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.catalog",
+            "operation": "search"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.catalog.workspace",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read conversation workspace",
+          "description": "Resolve the working directory and workspace source used by a conversation",
+          "locales": {
+            "zh": {
+              "title": "读取会话工作区",
+              "description": "查询会话使用的工作目录及其来源"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.catalog",
+            "operation": "workspace"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.catalog.preview-message-deletion",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Preview message deletion",
+          "description": "Read the messages and related data affected by deleting a turn",
+          "locales": {
+            "zh": {
+              "title": "预览消息删除",
+              "description": "查看删除一轮对话将影响的消息及相关数据"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.catalog",
+            "operation": "previewMessageDeletion"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.operations.create",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Create a conversation",
+          "description": "Create a conversation in a project and prepare its working directory",
+          "locales": {
+            "zh": {
+              "title": "创建会话",
+              "description": "在项目中创建会话并准备工作目录"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.operations",
+            "operation": "create"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.operations.update",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Update conversation settings",
+          "description": "Change the title, pin, archive, visibility or goal state of a conversation",
+          "locales": {
+            "zh": {
+              "title": "修改会话设置",
+              "description": "修改会话标题、置顶、归档、可见性或目标状态"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.operations",
+            "operation": "update"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.operations.remove",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Delete a conversation",
+          "description": "Delete a conversation and optionally forget data derived from it",
+          "locales": {
+            "zh": {
+              "title": "删除会话",
+              "description": "删除会话，并可选择清理由该会话生成的数据"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.operations",
+            "operation": "remove"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.operations.set-bookmark",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Change a message bookmark",
+          "description": "Add or remove a bookmark on a message",
+          "locales": {
+            "zh": {
+              "title": "修改消息书签",
+              "description": "添加或移除消息书签"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.operations",
+            "operation": "setBookmark"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.operations.delete-message-turn",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Delete a message turn",
+          "description": "Delete a reviewed conversation turn after checking its revision",
+          "locales": {
+            "zh": {
+              "title": "删除一轮消息",
+              "description": "核对版本后删除已预览的一轮对话"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.operations",
+            "operation": "deleteMessageTurn"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.operations.fork",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Branch a conversation",
+          "description": "Create a conversation branch at a message and copy its attachments",
+          "locales": {
+            "zh": {
+              "title": "创建会话分支",
+              "description": "从指定消息创建会话分支并复制附件"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.operations",
+            "operation": "fork"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.operations.clear-queue",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Clear queued messages",
+          "description": "Remove the reviewed set of messages waiting to be sent",
+          "locales": {
+            "zh": {
+              "title": "清空待发送消息",
+              "description": "移除已核对的一组待发送消息"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.operations",
+            "operation": "clearQueue"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.operations.change-queued-input",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Edit queued messages",
+          "description": "Edit, remove or reorder a message waiting to be sent",
+          "locales": {
+            "zh": {
+              "title": "调整待发送消息",
+              "description": "编辑、删除或调整待发送消息的顺序"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.operations",
+            "operation": "changeQueuedInput"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.catalog.changed",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Observe conversation changes",
+          "description": "Receive conversation updates after they are saved",
+          "locales": {
+            "zh": {
+              "title": "订阅会话变化",
+              "description": "接收会话保存后的更新"
+            }
+          },
+          "effect": "observe",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.conversations.catalog",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.history.list",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "List conversations",
+          "description": "Read the conversation list in a project",
+          "locales": {
+            "zh": {
+              "title": "会话列表",
+              "description": "读取项目内的会话列表"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.history",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.history.snapshot",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read conversation snapshot",
+          "description": "Read messages and run state from a conversation",
+          "locales": {
+            "zh": {
+              "title": "会话快照",
+              "description": "读取会话消息和运行状态"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.history",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.history.inherited-origins",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Resolve inherited message origins",
+          "description": "Resolve host-recorded branch origins for inherited text",
+          "locales": {
+            "zh": {
+              "title": "查找继承消息来源",
+              "description": "根据会话分支记录查找继承文本的原始会话"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.history",
+            "operation": "inheritedOrigins"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.events.changed",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Observe run events",
+          "description": "Receive conversation run and tool events",
+          "locales": {
+            "zh": {
+              "title": "运行事件",
+              "description": "订阅会话运行和工具事件"
+            }
+          },
+          "effect": "observe",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.conversations.events",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.app-conversations.events.since",
+          "group": {
+            "id": "yomni.conversations",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read recent run events",
+          "description": "Replay conversation events since a cursor",
+          "locales": {
+            "zh": {
+              "title": "运行事件回放",
+              "description": "读取游标之后的会话事件"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.events",
+            "operation": "since"
+          }
+        }
+      ],
+      "kinds": [
+        {
+          "id": "yomni.app-conversations.project-selector-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-conversations.project-navigation-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-conversations.project-state-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        },
+        {
+          "id": "yomni.app-conversations.composer-view",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "locale": {
+                "type": "string"
+              },
+              "accountKey": {
+                "type": "string"
+              }
+            }
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            },
+            "required": ["component", "props"]
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.app-conversations.project-selector",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-conversations.project-selector-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.project-navigation",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-conversations.project-navigation-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.project-state",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-conversations.project-state-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.composer",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-conversations.composer-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.account-menu",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.account-menu-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.settings",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.settings-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.plugins",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.plugin-manager-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.connectors",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.connectors-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.tasks-entry",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.tasks-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.updates-entry",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.updates-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.notification-entry",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.notification-entry-view",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.app-conversations.notification-presenter",
+          "version": 1,
+          "kind": {
+            "id": "yomni.app-shell.notification-presenter-view",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "id": "yomni.app-projects.catalog.get",
+          "reason": "Check the project that owns a conversation"
+        },
+        {
+          "id": "yomni.app-projects.catalog.snapshot",
+          "reason": "Reconcile conversation drafts with the current project catalog"
+        },
+        {
+          "id": "yomni.app-projects.catalog.changed",
+          "reason": "Discard drafts after their project is removed"
+        },
+        {
+          "id": "yomni.workspace-resources.resources.allocate",
+          "reason": "Allocate a directory resource for an independent conversation"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.app-conversations.application",
+          "target": {
+            "slot": "yomni.app-shell.workspace",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "application",
+              "export": "default"
+            },
+            "props": {}
+          }
+        },
+        {
+          "id": "yomni.app-conversations.window-policy",
+          "target": {
+            "kind": "yomni.app-shell.effects-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "window-policy",
+              "export": "default"
+            },
+            "props": {}
+          }
+        }
+      ]
+    }
+  },
+  "provides": {
+    "yomni.app-conversations.catalog": {
+      "contract": "yomni.conversations.catalog",
+      "apiVersion": 1
+    },
+    "yomni.app-conversations.operations": {
+      "contract": "yomni.conversations.operations",
+      "apiVersion": 1
+    },
+    "yomni.app-conversations.history": {
+      "contract": "yomni.conversations.history",
+      "apiVersion": 1
+    },
+    "yomni.app-conversations.events": {
+      "contract": "yomni.conversations.events",
+      "apiVersion": 1
+    }
+  },
+  "title": "Conversation views",
+  "hostRenderers": {
+    "application": {
+      "root": "dist/ui",
+      "entry": "application.js"
+    },
+    "window-policy": {
+      "root": "dist/ui",
+      "entry": "window-policy.js"
+    }
+  },
+  "requiresHost": {
+    "yomni.plugin.slots": 2,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "config": {
+    "closeBehavior": {
+      "type": "enum",
+      "title": "When closing the window",
+      "default": "ask",
+      "options": ["ask", "hide", "exit"],
+      "locales": {
+        "zh-CN": {
+          "title": "关闭窗口时"
+        }
+      }
+    }
+  }
+}

@@ -35,11 +35,11 @@ import {
   type RunStateClient,
 } from "@yomni/plugin-sdk/run-state";
 import { activate as recordsActivate } from "../../conversations/src/index";
-import recordsManifest from "../../conversations/pal-manifest.json";
+import recordsManifest from "../../conversations/yomni-manifest.json";
 import { activate as runsActivate } from "../../run-state/src/index";
-import runsManifest from "../../run-state/pal-manifest.json";
+import runsManifest from "../../run-state/yomni-manifest.json";
 import { activate } from "../src/index";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -49,7 +49,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 const roots: string[] = [];
 const runtimes: PluginRuntime[] = [];
 async function directory() {
-  const root = await mkdtemp(join(tmpdir(), "pal-conversation-workflow-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-conversation-workflow-"));
   roots.push(root);
   return root;
 }
@@ -69,12 +69,12 @@ async function harness(
     runs!: RunStateClient;
   for (const source of [
     {
-      id: "pal.conversations",
+      id: "yomni.conversations",
       manifest: recordsManifest,
       activate: recordsActivate,
     },
-    { id: "pal.run-state", manifest: runsManifest, activate: runsActivate },
-    { id: "pal.conversation-workflow", manifest, activate },
+    { id: "yomni.run-state", manifest: runsManifest, activate: runsActivate },
+    { id: "yomni.conversation-workflow", manifest, activate },
   ])
     runtime.add({
       manifest: parsePluginManifest({
@@ -95,12 +95,12 @@ async function harness(
       apiVersion: 1,
       main: "embedded",
       permissions: [
-        "pal.conversation-workflow.read",
-        "pal.conversation-workflow.write",
-        "pal.conversations.read",
-        "pal.conversations.write",
-        "pal.run-state.read",
-        "pal.run-state.write",
+        "yomni.conversation-workflow.read",
+        "yomni.conversation-workflow.write",
+        "yomni.conversations.read",
+        "yomni.conversations.write",
+        "yomni.run-state.read",
+        "yomni.run-state.write",
       ],
       declarations: {},
       consumes: {
@@ -141,9 +141,9 @@ async function harness(
   });
   await runtime.reconcile(
     new Set([
-      "pal.conversations",
-      "pal.run-state",
-      "pal.conversation-workflow",
+      "yomni.conversations",
+      "yomni.run-state",
+      "yomni.conversation-workflow",
       "example.workflow-consumer",
     ]),
   );
@@ -155,7 +155,7 @@ async function harness(
     })),
   ).toEqual(
     expect.arrayContaining([
-      { id: "pal.conversation-workflow", state: "active", error: undefined },
+      { id: "yomni.conversation-workflow", state: "active", error: undefined },
       { id: "example.workflow-consumer", state: "active", error: undefined },
     ]),
   );

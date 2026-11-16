@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { build } from "esbuild";
 import { randomUUID } from "node:crypto";
 
-const data = await mkdtemp(join(tmpdir(), "pal-panel-tabs-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-panel-tabs-"));
 const artifacts = resolve("artifacts/desktop", `panel-tabs-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const bootstrap = join(artifacts, "bootstrap.mjs");
@@ -30,7 +30,7 @@ const application = await electron.launch({
 });
 try {
   const host = await application.firstWindow();
-  await host.waitForFunction(() => !!window.pal?.panelMenu);
+  await host.waitForFunction(() => !!window.yomni?.panelMenu);
   await application.evaluate(async ({ BrowserWindow, WebContentsView }) => {
     const parent = BrowserWindow.getAllWindows().find(
       (window) => !window.getParentWindow(),
@@ -48,11 +48,11 @@ try {
       ({ theme, owner }) => {
         window.tabActions = [];
         window.stopTabActions?.();
-        window.stopTabActions = window.pal.panelMenu.onAction((event) => {
+        window.stopTabActions = window.yomni.panelMenu.onAction((event) => {
           if (event.owner === owner) window.tabActions.push(event.action);
         });
         window.tabResult = undefined;
-        void window.pal.panelMenu
+        void window.yomni.panelMenu
           .show(
             {
               x: 100,
@@ -126,7 +126,7 @@ try {
   }
   await host.evaluate(() => {
     window.contextResult = undefined;
-    void window.pal.panelMenu
+    void window.yomni.panelMenu
       .show({
         x: 100,
         y: 100,

@@ -22,13 +22,13 @@ export function ConversationSourceSurface({
     );
     if (!descriptor) return;
     handled.current = request;
-    if (descriptor.slot === "pal.ui.panel")
+    if (descriptor.slot === "yomni.ui.panel")
       panels.open(
         descriptor.id,
         descriptor.launcher?.title ?? descriptor.id,
         surface.resource,
       );
-    else if (descriptor.slot === "pal.conversation.header")
+    else if (descriptor.slot === "yomni.conversation.header")
       ui.open(descriptor.id);
   }, [request, surface, ui.descriptors, ui.open, panels.open]);
   return null;

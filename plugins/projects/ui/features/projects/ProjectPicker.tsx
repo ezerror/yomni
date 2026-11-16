@@ -76,13 +76,13 @@ export function ProjectPicker({
   );
   const { t } = useTranslation("core");
   const [sort, setSort] = useState(
-    () => localStorage.getItem("pal.sidebar.project-sort") ?? "recent",
+    () => localStorage.getItem("yomni.sidebar.project-sort") ?? "recent",
   );
   useEffect(() => {
     const sync = (event: Event) =>
       setSort((event as CustomEvent<string>).detail);
-    window.addEventListener("pal.sidebar-project-sort", sync);
-    return () => window.removeEventListener("pal.sidebar-project-sort", sync);
+    window.addEventListener("yomni.sidebar-project-sort", sync);
+    return () => window.removeEventListener("yomni.sidebar-project-sort", sync);
   }, []);
   const [adding, setAdding] = useState(false);
   const organization = useSidebarOrganization();
@@ -218,7 +218,7 @@ export function ProjectPicker({
                         onSelect: () => {
                           setLayout("projects");
                           localStorage.setItem(
-                            "pal.sidebar.project-layout",
+                            "yomni.sidebar.project-layout",
                             "projects",
                           );
                         },
@@ -230,7 +230,7 @@ export function ProjectPicker({
                         onSelect: () => {
                           setLayout("merged");
                           localStorage.setItem(
-                            "pal.sidebar.project-layout",
+                            "yomni.sidebar.project-layout",
                             "merged",
                           );
                         },
@@ -247,11 +247,11 @@ export function ProjectPicker({
                         onSelect: () => {
                           setSort("recent");
                           localStorage.setItem(
-                            "pal.sidebar.project-sort",
+                            "yomni.sidebar.project-sort",
                             "recent",
                           );
                           window.dispatchEvent(
-                            new CustomEvent("pal.sidebar-project-sort", {
+                            new CustomEvent("yomni.sidebar-project-sort", {
                               detail: "recent",
                             }),
                           );
@@ -263,11 +263,11 @@ export function ProjectPicker({
                         onSelect: () => {
                           setSort("manual");
                           localStorage.setItem(
-                            "pal.sidebar.project-sort",
+                            "yomni.sidebar.project-sort",
                             "manual",
                           );
                           window.dispatchEvent(
-                            new CustomEvent("pal.sidebar-project-sort", {
+                            new CustomEvent("yomni.sidebar-project-sort", {
                               detail: "manual",
                             }),
                           );

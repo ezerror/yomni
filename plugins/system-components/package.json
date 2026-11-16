@@ -5,7 +5,7 @@
   "description": "Application shell, core services and native platform components.",
   "license": "GPL-3.0-only",
   "files": [
-    "pal-manifest.json"
+    "yomni-manifest.json"
   ],
   "scripts": {
     "build": "yomni-plugin-build .",
@@ -15,10 +15,10 @@
   "devDependencies": {
     "@yomni/plugin-build": "0.1.0"
   },
-  "pal": {
-    "id": "pal.system-components",
+  "yomni": {
+    "id": "yomni.system-components",
     "apiVersion": 1,
     "runtime": "bundle",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   }
 }

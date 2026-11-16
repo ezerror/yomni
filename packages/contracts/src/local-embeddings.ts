@@ -1,13 +1,13 @@
 export const LOCAL_EMBEDDINGS_CATALOG_CONTRACT = {
-  contract: "pal.models.local-embeddings.catalog",
+  contract: "yomni.models.local-embeddings.catalog",
   apiVersion: 1,
 } as const;
 export const LOCAL_EMBEDDINGS_OPERATIONS_CONTRACT = {
-  contract: "pal.models.local-embeddings.operations",
+  contract: "yomni.models.local-embeddings.operations",
   apiVersion: 1,
 } as const;
 export const LOCAL_EMBEDDINGS_INFERENCE_CONTRACT = {
-  contract: "pal.models.local-embeddings.inference",
+  contract: "yomni.models.local-embeddings.inference",
   apiVersion: 1,
 } as const;
 export interface LocalEmbeddingModel {

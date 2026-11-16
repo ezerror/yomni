@@ -361,13 +361,13 @@ export class WorkflowRunner {
         true,
         {
           taskId: flow.taskId ?? flow.id,
-          workbenchId: "pal.workflow.workbench",
+          workbenchId: "yomni.workflow.workbench",
           conversationMode: "native",
           presentation: {
             label: "Workflow node",
             locales: { "zh-CN": { title: "工作流节点" } },
             icon: "workflow",
-            panel: { id: "pal.workflow.canvas", resource: flow.id },
+            panel: { id: "yomni.workflow.canvas", resource: flow.id },
           },
         },
       );
@@ -454,7 +454,7 @@ export class WorkflowRunner {
         signal,
         run: async ({ signal: backgroundSignal, invocation }) => {
           const command = this.host.command!(invocation);
-          const started = (await command.execute("pal.process.start", {
+          const started = (await command.execute("yomni.process.start", {
             mode: "pipe",
             executable: script.executable,
             args: script.args,
@@ -469,7 +469,7 @@ export class WorkflowRunner {
             stderr = "";
           const stop = () => {
             void command
-              .execute("pal.process.stop", { processId: started.processId })
+              .execute("yomni.process.stop", { processId: started.processId })
               .catch(() => {});
           };
           backgroundSignal.addEventListener("abort", stop, { once: true });
@@ -478,7 +478,7 @@ export class WorkflowRunner {
             while (true) {
               backgroundSignal.throwIfAborted();
               signal.throwIfAborted();
-              const read = (await command.execute("pal.process.read", {
+              const read = (await command.execute("yomni.process.read", {
                 processId: started.processId,
                 cursor,
                 maxChars: 65536,
@@ -506,7 +506,7 @@ export class WorkflowRunner {
             backgroundSignal.removeEventListener("abort", stop);
             signal.removeEventListener("abort", stop);
             await command
-              .execute("pal.process.release", { processId: started.processId })
+              .execute("yomni.process.release", { processId: started.processId })
               .catch(() => {});
           }
         },

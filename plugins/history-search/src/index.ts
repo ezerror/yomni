@@ -91,11 +91,11 @@ const activateContributions: PluginModule["activate"] = async (host) => {
   await serialize(() => synchronize({ signal: host.signal }));
   return {
     services: {
-      "pal.history-search.query": {
+      "yomni.history-search.query": {
         ...HISTORY_SEARCH_CONTRACT,
         methods: {
           search: {
-            requiredPermissions: ["pal.history.read"],
+            requiredPermissions: ["yomni.history.read"],
             async call(raw, scope) {
               const input = searchInput.parse(raw);
               if (scope.projectId && input.projectId !== scope.projectId)

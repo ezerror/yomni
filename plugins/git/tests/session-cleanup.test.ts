@@ -17,7 +17,7 @@ import { WorkspaceChangeReview } from "../src/run-changes";
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
 it("deletes saved turn reviews and unfinished writes while keeping other sessions and workspace files", async () => {
-  const storage = await mkdtemp(join(tmpdir(), "pal-review-cleanup-"));
+  const storage = await mkdtemp(join(tmpdir(), "yomni-review-cleanup-"));
   try {
     const removed = join(storage, "turn-changes", hash("deleted"));
     const retained = join(storage, "turn-changes", hash("retained"));
@@ -52,7 +52,7 @@ it("deletes saved turn reviews and unfinished writes while keeping other session
 });
 
 it("does not save a capture that finishes after session deletion", async () => {
-  const storage = await mkdtemp(join(tmpdir(), "pal-review-pending-cleanup-"));
+  const storage = await mkdtemp(join(tmpdir(), "yomni-review-pending-cleanup-"));
   try {
     let release!: () => void;
     const ready = new Promise<void>((done) => {

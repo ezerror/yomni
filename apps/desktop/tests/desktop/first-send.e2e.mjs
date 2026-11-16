@@ -46,11 +46,11 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.YOMNI_PLUGINS_DIR;
 delete env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
-if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) {
   env.YOMNI_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
 }
 let app, page;
@@ -68,7 +68,7 @@ try {
   const call = (alias, method, input) =>
     nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       alias,
       method,
       input,
@@ -175,7 +175,7 @@ try {
     const closed = app.waitForEvent("close", { timeout: 20000 });
     void nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "application",
       "quit",
     ).catch(() => {});

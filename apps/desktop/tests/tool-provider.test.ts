@@ -28,7 +28,7 @@ const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
-const definition = (id = "read", permissions = ["pal.fs.read"]) => ({
+const definition = (id = "read", permissions = ["yomni.fs.read"]) => ({
   id,
   title: id,
   description: id,
@@ -48,7 +48,7 @@ const value = {
 };
 function fixture(
   tool: ToolContribution,
-  grants = ["pal.fs.read", "pal.fs.write"],
+  grants = ["yomni.fs.read", "yomni.fs.write"],
 ) {
   const owner = new AbortController();
   const caller = new AbortController();
@@ -64,7 +64,7 @@ function fixture(
     storagePath: "unused",
     lifetime,
     signal: lifetime.signal,
-    grantedPermissions: new Set(["pal.fs.read", "pal.fs.write"]),
+    grantedPermissions: new Set(["yomni.fs.read", "yomni.fs.write"]),
     withCallPolicy: (_policy, operation) => operation(),
     selectService: async () => ({
       apiVersion: 1,
@@ -196,7 +196,7 @@ describe("standard tool provider adapter", () => {
   it("rejects stale revisions and kernel-derived permission or read-only attenuation before callbacks run", async () => {
     const execute = vi.fn(async () => "write");
     const f = fixture({
-      definition: definition("write", ["pal.fs.write"]),
+      definition: definition("write", ["yomni.fs.write"]),
       execute,
     });
     const input = {
@@ -211,7 +211,7 @@ describe("standard tool provider adapter", () => {
     await expect(
       f.call("prepare", input, {
         ...f.context,
-        callerAuthority: { ...f.authority, permissionBudget: ["pal.fs.read"] },
+        callerAuthority: { ...f.authority, permissionBudget: ["yomni.fs.read"] },
       }),
     ).rejects.toThrow("permission");
     await expect(
@@ -226,7 +226,7 @@ describe("standard tool provider adapter", () => {
     const providerTools = [
       { definition: definition(), execute: vi.fn(async () => "read") },
       {
-        definition: definition("write", ["pal.fs.write"]),
+        definition: definition("write", ["yomni.fs.write"]),
         execute: vi.fn(async () => "write"),
       },
     ];
@@ -245,7 +245,7 @@ describe("standard tool provider adapter", () => {
         version: "1",
         tools: providerTools.map((tool) => tool.definition),
         declarations: {},
-        permissions: ["pal.fs.read", "pal.fs.write"],
+        permissions: ["yomni.fs.read", "yomni.fs.write"],
         provides: { "example.provider.tools": TOOL_PROVIDER_CONTRACT },
       },
       load: async () => ({
@@ -262,7 +262,7 @@ describe("standard tool provider adapter", () => {
         main: "test.js",
         version: "1",
         declarations: {},
-        permissions: ["pal.fs.read"],
+        permissions: ["yomni.fs.read"],
         consumes: { tools: { ...TOOL_PROVIDER_CONTRACT, autoBind: true } },
       },
       load: async () => ({
@@ -527,7 +527,7 @@ describe("standard tool provider adapter", () => {
       f.call("validate", {
         tool: "read",
         context: value,
-        grants: ["pal.fs.write"],
+        grants: ["yomni.fs.write"],
       }),
     ).rejects.toThrow("Unknown");
     await expect(
@@ -587,12 +587,12 @@ describe("tool provider metadata inference", () => {
   it("publishes separate hook permission groups with complete portable operation metadata", () => {
     const inferred = inferToolProviderMetadata("example.policy", {
       contributions: ["toolHooks"],
-      permissions: ["pal.tools.intercept"],
+      permissions: ["yomni.tools.intercept"],
       provides: {},
     });
     expect(inferred.provides).toEqual({
       "example.policy.tool-guards": {
-        contract: "pal.tools.guards",
+        contract: "yomni.tools.guards",
         apiVersion: 1,
         transport: "reference",
       },
@@ -602,12 +602,12 @@ describe("tool provider metadata inference", () => {
     ).toEqual([
       {
         kind: "service-method",
-        contract: "pal.tools.guards",
+        contract: "yomni.tools.guards",
         operation: "catalog",
       },
       {
         kind: "service-method",
-        contract: "pal.tools.guards",
+        contract: "yomni.tools.guards",
         operation: "invoke",
       },
     ]);
@@ -658,16 +658,16 @@ describe("tool provider metadata inference", () => {
           type: "module",
           exports: "./dist/index.cjs",
           devDependencies: { "@yomni/plugin-sdk": "0.1.0" },
-          pal: {
+          yomni: {
             id: "example.built-tools",
             apiVersion: 1,
             runtime: "node",
-            manifest: "./pal-manifest.json",
+            manifest: "./yomni-manifest.json",
           },
         }),
       );
       await writeFile(
-        join(root, "pal-manifest.json"),
+        join(root, "yomni-manifest.json"),
         JSON.stringify(declaration),
       );
       await writeFile(
@@ -679,10 +679,10 @@ describe("tool provider metadata inference", () => {
       );
       await buildPlugin(root);
       const generated = JSON.parse(
-        await readFile(join(root, "pal-manifest.json"), "utf8"),
+        await readFile(join(root, "yomni-manifest.json"), "utf8"),
       );
       expect(generated.declarations.provides.access).toHaveLength(7);
-      expect(generated.requiresHost["pal.services.callerAuthority"]).toBe(1);
+      expect(generated.requiresHost["yomni.services.callerAuthority"]).toBe(1);
       const require = createRequire(import.meta.url);
       const module = require(join(root, "dist/index.cjs"));
       const owner = new AbortController();

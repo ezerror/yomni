@@ -21,7 +21,7 @@ await mkdir(data, { recursive: true });
 const lock = await readFile(join(desktop, "plugin-packages/lock.json"));
 await writeFile(join(artifacts, "plugin-lock.json"), lock);
 const resolvedPluginsRoot =
-  (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) ||
+  (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) ||
   execFileSync(
     process.execPath,
     [join(desktop, "../../tools/bundled-plugins.mjs"), "verify"],
@@ -70,7 +70,7 @@ function compatibleProviders(snapshot, consumer, requirement) {
 async function snapshot(name) {
   const value = await nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     "pluginCatalog",
     "list",
   );
@@ -164,7 +164,7 @@ async function contributorCall(positions, alias, method, input = {}) {
   return page.evaluate(
     async ({ positions, alias, method, input }) => {
       const callRoot = (request) =>
-        globalThis.palPlatform.ui.slotCall({
+        globalThis.yomniPlatform.ui.slotCall({
           slot: positions[0].slot,
           locale: "en",
           request,
@@ -212,8 +212,8 @@ async function contributorCall(positions, alias, method, input = {}) {
 }
 
 const settings = (id) => [
-  { slot: "pal.app-shell.settings", id: "pal.settings.page" },
-  { slot: "pal.settings.sections", id },
+  { slot: "yomni.app-shell.settings", id: "yomni.settings.page" },
+  { slot: "yomni.settings.sections", id },
 ];
 
 async function probe(name, positions, owner, alias, method, check, input = {}) {
@@ -257,11 +257,11 @@ try {
   await snapshot("before-probes");
   const array = (value) => expect(Array.isArray(value)).toBe(true);
   const object = (value) => expect(value).toEqual(expect.any(Object));
-  const modelSettings = settings("pal.models.settings");
+  const modelSettings = settings("yomni.models.settings");
   await probe(
     "Model profiles",
     modelSettings,
-    "pal.models",
+    "yomni.models",
     "profiles",
     "list",
     array,
@@ -269,7 +269,7 @@ try {
   await probe(
     "CLI connections",
     modelSettings,
-    "pal.models",
+    "yomni.models",
     "connections",
     "list",
     array,
@@ -277,7 +277,7 @@ try {
   await probe(
     "CLI adapters",
     modelSettings,
-    "pal.models",
+    "yomni.models",
     "connections",
     "adapters",
     (value) => {
@@ -288,7 +288,7 @@ try {
   await probe(
     "Provider account catalog",
     modelSettings,
-    "pal.models",
+    "yomni.models",
     "accounts",
     "list",
     (value) => {
@@ -300,39 +300,39 @@ try {
     "Project catalog",
     [
       {
-        slot: "pal.app-shell.workspace",
-        id: "pal.app-conversations.application",
+        slot: "yomni.app-shell.workspace",
+        id: "yomni.app-conversations.application",
       },
       {
-        slot: "pal.app-conversations.project-selector",
-        id: "pal.app-projects.selector",
+        slot: "yomni.app-conversations.project-selector",
+        id: "yomni.app-projects.selector",
       },
     ],
-    "pal.app-projects",
+    "yomni.app-projects",
     "projects",
     "snapshot",
     (value) => array(value.snapshot.items),
   );
   await probe(
     "Network settings",
-    settings("pal.network-proxy.settings"),
-    "pal.network-proxy",
+    settings("yomni.network-proxy.settings"),
+    "yomni.network-proxy",
     "networkQuery",
     "snapshot",
     object,
   );
   await probe(
     "Notification catalog",
-    settings("pal.notifications.settings"),
-    "pal.notifications",
+    settings("yomni.notifications.settings"),
+    "yomni.notifications",
     "notificationsQuery",
     "snapshot",
     object,
   );
   await probe(
     "Connector catalog",
-    settings("pal.connectors.settings"),
-    "pal.connectors",
+    settings("yomni.connectors.settings"),
+    "yomni.connectors",
     "connectors",
     "list",
     array,
@@ -340,8 +340,8 @@ try {
   );
   await probe(
     "Storage usage",
-    settings("pal.storage-usage.settings"),
-    "pal.storage-usage",
+    settings("yomni.storage-usage.settings"),
+    "yomni.storage-usage",
     "storageUsage",
     "read",
     object,
@@ -363,7 +363,7 @@ try {
       const closed = app.waitForEvent("close", { timeout: 20000 });
       void nativeContributionCall(
         page,
-        ["pal.app-shell.workspace"],
+        ["yomni.app-shell.workspace"],
         "application",
         "quit",
       ).catch(() => {});

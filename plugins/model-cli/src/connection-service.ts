@@ -186,14 +186,14 @@ export class ConnectionService {
         id: c.id,
         name: c.name,
         models: c.models,
-        capabilities: ["pal.connection.image-generation"],
+        capabilities: ["yomni.connection.image-generation"],
       }));
   }
   async runTask(
     input: import("@yomni/contracts/model-cli").ModelConnectionTaskInput,
     context: ToolContext,
   ) {
-    if (input.capability !== "pal.connection.image-generation")
+    if (input.capability !== "yomni.connection.image-generation")
       throw new Error("Connection capability unavailable");
     if (!input.connectionId)
       throw new Error(

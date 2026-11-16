@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-delete-recovery-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-delete-recovery-"));
 const id = randomUUID(),
   runId = randomUUID(),
   now = new Date().toISOString();
@@ -71,7 +71,7 @@ try {
     .click();
   const missing = await page.evaluate(
     (id) =>
-      window.pal.conversations.previewMessageDeletion(id, "default", "missing"),
+      window.yomni.conversations.previewMessageDeletion(id, "default", "missing"),
     id,
   );
   expect(missing).toMatchObject({
@@ -80,7 +80,7 @@ try {
   });
   const missingConversation = await page.evaluate(
     (missingId) =>
-      window.pal.conversations.previewMessageDeletion(
+      window.yomni.conversations.previewMessageDeletion(
         missingId,
         "default",
         "old",
@@ -93,7 +93,7 @@ try {
   });
   const reviewed = await page.evaluate(
     (id) =>
-      window.pal.conversations.previewMessageDeletion(id, "default", "old"),
+      window.yomni.conversations.previewMessageDeletion(id, "default", "old"),
     id,
   );
   expect(reviewed).toMatchObject({
@@ -102,7 +102,7 @@ try {
   });
   const stale = await page.evaluate(
     (id) =>
-      window.pal.conversations.deleteMessageTurn(
+      window.yomni.conversations.deleteMessageTurn(
         id,
         "default",
         "old",
@@ -116,24 +116,24 @@ try {
   });
   const old = page.locator(".message-row.user").filter({ hasText: "旧问题" });
   await page.evaluate(async (id) => {
-    const preview = await window.pal.conversations.previewMessageDeletion(
+    const preview = await window.yomni.conversations.previewMessageDeletion(
       id,
       "default",
       "old",
     );
     if (!preview.ok) throw new Error(preview.error.message);
-    const result = await window.pal.conversations.deleteMessageTurn(
+    const result = await window.yomni.conversations.deleteMessageTurn(
       id,
       "default",
       "old",
       preview.value.revision,
     );
     if (!result.ok) throw new Error(result.error.message);
-    window.dispatchEvent(new Event("pal.conversations-changed"));
+    window.dispatchEvent(new Event("yomni.conversations-changed"));
   }, id);
   await expect(old).toHaveCount(0);
   const saved = await page.evaluate(
-    (id) => window.pal.conversations.get(id).then((result) => result.value),
+    (id) => window.yomni.conversations.get(id).then((result) => result.value),
     id,
   );
   expect(saved.toolExecution).toBeUndefined();
@@ -146,27 +146,27 @@ try {
   expect(saved.messages[2].content).toContain("EXECUTION_UNKNOWN");
   expect(saved.messages[3].content).toContain("EXECUTION_NOT_STARTED");
   await page.evaluate(async (id) => {
-    const preview = await window.pal.conversations.previewMessageDeletion(
+    const preview = await window.yomni.conversations.previewMessageDeletion(
       id,
       "default",
       "latest",
     );
     if (!preview.ok || preview.value.messageIds.length !== 4)
       throw new Error("Unexpected last-turn preview");
-    const result = await window.pal.conversations.deleteMessageTurn(
+    const result = await window.yomni.conversations.deleteMessageTurn(
       id,
       "default",
       "latest",
       preview.value.revision,
     );
     if (!result.ok) throw new Error(result.error.message);
-    window.dispatchEvent(new Event("pal.conversations-changed"));
+    window.dispatchEvent(new Event("yomni.conversations-changed"));
   }, id);
   await expect(page.locator(".message-row")).toHaveCount(0);
   expect(
     (
       await page.evaluate(
-        (id) => window.pal.conversations.get(id).then((result) => result.value),
+        (id) => window.yomni.conversations.get(id).then((result) => result.value),
         id,
       )
     ).messages,

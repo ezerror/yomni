@@ -8,7 +8,7 @@ import {
 const descriptor = (id: string, owner = id): PluginUiDescriptor => ({
   id,
   owner,
-  slot: "pal.composer.environment",
+  slot: "yomni.composer.environment",
   requiredPermissions: [],
   actions: ["toggle"],
 });
@@ -24,7 +24,7 @@ describe("environment refresh admission", () => {
       Object.fromEntries(Object.entries(item).reverse()),
     ) as unknown as PluginUiDescriptor[];
     expect(
-      environmentRefreshKey(fresh, { "pal.memory": 12, "pal.channels": 4 }),
+      environmentRefreshKey(fresh, { "yomni.memory": 12, "yomni.channels": 4 }),
     ).toBe(initial);
     expect(environmentRefreshKey(fresh, { "owner.one": 1 })).not.toBe(initial);
     expect(environmentRefreshKey(fresh, { "owner.two": 1 })).not.toBe(initial);

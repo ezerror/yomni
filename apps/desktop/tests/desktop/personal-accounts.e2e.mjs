@@ -121,7 +121,7 @@ const config = parse(
   await readFile(join(desktop, "config/default.yml"), "utf8"),
 );
 if (!hosted)
-  config.profiles.default.plugins["pal.user-accounts"].config = {
+  config.profiles.default.plugins["yomni.user-accounts"].config = {
     supabaseUrl: `http://127.0.0.1:${backend.address().port}`,
     supabasePublishableKey: "sb_publishable_fixture",
     callbackPort: 43183,
@@ -158,7 +158,7 @@ const launch = async () => {
     const value = String(chunk);
     if (
       value.includes("Protected account session") ||
-      value.includes("[pal.shutdown]")
+      value.includes("[yomni.shutdown]")
     )
       console.error(value);
   });
@@ -181,9 +181,9 @@ const appearance = async (locale, mode, width = 1100) => {
   await resizeNativeWorkbench(application, page, width, 800);
   await page.evaluate(
     ({ locale, mode }) => {
-      localStorage.setItem("pal.locale", locale);
-      const theme = JSON.parse(localStorage.getItem("pal.theme") || "{}");
-      localStorage.setItem("pal.theme", JSON.stringify({ ...theme, mode }));
+      localStorage.setItem("yomni.locale", locale);
+      const theme = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
+      localStorage.setItem("yomni.theme", JSON.stringify({ ...theme, mode }));
     },
     { locale, mode },
   );
@@ -208,7 +208,7 @@ const fillEmailPassword = async (password = "preview-password-123") => {
 const accountCall = (method, input = {}) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.account-gate"],
+    ["yomni.app-shell.account-gate"],
     "userAuthentication",
     method,
     input,
@@ -216,7 +216,7 @@ const accountCall = (method, input = {}) =>
 const readSession = () =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.account-gate"],
+    ["yomni.app-shell.account-gate"],
     "userSession",
     "session",
   );
@@ -246,7 +246,7 @@ try {
     await capture("hosted-email-light-en");
     await page
       .getByLabel("Email", { exact: true })
-      .fill("pal-acceptance@example.invalid");
+      .fill("yomni-acceptance@example.invalid");
     await page
       .getByLabel("Password", { exact: true })
       .fill("not-a-real-account-password");
@@ -458,10 +458,10 @@ try {
     await resizeNativeWorkbench(application, page, 760, 800);
     await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
     await page.evaluate(() => {
-      localStorage.setItem("pal.locale", "zh-CN");
-      const theme = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+      localStorage.setItem("yomni.locale", "zh-CN");
+      const theme = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
       localStorage.setItem(
-        "pal.theme",
+        "yomni.theme",
         JSON.stringify({ ...theme, mode: "dark" }),
       );
     });
@@ -481,10 +481,10 @@ try {
     await resizeNativeWorkbench(application, page, 1100, 800);
     await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
     await page.evaluate(() => {
-      localStorage.setItem("pal.locale", "en");
-      const theme = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+      localStorage.setItem("yomni.locale", "en");
+      const theme = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
       localStorage.setItem(
-        "pal.theme",
+        "yomni.theme",
         JSON.stringify({ ...theme, mode: "light" }),
       );
     });

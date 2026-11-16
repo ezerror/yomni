@@ -367,7 +367,7 @@ export default function WorkflowWorkbench({
     <WorkflowTheme
       snapshot={snapshot}
       overlayRoot={overlayRoot}
-      className="pal-wf-workbench"
+      className="yomni-wf-workbench"
     >
       <style>{css}</style>
       <ManagementWorkspace
@@ -387,7 +387,7 @@ export default function WorkflowWorkbench({
               }
             >
               <IconButton
-                className="pal-wf-back"
+                className="yomni-wf-back"
                 variant="quiet"
                 aria-label={
                   selectedRun && editor
@@ -429,7 +429,7 @@ export default function WorkflowWorkbench({
             </>
           ) : selectedRun ? (
             <>
-              <span className={`pal-wf-run-status pal-wf-run-${run?.status}`}>
+              <span className={`yomni-wf-run-status yomni-wf-run-${run?.status}`}>
                 {run
                   ? workflowStatus(run.status, locale)
                   : t("Run unavailable", "运行记录不可用")}
@@ -455,7 +455,7 @@ export default function WorkflowWorkbench({
             </>
           ) : editor ? (
             <>
-              <span className="pal-wf-save-status" role="status">
+              <span className="yomni-wf-save-status" role="status">
                 {dirty
                   ? t("Unsaved changes", "有未保存的修改")
                   : t("Saved", "已保存")}
@@ -567,7 +567,7 @@ export default function WorkflowWorkbench({
         )}
         {selectedRun ? (
           run ? (
-            <section className="pal-wf-run-detail">
+            <section className="yomni-wf-run-detail">
               <WorkflowCanvas
                 key={run.id}
                 graph={run.graph}
@@ -619,7 +619,7 @@ export default function WorkflowWorkbench({
             onOpen={setSelectedRun}
           />
         ) : records.length ? (
-          <div className="pal-wf-definition-grid">
+          <div className="yomni-wf-definition-grid">
             {records.map((item) => {
               const latest = flows.find((flow) => flow.id === item.lastFlowId);
               return (
@@ -632,7 +632,7 @@ export default function WorkflowWorkbench({
                   metadata={
                     latest ? (
                       <span
-                        className={`pal-wf-run-status pal-wf-run-${latest.status}`}
+                        className={`yomni-wf-run-status yomni-wf-run-${latest.status}`}
                       >
                         {workflowStatus(latest.status, locale)}
                       </span>
@@ -641,7 +641,7 @@ export default function WorkflowWorkbench({
                     )
                   }
                   action={
-                    <div className="pal-wf-actions">
+                    <div className="yomni-wf-actions">
                       <Tooltip content={t("Run workflow", "执行工作流")}>
                         <IconButton
                           variant="quiet"
@@ -719,7 +719,7 @@ export default function WorkflowWorkbench({
             <Button
               variant="primary"
               type="submit"
-              form="pal-workflow-name"
+              form="yomni-workflow-name"
               disabled={!name.trim()}
             >
               {nameDialog === "rename"
@@ -730,7 +730,7 @@ export default function WorkflowWorkbench({
         }
       >
         <form
-          id="pal-workflow-name"
+          id="yomni-workflow-name"
           onSubmit={(event) => {
             event.preventDefault();
             const title = name.trim();
@@ -853,12 +853,12 @@ function RunList({
       />
     );
   return (
-    <div className="pal-wf-run-list">
+    <div className="yomni-wf-run-list">
       {records.map((item) => (
         <Button
           variant="quiet"
           key={item.id}
-          className="pal-wf-run-row"
+          className="yomni-wf-run-row"
           onClick={() => onOpen(item.id)}
         >
           <span>
@@ -867,7 +867,7 @@ function RunList({
             </strong>
             <time>{new Date(item.createdAt).toLocaleString(locale)}</time>
           </span>
-          <span className={`pal-wf-run-status pal-wf-run-${item.status}`}>
+          <span className={`yomni-wf-run-status yomni-wf-run-${item.status}`}>
             {workflowStatus(item.status, locale)}
           </span>
         </Button>

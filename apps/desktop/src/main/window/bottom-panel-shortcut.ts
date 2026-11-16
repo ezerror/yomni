@@ -26,7 +26,7 @@ export function installBottomPanelShortcut(mainWindows: Set<BrowserWindow>) {
       event.preventDefault();
       void host.webContents
         .executeJavaScript(
-          'window.dispatchEvent(new Event("pal.toggle-bottom-panel"))',
+          'window.dispatchEvent(new Event("yomni.toggle-bottom-panel"))',
         )
         .catch(() => {});
     });

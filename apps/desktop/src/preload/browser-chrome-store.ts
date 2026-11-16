@@ -18,7 +18,7 @@ export function installBrowserChromeStore(): void {
   };
   document.addEventListener("click", record, true);
   document.addEventListener("keydown", record, true);
-  contextBridge.exposeInMainWorld("__palChromeStore", {
+  contextBridge.exposeInMainWorld("__yomniChromeStore", {
     call: async (method: string, value?: unknown) => {
       if (["begin", "uninstall", "enable"].includes(method)) {
         if (Date.now() - gesture > 5000)

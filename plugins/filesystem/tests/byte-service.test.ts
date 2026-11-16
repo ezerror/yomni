@@ -22,7 +22,7 @@ import {
 import { createFilesystemByteService } from "../src/byte-service";
 
 it("reads workspace bytes through a normal scoped service and the existing file primitives", async () => {
-  const root = await realpath(await mkdtemp(join(tmpdir(), "pal-file-bytes-")));
+  const root = await realpath(await mkdtemp(join(tmpdir(), "yomni-file-bytes-")));
   const expected = Buffer.from("workspace image bytes");
   await writeFile(join(root, "image.png"), expected);
   const operations: string[] = [];
@@ -46,14 +46,14 @@ it("reads workspace bytes through a normal scoped service and the existing file 
   );
   const primitive = new AbortController();
   runtime.commands.register(
-    "pal.fs",
+    "yomni.fs",
     [
       {
-        id: "pal.fs.read",
+        id: "yomni.fs.read",
         title: "Read files",
         visibility: "public",
         readOnly: true,
-        requiredPermissions: ["pal.fs.read"],
+        requiredPermissions: ["yomni.fs.read"],
         inputSchema: { type: "object" },
         run: async (raw, execution) => {
           expect(execution.context.projectId).toBeUndefined();
@@ -95,7 +95,7 @@ it("reads workspace bytes through a normal scoped service and the existing file 
   let consumer!: PluginContext;
   runtime.add({
     manifest: parsePluginManifest({
-      id: "pal.filesystem",
+      id: "yomni.filesystem",
       name: "Filesystem",
       version: "1.0.0",
       apiVersion: 1,
@@ -103,16 +103,16 @@ it("reads workspace bytes through a normal scoped service and the existing file 
       declarations: {
         consumes: {
           commands: [
-            { id: "pal.fs.read", reason: "Read workspace file bytes" },
+            { id: "yomni.fs.read", reason: "Read workspace file bytes" },
           ],
         },
       },
-      permissions: ["pal.fs.read"],
-      provides: { "pal.filesystem.bytes": FILESYSTEM_BYTES_CONTRACT },
+      permissions: ["yomni.fs.read"],
+      provides: { "yomni.filesystem.bytes": FILESYSTEM_BYTES_CONTRACT },
     }),
     load: async () => ({
       activate: async (host) => ({
-        services: { "pal.filesystem.bytes": createFilesystemByteService(host) },
+        services: { "yomni.filesystem.bytes": createFilesystemByteService(host) },
       }),
     }),
   });
@@ -124,7 +124,7 @@ it("reads workspace bytes through a normal scoped service and the existing file 
       apiVersion: 1,
       main: "test",
       declarations: {},
-      permissions: ["pal.fs.read"],
+      permissions: ["yomni.fs.read"],
       consumes: { files: { ...FILESYSTEM_BYTES_CONTRACT, autoBind: true } },
     }),
     load: async () => ({
@@ -134,7 +134,7 @@ it("reads workspace bytes through a normal scoped service and the existing file 
     }),
   });
   try {
-    await runtime.reconcile(new Set(["pal.filesystem", "example.reader"]));
+    await runtime.reconcile(new Set(["yomni.filesystem", "example.reader"]));
     const client = new FilesystemClient(consumer.services!.files!).withScope({
       sessionId: "session",
     });

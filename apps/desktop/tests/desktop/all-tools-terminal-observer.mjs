@@ -42,19 +42,19 @@ export async function installTerminalIpcObserver({ ipcMain, outputPath }) {
     if (!raw || typeof raw !== "object") return undefined;
     if (
       channel === "plugins:host-panel-open" &&
-      raw.id === "pal.terminal.panel"
+      raw.id === "yomni.terminal.panel"
     )
       return { operation: "open", terminalId: terminalId(raw.resource) };
     const command =
       channel === "plugins:host-panel-call" &&
-      raw.operation === "pal.command.execute"
+      raw.operation === "yomni.command.execute"
         ? raw.input
-        : channel === "pal.ui.command.execute"
+        : channel === "yomni.ui.command.execute"
           ? raw
           : undefined;
     if (
-      command?.id === "pal.terminal.input" ||
-      command?.id === "pal.terminal.close"
+      command?.id === "yomni.terminal.input" ||
+      command?.id === "yomni.terminal.close"
     ) {
       const input = command.input;
       return {
@@ -62,7 +62,7 @@ export async function installTerminalIpcObserver({ ipcMain, outputPath }) {
         command: command.id,
         terminalId: typeof input?.tabId === "string" ? input.tabId : undefined,
         // JSON encoding preserves ESC/control bytes without printing them to stdout.
-        ...(command.id === "pal.terminal.input" &&
+        ...(command.id === "yomni.terminal.input" &&
         typeof input?.data === "string"
           ? { data: input.data }
           : {}),
@@ -84,7 +84,7 @@ export async function installTerminalIpcObserver({ ipcMain, outputPath }) {
       ![
         "plugins:host-panel-open",
         "plugins:host-panel-call",
-        "pal.ui.command.execute",
+        "yomni.ui.command.execute",
       ].includes(channel)
     )
       return Reflect.apply(originalHandle, this, [channel, handler]);

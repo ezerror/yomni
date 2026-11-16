@@ -6,10 +6,10 @@ import type { ApplicationPlatform } from "@yomni/contracts/platform-window";
 import { loadPluginComponent as loadTrustedComponent } from "@yomni/ui/plugin-module";
 
 const bridge = globalThis as typeof globalThis & {
-  __palTrustedRenderer?: { uiFull?: Record<string, unknown> };
+  __yomniTrustedRenderer?: { uiFull?: Record<string, unknown> };
 };
 afterEach(() => {
-  delete bridge.__palTrustedRenderer;
+  delete bridge.__yomniTrustedRenderer;
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -26,7 +26,7 @@ function blobTransport(...sources: string[]) {
 it("imports one namespace for concurrent callers while binding each platform separately", async () => {
   const source = `
     const namespace = {};
-    export function createPalFrontendModule(platform) {
+    export function createYomniFrontendModule(platform) {
       const binding = {};
       return { default: () => ({ platform, namespace, binding }) };
     }
@@ -54,7 +54,7 @@ it("imports one namespace for concurrent callers while binding each platform sep
 
 it("loads changed source as a new namespace without rebinding an older platform", async () => {
   const version = (number: number) =>
-    `export function createPalFrontendModule(platform) { return { default: () => ({ version: ${number}, platform }) }; }`;
+    `export function createYomniFrontendModule(platform) { return { default: () => ({ version: ${number}, platform }) }; }`;
   const firstSource = version(1),
     secondSource = version(2);
   const transport = blobTransport(firstSource, secondSource);
@@ -83,16 +83,16 @@ it("loads changed source as a new namespace without rebinding an older platform"
 
 it("retries a failed import and releases both temporary module URLs", async () => {
   const source = `
-    if (!globalThis.__palTestModuleReady) throw new Error("Module temporarily unavailable");
+    if (!globalThis.__yomniTestModuleReady) throw new Error("Module temporarily unavailable");
     export default () => "ready";
   `;
-  vi.stubGlobal("__palTestModuleReady", false);
+  vi.stubGlobal("__yomniTestModuleReady", false);
   const transport = blobTransport(source, source);
   const release = vi.spyOn(URL, "revokeObjectURL");
   await expect(loadTrustedComponent(source)).rejects.toThrow(
     "Module temporarily unavailable",
   );
-  vi.stubGlobal("__palTestModuleReady", true);
+  vi.stubGlobal("__yomniTestModuleReady", true);
   const ready = (await loadTrustedComponent(source)) as () => string;
   expect(ready()).toBe("ready");
   expect(transport).toHaveBeenCalledTimes(2);
@@ -101,11 +101,11 @@ it("retries a failed import and releases both temporary module URLs", async () =
 
 it("retries factory binding independently and retains each platform's module styles", async () => {
   const source = `
-    export function createPalFrontendModule(platform) {
+    export function createYomniFrontendModule(platform) {
       if (platform.fail) throw new Error("Platform not ready");
       return {
         default: () => platform,
-        __palModuleStyles: [".page { color: inherit; }", ".page { color: inherit; }"]
+        __yomniModuleStyles: [".page { color: inherit; }", ".page { color: inherit; }"]
       };
     }
   `;
@@ -137,24 +137,24 @@ it("retries factory binding independently and retains each platform's module sty
 
 it("loads a new renderer's named components without filling the entire UI namespace", async () => {
   const source =
-    "export default globalThis.__palTrustedRenderer.uiFull.Button;";
+    "export default globalThis.__yomniTrustedRenderer.uiFull.Button;";
   blobTransport(source);
   expect(await loadTrustedComponent(source)).toBe(Button);
-  expect(Object.keys(bridge.__palTrustedRenderer!.uiFull!)).toEqual(["Button"]);
+  expect(Object.keys(bridge.__yomniTrustedRenderer!.uiFull!)).toEqual(["Button"]);
 });
 
 it("keeps previously published renderers using the complete namespace compatible", async () => {
   const source =
-    "const UI = globalThis.__palTrustedRenderer.uiFull; export default UI.UiProvider;";
+    "const UI = globalThis.__yomniTrustedRenderer.uiFull; export default UI.UiProvider;";
   blobTransport(source);
   expect(await loadTrustedComponent(source)).toBe(UiProvider);
-  expect(bridge.__palTrustedRenderer!.uiFull!.Button).toBe(Button);
+  expect(bridge.__yomniTrustedRenderer!.uiFull!.Button).toBe(Button);
 }, 15000);
 
 it("rejects undeclared UI exports before evaluating the renderer", async () => {
   await expect(
     loadTrustedComponent(
-      "export default globalThis.__palTrustedRenderer.uiFull.NotAPublicComponent;",
+      "export default globalThis.__yomniTrustedRenderer.uiFull.NotAPublicComponent;",
     ),
   ).rejects.toThrow("Unknown public UI export");
 });
@@ -170,8 +170,8 @@ it.each([false, true])(
         (names) => new Promise((resolve) => ready.set(names[0]!, resolve)),
       );
     const sources = {
-      Button: "export default globalThis.__palTrustedRenderer.uiFull.Button;",
-      Select: "export default globalThis.__palTrustedRenderer.uiFull.Select;",
+      Button: "export default globalThis.__yomniTrustedRenderer.uiFull.Button;",
+      Select: "export default globalThis.__yomniTrustedRenderer.uiFull.Select;",
     };
     const order = selectFirst
       ? (["Select", "Button"] as const)
@@ -189,7 +189,7 @@ it.each([false, true])(
       { status: "fulfilled", value: Button },
       { status: "fulfilled", value: Select },
     ]);
-    expect(bridge.__palTrustedRenderer!.uiFull).toMatchObject({
+    expect(bridge.__yomniTrustedRenderer!.uiFull).toMatchObject({
       Button,
       Select,
     });

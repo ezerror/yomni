@@ -38,7 +38,7 @@ it("keeps SDK callbacks alive past former defaults, accepts all declared hooks, 
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.storage.read"],
+      permissions: ["yomni.storage.read"],
       contributions: ["services"],
       declarations: {},
       provides: { "example.skills.source": SKILL_SOURCE_CONTRACT },
@@ -67,14 +67,14 @@ it("keeps SDK callbacks alive past former defaults, accepts all declared hooks, 
     }),
   });
   const permission = {
-    id: "pal.tools.intercept",
+    id: "yomni.tools.intercept",
     title: "Intercept tools",
     description: "Inspect tool execution",
     scope: "global" as const,
   };
   runtime.add({
     manifest: parsePluginManifest({
-      id: "pal.tools",
+      id: "yomni.tools",
       name: "Hooks",
       version: "1",
       apiVersion: 1,
@@ -82,7 +82,7 @@ it("keeps SDK callbacks alive past former defaults, accepts all declared hooks, 
       permissions: [permission.id],
       contributions: ["services", "permissions"],
       declarations: { provides: { permissions: [permission] } },
-      provides: { "pal.tools.tool-guards": TOOL_GUARDS_CONTRACT },
+      provides: { "yomni.tools.tool-guards": TOOL_GUARDS_CONTRACT },
     }),
     load: async () => ({
       activate: async (host) => ({
@@ -105,7 +105,7 @@ it("keeps SDK callbacks alive past former defaults, accepts all declared hooks, 
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.storage.read", permission.id],
+      permissions: ["yomni.storage.read", permission.id],
       declarations: {},
       consumes: {
         source: { ...SKILL_SOURCE_CONTRACT, autoBind: true },
@@ -121,7 +121,7 @@ it("keeps SDK callbacks alive past former defaults, accepts all declared hooks, 
   let pending: Promise<unknown> | undefined;
   try {
     await runtime.reconcile(
-      new Set(["example.skills", "pal.tools", "example.reader"]),
+      new Set(["example.skills", "yomni.tools", "example.reader"]),
     );
     expect(
       runtime

@@ -18,12 +18,12 @@ const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
 const oldCatalog = join(
   profile,
-  "data/plugins/storage/pal.app-projects/projects.json",
+  "data/plugins/storage/yomni.app-projects/projects.json",
 );
 await mkdir(dirname(oldCatalog), { recursive: true });
 await writeFile(oldCatalog, "unused previous catalog");
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
-config.profiles.default.plugins["pal.user-accounts"].enabled = false;
+config.profiles.default.plugins["yomni.user-accounts"].enabled = false;
 const configFile = join(artifacts, "default.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
@@ -39,7 +39,7 @@ const env = {
 for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_CONFIG",
-  "PAL_CONFIG",
+  "YOMNI_CONFIG",
   "YOMNI_DEV_BRIDGE_DIR",
 ])
   delete env[key];
@@ -54,7 +54,7 @@ let application, page;
 const call = (alias, method, input = {}) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,

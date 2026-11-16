@@ -15,7 +15,7 @@ import { PluginRuntime } from "@yomni/plugin-host";
 const manifest = pluginManifest("filesystem");
 
 it("passes package resources through the runtime to an independently loaded worker plugin", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-worker-plugin-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-worker-plugin-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -59,7 +59,7 @@ it("passes package resources through the runtime to an independently loaded work
 });
 
 it("builds filesystem as an independent CJS plugin and loads it through the local loader", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-standalone-plugin-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-standalone-plugin-"));
   try {
     await build({
       entryPoints: [pluginSourcePath("filesystem", "src/index.ts")],

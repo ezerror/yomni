@@ -14,7 +14,7 @@ import {
   MCP_CONFIGURATIONS_CONTRACT,
 } from "@yomni/contracts/connectors-entry";
 import { createDynamicToolProvider } from "@yomni/plugin-sdk/tool-provider";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { ConnectorsOwner } from "./owner";
 const id = z.string().trim().min(1).max(200);
 const target = z.object({ id }).strict();
@@ -42,8 +42,8 @@ export const activate: PluginModule["activate"] = async (host) => {
     call: (input, context) => {
       assertServiceCallPermissions(context, [permission], {
         readOnly:
-          permission === "pal.connectors.read" ||
-          permission === "pal.connectors.configurations.read",
+          permission === "yomni.connectors.read" ||
+          permission === "yomni.connectors.configurations.read",
       });
       return call(input, context);
     },
@@ -70,17 +70,17 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.catalog`]: {
         ...CONNECTOR_CATALOG_CONTRACT,
         methods: {
-          catalog: method("pal.connectors.read", async (input) => {
+          catalog: method("yomni.connectors.read", async (input) => {
             scopeOnly.parse(input);
             return owner.catalog();
           }),
-          list: method("pal.connectors.read", async (input) =>
+          list: method("yomni.connectors.read", async (input) =>
             owner.list(scopeOnly.parse(input).scope),
           ),
-          configuration: method("pal.connectors.read", async (input) =>
+          configuration: method("yomni.connectors.read", async (input) =>
             owner.configuration(target.parse(input).id),
           ),
-          parseSource: method("pal.connectors.read", async (input) =>
+          parseSource: method("yomni.connectors.read", async (input) =>
             owner.parseSource(
               z
                 .object({ source: z.string().max(1000000) })
@@ -88,19 +88,19 @@ export const activate: PluginModule["activate"] = async (host) => {
                 .parse(input).source,
             ),
           ),
-          servers: method("pal.connectors.read", async (input) => {
+          servers: method("yomni.connectors.read", async (input) => {
             const value = scopeOnly
               .extend({ managed: z.boolean().optional() })
               .parse(input);
             return owner.servers(value.scope, value.managed);
           }),
-          previewPlan: method("pal.connectors.read", async (input, context) =>
+          previewPlan: method("yomni.connectors.read", async (input, context) =>
             owner.previewPlan(target.parse(input).id, context),
           ),
         },
         events: {
           changed: {
-            requiredPermissions: ["pal.connectors.read"],
+            requiredPermissions: ["yomni.connectors.read"],
             subscribe: (emit) =>
               owner.onChanged(() => emit(owner.currentRevision())),
           },
@@ -109,7 +109,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.operations`]: {
         ...CONNECTOR_OPERATIONS_CONTRACT,
         methods: {
-          create: method("pal.connectors.write", async (input) =>
+          create: method("yomni.connectors.write", async (input) =>
             owner.create(
               z
                 .object({
@@ -121,7 +121,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                 .parse(input),
             ),
           ),
-          update: method("pal.connectors.write", async (input, context) =>
+          update: method("yomni.connectors.write", async (input, context) =>
             owner.update(
               z
                 .object({
@@ -134,14 +134,14 @@ export const activate: PluginModule["activate"] = async (host) => {
               context,
             ),
           ),
-          save: method("pal.connectors.write", async (input, context) =>
+          save: method("yomni.connectors.write", async (input, context) =>
             owner.save(
               input as Parameters<ConnectorsOwner["save"]>[0],
               context,
             ),
           ),
           importConfigs: method(
-            "pal.connectors.write",
+            "yomni.connectors.write",
             async (input, context) =>
               owner.importConfigs(
                 z
@@ -154,7 +154,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               ),
           ),
           resolveSource: method(
-            "pal.connectors.write",
+            "yomni.connectors.write",
             async (input, context) =>
               owner.resolveSource(
                 z
@@ -165,7 +165,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               ),
           ),
           installPlan: method(
-            "pal.connectors.write",
+            "yomni.connectors.write",
             async (input, context) => {
               const value = target
                 .extend({ scope: z.enum(["global", "project"]) })
@@ -173,7 +173,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               return owner.installPlan(value.id, value.scope, context);
             },
           ),
-          setEnabled: method("pal.connectors.write", async (input, context) => {
+          setEnabled: method("yomni.connectors.write", async (input, context) => {
             const value = scopeTarget
               .extend({ enabled: z.boolean().nullable() })
               .parse(input);
@@ -184,7 +184,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               context,
             );
           }),
-          remove: method("pal.connectors.write", async (input) =>
+          remove: method("yomni.connectors.write", async (input) =>
             owner.remove(target.parse(input).id),
           ),
         },
@@ -192,14 +192,14 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.oauth`]: {
         ...CONNECTOR_OAUTH_CONTRACT,
         methods: {
-          login: method("pal.connectors.write", async (input, context) => {
+          login: method("yomni.connectors.write", async (input, context) => {
             const value = scopeTarget.parse(input);
             return owner.login(value.id, value.scope, context);
           }),
-          cancelLogin: method("pal.connectors.write", async (input) =>
+          cancelLogin: method("yomni.connectors.write", async (input) =>
             owner.cancelLogin(target.parse(input).id),
           ),
-          logout: method("pal.connectors.write", async (input) =>
+          logout: method("yomni.connectors.write", async (input) =>
             owner.logout(target.parse(input).id),
           ),
         },
@@ -207,7 +207,7 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.configuration-read`]: {
         ...CONNECTOR_CONFIGURATION_READ_CONTRACT,
         methods: {
-          read: method("pal.connectors.configurations.read", async (input) =>
+          read: method("yomni.connectors.configurations.read", async (input) =>
             owner.readConfiguration(target.parse(input).id),
           ),
         },
@@ -215,11 +215,11 @@ export const activate: PluginModule["activate"] = async (host) => {
       [`${host.pluginId}.configurations`]: {
         ...MCP_CONFIGURATIONS_CONTRACT,
         methods: {
-          read: method("pal.connectors.configurations.read", async (input) =>
+          read: method("yomni.connectors.configurations.read", async (input) =>
             owner.readConfiguration(target.parse(input).id),
           ),
           snapshot: method(
-            "pal.connectors.configurations.read",
+            "yomni.connectors.configurations.read",
             async (input, context) => {
               const value = scopeOnly
                 .extend({ lifetime: z.instanceof(AbortSignal).optional() })

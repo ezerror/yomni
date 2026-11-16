@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-tool-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-tool-ui-"));
 const artifacts = resolve("artifacts/desktop/tools");
 await mkdir(artifacts, { recursive: true });
 await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "pal.filesystem": true },
+    global: { "yomni.filesystem": true },
     projects: {},
   }),
 );
@@ -60,7 +60,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(
     async (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "UI test",
         protocol: "openai-chat",
         baseUrl,

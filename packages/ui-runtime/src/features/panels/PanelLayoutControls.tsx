@@ -24,7 +24,7 @@ export function PanelLayoutControls() {
               regionForPane(panels.layout, expandedPane) === "bottom")
           }
           onClick={() =>
-            window.dispatchEvent(new Event("pal.toggle-bottom-panel"))
+            window.dispatchEvent(new Event("yomni.toggle-bottom-panel"))
           }
         >
           <PanelBottom size={16} />

@@ -16,7 +16,7 @@ vi.mock("../src/features/plugin-ui/PluginUiProvider", () => ({
           {
             id: "fixture.plugin.view",
             owner: state.owner,
-            slot: "pal.ui.panel",
+            slot: "yomni.ui.panel",
             hostRenderer: "fixture",
             messagePresentation: true,
           },

@@ -45,7 +45,7 @@ export async function toolProviderFixture(
       permissions: [TOOL_AUTHORIZATION_PERMISSION],
       provides: {
         "test.tool-issuer.verification": {
-          contract: "pal.tools.authorizations",
+          contract: "yomni.tools.authorizations",
           apiVersion: 1,
           transport: "reference",
         },
@@ -112,7 +112,7 @@ export async function toolProviderFixture(
     host as PluginContext,
   )) as PluginContributions;
   const services = Object.values(contributions.services ?? {}).filter(
-    (service) => service.contract === "pal.tools.provider",
+    (service) => service.contract === "yomni.tools.provider",
   );
   if (services.length !== 1)
     throw new Error("Expected exactly one explicit tool provider service");

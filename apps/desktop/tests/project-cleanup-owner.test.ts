@@ -13,7 +13,7 @@ import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import { configurationLifecycleSource } from "../src/main/platform/configuration-lifecycle-source";
 
 it("lets the actual project owner remove its record and clear scoped configuration through an ordinary provider", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-project-cleanup-owner-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-project-cleanup-owner-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -36,7 +36,7 @@ it("lets the actual project owner remove its record and clear scoped configurati
         version: "1.0.0",
         apiVersion: 1,
         main: "embedded",
-        permissions: ["pal.app-projects.read", "pal.app-projects.write"],
+        permissions: ["yomni.app-projects.read", "yomni.app-projects.write"],
         declarations: {},
         consumes: {
           catalog: { ...PROJECT_CATALOG_CONTRACT, autoBind: true },
@@ -51,7 +51,7 @@ it("lets the actual project owner remove its record and clear scoped configurati
     });
     await runtime.reconcile(
       new Set([
-        "pal.configuration",
+        "yomni.configuration",
         ...sources.map((item) => item.manifest.id),
         "example.project-ui",
       ]),
@@ -79,7 +79,7 @@ it("lets the actual project owner remove its record and clear scoped configurati
     );
     expect(
       JSON.parse(
-        await readFile(join(root, "pal.app-projects/catalog.json"), "utf8"),
+        await readFile(join(root, "yomni.app-projects/catalog.json"), "utf8"),
       ).pendingPluginCleanupIds,
     ).toEqual([]);
   } finally {

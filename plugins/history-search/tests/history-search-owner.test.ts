@@ -29,8 +29,8 @@ afterEach(async () => {
 async function fixture(root?: string) {
   const sources = ["conversations", "history-search", "agent-support"].map(
     (name) => {
-      const directory = (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
-        ? resolve((process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR), name)
+      const directory = (process.env.YOMNI_PLUGINS_DIR)
+        ? resolve((process.env.YOMNI_PLUGINS_DIR), name)
         : fileURLToPath(new URL(`../../${name}/`, import.meta.url));
       return {
         manifest: readPluginManifest(directory),
@@ -38,7 +38,7 @@ async function fixture(root?: string) {
       };
     },
   );
-  root ??= await mkdtemp(join(tmpdir(), "pal-history-owner-"));
+  root ??= await mkdtemp(join(tmpdir(), "yomni-history-owner-"));
   const directory = root;
   const runtime = new AgentPluginRuntime(
     new ToolRegistry(),
@@ -65,10 +65,10 @@ async function fixture(root?: string) {
       apiVersion: 1,
       main: "consumer.js",
       permissions: [
-        "pal.conversations.read",
-        "pal.conversations.write",
-        "pal.history.read",
-        "pal.agent-support.manage",
+        "yomni.conversations.read",
+        "yomni.conversations.write",
+        "yomni.history.read",
+        "yomni.agent-support.manage",
       ],
       declarations: {},
       consumes: {
@@ -159,7 +159,7 @@ it("erases the actual derived bytes through normal cleanup and does not restore 
   expect(
     await f.support
       .withScope({ sessionId: record.id, signal: new AbortController().signal })
-      .deliverCleanup("pal.history-search", {
+      .deliverCleanup("yomni.history-search", {
         sessionId: record.id,
         forgetDerivedData: true,
       }),
@@ -167,7 +167,7 @@ it("erases the actual derived bytes through normal cleanup and does not restore 
   // Read before searching: search synchronizes records and could hide a missed cleanup.
   expect(
     (
-      await readFile(join(f.root, "pal.history-search", "search.sqlite"))
+      await readFile(join(f.root, "yomni.history-search", "search.sqlite"))
     ).includes(Buffer.from("unique_private_search_body_81723")),
   ).toBe(false);
   expect((await f.search.search(undefined, "UNIQUE_PRIVATE"))?.hits).toEqual(
@@ -184,17 +184,17 @@ it("revokes old search handles on stop and rebuilds current record truth on reac
   const f = await fixture();
   await f.runtime.reconcile(
     new Set([
-      "pal.conversations",
-      "pal.agent-support",
+      "yomni.conversations",
+      "yomni.agent-support",
       "example.history-reader",
     ]),
   );
   await expect(f.search.search(undefined, "needle")).rejects.toThrow();
   await f.runtime.reconcile(
     new Set([
-      "pal.conversations",
-      "pal.history-search",
-      "pal.agent-support",
+      "yomni.conversations",
+      "yomni.history-search",
+      "yomni.agent-support",
       "example.history-reader",
     ]),
   );

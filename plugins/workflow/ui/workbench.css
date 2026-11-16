@@ -1,62 +1,62 @@
-.pal-wf-workbench {
+.yomni-wf-workbench {
   container-type: inline-size;
   height: 100%;
   min-height: 0;
   min-width: 0;
   background: var(--mu-page);
 }
-.pal-wf-workbench .mu-management-content {
+.yomni-wf-workbench .mu-management-content {
   gap: 0;
 }
-.pal-wf-workbench .mu-dialog-notice {
+.yomni-wf-workbench .mu-dialog-notice {
   margin-bottom: 16px;
   flex: none;
 }
-.pal-wf-workbench .mu-management-header-actions .mu-button {
+.yomni-wf-workbench .mu-management-header-actions .mu-button {
   white-space: nowrap;
 }
-.pal-wf-workbench .mu-collection-toolbar-split {
+.yomni-wf-workbench .mu-collection-toolbar-split {
   margin-top: 0;
 }
-.pal-wf-workbench .pal-wf-actions {
+.yomni-wf-workbench .yomni-wf-actions {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
 }
-.pal-wf-definition-grid {
+.yomni-wf-definition-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 16px;
 }
-.pal-wf-definition-grid .mu-catalog-card {
+.yomni-wf-definition-grid .mu-catalog-card {
   min-width: 0;
 }
-.pal-wf-definition-grid .mu-catalog-card-title {
+.yomni-wf-definition-grid .mu-catalog-card-title {
   overflow-wrap: anywhere;
 }
 /* The editor uses the public canvas workspace, with no collection width cap. */
-.pal-wf-back {
+.yomni-wf-back {
   order: -1;
 }
-.pal-wf-save-status {
+.yomni-wf-save-status {
   color: var(--mu-muted);
   font-size: 11px;
 }
-.pal-wf-run-detail {
+.yomni-wf-run-detail {
   flex: 1;
   min-height: 0;
   display: flex;
 }
-.pal-wf-workbench .mu-management-canvas .mu-dialog-notice {
+.yomni-wf-workbench .mu-management-canvas .mu-dialog-notice {
   margin: 8px 12px;
 }
-.pal-wf-run-list {
+.yomni-wf-run-list {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
-.pal-wf-run-row.mu-button {
+.yomni-wf-run-row.mu-button {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -67,40 +67,40 @@
   min-height: 54px;
   padding: 10px 12px;
 }
-.pal-wf-run-row > span:first-child {
+.yomni-wf-run-row > span:first-child {
   display: flex;
   flex-direction: column;
   gap: 5px;
   min-width: 0;
 }
-.pal-wf-run-row strong {
+.yomni-wf-run-row strong {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
-.pal-wf-run-row time {
+.yomni-wf-run-row time {
   color: var(--mu-muted);
   font-size: 11px;
 }
-.pal-wf-run-status {
+.yomni-wf-run-status {
   flex: none;
   font-size: 11px;
   color: var(--mu-muted);
 }
-.pal-wf-run-failed {
+.yomni-wf-run-failed {
   color: var(--mu-danger);
 }
-.pal-wf-run-completed {
+.yomni-wf-run-completed {
   color: var(--mu-success);
 }
-.pal-wf-workbench :focus-visible {
+.yomni-wf-workbench :focus-visible {
   outline: none;
   box-shadow: none;
 }
 @container (max-width: 640px) {
-  .pal-wf-save-status {
+  .yomni-wf-save-status {
     display: none;
   }
 }

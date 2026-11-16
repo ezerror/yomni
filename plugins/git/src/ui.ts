@@ -5,7 +5,7 @@ import { reviewTranslator, dictionaries } from "./i18n";
 import type { PluginRegistration } from "@yomni/plugin-sdk";
 import type { ReviewCommands } from "./commands/review";
 import type { WorkspaceChangeReview } from "./run-changes";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 type DomainPluginContext = PluginContext & DesktopPluginCapabilities;
 export function registerReviewPanel(
@@ -14,8 +14,8 @@ export function registerReviewPanel(
   changes: WorkspaceChangeReview,
 ) {
   yomni.ui.register({
-    id: "pal.git.panel",
-    slot: "pal.ui.panel",
+    id: "yomni.git.panel",
+    slot: "yomni.ui.panel",
     scope: "conversation",
     hostRenderer: "review",
     messagePresentation:
@@ -23,8 +23,8 @@ export function registerReviewPanel(
     restoreVersion: 1,
     commands: [
       ...manifest.declarations.provides.commands.map((command) => command.id),
-      "pal.clipboard.write",
-      "pal.files.open",
+      "yomni.clipboard.write",
+      "yomni.files.open",
     ],
     commandLimits: {
       maxInputChars: 8000,
@@ -44,9 +44,9 @@ export function registerReviewPanel(
       ),
     },
     requiredPermissions: [
-      "pal.fs.read",
-      "pal.process.spawn",
-      "pal.clipboard.write",
+      "yomni.fs.read",
+      "yomni.process.spawn",
+      "yomni.clipboard.write",
     ],
     async render(request, context, execution) {
       if (!execution) throw new Error("Host command execution unavailable");
@@ -77,12 +77,12 @@ export function registerReviewPanel(
     },
   });
   yomni.ui.register({
-    id: "pal.git.indicator",
-    slot: "pal.conversation.before-composer",
+    id: "yomni.git.indicator",
+    slot: "yomni.conversation.before-composer",
     beforeComposerLayout: "floating",
     hostRenderer: "indicator",
     actions: ["open"],
-    requiredPermissions: ["pal.fs.read"],
+    requiredPermissions: ["yomni.fs.read"],
     async act(action, context) {
       const review = changes.activeReview(context.sessionId);
       if (
@@ -94,7 +94,7 @@ export function registerReviewPanel(
       )
         return;
       await yomni.context.panels.open(
-        "pal.git.panel",
+        "yomni.git.panel",
         JSON.stringify({ runId: review.runId }),
         context,
       );

@@ -20,7 +20,7 @@ export async function collect(pluginsRoot: string) {
     );
     return parsePluginPackage(
       pkg,
-      JSON.parse(readFileSync(join(directory, pkg.pal.manifest), "utf8")),
+      JSON.parse(readFileSync(join(directory, pkg.yomni.manifest), "utf8")),
     ).manifest;
   });
   const definitions = manifests.flatMap((m) => m.tools ?? []);

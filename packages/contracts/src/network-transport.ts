@@ -1,11 +1,11 @@
 /** Pull transport: only request DTOs, response metadata and byte chunks cross services. */
 export const NETWORK_TRANSPORT_CONTRACT = {
-  contract: "pal.network.transport",
+  contract: "yomni.network.transport",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const NATIVE_NETWORK_TRANSPORT_CONTRACT = {
-  contract: "pal.platform.network.transport",
+  contract: "yomni.platform.network.transport",
   apiVersion: 1,
   transport: "clone",
 } as const;

@@ -177,7 +177,7 @@ export default function App({
       await Promise.resolve();
       if (!alive || current !== sequence) return;
       try {
-        const value = await yomni.command.isAvailable("pal.files.open");
+        const value = await yomni.command.isAvailable("yomni.files.open");
         if (alive && current === sequence) setCanOpenFile(value);
       } catch {
         if (alive && current === sequence) setCanOpenFile(false);
@@ -243,7 +243,7 @@ export default function App({
       await Promise.resolve();
       if (!alive || request !== check) return;
       await yomni.command
-        .isAvailable("pal.git.review.load")
+        .isAvailable("yomni.git.review.load")
         .then((available) => {
           if (alive && request === check && !available) {
             invalidate();
@@ -368,7 +368,7 @@ export default function App({
     try {
       let loading = pending.current.get(requestKey);
       if (!loading) {
-        loading = yomni.command.execute("pal.git.review.load", {
+        loading = yomni.command.execute("yomni.git.review.load", {
           ...(scope ? { scope } : {}),
           ...(reviewRunId ? { runId: reviewRunId } : {}),
           ...(id === "file"
@@ -481,7 +481,7 @@ export default function App({
     void Promise.resolve()
       .then(() => {
         if (!alive || request !== sequence.current) return;
-        return yomni.command.execute<Data>("pal.git.review.load", {
+        return yomni.command.execute<Data>("yomni.git.review.load", {
           ...(saved.scope ? { scope: saved.scope } : {}),
           ...(saved.runId ? { runId: saved.runId } : {}),
           ...(saved.path ? { path: saved.path } : {}),
@@ -528,7 +528,7 @@ export default function App({
     void Promise.resolve()
       .then(() => {
         if (!alive || request !== sequence.current) return;
-        return yomni.command.execute<Data>("pal.git.review.load", {
+        return yomni.command.execute<Data>("yomni.git.review.load", {
           scope: { kind: "turn" },
           runId: target.runId,
           ...(target.path ? { path: target.path } : {}),
@@ -649,7 +649,7 @@ export default function App({
   const copyPatch = async () => {
     setError(undefined);
     try {
-      const result = (await yomni.command.execute("pal.git.review.patch", {
+      const result = (await yomni.command.execute("yomni.git.review.patch", {
         scope: data?.scope,
         path: file?.path,
         ...(reviewRunId ? { runId: reviewRunId } : {}),
@@ -659,7 +659,7 @@ export default function App({
       if (!patch) throw Error("No patch available");
       let marker = "YOMNI_PATCH";
       while (patch.includes(marker)) marker += "_";
-      await yomni.command.execute("pal.clipboard.write", {
+      await yomni.command.execute("yomni.clipboard.write", {
         text: `git apply <<'${marker}'\n${patch}\n${marker}`,
       });
       notify(t("review.copy.success"), "success");
@@ -954,7 +954,7 @@ export default function App({
                           title={t("review.file.open")}
                           onClick={() => {
                             void yomni.command
-                              .execute("pal.files.open", { path: file.path })
+                              .execute("yomni.files.open", { path: file.path })
                               .catch((cause) =>
                                 reportError(cause, "review.error.open"),
                               );
@@ -1007,7 +1007,7 @@ export default function App({
                             t={t}
                             copyCode={(source) =>
                               yomni.command
-                                .execute("pal.clipboard.write", {
+                                .execute("yomni.clipboard.write", {
                                   text: source,
                                 })
                                 .then(() => {})

@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-sidebar-scroll-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-sidebar-scroll-"));
 const artifacts = resolve("artifacts/desktop", `sidebar-scroll-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 await mkdir(join(data, "plugins"));
@@ -80,11 +80,11 @@ try {
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   await page.setViewportSize({ width: 1100, height: 600 });
   await page.evaluate(() => {
-    localStorage.setItem("pal.locale", "zh-CN");
-    localStorage.setItem("pal.sidebar.recent-projects", "false");
+    localStorage.setItem("yomni.locale", "zh-CN");
+    localStorage.setItem("yomni.sidebar.recent-projects", "false");
   });
   await page.reload();
   const sidebar = page.locator(".app-sidebar");
@@ -227,7 +227,7 @@ try {
   await page.evaluate(
     async (ids) => {
       for (const id of ids) {
-        await window.pal.conversations.update(id, { pinned: false });
+        await window.yomni.conversations.update(id, { pinned: false });
       }
     },
     pinnedRecords.map((record) => record.id),

@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 
-const data = await mkdtemp(join(tmpdir(), "pal-dock-terminal-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-dock-terminal-"));
 const app = await electron.launch({
   args: ["--disable-gpu", resolve("tests/desktop/bootstrap.mjs")],
   env: {
@@ -19,7 +19,7 @@ const app = await electron.launch({
 });
 try {
   const page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal?.plugins);
+  await page.waitForFunction(() => !!window.yomni?.plugins);
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async () => ({
       response: 1,
@@ -27,10 +27,10 @@ try {
     });
   });
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.terminal", true);
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
-    const result = await window.pal.plugins.setEnabled(
-      "pal.terminal",
+    const result = await window.yomni.plugins.setEnabled(
+      "yomni.terminal",
       true,
       ticket.value.token,
     );
@@ -57,7 +57,7 @@ try {
     )
     .toBe("");
   const streamIdentity = await guestEval(`(async()=>{
-    const api=window.palPlugin;
+    const api=window.yomniPlugin;
     const attached=await api.terminal.attach();
     const snapshot=await api.snapshot();
     window.streamEvents=[];
@@ -70,7 +70,7 @@ try {
     "UI and AI must share the same PTY",
   );
   const timings = await guestEval(`(async()=>{
-    const api=window.palPlugin,info=await api.terminal.attach();
+    const api=window.yomniPlugin,info=await api.terminal.attach();
     const busy=Promise.all(Array.from({length:24},()=>api.action('refresh')));
     const times=[];
     for(let i=0;i<35;i++){const start=performance.now();await api.terminal.write(info.id,'');times.push(performance.now()-start);}
@@ -126,19 +126,19 @@ try {
     JSON.stringify(timings.times.map(Math.round)),
   );
   await guestEval(
-    `window.palPlugin.action('write',JSON.stringify({data:'echo YOMNI_FAST_ECHO\\r',cursor:0}))`,
+    `window.yomniPlugin.action('write',JSON.stringify({data:'echo YOMNI_FAST_ECHO\\r',cursor:0}))`,
   );
   await expect
     .poll(() =>
       guestEval(
-        `window.palPlugin.action('refresh',JSON.stringify({cursor:0})).then(x=>x.view.data.terminal.raw)`,
+        `window.yomniPlugin.action('refresh',JSON.stringify({cursor:0})).then(x=>x.view.data.terminal.raw)`,
       ),
     )
     .toContain("YOMNI_FAST_ECHO");
   const delta = await guestEval(`(async()=>{
-    const full=await window.palPlugin.action('refresh',JSON.stringify({cursor:0}));
+    const full=await window.yomniPlugin.action('refresh',JSON.stringify({cursor:0}));
     const cursor=full.view.data.terminal.nextCursor;
-    const next=await window.palPlugin.action('refresh',JSON.stringify({cursor}));
+    const next=await window.yomniPlugin.action('refresh',JSON.stringify({cursor}));
     return {cursor,actual:next.view.data.terminal.cursor,bytes:next.view.data.terminal.raw.length};
   })()`);
   assert.equal(delta.actual, delta.cursor);

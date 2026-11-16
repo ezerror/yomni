@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type DragEvent } from "react";
 
-const tabType = "application/x-pal-panel-tab";
+const tabType = "application/x-yomni-panel-tab";
 type Target = { key: string; edge: "before" | "after" };
 
 /** Native drag feedback stays local; only a valid drop commits workspace layout. */

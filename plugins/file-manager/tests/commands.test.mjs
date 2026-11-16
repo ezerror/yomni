@@ -19,7 +19,7 @@ const activate = (...args) => {
 test("provides and consumes are the single source of command metadata", () =>
   fixture(async ({ contributions }) => {
     const manifest = JSON.parse(
-      readFileSync(new URL("../pal-manifest.json", import.meta.url), "utf8"),
+      readFileSync(new URL("../yomni-manifest.json", import.meta.url), "utf8"),
     );
     assert.equal(manifest.permissions, undefined);
     assert.equal(manifest.promptSections[0].mode, "static");
@@ -27,25 +27,25 @@ test("provides and consumes are the single source of command metadata", () =>
     assert.deepEqual(
       manifest.declarations.consumes.commands.map((c) => c.id),
       [
-        "pal.fs.read",
-        "pal.fs.write",
-        "pal.process.start",
-        "pal.process.read",
-        "pal.process.release",
-        "pal.files.open",
-        "pal.host.browser.open",
-        "pal.terminal.open",
-        "pal.files.add-to-chat",
-        "pal.files.save-as",
-        "pal.dialog.alert",
-        "pal.dialog.confirm",
-        "pal.dialog.prompt",
-        "pal.host.interaction.close",
-        "pal.host.interaction.list",
-        "pal.host.interaction.respond",
-        "pal.host.interaction.action",
-        "pal.toast.show",
-        "pal.frontend.context",
+        "yomni.fs.read",
+        "yomni.fs.write",
+        "yomni.process.start",
+        "yomni.process.read",
+        "yomni.process.release",
+        "yomni.files.open",
+        "yomni.host.browser.open",
+        "yomni.terminal.open",
+        "yomni.files.add-to-chat",
+        "yomni.files.save-as",
+        "yomni.dialog.alert",
+        "yomni.dialog.confirm",
+        "yomni.dialog.prompt",
+        "yomni.host.interaction.close",
+        "yomni.host.interaction.list",
+        "yomni.host.interaction.respond",
+        "yomni.host.interaction.action",
+        "yomni.toast.show",
+        "yomni.frontend.context",
       ],
     );
     assert.equal(manifest.declarations.consumes.host, undefined);
@@ -104,7 +104,7 @@ test("directory references display and read the referenced directory instead of 
   }));
 
 async function fixture(operation) {
-  const directory = await mkdtemp(join(tmpdir(), "pal-file-commands-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-file-commands-"));
   const a = join(directory, "a"),
     b = join(directory, "b");
   await mkdir(a);
@@ -122,7 +122,7 @@ async function fixture(operation) {
   const processes = new Map();
   let releases = 0;
   const hostFile = async (id, input) => {
-    if (id === "pal.process.start") {
+    if (id === "yomni.process.start") {
       const key = String(processes.size + releases);
       const pending = promisify(execFile)(input.executable, input.args, {
         cwd: input.cwd,
@@ -139,7 +139,7 @@ async function fixture(operation) {
       processes.set(key, pending);
       return { processId: key };
     }
-    if (id === "pal.process.read") {
+    if (id === "yomni.process.read") {
       const result = await processes.get(input.processId);
       return {
         status: "exited",
@@ -152,16 +152,16 @@ async function fixture(operation) {
         ],
       };
     }
-    if (id === "pal.process.release") {
+    if (id === "yomni.process.release") {
       processes.delete(input.processId);
       releases++;
       return;
     }
 
-    if (id !== "pal.fs.read" && id !== "pal.fs.write")
+    if (id !== "yomni.fs.read" && id !== "yomni.fs.write")
       throw new Error("Unexpected command: " + id);
     const { path, operation } = input;
-    if (id === "pal.fs.read") {
+    if (id === "yomni.fs.read") {
       if (operation === "realpath") return nodeFs.realpath(path);
       if (operation === "stat" || operation === "lstat") {
         const i = await nodeFs[operation](path);
@@ -251,7 +251,7 @@ async function fixture(operation) {
       });
   }
   const run = (name, input, root = a, signal = lifetime.signal, resource) =>
-    commands.get(`pal.file-manager.${name}`).run(input, {
+    commands.get(`yomni.file-manager.${name}`).run(input, {
       context: {
         projectId: root === a ? "a" : "b",
         sessionId: "session",
@@ -260,7 +260,7 @@ async function fixture(operation) {
         signal,
       },
       request: {
-        id: "pal.file-manager.panel",
+        id: "yomni.file-manager.panel",
         sessionId: "session",
         locale: "en",
         ...(resource ? { resource } : {}),
@@ -289,20 +289,20 @@ test("registers owner-bound commands and one following panel without legacy act"
     assert.equal(contributions.commands.length, 16);
     assert.deepEqual(contributions.slots, [
       {
-        id: "pal.file-manager.ui.file.menu",
+        id: "yomni.file-manager.ui.file.menu",
         version: 1,
-        kind: { id: "pal.ui.file.menu", version: 1 },
+        kind: { id: "yomni.ui.file.menu", version: 1 },
       },
     ]);
     assert.ok(
       contributions.commands.every(
         (command) =>
-          command.id.startsWith("pal.file-manager.") &&
+          command.id.startsWith("yomni.file-manager.") &&
           typeof command.run === "function",
       ),
     );
     const panel = contributions.ui[0];
-    assert.equal(panel.slot, "pal.ui.panel");
+    assert.equal(panel.slot, "yomni.ui.panel");
     assert.equal(panel.scope, "project");
     assert.equal(panel.act, undefined);
     assert.equal(panel.commands.length, contributions.commands.length - 1 + 3);
@@ -422,11 +422,11 @@ test("registers the file capability provider and reveals the exact resource in i
   fixture(async ({ contributions, run, opened, a, lifetime }) => {
     assert.deepEqual(contributions.providers, [
       {
-        id: "pal.file-manager.panel",
-        capability: "pal.files.open",
+        id: "yomni.file-manager.panel",
+        capability: "yomni.files.open",
         version: 1,
         title: "File Manager",
-        command: "pal.file-manager.reveal",
+        command: "yomni.file-manager.reveal",
       },
     ]);
     const path = join(a, "exact.txt");

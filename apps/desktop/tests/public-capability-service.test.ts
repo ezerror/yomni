@@ -110,7 +110,7 @@ it("presents interactions without declarations while isolating plugins and indiv
   const otherViewId = await show(otherView);
   const otherPluginId = await show(otherPlugin);
   commands.register(
-    "pal.host.interactions",
+    "yomni.host.interactions",
     PUBLIC_COMMAND_DEFINITIONS.map((definition) => ({
       ...definition,
       run: (input, execution) =>
@@ -349,14 +349,14 @@ it("inherits the permission budget across a cross-plugin message action", async 
         title: "Write",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["pal.fs.write"],
+        requiredPermissions: ["yomni.fs.write"],
         run: write,
       },
     ],
     authority.signal,
   );
   const id = await service.call(
-    { ...source, commandAuthority: { permissionBudget: ["pal.fs.read"] } },
+    { ...source, commandAuthority: { permissionBudget: ["yomni.fs.read"] } },
     "message.show",
     {
       text: "Review",
@@ -385,14 +385,14 @@ it("preserves the original caller chain and resource for an admitted host action
     ) => undefined,
   );
   commands.register(
-    "pal.fs",
+    "yomni.fs",
     [
       {
-        id: "pal.fs.write",
+        id: "yomni.fs.write",
         title: "Write",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["pal.fs.write"],
+        requiredPermissions: ["yomni.fs.write"],
         run,
       },
     ],
@@ -404,7 +404,7 @@ it("preserves the original caller chain and resource for an admitted host action
     {
       ...source,
       commandAuthority: {
-        permissionBudget: ["pal.fs.write"],
+        permissionBudget: ["yomni.fs.write"],
         callers: ["test.origin"],
         originRequest,
       },
@@ -413,7 +413,7 @@ it("preserves the original caller chain and resource for an admitted host action
     {
       text: "Review",
       actions: [
-        { id: "write", title: "Write", command: "pal.fs.write", input: {} },
+        { id: "write", title: "Write", command: "yomni.fs.write", input: {} },
       ],
     },
   );

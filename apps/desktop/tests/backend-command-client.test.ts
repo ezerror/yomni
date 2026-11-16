@@ -10,7 +10,7 @@ it("backend calls preserve readonly policy even when a command copies its contex
   const activation = new AbortController();
   const registry = new CommandRegistry(
     () => true,
-    () => ["pal.process.spawn"],
+    () => ["yomni.process.spawn"],
   );
   const context = {
     projectId: "p",
@@ -27,14 +27,14 @@ it("backend calls preserve readonly policy even when a command copies its contex
     resourceSignal: () => activation.signal,
   });
   registry.register(
-    "pal.process",
+    "yomni.process",
     [
       {
-        id: "pal.process.start",
+        id: "yomni.process.start",
         title: "start",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["pal.process.spawn"],
+        requiredPermissions: ["yomni.process.spawn"],
         run: () => "started",
       },
     ],
@@ -49,9 +49,9 @@ it("backend calls preserve readonly policy even when a command copies its contex
         title: "read",
         readOnly: true,
         inputSchema: { type: "object" },
-        requiredPermissions: ["pal.process.spawn"],
+        requiredPermissions: ["yomni.process.spawn"],
         run: (_, execution) =>
-          commands({ ...execution.context }).execute("pal.process.start", {}),
+          commands({ ...execution.context }).execute("yomni.process.start", {}),
       },
     ],
     activation.signal,
@@ -80,7 +80,7 @@ it("managed backend commands survive closing the source tool channel, then revok
       declarations: {
         consumes: {
           commands: [
-            { id: "pal.process.read", reason: "Read managed process output" },
+            { id: "yomni.process.read", reason: "Read managed process output" },
           ],
         },
       },
@@ -89,7 +89,7 @@ it("managed backend commands survive closing the source tool channel, then revok
       name: "Task",
       version: "1.0.0",
       main: "index.cjs",
-      permissions: ["pal.process.spawn"],
+      permissions: ["yomni.process.spawn"],
     },
     load: async () => ({
       activate: async (context) => {
@@ -123,15 +123,15 @@ it("managed backend commands survive closing the source tool channel, then revok
       ]),
   });
   runtime.commands.register(
-    "pal.process",
+    "yomni.process",
     [
       {
-        id: "pal.process.read",
+        id: "yomni.process.read",
         title: "read",
         visibility: "public",
         readOnly: true,
         inputSchema: { type: "object" },
-        requiredPermissions: ["pal.process.spawn"],
+        requiredPermissions: ["yomni.process.spawn"],
         run: () => "still-running",
       },
     ],
@@ -144,7 +144,7 @@ it("managed backend commands survive closing the source tool channel, then revok
       host.runBackground!(context, async (signal) => {
         const client = bind({ ...context, signal });
         await wait;
-        result = await client.execute("pal.process.read", {});
+        result = await client.execute("yomni.process.read", {});
       }),
     );
     await vi.waitFor(() =>
@@ -172,7 +172,7 @@ it("starts a child background command without inheriting an unrelated caller bud
       declarations: {
         consumes: {
           commands: [
-            { id: "pal.process.read", reason: "Read child process output" },
+            { id: "yomni.process.read", reason: "Read child process output" },
           ],
         },
       },
@@ -181,7 +181,7 @@ it("starts a child background command without inheriting an unrelated caller bud
       name: "Task",
       version: "1.0.0",
       main: "index.cjs",
-      permissions: ["pal.process.spawn"],
+      permissions: ["yomni.process.spawn"],
     },
     load: async () => ({
       activate: async (context) => {
@@ -217,14 +217,14 @@ it("starts a child background command without inheriting an unrelated caller bud
       ]),
   });
   runtime.commands.register(
-    "pal.process",
+    "yomni.process",
     [
       {
-        id: "pal.process.read",
+        id: "yomni.process.read",
         title: "read",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["pal.process.spawn"],
+        requiredPermissions: ["yomni.process.spawn"],
         run: () => "child result",
       },
     ],
@@ -243,7 +243,7 @@ it("starts a child background command without inheriting an unrelated caller bud
           tools.withContext(child, () => {
             host.runBackground!(child, async (signal) => {
               result = await bind({ ...child, signal }).execute(
-                "pal.process.read",
+                "yomni.process.read",
                 {},
               );
             });
@@ -272,17 +272,17 @@ it("rolls back a host resource when cancellation wins before result delivery", a
   const settled = vi.fn();
   const registry = new CommandRegistry(
     () => true,
-    () => ["pal.process.spawn"],
+    () => ["yomni.process.spawn"],
   );
   registry.register(
-    "pal.process",
+    "yomni.process",
     [
       {
-        id: "pal.process.start",
+        id: "yomni.process.start",
         title: "start",
         visibility: "public",
         inputSchema: { type: "object" },
-        requiredPermissions: ["pal.process.spawn"],
+        requiredPermissions: ["yomni.process.spawn"],
         run: (_, execution) => {
           execution.onResult!(settled);
           queueMicrotask(() => source.abort());
@@ -296,11 +296,11 @@ it("rolls back a host resource when cancellation wins before result delivery", a
   await expect(
     registry.executeBound(
       "example.test",
-      "pal.process.start",
+      "yomni.process.start",
       {},
       { sessionId: "s", runId: "r", signal: source.signal },
       { id: "example.test", sessionId: "s", locale: "en" },
-      ["pal.process.start"],
+      ["yomni.process.start"],
     ),
   ).rejects.toThrow();
   expect(settled).toHaveBeenCalledExactlyOnceWith(false);

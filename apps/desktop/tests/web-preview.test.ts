@@ -11,10 +11,10 @@ it("host-rendered web panels retain the native permission requirement", () => {
   const registry = new UiRegistry(() => true);
   const contribution: PluginUiContribution = {
     id: "example.browser.panel",
-    slot: "pal.ui.panel",
+    slot: "yomni.ui.panel",
     hostRenderer: "browser",
     nativeCapabilities: ["web-preview"],
-    requiredPermissions: ["pal.network.fetch"],
+    requiredPermissions: ["yomni.network.fetch"],
     render: async () => ({ title: "Browser", children: [] }),
   };
   expect(() =>
@@ -37,7 +37,7 @@ it("preview navigation only accepts credential-free HTTP(S), including explicit 
   for (const value of [
     "file:///C:/secret",
     "javascript:alert(1)",
-    "pal-plugin-ui://x",
+    "yomni-plugin-ui://x",
     "data:text/html,hi",
     "https://user:password@example.com",
     "not a url",
@@ -76,14 +76,14 @@ it("native previews require a custom panel and declared network permission", () 
   const registry = new UiRegistry(() => true);
   const contribution: PluginUiContribution = {
     id: "example.preview.panel",
-    slot: "pal.ui.panel",
+    slot: "yomni.ui.panel",
     frontend: "web",
     nativeCapabilities: ["web-preview"],
-    requiredPermissions: ["pal.network.fetch"],
+    requiredPermissions: ["yomni.network.fetch"],
     render: async () => ({ title: "Preview", children: [] }),
   };
   for (const override of [
-    { slot: "pal.tool.approval" },
+    { slot: "yomni.tool.approval" },
     { frontend: undefined },
     { requiredPermissions: [] },
     { nativeCapabilities: ["shell"] },

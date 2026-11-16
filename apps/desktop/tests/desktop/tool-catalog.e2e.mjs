@@ -70,8 +70,8 @@ const server = createServer(async (request, response) => {
     assert.equal(body.tools.length, initialResidents.length + 3);
     const names = body.tools.map((tool) => tool.function.name);
     assert(names.includes(resident));
-    assert(names.includes("pal_tool_search"));
-    assert(names.includes("pal_tool_call"));
+    assert(names.includes("yomni_tool_search"));
+    assert(names.includes("yomni_tool_call"));
     for (const id of initialResidents) assert(names.includes(id));
     assert(!JSON.stringify(body.tools).includes("Fixture capability 197"));
     const stage = requests.length % 3;
@@ -79,11 +79,11 @@ const server = createServer(async (request, response) => {
     const call =
       stage === 0
         ? {
-            name: "pal_tool_search",
+            name: "yomni_tool_search",
             arguments: JSON.stringify({ query: target }),
           }
         : {
-            name: "pal_tool_call",
+            name: "yomni_tool_call",
             arguments: JSON.stringify({ tool: target, input: { value: 197 } }),
           };
     if (stage === 1)
@@ -160,7 +160,7 @@ const run = async (sessionId, profileId) =>
           off();
           reject(new Error("Catalog run timed out"));
         }, 30000);
-        const off = window.pal.runs.onEvent((event) => {
+        const off = window.yomni.runs.onEvent((event) => {
           if (event.sessionId !== sessionId) return;
           if (event.type === "run.completed" || event.type === "run.failed") {
             clearTimeout(timer);
@@ -171,7 +171,7 @@ const run = async (sessionId, profileId) =>
           }
         });
         try {
-          const result = await window.pal.runs.start({
+          const result = await window.yomni.runs.start({
             sessionId,
             projectId: "default",
             content: "Use the last fixture capability.",
@@ -194,9 +194,9 @@ const run = async (sessionId, profileId) =>
 try {
   await launch();
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "tool-catalog-test",
       displayName: "Catalog acceptance",
       password: "isolated-tool-catalog-123",
@@ -216,16 +216,16 @@ try {
   try {
     await page.evaluate(async () => {
       for (const id of [
-        "pal.filesystem",
-        "pal.search",
-        "pal.terminal",
-        "pal.interaction",
-        "pal.todo",
-        "pal.websearch",
+        "yomni.filesystem",
+        "yomni.search",
+        "yomni.terminal",
+        "yomni.interaction",
+        "yomni.todo",
+        "yomni.websearch",
       ]) {
-        const ticket = await window.pal.plugins.prepareEnable(id, true);
+        const ticket = await window.yomni.plugins.prepareEnable(id, true);
         if (!ticket.ok) throw new Error(ticket.error.message);
-        await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+        await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
       }
     });
   } finally {
@@ -235,7 +235,7 @@ try {
     });
   }
   initialResidents = await page.evaluate(async () =>
-    (await window.pal.tools.settings()).tools
+    (await window.yomni.tools.settings()).tools
       .filter((tool) => !tool.managed && tool.loadingMode === "resident")
       .map((tool) => tool.definition.id),
   );
@@ -256,25 +256,25 @@ try {
     ].sort(),
   );
   const catalog = await page.evaluate(async (base) => {
-    await window.pal.mcp.save({
+    await window.yomni.mcp.save({
       name: "Tool catalog fixture",
       transport: "http",
       url: `${base}/mcp`,
     });
-    const server = (await window.pal.mcp.list()).find(
+    const server = (await window.yomni.mcp.list()).find(
       (item) => item.name === "Tool catalog fixture",
     );
-    await window.pal.mcp.connect(server.id, { projectId: null });
-    await window.pal.mcp.save({
+    await window.yomni.mcp.connect(server.id, { projectId: null });
+    await window.yomni.mcp.save({
       name: "Tool catalog extra",
       transport: "http",
       url: `${base}/mcp-extra`,
     });
-    const extra = (await window.pal.mcp.list()).find(
+    const extra = (await window.yomni.mcp.list()).find(
       (item) => item.name === "Tool catalog extra",
     );
-    await window.pal.mcp.connect(extra.id, { projectId: null });
-    const snapshot = await window.pal.tools.settings();
+    await window.yomni.mcp.connect(extra.id, { projectId: null });
+    const snapshot = await window.yomni.tools.settings();
     return {
       id: server.id,
       tools: snapshot.tools.filter(
@@ -297,7 +297,7 @@ try {
   await choose(title, "常驻");
   const remaining = 32 - initialResidents.length;
   await page.evaluate(
-    async (ids) => window.pal.tools.setLoadingMode(ids, "resident"),
+    async (ids) => window.yomni.tools.setLoadingMode(ids, "resident"),
     ids.slice(1, remaining),
   );
   await page.reload();
@@ -311,7 +311,7 @@ try {
   await page.keyboard.press("Escape");
   const rejected = await page.evaluate(async (id) => {
     try {
-      await window.pal.tools.setLoadingMode([id], "resident");
+      await window.yomni.tools.setLoadingMode([id], "resident");
       return false;
     } catch (error) {
       return String(error).includes("TOOL_RESIDENT_LIMIT");
@@ -322,8 +322,8 @@ try {
     await page.evaluate(
       (mode) =>
         localStorage.setItem(
-          "pal.theme",
-          JSON.stringify({ mode, lightThemeId: "pal", darkThemeId: "pal" }),
+          "yomni.theme",
+          JSON.stringify({ mode, lightThemeId: "yomni", darkThemeId: "yomni" }),
         ),
       theme,
     );
@@ -348,7 +348,7 @@ try {
     });
     await page.keyboard.press("Escape");
   }
-  await page.evaluate(() => localStorage.setItem("pal.locale", "en"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
   await page.reload();
   await page.locator('[data-workbench-id="connectors"]').click();
   await page
@@ -372,7 +372,7 @@ try {
     animations: "disabled",
   });
   await page.keyboard.press("Escape");
-  await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await page.reload();
   await openCatalog();
   await page.setViewportSize({ width: 760, height: 800 });
@@ -390,14 +390,14 @@ try {
     ),
   );
   await page.evaluate(async (ids) => {
-    await window.pal.tools.setLoadingMode(ids.slice(1, 32), "on-demand");
-    await window.pal.tools.setLoadingMode([ids[2]], "off");
-    await window.pal.approvals.setMode("full");
+    await window.yomni.tools.setLoadingMode(ids.slice(1, 32), "on-demand");
+    await window.yomni.tools.setLoadingMode([ids[2]], "off");
+    await window.yomni.approvals.setMode("full");
   }, ids);
   const saved = await page.evaluate(async (base) => {
-    const conversation = await window.pal.conversations.create("default");
+    const conversation = await window.yomni.conversations.create("default");
     if (!conversation.ok) throw new Error(conversation.error.message);
-    const profile = await window.pal.models.saveProfile({
+    const profile = await window.yomni.models.saveProfile({
       name: "Catalog fixture",
       protocol: "openai-chat",
       baseUrl: `${base}/model`,
@@ -415,7 +415,7 @@ try {
   await app.close();
   await launch();
   await attach();
-  const settings = await page.evaluate(() => window.pal.tools.settings());
+  const settings = await page.evaluate(() => window.yomni.tools.settings());
   assert.equal(
     settings.tools.find((tool) => tool.definition.id === resident)?.loadingMode,
     "resident",
@@ -433,12 +433,12 @@ try {
     "TOOL_CATALOG_OK",
   );
   const history = await page.evaluate(
-    async (id) => (await window.pal.conversations.get(id)).value,
+    async (id) => (await window.yomni.conversations.get(id)).value,
     saved.sessionId,
   );
   const calls = history.messages.flatMap((message) => message.toolCalls ?? []);
   assert.equal(calls.filter((call) => call.name === target).length, 2);
-  assert.equal(calls.filter((call) => call.name === "pal_tool_call").length, 0);
+  assert.equal(calls.filter((call) => call.name === "yomni_tool_call").length, 0);
   assert.deepEqual(
     executions.map((call) => call.name),
     ["fixture_197", "fixture_197"],

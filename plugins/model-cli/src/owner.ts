@@ -154,9 +154,9 @@ export class ModelCliOwner {
       !caller.available() ||
       caller.signal.aborted ||
       caller.readOnly ||
-      !caller.grantedPermissions.includes("pal.process.spawn") ||
+      !caller.grantedPermissions.includes("yomni.process.spawn") ||
       (caller.permissionBudget &&
-        !caller.permissionBudget.includes("pal.process.spawn"))
+        !caller.permissionBudget.includes("yomni.process.spawn"))
     )
       throw Object.assign(
         new Error(
@@ -325,8 +325,8 @@ export class ModelCliOwner {
   }
   task(raw: unknown, context: ServiceCallContext) {
     assertServiceCallPermissions(context, [
-      "pal.models.generate",
-      "pal.process.spawn",
+      "yomni.models.generate",
+      "yomni.process.spawn",
     ]);
     const value =
       raw as import("@yomni/contracts/model-cli").ModelConnectionTaskRequest;
@@ -419,8 +419,8 @@ export class ModelCliOwner {
     context: ServiceCallContext,
   ): AsyncIterable<ModelCliEvent> {
     assertServiceCallPermissions(context, [
-      "pal.models.generate",
-      "pal.process.spawn",
+      "yomni.models.generate",
+      "yomni.process.spawn",
     ]);
     const input = runInput.parse(raw) as unknown as ModelCliRunInput;
     if (

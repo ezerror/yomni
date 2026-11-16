@@ -11,7 +11,7 @@ await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "pal.interaction": true },
+    global: { "yomni.interaction": true },
     projects: {},
   }),
 );
@@ -70,7 +70,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Test",
         protocol: "openai-chat",
         baseUrl,

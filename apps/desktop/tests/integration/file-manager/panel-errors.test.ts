@@ -10,7 +10,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 it("keeps the file manager view when the root is renamed and recovers on refresh", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-panel-error-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-panel-error-"));
   roots.push(root);
   const original = join(root, "project");
   await mkdir(original);
@@ -30,7 +30,7 @@ it("keeps the file manager view when the root is renamed and recovers on refresh
   expect((next.data as any).rootEntries).toHaveLength(1);
 });
 it("keeps a working tree when the requested file is missing", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-file-error-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-file-error-"));
   roots.push(root);
   await writeFile(join(root, "existing.txt"), "hello");
   const { render, run, context, request } = await panel(root);

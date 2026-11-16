@@ -15,13 +15,13 @@ import {
   type ImageCodecTransformResult,
 } from "@yomni/contracts/image-codec";
 
-export const ELECTRON_PLATFORM_OWNER = "pal.platform-electron";
+export const ELECTRON_PLATFORM_OWNER = "yomni.platform-electron";
 export const PLATFORM_SHELL_CONTRACT = {
-  contract: "pal.platform.shell",
+  contract: "yomni.platform.shell",
   apiVersion: 1,
 } as const;
 export const PLATFORM_OPENERS_CONTRACT = {
-  contract: "pal.openers.registry",
+  contract: "yomni.openers.registry",
   apiVersion: 1,
 } as const;
 
@@ -93,7 +93,7 @@ const windowSlots: readonly import("@yomni/contracts").PluginSlotDefinition[] =
     },
   ];
 const group = {
-  id: "pal.platform",
+  id: "yomni.platform",
   title: "Desktop platform",
   locales: { zh: { title: "桌面平台" } },
 };
@@ -111,10 +111,10 @@ export function electronPlatformSource(
       main: "embedded",
       category: "system",
       permissions: [
-        "pal.process.spawn",
-        "pal.fs.read",
-        "pal.storage.read",
-        "pal.storage.write",
+        "yomni.process.spawn",
+        "yomni.fs.read",
+        "yomni.storage.read",
+        "yomni.storage.write",
       ],
       contributions: ["services", "kinds", "slots"],
       provides: {
@@ -401,7 +401,7 @@ export function electronPlatformSource(
                 ...PLATFORM_APPLICATION_CONTRACT,
                 methods: {
                   info: {
-                    requiredPermissions: ["pal.fs.read"],
+                    requiredPermissions: ["yomni.fs.read"],
                     call: async (raw) => {
                       emptyInput.parse(raw);
                       if (!ports.application)
@@ -412,7 +412,7 @@ export function electronPlatformSource(
                     },
                   },
                   quit: {
-                    requiredPermissions: ["pal.process.spawn"],
+                    requiredPermissions: ["yomni.process.spawn"],
                     call: async (raw) => {
                       emptyInput.parse(raw);
                       if (!ports.application)
@@ -428,7 +428,7 @@ export function electronPlatformSource(
                 ...IMAGE_CODEC_CONTRACT,
                 methods: {
                   transform: {
-                    requiredPermissions: ["pal.fs.read"],
+                    requiredPermissions: ["yomni.fs.read"],
                     call: async (raw, context) => {
                       const input = z
                         .object({
@@ -447,7 +447,7 @@ export function electronPlatformSource(
                     },
                   },
                   inspect: {
-                    requiredPermissions: ["pal.fs.read"],
+                    requiredPermissions: ["yomni.fs.read"],
                     call: async (raw, context) => {
                       const { bytes } = z
                         .object({ bytes: z.instanceof(Uint8Array) })
@@ -465,7 +465,7 @@ export function electronPlatformSource(
                 ...SECURE_STORAGE_CONTRACT,
                 methods: {
                   status: {
-                    requiredPermissions: ["pal.storage.read"],
+                    requiredPermissions: ["yomni.storage.read"],
                     call: async (raw) => {
                       emptyInput.parse(raw);
                       return {
@@ -474,7 +474,7 @@ export function electronPlatformSource(
                     },
                   },
                   encrypt: {
-                    requiredPermissions: ["pal.storage.write"],
+                    requiredPermissions: ["yomni.storage.write"],
                     call: async (raw, context) => {
                       const { value } = plaintextInput.parse(raw);
                       context.signal.throwIfAborted();
@@ -486,7 +486,7 @@ export function electronPlatformSource(
                     },
                   },
                   decrypt: {
-                    requiredPermissions: ["pal.storage.read"],
+                    requiredPermissions: ["yomni.storage.read"],
                     call: async (raw, context) => {
                       const { ciphertext } = ciphertextInput.parse(raw);
                       context.signal.throwIfAborted();
@@ -503,7 +503,7 @@ export function electronPlatformSource(
                 ...PLATFORM_SHELL_CONTRACT,
                 methods: {
                   openExternal: {
-                    requiredPermissions: ["pal.process.spawn"],
+                    requiredPermissions: ["yomni.process.spawn"],
                     async call(raw, scope) {
                       const { url } = externalInput.parse(raw);
                       scope.signal.throwIfAborted();
@@ -513,7 +513,7 @@ export function electronPlatformSource(
                     },
                   },
                   openPath: {
-                    requiredPermissions: ["pal.process.spawn"],
+                    requiredPermissions: ["yomni.process.spawn"],
                     async call(raw, scope) {
                       const { path } = pathInput.parse(raw);
                       scope.signal.throwIfAborted();
@@ -526,7 +526,7 @@ export function electronPlatformSource(
                 ...PLATFORM_OPENERS_CONTRACT,
                 methods: {
                   list: {
-                    requiredPermissions: ["pal.fs.read"],
+                    requiredPermissions: ["yomni.fs.read"],
                     async call(raw, scope) {
                       emptyInput.parse(raw);
                       scope.signal.throwIfAborted();
@@ -534,7 +534,7 @@ export function electronPlatformSource(
                     },
                   },
                   open: {
-                    requiredPermissions: ["pal.process.spawn"],
+                    requiredPermissions: ["yomni.process.spawn"],
 
                     async call(raw, scope) {
                       const { id, path } = openerInput.parse(raw);

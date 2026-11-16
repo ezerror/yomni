@@ -102,20 +102,20 @@ it.each(keys)(
   },
 );
 const slots: PluginUiContribution["slot"][] = [
-  "pal.ui.panel",
-  "pal.ui.workbench",
-  "pal.conversation.before-composer",
-  "pal.conversation.header",
-  "pal.conversation.composer",
-  "pal.conversation.composer.dock",
-  "pal.sidebar.footer.action",
-  "pal.settings.general.item",
-  "pal.settings.theme.item",
-  "pal.composer.environment",
-  "pal.conversation.stage",
-  "pal.window.overlay",
-  "pal.tool.result",
-  "pal.tool.approval",
+  "yomni.ui.panel",
+  "yomni.ui.workbench",
+  "yomni.conversation.before-composer",
+  "yomni.conversation.header",
+  "yomni.conversation.composer",
+  "yomni.conversation.composer.dock",
+  "yomni.sidebar.footer.action",
+  "yomni.settings.general.item",
+  "yomni.settings.theme.item",
+  "yomni.composer.environment",
+  "yomni.conversation.stage",
+  "yomni.window.overlay",
+  "yomni.tool.result",
+  "yomni.tool.approval",
 ];
 it.each(slots)("requires the exact UI slot declaration for %s", (slot) => {
   const contributions: PluginContributions = {
@@ -178,7 +178,7 @@ it("publishes no declared commands when another contribution is undeclared", asy
         ui: [
           {
             id: manifest.id + ".card",
-            slot: "pal.conversation.header",
+            slot: "yomni.conversation.header",
             requiredPermissions: [],
             render: async () => ({ title: "Card", children: [] }),
           },
@@ -272,10 +272,10 @@ it.each([false, true])(
     runtime.add({
       manifest: {
         ...manifest,
-        extensions: declared ? ["pal.conversation.header"] : ["pal.ui.panel"],
+        extensions: declared ? ["yomni.conversation.header"] : ["yomni.ui.panel"],
         hostRenderers: { entry: { root: "ui", entry: "entry.js" } },
         declarations: {
-          provides: { ui: [{ id, slot: "pal.conversation.header" }] },
+          provides: { ui: [{ id, slot: "yomni.conversation.header" }] },
         },
       },
       load: async () => ({
@@ -283,7 +283,7 @@ it.each([false, true])(
           ui: [
             {
               id,
-              slot: "pal.conversation.header",
+              slot: "yomni.conversation.header",
               hostRenderer: "entry",
               requiredPermissions: [],
               render,
@@ -407,13 +407,13 @@ it("accepts all fifteen UI declarations and rejects duplicates and unknown contr
   expect(
     parsePluginManifest({
       ...manifest,
-      extensions: [...slots, "pal.ui.settings"],
+      extensions: [...slots, "yomni.ui.settings"],
     }).extensions,
   ).toHaveLength(15);
   expect(() =>
     parsePluginManifest({
       ...manifest,
-      extensions: ["pal.ui.panel", "pal.ui.panel"],
+      extensions: ["yomni.ui.panel", "yomni.ui.panel"],
     }),
   ).toThrow("extensions");
   expect(() =>
@@ -444,7 +444,7 @@ it("requires dedicated catalogs rather than accepting similarly named UI declara
   for (const key of ["tools", "skills"] as const)
     expect(() =>
       validateAgentContributions(
-        { ...manifest, extensions: ["pal.ui.settings"] },
+        { ...manifest, extensions: ["yomni.ui.settings"] },
         { [key]: contributions[key] },
       ),
     ).toThrow(`Undeclared contribution: ${key}`);
@@ -504,7 +504,7 @@ it.each(["inherited", "non-enumerable", "getter"])(
     const ui = [
       {
         id: manifest.id + ".card",
-        slot: "pal.conversation.header",
+        slot: "yomni.conversation.header",
         requiredPermissions: [],
         render: vi.fn(async () => ({ title: "Card", children: [] })),
       },

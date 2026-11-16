@@ -224,7 +224,7 @@ it("restores cached history before paint and never saves the outgoing chat into 
   render("assistant");
   expect(
     storage.has(
-      'pal:last-mode-conversation:["account","assistant","independent"]',
+      'yomni:last-mode-conversation:["account","assistant","independent"]',
     ),
   ).toBe(false);
   hook = render("assistant");
@@ -238,7 +238,7 @@ it("restores cached history before paint and never saves the outgoing chat into 
   expect(hook.restoring).toBe(false);
   expect(
     storage.get(
-      'pal:last-mode-conversation:["account","coding","independent"]',
+      'yomni:last-mode-conversation:["account","coding","independent"]',
     ),
   ).toBe("coding-chat");
   refresh.resolve(history("coding-chat"));

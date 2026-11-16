@@ -7,7 +7,7 @@ import { localPluginSource } from "../src/main/plugins/local-plugin-source";
 import type { ToolContext } from "@yomni/contracts/agent";
 
 it("activates migrated pets and voice with real declarations and command dispatch", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-runtime-plugins-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-runtime-plugins-"));
   const runtime: PluginRuntime = new PluginRuntime(
     [
       {
@@ -42,13 +42,13 @@ it("activates migrated pets and voice with real declarations and command dispatc
     for (const name of ["content", "pets", "voice-input"])
       runtime.add(await localPluginSource(resolve(`../../plugins/${name}`)));
     await runtime.reconcile(
-      new Set(["pal.content", "pal.pets", "pal.voice-input"]),
+      new Set(["yomni.content", "yomni.pets", "yomni.voice-input"]),
     );
     expect(
       runtime
         .list()
         .filter((entry) =>
-          ["pal.pets", "pal.voice-input"].includes(entry.manifest.id),
+          ["yomni.pets", "yomni.voice-input"].includes(entry.manifest.id),
         )
         .map((entry) => ({
           id: entry.manifest.id,
@@ -56,11 +56,11 @@ it("activates migrated pets and voice with real declarations and command dispatc
           error: entry.error,
         })),
     ).toEqual([
-      { id: "pal.pets", state: "active", error: undefined },
-      { id: "pal.voice-input", state: "active", error: undefined },
+      { id: "yomni.pets", state: "active", error: undefined },
+      { id: "yomni.voice-input", state: "active", error: undefined },
     ]);
     expect(runtime.commands.list("p").map((command) => command.id)).toEqual([
-      "pal.pets.show",
+      "yomni.pets.show",
     ]);
     const signal = new AbortController().signal;
     const context = {
@@ -71,12 +71,12 @@ it("activates migrated pets and voice with real declarations and command dispatc
     };
     expect(
       await runtime.commands.executeBound(
-        "pal.pets",
-        "pal.pets.snapshot",
+        "yomni.pets",
+        "yomni.pets.snapshot",
         {},
         context,
         { id: "settings", locale: "zh-CN", sessionId: "s" },
-        ["pal.pets.snapshot"],
+        ["yomni.pets.snapshot"],
       ),
     ).toMatchObject({
       pets: [{ name: "小橘", version: 3, builtin: true }],
@@ -84,12 +84,12 @@ it("activates migrated pets and voice with real declarations and command dispatc
     });
     await expect(
       runtime.commands.executeBound(
-        "pal.voice-input",
-        "pal.voice-input.transcribe",
+        "yomni.voice-input",
+        "yomni.voice-input.transcribe",
         { locale: "zh-CN", query: "你好 世界", audioTask: "polish" },
         context,
         { id: "microphone", locale: "zh-CN", sessionId: "s" },
-        ["pal.voice-input.transcribe"],
+        ["yomni.voice-input.transcribe"],
       ),
     ).resolves.toEqual([{ type: "insertText", text: "你好世界" }]);
     await runtime.reconcile(new Set());

@@ -6,17 +6,17 @@ export function registerWebPreview(
   surfaces: SurfaceService,
 ): WebPreviewService {
   const service = new WebPreviewService(surfaces);
-  ipcMain.handle("pal.frontend.web-capture", (event) => {
+  ipcMain.handle("yomni.frontend.web-capture", (event) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.capture(event.sender);
   });
-  ipcMain.handle("pal.frontend.web-command", (event, input: unknown) => {
+  ipcMain.handle("yomni.frontend.web-command", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     return service.command(event.sender, commandSchema.parse(input));
   });
-  ipcMain.handle("pal.frontend.web-layout", (event, input: unknown) => {
+  ipcMain.handle("yomni.frontend.web-layout", (event, input: unknown) => {
     if (event.senderFrame !== event.sender.mainFrame)
       throw new Error("Top frame required");
     service.layout(event.sender, rectangleSchema.parse(input));

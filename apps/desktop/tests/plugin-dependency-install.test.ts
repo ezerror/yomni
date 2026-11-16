@@ -27,7 +27,7 @@ function pack(name: string, extra: Partial<PluginManifest> = {}) {
   return { manifest, entry };
 }
 const role = pack("subagents", {
-  permissions: ["pal.storage.read"],
+  permissions: ["yomni.storage.read"],
   provides: {
     "example.subagents.roles": {
       contract: "example.agent-roles",

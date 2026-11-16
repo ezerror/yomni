@@ -19,7 +19,7 @@ import { usePanels } from "@yomni/ui-runtime";
 import { collectCommands, type HostCommand } from "./command-catalog";
 import { conversationApi } from "./conversation-api";
 
-const RECENT_KEY = "pal.recent-commands";
+const RECENT_KEY = "yomni.recent-commands";
 
 function readRecent(): string[] {
   try {
@@ -54,7 +54,7 @@ export function CommandPalette({
   onConversation: (item: ConversationSummary) => void;
 }): React.JSX.Element {
   const { i18n } = useTranslation("core");
-  const descriptors = useUiPosition("pal.ui.panel");
+  const descriptors = useUiPosition("yomni.ui.panel");
   const panels = usePanels();
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState(readRecent);
@@ -88,10 +88,10 @@ export function CommandPalette({
     };
     const show = () => setOpen(true);
     window.addEventListener("keydown", key);
-    window.addEventListener("pal.open-command-palette", show);
+    window.addEventListener("yomni.open-command-palette", show);
     return () => {
       window.removeEventListener("keydown", key);
-      window.removeEventListener("pal.open-command-palette", show);
+      window.removeEventListener("yomni.open-command-palette", show);
     };
   }, []);
   useEffect(() => {

@@ -13,7 +13,7 @@ const product = join(evidence, "product");
 let source = process.argv[2];
 if (!source) {
   const runs = (await readdir(resolve("release")))
-    .filter((name) => /^(?:yomni|pal)-\d+$/.test(name))
+    .filter((name) => /^(?:yomni|yomni)-\d+$/.test(name))
     .sort()
     .reverse();
   for (const run of runs) {
@@ -123,7 +123,7 @@ try {
   await expect
     .poll(
       () =>
-        page.evaluate(() => window.pal.updates.snapshot().then((s) => s.phase)),
+        page.evaluate(() => window.yomni.updates.snapshot().then((s) => s.phase)),
       { timeout: 30000 },
     )
     .toBe("available");
@@ -139,7 +139,7 @@ try {
   await expect
     .poll(() =>
       page.evaluate(() =>
-        window.pal.updates.snapshot().then((s) => s.progress),
+        window.yomni.updates.snapshot().then((s) => s.progress),
       ),
     )
     .toBeGreaterThan(0);
@@ -150,7 +150,7 @@ try {
   await expect
     .poll(
       () =>
-        page.evaluate(() => window.pal.updates.snapshot().then((s) => s.phase)),
+        page.evaluate(() => window.yomni.updates.snapshot().then((s) => s.phase)),
       { timeout: 15000 },
     )
     .toBe("ready");
@@ -166,7 +166,7 @@ try {
   await expect
     .poll(() =>
       reopened.evaluate(() =>
-        window.pal.updates.snapshot().then((s) => s.phase),
+        window.yomni.updates.snapshot().then((s) => s.phase),
       ),
     )
     .toBe("ready");

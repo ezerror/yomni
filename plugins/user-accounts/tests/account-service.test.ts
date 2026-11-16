@@ -20,7 +20,7 @@ const codec = {
 async function fixture() {
   const root = join(process.cwd(), ".tmp");
   await mkdir(root, { recursive: true });
-  const directory = await mkdtemp(join(root, "pal-personal-auth-"));
+  const directory = await mkdtemp(join(root, "yomni-personal-auth-"));
   cleanup.push(() => rm(directory, { recursive: true, force: true }));
   const backend = authBackend();
   const changes = vi.fn();

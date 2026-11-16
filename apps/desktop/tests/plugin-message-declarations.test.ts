@@ -9,10 +9,10 @@ const base = {
   name: "Cards",
   version: "1.0.0",
   main: "index.cjs",
-  extensions: ["pal.ui.panel"],
+  extensions: ["yomni.ui.panel"],
   hostRenderers: { card: { root: "ui", entry: "card.js" } },
 };
-const entry = { id: "example.cards.panel", slot: "pal.ui.panel" };
+const entry = { id: "example.cards.panel", slot: "yomni.ui.panel" };
 const command = {
   id: "example.cards.read",
   title: "Read",
@@ -74,7 +74,7 @@ it.each([
           ui: [
             {
               ...entry,
-              slot: "pal.ui.panel",
+              slot: "yomni.ui.panel",
               hostRenderer: "card",
               messagePresentation: true,
               requiredPermissions: [],
@@ -118,7 +118,7 @@ it.each([
   },
 );
 
-it.each(["pal.ui.panel"])(
+it.each(["yomni.ui.panel"])(
   "accepts declared message rendering with %s and revokes it on disable",
   async (slot) => {
     const manifest = parsePluginManifest({
@@ -139,7 +139,7 @@ it.each(["pal.ui.panel"])(
           ui: [
             {
               ...entry,
-              slot: "pal.ui.panel",
+              slot: "yomni.ui.panel",
               hostRenderer: "card",
               messagePresentation: true,
               requiredPermissions: [],
@@ -189,7 +189,7 @@ it.each(["pal.ui.panel"])(
 it("validates message declaration types and rejects non-panel declarations", () => {
   for (const invalid of [
     { ...entry, messagePresentation: "true" },
-    { ...entry, slot: "pal.conversation.header", messagePresentation: true },
+    { ...entry, slot: "yomni.conversation.header", messagePresentation: true },
   ]) {
     expect(() =>
       parsePluginManifest({
@@ -206,7 +206,7 @@ it("rejects an ordinary legacy panel without declarations", () => {
       ui: [
         {
           ...entry,
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           requiredPermissions: [],
           render: async () => ({ title: "Panel", children: [] }),
         },

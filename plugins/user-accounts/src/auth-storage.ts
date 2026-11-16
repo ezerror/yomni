@@ -20,7 +20,7 @@ export class AuthStorage {
     url: string,
     private readonly codec: SessionCodec,
   ) {
-    this.key = `pal-auth-${createHash("sha256").update(url).digest("hex").slice(0, 24)}`;
+    this.key = `yomni-auth-${createHash("sha256").update(url).digest("hex").slice(0, 24)}`;
     this.file = join(directory, `${this.key}.json`);
   }
   private serialize<T>(operation: () => Promise<T>): Promise<T> {

@@ -17,7 +17,7 @@ import {
   __bindPluginModule,
 } from "@yomni/plugin-sdk";
 import { activate } from "../src/index";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import packageJson from "../package.json";
 
 const manifest = parsePluginPackage(packageJson, declaration).manifest;
@@ -35,7 +35,7 @@ afterEach(async () => {
   for (const close of closing.splice(0).reverse()) await close();
 });
 async function fixture() {
-  const storagePath = await mkdtemp(join(tmpdir(), "pal-imagegen-test-"));
+  const storagePath = await mkdtemp(join(tmpdir(), "yomni-imagegen-test-"));
   closing.push(() => rm(storagePath, { recursive: true, force: true }));
   let revision = 0,
     values: Record<string, string> = { provider: "openai" };
@@ -77,24 +77,24 @@ async function fixture() {
   );
   runtime.add({
     manifest: parsePluginManifest({
-      id: "pal.content",
+      id: "yomni.content",
       name: "Resource protocol fixture",
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.fs.read", "pal.fs.write"],
+      permissions: ["yomni.fs.read", "yomni.fs.write"],
       declarations: {},
       provides: {
-        "pal.content.read": {
-          contract: "pal.content.resources.read",
+        "yomni.content.read": {
+          contract: "yomni.content.resources.read",
           apiVersion: 1,
         },
-        "pal.content.write": {
-          contract: "pal.content.resources.write",
+        "yomni.content.write": {
+          contract: "yomni.content.resources.write",
           apiVersion: 1,
         },
-        "pal.content.files": {
-          contract: "pal.filesystem.bytes",
+        "yomni.content.files": {
+          contract: "yomni.filesystem.bytes",
           apiVersion: 1,
         },
       },
@@ -102,12 +102,12 @@ async function fixture() {
     load: async () => ({
       activate: async () => ({
         services: {
-          "pal.content.read": {
-            contract: "pal.content.resources.read",
+          "yomni.content.read": {
+            contract: "yomni.content.resources.read",
             apiVersion: 1,
             methods: {
               read: {
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 call: async () => {
                   await resources("resources.read");
                   return {
@@ -118,25 +118,25 @@ async function fixture() {
               },
             },
           },
-          "pal.content.write": {
-            contract: "pal.content.resources.write",
+          "yomni.content.write": {
+            contract: "yomni.content.resources.write",
             apiVersion: 1,
             methods: Object.fromEntries(
               ["prepare", "save", "remove"].map((method) => [
                 method,
                 {
-                  requiredPermissions: ["pal.fs.write"],
+                  requiredPermissions: ["yomni.fs.write"],
                   call: async () => resources(`resources.${method}`),
                 },
               ]),
             ),
           },
-          "pal.content.files": {
-            contract: "pal.filesystem.bytes",
+          "yomni.content.files": {
+            contract: "yomni.filesystem.bytes",
             apiVersion: 1,
             methods: {
               read: {
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 call: async () => ({
                   bytes: Uint8Array.from(Buffer.from(png, "base64")),
                 }),
@@ -155,10 +155,10 @@ async function fixture() {
       apiVersion: 1,
       main: "embedded",
       declarations: {},
-      permissions: ["pal.models.generate", "pal.process.spawn"],
+      permissions: ["yomni.models.generate", "yomni.process.spawn"],
       provides: {
         "example.native-images.tasks": {
-          contract: "pal.models.connection-tasks",
+          contract: "yomni.models.connection-tasks",
           apiVersion: 1,
         },
       },
@@ -168,22 +168,22 @@ async function fixture() {
         activate: async () => ({
           services: {
             "example.native-images.tasks": {
-              contract: "pal.models.connection-tasks",
+              contract: "yomni.models.connection-tasks",
               apiVersion: 1,
               methods: {
                 list: {
-                  requiredPermissions: ["pal.models.generate"],
+                  requiredPermissions: ["yomni.models.generate"],
                   call: async () => [],
                 },
                 run: {
                   requiredPermissions: [
-                    "pal.models.generate",
-                    "pal.process.spawn",
+                    "yomni.models.generate",
+                    "yomni.process.spawn",
                   ],
                   call: async (input, call) => {
                     assertServiceCallPermissions(call, [
-                      "pal.models.generate",
-                      "pal.process.spawn",
+                      "yomni.models.generate",
+                      "yomni.process.spawn",
                     ]);
                     return task(input);
                   },
@@ -199,7 +199,7 @@ async function fixture() {
     await readFile(new URL("package.json", managerRoot), "utf8"),
   );
   const managerDeclaration = JSON.parse(
-    await readFile(new URL("pal-manifest.json", managerRoot), "utf8"),
+    await readFile(new URL("yomni-manifest.json", managerRoot), "utf8"),
   );
   runtime.add({
     manifest: parsePluginPackage(managerPkg, managerDeclaration).manifest,
@@ -221,35 +221,35 @@ async function fixture() {
       main: "embedded",
       declarations: {},
       permissions: [
-        "pal.agent-tools.read",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
-        "pal.storage.read",
+        "yomni.agent-tools.read",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
+        "yomni.storage.read",
       ],
       consumes: {
         skillSource: {
-          contract: "pal.skills.source",
+          contract: "yomni.skills.source",
           apiVersion: 1,
           autoBind: true,
         },
         toolCatalog: {
-          contract: "pal.agent-tools.catalog",
+          contract: "yomni.agent-tools.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         toolExecution: {
-          contract: "pal.agent-tools.execution",
+          contract: "yomni.agent-tools.execution",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
         },
         toolManagement: {
-          contract: "pal.agent-tools.management",
+          contract: "yomni.agent-tools.management",
           apiVersion: 1,
           autoBind: true,
         },
         tools: {
-          contract: "pal.tools.provider",
+          contract: "yomni.tools.provider",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
@@ -269,8 +269,8 @@ async function fixture() {
       manifest.id,
       "example.native-images",
       "example.image-consumer",
-      "pal.agent-tools",
-      "pal.content",
+      "yomni.agent-tools",
+      "yomni.content",
     ]),
   );
   expect(
@@ -341,8 +341,8 @@ it("activates through public services and keeps API mode independent of process 
   };
   expect(skills.skills).toEqual([
     expect.objectContaining({
-      id: "pal.imagegen.imagegen",
-      invocationId: "pal.imagegen",
+      id: "yomni.imagegen.imagegen",
+      invocationId: "yomni.imagegen",
     }),
   ]);
   expect(
@@ -354,20 +354,20 @@ it("activates through public services and keeps API mode independent of process 
   const catalog = await f.catalog();
   expect(catalog.definitions[0]?.id).toBe("image_generate");
   expect(catalog.definitions[0]?.requiredPermissions).not.toContain(
-    "pal.process.spawn",
+    "yomni.process.spawn",
   );
   expect(
     await f.runtime.settingsCommand(
       manifest.id,
       null,
-      "pal.imagegen.status",
+      "yomni.imagegen.status",
       {},
     ),
   ).toEqual({ configured: false, connections: [] });
   await f.runtime.settingsCommand(
     manifest.id,
     null,
-    "pal.imagegen.credentials.save",
+    "yomni.imagegen.credentials.save",
     { key: "secret" },
   );
   expect(f.storage.setSecret).toHaveBeenCalledWith("openai-api-key", "secret");
@@ -377,7 +377,7 @@ it("snapshots authorized reference bytes into the native service and never falls
   f.setProvider("codex-cli");
   const prepared = await f.prepare();
   expect(prepared.definitions[0]?.requiredPermissions).toContain(
-    "pal.process.spawn",
+    "yomni.process.spawn",
   );
   expect(await f.execute(prepared)).toMatchObject({ path: "saved.png" });
   expect(f.task).toHaveBeenCalledWith(

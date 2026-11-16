@@ -7,7 +7,7 @@ import { frontendAssets } from "../src/main/plugins/frontend-assets";
 import { parsePluginManifest } from "../../../packages/plugin-host/src/manifest";
 
 test("trusted host renderer loads complete modules beyond the former asset caps", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-host-assets-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-host-assets-"));
   try {
     await mkdir(join(root, "ui"));
     const manifest = parsePluginManifest({

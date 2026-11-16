@@ -26,14 +26,14 @@ it("activates the shipped review panel with every callable command permission an
     packages,
     join(packages, "../artifacts/bundled-plugins"),
     "0.1.2",
-    ["pal.git"],
+    ["yomni.git"],
   );
   const directory = join(unpacked, "git");
   const manifest = parsePluginManifest(readPluginManifest(directory));
   const plugin = createRequire(import.meta.url)(
     join(directory, manifest.main!),
   ) as PluginModule;
-  const root = await mkdtemp(join(tmpdir(), "pal-git-register-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-git-register-"));
   const runtime = new AgentPluginRuntime(
     new ToolRegistry(),
     () => true,
@@ -72,10 +72,10 @@ it("activates the shipped review panel with every callable command permission an
     expect(runtime.available(manifest.id)).toBe(true);
     const panel = runtime.ui
       .list("p")
-      .find((item) => item.id === "pal.git.panel");
+      .find((item) => item.id === "yomni.git.panel");
     expect(panel).toBeDefined();
-    expect(panel?.commands).toContain("pal.clipboard.write");
-    expect(panel?.commands).toContain("pal.files.open");
+    expect(panel?.commands).toContain("yomni.clipboard.write");
+    expect(panel?.commands).toContain("yomni.files.open");
     const context = {
       projectId: "p",
       sessionId: "s",
@@ -84,10 +84,10 @@ it("activates the shipped review panel with every callable command permission an
     };
     await runtime.commands.executeBound(
       manifest.id,
-      "pal.clipboard.write",
+      "yomni.clipboard.write",
       { text: "exact copied patch" },
       context,
-      { id: "pal.git.panel", sessionId: "s", locale: "en" },
+      { id: "yomni.git.panel", sessionId: "s", locale: "en" },
       panel!.commands!,
     );
     expect(copied).toBe("exact copied patch");
@@ -105,14 +105,14 @@ it("activates the shipped file manager as an explicit provider and routes the ho
     packages,
     join(packages, "../artifacts/bundled-plugins"),
     "0.1.2",
-    ["pal.file-manager"],
+    ["yomni.file-manager"],
   );
   const directory = join(unpacked, "file-manager");
   const manifest = parsePluginManifest(readPluginManifest(directory));
   const plugin = createRequire(import.meta.url)(
     join(directory, manifest.main!),
   ) as PluginModule;
-  const root = await mkdtemp(join(tmpdir(), "pal-file-provider-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-file-provider-"));
   const opened: { id: string; resource: string | undefined }[] = [];
   const runtime = new AgentPluginRuntime(
     new ToolRegistry(),
@@ -166,18 +166,18 @@ it("activates the shipped file manager as an explicit provider and routes the ho
     expect(
       runtime.providers
         .catalog(context)
-        .find((item) => item.id === "pal.files.open")?.providers,
-    ).toEqual([{ id: "pal.file-manager.panel", title: "File Manager" }]);
+        .find((item) => item.id === "yomni.files.open")?.providers,
+    ).toEqual([{ id: "yomni.file-manager.panel", title: "File Manager" }]);
     expect(
       await runtime.commands.executeHost(
-        "pal.files.open",
+        "yomni.files.open",
         { path: "guide.md" },
         context,
         { id: "native.file", sessionId: "s", locale: "en" },
       ),
     ).toEqual({ opened: true });
     expect(opened).toHaveLength(1);
-    expect(opened[0]?.id).toBe("pal.file-manager.panel");
+    expect(opened[0]?.id).toBe("yomni.file-manager.panel");
     expect(JSON.parse(opened[0]!.resource!)).toMatchObject({
       path: join(root, "guide.md"),
     });

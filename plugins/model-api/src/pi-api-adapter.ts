@@ -42,7 +42,7 @@ export function piApiModel(
       ? "anthropic"
       : deepseek
         ? "deepseek"
-        : (options.providerId ?? "pal-api"),
+        : (options.providerId ?? "yomni-api"),
     baseUrl: anthropic
       ? endpoint.replace(/\/v1\/messages$/, "").replace(/\/messages$/, "")
       : endpoint.replace(/\/chat\/completions$/, ""),
@@ -142,7 +142,7 @@ export async function createApiModelAdapter(
     model,
     options.reasoningEffort,
     {
-      apiKey: options.apiKey || "pal-no-key",
+      apiKey: options.apiKey || "yomni-no-key",
       headers: {
         ...(options.apiKey ? {} : { Authorization: null, "x-api-key": null }),
         ...options.headers,

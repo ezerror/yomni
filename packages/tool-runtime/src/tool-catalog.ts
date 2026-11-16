@@ -18,7 +18,7 @@ export const toolSearchDefinition: ToolDefinition = {
   id: TOOL_SEARCH_NAME,
   title: "Find tools",
   description:
-    "Find available tools by exact name or describe the capability you need. Returns full input schemas for up to 8 matches. Use this before calling an on-demand tool through pal_tool_call. An empty query browses the catalog; use nextOffset to continue. Only tools available to this conversation are included.",
+    "Find available tools by exact name or describe the capability you need. Returns full input schemas for up to 8 matches. Use this before calling an on-demand tool through yomni_tool_call. An empty query browses the catalog; use nextOffset to continue. Only tools available to this conversation are included.",
   inputSchema: {
     type: "object",
     properties: {
@@ -38,7 +38,7 @@ export const toolCallDefinition: ToolDefinition = {
   id: TOOL_CALL_NAME,
   title: "Call a tool",
   description:
-    "Call an on-demand tool after reading its full definition from pal_tool_search. Set tool to its exact name and input to arguments matching its schema. If the definition is no longer visible after context compaction, find it again first. The original tool's permissions and approval still apply.",
+    "Call an on-demand tool after reading its full definition from yomni_tool_search. Set tool to its exact name and input to arguments matching its schema. If the definition is no longer visible after context compaction, find it again first. The original tool's permissions and approval still apply.",
   inputSchema: {
     type: "object",
     properties: {
@@ -128,7 +128,7 @@ export class ToolCatalogExecutor implements AgentToolExecutor {
           return JSON.stringify({
             error: "INVALID_ARGUMENTS",
             message:
-              "Read the tool definition again with pal_tool_search, or provide a valid result page reference and offset.",
+              "Read the tool definition again with yomni_tool_search, or provide a valid result page reference and offset.",
           });
       }
     }

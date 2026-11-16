@@ -14,17 +14,17 @@ export async function startDesktop({
 } = {}) {
   const root = resolve(import.meta.dirname, ".."),
     host = resolve(
-      (process.env.YOMNI_HOST_WORKSPACE ?? process.env.PAL_HOST_WORKSPACE) || resolve(root, "../.."),
+      (process.env.YOMNI_HOST_WORKSPACE) || resolve(root, "../.."),
       "apps/desktop",
     );
   const hostRequire = createRequire(join(host, "package.json"));
-  const data = await mkdtemp(join(tmpdir(), "pal-knowledge-filesystem-"));
+  const data = await mkdtemp(join(tmpdir(), "yomni-knowledge-filesystem-"));
   const { prepareBundledPlugins } = await import(
     pathToFileURL(resolve(host, "../../tools/bundled-plugins.mjs")).href
   );
   const bundled = await prepareBundledPlugins([
-    "pal.default-agent",
-    "pal.knowledge",
+    "yomni.default-agent",
+    "yomni.knowledge",
   ]);
   for (const directory of ["default-agent", "knowledge"])
     await cp(join(bundled, directory), join(data, "plugins", directory), {
@@ -99,12 +99,12 @@ export async function startDesktop({
       });
     }, file);
     const result = await page.evaluate(() =>
-      window.pal.plugins.market.importPackage(),
+      window.yomni.plugins.market.importPackage(),
     );
     assert(result.ok, JSON.stringify(result));
     if (result.value?.token) {
       const installed = await page.evaluate(
-        (token) => window.pal.plugins.market.confirmInstall(token),
+        (token) => window.yomni.plugins.market.confirmInstall(token),
         result.value.token,
       );
       assert(installed.ok, JSON.stringify(installed));
@@ -113,14 +113,14 @@ export async function startDesktop({
   const setEnabled = async (enabled) => {
     const result = await page.evaluate(async (enabled) => {
       if (!enabled)
-        return window.pal.plugins.setEnabled("pal.knowledge", false);
-      const ticket = await window.pal.plugins.prepareEnable(
-        "pal.knowledge",
+        return window.yomni.plugins.setEnabled("yomni.knowledge", false);
+      const ticket = await window.yomni.plugins.prepareEnable(
+        "yomni.knowledge",
         true,
       );
       return ticket.ok
-        ? window.pal.plugins.setEnabled(
-            "pal.knowledge",
+        ? window.yomni.plugins.setEnabled(
+            "yomni.knowledge",
             true,
             ticket.value.token,
           )
@@ -148,13 +148,13 @@ export async function startDesktop({
       if (message.type() === "error")
         console.error("HOST CONSOLE:", message.text());
     });
-    await page.waitForFunction(() => !!window.pal);
+    await page.waitForFunction(() => !!window.yomni);
     if (
-      (await page.evaluate(() => window.pal.userAccounts.session()))
+      (await page.evaluate(() => window.yomni.userAccounts.session()))
         .setupRequired
     )
       await page.evaluate(() =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "knowledge-test",
           displayName: "Knowledge test",
           password: "isolated-filesystem-test-123",
@@ -181,10 +181,10 @@ export async function startDesktop({
     page.setDefaultTimeout(15000);
     if (!knowledgeArchive && enableKnowledge) {
       const snapshot = await page.evaluate(() =>
-        window.pal.plugins.list("default"),
+        window.yomni.plugins.list("default"),
       );
       const knowledge = snapshot.plugins.filter(
-        (plugin) => plugin.manifest.id === "pal.knowledge",
+        (plugin) => plugin.manifest.id === "yomni.knowledge",
       );
       assert.equal(knowledge.length, 1);
       assert.equal(knowledge[0].origin, "bundled");
@@ -204,7 +204,7 @@ export async function startDesktop({
     const url = "http://127.0.0.1:" + server.address().port + "/v1";
     await page.evaluate(
       (baseUrl) =>
-        window.pal.models.saveProfile({
+        window.yomni.models.saveProfile({
           name: "Fixture chat",
           protocol: "openai-chat",
           baseUrl,
@@ -215,7 +215,7 @@ export async function startDesktop({
     );
     embedding = await page.evaluate(
       (baseUrl) =>
-        window.pal.models.saveProfile({
+        window.yomni.models.saveProfile({
           purpose: "embedding",
           name: "Fixture vectors",
           protocol: "openai-chat",
@@ -233,13 +233,13 @@ export async function startDesktop({
           : globalThis.__originalDialog(options);
     });
     for (const id of [
-      ...(enableKnowledge && knowledgeArchive ? ["pal.knowledge"] : []),
-      "pal.default-agent",
+      ...(enableKnowledge && knowledgeArchive ? ["yomni.knowledge"] : []),
+      "yomni.default-agent",
     ]) {
       const result = await page.evaluate(async (id) => {
-        const ticket = await window.pal.plugins.prepareEnable(id, true);
+        const ticket = await window.yomni.plugins.prepareEnable(id, true);
         if (!ticket.ok) return ticket;
-        return window.pal.plugins.setEnabled(id, true, ticket.value.token);
+        return window.yomni.plugins.setEnabled(id, true, ticket.value.token);
       }, id);
       assert(result.ok, JSON.stringify(result));
     }
@@ -279,7 +279,7 @@ export async function startDesktop({
         ({ webContents }) =>
           webContents
             .getAllWebContents()
-            .filter((wc) => wc.getURL().startsWith("pal-plugin-ui://")).length,
+            .filter((wc) => wc.getURL().startsWith("yomni-plugin-ui://")).length,
       ),
       0,
       "Knowledge must share the host renderer",
@@ -303,8 +303,8 @@ export async function startDesktop({
     (
       await page.evaluate(
         ({ id, value }) =>
-          window.pal.plugins.uiRequest({
-            id: "pal.knowledge.workbench",
+          window.yomni.plugins.uiRequest({
+            id: "yomni.knowledge.workbench",
             projectId: "default",
             sessionId: "",
             locale: "zh-CN",
@@ -322,8 +322,8 @@ export async function startDesktop({
   const state = async () =>
     (
       await page.evaluate(() =>
-        window.pal.plugins.uiRequest({
-          id: "pal.knowledge.workbench",
+        window.yomni.plugins.uiRequest({
+          id: "yomni.knowledge.workbench",
           projectId: "default",
           sessionId: "",
           locale: "zh-CN",
@@ -399,7 +399,7 @@ export async function startDesktop({
       await new Promise((done) => server.close(done));
       if (
         dirname(resolve(data)) !== resolve(tmpdir()) ||
-        !basename(data).startsWith("pal-knowledge-filesystem-")
+        !basename(data).startsWith("yomni-knowledge-filesystem-")
       )
         throw Error("Unexpected test data path");
       await rm(data, { recursive: true, force: true });

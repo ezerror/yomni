@@ -31,7 +31,7 @@ it("extracts versioned Chinese notes and excludes internal commit bookkeeping", 
 it.runIf(process.platform === "win32")(
   "generates runtime-validated metadata from the actual installer and rejects partial installers",
   async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-app-release-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-app-release-"));
     try {
       const api = await releaseApi();
       const fixture = await productFixture(root, api.HOST_CAPABILITIES);
@@ -45,7 +45,7 @@ it.runIf(process.platform === "win32")(
       expect(result.repository).toBe(api.APP_REPOSITORY);
       expect(result.repository).toBe("ezerror/yomni");
       expect(result.assets[0].sha256).toHaveLength(64);
-      expect(result.capabilities["pal.plugin.api"]).toBe(1);
+      expect(result.capabilities["yomni.plugin.api"]).toBe(1);
       const output = join(root, "release-assets");
       const assets = await writeReleaseAssets(output, installer, result);
       expect(assets).toHaveLength(4);

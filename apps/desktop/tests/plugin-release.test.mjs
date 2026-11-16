@@ -18,7 +18,7 @@ it("rejects the retired repository release command without publishing", async ()
   ).rejects.toMatchObject({ code: 1 });
 });
 it("packs an independent plugin as an npm archive with one Yomni declaration", async () => {
-  const output = await mkdtemp(join(tmpdir(), "pal-npm-delivery-"));
+  const output = await mkdtemp(join(tmpdir(), "yomni-npm-delivery-"));
   try {
     await exec(process.execPath, [
       resolve("../../packages/plugin-build/dist/package.mjs"),
@@ -37,9 +37,9 @@ it("packs an independent plugin as an npm archive with one Yomni declaration", a
     const pkg = JSON.parse(
       await readFile(join(extracted, "package/package.json"), "utf8"),
     );
-    expect(pkg.pal.id).toBe("pal.todo");
+    expect(pkg.yomni.id).toBe("yomni.todo");
     const declaration = JSON.parse(
-      await readFile(join(extracted, "package", pkg.pal.manifest), "utf8"),
+      await readFile(join(extracted, "package", pkg.yomni.manifest), "utf8"),
     );
     expect(declaration.id).toBeUndefined();
     expect(declaration.title).toBeTruthy();

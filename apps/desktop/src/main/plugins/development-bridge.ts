@@ -18,7 +18,7 @@ export async function startDevelopmentBridge(options: {
   const sessionId = randomUUID();
   const approvals = new Map<string, PluginManifest>();
   const launch =
-    process.env.YOMNI_DEV_SESSION_ID ?? process.env.PAL_DEV_SESSION_ID;
+    process.env.YOMNI_DEV_SESSION_ID;
   const approvalsFile =
     launch && /^[a-zA-Z0-9-]{1,80}$/.test(launch)
       ? join(options.directory, `approvals-${launch}.json`)

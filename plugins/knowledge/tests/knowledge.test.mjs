@@ -7,7 +7,7 @@ import { KnowledgeStore } from "../src/store.ts";
 import { searchKnowledge } from "../src/search.ts";
 
 test("authored documents survive restart and stay isolated by project", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-knowledge-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-knowledge-"));
   try {
     const store = new KnowledgeStore(root);
     const created = await store.create("project-a", "验收标准", "# 发布\n\n青檐计划的验收代号是风铃。\n");
@@ -42,7 +42,7 @@ test("Chinese retrieval returns a bounded excerpt and source line", async () => 
 import { blocksToMarkdown, validateBlocks } from "../src/blocks.ts";
 
 test("blocks survive restart, derive searchable text on the server, and retain custom data", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-knowledge-blocks-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-knowledge-blocks-"));
   try {
     const store = new KnowledgeStore(root);
     const created = await store.create("project", "块文档");

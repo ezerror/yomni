@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-const data = await mkdtemp(join(tmpdir(), "pal-plugin-header-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-plugin-header-"));
 const artifacts = resolve("artifacts/plugin-header");
 await mkdir(artifacts, { recursive: true });
 const renderer = await createTestRenderer(data);
@@ -20,15 +20,15 @@ try {
     },
   });
   page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   )
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "review",
           displayName: "Review",
           password,

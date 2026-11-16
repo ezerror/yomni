@@ -25,7 +25,7 @@ const server = createServer(async (req, res) => {
 await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({ headless: true, channel: "msedge" });
 const output =
-  (process.env.YOMNI_BROWSER_SCREENSHOTS ?? process.env.PAL_BROWSER_SCREENSHOTS) ??
+  (process.env.YOMNI_BROWSER_SCREENSHOTS) ??
   resolve(
     "../../apps/desktop/artifacts/plugin-common-functions/browser-settings",
   );
@@ -49,7 +49,7 @@ try {
     let config = { revision: 1, values: { startPage: "" } };
     let listener;
     window.changeTheme = (mode) => listener?.({ mode });
-    window.palPlugin = {
+    window.yomniPlugin = {
       ready: async () => {},
       snapshot: async () => ({
         locale: "zh-CN",
@@ -81,7 +81,7 @@ try {
       },
       command: {
         execute: async (id, { operation, value: v = {} }) => {
-          if (id !== "pal.browser.data")
+          if (id !== "yomni.browser.data")
             throw Error("Unexpected command: " + id);
           if (operation === "dataSummary") {
             await new Promise((done) => setTimeout(done, 80));

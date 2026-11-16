@@ -70,8 +70,8 @@ export function DefaultProviderSettings({
                 label={
                   zh
                     ? ({
-                        "pal.files.open": "打开文件",
-                        "pal.host.browser.open": "打开网页",
+                        "yomni.files.open": "打开文件",
+                        "yomni.host.browser.open": "打开网页",
                       }[item.id] ?? item.title)
                     : item.title
                 }

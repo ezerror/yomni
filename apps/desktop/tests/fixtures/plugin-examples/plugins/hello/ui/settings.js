@@ -1,4 +1,4 @@
-const api = window.palPlugin.settings;
+const api = window.yomniPlugin.settings;
 let config;
 const status = document.querySelector("#status");
 api

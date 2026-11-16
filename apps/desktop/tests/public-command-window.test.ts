@@ -18,12 +18,12 @@ vi.mock("electron", () => ({
 }));
 
 it("keeps the native command's invoking window when its backend opens a directory picker", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-public-command-window-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-public-command-window-"));
   const command = {
     id: "example.native.pick",
     title: "Choose directory",
     visibility: "public" as const,
-    requiredPermissions: ["pal.fs.read" as const],
+    requiredPermissions: ["yomni.fs.read" as const],
     inputSchema: { type: "object", additionalProperties: false },
   };
   const source: PluginSource = {
@@ -33,13 +33,13 @@ it("keeps the native command's invoking window when its backend opens a director
       apiVersion: 1,
       version: "1.0.0",
       main: "embedded",
-      permissions: ["pal.fs.read"],
+      permissions: ["yomni.fs.read"],
       declarations: {
         provides: { commands: [command] },
         consumes: {
           commands: [
             {
-              id: "pal.picker.directory",
+              id: "yomni.picker.directory",
               reason: "Choose an extension directory from the invoking window",
             },
           ],

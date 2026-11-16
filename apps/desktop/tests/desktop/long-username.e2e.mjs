@@ -3,7 +3,7 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-const data = await mkdtemp(join(tmpdir(), "pal-long-username-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-long-username-"));
 const username = "long_username_" + "x".repeat(50);
 const screenshots = resolve("../../output/account-menu");
 let app;

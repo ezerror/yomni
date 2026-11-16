@@ -74,25 +74,25 @@ describe("plugin services", () => {
   });
 
   it("does not amplify permissions: the caller must hold the same ones", async () => {
-    const registry = new ServiceRegistry(() => true, holds(["pal.fs.read"]));
+    const registry = new ServiceRegistry(() => true, holds(["yomni.fs.read"]));
     registry.register("provider", {
-      "provider.spawn": service({ permissions: ["pal.process.spawn"] }),
+      "provider.spawn": service({ permissions: ["yomni.process.spawn"] }),
     });
     expect(handleFor(registry, "provider.spawn")).toBeUndefined();
 
     const allowed = new ServiceRegistry(
       () => true,
-      holds(["pal.process.spawn"]),
+      holds(["yomni.process.spawn"]),
     );
     allowed.register("provider", {
-      "provider.spawn": service({ permissions: ["pal.process.spawn"] }),
+      "provider.spawn": service({ permissions: ["yomni.process.spawn"] }),
     });
     expect(handleFor(allowed, "provider.spawn")).toBeDefined();
   });
 
   it("admits a shared contract for its permitted methods and events without granting its write operations", async () => {
-    const read = "pal.fs.read";
-    const write = "pal.fs.write";
+    const read = "yomni.fs.read";
+    const write = "yomni.fs.write";
     const registry = new ServiceRegistry(
       () => true,
       (owner) => new Set(owner === "consumer" ? [read] : [read, write]),

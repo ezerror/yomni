@@ -33,9 +33,9 @@ import {
 } from "@yomni/plugin-sdk/run-state";
 import { SessionEventJournal } from "../../../packages/agent-host/src/session-event-journal";
 import { activate as recordsActivate } from "../../conversations/src/index";
-import recordsManifest from "../../conversations/pal-manifest.json";
+import recordsManifest from "../../conversations/yomni-manifest.json";
 import { activate as runActivate } from "../src/index";
-import runManifest from "../pal-manifest.json";
+import runManifest from "../yomni-manifest.json";
 
 const roots: string[] = [];
 const runtimes: PluginRuntime[] = [];
@@ -45,7 +45,7 @@ interface Clients {
   runs: RunStateClient;
 }
 async function directory() {
-  const root = await mkdtemp(join(tmpdir(), "pal-run-protocol-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-run-protocol-"));
   roots.push(root);
   return root;
 }
@@ -314,7 +314,7 @@ it("rebases only appended output while preserving concurrent user metadata and d
 it("adapts the existing native SessionEventJournal through granted public service handles", async () => {
   expect(
     runManifest.declarations.provides.access.find(
-      (entry) => entry.id === "pal.run-state.journal-write.append-batch",
+      (entry) => entry.id === "yomni.run-state.journal-write.append-batch",
     ),
   ).toMatchObject({
     effect: "write",

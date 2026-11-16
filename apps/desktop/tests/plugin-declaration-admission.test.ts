@@ -14,7 +14,7 @@ it("rejects an arbitrary legacy plugin before loading code or starting dependenc
     version: "1.0.0",
     main: "index.cjs",
     permissions: [],
-    extensions: ["pal.ui.panel"],
+    extensions: ["yomni.ui.panel"],
     contributions: ["commands"],
     dependencies: [{ id: "example.dependency", version: "1.0.0" }],
   };

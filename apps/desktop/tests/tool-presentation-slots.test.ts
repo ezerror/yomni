@@ -10,7 +10,7 @@ import { readPluginManifest } from "@yomni/plugin-host/testing";
 function fixture() {
   const snapshot: AgentToolView = {
     request: {
-      id: "pal.agent-tools.ui.tool.approval",
+      id: "yomni.agent-tools.ui.tool.approval",
       sessionId: "session-a",
       locale: "zh-CN",
       toolCallId: "call-a",
@@ -66,7 +66,7 @@ it("uses the owner's current tool view and never accepts supplied preview/result
   await expect(
     f.service.call(1, token, {
       operation: "mount",
-      slot: "pal.agent-tools.ui.tool.result",
+      slot: "yomni.agent-tools.ui.tool.result",
       context: {},
     }),
   ).rejects.toThrow(/mismatch/);
@@ -90,7 +90,7 @@ it("revokes later reads/actions when the owner withdraws an approval and still p
 });
 it("refreshes completed output and admission from the current owner view", async () => {
   const f = fixture();
-  Object.assign(f.snapshot.request, { id: "pal.agent-tools.ui.tool.result" });
+  Object.assign(f.snapshot.request, { id: "yomni.agent-tools.ui.tool.result" });
   Object.assign(f.snapshot.request.tool!, { result: undefined });
   const { token } = await f.service.open(1, {
     ...f.binding,
@@ -162,7 +162,7 @@ it("retains the owner's missing conversation error", async () => {
 });
 it("respects a streamed preview's invocation policy and preserves its display data", async () => {
   const f = fixture();
-  Object.assign(f.snapshot.request, { id: "pal.agent-tools.ui.tool.result" });
+  Object.assign(f.snapshot.request, { id: "yomni.agent-tools.ui.tool.result" });
   Object.assign(f.snapshot.request.tool!, {
     input: { __streamingPreview: { data: { node: "a" } } },
   });
@@ -287,12 +287,12 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
   const enabled = new Set(["terminal", "other"]);
   const available = (owner: string) => enabled.has(owner);
   const registry = new SlotRegistry(available);
-  enabled.add("pal.agent-tools");
+  enabled.add("yomni.agent-tools");
   const manifest = readPluginManifest(
     new URL("../../../plugins/agent-tools/", import.meta.url),
   );
   registry.register(
-    "pal.agent-tools",
+    "yomni.agent-tools",
     [],
     manifest.declarations?.provides?.slots ?? [],
     [],
@@ -310,8 +310,8 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
     target: {
       slot:
         owner === "terminal"
-          ? "pal.app-tools.ui.tool.approval"
-          : "pal.agent-tools.ui.tool.approval",
+          ? "yomni.app-tools.ui.tool.approval"
+          : "yomni.agent-tools.ui.tool.approval",
       version: 1,
     },
     content: contents,
@@ -335,7 +335,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
   }
   const source = {
     key: "host-tool-a",
-    owner: "pal.agent-tools",
+    owner: "yomni.agent-tools",
     readOnly: true,
     accept: (match: { owner: string }) => match.owner === "terminal",
     context: {
@@ -345,7 +345,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
       signal: lifetime.signal,
     },
     request: {
-      id: "pal.agent-tools.ui.tool.approval",
+      id: "yomni.agent-tools.ui.tool.approval",
       locale: "en",
       sessionId: "s",
       tool: { name: "terminal_execute", input: {}, result: "REAL" },
@@ -359,7 +359,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
     );
   const opened = (await invoke({
     operation: "mount",
-    slot: "pal.agent-tools.ui.tool.approval",
+    slot: "yomni.agent-tools.ui.tool.approval",
     context: { tool: {}, locale: "en" },
   })) as any;
   expect(opened.snapshot.contributions).toHaveLength(1);
@@ -405,7 +405,7 @@ it("host slots use the common registry, isolate providers, enforce readonly and 
       { ...source, owner: "other", key: "guest" },
       {
         operation: "mount",
-        slot: "pal.agent-tools.ui.tool.approval",
+        slot: "yomni.agent-tools.ui.tool.approval",
         context: { tool: {}, locale: "en" },
       },
       async () => "",

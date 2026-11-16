@@ -61,9 +61,9 @@ export function ConversationWelcome({
 }) {
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const heroes = useUiPosition("pal.conversation.welcome.hero");
-  const contextItems = useUiPosition("pal.conversation.welcome.context");
-  const bodyItems = useUiPosition("pal.conversation.welcome.body");
+  const heroes = useUiPosition("yomni.conversation.welcome.hero");
+  const contextItems = useUiPosition("yomni.conversation.welcome.context");
+  const bodyItems = useUiPosition("yomni.conversation.welcome.body");
   const draftId = `${composerDraftKey(projectId, sessionId)}:${draftGeneration}`;
   const slot = (name: "hero" | "context" | "body") =>
     (name === "hero" ? heroes : name === "context" ? contextItems : bodyItems)

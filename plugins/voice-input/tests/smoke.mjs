@@ -12,7 +12,7 @@ if (!["sensevoice", "zipformer-small", "zipformer-bilingual"].includes(model))
   throw new Error("Unknown test model");
 if (!cache)
   throw new Error("Provide a model cache directory for this opt-in smoke test");
-const temporary = await mkdtemp(join(tmpdir(), "pal-speech-smoke-"));
+const temporary = await mkdtemp(join(tmpdir(), "yomni-speech-smoke-"));
 try {
   const bundle = join(temporary, "backend.cjs");
   await build({

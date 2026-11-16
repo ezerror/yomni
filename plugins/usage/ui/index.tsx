@@ -107,7 +107,7 @@ function UsageSettings() {
     setLoading(true);
     setLoadError("");
     try {
-      setData(await yomni.command.execute<Data>("pal.usage.snapshot", {}));
+      setData(await yomni.command.execute<Data>("yomni.usage.snapshot", {}));
     } catch (cause) {
       setLoadError(String(cause));
     } finally {

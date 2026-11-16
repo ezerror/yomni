@@ -10,7 +10,7 @@ import { chromium, expect } from "@playwright/test";
 const root = resolve(import.meta.dirname, "..");
 const require = createRequire(import.meta.url);
 const { activate } = require(join(root, "dist/index.cjs"));
-const storagePath = await mkdtemp(join(tmpdir(), "pal-agent-settings-ui-"));
+const storagePath = await mkdtemp(join(tmpdir(), "yomni-agent-settings-ui-"));
 const controller = new AbortController();
 const context = {
   projectId: "fixture-project",
@@ -51,14 +51,14 @@ const changed = () => {
 const command = (id) => plugin.commands.find((entry) => entry.id === id);
 const execute = (id, input = {}) => command(id).run(input, { context });
 plugin = await activate({
-  pluginId: "pal.agents",
+  pluginId: "yomni.agents",
   storagePath,
   signal: controller.signal,
   invalidateUi: changed,
   delegation: {
     options: async () => modelOptions,
     roles: async () =>
-      (await execute("pal.agents.resolve", { id: "engineering" })).members,
+      (await execute("yomni.agents.resolve", { id: "engineering" })).members,
     spawn: async (_context, definition) => ({
       id: randomUUID(),
       agentId: definition.id,
@@ -77,7 +77,7 @@ const snapshot = () => ({
 const bridge = `
   const changed=new Set(); const themes=new Set();
   const stream=new EventSource('/changes'); stream.onmessage=()=>changed.forEach(fn=>fn());
-  window.palPlugin={
+  window.yomniPlugin={
     snapshot:async()=>await (await fetch('/snapshot')).json(),
     ready:async()=>{},
     onChanged:(fn)=>{changed.add(fn);return ()=>changed.delete(fn)},
@@ -105,7 +105,7 @@ const server = createServer(async (req, res) => {
     }
     if (req.url === "/state") {
       res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify(await execute("pal.agents.settings.read")));
+      res.end(JSON.stringify(await execute("yomni.agents.settings.read")));
       return;
     }
     if (req.url === "/spawn") {

@@ -15,9 +15,9 @@ const until = async (check: () => boolean) => {
   }
 };
 test("actual pet owner observes optional Runs across late enable, concurrent work and provider restart through data updates", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-pet-activity-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-pet-activity-"));
   const { PluginRuntime, builtSource } = await kernelFixture(root);
-  const enabled = new Set(["pal.pets"]),
+  const enabled = new Set(["yomni.pets"]),
     updates: unknown[] = [];
   let closed = 0;
   const messages = new Set<(value: unknown) => void>();
@@ -50,7 +50,7 @@ test("actual pet owner observes optional Runs across late enable, concurrent wor
   const listeners = new Set<(event: RunEvent) => void>();
   let snapshots: unknown[] = [];
   const permission = {
-    id: "pal.runs.read",
+    id: "yomni.runs.read",
     title: "Read runs",
     description: "Read run activity",
     scope: "global" as const,
@@ -58,7 +58,7 @@ test("actual pet owner observes optional Runs across late enable, concurrent wor
   runtime.add(await builtSource("pets"));
   runtime.add({
     manifest: {
-      id: "pal.runs",
+      id: "yomni.runs",
       name: "Runs protocol",
       apiVersion: 1,
       version: "1",
@@ -67,15 +67,15 @@ test("actual pet owner observes optional Runs across late enable, concurrent wor
       contributions: ["permissions"],
       declarations: { provides: { permissions: [permission] } },
       provides: {
-        "pal.runs.query": { contract: "pal.runs.query", apiVersion: 1 },
+        "yomni.runs.query": { contract: "yomni.runs.query", apiVersion: 1 },
       },
     },
     load: async () => ({
       activate: async () => ({
         permissions: [permission],
         services: {
-          "pal.runs.query": {
-            contract: "pal.runs.query",
+          "yomni.runs.query": {
+            contract: "yomni.runs.query",
             apiVersion: 1,
             methods: {
               list: {
@@ -105,21 +105,21 @@ test("actual pet owner observes optional Runs across late enable, concurrent wor
   };
   try {
     await runtime.reconcile(enabled);
-    assert.equal(runtime.available("pal.pets"), true);
-    assert.equal(runtime.available("pal.runs"), false);
+    assert.equal(runtime.available("yomni.pets"), true);
+    assert.equal(runtime.available("yomni.runs"), false);
     await runtime.commands.executeBound(
-      "pal.pets",
-      "pal.pets.show",
+      "yomni.pets",
+      "yomni.pets.show",
       {},
       { sessionId: "", runId: "", signal: new AbortController().signal },
       { id: "settings", sessionId: "", locale: "en" },
-      ["pal.pets.show"],
+      ["yomni.pets.show"],
     );
     assert.equal(activity(), "idle");
     snapshots = [
       { runId: "a", status: "running", awaitingInput: ["question"] },
     ];
-    enabled.add("pal.runs");
+    enabled.add("yomni.runs");
     await runtime.reconcile(enabled);
     await until(() => activity() === "waiting");
     emit("run.started", "b");
@@ -129,12 +129,12 @@ test("actual pet owner observes optional Runs across late enable, concurrent wor
     emit("run.failed", "a", { message: "private error details" });
     await until(() => activity() === "failed");
     assert.deepEqual(updates.at(-1), { activity: "failed" });
-    enabled.delete("pal.runs");
+    enabled.delete("yomni.runs");
     await runtime.reconcile(enabled);
     await until(() => activity() === "idle");
-    assert.equal(runtime.available("pal.pets"), true);
+    assert.equal(runtime.available("yomni.pets"), true);
     snapshots = [{ runId: "c", status: "running" }];
-    enabled.add("pal.runs");
+    enabled.add("yomni.runs");
     await runtime.reconcile(enabled);
     await until(() => activity() === "running");
     emit("run.completed", "c");

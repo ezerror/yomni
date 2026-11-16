@@ -19,7 +19,7 @@ export async function copyEntry(
         signal,
       );
   } else if (info.isFile()) {
-    await fileCommand("pal.fs.write", {
+    await fileCommand("yomni.fs.write", {
       operation: "copyFile",
       path: source,
       target,

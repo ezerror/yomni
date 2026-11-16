@@ -16,7 +16,7 @@ import {
 } from "./account-pages.mjs";
 
 // Launch the built product against fresh user data, without test-provided plugin roots.
-const data = await mkdtemp(join(tmpdir(), "pal-cold-start-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-cold-start-"));
 const artifacts = resolve("artifacts/desktop/startup-cold", String(Date.now()));
 await mkdir(artifacts, { recursive: true });
 const env = {
@@ -61,14 +61,14 @@ try {
         password: "Cold-probe-123!",
       });
     } else {
-      await first.waitForFunction(() => !!window.pal);
+      await first.waitForFunction(() => !!window.yomni);
       if (
         !(await first.evaluate(
-          async () => !!(await window.pal.userAccounts.session()).user,
+          async () => !!(await window.yomni.userAccounts.session()).user,
         ))
       )
         await first.evaluate(() =>
-          window.pal.userAccounts.login("coldprobe", "Cold-probe-123!"),
+          window.yomni.userAccounts.login("coldprobe", "Cold-probe-123!"),
         );
       page = await workspacePage(app);
     }
@@ -78,8 +78,8 @@ try {
     ).toBeEditable({ timeout: 30000 });
     const editableMs = Math.round(performance.now() - started);
     const activePlugins = await page.evaluate(async () => {
-      const state = await window.pal.plugins.list(
-        (await window.pal.projects.list()).activeId,
+      const state = await window.yomni.plugins.list(
+        (await window.yomni.projects.list()).activeId,
       );
       return state.plugins
         .filter((plugin) => plugin.state === "active")
@@ -90,11 +90,11 @@ try {
     );
     const stageLine = logs
       .split(/\r?\n/)
-      .find((line) => line.includes("[pal.startup]"));
+      .find((line) => line.includes("[yomni.startup]"));
     expect(stageLine).toBeDefined();
     const stages = JSON.parse(
       stageLine.slice(
-        stageLine.indexOf("[pal.startup]") + "[pal.startup]".length,
+        stageLine.indexOf("[yomni.startup]") + "[yomni.startup]".length,
       ),
     );
     expect(stages.map((item) => item.stage)).toEqual(

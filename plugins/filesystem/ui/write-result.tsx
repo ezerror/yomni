@@ -46,7 +46,7 @@ export default function WriteResult({ context, presentation, api }: Props) {
         const value = await api.command.execute<{
           title: string;
           data: AgentFileChangeData;
-        }>("pal.filesystem.presentation.read", {});
+        }>("yomni.filesystem.presentation.read", {});
         if (alive && selected === revision && !api.signal.aborted) {
           setView({ ...value, binding: api });
           setError(undefined);

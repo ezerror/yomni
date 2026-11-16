@@ -39,7 +39,7 @@ async function fixture(
       );
   }
   await mkdir(temporary, { recursive: true });
-  const root = await mkdtemp(join(temporary, "pal-own-dependencies-"));
+  const root = await mkdtemp(join(temporary, "yomni-own-dependencies-"));
   try {
     const type = options.type ?? "commonjs";
     const files = {
@@ -48,16 +48,16 @@ async function fixture(
         version: "1.0.0",
         type,
         exports: type === "module" ? "./dist/index.mjs" : "./dist/index.cjs",
-        pal: {
+        yomni: {
           id: "example.plugin",
           apiVersion: 1,
           runtime: "node",
-          manifest: "./pal-manifest.json",
+          manifest: "./yomni-manifest.json",
         },
         dependencies: options.dependencies,
         devDependencies: options.devDependencies,
       }),
-      "pal-manifest.json": JSON.stringify({
+      "yomni-manifest.json": JSON.stringify({
         title: "Dependency fixture",
         permissions: [],
       }),

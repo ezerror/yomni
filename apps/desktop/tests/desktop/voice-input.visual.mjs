@@ -20,13 +20,13 @@ const bundle = await build({
     import { PluginAudioDraft } from './src/renderer/src/features/plugin-ui/PluginAudioDraft.tsx';
     import i18n from 'i18next'; import { initReactI18next } from 'react-i18next';
     i18n.use(initReactI18next).init({ lng: 'zh-CN', resources: { 'zh-CN': { core: {} } }, initImmediate: false });
-    const descriptor = {id:'example.mic', owner:'example', slot:'pal.conversation.composer', audioInput:{contributionId:'example.transcribe'}};
+    const descriptor = {id:'example.mic', owner:'example', slot:'yomni.conversation.composer', audioInput:{contributionId:'example.transcribe'}};
     const pending = new Map();
     window.fixture = {realtime:true, optimize:true, chunks:0, stopped:0, cancelled:0, liveFailure:false, honorCancel:true};
     let changed;
     window.refreshVoice = () => changed({owner:'example'});
     window.resolveAudio = (task, text) => { const item = [...pending.values()].find(item => item.task === task); if (!item) throw Error('Missing pending '+task); pending.delete(item.id); item.resolve([{type:'insertText',text}]); };
-    window.pal = {
+    window.yomni = {
       plugins:{ uiList:async()=>[descriptor], list:async()=>({plugins:[]}), onUiChanged:cb=>{changed=cb;return()=>{}},
         uiRequest:async()=>({title:'语音输入',children:[],audioInput:{ready:true,realtime:window.fixture.realtime,optimize:window.fixture.optimize}}) },
       runs:{onEvent:()=>()=>{}},
@@ -94,11 +94,11 @@ try {
   });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("https://pal.test/**", (route) =>
+  await page.route("https://yomni.test/**", (route) =>
     route.fulfill({ contentType: "text/html", body: html }),
   );
   const reset = async () => {
-    await page.goto("https://pal.test/");
+    await page.goto("https://yomni.test/");
     await expect(
       page.getByRole("button", { name: "语音输入", exact: true }),
     ).toBeEnabled();

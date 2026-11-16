@@ -1,0 +1,227 @@
+{
+  "title": "Plugin manager",
+  "category": "system",
+  "permissions": [
+    "yomni.plugins.read",
+    "yomni.plugins.manage",
+    "yomni.skills.read",
+    "yomni.skills.manage",
+    "yomni.plugins.presentation.read",
+    "yomni.plugins.presentation.respond",
+    "yomni.app-projects.read",
+    "yomni.conversation-workflow.read"
+  ],
+  "consumes": {
+    "pluginCatalog": {
+      "contract": "yomni.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginConfiguration": {
+      "contract": "yomni.plugins.configuration",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginManagement": {
+      "contract": "yomni.plugins.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginAssets": {
+      "contract": "yomni.plugins.assets",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "skills": {
+      "contract": "yomni.skills.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "skillManagement": {
+      "contract": "yomni.skills.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "platformInteractions": {
+      "contract": "yomni.platform.interactions",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "platformTasks": {
+      "contract": "yomni.platform.tasks",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowQuery": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {},
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.plugin-manager.settings",
+          "target": {
+            "slot": "yomni.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Plugins",
+            "icon": "blocks",
+            "order": 60,
+            "locales": {
+              "zh-CN": {
+                "title": "插件"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "plugins"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.plugin-manager.settings.providers",
+          "target": {
+            "slot": "yomni.settings.general.panels",
+            "version": 1
+          },
+          "content": {
+            "title": "Default providers",
+            "icon": "plug",
+            "order": 90,
+            "locales": {
+              "zh-CN": {
+                "title": "默认提供者"
+              }
+            },
+            "component": {
+              "module": "providers",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "providers"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.plugin-manager.page",
+          "target": {
+            "kind": "yomni.app-shell.plugin-manager-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.plugin-manager.tasks-entry",
+          "target": {
+            "kind": "yomni.app-shell.tasks-entry-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "tasks-entry",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.plugin-manager.public-interactions",
+          "target": {
+            "kind": "yomni.app-shell.public-interactions-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "public-interactions",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    },
+    "providers": {
+      "root": "dist/ui",
+      "entry": "providers.js"
+    },
+    "tasks-entry": {
+      "root": "dist/ui",
+      "entry": "PublicTasks.js"
+    },
+    "public-interactions": {
+      "root": "dist/ui",
+      "entry": "PublicInteractions.js"
+    }
+  },
+  "optionalPermissions": [
+    "yomni.skills.read",
+    "yomni.skills.manage",
+    "yomni.plugins.presentation.read",
+    "yomni.plugins.presentation.respond",
+    "yomni.app-projects.read",
+    "yomni.conversation-workflow.read"
+  ],
+  "requiresHost": {
+    "yomni.ui.workbench.hostRenderer": 2
+  }
+}

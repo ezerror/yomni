@@ -10,9 +10,9 @@ import assert from "node:assert/strict";
 // An isolated, hidden renderer: no Yomni startup, providers, projects or plugin builds.
 const require = createRequire(import.meta.url);
 const repository = resolve(import.meta.dirname, "../../../..");
-const temporary = await mkdtemp(join(tmpdir(), "pal-scroller-performance-"));
+const temporary = await mkdtemp(join(tmpdir(), "yomni-scroller-performance-"));
 const baseline =
-  (process.env.YOMNI_SCROLLER_BASELINE ?? process.env.PAL_SCROLLER_BASELINE) ===
+  (process.env.YOMNI_SCROLLER_BASELINE) ===
   "1";
 const previousSource = baseline
   ? execFileSync("git", ["show", "HEAD:packages/ui/src/message-scroller.tsx"], {

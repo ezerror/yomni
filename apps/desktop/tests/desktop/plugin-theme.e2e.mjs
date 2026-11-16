@@ -5,12 +5,12 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-plugin-theme-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-plugin-theme-"));
 await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "pal.terminal": true },
+    global: { "yomni.terminal": true },
     projects: {},
   }),
 );
@@ -26,14 +26,14 @@ const app = await electron.launch({
 try {
   const page = await app.firstWindow();
   await page.evaluate(async () => {
-    const stored = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+    const stored = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
     localStorage.setItem(
-      "pal.theme",
+      "yomni.theme",
       JSON.stringify({ ...stored, mode: "dark" }),
     );
     document.documentElement.dataset.theme = "dark";
-    await window.pal.app.setTheme("dark");
-    window.dispatchEvent(new Event("pal.theme-change"));
+    await window.yomni.app.setTheme("dark");
+    window.dispatchEvent(new Event("yomni.theme-change"));
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page.getByRole("button", { name: "终端设置", exact: true }).click();
@@ -43,14 +43,14 @@ try {
       guest = app
         .context()
         .pages()
-        .find((candidate) => candidate.url().startsWith("pal-plugin-ui://"));
+        .find((candidate) => candidate.url().startsWith("yomni-plugin-ui://"));
       return guest ? guest.locator(".terminal-settings-ui").count() : 0;
     })
     .toBe(1);
   await expect
     .poll(() =>
       guest.evaluate(async () =>
-        Boolean((await window.palPlugin.snapshot()).theme),
+        Boolean((await window.yomniPlugin.snapshot()).theme),
       ),
     )
     .toBe(true);
@@ -69,7 +69,7 @@ try {
       app.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows()[0].contentView.children.some(
           (view) =>
-            view.webContents?.getURL().startsWith("pal-plugin-ui://") &&
+            view.webContents?.getURL().startsWith("yomni-plugin-ui://") &&
             view.getVisible(),
         ),
       ),
@@ -77,7 +77,7 @@ try {
     .toBe(true);
   await guest.evaluate(() => {
     window.themeChanges = [];
-    window.palPlugin.onThemeChanged((theme) =>
+    window.yomniPlugin.onThemeChanged((theme) =>
       window.themeChanges.push(theme.mode),
     );
   });
@@ -88,11 +88,11 @@ try {
     .not.toBe("");
   const setMode = async (mode) =>
     page.evaluate(async (mode) => {
-      const stored = JSON.parse(localStorage.getItem("pal.theme") || "{}");
-      localStorage.setItem("pal.theme", JSON.stringify({ ...stored, mode }));
+      const stored = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
+      localStorage.setItem("yomni.theme", JSON.stringify({ ...stored, mode }));
       document.documentElement.dataset.theme = mode;
-      await window.pal.app.setTheme(mode);
-      window.dispatchEvent(new Event("pal.theme-change"));
+      await window.yomni.app.setTheme(mode);
+      window.dispatchEvent(new Event("yomni.theme-change"));
     }, mode);
   const dark = await guest.evaluate(() =>
     getComputedStyle(document.querySelector(".terminal-settings-ui"))

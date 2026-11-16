@@ -1,0 +1,536 @@
+{
+  "title": "Native CLI models",
+  "category": "system",
+  "permissions": [
+    "yomni.model-cli.read",
+    "yomni.model-cli.write",
+    "yomni.models.read",
+    "yomni.models.providers.publish",
+    "yomni.models.generate",
+    "yomni.agent-tools.execute",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.process.spawn",
+    "yomni.connectors.configurations.read"
+  ],
+  "provides": {
+    "yomni.model-cli.catalog": {
+      "contract": "yomni.models.cli-catalog",
+      "apiVersion": 1
+    },
+    "yomni.model-cli.operations": {
+      "contract": "yomni.models.cli-operations",
+      "apiVersion": 1
+    },
+    "yomni.model-cli.runtime": {
+      "contract": "yomni.models.cli-runtime",
+      "apiVersion": 1
+    },
+    "yomni.model-cli.image-tasks": {
+      "contract": "yomni.models.connection-tasks",
+      "apiVersion": 1
+    }
+  },
+  "consumes": {
+    "registry": {
+      "contract": "yomni.models.providers",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "shell": {
+      "contract": "yomni.platform.shell",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "imageCodec": {
+      "contract": "yomni.platform.image-codec",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "content": {
+      "contract": "yomni.attachments.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "approvals": {
+      "contract": "yomni.agent-tools.approvals",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "mcpConfigurations": {
+      "contract": "yomni.connectors.mcp-configurations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.model-cli.read",
+          "title": "Read native CLI connections",
+          "description": "Read adapter, account and model metadata",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.model-cli.write",
+          "title": "Manage native CLI connections",
+          "description": "Configure CLI executables and manage isolated CLI sign-in",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.model-cli.read",
+          "title": "Read native CLI connections",
+          "description": "Read adapter, account and model metadata",
+          "scope": "global",
+          "locales": {
+            "zh": {
+              "title": "读取原生 CLI 连接",
+              "description": "读取 CLI 适配器、账户及模型信息"
+            }
+          },
+          "effect": "read",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.model-cli.read"
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.write",
+          "title": "Manage native CLI connections",
+          "description": "Configure CLI executables and manage isolated CLI sign-in",
+          "scope": "global",
+          "locales": {
+            "zh": {
+              "title": "管理原生 CLI 连接",
+              "description": "配置 CLI 可执行程序并管理隔离的登录资料"
+            }
+          },
+          "effect": "write",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.model-cli.write"
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.adapters",
+          "title": "Read CLI adapters",
+          "description": "Read CLI adapters",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "adapters"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取 CLI 适配器",
+              "description": "读取 CLI 适配器"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.discover",
+          "title": "Discover installed CLIs",
+          "description": "Discover installed CLIs",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "discover"
+          },
+          "locales": {
+            "zh": {
+              "title": "发现已安装的 CLI",
+              "description": "发现已安装的 CLI"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "effects": ["read", "execute"]
+        },
+        {
+          "id": "yomni.model-cli.list",
+          "title": "Read CLI connections",
+          "description": "Read CLI connections",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "list"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取 CLI 连接",
+              "description": "读取 CLI 连接"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.profiles",
+          "title": "Read CLI model profiles",
+          "description": "Read CLI model profiles",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "profiles"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取 CLI 模型配置",
+              "description": "读取 CLI 模型配置"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.model-options",
+          "title": "Read CLI model options",
+          "description": "Read CLI model options",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-catalog",
+            "operation": "modelOptions"
+          },
+          "locales": {
+            "zh": {
+              "title": "读取 CLI 模型选项",
+              "description": "读取 CLI 模型选项"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "effects": ["read", "execute"]
+        },
+        {
+          "id": "yomni.model-cli.save",
+          "title": "Save a CLI connection",
+          "description": "Save a CLI connection",
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "save"
+          },
+          "locales": {
+            "zh": {
+              "title": "保存 CLI 连接",
+              "description": "保存 CLI 连接"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.inspect",
+          "title": "Inspect a CLI connection",
+          "description": "Inspect a CLI connection",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "inspect"
+          },
+          "locales": {
+            "zh": {
+              "title": "检查 CLI 连接",
+              "description": "检查 CLI 连接"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          },
+          "effects": ["read", "execute"]
+        },
+        {
+          "id": "yomni.model-cli.login",
+          "title": "Sign in to a CLI account",
+          "description": "Sign in to a CLI account",
+          "scope": "global",
+          "effect": "external",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "login"
+          },
+          "locales": {
+            "zh": {
+              "title": "登录 CLI 账户",
+              "description": "登录 CLI 账户"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.logout",
+          "title": "Sign out of a CLI account",
+          "description": "Sign out of a CLI account",
+          "scope": "global",
+          "effect": "external",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "logout"
+          },
+          "locales": {
+            "zh": {
+              "title": "退出 CLI 账户",
+              "description": "退出 CLI 账户"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.cancel-login",
+          "title": "Cancel CLI sign-in",
+          "description": "Cancel CLI sign-in",
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "cancelLogin"
+          },
+          "locales": {
+            "zh": {
+              "title": "取消 CLI 登录",
+              "description": "取消 CLI 登录"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.remove",
+          "title": "Remove a CLI connection",
+          "description": "Remove a CLI connection",
+          "scope": "global",
+          "effect": "write",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-operations",
+            "operation": "remove"
+          },
+          "locales": {
+            "zh": {
+              "title": "移除 CLI 连接",
+              "description": "移除 CLI 连接"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.run",
+          "title": "Run a native CLI agent",
+          "description": "Run a native CLI agent",
+          "scope": "global",
+          "effect": "execute",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.cli-runtime",
+            "operation": "run"
+          },
+          "locales": {
+            "zh": {
+              "title": "运行原生 CLI 智能体",
+              "description": "运行原生 CLI 智能体"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.image-tasks.list",
+          "title": "List image-capable native connections",
+          "description": "List image-capable native connections",
+          "scope": "global",
+          "effect": "read",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.connection-tasks",
+            "operation": "list"
+          },
+          "locales": {
+            "zh": {
+              "title": "列出支持生图的原生连接",
+              "description": "列出支持生图的原生连接"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.model-cli.image-tasks.run",
+          "title": "Run an isolated native image task",
+          "description": "Run an isolated native image task",
+          "scope": "global",
+          "effect": "execute",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.models.connection-tasks",
+            "operation": "run"
+          },
+          "locales": {
+            "zh": {
+              "title": "执行隔离的原生生图任务",
+              "description": "执行隔离的原生生图任务"
+            }
+          },
+          "group": {
+            "id": "yomni.models",
+            "title": "Models",
+            "locales": {
+              "zh": {
+                "title": "模型"
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "optionalPermissions": [
+    "yomni.connectors.configurations.read",
+    "yomni.agent-tools.execute"
+  ]
+}

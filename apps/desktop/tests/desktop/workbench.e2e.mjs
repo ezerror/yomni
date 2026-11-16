@@ -6,7 +6,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-workbench-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-workbench-"));
 const fixture = join(data, "plugins", "workbench");
 await mkdir(join(fixture, "ui"), { recursive: true });
 await writePluginPackage(join(fixture), {
@@ -19,24 +19,24 @@ await writePluginPackage(join(fixture), {
   declarations: {
     provides: {
       ui: [
-        { id: "test.workbench.tasks", slot: "pal.ui.workbench" },
-        { id: "test.workbench.page", slot: "pal.ui.workbench" },
+        { id: "test.workbench.tasks", slot: "yomni.ui.workbench" },
+        { id: "test.workbench.page", slot: "yomni.ui.workbench" },
       ],
     },
   },
-  extensions: ["pal.ui.workbench"],
+  extensions: ["yomni.ui.workbench"],
   hostRenderers: { page: { root: "ui", entry: "index.js" } },
 });
 await writeFile(
   join(fixture, "index.cjs"),
   `exports.activate = async () => ({ ui: [
-  { id: 'test.workbench.tasks', slot: 'pal.ui.workbench', workbench: { title: '任务验收', icon: 'clock' }, requiredPermissions: [], render: async (_request, context) => ({ title: 'Tasks', children: [{ type: 'text', text: '项目工作台：' + context.projectId }] }) },
-  { id: 'test.workbench.page', slot: 'pal.ui.workbench', hostRenderer: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
+  { id: 'test.workbench.tasks', slot: 'yomni.ui.workbench', workbench: { title: '任务验收', icon: 'clock' }, requiredPermissions: [], render: async (_request, context) => ({ title: 'Tasks', children: [{ type: 'text', text: '项目工作台：' + context.projectId }] }) },
+  { id: 'test.workbench.page', slot: 'yomni.ui.workbench', hostRenderer: 'page', workbench: { title: '自定义工作台', icon: 'calendar' }, requiredPermissions: [], render: async () => ({ title: 'Custom', children: [] }) }
 ] });`,
 );
 await writeFile(
   join(fixture, "ui", "index.js"),
-  'const React=globalThis.__palTrustedRenderer.react;export default function Page(){return React.createElement("main",{className:"host-workbench-fixture"},"插件主界面")}',
+  'const React=globalThis.__yomniTrustedRenderer.react;export default function Page(){return React.createElement("main",{className:"host-workbench-fixture"},"插件主界面")}',
 );
 const artifacts = resolve("artifacts/desktop/workbench");
 await mkdir(artifacts, { recursive: true });
@@ -69,11 +69,11 @@ try {
   const composer = page.getByRole("textbox", { name: "消息", exact: true });
   await composer.fill("保留输入草稿");
   const before = await page.evaluate(
-    async () => (await window.pal.conversations.list("default")).length,
+    async () => (await window.yomni.conversations.list("default")).length,
   );
   await expect(
     page.evaluate(() =>
-      window.pal.plugins.uiRequest({
+      window.yomni.plugins.uiRequest({
         id: "missing.panel",
         projectId: "default",
         sessionId: "",
@@ -82,12 +82,12 @@ try {
     ),
   ).rejects.toThrow();
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
+    const ticket = await window.yomni.plugins.prepareEnable(
       "test.workbench",
       true,
     );
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
-    const result = await window.pal.plugins.setEnabled(
+    const result = await window.yomni.plugins.setEnabled(
       "test.workbench",
       true,
       ticket.value.token,
@@ -102,7 +102,7 @@ try {
   await expect(page.locator(".workspace")).toBeHidden();
   assert.equal(
     await page.evaluate(
-      async () => (await window.pal.conversations.list("default")).length,
+      async () => (await window.yomni.conversations.list("default")).length,
     ),
     before,
   );
@@ -145,7 +145,7 @@ try {
       ({ webContents }) =>
         webContents
           .getAllWebContents()
-          .filter((item) => item.getURL().startsWith("pal-plugin-ui:")).length,
+          .filter((item) => item.getURL().startsWith("yomni-plugin-ui:")).length,
     ),
     0,
   );
@@ -178,7 +178,7 @@ try {
   );
   await page.screenshot({ path: join(artifacts, "custom.png") });
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("test.workbench", false),
+    window.yomni.plugins.setEnabled("test.workbench", false),
   );
   await expect(page.locator(".workspace")).toBeVisible();
   await expect(composer).toHaveValue("保留输入草稿");
@@ -186,7 +186,7 @@ try {
     bar.getByRole("button", { name: "自定义工作台", exact: true }),
   ).toHaveCount(0);
   await page.evaluate(() =>
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" })),
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" })),
   );
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");

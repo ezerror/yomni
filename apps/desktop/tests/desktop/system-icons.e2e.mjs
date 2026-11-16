@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
 
-const data = await mkdtemp(join(tmpdir(), "pal-system-icons-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-system-icons-"));
 const entry = join(data, "icons.cjs");
 // The normal desktop test bootstrap intentionally disables the system tray.
 await build({

@@ -3,7 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-inline-skill-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-inline-skill-"));
 const app = await electron.launch({
   args: [resolve("tests/desktop/bootstrap.mjs")],
   env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
@@ -13,8 +13,8 @@ try {
   const plain = page.locator(".composer textarea");
   await expect(plain).toBeVisible();
   const builtin = await page.evaluate(async () =>
-    (await window.pal.plugins.list("default")).plugins.find(
-      (item) => item.manifest.id === "pal.find-skills",
+    (await window.yomni.plugins.list("default")).plugins.find(
+      (item) => item.manifest.id === "yomni.find-skills",
     ),
   );
   expect(builtin?.manifest.kind).toBe("skill");
@@ -24,7 +24,7 @@ try {
   await page.evaluate(() => {
     const key = Object.keys(localStorage).find(
       (item) =>
-        item.startsWith("pal.composer.draft.v1:") && item.endsWith(":new"),
+        item.startsWith("yomni.composer.draft.v1:") && item.endsWith(":new"),
     );
     if (!key) throw new Error("Composer draft key unavailable");
     localStorage.setItem(
@@ -32,7 +32,7 @@ try {
       JSON.stringify({
         input: "before \uFFFC after",
         attachments: [],
-        skill: { id: "pal.find-skills", name: "find-skills" },
+        skill: { id: "yomni.find-skills", name: "find-skills" },
       }),
     );
   });

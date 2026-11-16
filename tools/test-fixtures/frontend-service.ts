@@ -13,5 +13,5 @@ const transport = createFrontendServiceTransport(async (operation, input) => {
 /** Mirrors the generic native transport envelope; domain clients still build their real service requests. */
 export function stubFrontendServiceCall(response: typeof respond): void {
   respond = response;
-  vi.stubGlobal("palPlatform", { services: transport });
+  vi.stubGlobal("yomniPlatform", { services: transport });
 }

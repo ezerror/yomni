@@ -102,7 +102,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await expect(page.locator(".composer textarea")).toBeVisible();
   await page.evaluate(async (baseUrl) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -153,8 +153,8 @@ try {
   // Approve only pending operations in this isolated fixture application.
   for (let attempt = 0; attempt < 150; attempt++) {
     await page.evaluate(async () => {
-      for (const item of await window.pal.approvals.list())
-        await window.pal.approvals.resolve(item.id, true);
+      for (const item of await window.yomni.approvals.list())
+        await window.yomni.approvals.resolve(item.id, true);
     });
     if (
       await page
@@ -176,11 +176,11 @@ try {
   ).toContainText("demo.zip");
   await page.screenshot({ path: join(artifact, "installed-and-used.png") });
   const saved = await page.evaluate(async () => {
-    const projects = await window.pal.projects.list();
-    const conversations = await window.pal.conversations
+    const projects = await window.yomni.projects.list();
+    const conversations = await window.yomni.conversations
       .list(projects.activeId)
       .then((result) => result.value);
-    return window.pal.conversations
+    return window.yomni.conversations
       .get(conversations[0].id)
       .then((result) => result.value);
   });
@@ -198,8 +198,8 @@ try {
   page = await application.firstWindow();
   await expect(page.locator(".composer textarea")).toBeVisible();
   const restored = await page.evaluate(async () => {
-    const projects = await window.pal.projects.list();
-    const plugins = await window.pal.plugins.list(projects.activeId);
+    const projects = await window.yomni.projects.list();
+    const plugins = await window.yomni.plugins.list(projects.activeId);
     return plugins.plugins.filter((item) => item.manifest.kind === "skill");
   });
   assert.equal(restored[0].state, "active");

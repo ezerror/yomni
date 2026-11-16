@@ -18,7 +18,7 @@ import {
 import { schedulerUi } from "./ui";
 import { createSchedule } from "./editor";
 import type { Recurrence } from "./recurrence";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 type DomainPluginContext = PluginContext & AgentPluginCapabilities;
 
@@ -58,7 +58,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 job.newConversationEachRun === true,
                 {
                   taskId: job.id,
-                  workbenchId: "pal.scheduler.workbench",
+                  workbenchId: "yomni.scheduler.workbench",
                   conversationMode: "native",
                 },
               );

@@ -14,8 +14,8 @@ export const defaultOrganization: SidebarOrganization = {
   projectOrder: [],
   projectSections: {},
 };
-const key = "pal.sidebar.organization";
-const changeEvent = "pal.sidebar-organization";
+const key = "yomni.sidebar.organization";
+const changeEvent = "yomni.sidebar-organization";
 
 export function parseOrganization(raw: string | null): SidebarOrganization {
   try {

@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Interactive visualizations inside Yomni conversations.",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "skills",
     "upstream",
@@ -28,11 +28,11 @@
     "vitest": "^3.2.7"
   },
   "license": "SEE LICENSE IN THIRD_PARTY_NOTICES",
-  "pal": {
-    "id": "pal.visualize",
+  "yomni": {
+    "id": "yomni.visualize",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

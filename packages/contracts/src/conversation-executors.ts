@@ -71,24 +71,24 @@ export interface ConversationExecutionBinding {
   })[];
 }
 export const EXECUTOR_CATALOG_CONTRACT = {
-  contract: "pal.conversations.executors",
+  contract: "yomni.conversations.executors",
   apiVersion: 1,
 } as const;
 /** Sources publish data through the ordinary service registry. */
 export const EXECUTOR_SOURCE_CONTRACT = {
-  contract: "pal.executors.source",
+  contract: "yomni.executors.source",
   apiVersion: 1,
 } as const;
-export const EXECUTOR_READ_PERMISSION = "pal.executors.read";
+export const EXECUTOR_READ_PERMISSION = "yomni.executors.read";
 export interface ConversationExecutorSourceCatalog {
   readonly title: string;
   readonly settings?: boolean;
   readonly panelId?: string;
   readonly items: readonly ConversationExecutorItem[];
 }
-export const EXECUTOR_SOURCE_SLOT = "pal.app-executors.sources";
+export const EXECUTOR_SOURCE_SLOT = "yomni.app-executors.sources";
 export const WELCOME_SLOTS = [
-  "pal.conversation.welcome.hero",
-  "pal.conversation.welcome.context",
-  "pal.conversation.welcome.body",
+  "yomni.conversation.welcome.hero",
+  "yomni.conversation.welcome.context",
+  "yomni.conversation.welcome.body",
 ] as const;

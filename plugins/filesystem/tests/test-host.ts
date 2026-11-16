@@ -16,7 +16,7 @@ interface FileCommandTestHost {
 /** Supplied only by the desktop integration harness, using the public command contract. */
 export function fileCommandTestHost(): FileCommandTestHost {
   const provider = (globalThis as Record<symbol, unknown>)[
-    Symbol.for("pal.test.file-command-provider")
+    Symbol.for("yomni.test.file-command-provider")
   ];
   if (!provider)
     throw new Error(

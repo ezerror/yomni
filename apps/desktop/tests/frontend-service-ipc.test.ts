@@ -182,7 +182,7 @@ async function fixture() {
             {
               id: "example.page.view",
               owner,
-              slot: "pal.ui.workbench",
+              slot: "yomni.ui.workbench",
               hostRenderer: "main",
             },
           ]
@@ -296,7 +296,7 @@ it("guest IPC binds real sender and epoch, keeps registration ahead of snapshot 
   registerSurfaces(service);
   let epoch = 0;
   const transport = createFrontendServiceTransport(async (operation, input) =>
-    ipc.handlers.get(`pal.service.${operation}`)!(host.event, {
+    ipc.handlers.get(`yomni.service.${operation}`)!(host.event, {
       ...(input as object),
       epoch,
     }).then(unwrapHostResult),
@@ -326,7 +326,7 @@ it("guest IPC binds real sender and epoch, keeps registration ahead of snapshot 
   await expect(transport.call("reference", "anything", {})).rejects.toThrow(
     "data service",
   );
-  const raw = ipc.handlers.get("pal.service.open")!;
+  const raw = ipc.handlers.get("yomni.service.open")!;
   expect(() =>
     raw(host.event, {
       alias: "data",
@@ -354,7 +354,7 @@ it("guest IPC binds real sender and epoch, keeps registration ahead of snapshot 
     isDestroyed: () => false,
   });
   expect(() =>
-    ipc.handlers.get("pal.service.next")!(
+    ipc.handlers.get("yomni.service.next")!(
       { sender: foreign, senderFrame: foreign.mainFrame },
       { id: opened.id, epoch },
     ),
@@ -620,7 +620,7 @@ it("guest slot IPC carries expected cancellation as data without changing busine
   const frame = {};
   const event = { sender: { mainFrame: frame }, senderFrame: frame };
   const call = () =>
-    ipc.handlers.get("pal.frontend.slots")!(event, {
+    ipc.handlers.get("yomni.frontend.slots")!(event, {
       request: {
         operation: "snapshot",
         mount: "11111111-1111-4111-8111-111111111111",
@@ -693,7 +693,7 @@ async function rootSlotFixture() {
         {
           id: slot,
           version: 1,
-          kind: { id: "pal.ui.floating-widget", version: 1 },
+          kind: { id: "yomni.ui.floating-widget", version: 1 },
         },
       ],
       [],
@@ -838,7 +838,7 @@ async function guestSlotFixture() {
     id: "guest",
     owner: host.owner,
     projectId: "",
-    slot: "pal.ui.panel",
+    slot: "yomni.ui.panel",
     request: { id: "example.page.view", sessionId: "" },
     parent,
     panelBinding: binding,
@@ -860,7 +860,7 @@ async function guestSlotFixture() {
   }) as SurfaceService;
   registerSurfaces(service);
   const call = () =>
-    ipc.handlers.get("pal.frontend.slots")!(host.event, {
+    ipc.handlers.get("yomni.frontend.slots")!(host.event, {
       request: {
         operation: "snapshot",
         mount: "11111111-1111-4111-8111-111111111111",
@@ -879,7 +879,7 @@ it("settles a late guest slot request after an actual panel suspension without i
   });
   expect(f.slotCall).not.toHaveBeenCalled();
   // Other guest handlers retain their existing direct rejection behavior.
-  expect(() => ipc.handlers.get("pal.service.call")!(f.host.event, {})).toThrow(
+  expect(() => ipc.handlers.get("yomni.service.call")!(f.host.event, {})).toThrow(
     expect.objectContaining({ code: "CANCELLED" }),
   );
   vi.spyOn(f.service, "assertGuestActive").mockImplementationOnce(() => {
@@ -923,7 +923,7 @@ it("guest slots and service subscription, pull and return keep the guest's real 
     id: "guest",
     owner: host.owner,
     projectId: "",
-    slot: "pal.ui.panel",
+    slot: "yomni.ui.panel",
     request: { id: "example.page.view", sessionId: "" },
     parent,
     panelBinding: binding,

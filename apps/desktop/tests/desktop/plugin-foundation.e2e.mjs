@@ -24,11 +24,11 @@ for (const name of ["first", "second"]) {
       version: "1.0.0",
       type: "commonjs",
       exports: "./index.cjs",
-      pal: {
+      yomni: {
         id,
         apiVersion: 1,
         runtime: "node",
-        manifest: "./pal-manifest.json",
+        manifest: "./yomni-manifest.json",
       },
     }),
   );
@@ -40,7 +40,7 @@ for (const name of ["first", "second"]) {
     inputSchema: { type: "object" },
   };
   await writeFile(
-    join(directory, "pal-manifest.json"),
+    join(directory, "yomni-manifest.json"),
     JSON.stringify({
       title: `Foundation ${name}`,
       permissions: [],
@@ -49,7 +49,7 @@ for (const name of ["first", "second"]) {
         consumes: {
           commands: [
             {
-              id: "pal.frontend.settings",
+              id: "yomni.frontend.settings",
               reason: "Read this plugin's application settings",
             },
           ],
@@ -87,7 +87,7 @@ for (const name of ["first", "second"])
     join(root, name, "ui/main.js"),
     `
   window.addEventListener('DOMContentLoaded',async()=>{
-    await window.palPlugin.ready();const config=await window.palPlugin.settings.read();
+    await window.yomniPlugin.ready();const config=await window.yomniPlugin.settings.read();
     document.getElementById('value').textContent=config.values.greeting;window.fixtureReady=true;
   });
 `,
@@ -95,7 +95,7 @@ for (const name of ["first", "second"])
 const defaults = join(artifacts, "default.yml");
 await writeFile(
   defaults,
-  "version: 1\nprofiles:\n  default:\n    plugins:\n      pal.app-projects: { enabled: false }\n      example.first: { enabled: true }\n      example.second: { enabled: true }\n",
+  "version: 1\nprofiles:\n  default:\n    plugins:\n      yomni.app-projects: { enabled: false }\n      example.first: { enabled: true }\n      example.second: { enabled: true }\n",
 );
 const renderer = await createTestRenderer(data);
 const env = {
@@ -122,9 +122,9 @@ try {
   });
   app.process().stderr?.on("data", (chunk) => stderr.push(String(chunk)));
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(() =>
-    window.pal.userAccounts.setup({
+    window.yomni.userAccounts.setup({
       username: "foundation",
       displayName: "Foundation",
       password: "fixture-foundation-123",
@@ -153,14 +153,14 @@ try {
     .toBe(true);
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => errors.push(error.message));
-  const initial = await page.evaluate(() => window.pal.plugins.list(null));
+  const initial = await page.evaluate(() => window.yomni.plugins.list(null));
   assert.equal(
-    initial.plugins.find((item) => item.manifest.id === "pal.app-projects")
+    initial.plugins.find((item) => item.manifest.id === "yomni.app-projects")
       .state,
     "inactive",
   );
   assert.equal(
-    initial.plugins.find((item) => item.manifest.id === "pal.app-shell").state,
+    initial.plugins.find((item) => item.manifest.id === "yomni.app-shell").state,
     "active",
   );
   for (const name of ["first", "second"]) {
@@ -176,7 +176,7 @@ try {
   const handles = await page.evaluate(async () =>
     Promise.all(
       ["first", "second"].map((name) =>
-        window.pal.surfaces.mount({
+        window.yomni.surfaces.mount({
           kind: "settings",
           id: `example.${name}`,
           projectId: null,
@@ -188,7 +188,7 @@ try {
   await page.evaluate(async (handles) => {
     await Promise.all(
       handles.map((id, index) =>
-        window.pal.surfaces.layout(id, {
+        window.yomni.surfaces.layout(id, {
           x: 20 + index * 620,
           y: 160,
           width: 600,
@@ -204,7 +204,7 @@ try {
     app.evaluate(({ webContents }) =>
       webContents
         .getAllWebContents()
-        .filter((value) => value.getURL().startsWith("pal-plugin-ui:"))
+        .filter((value) => value.getURL().startsWith("yomni-plugin-ui:"))
         .map((value) => ({ id: value.id, url: value.getURL() })),
     );
   await expect.poll(async () => (await guests()).length).toBe(2);
@@ -228,7 +228,7 @@ try {
           webContents
             .fromId(id)
             .executeJavaScript(
-              "(async () => (await window.palPlugin.settings.read()).values.greeting)()",
+              "(async () => (await window.yomniPlugin.settings.read()).values.greeting)()",
             ),
         guest.id,
       ),
@@ -244,18 +244,18 @@ try {
     screenshots.push(file);
   }
   assert.deepEqual(greetings.sort(), ["first", "second"]);
-  await page.evaluate((id) => window.pal.surfaces.close(id), handles[0]);
+  await page.evaluate((id) => window.yomni.surfaces.close(id), handles[0]);
   assert.deepEqual(await state("first"), { activations: 1, disposed: false });
   assert.deepEqual(await state("second"), { activations: 1, disposed: false });
   await expect.poll(async () => (await guests()).length).toBe(1);
   const disable = await page.evaluate(() =>
-    window.pal.plugins.setEnabled("example.first", false),
+    window.yomni.plugins.setEnabled("example.first", false),
   );
   assert.equal(disable.ok, true, JSON.stringify(disable));
   await expect.poll(async () => (await state("first")).disposed).toBe(true);
   assert.deepEqual(await state("second"), { activations: 1, disposed: false });
   assert.equal((await guests()).length, 1);
-  await page.evaluate((id) => window.pal.surfaces.close(id), handles[1]);
+  await page.evaluate((id) => window.yomni.surfaces.close(id), handles[1]);
   assert.deepEqual(await state("second"), { activations: 1, disposed: false });
   await expect.poll(async () => (await guests()).length).toBe(0);
   for (const [locale, mode, width] of [
@@ -297,7 +297,7 @@ try {
     screenshots.push(file);
   }
   const enableProjects = await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.app-projects", true),
+    window.yomni.plugins.setEnabled("yomni.app-projects", true),
   );
   assert.equal(enableProjects.ok, true, JSON.stringify(enableProjects));
   await expect(page.locator(".activity-bar")).toBeVisible({ timeout: 30000 });

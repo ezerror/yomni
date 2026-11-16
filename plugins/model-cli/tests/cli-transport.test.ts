@@ -8,7 +8,7 @@ import { spawnCli, resolveLaunch } from "../src/transport/launch";
 import { discoverClis } from "../src/discovery";
 
 it("performs stdio RPC against a real child and rejects disconnected requests", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-rpc-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-rpc-"));
   let rpc: StdioRpc | undefined;
   try {
     const path = join(root, "fixture.cjs");
@@ -28,7 +28,7 @@ it("performs stdio RPC against a real child and rejects disconnected requests", 
   }
 });
 it("resolves npm wrappers without executing a shell", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-shim-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-shim-"));
   try {
     const script = join(root, "entry.js");
     const shim = join(root, "cli.cmd");
@@ -44,7 +44,7 @@ it("resolves npm wrappers without executing a shell", async () => {
   }
 });
 it("finds Codex Desktop's versioned binary outside PATH", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-codex-desktop-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-codex-desktop-"));
   try {
     const bin = join(root, "OpenAI", "Codex", "bin", "version-id");
     await mkdir(bin, { recursive: true });
@@ -58,7 +58,7 @@ it("finds Codex Desktop's versioned binary outside PATH", async () => {
   }
 });
 it("scans past a broken wrapper to a working CLI", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-cli-scan-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-cli-scan-"));
   try {
     const broken = join(root, "broken");
     const working = join(root, "working");
@@ -81,7 +81,7 @@ it("scans past a broken wrapper to a working CLI", async () => {
   }
 });
 it("finds a CLI installed under a Windows fnm Node version", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-fnm-scan-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-fnm-scan-"));
   try {
     const install = join(
       root,

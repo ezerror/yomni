@@ -26,8 +26,8 @@ try {
   });
   const page = await app.firstWindow();
   await page.evaluate(async () => {
-    const t = await window.pal.plugins.prepareEnable("pal.browser", true);
-    await window.pal.plugins.setEnabled("pal.browser", true, t.value.token);
+    const t = await window.yomni.plugins.prepareEnable("yomni.browser", true);
+    await window.yomni.plugins.setEnabled("yomni.browser", true, t.value.token);
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
   await page
@@ -38,14 +38,14 @@ try {
     app.evaluate(async ({ BrowserWindow }, code) => {
       const v = BrowserWindow.getAllWindows()[0].contentView.children.find(
         (v) =>
-          v.webContents?.getURL().startsWith("pal-plugin-ui:") &&
+          v.webContents?.getURL().startsWith("yomni-plugin-ui:") &&
           v.getVisible(),
       );
       return v ? v.webContents.executeJavaScript(code) : null;
     }, code);
-  await expect.poll(() => guest("!!window.palPlugin")).toBe(true);
+  await expect.poll(() => guest("!!window.yomniPlugin")).toBe(true);
   await guest(
-    `window.palPlugin.webPreview.command({type:'navigate',url:${JSON.stringify(url)}})`,
+    `window.yomniPlugin.webPreview.command({type:'navigate',url:${JSON.stringify(url)}})`,
   );
   await expect
     .poll(() => guest("document.getElementById('url').value"))
@@ -54,7 +54,7 @@ try {
     const png = await app.evaluate(async ({ BrowserWindow }) => {
       const v = BrowserWindow.getAllWindows()[0].contentView.children.find(
         (v) =>
-          v.webContents?.getURL().startsWith("pal-plugin-ui:") &&
+          v.webContents?.getURL().startsWith("yomni-plugin-ui:") &&
           v.getVisible(),
       );
       await v.webContents.executeJavaScript(
@@ -76,7 +76,7 @@ try {
     .poll(() => guest("document.querySelector('h2')?.textContent"))
     .toBe("书签管理器");
   await guest(
-    `(async()=>{for(let i=0;i<6;i++)await window.palPlugin.command.execute('pal.browser.data',{operation:'saveBookmark',value:{title:'Example '+i,url:${JSON.stringify(url)}+i,folder:i===0?'Work/Project':'Group reference folder '+i}});document.querySelector('.bm-toolbar button').click()})()`,
+    `(async()=>{for(let i=0;i<6;i++)await window.yomniPlugin.command.execute('yomni.browser.data',{operation:'saveBookmark',value:{title:'Example '+i,url:${JSON.stringify(url)}+i,folder:i===0?'Work/Project':'Group reference folder '+i}});document.querySelector('.bm-toolbar button').click()})()`,
   );
   await expect
     .poll(() => guest("document.body.innerText"))
@@ -93,13 +93,13 @@ try {
     .poll(() => guest("document.querySelector('h2')?.textContent"))
     .toBe("浏览器设置");
   await guest(
-    "[...document.querySelectorAll('.pal-sdk-row')].find(e=>e.querySelector('strong')?.textContent==='密码管理器').querySelector('button').click()",
+    "[...document.querySelectorAll('.yomni-sdk-row')].find(e=>e.querySelector('strong')?.textContent==='密码管理器').querySelector('button').click()",
   );
   await expect
     .poll(() => guest("document.querySelector('h2')?.textContent"))
     .toBe("密码管理器");
   await guest(
-    `(async()=>{await window.palPlugin.command.execute('pal.browser.data',{operation:'savePassword',value:{origin:${JSON.stringify(url)},username:'fixture-user',password:'fixture-only-secret'}});document.querySelector('.bm-toolbar button').click()})()`,
+    `(async()=>{await window.yomniPlugin.command.execute('yomni.browser.data',{operation:'savePassword',value:{origin:${JSON.stringify(url)},username:'fixture-user',password:'fixture-only-secret'}});document.querySelector('.bm-toolbar button').click()})()`,
   );
   await expect
     .poll(() => guest("document.body.innerText"))
@@ -110,7 +110,7 @@ try {
   await capture("passwords.png");
   await guest("document.querySelector('.bm-crumb button').click()");
   await guest(
-    "[...document.querySelectorAll('.pal-sdk-row')].find(e=>e.querySelector('strong')?.textContent==='浏览历史').querySelector('button').click()",
+    "[...document.querySelectorAll('.yomni-sdk-row')].find(e=>e.querySelector('strong')?.textContent==='浏览历史').querySelector('button').click()",
   );
   await expect
     .poll(() => guest("document.body.innerText"))

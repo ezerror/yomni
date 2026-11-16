@@ -20,7 +20,7 @@ const bundle = await build({
     import {FileReference} from '@yomni/ui/files';
     import {UiProvider} from '@yomni/ui/provider';
     window.localRequests=[];
-    window.pal={attachments:{localImage:async (...args)=>{window.localRequests.push(args);return '${source}';}}, plugins:{uiList:async()=>[],list:async()=>({plugins:[]}),onUiChanged:()=>()=>{}},runs:{onEvent:()=>()=>{}}};
+    window.yomni={attachments:{localImage:async (...args)=>{window.localRequests.push(args);return '${source}';}}, plugins:{uiList:async()=>[],list:async()=>({plugins:[]}),onUiChanged:()=>()=>{}},runs:{onEvent:()=>()=>{}}};
     createRoot(document.getElementById('root')).render(React.createElement(React.StrictMode,null,React.createElement(PluginUiProvider,{projectId:'project',sessionId:'00000000-0000-0000-0000-000000000001',openConversation:async()=>false},React.createElement(MessageMarkdown,{content:${JSON.stringify(markdown)}}))));
     const shadow=document.body.appendChild(document.createElement('div')).attachShadow({mode:'open'});
     const style=document.createElement('style');style.textContent=${JSON.stringify(referenceCss)};shadow.appendChild(style);
@@ -87,7 +87,7 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({
   headless: true,
   channel:
-    process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER ?? "chrome",
+    process.env.YOMNI_TEST_BROWSER ?? "chrome",
 });
 try {
   const page = await browser.newPage({

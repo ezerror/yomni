@@ -15,7 +15,7 @@ import { PluginCatalogClient } from "../../../packages/plugin-sdk/src/plugin-cat
 
 const portable = (id: string): PluginUiContribution => ({
   id,
-  slot: "pal.sidebar.footer.action",
+  slot: "yomni.sidebar.footer.action",
   requiredPermissions: [],
   render: async () => ({ title: id, children: [{ type: "text", text: id }] }),
 });
@@ -30,7 +30,7 @@ describe("UI position directory", () => {
       [
         {
           id: "fixture.footer",
-          target: { kind: "pal.ui.floating-widget", version: 1 },
+          target: { kind: "yomni.ui.floating-widget", version: 1 },
           content: {
             component: { module: "widget", export: "default" },
             props: {},
@@ -54,7 +54,7 @@ describe("UI position directory", () => {
       "fixture.footer",
     ]);
     expect(
-      slots.catalog({ id: "pal.ui.floating-widget", version: 1 }, "p")
+      slots.catalog({ id: "yomni.ui.floating-widget", version: 1 }, "p")
         .contributions,
     ).toHaveLength(1);
   });
@@ -73,7 +73,7 @@ describe("UI position directory", () => {
       "fixture",
       {
         ...portable("fixture.panel"),
-        slot: "pal.ui.panel",
+        slot: "yomni.ui.panel",
         frontend: "page",
         launcher: { title: "Panel", defaultRegion: "right" },
         restoreVersion: 1,
@@ -87,7 +87,7 @@ describe("UI position directory", () => {
         {
           id: "layout.panels",
           version: 1,
-          kind: { id: "pal.ui.panel", version: 1 },
+          kind: { id: "yomni.ui.panel", version: 1 },
         },
       ],
       [],
@@ -155,7 +155,7 @@ describe("UI position directory", () => {
         {
           id: "layout.footer",
           version: 1,
-          kind: { id: "pal.sidebar.footer.action", version: 1 },
+          kind: { id: "yomni.sidebar.footer.action", version: 1 },
         },
       ],
       [],
@@ -243,7 +243,7 @@ describe("UI position directory", () => {
     const descriptor = {
       id: "fixture.footer",
       owner: "fixture",
-      slot: "pal.sidebar.footer.action",
+      slot: "yomni.sidebar.footer.action",
     };
     const call = vi.fn(async () => ({
       revision: 1,
@@ -270,10 +270,10 @@ describe("UI position directory", () => {
       { kind: UI_DESCRIPTOR_KIND },
       { projectId: "p", sessionId: "s" },
     );
-    await client.uiDirectory("pal.ui.panel");
+    await client.uiDirectory("yomni.ui.panel");
     expect(call).toHaveBeenLastCalledWith(
       "slotCatalog",
-      { kind: { id: "pal.ui.panel", version: 1 } },
+      { kind: { id: "yomni.ui.panel", version: 1 } },
       { projectId: "p", sessionId: "s" },
     );
   });

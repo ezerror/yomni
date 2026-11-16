@@ -5,19 +5,19 @@ import { join, resolve } from "node:path";
 import { startDesktop } from "./desktop-harness.mjs";
 
 // The legacy package is explicit; the candidate uses the locked built-in archive.
-const archive = process.argv[2] || (process.env.YOMNI_KNOWLEDGE_LEGACY_ARCHIVE ?? process.env.PAL_KNOWLEDGE_LEGACY_ARCHIVE);
+const archive = process.argv[2] || (process.env.YOMNI_KNOWLEDGE_LEGACY_ARCHIVE);
 assert(
   archive,
-  "Pass the released external 0.13.0 .pal.tgz as the first argument",
+  "Pass the released external 0.13.0 .yomni.tgz as the first argument",
 );
 await access(resolve(archive));
 const h = await startDesktop({ knowledgeArchive: resolve(archive) });
 const installed = async () => {
   const snapshot = await h.page.evaluate(() =>
-    window.pal.plugins.list("default"),
+    window.yomni.plugins.list("default"),
   );
   const plugins = snapshot.plugins.filter(
-    (plugin) => plugin.manifest.id === "pal.knowledge",
+    (plugin) => plugin.manifest.id === "yomni.knowledge",
   );
   assert.equal(
     plugins.length,
@@ -45,13 +45,13 @@ try {
   assert(doc);
   const filesystem = join(
     h.data,
-    "data/plugins/storage/pal.knowledge/filesystem",
+    "data/plugins/storage/yomni.knowledge/filesystem",
   );
   const before = await readFile(join(filesystem, "libraries.json"));
 
   // Remove only the installed selection using the existing generic lifecycle.
   const result = await h.page.evaluate(() =>
-    window.pal.plugins.remove("pal.knowledge"),
+    window.yomni.plugins.remove("yomni.knowledge"),
   );
   assert(result.ok, JSON.stringify(result));
   await h.setEnabled(true);

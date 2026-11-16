@@ -5,7 +5,7 @@
   "description": "Extension management through public skill, connector and content services",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -22,10 +22,10 @@
     "typescript": "^5.9.2",
     "@types/node": "^24.3.0"
   },
-  "pal": {
-    "id": "pal.extensions",
+  "yomni": {
+    "id": "yomni.extensions",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   }
 }

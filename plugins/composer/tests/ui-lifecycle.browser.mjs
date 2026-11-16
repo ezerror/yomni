@@ -33,7 +33,7 @@ function App(){
 }
 const root=createRoot(document.getElementById("root"));
 root.render(<React.StrictMode><App/></React.StrictMode>);
-window.state=()=>({controllers:[...controllers].map(c=>({aborted:c.signal.aborted})),previousAborted:previous?.signal.aborted,changed:previous!==getComposerDraftController("account"),current:getComposerDraftController("account")?.signal.aborted??null,stored:localStorage.getItem("pal.composer.account:account:"+composerDraftKey("project","created"))});
+window.state=()=>({controllers:[...controllers].map(c=>({aborted:c.signal.aborted})),previousAborted:previous?.signal.aborted,changed:previous!==getComposerDraftController("account"),current:getComposerDraftController("account")?.signal.aborted??null,stored:localStorage.getItem("yomni.composer.account:account:"+composerDraftKey("project","created"))});
 window.finish=()=>root.unmount();
 `;
 const sdk = fileURLToPath(new URL("../../../packages/plugin-sdk/src/", import.meta.url));

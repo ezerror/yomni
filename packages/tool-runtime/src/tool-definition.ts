@@ -10,7 +10,7 @@ export function validateToolDefinition(input: unknown): ToolDefinition {
     typeof value !== "object" ||
     typeof value.id !== "string" ||
     !/^[a-zA-Z0-9_]{1,64}$/.test(value.id) ||
-    ["tool_result_read", "pal_tool_search", "pal_tool_call"].includes(
+    ["tool_result_read", "yomni_tool_search", "yomni_tool_call"].includes(
       value.id,
     ) ||
     typeof value.title !== "string" ||

@@ -4,7 +4,7 @@ import { mkdtemp, unlink, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-const dir = await mkdtemp(join(tmpdir(), "pal-live-eval-"));
+const dir = await mkdtemp(join(tmpdir(), "yomni-live-eval-"));
 const outfile = join(dir, "live.cjs");
 try {
   await build({

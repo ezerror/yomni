@@ -1,0 +1,43 @@
+{
+  "title": "Automation and messaging",
+  "icon": "clock",
+  "category": "automation",
+  "author": "Yomni",
+  "requiresHost": {
+    "yomni.plugins.bundle": 1
+  },
+  "locales": {
+    "zh": {
+      "name": "自动化与消息",
+      "description": "定时任务、工作流、待办清单、通道与通知。"
+    }
+  },
+  "bundle": {
+    "members": [
+      {
+        "id": "yomni.workflow",
+        "version": "0.1.0"
+      },
+      {
+        "id": "yomni.scheduler",
+        "version": "0.1.0"
+      },
+      {
+        "id": "yomni.todo",
+        "version": "0.1.1"
+      },
+      {
+        "id": "yomni.hooks",
+        "version": "0.1.0"
+      },
+      {
+        "id": "yomni.channels",
+        "version": "0.1.0"
+      },
+      {
+        "id": "yomni.notifications",
+        "version": "0.1.1"
+      }
+    ]
+  }
+}

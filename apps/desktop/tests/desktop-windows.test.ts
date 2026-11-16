@@ -144,7 +144,7 @@ test("capability checks permission and revokes retained handles when disabled", 
     () => ({ open }),
   );
   expect(extension.context!(instance([]))).toEqual({});
-  const entry = instance(["pal.desktop.windows"]);
+  const entry = instance(["yomni.desktop.windows"]);
   const api = extension.context!(entry).desktopWindows!;
   const window = await api.open(options);
   expect(open).toHaveBeenCalledWith("pet", options, entry.controller!.signal);

@@ -22,7 +22,7 @@ it("returns a terminal view on PTY startup failure and permits retry before a ta
   try {
     const contributions = await activate(host as never);
     const ui = contributions!.ui!.find(
-      (item) => item.id === "pal.terminal.panel",
+      (item) => item.id === "yomni.terminal.panel",
     )!;
     const context = {
       workspacePath: "missing",
@@ -37,7 +37,7 @@ it("returns a terminal view on PTY startup failure and permits retry before a ta
       data: { startupError: "Cannot create process, error code: 267" },
     });
     expect(ui.act).toBeUndefined();
-    expect(ui.commands).toContain("pal.terminal.input");
+    expect(ui.commands).toContain("yomni.terminal.input");
     await ui.render(request, context);
     expect(open).toHaveBeenCalledTimes(2);
   } finally {

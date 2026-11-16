@@ -26,8 +26,8 @@ const auth = await localAuthFixture();
 const config = parse(
   await readFile(join(desktop, "config/default.yml"), "utf8"),
 );
-config.profiles.default.plugins["pal.user-accounts"].config = auth.config;
-config.profiles.default.plugins["pal.memory"].enabled = false;
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
+config.profiles.default.plugins["yomni.memory"].enabled = false;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
@@ -44,8 +44,8 @@ for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_DEV_BRIDGE_DIR",
   "YOMNI_CONFIG",
-  "PAL_CONFIG",
-  "PAL_DATA_DIR",
+  "YOMNI_CONFIG",
+  "YOMNI_DATA_DIR",
 ])
   delete env[key];
 const result = { artifacts, passed: false, checks: [], pageErrors: [] };
@@ -53,7 +53,7 @@ let app, page;
 const call = (alias, method, input = {}) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -96,7 +96,7 @@ async function open(id) {
   await page.evaluate(
     (sessionId) =>
       window.dispatchEvent(
-        new CustomEvent("pal.workbench.open-conversation", {
+        new CustomEvent("yomni.workbench.open-conversation", {
           detail: { sessionId },
         }),
       ),
@@ -113,7 +113,7 @@ try {
   page.setDefaultTimeout(15000);
   page.on("pageerror", (error) => result.pageErrors.push(error.message));
   await prepareAccount(page, auth.credentials);
-  await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await page.reload();
   await expect(mode("编程")).toHaveAttribute("aria-selected", "true");
   await resizeNativeWorkbench(app, page, 1180, 820);

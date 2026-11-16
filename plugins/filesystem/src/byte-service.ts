@@ -13,9 +13,9 @@ export function createFilesystemByteService(
     ...FILESYSTEM_BYTES_CONTRACT,
     methods: {
       read: {
-        requiredPermissions: ["pal.fs.read"],
+        requiredPermissions: ["yomni.fs.read"],
         async call(raw, context) {
-          assertServiceCallPermissions(context, ["pal.fs.read"], {
+          assertServiceCallPermissions(context, ["yomni.fs.read"], {
             readOnly: true,
           });
           const input = raw as {

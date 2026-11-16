@@ -21,7 +21,7 @@ import "./src/renderer/src/features/settings/settings.css";
 import "./src/renderer/src/features/settings/plugins/plugins.css";
 await i18n.use(initReactI18next).init({ lng: "en", resources: { en: { core: en } }, defaultNS: "core" });
 window.saved = []; window.imported = []; window.authCalls = [];
-window.pal = { mcp: {
+window.yomni = { mcp: {
   login: async id => { window.authCalls.push("login"); await new Promise(resolve => { window.finishLogin = resolve; }); },
   cancelLogin: async id => { window.authCalls.push("cancel"); window.finishLogin(); },
   logout: async id => { window.authCalls.push("logout"); },
@@ -73,10 +73,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ...((process.env.YOMNI_TEST_BROWSER)
       ? {
           executablePath:
-            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+            process.env.YOMNI_TEST_BROWSER,
         }
       : process.platform === "win32"
         ? { channel: "msedge" }

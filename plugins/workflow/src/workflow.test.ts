@@ -374,7 +374,7 @@ it.each([
       command: () => ({
         execute: async (id: string, input: unknown) => {
           calls.push(id);
-          if (id === "pal.process.start") {
+          if (id === "yomni.process.start") {
             expect(input).toMatchObject({
               executable: "node",
               args: ["--version"],
@@ -383,7 +383,7 @@ it.each([
             });
             return { processId: "p", baseCursor: 0 };
           }
-          if (id === "pal.process.read")
+          if (id === "yomni.process.read")
             return {
               status: "exited",
               nextCursor: 7,
@@ -426,9 +426,9 @@ it.each([
     ).run("flow", host.signal);
     expect(outcome.success).toBe(exitCode === 0);
     expect(calls).toEqual([
-      "pal.process.start",
-      "pal.process.read",
-      "pal.process.release",
+      "yomni.process.start",
+      "yomni.process.read",
+      "yomni.process.release",
     ]);
     expect(record.nodes.check?.exitCode).toBe(exitCode);
     if (exitCode === 0) expect(successorPrompt).toContain("v22.0.0");
@@ -499,9 +499,9 @@ it.each([0, 2, null])(
       tasks: taskFixture(),
       command: () => ({
         execute: async (id: string) =>
-          id === "pal.process.start"
+          id === "yomni.process.start"
             ? { processId: "p", baseCursor: 0 }
-            : id === "pal.process.read"
+            : id === "yomni.process.read"
               ? {
                   status: "exited",
                   nextCursor: 1,
@@ -843,13 +843,13 @@ it.each([])(
     expect(sources).toEqual([
       {
         taskId: "workflow",
-        workbenchId: "pal.workflow.workbench",
+        workbenchId: "yomni.workflow.workbench",
         conversationMode: "native",
         presentation: {
           label: "Workflow node",
           locales: { "zh-CN": { title: "工作流节点" } },
           icon: "workflow",
-          panel: { id: "pal.workflow.canvas", resource: "flow" },
+          panel: { id: "yomni.workflow.canvas", resource: "flow" },
         },
       },
     ]);

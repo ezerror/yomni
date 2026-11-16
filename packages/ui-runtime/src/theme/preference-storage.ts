@@ -5,7 +5,7 @@ export type PreferenceName =
   | "settingsPresentation";
 
 export function preferenceKey(name: PreferenceName): string {
-  return `pal.${name}`;
+  return `yomni.${name}`;
 }
 
 export function readPreference(

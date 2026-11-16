@@ -62,9 +62,9 @@ for (const suffix of ["", "?shadow&external"]) {
     await page.evaluate(() => {
       const style = document.createElement("style");
       style.textContent =
-        "dialog.pal-dialog::backdrop { background: rgb(0 0 0 / .28) }";
+        "dialog.yomni-dialog::backdrop { background: rgb(0 0 0 / .28) }";
       const dialog = document.createElement("dialog");
-      dialog.className = "pal-dialog";
+      dialog.className = "yomni-dialog";
       document.head.append(style);
       document.body.append(dialog);
       dialog.showModal();
@@ -72,7 +72,7 @@ for (const suffix of ["", "?shadow&external"]) {
     await expect.poll(count).toBe(1);
     expect((await caption()).color).toBe("#b1b1b1");
     await page.evaluate(() =>
-      document.querySelector<HTMLDialogElement>("dialog.pal-dialog")!.remove(),
+      document.querySelector<HTMLDialogElement>("dialog.yomni-dialog")!.remove(),
     );
     await expect.poll(count).toBe(0);
     expect(await caption()).toEqual(original);

@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { WorkflowStore } from "./store";
 
 it("applies a new-conversation mode to the first run only", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "pal-workflow-mode-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-workflow-mode-"));
   try {
     const store = new WorkflowStore(directory);
     await store.setMode("project", "", true);

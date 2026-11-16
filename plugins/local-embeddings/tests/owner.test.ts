@@ -11,7 +11,7 @@ afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
 async function directory() {
-  const path = await mkdtemp(join(tmpdir(), "pal-local-embedding-owner-"));
+  const path = await mkdtemp(join(tmpdir(), "yomni-local-embedding-owner-"));
   cleanups.push(async () => {
     const part = relative(tmpdir(), path);
     if (!part || part.startsWith("..") || isAbsolute(part))

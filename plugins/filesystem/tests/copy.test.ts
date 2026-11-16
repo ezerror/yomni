@@ -15,7 +15,7 @@ import { activateForTest as activate } from "./command-fixture";
 async function fixture(
   run: (root: string, writer: WorkspaceWriter, context: any) => Promise<void>,
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-copy-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-copy-"));
   try {
     await run(root, new WorkspaceWriter(), {
       workspacePath: root,
@@ -266,13 +266,13 @@ it.each(["allow", "deny", "conflict", "cancel"])(
       await writeFile(join(root, "source"), "a\nb\n");
       await writeFile(join(root, "target"), "x\n");
       const controller = new AbortController(),
-        grants = new Set<"pal.fs.read" | "pal.fs.write">([
-          "pal.fs.read",
-          "pal.fs.write",
+        grants = new Set<"yomni.fs.read" | "yomni.fs.write">([
+          "yomni.fs.read",
+          "yomni.fs.write",
         ]);
       context.signal = controller.signal;
       const fixture = await activate({
-        pluginId: "pal.filesystem",
+        pluginId: "yomni.filesystem",
         storagePath: root,
         signal: context.signal,
         grantedPermissions: grants,

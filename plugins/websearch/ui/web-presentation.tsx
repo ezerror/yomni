@@ -3,7 +3,7 @@ import { localizeMetadata, type ToolDefinition } from "@yomni/contracts";
 import { searchView } from "./search-view";
 import { fetchView } from "./fetch-view";
 import Result from "./web-result";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 interface Props {
   context: {
     locale: string;
@@ -20,7 +20,7 @@ export default function WebPresentation({ context, presentation }: Props) {
     (tool) => tool.id === context.tool.name,
   )!;
   const request = {
-    id: "pal.websearch.result",
+    id: "yomni.websearch.result",
     sessionId: "",
     locale: context.locale,
     tool: context.tool,

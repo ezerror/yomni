@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Browse pages in an isolated side panel with scoped AI browser tools.",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE",
     "NOTICE"
@@ -31,11 +31,11 @@
     "access": "public"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.browser",
+  "yomni": {
+    "id": "yomni.browser",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

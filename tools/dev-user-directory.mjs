@@ -44,7 +44,7 @@ export function prepareDevUserDirectory(userDir, { fallback, freshRoot }) {
     mkdirSync(freshRoot, { recursive: true });
     return mkdtempSync(join(freshRoot, "profile-"));
   }
-  const directory = userDir ?? fallback ?? join(homedir(), ".pal");
+  const directory = userDir ?? fallback ?? join(homedir(), ".yomni");
   mkdirSync(directory, { recursive: true });
   return directory;
 }

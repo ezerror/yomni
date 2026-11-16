@@ -3,7 +3,7 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-const data = await mkdtemp(join(tmpdir(), "pal-account-menu-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-account-menu-"));
 let app;
 const launch = () =>
   electron.launch({
@@ -34,11 +34,11 @@ try {
     });
   }, resolve("../../plugins/pets"));
   const enabledResult = await page.evaluate(async () => {
-    const imported = await window.pal.plugins.importDirectory();
+    const imported = await window.yomni.plugins.importDirectory();
     if (!imported.ok) return imported;
-    const ticket = await window.pal.plugins.prepareEnable("pal.pets", true);
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.pets", true);
     if (!ticket.ok) return ticket;
-    return window.pal.plugins.setEnabled("pal.pets", true, ticket.value.token);
+    return window.yomni.plugins.setEnabled("yomni.pets", true, ticket.value.token);
   });
   expect(enabledResult.ok).toBe(true);
   const screenshots = resolve("../../output/account-menu");
@@ -148,7 +148,7 @@ try {
   expect(
     await page.evaluate(
       () =>
-        JSON.parse(localStorage.getItem("pal.theme")).darkAppearance
+        JSON.parse(localStorage.getItem("yomni.theme")).darkAppearance
           .conversationWidth,
     ),
   ).toBe(1000);
@@ -162,10 +162,10 @@ try {
     page.getByRole("heading", { name: "用户账户", exact: true }),
   ).toBeVisible();
   const png =
-    (process.env.YOMNI_TEST_AVATAR_WEBP ?? process.env.PAL_TEST_AVATAR_WEBP) ||
+    (process.env.YOMNI_TEST_AVATAR_WEBP) ||
     join(data, "avatar.webp");
   if (
-    !(process.env.YOMNI_TEST_AVATAR_WEBP ?? process.env.PAL_TEST_AVATAR_WEBP)
+    !(process.env.YOMNI_TEST_AVATAR_WEBP)
   ) {
     const encoded = await page.evaluate(() => {
       const canvas = document.createElement("canvas");
@@ -183,7 +183,7 @@ try {
   }, png);
   await page.getByRole("button", { name: "编辑头像", exact: true }).click();
   await expect(menu.locator("img")).toBeVisible();
-  const avatar = await page.evaluate(() => window.pal.userAccounts.session());
+  const avatar = await page.evaluate(() => window.yomni.userAccounts.session());
   expect(avatar.user.avatar).toMatch(/^data:image\/png;base64,/);
   await app.close();
   app = await launch();
@@ -233,9 +233,9 @@ try {
     .click();
   await page.getByRole("button", { name: "恢复默认头像", exact: true }).click();
   await expect(currentMenu.locator(".user-avatar svg")).toBeVisible();
-  const project = await page.evaluate(() => window.pal.projects.list());
+  const project = await page.evaluate(() => window.yomni.projects.list());
   await page.evaluate(
-    (projectId) => window.pal.plugins.setEnabled("pal.pets", false),
+    (projectId) => window.yomni.plugins.setEnabled("yomni.pets", false),
     project.activeId,
   );
   await currentMenu.click();

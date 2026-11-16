@@ -243,7 +243,7 @@ export const createWecomAdapter: ChannelAdapterFactory = (account, host) => {
         const data = object(
           (
             await requestJson(
-              `https://work.weixin.qq.com/ai/qc/generate?source=pal&plat=${platform}`,
+              `https://work.weixin.qq.com/ai/qc/generate?source=yomni&plat=${platform}`,
               scope.signal,
             )
           ).data,

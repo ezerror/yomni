@@ -12,7 +12,7 @@ await mkdir(artifacts, { recursive: true });
 const temporary = await mkdtemp(join(artifacts, "virtual-scroll-"));
 const baseline =
   (process.env.YOMNI_VIRTUAL_SCROLL_BASELINE ??
-    process.env.PAL_VIRTUAL_SCROLL_BASELINE) === "1";
+    process.env.YOMNI_VIRTUAL_SCROLL_BASELINE) === "1";
 const count = 160;
 const sample =
   "\n\nA paragraph with **formatted text** and details.\n\n```typescript\nconst value = 42;\n```\n\n";

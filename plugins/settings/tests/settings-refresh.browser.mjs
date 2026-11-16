@@ -186,7 +186,7 @@ let browser;
 const result = { artifacts, passed: false, errors: [], checks: [] };
 try {
   browser = await chromium.launch({
-    channel: (process.env.YOMNI_E2E_BROWSER_CHANNEL ?? process.env.PAL_E2E_BROWSER_CHANNEL) || "chrome",
+    channel: (process.env.YOMNI_E2E_BROWSER_CHANNEL ?? process.env.YOMNI_E2E_BROWSER_CHANNEL) || "chrome",
   });
   const page = await browser.newPage();
   page.setDefaultTimeout(8000);

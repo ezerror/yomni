@@ -14,7 +14,7 @@ afterEach(async () => {
   }
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-npm-inspection-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-npm-inspection-"));
   roots.push(root);
   await mkdir(join(root, "dist"));
   const pkg = {
@@ -22,16 +22,16 @@ async function fixture() {
     version: "1.0.0",
     type: "module",
     exports: "./dist/index.js",
-    pal: {
+    yomni: {
       id: "example.plugin",
       apiVersion: 1,
       runtime: "node",
-      manifest: "./dist/pal-manifest.json",
+      manifest: "./dist/yomni-manifest.json",
     },
   };
   await writeFile(join(root, "package.json"), JSON.stringify(pkg));
   await writeFile(
-    join(root, "dist/pal-manifest.json"),
+    join(root, "dist/yomni-manifest.json"),
     JSON.stringify({ title: "Example", permissions: [] }),
   );
   // Inspection must not evaluate this code or require any installed npm dependency.
@@ -61,7 +61,7 @@ describe("staged npm package inspection", () => {
   it("parses complete valid JSON metadata beyond the former size cap", async () => {
     const { root } = await fixture();
     await writeFile(
-      join(root, "dist/pal-manifest.json"),
+      join(root, "dist/yomni-manifest.json"),
       " ".repeat(2 * 1024 * 1024 + 1) +
         JSON.stringify({ title: "Example", permissions: [] }),
     );
@@ -72,7 +72,7 @@ describe("staged npm package inspection", () => {
   it("rejects a declaration whose parent link escapes the package", async () => {
     const { root, pkg } = await fixture();
     const outside = await mkdtemp(
-      join(tmpdir(), "pal-npm-inspection-outside-"),
+      join(tmpdir(), "yomni-npm-inspection-outside-"),
     );
     roots.push(outside);
     await writeFile(
@@ -84,7 +84,7 @@ describe("staged npm package inspection", () => {
       join(root, "package.json"),
       JSON.stringify({
         ...pkg,
-        pal: { ...pkg.pal, manifest: "./linked/manifest.json" },
+        yomni: { ...pkg.yomni, manifest: "./linked/manifest.json" },
       }),
     );
     await expect(inspectPluginPackage(root)).rejects.toThrow("escapes");
@@ -92,7 +92,7 @@ describe("staged npm package inspection", () => {
   it("checks frontend entry existence before registration", async () => {
     const { root } = await fixture();
     await writeFile(
-      join(root, "dist/pal-manifest.json"),
+      join(root, "dist/yomni-manifest.json"),
       JSON.stringify({
         title: "Example",
         frontends: { panel: { root: "dist/ui", entry: "index.html" } },

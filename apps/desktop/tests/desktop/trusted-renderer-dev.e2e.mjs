@@ -12,16 +12,16 @@ await mkdir(artifacts, { recursive: true });
 const concurrentModule = "/__trusted_concurrency.mjs";
 const virtualModule = "\0pal-test:trusted-concurrency";
 const sources = [
-  `const React = globalThis.__palTrustedRenderer.react;
-   const Button = globalThis.__palTrustedRenderer.uiFull.Button;
+  `const React = globalThis.__yomniTrustedRenderer.react;
+   const Button = globalThis.__yomniTrustedRenderer.uiFull.Button;
    export default function FirstPlugin() {
      const [count, setCount] = React.useState(0);
      return React.createElement("section", { "aria-label": "First plugin" },
        React.createElement("h2", null, "First plugin"),
        React.createElement(Button, { onClick: () => setCount(value => value + 1) }, "Count " + count));
    }`,
-  `const React = globalThis.__palTrustedRenderer.react;
-   const Select = globalThis.__palTrustedRenderer.uiFull.Select;
+  `const React = globalThis.__yomniTrustedRenderer.react;
+   const Select = globalThis.__yomniTrustedRenderer.uiFull.Select;
    export default function SecondPlugin() {
      const [value, setValue] = React.useState("alpha");
      return React.createElement("section", { "aria-label": "Second plugin" },
@@ -45,7 +45,7 @@ const fixture = `
     }, React.createElement("main", { className: "probe-grid" }, React.createElement(FirstPlugin), React.createElement(SecondPlugin))));
     window.setProbeTheme = render;
     render("light");
-    return Object.keys(globalThis.__palTrustedRenderer.uiFull).sort();
+    return Object.keys(globalThis.__yomniTrustedRenderer.uiFull).sort();
   }
 `;
 
@@ -57,7 +57,7 @@ const loaded = await loadConfigFromFile(
 const renderer = loaded.config.renderer;
 if (
   (process.env.YOMNI_TEST_LEGACY_UI_RESOLUTION ??
-    process.env.PAL_TEST_LEGACY_UI_RESOLUTION) === "1"
+    process.env.YOMNI_TEST_LEGACY_UI_RESOLUTION) === "1"
 )
   renderer.resolve.alias = renderer.resolve.alias.filter(
     (entry) => String(entry.find) !== String(/^@yomni\/ui(?=\/|$)/),
@@ -133,12 +133,12 @@ try {
     const outcomes = [];
     for (const plugin of ["file-manager", "git", "markdown-viewer"]) {
       const component = await loadTrustedComponent(`
-        const css = globalThis.__palTrustedRenderer.uiMarkdownCss;
+        const css = globalThis.__yomniTrustedRenderer.uiMarkdownCss;
         export default function Panel() { return css.length; }
       `);
       outcomes.push([plugin, component()]);
     }
-    if (globalThis.__palTrustedRenderer.uiMarkdown)
+    if (globalThis.__yomniTrustedRenderer.uiMarkdown)
       throw new Error(
         "A stylesheet-only consumer must not load the Markdown component module",
       );

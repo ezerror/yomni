@@ -58,12 +58,12 @@ test("development enablement preserves explicit service bindings for every plugi
   const config = {
     profiles: {
       default: {
-        plugins: { "pal.default-agent": { enabled: true } },
+        plugins: { "yomni.default-agent": { enabled: true } },
         services: {
           host: {
             agent: {
-              provider: "pal.default-agent",
-              service: "pal.default-agent.runtime",
+              provider: "yomni.default-agent",
+              service: "yomni.default-agent.runtime",
             },
             other: { provider: "other", service: "other" },
           },
@@ -73,8 +73,8 @@ test("development enablement preserves explicit service bindings for every plugi
   };
   const result = developmentComposition(config, "example.agent");
   assert.deepEqual(result.profiles.default.services.host.agent, {
-    provider: "pal.default-agent",
-    service: "pal.default-agent.runtime",
+    provider: "yomni.default-agent",
+    service: "yomni.default-agent.runtime",
   });
   assert.deepEqual(
     result.profiles.default.services.host.other,
@@ -82,7 +82,7 @@ test("development enablement preserves explicit service bindings for every plugi
   );
   assert.equal(
     config.profiles.default.services.host.agent.provider,
-    "pal.default-agent",
+    "yomni.default-agent",
   );
   assert.deepEqual(result.profiles.default.plugins["example.agent"], {
     enabled: true,
@@ -90,23 +90,23 @@ test("development enablement preserves explicit service bindings for every plugi
 });
 
 test("independent plugin names, ids and paths resolve to the same repository", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dev-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dev-test-"));
   try {
     const host = root,
-      plugin = join(root, "plugins/pal-fixture-board");
+      plugin = join(root, "plugins/yomni-fixture-board");
     await mkdir(plugin, { recursive: true });
-    await writePluginPackage(plugin, { id: "pal.fixture-board" });
+    await writePluginPackage(plugin, { id: "yomni.fixture-board" });
     for (const value of [
       "fixture-board",
-      "pal-fixture-board",
-      "pal.fixture-board",
+      "yomni-fixture-board",
+      "yomni.fixture-board",
       plugin,
     ]) {
       assert.equal(resolvePlugin(value, host), plugin);
       assert.deepEqual(await startPluginDev(value, host, { dryRun: true }), {
         host,
         directory: plugin,
-        id: "pal.fixture-board",
+        id: "yomni.fixture-board",
       });
     }
     assert.throws(
@@ -145,25 +145,25 @@ test("development enables the exact plugin without rewriting other IDs or the so
       default: {
         plugins: {
           "example.unrelated": { enabled: true },
-          "pal.fixture-board": { enabled: false, config: { keep: true } },
+          "yomni.fixture-board": { enabled: false, config: { keep: true } },
         },
       },
       minimal: { plugins: {} },
     },
   };
-  const result = developmentComposition(config, "pal.filesystem");
+  const result = developmentComposition(config, "yomni.filesystem");
   assert.deepEqual(result.profiles.default.plugins["example.unrelated"], {
     enabled: true,
   });
-  assert.deepEqual(result.profiles.default.plugins["pal.filesystem"], {
+  assert.deepEqual(result.profiles.default.plugins["yomni.filesystem"], {
     enabled: true,
   });
   assert.equal(
     config.profiles.default.plugins["example.unrelated"].enabled,
     true,
   );
-  const fixtureBoard = developmentComposition(config, "pal.fixture-board");
-  assert.deepEqual(fixtureBoard.profiles.default.plugins["pal.fixture-board"], {
+  const fixtureBoard = developmentComposition(config, "yomni.fixture-board");
+  assert.deepEqual(fixtureBoard.profiles.default.plugins["yomni.fixture-board"], {
     enabled: true,
     config: { keep: true },
   });
@@ -171,13 +171,13 @@ test("development enables the exact plugin without rewriting other IDs or the so
 });
 
 test("all plugins include optional local repositories, skip non-plugin directories and preserve the default agent", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dev-all-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dev-all-"));
   try {
     const host = root;
     for (const name of ["pets", "pi-agent", "filesystem"]) {
       const directory = join(root, "plugins", `plugin-${name}`);
       await mkdir(directory, { recursive: true });
-      await writePluginPackage(directory, { id: `pal.${name}` });
+      await writePluginPackage(directory, { id: `yomni.${name}` });
     }
     await mkdir(join(root, "plugins", "plugin-empty"));
     await mkdir(join(root, "plugins", ".abandoned"));
@@ -193,7 +193,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
     );
     assert.deepEqual(
       result.plugins.map((item) => item.id),
-      ["pal.filesystem", "pal.pets", "pal.pi-agent"],
+      ["yomni.filesystem", "yomni.pets", "yomni.pi-agent"],
     );
     const config = {
       profiles: {
@@ -202,8 +202,8 @@ test("all plugins include optional local repositories, skip non-plugin directori
           services: {
             host: {
               agent: {
-                provider: "pal.default-agent",
-                service: "pal.default-agent.runtime",
+                provider: "yomni.default-agent",
+                service: "yomni.default-agent.runtime",
               },
             },
           },
@@ -217,9 +217,9 @@ test("all plugins include optional local repositories, skip non-plugin directori
     );
     assert.equal(
       composed.profiles.default.services.host.agent.provider,
-      "pal.default-agent",
+      "yomni.default-agent",
     );
-    assert.equal(composed.profiles.default.plugins["pal.pets"].enabled, true);
+    assert.equal(composed.profiles.default.plugins["yomni.pets"].enabled, true);
     assert.deepEqual(composed.profiles.default.plugins["example.unrelated"], {
       enabled: true,
     });
@@ -229,7 +229,7 @@ test("all plugins include optional local repositories, skip non-plugin directori
     );
     const duplicate = join(root, "plugins", "plugin-duplicate");
     await mkdir(duplicate);
-    await writePluginPackage(duplicate, { id: "pal.pets" });
+    await writePluginPackage(duplicate, { id: "yomni.pets" });
     await assert.rejects(
       resolveAllDevelopmentPlugins(host),
       /duplicate plugin ID/,
@@ -240,18 +240,18 @@ test("all plugins include optional local repositories, skip non-plugin directori
 });
 
 test("Yomni file-manager identity resolves to its independent repository", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-dev-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-dev-test-"));
   try {
     const host = root;
     const plugin = join(root, "plugins/plugin-file-manager");
     await mkdir(plugin, { recursive: true });
-    await writePluginPackage(plugin, { id: "pal.file-manager" });
+    await writePluginPackage(plugin, { id: "yomni.file-manager" });
     assert.deepEqual(
-      await startPluginDev("pal.file-manager", host, { dryRun: true }),
+      await startPluginDev("yomni.file-manager", host, { dryRun: true }),
       {
         host,
         directory: plugin,
-        id: "pal.file-manager",
+        id: "yomni.file-manager",
       },
     );
   } finally {

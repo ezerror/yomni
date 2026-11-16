@@ -1,0 +1,1612 @@
+{
+  "title": "Conversation workflow",
+  "category": "system",
+  "permissions": [
+    "yomni.conversation-workflow.read",
+    "yomni.conversation-workflow.write",
+    "yomni.conversations.read",
+    "yomni.conversations.write",
+    "yomni.run-state.read",
+    "yomni.run-state.write",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.conversation-workflow.cleanup"
+  ],
+  "contributions": ["permissions", "services"],
+  "consumes": {
+    "recordsQuery": {
+      "contract": "yomni.conversations.records.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "recordsWrite": {
+      "contract": "yomni.conversations.records.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runQuery": {
+      "contract": "yomni.runs.state.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runWrite": {
+      "contract": "yomni.runs.state.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "journalQuery": {
+      "contract": "yomni.runs.journal.query",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "journalWrite": {
+      "contract": "yomni.runs.journal.write",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "attachments": {
+      "contract": "yomni.attachments.content",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "attachmentCatalog": {
+      "contract": "yomni.attachments.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "yomni.conversation-workflow.query": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1
+    },
+    "yomni.conversation-workflow.write": {
+      "contract": "yomni.conversations.workflow.write",
+      "apiVersion": 1
+    },
+    "yomni.conversation-workflow.runs": {
+      "contract": "yomni.conversations.workflow.runs",
+      "apiVersion": 1
+    },
+    "yomni.conversation-workflow.queue": {
+      "contract": "yomni.conversations.workflow.queue",
+      "apiVersion": 1
+    },
+    "yomni.conversation-workflow.cleanups": {
+      "contract": "yomni.conversations.workflow.cleanups",
+      "apiVersion": 1
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.conversation-workflow.read",
+          "title": "Read conversation workflow",
+          "description": "Read composed conversation content, run state and workflow events",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.conversation-workflow.write",
+          "title": "Manage conversation workflow",
+          "description": "Manage messages, runs, queues, branches and deletion workflows",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.conversation-workflow.cleanup",
+          "title": "Process deletion receipts",
+          "description": "Read and acknowledge pending cleanup receipts without reading conversation content",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.conversation-workflow.write",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Manage conversation workflow",
+          "description": "Manage messages, runs, queues, branches and deletion workflows",
+          "locales": {
+            "zh": {
+              "title": "管理会话工作流",
+              "description": "管理消息、运行、输入队列、分支与删除编排"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.conversation-workflow.write"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.read",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Read conversation workflow",
+          "description": "Read composed conversation content, run state and workflow events",
+          "locales": {
+            "zh": {
+              "title": "读取会话工作流",
+              "description": "读取组合后的会话内容、运行状态与工作流事件"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.conversation-workflow.read"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.preview-message-deletion",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Preview Message Deletion",
+          "description": "Preview Message Deletion",
+          "locales": {
+            "zh": {
+              "title": "预览消息删除",
+              "description": "预览消息删除"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "previewMessageDeletion"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.list",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "List",
+          "description": "List",
+          "locales": {
+            "zh": {
+              "title": "列出会话",
+              "description": "列出会话"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.get",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Get",
+          "description": "Get",
+          "locales": {
+            "zh": {
+              "title": "读取会话",
+              "description": "读取会话"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "get"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.workspace-session",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Workspace Session",
+          "description": "Workspace Session",
+          "locales": {
+            "zh": {
+              "title": "查询会话工作区关系",
+              "description": "查询会话工作区关系"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "workspaceSession"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.scheduled-workspace",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Scheduled Workspace",
+          "description": "Scheduled Workspace",
+          "locales": {
+            "zh": {
+              "title": "查询任务工作区关系",
+              "description": "查询任务工作区关系"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "scheduledWorkspace"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.workspace-users",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Workspace Users",
+          "description": "Workspace Users",
+          "locales": {
+            "zh": {
+              "title": "查询工作区引用",
+              "description": "查询工作区引用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "workspaceUsers"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.workspace-users-by-path",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Workspace Users By Path",
+          "description": "Workspace Users By Path",
+          "locales": {
+            "zh": {
+              "title": "按路径查询工作区引用",
+              "description": "按路径查询工作区引用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "workspaceUsersByPath"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.list-runs",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "List Runs",
+          "description": "List Runs",
+          "locales": {
+            "zh": {
+              "title": "列出运行状态",
+              "description": "列出运行状态"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "listRuns"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.pending-observation-intents",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Pending Observation Intents",
+          "description": "Pending Observation Intents",
+          "locales": {
+            "zh": {
+              "title": "列出待处理观察",
+              "description": "列出待处理观察"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "pendingObservationIntents"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.pending-plugin-cleanups",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Pending Plugin Cleanups",
+          "description": "Pending Plugin Cleanups",
+          "locales": {
+            "zh": {
+              "title": "列出待处理清理",
+              "description": "列出待处理清理"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "pendingPluginCleanups"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.claim-queued-input",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Claim Queued Input",
+          "description": "Claim Queued Input",
+          "locales": {
+            "zh": {
+              "title": "领取排队输入",
+              "description": "领取排队输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.queue",
+            "operation": "claimQueuedInput"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.mark-queued-input-failed",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Mark Queued Input Failed",
+          "description": "Mark Queued Input Failed",
+          "locales": {
+            "zh": {
+              "title": "标记排队输入失败",
+              "description": "标记排队输入失败"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.queue",
+            "operation": "markQueuedInputFailed"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.clear-queued-inputs",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Clear Queued Inputs",
+          "description": "Clear Queued Inputs",
+          "locales": {
+            "zh": {
+              "title": "清除排队输入",
+              "description": "清除排队输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.queue",
+            "operation": "clearQueuedInputs"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.change-queued-input",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Change Queued Input",
+          "description": "Change Queued Input",
+          "locales": {
+            "zh": {
+              "title": "编辑排队输入",
+              "description": "编辑排队输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.queue",
+            "operation": "changeQueuedInput"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.delete-message-turn",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Delete Message Turn",
+          "description": "Delete Message Turn",
+          "locales": {
+            "zh": {
+              "title": "删除消息轮次",
+              "description": "删除消息轮次"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "deleteMessageTurn"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.set-bookmark",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Set Bookmark",
+          "description": "Set Bookmark",
+          "locales": {
+            "zh": {
+              "title": "设置消息书签",
+              "description": "设置消息书签"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "setBookmark"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.fork",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Fork",
+          "description": "Fork",
+          "locales": {
+            "zh": {
+              "title": "分支会话",
+              "description": "分支会话"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "fork"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.set-workspace-binding",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Set Workspace Binding",
+          "description": "Set Workspace Binding",
+          "locales": {
+            "zh": {
+              "title": "设置工作区关系",
+              "description": "设置工作区关系"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "setWorkspaceBinding"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.stage-setup",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Stage Setup",
+          "description": "Stage Setup",
+          "locales": {
+            "zh": {
+              "title": "保存启动消息",
+              "description": "保存启动消息"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "stageSetup"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.update-setup-activity",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Update Setup Activity",
+          "description": "Update Setup Activity",
+          "locales": {
+            "zh": {
+              "title": "更新启动进度",
+              "description": "更新启动进度"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "updateSetupActivity"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.interrupt-active-runs",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Interrupt Active Runs",
+          "description": "Interrupt Active Runs",
+          "locales": {
+            "zh": {
+              "title": "中断遗留运行",
+              "description": "中断遗留运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "interruptActiveRuns"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.begin-run",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Begin Run",
+          "description": "Begin Run",
+          "locales": {
+            "zh": {
+              "title": "开始运行",
+              "description": "开始运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "beginRun"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.update-run",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Update Run",
+          "description": "Update Run",
+          "locales": {
+            "zh": {
+              "title": "更新运行状态",
+              "description": "更新运行状态"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "updateRun"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.reconcile-unstarted-run",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Reconcile Unstarted Run",
+          "description": "Reconcile Unstarted Run",
+          "locales": {
+            "zh": {
+              "title": "核对未启动运行",
+              "description": "核对未启动运行"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "reconcileUnstartedRun"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.update-run-draft",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Update Run Draft",
+          "description": "Update Run Draft",
+          "locales": {
+            "zh": {
+              "title": "保存运行草稿",
+              "description": "保存运行草稿"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "updateRunDraft"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.finish-run",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Finish Run",
+          "description": "Finish Run",
+          "locales": {
+            "zh": {
+              "title": "完成运行提交",
+              "description": "完成运行提交"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "finishRun"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.acknowledge-observation",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Acknowledge Observation",
+          "description": "Acknowledge Observation",
+          "locales": {
+            "zh": {
+              "title": "确认观察处理",
+              "description": "确认观察处理"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "acknowledgeObservation"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.update",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Update",
+          "description": "Update",
+          "locales": {
+            "zh": {
+              "title": "更新会话信息",
+              "description": "更新会话信息"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "update"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.settle-goal",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Settle Goal",
+          "description": "Settle Goal",
+          "locales": {
+            "zh": {
+              "title": "更新目标进度",
+              "description": "更新目标进度"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "settleGoal"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.set-scheduled-source",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Set Scheduled Source",
+          "description": "Set Scheduled Source",
+          "locales": {
+            "zh": {
+              "title": "设置任务来源",
+              "description": "设置任务来源"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "setScheduledSource"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.set-scheduled-role-execution",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Set Scheduled Role Execution",
+          "description": "Set Scheduled Role Execution",
+          "locales": {
+            "zh": {
+              "title": "设置任务执行选择",
+              "description": "设置任务执行选择"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "setScheduledRoleExecution"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.delete",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Delete",
+          "description": "Delete",
+          "locales": {
+            "zh": {
+              "title": "删除会话",
+              "description": "删除会话"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "delete"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.acknowledge-plugin-cleanup",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Acknowledge Plugin Cleanup",
+          "description": "Acknowledge Plugin Cleanup",
+          "locales": {
+            "zh": {
+              "title": "确认插件清理",
+              "description": "确认插件清理"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "acknowledgePluginCleanup"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.create",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Create",
+          "description": "Create",
+          "locales": {
+            "zh": {
+              "title": "创建会话草稿",
+              "description": "创建会话草稿"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "create"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.create-delegate",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Create Delegate",
+          "description": "Create Delegate",
+          "locales": {
+            "zh": {
+              "title": "创建委派会话",
+              "description": "创建委派会话"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "createDelegate"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.discard-drafts",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Discard Drafts",
+          "description": "Discard Drafts",
+          "locales": {
+            "zh": {
+              "title": "丢弃未保存草稿",
+              "description": "丢弃未保存草稿"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "discardDrafts"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.append-message",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Append Message",
+          "description": "Append Message",
+          "locales": {
+            "zh": {
+              "title": "追加消息",
+              "description": "追加消息"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "appendMessage"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.append-ui-message",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Append Ui Message",
+          "description": "Append Ui Message",
+          "locales": {
+            "zh": {
+              "title": "追加界面结果",
+              "description": "追加界面结果"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.write",
+            "operation": "appendUiMessage"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.append-tool-turn",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Append Tool Turn",
+          "description": "Append Tool Turn",
+          "locales": {
+            "zh": {
+              "title": "保存工具轮次",
+              "description": "保存工具轮次"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "appendToolTurn"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.queue-input",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Queue Input",
+          "description": "Queue Input",
+          "locales": {
+            "zh": {
+              "title": "排队输入",
+              "description": "排队输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.queue",
+            "operation": "queueInput"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.save-tool-execution",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Save Tool Execution",
+          "description": "Save Tool Execution",
+          "locales": {
+            "zh": {
+              "title": "保存工具检查点",
+              "description": "保存工具检查点"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "saveToolExecution"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.recover-tool-execution",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Recover Tool Execution",
+          "description": "Recover Tool Execution",
+          "locales": {
+            "zh": {
+              "title": "恢复工具结果",
+              "description": "恢复工具结果"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "recoverToolExecution"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.read-pending-inputs",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Read Pending Inputs",
+          "description": "Read Pending Inputs",
+          "locales": {
+            "zh": {
+              "title": "读取并领取排队输入",
+              "description": "读取并领取排队输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.queue",
+            "operation": "readPendingInputs"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.release-queued-input",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Release Queued Input",
+          "description": "Release Queued Input",
+          "locales": {
+            "zh": {
+              "title": "释放排队输入",
+              "description": "释放排队输入"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.queue",
+            "operation": "releaseQueuedInput"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.save-context-checkpoint",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Save Context Checkpoint",
+          "description": "Save Context Checkpoint",
+          "locales": {
+            "zh": {
+              "title": "保存上下文检查点",
+              "description": "保存上下文检查点"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "saveContextCheckpoint"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.changed",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Observe conversation changed",
+          "description": "Observe durable conversation changed",
+          "locales": {
+            "zh": {
+              "title": "订阅会话变更",
+              "description": "订阅持久化会话事件"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.created",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Observe conversation created",
+          "description": "Observe durable conversation created",
+          "locales": {
+            "zh": {
+              "title": "订阅首次持久化",
+              "description": "订阅持久化会话事件"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "created"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.catalog",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "List all conversations",
+          "description": "Read the conversation catalog across project relations and standalone conversations",
+          "locales": {
+            "zh": {
+              "title": "列出全部会话",
+              "description": "读取跨项目关系与独立会话的统一目录"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.query",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.close-input",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversation workflow",
+            "locales": {
+              "zh": {
+                "title": "会话工作流"
+              }
+            }
+          },
+          "title": "Close run input",
+          "description": "Stop admitting new input to this run while preserving messages already queued for later turns",
+          "locales": {
+            "zh": {
+              "title": "关闭本轮输入",
+              "description": "停止接收本轮新输入，并保留已排队的后续消息"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.runs",
+            "operation": "closeInput"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.cleanups.pending",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Read pending deletion receipts",
+          "description": "Read pending deletion receipts",
+          "locales": {
+            "zh": {
+              "title": "读取待处理删除回执",
+              "description": "读取待处理删除回执"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.cleanups",
+            "operation": "pending"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.cleanups.acknowledge",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Acknowledge deletion cleanup",
+          "description": "Acknowledge deletion cleanup",
+          "locales": {
+            "zh": {
+              "title": "确认删除清理完成",
+              "description": "确认删除清理完成"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.conversations.workflow.cleanups",
+            "operation": "acknowledge"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.cleanups.changed",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Observe deletion receipt changes",
+          "description": "Observe deletion receipt changes",
+          "locales": {
+            "zh": {
+              "title": "订阅删除回执变化",
+              "description": "订阅删除回执变化"
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.conversations.workflow.cleanups",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.conversation-workflow.cleanup",
+          "group": {
+            "id": "yomni.conversation-workflow",
+            "title": "Conversations",
+            "locales": {
+              "zh": {
+                "title": "会话"
+              }
+            }
+          },
+          "title": "Process deletion receipts",
+          "description": "Read and acknowledge pending cleanup receipts without conversation content",
+          "locales": {
+            "zh": {
+              "title": "处理删除回执",
+              "description": "读取并确认待清理回执，不读取会话正文"
+            }
+          },
+          "effect": "write",
+          "effects": ["read", "write", "observe"],
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.conversation-workflow.cleanup"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "access": [
+        {
+          "id": "yomni.content.attachments.clone",
+          "reason": "Copy attachment content when branching a conversation",
+          "optional": true
+        },
+        {
+          "id": "yomni.content.attachments.remove",
+          "reason": "Remove unreferenced attachment bytes after durable record or queue changes",
+          "optional": true
+        },
+        {
+          "id": "yomni.content.catalog.get",
+          "reason": "Validate newly referenced attachment bytes before saving content or queued input",
+          "optional": true
+        }
+      ]
+    }
+  }
+}

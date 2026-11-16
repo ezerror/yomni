@@ -30,7 +30,7 @@ it("persists independent generated versions and attachment bytes through ordinar
     runtime.add(builtOwnerSource("content"));
     const permissions = [
       {
-        id: "pal.conversation-workflow.read",
+        id: "yomni.conversation-workflow.read",
         title: "Read workflow",
         description: "Read test conversation",
         scope: "global" as const,
@@ -38,7 +38,7 @@ it("persists independent generated versions and attachment bytes through ordinar
     ];
     runtime.add({
       manifest: parsePluginManifest({
-        id: "pal.conversation-workflow",
+        id: "yomni.conversation-workflow",
         name: "Workflow protocol fixture",
         version: "1",
         apiVersion: 1,
@@ -46,8 +46,8 @@ it("persists independent generated versions and attachment bytes through ordinar
         permissions: permissions.map((item) => item.id),
         declarations: { provides: { permissions } },
         provides: {
-          "pal.conversation-workflow.query": {
-            contract: "pal.conversations.workflow.query",
+          "yomni.conversation-workflow.query": {
+            contract: "yomni.conversations.workflow.query",
             apiVersion: 1,
           },
         },
@@ -56,12 +56,12 @@ it("persists independent generated versions and attachment bytes through ordinar
         activate: async () => ({
           permissions,
           services: {
-            "pal.conversation-workflow.query": {
-              contract: "pal.conversations.workflow.query",
+            "yomni.conversation-workflow.query": {
+              contract: "yomni.conversations.workflow.query",
               apiVersion: 1,
               methods: {
                 get: {
-                  requiredPermissions: ["pal.conversation-workflow.read"],
+                  requiredPermissions: ["yomni.conversation-workflow.read"],
                   call: async () => conversation,
                 },
               },
@@ -79,7 +79,7 @@ it("persists independent generated versions and attachment bytes through ordinar
           version: "1",
           apiVersion: 1,
           main: "test",
-          permissions: ["pal.fs.read", "pal.fs.write"],
+          permissions: ["yomni.fs.read", "yomni.fs.write"],
           declarations: {},
           consumes: {
             read: { ...RESOURCE_CONTENT_READ_CONTRACT, autoBind: true },
@@ -89,7 +89,7 @@ it("persists independent generated versions and attachment bytes through ordinar
               autoBind: true,
             },
             uploads: {
-              contract: "pal.attachments.uploads",
+              contract: "yomni.attachments.uploads",
               apiVersion: 1,
               autoBind: true,
             },
@@ -105,8 +105,8 @@ it("persists independent generated versions and attachment bytes through ordinar
     }
     await runtime.reconcile(
       new Set([
-        "pal.content",
-        "pal.conversation-workflow",
+        "yomni.content",
+        "yomni.conversation-workflow",
         "test.generator",
         "test.presentation",
       ]),
@@ -147,7 +147,7 @@ it("persists independent generated versions and attachment bytes through ordinar
       }),
     ]);
     expect(first.path).not.toBe(second.path);
-    expect(first.path.startsWith(join(root, "pal.content", "resources"))).toBe(
+    expect(first.path.startsWith(join(root, "yomni.content", "resources"))).toBe(
       true,
     );
     expect(

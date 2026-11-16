@@ -3,7 +3,7 @@
 const {
   toolProviderContributions,
 } = require("@yomni/plugin-sdk/tool-provider");
-const definition = require("./pal-manifest.json").tools[0];
+const definition = require("./yomni-manifest.json").tools[0];
 
 exports.activate = async (host) => {
   const greeting = async (context) =>
@@ -37,7 +37,7 @@ exports.activate = async (host) => {
       {
         id: "example.hello.approval",
         frontend: "greeting",
-        slot: "pal.tool.approval",
+        slot: "yomni.tool.approval",
         toolNames: [definition.id],
         requiredPermissions: [],
         async render(request) {
@@ -57,7 +57,7 @@ exports.activate = async (host) => {
       {
         id: panelId,
         frontend: "greeting",
-        slot: "pal.conversation.before-composer",
+        slot: "yomni.conversation.before-composer",
         icon: "box",
         requiredPermissions: [],
         actions: ["save"],
@@ -86,7 +86,7 @@ exports.activate = async (host) => {
       },
       {
         id: "example.hello.sidebar",
-        slot: "pal.ui.panel",
+        slot: "yomni.ui.panel",
         launcher: {
           title: "Greeting workspace",
           icon: "box",
@@ -115,7 +115,7 @@ exports.activate = async (host) => {
       {
         id: "example.hello.result",
         frontend: "greeting",
-        slot: "pal.tool.result",
+        slot: "yomni.tool.result",
         toolNames: [definition.id],
         requiredPermissions: [],
         async render(request) {

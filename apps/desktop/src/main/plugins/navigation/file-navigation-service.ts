@@ -6,17 +6,17 @@ import type { PluginRuntime } from "@yomni/plugin-host";
 export function registerFileNavigation(runtime: PluginRuntime): void {
   const signal = new AbortController().signal;
   runtime.providers.register(
-    "pal.files",
+    "yomni.files",
     [FILE_OPEN_CAPABILITY],
     [],
     signal,
     true,
   );
   runtime.commands.register(
-    "pal.files",
+    "yomni.files",
     [
       {
-        id: "pal.files.open",
+        id: "yomni.files.open",
         title: "Open file",
         visibility: "public",
         readOnly: false,
@@ -37,13 +37,13 @@ export function registerFileNavigation(runtime: PluginRuntime): void {
           }
           return (
             (await runtime.providers.execute(
-              "pal.files",
-              "pal.files.open",
+              "yomni.files",
+              "yomni.files.open",
               1,
               { ...(input as import("@yomni/contracts").OpenFileInput), path },
               execution.context,
               execution.request,
-              [{ id: "pal.files.open", version: 1 }],
+              [{ id: "yomni.files.open", version: 1 }],
             )) ?? { opened: false }
           );
         },
@@ -53,12 +53,12 @@ export function registerFileNavigation(runtime: PluginRuntime): void {
     true,
     (context) =>
       runtime.providers.isAvailable(
-        "pal.files",
-        "pal.files.open",
+        "yomni.files",
+        "yomni.files.open",
         1,
         context,
         { id: "files.navigation", sessionId: context.sessionId, locale: "en" },
-        [{ id: "pal.files.open", version: 1 }],
+        [{ id: "yomni.files.open", version: 1 }],
       ),
   );
 }

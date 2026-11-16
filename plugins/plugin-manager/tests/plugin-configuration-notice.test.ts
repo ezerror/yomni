@@ -24,7 +24,7 @@ it("groups configuration diagnostics without fake plugin failures or removal act
         (name) => ({
           level: "global" as const,
           severity: "warning" as const,
-          message: `pal.${name} is configured but not installed`,
+          message: `yomni.${name} is configured but not installed`,
         }),
       ),
     }),
@@ -32,7 +32,7 @@ it("groups configuration diagnostics without fake plugin failures or removal act
   expect(html.match(/<aside>/g)).toHaveLength(1);
   expect(html.match(/<li>/g)).toHaveLength(3);
   expect(html).toContain("插件配置需要检查");
-  expect(html).toContain("global: pal.schedule-fixture");
+  expect(html).toContain("global: yomni.schedule-fixture");
   expect(html).not.toContain("加载失败");
   expect(html).not.toContain("composition:");
   expect(html).not.toContain("<button");

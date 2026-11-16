@@ -15,7 +15,7 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
   const defaults = parse(
     await readFile(new URL("../config/default.yml", import.meta.url), "utf8"),
   );
-  expect(defaults.profiles.default.plugins["pal.scheduler"]).toEqual({
+  expect(defaults.profiles.default.plugins["yomni.scheduler"]).toEqual({
     enabled: true,
   });
   const official = JSON.parse(
@@ -26,11 +26,11 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
   );
   expect(
     official.plugins.filter(
-      (item: { id: string }) => item.id === "pal.scheduler",
+      (item: { id: string }) => item.id === "yomni.scheduler",
     ),
   ).toEqual([
     {
-      id: "pal.scheduler",
+      id: "yomni.scheduler",
       directory: "scheduler",
       repository: "ezerror/yomni",
       sourceDirectory: "plugins/scheduler",
@@ -39,7 +39,7 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
   const source = await builtSource("scheduler");
   expect(source.manifest.frontends).toBeUndefined();
   expect(source.manifest.hostRenderers?.scheduler?.entry).toBe("main.js");
-  const storage = await mkdtemp(join(tmpdir(), "pal-builtin-scheduler-"));
+  const storage = await mkdtemp(join(tmpdir(), "yomni-builtin-scheduler-"));
   const selection = {
     profileId: "profile",
     model: "model",
@@ -82,11 +82,11 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.agent-tools.read"],
+      permissions: ["yomni.agent-tools.read"],
       declarations: {},
       consumes: {
         catalog: {
-          contract: "pal.agent-tools.catalog",
+          contract: "yomni.agent-tools.catalog",
           apiVersion: 1,
           autoBind: true,
         },
@@ -105,7 +105,7 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
   const runtime = h.runtime;
   try {
     expect(
-      runtime.list().find((row) => row.manifest.id === "pal.scheduler"),
+      runtime.list().find((row) => row.manifest.id === "yomni.scheduler"),
     ).toMatchObject({ state: "active" });
     expect(
       (await tools.settings()).tools.some(
@@ -114,7 +114,7 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
     ).toBe(true);
     const view = await runtime.ui.request(
       {
-        id: "pal.scheduler.workbench",
+        id: "yomni.scheduler.workbench",
         sessionId: "",
         locale: "zh-CN",
         action: {
@@ -155,13 +155,13 @@ it("ships the scheduler as a default built-in host workbench and dispatches task
       expect.any(AbortSignal),
       undefined,
     );
-    expect(callers.every((owner) => owner === "pal.scheduler")).toBe(true);
+    expect(callers.every((owner) => owner === "yomni.scheduler")).toBe(true);
     const enabled = new Set(
       runtime
         .list()
         .filter(
           (row) =>
-            row.state === "active" && row.manifest.id !== "pal.scheduler",
+            row.state === "active" && row.manifest.id !== "yomni.scheduler",
         )
         .map((row) => row.manifest.id),
     );

@@ -52,7 +52,7 @@ const server = createServer(async (request, response) => {
           id: "read-reference",
           type: "function",
           function: {
-            name: direct ? "filesystem_read" : "pal_tool_call",
+            name: direct ? "filesystem_read" : "yomni_tool_call",
             arguments: JSON.stringify(
               direct
                 ? { path: "reference.txt" }
@@ -82,11 +82,11 @@ const env = {
 delete env.ELECTRON_RUN_AS_NODE;
 delete env.YOMNI_PLUGINS_DIR;
 delete env.YOMNI_TRUSTED_CORE_PLUGINS_DIR;
-if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) {
   env.YOMNI_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
 }
 let app, page;
@@ -101,7 +101,7 @@ const call = (alias, method, input = {}) => {
   mark(`${alias}.${method}`);
   return nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -157,7 +157,7 @@ try {
         for (const candidate of app.context().pages()) {
           if (
             candidate.isClosed() ||
-            !candidate.url().startsWith("pal-plugin-ui://")
+            !candidate.url().startsWith("yomni-plugin-ui://")
           )
             continue;
           try {
@@ -312,7 +312,7 @@ try {
           await readFile(
             join(
               data,
-              "data/plugins/storage/pal.workflow/workflow-workbench.json",
+              "data/plugins/storage/yomni.workflow/workflow-workbench.json",
             ),
             "utf8",
           ),
@@ -329,7 +329,7 @@ try {
   for (const mode of ["dark", "light"]) {
     await page.evaluate(
       (mode) =>
-        window.palPlatform.services.call("appearance", "setMode", { mode }),
+        window.yomniPlatform.services.call("appearance", "setMode", { mode }),
       mode,
     );
     await expect(page.locator("html")).toHaveAttribute("data-theme", mode);

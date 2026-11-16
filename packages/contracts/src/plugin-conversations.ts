@@ -1,16 +1,16 @@
 import type { ConversationPatch, SessionId } from "./session";
 
-export const CONVERSATION_OWNER = "pal.app-conversations";
+export const CONVERSATION_OWNER = "yomni.app-conversations";
 export const CONVERSATION_READ = `${CONVERSATION_OWNER}.read`;
 export const CONVERSATION_WRITE = `${CONVERSATION_OWNER}.write`;
 
 /** The same public read and write contracts are consumed by the desktop shell and plugins. */
 export const CONVERSATION_CATALOG_CONTRACT = {
-  contract: "pal.conversations.catalog",
+  contract: "yomni.conversations.catalog",
   apiVersion: 1,
 } as const;
 export const CONVERSATION_OPERATIONS_CONTRACT = {
-  contract: "pal.conversations.operations",
+  contract: "yomni.conversations.operations",
   apiVersion: 1,
 } as const;
 

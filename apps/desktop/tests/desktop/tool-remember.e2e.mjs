@@ -5,14 +5,14 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-tool-remember-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-tool-remember-"));
 const artifacts = resolve("artifacts/desktop/tool-remember");
 await mkdir(artifacts, { recursive: true });
 await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "pal.filesystem": true },
+    global: { "yomni.filesystem": true },
     projects: {},
   }),
 );
@@ -61,7 +61,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(
     async (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "UI test",
         protocol: "openai-chat",
         baseUrl,
@@ -106,7 +106,7 @@ try {
     empty: true,
     hasMore: false,
   });
-  const grants = await page.evaluate(() => window.pal.approvals.remembered());
+  const grants = await page.evaluate(() => window.yomni.approvals.remembered());
   assert.equal(grants.length, 1);
   await page
     .getByRole("textbox", { name: "消息", exact: true })
@@ -114,7 +114,7 @@ try {
   await page.getByRole("button", { name: "发送", exact: true }).click();
   await expect.poll(() => calls).toBe(4);
   await expect(approval).toHaveCount(0);
-  await page.evaluate((id) => window.pal.approvals.revoke(id), grants[0].id);
+  await page.evaluate((id) => window.yomni.approvals.revoke(id), grants[0].id);
   await page
     .getByRole("textbox", { name: "消息", exact: true })
     .fill("撤销后再看一次");
@@ -123,7 +123,7 @@ try {
   await approval.getByRole("button", { name: "允许本次", exact: true }).click();
   await expect.poll(() => calls).toBe(6);
   assert.deepEqual(
-    await page.evaluate(() => window.pal.approvals.remembered()),
+    await page.evaluate(() => window.yomni.approvals.remembered()),
     [],
   );
   assert.deepEqual(errors, []);

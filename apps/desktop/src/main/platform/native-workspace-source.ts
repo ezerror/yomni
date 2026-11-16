@@ -10,17 +10,17 @@ import {
 export function nativeWorkspaceSource(): PluginSource {
   return {
     manifest: {
-      id: "pal.native-workspace",
+      id: "yomni.native-workspace",
       name: "Native workspace routing",
       version: "1.0.0",
       apiVersion: 1,
       main: "native",
-      permissions: ["pal.fs.read", "pal.fs.write", "pal.process.spawn"],
+      permissions: ["yomni.fs.read", "yomni.fs.write", "yomni.process.spawn"],
       declarations: {},
       requiresHost: {
-        "pal.context.catalog": 1,
-        "pal.context.selectService": 1,
-        "pal.context.lifetime": 2,
+        "yomni.context.catalog": 1,
+        "yomni.context.selectService": 1,
+        "yomni.context.lifetime": 2,
       },
       consumes: {
         remoteWorkspaceRead: {

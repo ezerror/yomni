@@ -38,7 +38,7 @@ async function fixture({
   consumer?: boolean;
   clearLocalData?: (owner: string) => Promise<void>;
 } = {}) {
-  const root = await mkdtemp(join(tmpdir(), "pal-uninstall-fallback-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-uninstall-fallback-"));
   roots.push(root);
   const plugins = join(root, "plugins");
   const core = join(plugins, "core");

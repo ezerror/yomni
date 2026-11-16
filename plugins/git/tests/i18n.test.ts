@@ -1,4 +1,4 @@
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import pkg from "../package.json";
 import { expect, it } from "vitest";
 import { reviewTranslator, dictionaries } from "../src/i18n";

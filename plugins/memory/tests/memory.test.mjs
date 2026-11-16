@@ -18,7 +18,7 @@ const event = (run = "r1", project = "project-a") => ({
   ],
 });
 async function fixture(t) {
-  const dir = await mkdtemp(join(tmpdir(), "pal-memory-"));
+  const dir = await mkdtemp(join(tmpdir(), "yomni-memory-"));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = new Store(dir);
   await store.load();

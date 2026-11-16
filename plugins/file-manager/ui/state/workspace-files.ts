@@ -78,7 +78,7 @@ export function useWorkspaceFiles(
     let alive = true;
     void api.command
       .execute<{ result?: { type: string } & FileTab["file"] }>(
-        "pal.file-manager.read",
+        "yomni.file-manager.read",
         { path: selected.file.path },
       )
       .then(({ result }) => {

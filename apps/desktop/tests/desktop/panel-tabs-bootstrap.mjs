@@ -4,7 +4,7 @@ import { registerPanelMenu } from "../../src/main/plugin-surfaces/panel-menu.ts"
 
 app.setPath(
   "userData",
-  process.env.YOMNI_TEST_DATA ?? process.env.PAL_TEST_DATA,
+  process.env.YOMNI_TEST_DATA,
 );
 void app.whenReady().then(async () => {
   registerPanelMenu();
@@ -13,7 +13,7 @@ void app.whenReady().then(async () => {
     height: 800,
     webPreferences: {
       preload: join(
-        process.env.YOMNI_TEST_OUTPUT ?? process.env.PAL_TEST_OUTPUT,
+        process.env.YOMNI_TEST_OUTPUT,
         "preload/index.cjs",
       ),
       sandbox: true,

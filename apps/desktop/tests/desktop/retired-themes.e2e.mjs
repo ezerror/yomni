@@ -3,7 +3,7 @@ import { mkdir, mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
-const data = await mkdtemp(join(tmpdir(), "pal-retired-themes-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-retired-themes-"));
 const artifacts = resolve("artifacts/desktop", `retired-themes-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const env = {
@@ -19,23 +19,23 @@ const app = await electron.launch({
 try {
   const page = await app.firstWindow();
   const plugins = await page.evaluate(async () =>
-    window.pal.plugins.list((await window.pal.projects.list()).activeId),
+    window.yomni.plugins.list((await window.yomni.projects.list()).activeId),
   );
-  for (const id of ["pal.genshin-theme", "pal.starlight-theme"]) {
+  for (const id of ["yomni.genshin-theme", "yomni.starlight-theme"]) {
     expect(plugins.plugins.some((plugin) => plugin.manifest.id === id)).toBe(
       false,
     );
     await page.evaluate((id) => {
-      const stored = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+      const stored = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
       localStorage.setItem(
-        "pal.theme",
+        "yomni.theme",
         JSON.stringify({
           ...stored,
           mode: "light",
           lightThemeId: `plugin:${id}`,
         }),
       );
-      window.dispatchEvent(new Event("pal.theme-change"));
+      window.dispatchEvent(new Event("yomni.theme-change"));
     }, id);
     await expect(
       page.getByRole("textbox", { name: "消息", exact: true }),

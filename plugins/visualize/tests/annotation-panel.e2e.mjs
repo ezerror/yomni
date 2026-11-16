@@ -48,8 +48,8 @@ const built = await build({
       window.followUps=[];window.saves=[];window.opened=[];window.released=[];
       const api={
         command:{ execute:async(id,input)=>{
-          if(id==='pal.visualize.open') return {path:'test/snapshot.html',sourcePath:'test/player.html',state:null,html:${JSON.stringify(fragment)}};
-          if(id==='pal.visualize.state'){window.saves.push(input);return null;}
+          if(id==='yomni.visualize.open') return {path:'test/snapshot.html',sourcePath:'test/player.html',state:null,html:${JSON.stringify(fragment)}};
+          if(id==='yomni.visualize.state'){window.saves.push(input);return null;}
           throw Error('Unexpected command '+id);
         }},
         documents:{

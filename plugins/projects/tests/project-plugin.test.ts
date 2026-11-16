@@ -48,9 +48,9 @@ async function fixture(
   workspace: "active" | "disabled" | "missing" = "active",
 ) {
   const [workspacePackage, projectPackage] = await packages();
-  root ??= await mkdtemp(join(tmpdir(), "pal-project-resources-"));
+  root ??= await mkdtemp(join(tmpdir(), "yomni-project-resources-"));
   const directory = root;
-  const storage = join(root, "pal.app-projects");
+  const storage = join(root, "yomni.app-projects");
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -82,29 +82,29 @@ async function fixture(
       main: "reader.js",
       declarations: {},
       permissions: [
-        "pal.app-projects.read",
-        "pal.app-projects.write",
-        "pal.workspace-resources.manage",
-        "pal.workspace-resources.use",
+        "yomni.app-projects.read",
+        "yomni.app-projects.write",
+        "yomni.workspace-resources.manage",
+        "yomni.workspace-resources.use",
       ],
       consumes: {
         catalog: {
-          contract: "pal.projects.catalog",
+          contract: "yomni.projects.catalog",
           apiVersion: 1,
           autoBind: true,
         },
         operations: {
-          contract: "pal.projects.operations",
+          contract: "yomni.projects.operations",
           apiVersion: 1,
           autoBind: true,
         },
         resources: {
-          contract: "pal.workspaces.resources",
+          contract: "yomni.workspaces.resources",
           apiVersion: 1,
           autoBind: true,
         },
         leases: {
-          contract: "pal.workspaces.leases",
+          contract: "yomni.workspaces.leases",
           apiVersion: 1,
           transport: "reference",
           autoBind: true,
@@ -334,8 +334,8 @@ describe("project catalog with independent workspace resource owner", () => {
         .find((entry) => entry.manifest.id === owner.projectId)!;
       expect(state.error).toContain(
         mode === "missing"
-          ? "pal.workspaces.resources"
-          : "pal.workspace-resources",
+          ? "yomni.workspaces.resources"
+          : "yomni.workspace-resources",
       );
       await expect(
         readFile(join(owner.storage, "catalog.json"), "utf8"),
@@ -367,9 +367,9 @@ describe("project catalog with independent workspace resource owner", () => {
   });
 
   it("rejects corrupt catalog data without allocating a replacement resource", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-project-invalid-"));
-    await mkdir(join(root, "pal.app-projects"));
-    const file = join(root, "pal.app-projects", "catalog.json");
+    const root = await mkdtemp(join(tmpdir(), "yomni-project-invalid-"));
+    await mkdir(join(root, "yomni.app-projects"));
+    const file = join(root, "yomni.app-projects", "catalog.json");
     const old = JSON.stringify({
       activeId: "missing",
       items: [],
@@ -396,11 +396,11 @@ describe("project catalog with independent workspace resource owner", () => {
       apiVersion: 1,
       version: "1.0.0",
       main: "finalizer.js",
-      permissions: ["pal.app-projects.write"],
+      permissions: ["yomni.app-projects.write"],
       declarations: {},
       consumes: {
         operations: {
-          contract: "pal.projects.operations",
+          contract: "yomni.projects.operations",
           apiVersion: 1,
           autoBind: true,
         },

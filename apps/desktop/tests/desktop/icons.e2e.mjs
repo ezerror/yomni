@@ -21,8 +21,8 @@ const config = join(artifacts, "default.yml");
 await writeFile(
   config,
   (await readFile(join(desktop, "config/default.yml"), "utf8")).replace(
-    "pal.user-accounts: { enabled: true }",
-    "pal.user-accounts: { enabled: false }",
+    "yomni.user-accounts: { enabled: true }",
+    "yomni.user-accounts: { enabled: false }",
   ),
 );
 const bootstrap = join(artifacts, "bootstrap.mjs");
@@ -42,7 +42,7 @@ const env = {
 for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_CONFIG",
-  "PAL_CONFIG",
+  "YOMNI_CONFIG",
   "YOMNI_DEV_BRIDGE_DIR",
 ])
   delete env[key];
@@ -103,7 +103,7 @@ async function capture(name) {
 }
 async function settings() {
   await page.evaluate(() =>
-    window.dispatchEvent(new CustomEvent("pal.open-settings")),
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
   await expect(page.locator(".settings-nav")).toBeVisible({ timeout: 30000 });
 }
@@ -123,10 +123,10 @@ try {
   for (const theme of ["light", "dark"]) {
     await nativeServiceCall(page, "appearance", "setMode", { mode: theme });
     await page.evaluate((theme) => {
-      localStorage.setItem("pal.locale", "zh-CN");
-      const appearance = JSON.parse(localStorage.getItem("pal.theme") || "{}");
+      localStorage.setItem("yomni.locale", "zh-CN");
+      const appearance = JSON.parse(localStorage.getItem("yomni.theme") || "{}");
       localStorage.setItem(
-        "pal.theme",
+        "yomni.theme",
         JSON.stringify({ ...appearance, mode: theme }),
       );
     }, theme);

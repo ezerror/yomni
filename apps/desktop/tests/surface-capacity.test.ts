@@ -23,9 +23,9 @@ function fixture() {
   service.conversations = { get: async () => ({ projectId: "p" }) };
   service.plugins = {
     uiList: () => [
-      { id: "panel", slot: "pal.ui.panel" },
-      { id: "tool", slot: "pal.tool.result" },
-      { id: "workbench", slot: "pal.ui.workbench" },
+      { id: "panel", slot: "yomni.ui.panel" },
+      { id: "tool", slot: "yomni.tool.result" },
+      { id: "workbench", slot: "yomni.ui.workbench" },
     ],
   };
   let next = 0;
@@ -48,10 +48,10 @@ function fixture() {
       },
       slot:
         "kind" in request
-          ? "pal.ui.settings"
+          ? "yomni.ui.settings"
           : request.id === "panel"
-            ? "pal.ui.panel"
-            : "pal.tool.result",
+            ? "yomni.ui.panel"
+            : "yomni.tool.result",
     });
     return id;
   });

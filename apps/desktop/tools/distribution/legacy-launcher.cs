@@ -6,7 +6,7 @@ using System.Text;
 
 // Old PAL update helpers restart PAL.exe after installing the renamed product.
 // Keep a tiny launcher, rather than a second Electron application or profile.
-public static class LegacyPalLauncher {
+public static class LegacyYomniLauncher {
   private static string Quote(string value) {
     var result = new StringBuilder("\"");
     int slashes = 0;

@@ -21,7 +21,7 @@ const rule = (id: string): HookRule => ({
 });
 
 it("inherits global rules into projects and rejects stale writes", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-hook-store-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-hook-store-"));
   cleanup.push(root);
   const store = new HookStore(join(root, "hooks.json"));
   const signal = new AbortController().signal;
@@ -41,7 +41,7 @@ it("inherits global rules into projects and rejects stale writes", async () => {
 });
 
 it("keeps recent execution metadata within the selected project", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-hook-history-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-hook-history-"));
   cleanup.push(root);
   const history = new HookHistory(join(root, "history.json"));
   const base = {

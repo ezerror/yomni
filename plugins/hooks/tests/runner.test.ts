@@ -33,8 +33,8 @@ it.each([
     });
     try {
       const execute = vi.fn(async (id: string) => {
-        if (id === "pal.process.start") return { processId: "remote-process" };
-        if (id === "pal.process.read")
+        if (id === "yomni.process.start") return { processId: "remote-process" };
+        if (id === "yomni.process.read")
           return {
             status: "exited",
             nextCursor: 0,
@@ -58,7 +58,7 @@ it.each([
         { event: "beforePrompt" },
       );
       expect(execute).toHaveBeenCalledWith(
-        "pal.process.start",
+        "yomni.process.start",
         expect.objectContaining({
           executable,
           args,
@@ -75,11 +75,11 @@ it.each([
         stderr: "",
         timedOut: false,
       });
-      expect(execute).toHaveBeenCalledWith("pal.process.send-input", {
+      expect(execute).toHaveBeenCalledWith("yomni.process.send-input", {
         processId: "remote-process",
         data: JSON.stringify({ event: "beforePrompt" }) + "\n",
       });
-      expect(execute).toHaveBeenCalledWith("pal.process.stop", {
+      expect(execute).toHaveBeenCalledWith("yomni.process.stop", {
         processId: "remote-process",
       });
     } finally {
@@ -91,8 +91,8 @@ it.each([
 it("sends one JSON event, closes stdin and reads the command result", async () => {
   const execute = vi.fn(
     async (id: string, _input: unknown): Promise<unknown> => {
-      if (id === "pal.process.start") return { processId: "process" };
-      if (id === "pal.process.read")
+      if (id === "yomni.process.start") return { processId: "process" };
+      if (id === "yomni.process.read")
         return {
           processId: "process",
           status: "exited",
@@ -120,10 +120,10 @@ it("sends one JSON event, closes stdin and reads the command result", async () =
   );
   expect(result).toMatchObject({ code: 2, stderr: "denied", timedOut: false });
   expect(execute.mock.calls.map(([id]) => id)).toEqual([
-    "pal.process.start",
-    "pal.process.send-input",
-    "pal.process.read",
-    "pal.process.stop",
+    "yomni.process.start",
+    "yomni.process.send-input",
+    "yomni.process.read",
+    "yomni.process.stop",
   ]);
   expect(execute.mock.calls[1]?.[1]).toMatchObject({
     processId: "process",
@@ -135,8 +135,8 @@ it("submits a large multilingual event once and serializes it once", async () =>
   const content = "x".repeat(65515) + "🌏中文".repeat(200000);
   const toJSON = vi.fn(() => ({ event: "beforePrompt", content }));
   const execute = vi.fn(async (id: string, _input: unknown) => {
-    if (id === "pal.process.start") return { processId: "process" };
-    if (id === "pal.process.read")
+    if (id === "yomni.process.start") return { processId: "process" };
+    if (id === "yomni.process.read")
       return {
         status: "exited",
         nextCursor: 0,
@@ -162,7 +162,7 @@ it("submits a large multilingual event once and serializes it once", async () =>
   expect(result.code).toBe(0);
   expect(toJSON).toHaveBeenCalledOnce();
   const inputs = execute.mock.calls.filter(
-    ([id]) => id === "pal.process.send-input",
+    ([id]) => id === "yomni.process.send-input",
   );
   expect(inputs).toHaveLength(1);
   expect(JSON.parse((inputs[0]![1] as { data: string }).data).content).toBe(
@@ -170,7 +170,7 @@ it("submits a large multilingual event once and serializes it once", async () =>
   );
   expect(
     execute.mock.calls.some(
-      ([id]) => id === "pal.process.write" || id === "pal.process.close-stdin",
+      ([id]) => id === "yomni.process.write" || id === "yomni.process.close-stdin",
     ),
   ).toBe(false);
 });
@@ -195,9 +195,9 @@ it("keeps the output cursor while a refused input is followed by a delayed exit"
   ];
   const execute = vi.fn(
     async (id: string, _input: unknown): Promise<unknown> => {
-      if (id === "pal.process.start") return { processId: "process" };
-      if (id === "pal.process.send-input") return { accepted: false };
-      if (id === "pal.process.read") return reads.shift();
+      if (id === "yomni.process.start") return { processId: "process" };
+      if (id === "yomni.process.send-input") return { accepted: false };
+      if (id === "yomni.process.read") return reads.shift();
       return {};
     },
   );
@@ -221,7 +221,7 @@ it("keeps the output cursor while a refused input is followed by a delayed exit"
   });
   expect(
     execute.mock.calls
-      .filter(([id]) => id === "pal.process.read")
+      .filter(([id]) => id === "yomni.process.read")
       .map(([, input]) => (input as { cursor: number }).cursor),
   ).toEqual([0, 5]);
 });
@@ -229,8 +229,8 @@ it("keeps the output cursor while a refused input is followed by a delayed exit"
 it("does not suppress unrelated input-command failures", async () => {
   const execute = vi.fn(
     async (id: string, _input: unknown): Promise<unknown> => {
-      if (id === "pal.process.start") return { processId: "process" };
-      if (id === "pal.process.send-input") throw new Error("Permission denied");
+      if (id === "yomni.process.start") return { processId: "process" };
+      if (id === "yomni.process.send-input") throw new Error("Permission denied");
       return {};
     },
   );
@@ -248,10 +248,10 @@ it("does not suppress unrelated input-command failures", async () => {
       {},
     ),
   ).rejects.toThrow("Permission denied");
-  expect(execute.mock.calls.some(([id]) => id === "pal.process.read")).toBe(
+  expect(execute.mock.calls.some(([id]) => id === "yomni.process.read")).toBe(
     false,
   );
-  expect(execute.mock.calls.at(-1)?.[0]).toBe("pal.process.stop");
+  expect(execute.mock.calls.at(-1)?.[0]).toBe("yomni.process.stop");
 });
 
 it("honors cancellation while waiting for exit after a refused input delivery", async () => {
@@ -263,9 +263,9 @@ it("honors cancellation while waiting for exit after a refused input delivery", 
   let reads = 0;
   const execute = vi.fn(
     async (id: string, _input: unknown): Promise<unknown> => {
-      if (id === "pal.process.start") return { processId: "process" };
-      if (id === "pal.process.send-input") return { accepted: false };
-      if (id === "pal.process.read") {
+      if (id === "yomni.process.start") return { processId: "process" };
+      if (id === "yomni.process.send-input") return { accepted: false };
+      if (id === "yomni.process.read") {
         if (++reads === 1)
           return {
             status: "running",

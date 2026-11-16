@@ -5,7 +5,7 @@
   "description": "Project memory powered by the open source Hindsight engine",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE",
     "THIRD_PARTY_NOTICES"
@@ -43,11 +43,11 @@
     "react-dom": "^19.3.1",
     "typescript": "^5.9.2"
   },
-  "pal": {
-    "id": "pal.memory",
+  "yomni": {
+    "id": "yomni.memory",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

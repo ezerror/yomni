@@ -1,6 +1,6 @@
 export const applicationKinds = [
   {
-    "id": "pal.app-shell.workspace-view",
+    "id": "yomni.app-shell.workspace-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -59,7 +59,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.account-gate-view",
+    "id": "yomni.app-shell.account-gate-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -118,7 +118,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.account-menu-view",
+    "id": "yomni.app-shell.account-menu-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -177,7 +177,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.settings-view",
+    "id": "yomni.app-shell.settings-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -236,7 +236,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.plugin-manager-view",
+    "id": "yomni.app-shell.plugin-manager-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -295,7 +295,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.effects-view",
+    "id": "yomni.app-shell.effects-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -354,7 +354,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.notification-presenter-view",
+    "id": "yomni.app-shell.notification-presenter-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -413,7 +413,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.public-interactions-view",
+    "id": "yomni.app-shell.public-interactions-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -472,7 +472,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.updates-entry-view",
+    "id": "yomni.app-shell.updates-entry-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -531,7 +531,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.notification-entry-view",
+    "id": "yomni.app-shell.notification-entry-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -590,7 +590,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.tasks-entry-view",
+    "id": "yomni.app-shell.tasks-entry-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -649,7 +649,7 @@ export const applicationKinds = [
     }
   },
   {
-    "id": "pal.app-shell.connectors-view",
+    "id": "yomni.app-shell.connectors-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -710,98 +710,98 @@ export const applicationKinds = [
 ] as const;
 export const applicationSlots = [
   {
-    "id": "pal.app-shell.workspace",
+    "id": "yomni.app-shell.workspace",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.workspace-view",
+      "id": "yomni.app-shell.workspace-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.account-gate",
+    "id": "yomni.app-shell.account-gate",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.account-gate-view",
+      "id": "yomni.app-shell.account-gate-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.account-menu",
+    "id": "yomni.app-shell.account-menu",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.account-menu-view",
+      "id": "yomni.app-shell.account-menu-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.settings",
+    "id": "yomni.app-shell.settings",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.settings-view",
+      "id": "yomni.app-shell.settings-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.plugin-manager",
+    "id": "yomni.app-shell.plugin-manager",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.plugin-manager-view",
+      "id": "yomni.app-shell.plugin-manager-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.effects",
+    "id": "yomni.app-shell.effects",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.effects-view",
+      "id": "yomni.app-shell.effects-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.notification-presenter",
+    "id": "yomni.app-shell.notification-presenter",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.notification-presenter-view",
+      "id": "yomni.app-shell.notification-presenter-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.public-interactions",
+    "id": "yomni.app-shell.public-interactions",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.public-interactions-view",
+      "id": "yomni.app-shell.public-interactions-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.updates-entry",
+    "id": "yomni.app-shell.updates-entry",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.updates-entry-view",
+      "id": "yomni.app-shell.updates-entry-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.notification-entry",
+    "id": "yomni.app-shell.notification-entry",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.notification-entry-view",
+      "id": "yomni.app-shell.notification-entry-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.tasks-entry",
+    "id": "yomni.app-shell.tasks-entry",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.tasks-entry-view",
+      "id": "yomni.app-shell.tasks-entry-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-shell.connectors",
+    "id": "yomni.app-shell.connectors",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.connectors-view",
+      "id": "yomni.app-shell.connectors-view",
       "version": 1
     }
   }

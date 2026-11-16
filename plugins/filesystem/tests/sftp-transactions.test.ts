@@ -14,7 +14,7 @@ import { WorkspaceWriter } from "../src/write";
 async function fixture(
   run: (root: string, writer: WorkspaceWriter, context: any) => Promise<void>,
 ) {
-  const root = await fs.mkdtemp(join(tmpdir(), "pal-sftp-transactions-"));
+  const root = await fs.mkdtemp(join(tmpdir(), "yomni-sftp-transactions-"));
   const local = (uri: string) =>
     join(root, remotePath(uri).path.replace(/^\/workspace\/?/, ""));
   const versioned = async (path: string) => {

@@ -5,7 +5,7 @@
   "description": "Connector configuration, credentials, OAuth and MCP transport ownership",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -34,11 +34,11 @@
     "react-i18next": "^17.0.13",
     "i18next": "^26.4.2"
   },
-  "pal": {
-    "id": "pal.connectors",
+  "yomni": {
+    "id": "yomni.connectors",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

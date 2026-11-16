@@ -4,7 +4,7 @@
   "type": "module",
   "description": "文件名、glob、文本和正则检索，支持分页。",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -25,11 +25,11 @@
     "access": "public"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.search",
+  "yomni": {
+    "id": "yomni.search",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "dependencies": {

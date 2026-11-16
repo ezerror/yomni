@@ -37,7 +37,7 @@ const snapshot = async (name) => {
   const png = await app.evaluate(async ({ BrowserWindow, desktopCapturer }) => {
     const window = BrowserWindow.getAllWindows().find(
       (candidate) =>
-        candidate.webContents.getURL().startsWith("pal-application:") &&
+        candidate.webContents.getURL().startsWith("yomni-application:") &&
         candidate.webContents.getURL().endsWith("/index.html"),
     );
     if (!window) throw new Error("Acceptance window unavailable");
@@ -88,7 +88,7 @@ const call = async (alias, method, input = {}) => {
   step(`call ${alias}.${method}`);
   const result = await page.evaluate(
     ({ alias, method, input }) =>
-      window.palPlatform.services.call(alias, method, input),
+      window.yomniPlatform.services.call(alias, method, input),
     { alias, method, input },
   );
   step(`done ${alias}.${method}`);
@@ -140,7 +140,7 @@ try {
   app.context().pages().forEach(watch);
   page = await app.firstWindow({ timeout: 60000 });
   watch(page);
-  await expect(page).toHaveURL(/^pal-application:\/\//, { timeout: 45000 });
+  await expect(page).toHaveURL(/^yomni-application:\/\//, { timeout: 45000 });
   await page.locator('input[name="username"]').waitFor({ timeout: 45000 });
   const loginReadyMs = Date.now() - started;
   await snapshot("01-initial-account");
@@ -160,7 +160,7 @@ try {
     "Service task limit reached",
   );
   const catalog = await page.evaluate(() =>
-    window.palPlatform.services.call("pluginCatalog", "list", {}),
+    window.yomniPlatform.services.call("pluginCatalog", "list", {}),
   );
   assert.deepEqual(catalog.errors, []);
   assert.deepEqual(
@@ -176,13 +176,13 @@ try {
     [],
   );
   for (const id of [
-    "pal.app-shell",
-    "pal.user-accounts",
-    "pal.conversations",
-    "pal.conversation-workflow",
-    "pal.app-conversations",
-    "pal.runs",
-    "pal.agent-tools",
+    "yomni.app-shell",
+    "yomni.user-accounts",
+    "yomni.conversations",
+    "yomni.conversation-workflow",
+    "yomni.app-conversations",
+    "yomni.runs",
+    "yomni.agent-tools",
   ])
     assert.equal(
       catalog.plugins.find((plugin) => plugin.manifest.id === id)?.state,
@@ -196,20 +196,20 @@ try {
   await snapshot("02-workbench");
   const workbenchReadyMs = Date.now() - started;
   assert.equal(
-    await page.evaluate(() => "pal" in window),
+    await page.evaluate(() => "yomni" in window),
     false,
     "The application frontend must use ordinary services and native presentation ports",
   );
 
   // Projects is an optional product feature, never the lifetime root of a chat.
   let projectlessFailure;
-  await setPluginEnabled("pal.app-projects", false);
+  await setPluginEnabled("yomni.app-projects", false);
   try {
     await expect
       .poll(
         async () =>
           (await call("pluginCatalog", "list")).plugins.find(
-            (plugin) => plugin.manifest.id === "pal.app-projects",
+            (plugin) => plugin.manifest.id === "yomni.app-projects",
           )?.enabled,
       )
       .toBe(false);
@@ -276,7 +276,7 @@ try {
     throw error;
   } finally {
     try {
-      await setPluginEnabled("pal.app-projects", true);
+      await setPluginEnabled("yomni.app-projects", true);
     } catch (error) {
       await writeFile(
         join(artifacts, "project-restore-failure.txt"),
@@ -298,11 +298,11 @@ try {
   await snapshot("04-settings-general");
   const pages = await call("pluginCatalog", "settings");
   const preferred = [
-    "pal.prompt-manager",
-    "pal.hooks",
-    "pal.websearch",
-    "pal.pets",
-    "pal.imagegen",
+    "yomni.prompt-manager",
+    "yomni.hooks",
+    "yomni.websearch",
+    "yomni.pets",
+    "yomni.imagegen",
   ];
   const nativePages = pages
     .filter((item) => item.enabled && item.renderMode !== "host-injection")
@@ -325,7 +325,7 @@ try {
     app
       .context()
       .pages()
-      .filter((candidate) => candidate.url().startsWith("pal-plugin-ui:"));
+      .filter((candidate) => candidate.url().startsWith("yomni-plugin-ui:"));
   await expect
     .poll(() => frontendPages().length, { timeout: 30000 })
     .toBeGreaterThanOrEqual(2);
@@ -381,7 +381,7 @@ try {
   await snapshot("09-plugin-menu");
   await page.keyboard.press("Escape");
   const search = page.getByRole("textbox", { name: /^(Search|搜索)/ });
-  await search.fill("pal.prompt-manager");
+  await search.fill("yomni.prompt-manager");
   await expect(
     page.locator(".extension-list .mu-extension-catalog-item"),
   ).toHaveCount(1);
@@ -394,7 +394,7 @@ try {
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find(
       (window) =>
-        window.webContents.getURL().startsWith("pal-application:") &&
+        window.webContents.getURL().startsWith("yomni-application:") &&
         window.webContents.getURL().endsWith("/index.html"),
     );
     window.setSize(820, 740);
@@ -480,7 +480,7 @@ try {
           if (page && !page.isClosed())
             void page
               .evaluate(() =>
-                window.palPlatform.services.call("application", "quit", {}),
+                window.yomniPlatform.services.call("application", "quit", {}),
               )
               .catch(() => {});
           else

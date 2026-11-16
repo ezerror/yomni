@@ -24,7 +24,7 @@ afterEach(() => vi.unstubAllGlobals());
 const request = (): ModelRequest => ({
   ...transportRequest(),
   messages: [],
-  routing: { dispatcher: "pal_tool_call", search: "pal_tool_search" },
+  routing: { dispatcher: "yomni_tool_call", search: "yomni_tool_search" },
   tools: [],
   signal: new AbortController().signal,
 });
@@ -103,7 +103,7 @@ describe("shared pi-ai bridge", () => {
     registry.loadingMode = () => "resident";
     const calls: string[] = [],
       approvals: string[] = [];
-    const granted = new Set(["pal.fs.read"]);
+    const granted = new Set(["yomni.fs.read"]);
     for (let index = 0; index < 200; index++) {
       const id = `tool_${String(index).padStart(3, "0")}`;
       registry.register("fixture.provider", {
@@ -116,7 +116,7 @@ describe("shared pi-ai bridge", () => {
             required: ["value"],
             properties: { value: { type: "number" } },
           },
-          requiredPermissions: ["pal.fs.read"],
+          requiredPermissions: ["yomni.fs.read"],
         },
         execute: async () => {
           calls.push(id);
@@ -150,7 +150,7 @@ describe("shared pi-ai bridge", () => {
           { status: 400 },
         );
       return new Response(
-        `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "last", function: { name: "pal_tool_call", arguments: JSON.stringify({ tool: "tool_199", input: { value: 199 } }) } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`,
+        `data: ${JSON.stringify({ choices: [{ delta: { tool_calls: [{ index: 0, id: "last", function: { name: "yomni_tool_call", arguments: JSON.stringify({ tool: "tool_199", input: { value: 199 } }) } }] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`,
       );
     });
     const definitions = executor.definitions(context);
@@ -182,7 +182,7 @@ describe("shared pi-ai bridge", () => {
     expect(
       body.messages.find((entry: any) => entry.role === "assistant")
         .tool_calls[0].function.name,
-    ).toBe("pal_tool_call");
+    ).toBe("yomni_tool_call");
     const call = events.find((event) => event.type === "tool-call");
     expect(call).toMatchObject({
       id: "last",
@@ -196,7 +196,7 @@ describe("shared pi-ai bridge", () => {
     );
     expect(calls).toEqual(["tool_199"]);
     expect(approvals).toEqual(["tool_199"]);
-    granted.delete("pal.fs.read");
+    granted.delete("yomni.fs.read");
     expect(
       await executor.execute({ ...call, id: "revoked" }, context),
     ).toContain("TOOL_UNAVAILABLE");

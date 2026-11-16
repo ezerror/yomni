@@ -15,7 +15,7 @@ const waitReady = async (index, project) => {
   throw new Error("index did not settle");
 };
 test("hybrid retrieval finds semantic matches and preserves document locations across restart", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-vectors-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-vectors-"));
   try {
     const store = new KnowledgeStore(root);
     const doc = await store.create("project", "指南", "# 配置\n\n发布暗号是风铃。");
@@ -43,7 +43,7 @@ test("hybrid retrieval finds semantic matches and preserves document locations a
 });
 
 test("failed indexing retains lexical search and can be retried", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-vectors-fail-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-vectors-fail-"));
   try {
     const store = new KnowledgeStore(root);
     await store.create("project", "发布", "验收代号是星河");
@@ -60,7 +60,7 @@ test("failed indexing retains lexical search and can be retried", async () => {
 });
 
 test("disabling a model during indexing cannot restore its obsolete index", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-vectors-race-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-vectors-race-"));
   try {
     const store = new KnowledgeStore(root);
     await store.create("project", "指南", "待索引内容");
@@ -83,7 +83,7 @@ test("disabling a model during indexing cannot restore its obsolete index", asyn
 });
 
 test("one document failure does not prevent other documents indexing and can be retried alone", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-vectors-partial-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-vectors-partial-"));
   try {
     const store = new KnowledgeStore(root);
     const good = await store.create("p", "正常", "good document");

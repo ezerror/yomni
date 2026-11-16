@@ -45,7 +45,7 @@ const productPolicy = (
 assert.ok(productPolicy);
 await writeFile(
   join(temporary, "preload.cjs"),
-  `const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('pal',{command:(id,input)=>ipcRenderer.invoke('test:command',{id,input}),documents:{open:html=>ipcRenderer.invoke('test:document',{type:'open',input:html}),release:url=>ipcRenderer.invoke('test:document',{type:'release',input:url}),consumeUserGesture:input=>ipcRenderer.invoke('test:document',{type:'gesture',input})},fixture:()=>ipcRenderer.invoke('test:fixture')});`,
+  `const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('yomni',{command:(id,input)=>ipcRenderer.invoke('test:command',{id,input}),documents:{open:html=>ipcRenderer.invoke('test:document',{type:'open',input:html}),release:url=>ipcRenderer.invoke('test:document',{type:'release',input:url}),consumeUserGesture:input=>ipcRenderer.invoke('test:document',{type:'gesture',input})},fixture:()=>ipcRenderer.invoke('test:fixture')});`,
 );
 
 const deliveredRenderer = await readFile(
@@ -59,21 +59,21 @@ await build({
     contents: `
 import React from 'react';import{createRoot}from'react-dom/client';
 import {HostPanelErrorBoundary} from './src/renderer/src/features/plugin-ui/HostPanelErrorBoundary';
-globalThis.__palTrustedRenderer={react:React};
+globalThis.__yomniTrustedRenderer={react:React};
 const rendererUrl=URL.createObjectURL(new Blob([${JSON.stringify(deliveredRenderer)}],{type:'text/javascript'}));
 const VisualizationPanel=(await import(rendererUrl)).default;
 URL.revokeObjectURL(rendererUrl);
 function BrokenPlugin(){throw new Error('fixture plugin renderer failed');}
 window.followups=[];window.ready=false;
-const api={command:{execute:(id,input)=>window.pal.command(id,input)},documents:window.pal.documents,followUp:async prompt=>{window.followups.push(prompt)}};
-window.pal.fixture().then(fixture=>{
+const api={command:{execute:(id,input)=>window.yomni.command(id,input)},documents:window.yomni.documents,followUp:async prompt=>{window.followups.push(prompt)}};
+window.yomni.fixture().then(fixture=>{
  window.fixture=fixture;
  const root=createRoot(document.getElementById('app').attachShadow({mode:'open'}));
  window.renderStream=tick=>{
    const style=getComputedStyle(document.body),colors={};
    for(const name of ['page','ink','muted','control','soft','line','card']){const value=style.getPropertyValue('--mu-'+name).trim();if(value)colors[name]=value;}
    const snapshot={locale:'en',slot:'message',theme:{mode:document.body.classList.contains('dark')?'dark':'light',colors,accent:'#ef6624'},view:{title:'Visualization',children:[],data:{reference:{path:fixture.path,title:'Season simulator'}}}};
-   root.render(<><div data-testid="host-shell"/><HostPanelErrorBoundary owner="pal.visualize" locale="en"><div style={{'--stream-tick':String(tick)}}>{window.breakPlugin?<BrokenPlugin/>:<VisualizationPanel api={api} snapshot={snapshot}/>}</div></HostPanelErrorBoundary></>);
+   root.render(<><div data-testid="host-shell"/><HostPanelErrorBoundary owner="yomni.visualize" locale="en"><div style={{'--stream-tick':String(tick)}}>{window.breakPlugin?<BrokenPlugin/>:<VisualizationPanel api={api} snapshot={snapshot}/>}</div></HostPanelErrorBoundary></>);
  };
  new MutationObserver(()=>window.renderStream(0)).observe(document.body,{attributes:true,attributeFilter:['class']});
  window.renderStream(0);window.ready=true;
@@ -121,16 +121,16 @@ import {toolProviderFixture,readPluginManifest} from '../../tools/test-fixtures/
 import {ResourceLifetime} from '@yomni/plugin-host';
 import {SandboxDocuments} from './src/main/plugin-surfaces/sandbox-documents';
 import {join} from 'node:path';
-protocol.registerSchemesAsPrivileged([{scheme:'pal-sandbox-document',privileges:{standard:true,secure:true}}]);
+protocol.registerSchemesAsPrivileged([{scheme:'yomni-sandbox-document',privileges:{standard:true,secure:true}}]);
 app.whenReady().then(async()=>{
  const scope={projectId:'project',sessionId:${JSON.stringify(sessionId)},workspacePath:${JSON.stringify(workspace)}};
  const documents=new SandboxDocuments();
  const context={...scope,runId:'fixture',signal:new AbortController().signal};
  const lifetime=new ResourceLifetime(context.signal);
- const provider=await toolProviderFixture(activate,{pluginId:'pal.visualize',lifetime,storagePath:${JSON.stringify(join(temporary, "store"))},resourcePath:${JSON.stringify(resolve(root, "../../plugins/visualize"))},signal:context.signal,services:{directoryGrants:{call:async()=>({signal:lifetime.signal,release:()=>{}})}},sandboxDocuments:{preview:(input,context)=>documents.preview(input,context)}},readPluginManifest(${JSON.stringify(resolve(root, "../../plugins/visualize"))}));
+ const provider=await toolProviderFixture(activate,{pluginId:'yomni.visualize',lifetime,storagePath:${JSON.stringify(join(temporary, "store"))},resourcePath:${JSON.stringify(resolve(root, "../../plugins/visualize"))},signal:context.signal,services:{directoryGrants:{call:async()=>({signal:lifetime.signal,release:()=>{}})}},sandboxDocuments:{preview:(input,context)=>documents.preview(input,context)}},readPluginManifest(${JSON.stringify(resolve(root, "../../plugins/visualize"))}));
  const contributions=provider.contributions;
  const commands=new Map(contributions.commands.map(command=>[command.id,command]));
- const open=path=>commands.get('pal.visualize.open').run({path},{context});
+ const open=path=>commands.get('yomni.visualize.open').run({path},{context});
  const publication=await provider.invoke('ui_publish',{path:${JSON.stringify(source)},title:'Season simulator'},context);
  if(!publication.directive.startsWith('visualize'))throw new Error('Missing publication directive');
  const snapshot=await open(publication.path);
@@ -406,14 +406,14 @@ try {
   assert.deepEqual(pageErrors, []);
   if (
     process.env.YOMNI_CURRENT_VISUALIZATION_HTML ??
-    process.env.PAL_CURRENT_VISUALIZATION_HTML
+    process.env.YOMNI_CURRENT_VISUALIZATION_HTML
   ) {
     const current = join(sourceRoot, "current-conversation.html");
     await writeFile(
       current,
       await readFile(
         process.env.YOMNI_CURRENT_VISUALIZATION_HTML ??
-          process.env.PAL_CURRENT_VISUALIZATION_HTML,
+          process.env.YOMNI_CURRENT_VISUALIZATION_HTML,
       ),
     );
     await electron.evaluate(
@@ -462,14 +462,14 @@ try {
   }
   if (
     process.env.YOMNI_VISUALIZATION_REPLAY_HTML ??
-    process.env.PAL_VISUALIZATION_REPLAY_HTML
+    process.env.YOMNI_VISUALIZATION_REPLAY_HTML
   ) {
     const replay = join(sourceRoot, "replayed-visualization.html");
     await writeFile(
       replay,
       await readFile(
         process.env.YOMNI_VISUALIZATION_REPLAY_HTML ??
-          process.env.PAL_VISUALIZATION_REPLAY_HTML,
+          process.env.YOMNI_VISUALIZATION_REPLAY_HTML,
       ),
     );
     const replayCheck = await electron.evaluate(async (_electron, path) => {

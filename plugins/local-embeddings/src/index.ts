@@ -74,7 +74,7 @@ export const activate: PluginModule["activate"] = async (host) => {
         );
       const task = await tasks.submit<void>({
         title: `Install local embedding model · ${model}`,
-        command: "pal.local-embeddings.install.run",
+        command: "yomni.local-embeddings.install.run",
         input: { model },
         scope: "plugin",
         key: `embedding-install:${model}`,
@@ -88,16 +88,16 @@ export const activate: PluginModule["activate"] = async (host) => {
   return {
     commands: [
       {
-        id: "pal.local-embeddings.install.run",
+        id: "yomni.local-embeddings.install.run",
         title: "Install local embedding model",
         visibility: "private",
         readOnly: false,
         requiredPermissions: [
-          "pal.models.write",
-          "pal.process.spawn",
-          "pal.network.fetch",
-          "pal.storage.read",
-          "pal.storage.write",
+          "yomni.models.write",
+          "yomni.process.spawn",
+          "yomni.network.fetch",
+          "yomni.storage.read",
+          "yomni.storage.write",
         ],
         inputSchema: {
           type: "object",
@@ -115,17 +115,17 @@ export const activate: PluginModule["activate"] = async (host) => {
       },
     ],
     services: {
-      "pal.local-embeddings.catalog": {
+      "yomni.local-embeddings.catalog": {
         ...LOCAL_EMBEDDINGS_CATALOG_CONTRACT,
         methods: {
-          list: method("pal.models.read", async (input) => {
+          list: method("yomni.models.read", async (input) => {
             z.object({}).strict().parse(input);
             return owner.list();
           }),
         },
         events: {
           changed: {
-            requiredPermissions: ["pal.models.read"],
+            requiredPermissions: ["yomni.models.read"],
             subscribe(emit) {
               listeners.add(emit);
               return () => listeners.delete(emit);
@@ -133,15 +133,15 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
       },
-      "pal.local-embeddings.operations": {
+      "yomni.local-embeddings.operations": {
         ...LOCAL_EMBEDDINGS_OPERATIONS_CONTRACT,
         methods: {
           install: method(
-            "pal.models.write",
+            "yomni.models.write",
             async (input) => install(modelInput.parse(input).model),
             1800000,
           ),
-          setEnabled: method("pal.models.write", async (input) => {
+          setEnabled: method("yomni.models.write", async (input) => {
             const value = modelInput
               .extend({ enabled: z.boolean() })
               .strict()
@@ -150,13 +150,13 @@ export const activate: PluginModule["activate"] = async (host) => {
           }),
         },
       },
-      "pal.local-embeddings.inference": {
+      "yomni.local-embeddings.inference": {
         ...LOCAL_EMBEDDINGS_INFERENCE_CONTRACT,
         methods: {
           embed: method(
-            "pal.models.generate",
+            "yomni.models.generate",
             async (input, context) => {
-              assertServiceCallPermissions(context, ["pal.models.generate"]);
+              assertServiceCallPermissions(context, ["yomni.models.generate"]);
               const value = embedInput.parse(input);
               return owner.embed(value.model, value.texts, context.signal);
             },

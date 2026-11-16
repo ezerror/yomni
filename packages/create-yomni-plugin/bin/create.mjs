@@ -54,8 +54,8 @@ const pkg = {
   type: "module",
   exports: "./dist/index.cjs",
   description: "An independent Yomni plugin.",
-  pal: { id, apiVersion: 1, runtime: "node", manifest: "./pal-manifest.json" },
-  files: ["dist", "pal-manifest.json"],
+  yomni: { id, apiVersion: 1, runtime: "node", manifest: "./yomni-manifest.json" },
+  files: ["dist", "yomni-manifest.json"],
   scripts: {
     dev: "node tools/yomni-dev.mjs",
     build: "yomni-plugin-build .",
@@ -68,7 +68,7 @@ const pkg = {
 const manifest = {
   title: name,
   permissions: [],
-  extensions: ["pal.ui.panel"],
+  extensions: ["yomni.ui.panel"],
   frontends: { main: { root: "dist/ui", entry: "index.html" } },
   tools: [
     {
@@ -90,7 +90,7 @@ await writeFile(
   JSON.stringify(pkg, null, 2) + "\n",
 );
 await writeFile(
-  join(target, "pal-manifest.json"),
+  join(target, "yomni-manifest.json"),
   JSON.stringify(manifest, null, 2) + "\n",
 );
 await writeFile(

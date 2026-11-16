@@ -3,7 +3,7 @@ import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-command-search-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-command-search-"));
 await mkdir(join(data, "plugins"));
 const env = {
   ...process.env,
@@ -20,9 +20,9 @@ try {
   const page = await app.firstWindow();
   await expect(page.locator(".composer textarea")).toBeVisible();
   await page.evaluate(async () => {
-    const created = await window.pal.conversations.create("independent");
+    const created = await window.yomni.conversations.create("independent");
     if (!created.ok) throw Error(created.error.message);
-    const updated = await window.pal.conversations.update(created.value.id, {
+    const updated = await window.yomni.conversations.update(created.value.id, {
       title: "命令搜索验收对话",
     });
     if (!updated.ok) throw Error(updated.error.message);

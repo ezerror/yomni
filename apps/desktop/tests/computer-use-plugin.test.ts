@@ -11,7 +11,7 @@ import { unpackBundledPlugins } from "../src/main/plugins/bundled-plugin-package
 import { inventoryRuntime } from "../../../tools/bundled-plugins.mjs";
 
 it("loads the built computer plugin and dispatches tools through the actual host command registry", async () => {
-  const storagePath = await mkdtemp(join(tmpdir(), "pal-computer-plugin-"));
+  const storagePath = await mkdtemp(join(tmpdir(), "yomni-computer-plugin-"));
   const lifetime = new AbortController();
   const source = await localPluginSource(resolve("../../plugins/computer-use"));
   const module = await source.load();
@@ -66,11 +66,11 @@ it("loads the built computer plugin and dispatches tools through the actual host
       released: true,
     });
     expect(contributions!.settings!.commands).toContain(
-      "pal.computer-use.stop",
+      "yomni.computer-use.stop",
     );
     expect(
       source.manifest.declarations?.provides?.commands?.find(
-        (c) => c.id === "pal.computer-use.resume",
+        (c) => c.id === "yomni.computer-use.resume",
       )?.visibility,
     ).toBe("private");
   } finally {
@@ -81,7 +81,7 @@ it("loads the built computer plugin and dispatches tools through the actual host
 });
 
 it("loads the immutable offline computer-use package with its own dependency graph", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-computer-offline-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-computer-offline-"));
   const lock = JSON.parse(
     await readFile(resolve("plugin-packages/lock.json"), "utf8"),
   );
@@ -90,7 +90,7 @@ it("loads the immutable offline computer-use package with its own dependency gra
       resolve("plugin-packages"),
       root,
       "0.1.2",
-      ["pal.computer-use"],
+      ["yomni.computer-use"],
       inventoryRuntime(lock),
     );
     const source = await localPluginSource(join(directory, "computer-use"));

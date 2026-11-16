@@ -623,7 +623,7 @@ export class ConnectorsOwner {
     };
   }
   resolveSource(source: string, context: ServiceCallContext) {
-    assertServiceCallPermissions(context, ["pal.connectors.write"]);
+    assertServiceCallPermissions(context, ["yomni.connectors.write"]);
     const configs = parseMcpSource(source);
     const now = Date.now();
     for (const [id, entry] of this.plans)
@@ -681,7 +681,7 @@ export class ConnectorsOwner {
     id: string,
     context: ServiceCallContext,
   ): import("@yomni/contracts/connectors-entry").McpInstallPlan {
-    assertServiceCallPermissions(context, ["pal.connectors.read"], {
+    assertServiceCallPermissions(context, ["yomni.connectors.read"], {
       readOnly: true,
     });
     return {
@@ -694,7 +694,7 @@ export class ConnectorsOwner {
     selectedScope: "global" | "project",
     context: ServiceCallContext,
   ): Promise<import("@yomni/contracts/connectors-entry").McpInstallResult> {
-    assertServiceCallPermissions(context, ["pal.connectors.write"]);
+    assertServiceCallPermissions(context, ["yomni.connectors.write"]);
     if (selectedScope === "project" && !context.projectId)
       throw new Error("Project scope requires a project");
     const pending = this.installs
@@ -837,7 +837,7 @@ export class ConnectorsOwner {
     config: McpServerConfig,
   ) {
     const permission =
-      config.transport === "stdio" ? "pal.process.spawn" : "pal.network.fetch";
+      config.transport === "stdio" ? "yomni.process.spawn" : "yomni.network.fetch";
     this.requirePermission(context, permission);
   }
   private requirePermission(context: ServiceCallContext, permission: string) {
@@ -998,8 +998,8 @@ export class ConnectorsOwner {
     if (
       !this.host.grantedPermissions.has(
         config.transport === "stdio"
-          ? "pal.process.spawn"
-          : "pal.network.fetch",
+          ? "yomni.process.spawn"
+          : "yomni.network.fetch",
       )
     )
       throw new Error("Authorize the connector provider before connecting");
@@ -1155,7 +1155,7 @@ export class ConnectorsOwner {
     if (!config.oauth)
       throw new Error("OAuth is not configured for this connector");
     this.requireExecution(context, config);
-    this.requirePermission(context, "pal.process.spawn");
+    this.requirePermission(context, "yomni.process.spawn");
     await this.serialize(() => this.stop(id));
     await this.oauth.login(
       config,

@@ -14,16 +14,16 @@ export function runEventsFixture() {
       return {
         activate: async (host) => {
           const contributions = (await module.activate(host))!;
-          const query = contributions.services!["pal.runs.query"]!;
+          const query = contributions.services!["yomni.runs.query"]!;
           return {
             ...contributions,
             services: {
               ...contributions.services,
-              "pal.runs.query": {
+              "yomni.runs.query": {
                 ...query,
                 events: {
                   event: {
-                    requiredPermissions: ["pal.runs.read"],
+                    requiredPermissions: ["yomni.runs.read"],
                     subscribe(emit) {
                       listeners.add(emit);
                       return () => listeners.delete(emit);

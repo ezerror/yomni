@@ -23,7 +23,7 @@ async function fixture() {
     owner,
     {
       id: owner + ".connection",
-      slot: "pal.window.overlay",
+      slot: "yomni.window.overlay",
       requiredPermissions: [],
       render: async () => ({ title: "Overlay", children: [] }),
     },

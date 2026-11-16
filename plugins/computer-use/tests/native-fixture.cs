@@ -4,7 +4,7 @@ using System.IO;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-class PalComputerUseFixture {
+class YomniComputerUseFixture {
   [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int command);
   [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
   [STAThread]

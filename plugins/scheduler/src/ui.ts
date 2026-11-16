@@ -17,8 +17,8 @@ export function schedulerUi(
 ): PluginUiContribution[] {
   return [
     {
-      id: "pal.scheduler.workbench",
-      slot: "pal.ui.workbench",
+      id: "yomni.scheduler.workbench",
+      slot: "yomni.ui.workbench",
       hostRenderer: "scheduler",
       actionLimits: { maxValueChars: 120000, timeoutMs: 10000 },
       viewLimits: { maxChars: 24000000, maxValues: 120000 },
@@ -29,9 +29,9 @@ export function schedulerUi(
         locales: { "zh-CN": { title: "定时任务" } },
       },
       requiredPermissions: [
-        "pal.storage.read",
-        "pal.storage.write",
-        "pal.runs.schedule",
+        "yomni.storage.read",
+        "yomni.storage.write",
+        "yomni.runs.schedule",
       ],
       actions: [
         "refresh",

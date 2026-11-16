@@ -72,7 +72,7 @@ try {
   });
   const page = await app.firstWindow();
   const root = await page.evaluate(async (baseUrl) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -80,11 +80,11 @@ try {
       models: ["fixture"],
       apiKey: "fixture",
     });
-    for (const id of ["pal.browser", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.browser", "yomni.websearch"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
-    return (await window.pal.projects.list()).items[0].path;
+    return (await window.yomni.projects.list()).items[0].path;
   }, `http://127.0.0.1:${model.address().port}/v1`);
   uploadPath = join(root, "upload-fixture.txt");
   await writeFile(uploadPath, "fixture");

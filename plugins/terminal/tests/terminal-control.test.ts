@@ -43,9 +43,9 @@ it("opens, controls, focuses, lists and closes scoped PTY tabs", async () => {
         return p;
       },
     ),
-    pluginId: "pal.terminal",
+    pluginId: "yomni.terminal",
     storagePath: "",
-    grantedPermissions: new Set(["pal.process.spawn"]),
+    grantedPermissions: new Set(["yomni.process.spawn"]),
     signal: controller.signal,
     config: {
       read: async () => ({
@@ -74,7 +74,7 @@ it("opens, controls, focuses, lists and closes scoped PTY tabs", async () => {
   };
   const control = new TerminalControl(host);
   const first = await control.open({}, context);
-  expect(opened[0]?.id).toBe("pal.terminal.panel");
+  expect(opened[0]?.id).toBe("yomni.terminal.panel");
   expect(JSON.parse(opened[0]?.resource || "{}").tabId).toBe(first.tabId);
   await control.send({ input: "echo hello" }, context);
   expect(spawned[0]?.writes.at(-1)).toBe("echo hello\r");
@@ -117,9 +117,9 @@ it("rejects cross-conversation access and ambiguous send input", async () => {
         return p;
       },
     ),
-    pluginId: "pal.terminal",
+    pluginId: "yomni.terminal",
     storagePath: "",
-    grantedPermissions: new Set(["pal.process.spawn"]),
+    grantedPermissions: new Set(["yomni.process.spawn"]),
     signal: controller.signal,
     config: {
       read: async () => ({

@@ -23,8 +23,8 @@ const profile = join(artifacts, "profile");
 await mkdir(profile, { recursive: true });
 const auth = await localAuthFixture();
 const config = parse(await readFile(join(host, "config/default.yml"), "utf8"));
-config.profiles.default.plugins["pal.user-accounts"].config = auth.config;
-config.profiles.default.plugins["pal.computer-use"].enabled = true;
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
+config.profiles.default.plugins["yomni.computer-use"].enabled = true;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
@@ -40,7 +40,7 @@ const env = {
 for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_CONFIG",
-  "PAL_CONFIG",
+  "YOMNI_CONFIG",
   "YOMNI_DEV_BRIDGE_DIR",
 ])
   delete env[key];
@@ -49,7 +49,7 @@ let app, page, nativePid;
 const call = (alias, method, input) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -73,7 +73,7 @@ async function capture(name, target = page) {
 }
 async function openSettings() {
   await page.evaluate(() =>
-    window.dispatchEvent(new CustomEvent("pal.open-settings")),
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
   await expect(nav("General")).toBeVisible({ timeout: 30000 });
 }
@@ -87,7 +87,7 @@ async function guestPage(locale = "en") {
           .pages()
           .filter(
             (item) =>
-              item.url().startsWith("pal-plugin-ui:") &&
+              item.url().startsWith("yomni-plugin-ui:") &&
               item.url().includes("settings.html"),
           );
         for (const candidate of candidates.reverse()) {
@@ -135,9 +135,9 @@ try {
   assert(initialIds.length >= 4, JSON.stringify(initialIds));
   const savedOrder = [...initialIds].reverse();
   await page.evaluate((order) => {
-    localStorage.setItem("pal.locale", "en");
+    localStorage.setItem("yomni.locale", "en");
     localStorage.setItem(
-      "pal.sidebar.workbench-entries",
+      "yomni.sidebar.workbench-entries",
       JSON.stringify(order),
     );
   }, savedOrder);
@@ -254,14 +254,14 @@ try {
     .getByRole("button", { name: "Discard changes", exact: true })
     .click();
   await call("appearance", "setMode", { mode: "dark" });
-  await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await page.reload();
   await expect(page.locator(".composer textarea")).toBeVisible({
     timeout: 45000,
   });
   await page.waitForTimeout(300);
   await page.evaluate(() =>
-    window.dispatchEvent(new CustomEvent("pal.open-settings")),
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
   );
   await expect(nav("电脑操控")).toBeVisible({ timeout: 30000 });
   await nav("智能体").click();

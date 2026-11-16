@@ -14,7 +14,7 @@ const bundle = await build({
     import {MessageMarkdown} from './src/renderer/src/features/chat/MessageMarkdown';
     import {PluginUiProvider} from './src/renderer/src/features/plugin-ui/PluginUiProvider';
     window.localRequests=[];
-    window.pal={attachments:{localImage:async (...args)=>{window.localRequests.push(args);return '${source}';}}, plugins:{uiList:async()=>[],list:async()=>({plugins:[]}),onUiChanged:()=>()=>{}},runs:{onEvent:()=>()=>{}}};
+    window.yomni={attachments:{localImage:async (...args)=>{window.localRequests.push(args);return '${source}';}}, plugins:{uiList:async()=>[],list:async()=>({plugins:[]}),onUiChanged:()=>()=>{}},runs:{onEvent:()=>()=>{}}};
     createRoot(document.getElementById('root')).render(React.createElement(PluginUiProvider,{projectId:'project',sessionId:'00000000-0000-0000-0000-000000000001',openConversation:async()=>false},React.createElement(MessageMarkdown,{content:${JSON.stringify(markdown)}})));`,
     resolveDir: process.cwd(),
     loader: "tsx",
@@ -72,7 +72,7 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({
   headless: true,
   channel:
-    process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER ?? "chrome",
+    process.env.YOMNI_TEST_BROWSER ?? "chrome",
 });
 try {
   const page = await browser.newPage({
@@ -104,7 +104,7 @@ try {
         beforeImage: source,
         afterImage: source,
       };
-      window.palPlugin = {
+      window.yomniPlugin = {
         snapshot: async () => ({
           locale: "zh-CN",
           theme: { mode: "dark" },

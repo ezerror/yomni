@@ -27,7 +27,7 @@ import type { PluginMarket } from "../plugins/plugin-market";
 import type { PluginRevisionService } from "../plugins/plugin-revision-service";
 import { EnableTickets } from "../plugins/enable-tickets";
 
-export const PLUGIN_PLATFORM_OWNER = "pal.plugins";
+export const PLUGIN_PLATFORM_OWNER = "yomni.plugins";
 /** Local platform mechanisms. Only DTOs cross the public service boundary. */
 export interface PluginPlatformPorts {
   readonly plugins: Pick<
@@ -118,7 +118,7 @@ const permissions: PluginPermissionDefinition[] = [
   },
 ];
 const group = {
-  id: "pal.plugins",
+  id: "yomni.plugins",
   title: "Plugin platform",
   locales: { zh: { title: "插件平台" } },
 };

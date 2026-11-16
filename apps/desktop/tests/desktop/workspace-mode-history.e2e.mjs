@@ -47,9 +47,9 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const config = parse(
   await readFile(join(desktop, "config/default.yml"), "utf8"),
 );
-config.profiles.default.plugins["pal.user-accounts"].config = fixture.config;
-if (config.profiles.default.plugins["pal.memory"])
-  config.profiles.default.plugins["pal.memory"].enabled = false;
+config.profiles.default.plugins["yomni.user-accounts"].config = fixture.config;
+if (config.profiles.default.plugins["yomni.memory"])
+  config.profiles.default.plugins["yomni.memory"].enabled = false;
 const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const plugins =
@@ -66,8 +66,8 @@ for (const key of [
   "ELECTRON_RUN_AS_NODE",
   "YOMNI_DEV_BRIDGE_DIR",
   "YOMNI_CONFIG",
-  "PAL_CONFIG",
-  "PAL_DATA_DIR",
+  "YOMNI_CONFIG",
+  "YOMNI_DATA_DIR",
 ])
   delete env[key];
 const result = {
@@ -87,7 +87,7 @@ const mode = (name) =>
 const call = (alias, method, input) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -114,7 +114,7 @@ try {
   page = await workbenchPage(app);
   page.on("pageerror", (error) => result.errors.push(error.message));
   await prepareAccount(page, fixture.credentials);
-  await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
   await call("projectOperations", "importDirectory", {
     path: workspace,
     displayName: "History fixture",
@@ -137,9 +137,9 @@ try {
   });
   // Turn off the disposable assistant's memory through its ordinary declared command.
   await page.evaluate(async () => {
-    const slot = "pal.app-shell.workspace-modes";
+    const slot = "yomni.app-shell.workspace-modes";
     const root = (request) =>
-      globalThis.palPlatform.ui.slotCall({ slot, locale: "zh-CN", request });
+      globalThis.yomniPlatform.ui.slotCall({ slot, locale: "zh-CN", request });
     const opened = await root({
       operation: "mount",
       slot,
@@ -147,14 +147,14 @@ try {
     });
     try {
       const item = opened.snapshot.contributions.find(
-        (item) => item.id === "pal.app-assistants.workspace-mode",
+        (item) => item.id === "yomni.app-assistants.workspace-mode",
       );
       const invoke = (input) =>
         root({
           operation: "invoke",
           mount: opened.id,
           handle: item.handle,
-          command: "pal.app-assistants.ui",
+          command: "yomni.app-assistants.ui",
           input,
         });
       const assistants = await invoke({ operation: "list" });

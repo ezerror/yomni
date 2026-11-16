@@ -1,0 +1,342 @@
+{
+  "permissions": [
+    "yomni.updates.read",
+    "yomni.updates.manage",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.network.fetch",
+    "yomni.process.spawn",
+    "yomni.runs.read",
+    "yomni.runs.manage",
+    "yomni.plugins.read"
+  ],
+  "optionalPermissions": [
+    "yomni.runs.read",
+    "yomni.runs.manage",
+    "yomni.plugins.read"
+  ],
+  "requiresHost": {
+    "yomni.context.lifetime": 2,
+    "yomni.services.callerAuthority": 1,
+    "yomni.tasks.start": 1,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "contributions": [
+    "permissions",
+    "services"
+  ],
+  "provides": {
+    "yomni.updates.query": {
+      "contract": "yomni.updates.query",
+      "apiVersion": 1
+    },
+    "yomni.updates.operations": {
+      "contract": "yomni.updates.operations",
+      "apiVersion": 1
+    }
+  },
+  "consumes": {
+    "application": {
+      "contract": "yomni.platform.application",
+      "apiVersion": 1,
+      "autoBind": true
+    },
+    "runs": {
+      "contract": "yomni.runs.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "runManagement": {
+      "contract": "yomni.runs.management",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "plugins": {
+      "contract": "yomni.plugins.catalog",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "updateQuery": {
+      "contract": "yomni.updates.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "updateOperations": {
+      "contract": "yomni.updates.operations",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.updates.read",
+          "title": "Read application updates",
+          "description": "Read available versions and download progress",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.updates.manage",
+          "title": "Manage application updates",
+          "description": "Check, download and install application updates",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.updates.snapshot",
+          "group": {
+            "id": "yomni.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Read update status",
+          "description": "Read the current release and download progress",
+          "locales": {
+            "zh": {
+              "title": "读取更新状态",
+              "description": "读取当前版本和下载进度"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.updates.query",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "yomni.updates.changed",
+          "group": {
+            "id": "yomni.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Watch update status",
+          "description": "Receive release and download progress changes",
+          "locales": {
+            "zh": {
+              "title": "订阅更新状态",
+              "description": "接收版本与下载进度变化"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.updates.query",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.updates.check",
+          "group": {
+            "id": "yomni.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Check for updates",
+          "description": "Check the published application release",
+          "locales": {
+            "zh": {
+              "title": "检查更新",
+              "description": "检查已发布的应用版本"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.updates.operations",
+            "operation": "check"
+          }
+        },
+        {
+          "id": "yomni.updates.download",
+          "group": {
+            "id": "yomni.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Download the update",
+          "description": "Download and verify the selected release",
+          "locales": {
+            "zh": {
+              "title": "下载更新",
+              "description": "下载并校验所选版本"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.updates.operations",
+            "operation": "download"
+          }
+        },
+        {
+          "id": "yomni.updates.cancel",
+          "group": {
+            "id": "yomni.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Cancel the download",
+          "description": "Cancel an active application update download",
+          "locales": {
+            "zh": {
+              "title": "取消下载",
+              "description": "取消正在进行的应用更新下载"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.updates.operations",
+            "operation": "cancel"
+          }
+        },
+        {
+          "id": "yomni.updates.install",
+          "group": {
+            "id": "yomni.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "title": "Restart and install",
+          "description": "Finish running tasks before restarting to install the verified release",
+          "locales": {
+            "zh": {
+              "title": "重启并安装",
+              "description": "在任务完成后重启并安装已校验的版本"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.updates.operations",
+            "operation": "install"
+          }
+        },
+        {
+          "id": "yomni.updates.read",
+          "title": "Read application updates",
+          "description": "Read available versions and download progress",
+          "scope": "global",
+          "group": {
+            "id": "yomni.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "effect": "read",
+          "locales": {
+            "zh": {
+              "title": "读取应用更新",
+              "description": "读取可用版本和下载进度"
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.updates.read"
+          }
+        },
+        {
+          "id": "yomni.updates.manage",
+          "title": "Manage application updates",
+          "description": "Check, download and install application updates",
+          "scope": "global",
+          "group": {
+            "id": "yomni.updates",
+            "title": "Application updates",
+            "locales": {
+              "zh": {
+                "title": "应用更新"
+              }
+            }
+          },
+          "effect": "write",
+          "locales": {
+            "zh": {
+              "title": "管理应用更新",
+              "description": "检查、下载和安装应用更新"
+            }
+          },
+          "target": {
+            "kind": "permission",
+            "id": "yomni.updates.manage"
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.updates.entry",
+          "target": {
+            "kind": "yomni.app-shell.updates-entry-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "entry",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "title": "Application updates",
+  "hostRenderers": {
+    "entry": {
+      "root": "dist/ui",
+      "entry": "AppUpdateEntry.js"
+    }
+  }
+}

@@ -19,9 +19,9 @@ import type { ImageCodecTransformResult } from "@yomni/contracts/image-codec";
 import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import { UserAccountService, accountFailure } from "./account-service";
 import { authConfiguration } from "./auth-configuration";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
-const OWNER = "pal.user-accounts";
+const OWNER = "yomni.user-accounts";
 const READ = `${OWNER}.read`;
 const AUTHENTICATE = `${OWNER}.authenticate`;
 const empty = z.object({}).strict();

@@ -1,0 +1,91 @@
+{
+  "title": "Link previews",
+  "category": "system",
+  "permissions": ["yomni.link-preview.read", "yomni.network.fetch"],
+  "requiresHost": {
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.lifetime": 2
+  },
+  "provides": {
+    "yomni.link-preview.metadata": {
+      "contract": "yomni.link-preview.metadata",
+      "apiVersion": 1,
+      "transport": "clone"
+    }
+  },
+  "consumes": {
+    "network": {
+      "contract": "yomni.network.transport",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true
+    }
+  },
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.link-preview.read",
+          "title": "Read web link previews",
+          "description": "Request and cache passive title, description and cover metadata from public web pages",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.link-preview.read",
+          "title": "Read web link previews",
+          "description": "Request and cache passive title, description and cover metadata from public web pages",
+          "group": {
+            "id": "yomni.link-preview",
+            "title": "Link previews",
+            "locales": {
+              "zh": {
+                "title": "链接预览"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取网页链接预览",
+              "description": "从公共网页请求并缓存标题、简介和封面元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.link-preview.read"
+          }
+        },
+        {
+          "id": "yomni.link-preview.get",
+          "title": "Read web link previews",
+          "description": "Request and cache passive title, description and cover metadata from public web pages",
+          "group": {
+            "id": "yomni.link-preview",
+            "title": "Link previews",
+            "locales": {
+              "zh": {
+                "title": "链接预览"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取网页链接预览",
+              "description": "从公共网页请求并缓存标题、简介和封面元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.link-preview.metadata",
+            "operation": "get"
+          }
+        }
+      ]
+    }
+  }
+}

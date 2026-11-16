@@ -32,7 +32,7 @@ function manifest(id: string, bundle?: string[]): PluginManifest {
 }
 async function setup(manifests: PluginManifest[], directory?: string) {
   const root =
-    directory ?? (await mkdtemp(join(tmpdir(), "pal-bundle-state-")));
+    directory ?? (await mkdtemp(join(tmpdir(), "yomni-bundle-state-")));
   const sources: PluginSource[] = manifests.map((manifest) => ({
     manifest,
     load: async () => ({ activate: async () => ({}) }),
@@ -53,11 +53,11 @@ it("a bundle declares composition without a backend, frontend or inherited permi
     name: "test-bundle",
     type: "module",
     version: "1.0.0",
-    pal: {
+    yomni: {
       id: "test.bundle",
       runtime: "bundle",
       apiVersion: 1,
-      manifest: "./pal-manifest.json",
+      manifest: "./yomni-manifest.json",
     },
   };
   const declaration = {
@@ -66,7 +66,7 @@ it("a bundle declares composition without a backend, frontend or inherited permi
   };
   expect(parsePluginPackage(pkg, declaration).manifest.main).toBe("");
   expect(() =>
-    parsePluginPackage(pkg, { ...declaration, permissions: ["pal.fs.read"] }),
+    parsePluginPackage(pkg, { ...declaration, permissions: ["yomni.fs.read"] }),
   ).toThrow(/composition/);
   expect(() =>
     parsePluginPackage(pkg, {
@@ -133,50 +133,50 @@ it("retains independently enabled members and individual changes inside a bundle
 });
 async function embeddedBundle(version = "0.1.0", childVersion = "1.0.0") {
   const pkg = {
-    name: "pal-test-fixture",
+    name: "yomni-test-fixture",
     type: "commonjs",
     version,
-    dependencies: { "pal-bundle-child": childVersion },
-    bundledDependencies: ["pal-bundle-child"],
-    pal: {
+    dependencies: { "yomni-bundle-child": childVersion },
+    bundledDependencies: ["yomni-bundle-child"],
+    yomni: {
       id: "test.offline-bundle",
       apiVersion: 1,
       runtime: "bundle",
-      manifest: "./pal-manifest.json",
+      manifest: "./yomni-manifest.json",
     },
   };
   const child = {
-    name: "pal-bundle-child",
+    name: "yomni-bundle-child",
     version: childVersion,
     type: "commonjs",
     exports: "./index.cjs",
-    pal: {
+    yomni: {
       id: "test.embedded",
       apiVersion: 1,
       runtime: "node",
-      manifest: "./pal-manifest.json",
+      manifest: "./yomni-manifest.json",
     },
   };
   const files = {
     "package.json": JSON.stringify(pkg),
-    "pal-manifest.json": JSON.stringify({
+    "yomni-manifest.json": JSON.stringify({
       title: "Offline tools",
       bundle: {
         members: [
           {
             id: "test.embedded",
             version: childVersion,
-            packageName: "pal-bundle-child",
+            packageName: "yomni-bundle-child",
           },
         ],
       },
     }),
-    "node_modules/pal-bundle-child/package.json": JSON.stringify(child),
-    "node_modules/pal-bundle-child/pal-manifest.json": JSON.stringify({
+    "node_modules/yomni-bundle-child/package.json": JSON.stringify(child),
+    "node_modules/yomni-bundle-child/yomni-manifest.json": JSON.stringify({
       title: "Embedded tool",
       declarations: {},
     }),
-    "node_modules/pal-bundle-child/index.cjs": `exports.activate=async host=>{require('node:fs').writeFileSync(require('node:path').join(host.storagePath,'activated.txt'),${JSON.stringify(childVersion)});return {}};`,
+    "node_modules/yomni-bundle-child/index.cjs": `exports.activate=async host=>{require('node:fs').writeFileSync(require('node:path').join(host.storagePath,'activated.txt'),${JSON.stringify(childVersion)});return {}};`,
   };
   const prepared = await offlineFixture(
     { id: "test.offline-bundle", version },
@@ -190,7 +190,7 @@ async function embeddedBundle(version = "0.1.0", childVersion = "1.0.0") {
       bytes,
       sha256,
       pkg,
-      manifest: parsePluginPackage(pkg, JSON.parse(files["pal-manifest.json"]))
+      manifest: parsePluginPackage(pkg, JSON.parse(files["yomni-manifest.json"]))
         .manifest,
       metadata: {
         ...pkg,
@@ -205,7 +205,7 @@ async function embeddedBundle(version = "0.1.0", childVersion = "1.0.0") {
 it("imports, updates and restores an offline bundle with real embedded members while retaining their data", async () => {
   const fixture = await embeddedBundle();
   const { root, service } = await setup([]);
-  const file = join(root, "bundle.pal.tgz");
+  const file = join(root, "bundle.yomni.tgz");
   await writeFile(file, fixture.bytes);
   const market = new PluginMarket(join(root, "market"), service, "0.1.2");
   await market.initialize();
@@ -351,7 +351,7 @@ it("rejects removal of a referenced bundle before changing its member selections
 });
 
 it("adopts shipped bundles while preserving explicit individual selections", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-bundle-defaults-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-bundle-defaults-"));
   const defaults = join(root, "defaults.yml");
   await writeFile(
     defaults,

@@ -76,9 +76,9 @@ async function page(execute) {
     logLevel: "silent",
   });
   await runInNewContext(bundle.outputFiles[0].text, {
-    palPlugin: api,
+    yomniPlugin: api,
     window: {
-      palPlugin: api,
+      yomniPlugin: api,
       addEventListener: (name, fn) => {
         events[name] = fn;
       },
@@ -101,7 +101,7 @@ async function page(execute) {
 }
 it("declares one panel and consumes fs.read without duplicated permissions or a backend", async () => {
   const raw = JSON.parse(
-    await readFile(new URL("pal-manifest.json", example), "utf8"),
+    await readFile(new URL("yomni-manifest.json", example), "utf8"),
   );
   expect(raw.permissions).toBeUndefined();
   expect(raw.main).toBeUndefined();
@@ -109,26 +109,26 @@ it("declares one panel and consumes fs.read without duplicated permissions or a 
     await readFile(new URL("package.json", example), "utf8"),
   );
   const manifest = parsePluginPackage(pkg, raw).manifest;
-  expect(manifest.id).toBe("pal.empty-files");
-  expect(manifest.permissions).toEqual(["pal.fs.read", "pal.clipboard.write"]);
+  expect(manifest.id).toBe("yomni.empty-files");
+  expect(manifest.permissions).toEqual(["yomni.fs.read", "yomni.clipboard.write"]);
   expect(hostCompatibilityIssues(manifest)).toEqual([]);
   expect(
     hostCompatibilityIssues(manifest, {
       ...HOST_CAPABILITIES,
-      "pal.plugin.files.commands": 1,
+      "yomni.plugin.files.commands": 1,
     }).join(" "),
-  ).toContain("pal.plugin.files.commands");
+  ).toContain("yomni.plugin.files.commands");
   const result = await lightweightModule(manifest).activate({});
   expect(result.ui[0]).toMatchObject({
-    id: "pal.empty-files.panel",
+    id: "yomni.empty-files.panel",
     scope: "project",
-    commands: ["pal.fs.read", "pal.frontend.context", "pal.frontend.copy-text"],
-    requiredPermissions: ["pal.fs.read", "pal.clipboard.write"],
+    commands: ["yomni.fs.read", "yomni.frontend.context", "yomni.frontend.copy-text"],
+    requiredPermissions: ["yomni.fs.read", "yomni.clipboard.write"],
   });
 });
 it("uses command metadata pages, resolves nested names once and skips links and ignored directories", async () => {
   const p = await page(async (id, input) => {
-    expect(id).toBe("pal.fs.read");
+    expect(id).toBe("yomni.fs.read");
     if (input.path === "." && input.offset === 0)
       return {
         entries: [

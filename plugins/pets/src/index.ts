@@ -1,7 +1,7 @@
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
-import manifest from "../pal-manifest.json" with { type: "json" };
+import manifest from "../yomni-manifest.json" with { type: "json" };
 import { definePlugin, yomni } from "@yomni/plugin-sdk";
 import type { PluginCommandDeclaration } from "@yomni/contracts";
 import type { PluginDesktopWindow } from "@yomni/plugin-sdk/desktop";
@@ -23,7 +23,7 @@ const plugin = definePlugin<DomainPluginContext>(
     });
     const builtinReady = store
       .ensureBuiltin(
-        path.resolve(__dirname, "../builtin/xiaoju.palpet"),
+        path.resolve(__dirname, "../builtin/xiaoju.yomnipet"),
         "小橘",
         ["Yomni · MiniMax H3 追视动作包"],
       )
@@ -165,7 +165,7 @@ const plugin = definePlugin<DomainPluginContext>(
     for (const definition of manifest.declarations.provides.commands) {
       yomni.command.register({
         ...(definition as PluginCommandDeclaration),
-        ...(definition.id === "pal.pets.show"
+        ...(definition.id === "yomni.pets.show"
           ? {
               resolveAccountMenu: () =>
                 petWindow
@@ -186,7 +186,7 @@ const plugin = definePlugin<DomainPluginContext>(
               execution.context.signal,
             ]);
             signal.throwIfAborted();
-            const action = definition.id.slice("pal.pets.".length);
+            const action = definition.id.slice("yomni.pets.".length);
             const input = raw as {
               id?: string;
               source?: string;
@@ -217,7 +217,7 @@ const plugin = definePlugin<DomainPluginContext>(
                 if (typeof input.source !== "string")
                   throw new Error("宠物操作需要文字参数。");
                 if (
-                  !yomni.grantedPermissions.has("pal.network.fetch") &&
+                  !yomni.grantedPermissions.has("yomni.network.fetch") &&
                   /^https?:|^codex:/i.test(input.source)
                 )
                   throw new Error("导入链接需要网络访问权限。");

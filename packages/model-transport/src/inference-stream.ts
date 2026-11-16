@@ -70,7 +70,7 @@ export function modelInferenceService(
     ...MODEL_INFERENCE_CONTRACT,
     methods: {
       generate: {
-        requiredPermissions: ["pal.models.generate"],
+        requiredPermissions: ["yomni.models.generate"],
         timeoutMs: 1_800_000,
         stream,
         async call(input, context): Promise<ModelInferenceResult> {

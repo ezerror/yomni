@@ -11,11 +11,11 @@ const pkg = {
   type: "module",
   exports: "./dist/index.js",
   dependencies: { "@vscode/ripgrep": "1.18.0" },
-  pal: {
+  yomni: {
     id: "example.plugin",
     apiVersion: 1,
     runtime: "node",
-    manifest: "./dist/pal-manifest.json",
+    manifest: "./dist/yomni-manifest.json",
   },
 };
 const declaration = { title: "Example", permissions: [] };
@@ -91,7 +91,7 @@ describe("formal npm Yomni package metadata", () => {
 
   it("rejects future metadata and conditional exports rather than guessing", () => {
     expect(() =>
-      parsePluginNpmPackage({ ...pkg, pal: { ...pkg.pal, apiVersion: 2 } }),
+      parsePluginNpmPackage({ ...pkg, yomni: { ...pkg.yomni, apiVersion: 2 } }),
     ).toThrow();
     expect(() =>
       parsePluginNpmPackage({
@@ -100,7 +100,7 @@ describe("formal npm Yomni package metadata", () => {
       }),
     ).toThrow("root export");
     expect(() =>
-      parsePluginNpmPackage({ ...pkg, pal: { ...pkg.pal, legacy: true } }),
+      parsePluginNpmPackage({ ...pkg, yomni: { ...pkg.yomni, legacy: true } }),
     ).toThrow();
   });
 
@@ -119,7 +119,7 @@ describe("formal npm Yomni package metadata", () => {
   it("reuses namespace and permission validation at the formal package boundary", () => {
     expect(() =>
       parsePluginPackage(
-        { ...pkg, pal: { ...pkg.pal, id: "pal.host" } },
+        { ...pkg, yomni: { ...pkg.yomni, id: "yomni.host" } },
         declaration,
       ),
     ).toThrow("id");
@@ -144,7 +144,7 @@ describe("formal npm Yomni package metadata", () => {
   it("accepts a named frontend without claiming an isolation guarantee", () => {
     const { exports: _entry, ...withoutExport } = pkg;
     const result = parsePluginPackage(
-      { ...withoutExport, pal: { ...pkg.pal, runtime: "frontend" } },
+      { ...withoutExport, yomni: { ...pkg.yomni, runtime: "frontend" } },
       {
         ...declaration,
         frontend: "panel",
@@ -153,14 +153,14 @@ describe("formal npm Yomni package metadata", () => {
     );
     expect(result.manifest.main).toBe("");
     expect(result.manifest.lightweight).toEqual({ frontend: "panel" });
-    expect(result.manifest.extensions).toEqual(["pal.ui.panel"]);
+    expect(result.manifest.extensions).toEqual(["yomni.ui.panel"]);
   });
 
   it("rejects missing frontend references and mixed runtime declarations", () => {
     expect(() =>
       parsePluginPackage(pkg, { ...declaration, frontend: "panel" }),
     ).toThrow("frontend-only");
-    const frontend = { ...pkg, pal: { ...pkg.pal, runtime: "frontend" } };
+    const frontend = { ...pkg, yomni: { ...pkg.yomni, runtime: "frontend" } };
     expect(() => parsePluginPackage(frontend, declaration)).toThrow(
       "named frontend",
     );

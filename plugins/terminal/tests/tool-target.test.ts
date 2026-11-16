@@ -1,4 +1,4 @@
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { expect, it } from "vitest";
 import { terminalToolTarget } from "../ui/tool-target";
 it("execute displays the tool's own AI description, never the raw command", () => {
@@ -66,7 +66,7 @@ it("only send gains an optional description and all ten tools declare the result
   ))
     expect(tool.inputSchema.properties).not.toHaveProperty("description");
   const result = manifest.declarations.consumes.slots.find(
-    (slot) => slot.id === "pal.terminal.result",
+    (slot) => slot.id === "yomni.terminal.result",
   )!;
   expect(result.content.toolNames).toEqual(
     manifest.tools.map((tool) => tool.id),

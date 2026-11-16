@@ -59,11 +59,11 @@ async function fixture(work, create) {
       (id) => AbortSignal.any([lifetime.signal, scope(id).signal]),
       createPty,
     ),
-    pluginId: "pal.terminal",
+    pluginId: "yomni.terminal",
     resourcePath: "resources",
     storagePath: "storage",
     signal: lifetime.signal,
-    grantedPermissions: new Set(["pal.process.spawn", "pal.terminal.control"]),
+    grantedPermissions: new Set(["yomni.process.spawn", "yomni.terminal.control"]),
     withCallPolicy: (_policy, operation) => operation(),
     lifetime: {
       signal: lifetime.signal,
@@ -101,13 +101,13 @@ async function fixture(work, create) {
     const contributions = await activate(host);
     const run = (name, input = {}, ctx = context()) =>
       contributions.commands
-        .find((c) => c.id === "pal.terminal." + name)
+        .find((c) => c.id === "yomni.terminal." + name)
         .run(input, { context: ctx });
-    const panel = contributions.ui.find((c) => c.id === "pal.terminal.panel");
+    const panel = contributions.ui.find((c) => c.id === "yomni.terminal.panel");
     const cleanup = async (id = "a") => {
       const ctx = context(id);
       const service = Object.values(contributions.services).find(
-        (item) => item.contract === "pal.agent-support.cleanup-provider",
+        (item) => item.contract === "yomni.agent-support.cleanup-provider",
       );
       await service.methods.deliver.call(
         {
@@ -144,7 +144,7 @@ async function fixture(work, create) {
 test("Yomni command declarations match registration; panel is conversation-bound without act", () =>
   fixture(async (f) => {
     const manifest = JSON.parse(
-      await readFile(new URL("../pal-manifest.json", import.meta.url), "utf8"),
+      await readFile(new URL("../yomni-manifest.json", import.meta.url), "utf8"),
     );
     assert.deepEqual(
       f.contributions.commands.map(({ run, ...metadata }) => metadata),
@@ -412,7 +412,7 @@ test("render cannot start a terminal after directory I/O spans session cleanup",
 test("tool slots replace legacy approval/result UI and use private presentation commands", () =>
   fixture(async (f) => {
     const manifest = JSON.parse(
-      await readFile(new URL("../pal-manifest.json", import.meta.url), "utf8"),
+      await readFile(new URL("../yomni-manifest.json", import.meta.url), "utf8"),
     );
     assert.deepEqual(
       f.contributions.slotContributions,
@@ -420,10 +420,10 @@ test("tool slots replace legacy approval/result UI and use private presentation 
     );
     assert.deepEqual(
       f.contributions.ui.map((item) => item.id),
-      ["pal.terminal.panel"],
+      ["yomni.terminal.panel"],
     );
     const read = f.contributions.commands.find(
-      (c) => c.id === "pal.terminal.presentation.read",
+      (c) => c.id === "yomni.terminal.presentation.read",
     );
     assert.equal(read.visibility, "private");
     assert.equal(read.readOnly, true);
@@ -434,7 +434,7 @@ test("tool slots replace legacy approval/result UI and use private presentation 
       shell: "/bin/sh",
     };
     const request = {
-      id: "pal.agent-tools.ui.tool.approval",
+      id: "yomni.agent-tools.ui.tool.approval",
       locale: "zh-CN",
       sessionId: "session-a",
       approvalId: "approval-a",
@@ -449,7 +449,7 @@ test("tool slots replace legacy approval/result UI and use private presentation 
     assert.equal(view.data.command, preview.command);
     assert.equal(view.data.approval, true);
     const act = f.contributions.commands.find(
-      (c) => c.id === "pal.terminal.presentation.act",
+      (c) => c.id === "yomni.terminal.presentation.act",
     );
     await assert.rejects(
       act.run({ action: "stop" }, { request, context: f.context() }),

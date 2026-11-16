@@ -22,7 +22,7 @@ export const BUILTIN_ACCESS_COMMANDS: readonly PluginCommandDeclaration[] = [
 ] as const;
 
 const group = (id: string, title: string, zh: string): PluginAccessLabel => ({
-  id: `pal.${id}`,
+  id: `yomni.${id}`,
   title,
   locales: { zh: { title: zh } },
 });
@@ -66,7 +66,7 @@ type CommandEntry = readonly [
 // workspace read-only admission flag (a dialog or task submission can be readOnly).
 const entries: readonly CommandEntry[] = [
   [
-    "pal.files.add-to-chat",
+    "yomni.files.add-to-chat",
     "files",
     ["read", "write"],
     "Attach a file to chat",
@@ -76,7 +76,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.files.save-as",
+    "yomni.files.save-as",
     "files",
     ["read", "write"],
     "Save a file as",
@@ -86,7 +86,7 @@ const entries: readonly CommandEntry[] = [
     "filesystem",
   ],
   [
-    "pal.fs.read",
+    "yomni.fs.read",
     "files",
     ["read", "observe"],
     "Read and watch files",
@@ -96,7 +96,7 @@ const entries: readonly CommandEntry[] = [
     "filesystem",
   ],
   [
-    "pal.fs.write",
+    "yomni.fs.write",
     "files",
     "write",
     "Change files and directories",
@@ -106,7 +106,7 @@ const entries: readonly CommandEntry[] = [
     "filesystem",
   ],
   [
-    "pal.clipboard.write",
+    "yomni.clipboard.write",
     "app",
     "write",
     "Copy text",
@@ -115,7 +115,7 @@ const entries: readonly CommandEntry[] = [
     "将提供的文本写入系统剪贴板",
   ],
   [
-    "pal.files.open",
+    "yomni.files.open",
     "files",
     "execute",
     "Open a file",
@@ -125,7 +125,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.host.browser.open",
+    "yomni.host.browser.open",
     "browser",
     "execute",
     "Open a web page",
@@ -135,7 +135,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.toast.show",
+    "yomni.toast.show",
     "interactions",
     "execute",
     "Show a toast",
@@ -144,7 +144,7 @@ const entries: readonly CommandEntry[] = [
     "显示短暂的应用提示",
   ],
   [
-    "pal.message.show",
+    "yomni.message.show",
     "interactions",
     "execute",
     "Show a message",
@@ -153,7 +153,7 @@ const entries: readonly CommandEntry[] = [
     "显示可带操作按钮的消息",
   ],
   [
-    "pal.message.update",
+    "yomni.message.update",
     "interactions",
     "write",
     "Update a message",
@@ -162,7 +162,7 @@ const entries: readonly CommandEntry[] = [
     "更新此插件已有的消息",
   ],
   [
-    "pal.host.interaction.close",
+    "yomni.host.interaction.close",
     "interactions",
     "write",
     "Close an interaction",
@@ -171,7 +171,7 @@ const entries: readonly CommandEntry[] = [
     "关闭此插件的消息或交互",
   ],
   [
-    "pal.host.interaction.list",
+    "yomni.host.interaction.list",
     "interactions",
     "read",
     "Read pending interactions",
@@ -180,7 +180,7 @@ const entries: readonly CommandEntry[] = [
     "列出需要展示的当前交互",
   ],
   [
-    "pal.host.interaction.respond",
+    "yomni.host.interaction.respond",
     "interactions",
     "write",
     "Submit an interaction response",
@@ -189,7 +189,7 @@ const entries: readonly CommandEntry[] = [
     "将用户回答提交给待处理交互",
   ],
   [
-    "pal.host.interaction.action",
+    "yomni.host.interaction.action",
     "interactions",
     "execute",
     "Run a message action",
@@ -198,7 +198,7 @@ const entries: readonly CommandEntry[] = [
     "执行当前交互提供的操作",
   ],
   [
-    "pal.dialog.alert",
+    "yomni.dialog.alert",
     "interactions",
     "execute",
     "Show an alert",
@@ -207,7 +207,7 @@ const entries: readonly CommandEntry[] = [
     "显示信息并等待确认",
   ],
   [
-    "pal.dialog.confirm",
+    "yomni.dialog.confirm",
     "interactions",
     "execute",
     "Ask for confirmation",
@@ -216,7 +216,7 @@ const entries: readonly CommandEntry[] = [
     "显示决策对话框并返回用户选择",
   ],
   [
-    "pal.dialog.prompt",
+    "yomni.dialog.prompt",
     "interactions",
     "execute",
     "Ask for text input",
@@ -225,7 +225,7 @@ const entries: readonly CommandEntry[] = [
     "显示输入对话框并返回用户输入",
   ],
   [
-    "pal.picker.directory",
+    "yomni.picker.directory",
     "files",
     "execute",
     "Choose a directory",
@@ -234,7 +234,7 @@ const entries: readonly CommandEntry[] = [
     "请用户选择目录",
   ],
   [
-    "pal.picker.files",
+    "yomni.picker.files",
     "files",
     "execute",
     "Choose files",
@@ -243,7 +243,7 @@ const entries: readonly CommandEntry[] = [
     "请用户选择文件",
   ],
   [
-    "pal.tasks.submit",
+    "yomni.tasks.submit",
     "tasks",
     "execute",
     "Submit a task",
@@ -253,7 +253,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.tasks.list",
+    "yomni.tasks.list",
     "tasks",
     "read",
     "List tasks",
@@ -263,7 +263,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.tasks.snapshot",
+    "yomni.tasks.snapshot",
     "tasks",
     "read",
     "Read task progress",
@@ -273,7 +273,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.tasks.cancel",
+    "yomni.tasks.cancel",
     "tasks",
     "execute",
     "Cancel a task",
@@ -283,7 +283,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.tasks.result",
+    "yomni.tasks.result",
     "tasks",
     "read",
     "Read a task result",
@@ -293,7 +293,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.start",
+    "yomni.process.start",
     "processes",
     "execute",
     "Start a process",
@@ -303,7 +303,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.read",
+    "yomni.process.read",
     "processes",
     "read",
     "Read process output",
@@ -313,7 +313,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.list",
+    "yomni.process.list",
     "processes",
     "read",
     "List processes",
@@ -323,7 +323,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.write",
+    "yomni.process.write",
     "processes",
     "execute",
     "Write process input",
@@ -333,7 +333,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.send-input",
+    "yomni.process.send-input",
     "processes",
     "execute",
     "Send process input",
@@ -343,7 +343,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.close-stdin",
+    "yomni.process.close-stdin",
     "processes",
     "execute",
     "Close process input",
@@ -353,7 +353,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.resize",
+    "yomni.process.resize",
     "processes",
     "execute",
     "Resize a terminal",
@@ -363,7 +363,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.release",
+    "yomni.process.release",
     "processes",
     "execute",
     "Release a process handle",
@@ -373,7 +373,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.process.stop",
+    "yomni.process.stop",
     "processes",
     "execute",
     "Stop a process",
@@ -383,7 +383,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.host.connections.list",
+    "yomni.host.connections.list",
     "models",
     "read",
     "List task connections",
@@ -393,7 +393,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.host.connections.run",
+    "yomni.host.connections.run",
     "models",
     "execute",
     "Run a connection task",
@@ -403,7 +403,7 @@ const entries: readonly CommandEntry[] = [
     "project",
   ],
   [
-    "pal.frontend.context",
+    "yomni.frontend.context",
     "app",
     "read",
     "Read page context",
@@ -412,7 +412,7 @@ const entries: readonly CommandEntry[] = [
     "读取当前插件页面上下文",
   ],
   [
-    "pal.frontend.set-theme",
+    "yomni.frontend.set-theme",
     "app",
     "write",
     "Change appearance",
@@ -421,7 +421,7 @@ const entries: readonly CommandEntry[] = [
     "通过插件页面修改应用主题",
   ],
   [
-    "pal.frontend.list-models",
+    "yomni.frontend.list-models",
     "models",
     "read",
     "List models",
@@ -430,7 +430,7 @@ const entries: readonly CommandEntry[] = [
     "读取页面可用的模型选项",
   ],
   [
-    "pal.frontend.pick-workspace-directory",
+    "yomni.frontend.pick-workspace-directory",
     "files",
     "execute",
     "Choose a workspace directory",
@@ -439,7 +439,7 @@ const entries: readonly CommandEntry[] = [
     "请用户选择工作区目录",
   ],
   [
-    "pal.frontend.focus-composer-draft",
+    "yomni.frontend.focus-composer-draft",
     "conversations",
     "execute",
     "Focus a message draft",
@@ -449,7 +449,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.frontend.request-conversation",
+    "yomni.frontend.request-conversation",
     "conversations",
     ["execute", "write"],
     "Start a conversation request",
@@ -459,7 +459,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.frontend.materials-upload",
+    "yomni.frontend.materials-upload",
     "files",
     "write",
     "Upload materials",
@@ -469,7 +469,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.frontend.materials-resolve",
+    "yomni.frontend.materials-resolve",
     "files",
     "read",
     "Resolve materials",
@@ -479,7 +479,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.frontend.materials-extract",
+    "yomni.frontend.materials-extract",
     "files",
     "read",
     "Extract material content",
@@ -489,7 +489,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.frontend.extract-conversation-attachment",
+    "yomni.frontend.extract-conversation-attachment",
     "files",
     "read",
     "Read attachment content",
@@ -499,7 +499,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.frontend.focus-conversation-message",
+    "yomni.frontend.focus-conversation-message",
     "conversations",
     "execute",
     "Locate a message",
@@ -509,7 +509,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.frontend.copy-text",
+    "yomni.frontend.copy-text",
     "app",
     "write",
     "Copy page text",
@@ -518,7 +518,7 @@ const entries: readonly CommandEntry[] = [
     "将提供的文本复制到剪贴板",
   ],
   [
-    "pal.frontend.open-settings",
+    "yomni.frontend.open-settings",
     "app",
     "execute",
     "Open settings",
@@ -527,7 +527,7 @@ const entries: readonly CommandEntry[] = [
     "打开应用或插件设置页",
   ],
   [
-    "pal.frontend.open-conversation",
+    "yomni.frontend.open-conversation",
     "conversations",
     "execute",
     "Open a conversation",
@@ -537,7 +537,7 @@ const entries: readonly CommandEntry[] = [
     "conversation",
   ],
   [
-    "pal.frontend.settings",
+    "yomni.frontend.settings",
     "plugins",
     ["read", "write", "execute"],
     "Use plugin settings",
@@ -546,7 +546,7 @@ const entries: readonly CommandEntry[] = [
     "读取或保存设置，并调用已声明的设置命令",
   ],
   [
-    "pal.frontend.open-panel",
+    "yomni.frontend.open-panel",
     "app",
     "execute",
     "Open a panel",
@@ -555,7 +555,7 @@ const entries: readonly CommandEntry[] = [
     "打开已声明的插件面板",
   ],
   [
-    "pal.frontend.open-file",
+    "yomni.frontend.open-file",
     "files",
     "execute",
     "Open a file from the page",
@@ -579,12 +579,12 @@ export const HOST_COMMAND_ACCESS: readonly PluginAccessDefinition[] =
       scope = "global",
     ]) => ({
       id: [
-        "pal.files.open",
-        "pal.frontend.context",
-        "pal.frontend.settings",
+        "yomni.files.open",
+        "yomni.frontend.context",
+        "yomni.frontend.settings",
       ].includes(command)
         ? command
-        : `pal.app.command.${command.slice(4)}`,
+        : `yomni.app.command.${command.slice("yomni.".length)}`,
       title,
       description,
       locales: { zh: { title: zhTitle, description: zhDescription } },

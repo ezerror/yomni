@@ -41,7 +41,7 @@ export function unwrapHostResult<T>(result: HostResult<T>): T {
 
 /** Failure-only carrier: Electron contextBridge strips custom Error fields. */
 export interface HostBridgeError {
-  readonly __palHostBridgeError: "v1";
+  readonly __yomniHostBridgeError: "v1";
   readonly name: "RemoteHostError" | "AbortError";
   readonly error: Extract<HostResult<never>, { ok: false }>["error"];
 }
@@ -50,7 +50,7 @@ export function encodeHostBridgeError(value: unknown): unknown {
   if (!value || typeof value !== "object") return value;
   if ("name" in value && value.name === "AbortError")
     return {
-      __palHostBridgeError: "v1",
+      __yomniHostBridgeError: "v1",
       name: "AbortError",
       error: {
         code: "CANCELLED",
@@ -71,7 +71,7 @@ export function encodeHostBridgeError(value: unknown): unknown {
     typeof value.retryable === "boolean"
   )
     return {
-      __palHostBridgeError: "v1",
+      __yomniHostBridgeError: "v1",
       name: "RemoteHostError",
       error: {
         code: value.code,
@@ -88,8 +88,8 @@ export function reviveHostBridgeError(value: unknown): unknown {
   if (
     !value ||
     typeof value !== "object" ||
-    !("__palHostBridgeError" in value) ||
-    value.__palHostBridgeError !== "v1" ||
+    !("__yomniHostBridgeError" in value) ||
+    value.__yomniHostBridgeError !== "v1" ||
     !("name" in value) ||
     (value.name !== "RemoteHostError" && value.name !== "AbortError") ||
     !("error" in value) ||

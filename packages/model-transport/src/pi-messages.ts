@@ -36,7 +36,7 @@ export function piUsage(value: Usage): TokenUsage {
 export function piReplay(message: AssistantMessage): Record<string, unknown>[] {
   return [
     {
-      type: "pal.pi-message",
+      type: "yomni.pi-message",
       api: message.api,
       provider: message.provider,
       model: message.model,
@@ -98,7 +98,7 @@ export function piMessages(
         isError: message.outcome === "failed",
       };
     const saved = message.modelBlocks?.find(
-      (block) => block.type === "pal.pi-message",
+      (block) => block.type === "yomni.pi-message",
     );
     let content: AssistantMessage["content"] = [
       ...(message.thinking !== undefined

@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from "node:util";
 import Ajv from "ajv";
 import Ajv2019 from "ajv/dist/2019.js";
 import Ajv2020 from "ajv/dist/2020.js";
-import { withPalOperationContext } from "./pal-binding";
+import { withYomniOperationContext } from "./yomni-binding";
 import { createToolHookProviders } from "./tool-hook-provider";
 import {
   claimToolAuthorization,
@@ -159,7 +159,7 @@ export function createToolProviderState(
         ),
         readOnly: readOnly || policies.get(context)?.readOnly === true,
       },
-      () => withPalOperationContext(host, context, callback),
+      () => withYomniOperationContext(host, context, callback),
     );
   const permitted = (tool: ToolContribution, caller: ServiceCallerAuthority) =>
     tool.definition.requiredPermissions.every(
@@ -186,7 +186,7 @@ export function createToolProviderState(
   for (const tool of contributions) {
     if (
       !/^[a-zA-Z0-9_]{1,64}$/.test(tool.definition.id) ||
-      ["pal_tool_search", "pal_tool_call", "tool_result_read"].includes(
+      ["yomni_tool_search", "yomni_tool_call", "tool_result_read"].includes(
         tool.definition.id,
       ) ||
       tools.has(tool.definition.id) ||

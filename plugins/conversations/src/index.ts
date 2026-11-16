@@ -10,7 +10,7 @@ import {
   CONVERSATION_RECORDS_QUERY,
   CONVERSATION_RECORDS_WRITE,
 } from "@yomni/contracts/conversation-records";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import {
   ConversationRecordStore,
   commitInput,

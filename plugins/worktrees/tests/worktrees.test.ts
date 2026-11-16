@@ -7,7 +7,7 @@ import { simpleGit } from "simple-git";
 import { WorktreeManager, checkedInput, parseWorktrees } from "../src/worktrees";
 
 async function fixture(t: test.TestContext) {
-  const root = await mkdtemp(join(tmpdir(), "pal-worktrees-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-worktrees-test-"));
   t.after(async () => { await rm(root, { recursive: true, force: true }); });
   const repo = join(root, "仓库 space");
   await mkdir(join(repo, "app"), { recursive: true }); await mkdir(join(repo, "docs"));
@@ -21,7 +21,7 @@ async function fixture(t: test.TestContext) {
 }
 
 test("first conversation can create an orphan worktree before the repository's first commit", async t => {
-  const root = await mkdtemp(join(tmpdir(), "pal-worktrees-unborn-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-worktrees-unborn-"));
   t.after(async () => { await rm(root, { recursive: true, force: true }); });
   const repo = join(root, "repo");
   await mkdir(repo);
@@ -33,7 +33,7 @@ test("first conversation can create an orphan worktree before the repository's f
   const item = await manager.create(repo, { name: "首次对话", ref: "HEAD", mode: "full" });
   assert.equal(item.state, "ready");
   assert.deepEqual(await readdir(item.path), [".git"]);
-  assert.match((await simpleGit(item.path).raw(["branch", "--show-current"])).trim(), /^pal\//);
+  assert.match((await simpleGit(item.path).raw(["branch", "--show-current"])).trim(), /^yomni\//);
   await manager.remove(repo, item.id);
   await assert.rejects(git.revparse(["--verify", "HEAD"]));
 });

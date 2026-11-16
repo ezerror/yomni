@@ -31,7 +31,7 @@ const descriptor = (id: string, owner = "source") =>
   ({
     id,
     owner,
-    slot: "pal.ui.workbench",
+    slot: "yomni.ui.workbench",
   }) as PluginUiDescriptor;
 const home = createElement("panel-dock", null, createElement("chat"));
 function render(

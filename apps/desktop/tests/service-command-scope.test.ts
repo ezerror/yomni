@@ -12,7 +12,7 @@ async function fixture() {
     () => true,
     async () => "storage",
   );
-  const permissions = ["pal.fs.read", "pal.fs.write"] as const;
+  const permissions = ["yomni.fs.read", "yomni.fs.write"] as const;
   const contract = {
     contract: "example.operations",
     apiVersion: 1,
@@ -73,7 +73,7 @@ async function fixture() {
                     return host.withCallPolicy!(
                       {
                         permissionBudget: [
-                          input.write ? "pal.fs.write" : "pal.fs.read",
+                          input.write ? "yomni.fs.write" : "yomni.fs.read",
                         ],
                         readOnly: false,
                       },
@@ -163,7 +163,7 @@ it("dispatches a service provider's declared commands and only narrows its opera
     await expect(
       host.api.call(
         "execute",
-        { target: host.write, permissionBudget: ["pal.fs.write"] },
+        { target: host.write, permissionBudget: ["yomni.fs.write"] },
         host.context,
       ),
     ).rejects.toThrow("exceeds caller permissions");

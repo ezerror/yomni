@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
-const data = await mkdtemp(join(tmpdir(), "pal-dock-native-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-dock-native-"));
 let app;
 try {
   app = await electron.launch({
@@ -23,7 +23,7 @@ try {
     },
   });
   const page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal?.plugins);
+  await page.waitForFunction(() => !!window.yomni?.plugins);
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async () => ({
       response: 1,
@@ -31,9 +31,9 @@ try {
     });
   });
   await page.evaluate(async () => {
-    for (const id of ["pal.browser", "pal.notifications", "pal.terminal"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.browser", "yomni.notifications", "yomni.terminal"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();
@@ -47,7 +47,7 @@ try {
         .getAllWebContents()
         .filter(
           (item) =>
-            item.getURL().startsWith("pal-plugin-ui:") &&
+            item.getURL().startsWith("yomni-plugin-ui:") &&
             (item.getURL().endsWith("index.html") ||
               item.getURL().endsWith("terminal.html")),
         )

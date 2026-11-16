@@ -290,8 +290,8 @@ export function HostPanelRenderer({
         }
         const call = (
           operation:
-            | "pal.command.execute"
-            | "pal.command.isAvailable"
+            | "yomni.command.execute"
+            | "yomni.command.isAvailable"
             | "slots"
             | "providers",
           input: unknown,
@@ -510,7 +510,7 @@ export function HostPanelRenderer({
             },
             ...createPublicCapabilities(
               (operation, input) =>
-                platform.ui.hostPanelCall(opened.token, "pal.command.execute", {
+                platform.ui.hostPanelCall(opened.token, "yomni.command.execute", {
                   id: publicCommandId(operation),
                   input,
                 }),
@@ -537,9 +537,9 @@ export function HostPanelRenderer({
             command: {
               onChanged: (listener) => observePluginChanges(() => listener()),
               isAvailable: async (id: string) =>
-                Boolean(await call("pal.command.isAvailable", { id })),
+                Boolean(await call("yomni.command.isAvailable", { id })),
               execute: async <T,>(id: string, input: unknown) =>
-                (await call("pal.command.execute", { id, input })) as T,
+                (await call("yomni.command.execute", { id, input })) as T,
             },
             slots: panelSlots,
           },
@@ -719,7 +719,7 @@ function HostPanelInstance({
   React.useEffect(() => {
     if (!overlay || !active || entry.closed) return;
     const call = (operation: string, input: unknown) =>
-      platform.ui.hostPanelCall(entry.token, "pal.command.execute", {
+      platform.ui.hostPanelCall(entry.token, "yomni.command.execute", {
         id: publicCommandId(operation),
         input,
       });
@@ -753,7 +753,7 @@ function HostPanelInstance({
       style={{
         height:
           snapshot.slot === "message" ||
-          snapshot.slot === "pal.conversation.header"
+          snapshot.slot === "yomni.conversation.header"
             ? "auto"
             : "100%",
         position: "relative",

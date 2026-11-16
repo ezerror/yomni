@@ -84,7 +84,7 @@ function activationContext(
   return {
     signal,
     lifetime: new ResourceLifetime(signal),
-    pluginId: "pal.app-conversations",
+    pluginId: "yomni.app-conversations",
     storagePath: "unused",
     grantedPermissions: new Set(),
     services: { workflowQuery: query, ...(runQuery ? { runQuery } : {}) },
@@ -92,7 +92,7 @@ function activationContext(
 }
 
 it("starts workspace composition with no business provider registered", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-workbench-lifecycle-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-workbench-lifecycle-"));
   const workspaceShellSource = await builtSource("workbench");
   const WORKSPACE_SHELL_OWNER = workspaceShellSource.manifest.id;
   const runtime = new PluginRuntime(
@@ -144,7 +144,7 @@ it("releases conversation observers and discards queued RunQuery events from a s
   let cursor = 0;
   await vi.waitFor(async () => {
     const page = (await previous!.services![
-      "pal.app-conversations.events"
+      "yomni.app-conversations.events"
     ]!.methods.since!.call({ cursor: 0 }, scope)) as {
       cursor: number;
       events: unknown[];
@@ -174,7 +174,7 @@ it("releases conversation observers and discards queued RunQuery events from a s
   finish({ id: "session", projectId: "project" });
   await new Promise((resolve) => setTimeout(resolve, 0));
   const page = await contributions!.services![
-    "pal.app-conversations.events"
+    "yomni.app-conversations.events"
   ]!.methods.since!.call({ cursor }, { ...scope, signal: second.signal });
   expect(page).toMatchObject({ reset: true, events: [] });
   expect(() =>
@@ -188,7 +188,7 @@ it("releases conversation observers and discards queued RunQuery events from a s
 });
 
 it("registers and removes tool presentation slots through the real tool owner's activation", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-tool-slots-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-tool-slots-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -196,7 +196,7 @@ it("registers and removes tool presentation slots through the real tool owner's 
   );
   const source = await builtSource("agent-tools"),
     id = source.manifest.id;
-  const slot = "pal.agent-tools.ui.tool.result";
+  const slot = "yomni.agent-tools.ui.tool.result";
   runtime.add(source);
   try {
     expect(runtime.slots.owner(slot)).toBeUndefined();

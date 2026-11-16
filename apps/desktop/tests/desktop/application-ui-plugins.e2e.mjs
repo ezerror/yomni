@@ -49,11 +49,11 @@ for (const name of [
   "YOMNI_TRUSTED_CORE_PLUGINS_DIR",
 ])
   delete env[name];
-if (process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS) {
+if (process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS) {
   env.YOMNI_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_TRUSTED_CORE_PLUGINS_DIR =
-    process.env.YOMNI_E2E_PLUGINS ?? process.env.PAL_E2E_PLUGINS;
+    process.env.YOMNI_E2E_PLUGINS ?? process.env.YOMNI_E2E_PLUGINS;
   env.YOMNI_DEFAULT_CONFIG = resolve("config/default.yml");
 }
 const localAuth = process.argv.includes("--local-auth")
@@ -61,7 +61,7 @@ const localAuth = process.argv.includes("--local-auth")
   : undefined;
 if (localAuth) {
   const config = parse(await readFile(resolve("config/default.yml"), "utf8"));
-  config.profiles.default.plugins["pal.user-accounts"].config =
+  config.profiles.default.plugins["yomni.user-accounts"].config =
     localAuth.config;
   env.YOMNI_DEFAULT_CONFIG = join(artifacts, "default.yml");
   await writeFile(env.YOMNI_DEFAULT_CONFIG, stringify(config));
@@ -71,7 +71,7 @@ const result = { artifacts, data, steps: [], passed: false };
 const call = (alias, method, input) =>
   nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     alias,
     method,
     input,
@@ -85,7 +85,7 @@ try {
   for (const stream of [app.process().stdout, app.process().stderr])
     stream?.on("data", (chunk) => {
       logs.push(String(chunk));
-      if (String(chunk).includes("[pal.shutdown]"))
+      if (String(chunk).includes("[yomni.shutdown]"))
         console.log(String(chunk).trim());
     });
   const observed = new WeakSet();
@@ -240,7 +240,7 @@ try {
   }
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find((window) =>
-      window.webContents.getURL().startsWith("pal-application:"),
+      window.webContents.getURL().startsWith("yomni-application:"),
     );
     window.setBounds({ width: 1000, height: 760 });
   });
@@ -280,7 +280,7 @@ try {
   );
   await app.evaluate(({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows().find((window) =>
-      window.webContents.getURL().startsWith("pal-application:"),
+      window.webContents.getURL().startsWith("yomni-application:"),
     );
     window.setBounds({ width: 1400, height: 900 });
   });

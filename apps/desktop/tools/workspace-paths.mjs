@@ -4,8 +4,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { examplesRoot, pluginSourcesRoot } from "./workspace-roots.mjs";
 export { examplesRoot, pluginSourcesRoot };
 export const pluginsRoot =
-  (process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
-    ? resolve(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR)
+  (process.env.YOMNI_PLUGINS_DIR)
+    ? resolve(process.env.YOMNI_PLUGINS_DIR)
     : await (
         await import("../../../tools/bundled-plugins.mjs")
       ).prepareBundledPlugins();
@@ -21,8 +21,8 @@ export function pluginSourceAliases() {
         const file = join(directory, "package.json");
         if (!existsSync(file)) return [];
         const pkg = JSON.parse(readFileSync(file, "utf8"));
-        return pkg.pal?.id
-          ? [[`@yomni-fixtures/${pkg.pal.id.replace(/^pal\./, "")}`, directory]]
+        return pkg.yomni?.id
+          ? [[`@yomni-fixtures/${pkg.yomni.id.replace(/^yomni\./, "")}`, directory]]
           : [];
       }),
   );

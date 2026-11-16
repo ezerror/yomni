@@ -111,30 +111,30 @@ export function resourceServices(
     );
   }
   return {
-    "pal.content.resources-read": {
+    "yomni.content.resources-read": {
       ...RESOURCE_CONTENT_READ_CONTRACT,
       methods: {
-        read: method(["pal.fs.read"], true, (input, context) =>
+        read: method(["yomni.fs.read"], true, (input, context) =>
           read(input, context),
         ),
       },
     },
-    "pal.content.resources-presentation": {
+    "yomni.content.resources-presentation": {
       ...RESOURCE_CONTENT_PRESENTATION_CONTRACT,
       methods: {
-        read: method(["pal.fs.read"], true, (input, context) =>
+        read: method(["yomni.fs.read"], true, (input, context) =>
           read(input, context, true),
         ),
       },
     },
-    "pal.content.resources-write": {
+    "yomni.content.resources-write": {
       ...RESOURCE_CONTENT_WRITE_CONTRACT,
       methods: {
-        prepare: method(["pal.fs.write"], false, async (_input, context) => {
+        prepare: method(["yomni.fs.write"], false, async (_input, context) => {
           await conversation(context);
           await store.prepare(context.caller, scope(context));
         }),
-        save: method(["pal.fs.write"], false, async (input, context) => {
+        save: method(["yomni.fs.write"], false, async (input, context) => {
           const value = saveSchema.parse(input);
           await conversation(context);
           return store.save(
@@ -149,7 +149,7 @@ export function resourceServices(
             context.signal,
           );
         }),
-        remove: method(["pal.fs.write"], false, async (input, context) => {
+        remove: method(["yomni.fs.write"], false, async (input, context) => {
           const value = pathSchema.parse(input);
           await conversation(context);
           await store.remove(value.path, scope(context), context.caller);

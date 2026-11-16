@@ -20,7 +20,7 @@ const builtin: PluginSource = {
     name: "Opener",
     version: "1.0.0",
     main: "index.cjs",
-    permissions: ["pal.process.spawn"],
+    permissions: ["yomni.process.spawn"],
     contributions: ["openers"],
   },
   load: async () => ({
@@ -38,7 +38,7 @@ const builtin: PluginSource = {
 };
 
 async function setup() {
-  const root = await mkdtemp(join(tmpdir(), "pal-opener-availability-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-opener-availability-"));
   roots.push(root);
   const service = new PluginService(
     join(root, "prefs.json"),

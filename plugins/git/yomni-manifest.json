@@ -1,0 +1,650 @@
+{
+  "title": "Change Review",
+  "workspaceTargets": [
+    "local",
+    "ssh"
+  ],
+  "permissions": [
+    "yomni.runs.observe",
+    "yomni.agent-support.manage"
+  ],
+  "extensions": [
+    "yomni.ui.panel",
+    "yomni.conversation.before-composer"
+  ],
+  "author": "Yomni",
+  "category": "development",
+  "icon": "git-branch",
+  "tools": [],
+  "locales": {
+    "zh-CN": {
+      "name": "变更审查",
+      "description": "查看每轮文件变更，支持 Git 差异对比。"
+    },
+    "zh": {
+      "name": "变更审查",
+      "description": "查看每轮文件变更，支持 Git 差异对比。"
+    }
+  },
+  "contributions": [
+    "services"
+  ],
+  "consumes": {
+    "fileChanges": {
+      "contract": "yomni.filesystem.changes",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true
+    },
+    "remoteWorkspaceRead": {
+      "contract": "yomni.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceProcess": {
+      "contract": "yomni.workspaces.remote-process",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "hostRenderers": {
+    "review": {
+      "root": "dist/ui",
+      "entry": "host.js"
+    },
+    "indicator": {
+      "root": "dist/ui",
+      "entry": "indicator-host.js"
+    },
+    "project-entry": {
+      "root": "dist/ui",
+      "entry": "project-entry.js"
+    }
+  },
+  "requiresHost": {
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.command.execute": 1,
+    "yomni.plugin.hostPanel": 1,
+    "yomni.plugin.hostPanel.workspace": 1,
+    "yomni.plugin.declarations": 1,
+    "yomni.extension.ui.panel": 1,
+    "yomni.plugin.files.commands": 3,
+    "yomni.plugin.process.commands": 2,
+    "yomni.plugin.runChanges.commands": 1,
+    "yomni.frontend.command.isAvailable": 1,
+    "yomni.host.files.navigation": 1,
+    "yomni.plugin.hostPanel.message": 2,
+    "yomni.context.panels": 1,
+    "yomni.context.services": 1,
+    "yomni.extension.conversation.before-composer": 1,
+    "yomni.plugin.slots": 1,
+    "yomni.context.catalog": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.selectService": 1,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.git.review.load",
+          "title": "Read change review",
+          "description": "Read captured turn changes or current Git changes, file contents and comparison options.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取变更审查",
+              "description": "读取已记录的轮次变更或当前 Git 变更、文件内容和比较选项。"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.review.load"
+          }
+        },
+        {
+          "id": "yomni.git.review.patch",
+          "title": "Read file patch",
+          "description": "Build and return a text patch from the selected file comparison.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取文件补丁",
+              "description": "根据选定文件的比较结果生成并返回文本补丁。"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.review.patch"
+          }
+        },
+        {
+          "id": "yomni.git.review.preview",
+          "title": "Preview turn file changes",
+          "description": "Read the captured before and after contents for a file in a completed turn.",
+          "locales": {
+            "zh-CN": {
+              "title": "预览轮次文件变更",
+              "description": "读取已记录轮次中文件修改前后的内容。"
+            }
+          },
+          "effect": "read",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.review.preview"
+          }
+        },
+        {
+          "id": "yomni.git.review.open",
+          "title": "Open turn change review",
+          "description": "Open the Git review panel from a turn change reference.",
+          "locales": {
+            "zh-CN": {
+              "title": "打开轮次变更审查",
+              "description": "从轮次变更引用打开 Git 审查面板。"
+            }
+          },
+          "effect": "execute",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.review.open"
+          }
+        },
+        {
+          "id": "yomni.git.project.load",
+          "title": "Read project change summary",
+          "description": "Read the current repository's changed-file count and added or removed lines.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取项目变更摘要",
+              "description": "读取当前仓库的变更文件数及新增、删除行数。"
+            }
+          },
+          "effect": "read",
+          "scope": "project",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.project.load"
+          }
+        },
+        {
+          "id": "yomni.git.project.open",
+          "title": "Open project changes",
+          "description": "Open the Git review panel for the current project.",
+          "locales": {
+            "zh-CN": {
+              "title": "打开项目变更",
+              "description": "打开当前项目的 Git 变更审查面板。"
+            }
+          },
+          "effect": "execute",
+          "scope": "project",
+          "group": {
+            "id": "yomni.git",
+            "title": "Git and changes",
+            "locales": {
+              "zh-CN": {
+                "title": "Git 与变更"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.git.project.open"
+          }
+        },
+        {
+          "id": "yomni.git.support.change-provider.begin",
+          "title": "Capture initial workspace state",
+          "description": "Capture initial workspace state",
+          "locales": {
+            "zh": {
+              "title": "记录工作区初始状态",
+              "description": "记录工作区初始状态"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.change-provider",
+            "operation": "begin"
+          }
+        },
+        {
+          "id": "yomni.git.support.change-provider.finish",
+          "title": "Compare final workspace state",
+          "description": "Compare final workspace state",
+          "locales": {
+            "zh": {
+              "title": "比较工作区最终状态",
+              "description": "比较工作区最终状态"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.change-provider",
+            "operation": "finish"
+          }
+        },
+        {
+          "id": "yomni.git.support.change-provider.dispose",
+          "title": "Release a change capture",
+          "description": "Release a change capture",
+          "locales": {
+            "zh": {
+              "title": "释放变更记录资源",
+              "description": "释放变更记录资源"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.change-provider",
+            "operation": "dispose"
+          }
+        },
+        {
+          "id": "yomni.git.support.cleanup-provider.deliver",
+          "title": "Remove deleted conversation data",
+          "description": "Remove deleted conversation data",
+          "locales": {
+            "zh": {
+              "title": "清理已删除会话的数据",
+              "description": "清理已删除会话的数据"
+            }
+          },
+          "group": {
+            "id": "yomni.agent-support",
+            "title": "Agent support",
+            "locales": {
+              "zh": {
+                "title": "运行扩展"
+              }
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.cleanup-provider",
+            "operation": "deliver"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.git.review.load",
+          "title": "读取变更审查",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "turn",
+                      "uncommitted",
+                      "unstaged",
+                      "staged",
+                      "commit",
+                      "branch"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "runId": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.git.review.patch",
+          "title": "生成当前文件补丁",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "scope": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "turn",
+                      "uncommitted",
+                      "unstaged",
+                      "staged",
+                      "commit",
+                      "branch"
+                    ]
+                  },
+                  "ref": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "kind"
+                ]
+              },
+              "path": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "runId": {
+                "type": "string",
+                "maxLength": 200
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.git.review.preview",
+          "title": "预览轮次文件差异",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": [
+            "yomni.fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "runId",
+              "path"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.git.review.open",
+          "title": "打开轮次变更审查",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "runId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "required": [
+              "runId"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.git.project.load",
+          "title": "读取项目变更",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.git.project.open",
+          "title": "打开项目变更",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.fs.read",
+            "yomni.process.spawn"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "additionalProperties": false
+          }
+        }
+      ],
+      "ui": [
+        {
+          "id": "yomni.git.panel",
+          "slot": "yomni.ui.panel",
+          "messagePresentation": true,
+          "description": "变更审查面板，固定打开时的项目、会话和轮次"
+        },
+        {
+          "id": "yomni.git.indicator",
+          "slot": "yomni.conversation.before-composer",
+          "description": "当前轮次的文件改动提示"
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.fs.read",
+          "reason": "读取授权范围内的工作区文件与目录元数据"
+        },
+        {
+          "id": "yomni.process.start",
+          "reason": "运行有界的 Git 查询"
+        },
+        {
+          "id": "yomni.process.read",
+          "reason": "读取 Git 输出，包括图片原始字节"
+        },
+        {
+          "id": "yomni.process.release",
+          "reason": "查询完成或失败后释放 Git 进程与输出缓存"
+        },
+        {
+          "id": "yomni.clipboard.write",
+          "reason": "按用户点击将当前文件的 git apply 命令复制到剪贴板，不读取剪贴板"
+        },
+        {
+          "id": "yomni.files.open",
+          "reason": "通过宿主默认文件查看器打开审查文件，不绑定文件管理器插件"
+        },
+        {
+          "id": "yomni.toast.show",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "yomni.host.interaction.close",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "yomni.host.interaction.list",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "yomni.host.interaction.respond",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "yomni.host.interaction.action",
+          "reason": "提示复制成功或失败，以及刷新、切换范围、打开文件失败"
+        },
+        {
+          "id": "yomni.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.git.project-entry",
+          "target": {
+            "slot": "yomni.project-actions.review",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "project-entry",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": [
+            "yomni.git.project.load",
+            "yomni.git.project.open"
+          ]
+        }
+      ]
+    }
+  },
+  "provides": {
+    "yomni.git.agent-support.changes": {
+      "contract": "yomni.agent-support.change-provider",
+      "apiVersion": 1
+    },
+    "yomni.git.agent-support.cleanups": {
+      "contract": "yomni.agent-support.cleanup-provider",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": [
+    "yomni.agent-support.manage"
+  ]
+}

@@ -56,12 +56,12 @@ it("routes bounded audio only to the declared source execute handler", async () 
         id: "example.audio",
         title: "Audio",
         kind: "action",
-        requiredPermissions: ["pal.audio.record"],
+        requiredPermissions: ["yomni.audio.record"],
         audioInput: { maxDurationSeconds: 120 },
         execute,
       },
     ],
-    ["pal.audio.record"],
+    ["yomni.audio.record"],
   );
   const request = {
     locale: "zh",
@@ -96,8 +96,8 @@ it("keeps microphone UI routes owner-bound and limited to composer slots", () =>
   const registry = new UiRegistry(() => true);
   const descriptor = {
     id: "example.mic",
-    slot: "pal.conversation.composer" as const,
-    requiredPermissions: ["pal.audio.record" as const],
+    slot: "yomni.conversation.composer" as const,
+    requiredPermissions: ["yomni.audio.record" as const],
     audioInput: { contributionId: "other.transcribe" },
     render: async () => ({ title: "Mic", children: [] }),
   };
@@ -121,8 +121,8 @@ it("preserves valid preparation progress and rejects invalid totals", async () =
     "example",
     {
       id: "example.progress",
-      slot: "pal.conversation.composer",
-      requiredPermissions: ["pal.audio.record"],
+      slot: "yomni.conversation.composer",
+      requiredPermissions: ["yomni.audio.record"],
       audioInput: { contributionId: "example.transcribe" },
       render: async () => ({
         title: "Audio",
@@ -212,7 +212,7 @@ it("limits incremental requests to audio actions and requires chunk ordering met
         id: "example.audio",
         title: "Audio",
         kind: "action",
-        requiredPermissions: ["pal.audio.record"],
+        requiredPermissions: ["yomni.audio.record"],
         audioInput: { maxDurationSeconds: 120 },
         execute,
       },
@@ -224,7 +224,7 @@ it("limits incremental requests to audio actions and requires chunk ordering met
         execute,
       },
     ],
-    ["pal.audio.record"],
+    ["yomni.audio.record"],
   );
   const request = {
     locale: "en",

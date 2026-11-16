@@ -1,22 +1,22 @@
 import { useEffect, useState } from "react";
 export function useSidebarLayout() {
   const [layout, setLayout] = useState(
-    () => localStorage.getItem("pal.sidebar.project-layout") ?? "projects",
+    () => localStorage.getItem("yomni.sidebar.project-layout") ?? "projects",
   );
   useEffect(() => {
     const sync = () =>
       setLayout(
-        localStorage.getItem("pal.sidebar.project-layout") ?? "projects",
+        localStorage.getItem("yomni.sidebar.project-layout") ?? "projects",
       );
-    window.addEventListener("pal.sidebar-layout", sync);
-    return () => window.removeEventListener("pal.sidebar-layout", sync);
+    window.addEventListener("yomni.sidebar-layout", sync);
+    return () => window.removeEventListener("yomni.sidebar-layout", sync);
   }, []);
   return [
     layout,
     (next: string) => {
-      localStorage.setItem("pal.sidebar.project-layout", next);
+      localStorage.setItem("yomni.sidebar.project-layout", next);
       setLayout(next);
-      window.dispatchEvent(new Event("pal.sidebar-layout"));
+      window.dispatchEvent(new Event("yomni.sidebar-layout"));
     },
   ] as const;
 }

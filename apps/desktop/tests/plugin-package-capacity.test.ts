@@ -14,7 +14,7 @@ afterEach(async () => {
     await rm(root, { recursive: true, force: true });
 });
 async function directory() {
-  const root = await mkdtemp(join(tmpdir(), "pal-package-capacity-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-package-capacity-"));
   roots.push(root);
   return root;
 }
@@ -79,7 +79,7 @@ it("reads every bundled package from a complete lock beyond the former count and
     id: `example.plugin-${index}`,
     version: "1.0.0",
     directory: `plugin-${index}`,
-    package: `plugin-${index}.pal.tgz`,
+    package: `plugin-${index}.yomni.tgz`,
     packageName: `@example/plugin-${index}`,
     sha256: "a".repeat(64),
     generation: "b".repeat(64),

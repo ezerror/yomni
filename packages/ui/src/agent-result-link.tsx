@@ -6,7 +6,7 @@ const unavailableFavicons = new Set<string>();
 
 export function WebsiteFavicon({ href }: { href?: string | undefined }) {
   let source = "";
-  try { const url = new URL(href ?? ""); if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) source = `${url.origin}/favicon.ico?pal-icon=1`; } catch { /* Local links have no website icon. */ }
+  try { const url = new URL(href ?? ""); if (["http:", "https:"].includes(url.protocol) && !url.username && !url.password) source = `${url.origin}/favicon.ico?yomni-icon=1`; } catch { /* Local links have no website icon. */ }
   const [failed, setFailed] = useState("");
   const [loaded, setLoaded] = useState("");
   if (!source) return null;

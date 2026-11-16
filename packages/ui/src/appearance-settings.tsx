@@ -43,7 +43,7 @@ export function AppearanceSettings({
     );
     const link = document.createElement("a");
     link.href = url;
-    link.download = "pal-appearance.json";
+    link.download = "yomni-appearance.json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -57,7 +57,7 @@ export function AppearanceSettings({
     ) ?? "custom";
   const presetLabels: Record<AppearancePreset, string> = {
     neutral: t("白灰", "White gray"),
-    pal: "Yomni",
+    yomni: "Yomni",
     "warm-ink": t("暖墨", "Warm Ink"),
     codex: "Codex",
     compact: t("石墨紧凑", "Graphite"),
@@ -66,7 +66,7 @@ export function AppearanceSettings({
   const swatches: Record<AppearancePreset, readonly [string, string, string]> =
     {
       neutral: ["#667085", "#ffffff", "#18191b"],
-      pal: ["#4141fd", "#ffffff", "#17191d"],
+      yomni: ["#4141fd", "#ffffff", "#17191d"],
       "warm-ink": ["#c4492d", "#faf6ee", "#201c19"],
       codex: ["#10a37f", "#f4f4f4", "#212121"],
       compact: ["#7c6cf2", "#eceff3", "#1d2026"],
@@ -405,7 +405,7 @@ export function AppearanceSettings({
             <Button variant="outline" onClick={exportFile}>
               {t("导出配置", "Export configuration")}
             </Button>
-            <Button variant="quiet" onClick={() => applyPreset("pal")}>
+            <Button variant="quiet" onClick={() => applyPreset("yomni")}>
               {t("恢复默认", "Restore defaults")}
             </Button>
           </FormItem>

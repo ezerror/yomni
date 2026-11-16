@@ -16,7 +16,7 @@ afterEach(async () => {
   for (const close of cleanups.splice(0).reverse()) await close();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-skill-scopes-")),
+  const root = await mkdtemp(join(tmpdir(), "yomni-skill-scopes-")),
     owner = await extensionOwnerFixture(root);
   cleanups.push(async () => {
     await owner.close();
@@ -43,7 +43,7 @@ it("installs into selected resource directories and isolates project and project
     workspaceResource: project.id,
   });
   expect(
-    await readFile(join(project.path, ".pal/skills/review/SKILL.md"), "utf8"),
+    await readFile(join(project.path, ".yomni/skills/review/SKILL.md"), "utf8"),
   ).toBe(h.body);
   const common = await global.install((await plan()).id);
   expect((await global.list()).some((item) => item.id === common.skillId)).toBe(
@@ -75,7 +75,7 @@ it("installs into selected resource directories and isolates project and project
 it("preserves a conflicting destination when installation fails", async () => {
   const h = await fixture(),
     workspace = await h.resources.allocate(),
-    target = join(workspace.path, ".pal/skills/review");
+    target = join(workspace.path, ".yomni/skills/review");
   await mkdir(target, { recursive: true });
   await writeFile(join(target, "SKILL.md"), "Existing user file.");
   const client = h.skills({ projectId: "p" }),
@@ -99,7 +99,7 @@ it("keeps a disabled workspace copy from falling back to an enabled global copy 
     workspaceResource: workspace.id,
     activation: "disabled",
   });
-  await h.restart(["pal.skills"]);
+  await h.restart(["yomni.skills"]);
   expect(
     (await client.list({ workspaceResource: workspace.id })).find(
       (item) => item.id === installed.skillId,
@@ -112,15 +112,15 @@ it("keeps a disabled workspace copy from falling back to an enabled global copy 
 });
 it("stages the final commit beside an externally registered destination and records its immutable package hash", async () => {
   const h = await fixture(),
-    target = await mkdtemp(join(process.cwd(), "artifacts/pal-skill-volume-"));
+    target = await mkdtemp(join(process.cwd(), "artifacts/yomni-skill-volume-"));
   cleanups.push(() => rm(target, { recursive: true, force: true }));
   const resource = await h.resources.register({ path: target }),
     plan = (await h.skills().resolve({ source: h.source })).plans![0]!;
   await h.skills().install(plan.id, { workspaceResource: resource.id });
-  expect(await readdir(join(target, ".pal/skills"))).toEqual(["review"]);
+  expect(await readdir(join(target, ".yomni/skills"))).toEqual(["review"]);
   expect(
     await readFile(
-      join(target, ".pal/skills/review/.pal-install.json"),
+      join(target, ".yomni/skills/review/.yomni-install.json"),
       "utf8",
     ),
   ).toContain(plan.hash);

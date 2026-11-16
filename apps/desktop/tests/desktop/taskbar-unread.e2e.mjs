@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-taskbar-unread-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-taskbar-unread-"));
 const artifacts = resolve("artifacts/desktop", "taskbar-unread-" + Date.now());
 await mkdir(artifacts, { recursive: true });
 await mkdir(join(data, "plugins"));
@@ -74,9 +74,9 @@ try {
   });
   await page.evaluate(
     (ids) => {
-      localStorage.setItem("pal.locale", "zh-CN");
+      localStorage.setItem("yomni.locale", "zh-CN");
       localStorage.setItem(
-        "pal.conversations.unread",
+        "yomni.conversations.unread",
         JSON.stringify([...ids, "deleted-id"]),
       );
     },
@@ -118,7 +118,7 @@ try {
     .first()
     .click();
   await expect.poll(async () => (await latest())?.empty).toBe(true);
-  await page.evaluate(() => window.pal.desktopShell.setUnreadCount(100));
+  await page.evaluate(() => window.yomni.desktopShell.setUnreadCount(100));
   await expect
     .poll(async () => (await latest())?.description)
     .toBe("100 个未读对话");
@@ -126,7 +126,7 @@ try {
     join(artifacts, "badge-99-plus.png"),
     Buffer.from((await latest()).png, "base64"),
   );
-  await page.evaluate(() => window.pal.desktopShell.setUnreadCount(0));
+  await page.evaluate(() => window.yomni.desktopShell.setUnreadCount(0));
   await expect.poll(async () => (await latest())?.empty).toBe(true);
   await app.evaluate(({ BrowserWindow }, sessionId) => {
     const window = BrowserWindow.getAllWindows().find((window) =>

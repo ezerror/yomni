@@ -503,11 +503,11 @@ export function ChatComposer({
         for (const edit of result)
           if (edit.type === "configure")
             window.dispatchEvent(
-              new CustomEvent("pal.composer-configure", {
+              new CustomEvent("yomni.composer-configure", {
                 detail: edit.uiId,
               }),
             );
-        window.dispatchEvent(new Event("pal.composer-state"));
+        window.dispatchEvent(new Event("yomni.composer-state"));
         onAttachments?.(merged);
         onReferences(nextReferences);
         onInput(
@@ -1440,7 +1440,7 @@ export function ChatComposer({
           </details>
           {toolbarContext}
           <ApplicationContribution
-            slot="pal.composer.approval-menu"
+            slot="yomni.composer.approval-menu"
             context={{}}
           />
           {executionMode !== "default" && (

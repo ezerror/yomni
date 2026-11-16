@@ -238,7 +238,7 @@ it("provides an immutable genuine caller snapshot whose authority expires across
     (old.manifest as { name: string }).name = "changed";
   }).toThrow();
   expect(() => {
-    (old.grantedPermissions as string[]).push("pal.fs.write");
+    (old.grantedPermissions as string[]).push("yomni.fs.write");
   }).toThrow();
   await host.runtime.reconcile(new Set(["example.provider"]));
   expect(old.signal.aborted).toBe(true);

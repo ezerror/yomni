@@ -21,13 +21,13 @@ export class AgentLoop implements AgentRuntime {
     const lifetime = new ResourceLifetime();
     const contributions = await module.activate({
       lifetime,
-      pluginId: "pal.default-agent",
+      pluginId: "yomni.default-agent",
       storagePath: "",
       grantedPermissions: new Set(),
       signal: request.signal,
     } as Parameters<PluginModule["activate"]>[0]);
     const stream =
-      contributions?.services?.["pal.default-agent.runtime"]?.methods.run
+      contributions?.services?.["yomni.default-agent.runtime"]?.methods.run
         ?.stream;
     if (!stream)
       throw new Error(

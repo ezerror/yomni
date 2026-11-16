@@ -6,13 +6,13 @@ import { join } from "node:path";
 import { corePluginDirectories } from "../tools/distribution/core-selection.mjs";
 
 it("ships exactly the plugins named in the default composition", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-core-selection-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-core-selection-"));
   try {
     const plugins = join(root, "plugins");
     await mkdir(plugins);
     for (const [directory, id] of [
-      ["agent", "pal.agent"],
-      ["market", "pal.market"],
+      ["agent", "yomni.agent"],
+      ["market", "yomni.market"],
     ] as const) {
       await mkdir(join(plugins, directory));
       await writePluginPackage(join(plugins, directory), { id });
@@ -20,19 +20,19 @@ it("ships exactly the plugins named in the default composition", async () => {
     const config = join(root, "default.yml");
     await writeFile(
       config,
-      "version: 1\nprofiles:\n  default:\n    plugins:\n      pal.agent: { enabled: true }\n",
+      "version: 1\nprofiles:\n  default:\n    plugins:\n      yomni.agent: { enabled: true }\n",
     );
     expect(await corePluginDirectories(config, plugins)).toEqual(["agent"]);
     await writeFile(
       config,
-      "version: 1\nprofiles:\n  default:\n    plugins:\n      pal.agent: { enabled: true }\n      pal.find-skills: { enabled: true }\n",
+      "version: 1\nprofiles:\n  default:\n    plugins:\n      yomni.agent: { enabled: true }\n      yomni.find-skills: { enabled: true }\n",
     );
     expect(
-      await corePluginDirectories(config, plugins, ["pal.find-skills"]),
+      await corePluginDirectories(config, plugins, ["yomni.find-skills"]),
     ).toEqual(["agent"]);
     await writeFile(
       config,
-      "version: 1\nprofiles:\n  default:\n    plugins:\n      pal.missing: { enabled: false }\n",
+      "version: 1\nprofiles:\n  default:\n    plugins:\n      yomni.missing: { enabled: false }\n",
     );
     await expect(corePluginDirectories(config, plugins)).rejects.toThrow(
       "Default plugin is missing",

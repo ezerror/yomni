@@ -26,7 +26,7 @@ async function fixture(
     },
   ) => Promise<void>,
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-write-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-write-"));
   try {
     await run(root, new WorkspaceWriter(), {
       workspacePath: root,

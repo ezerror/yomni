@@ -35,12 +35,12 @@ const source = (extra: Record<string, string> = {}): RevisionFiles => ({
 });
 const build = async (sources: RevisionFiles): Promise<RevisionFiles> => ({
   "package.json": sources["package.json"]!,
-  "pal-manifest.json": sources["pal-manifest.json"]!,
+  "yomni-manifest.json": sources["yomni-manifest.json"]!,
   "dist/index.cjs":
     "throw new Error('must never execute during validation'); exports.activate = () => {};",
 });
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "pal-revisions-"));
+  root = await mkdtemp(join(tmpdir(), "yomni-revisions-"));
   store = new PluginRevisionStore(root);
 });
 afterEach(async () => {
@@ -48,7 +48,7 @@ afterEach(async () => {
   if (
     isAbsolute(inside) ||
     inside.startsWith("..") ||
-    !inside.startsWith("pal-revisions-")
+    !inside.startsWith("yomni-revisions-")
   )
     throw new Error("Invalid fixture cleanup path");
   await rm(root, { recursive: true, force: true });
@@ -130,7 +130,7 @@ describe("plugin revision candidates", () => {
         ...(await build(sources)),
         ...pluginPackageFiles({
           ...manifest,
-          permissions: ["pal.process.spawn"],
+          permissions: ["yomni.process.spawn"],
         }),
       }),
     );
@@ -232,7 +232,7 @@ describe("plugin revision candidates", () => {
         const result = await buildPlugin(workspace);
         return {
           "package.json": sources["package.json"]!,
-          "pal-manifest.json": sources["pal-manifest.json"]!,
+          "yomni-manifest.json": sources["yomni-manifest.json"]!,
           "dist/index.cjs": await readFile(result.output!, "utf8"),
         };
       },

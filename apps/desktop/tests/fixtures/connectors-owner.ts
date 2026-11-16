@@ -25,7 +25,7 @@ export async function connectorsOwnerFixture(
   options: { sources?: readonly PluginSource[]; manager?: boolean } = {},
 ) {
   const enabled = new Set([
-    "pal.connectors",
+    "yomni.connectors",
     "test.connectors-platform",
     "test.connectors-consumer",
   ]);
@@ -42,10 +42,10 @@ export async function connectorsOwnerFixture(
       apiVersion: 1,
       main: "embedded",
       declarations: {},
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       provides: {
         "test.connectors-platform.codec": {
-          contract: "pal.platform.secure-storage",
+          contract: "yomni.platform.secure-storage",
           apiVersion: 1,
         },
       },
@@ -55,15 +55,15 @@ export async function connectorsOwnerFixture(
         activate: async () => ({
           services: {
             "test.connectors-platform.codec": {
-              contract: "pal.platform.secure-storage",
+              contract: "yomni.platform.secure-storage",
               apiVersion: 1,
               methods: {
                 status: {
-                  requiredPermissions: ["pal.storage.read"],
+                  requiredPermissions: ["yomni.storage.read"],
                   call: async () => ({ available: true }),
                 },
                 encrypt: {
-                  requiredPermissions: ["pal.storage.write"],
+                  requiredPermissions: ["yomni.storage.write"],
                   call: async (raw) => ({
                     ciphertext: Buffer.from(
                       (raw as { value: string }).value,
@@ -71,7 +71,7 @@ export async function connectorsOwnerFixture(
                   }),
                 },
                 decrypt: {
-                  requiredPermissions: ["pal.storage.read"],
+                  requiredPermissions: ["yomni.storage.read"],
                   call: async (raw) => ({
                     value: Buffer.from(
                       (raw as { ciphertext: string }).ciphertext,
@@ -100,7 +100,7 @@ export async function connectorsOwnerFixture(
     runtime.add(
       await localPluginSource(join(workspace, "plugins/agent-tools")),
     );
-    enabled.add("pal.agent-tools");
+    enabled.add("yomni.agent-tools");
   }
   runtime.add({
     manifest: parsePluginManifest({
@@ -111,16 +111,16 @@ export async function connectorsOwnerFixture(
       main: "embedded",
       declarations: {},
       permissions: [
-        "pal.connectors.read",
-        "pal.connectors.write",
-        "pal.connectors.configurations.read",
-        "pal.network.fetch",
-        "pal.process.spawn",
+        "yomni.connectors.read",
+        "yomni.connectors.write",
+        "yomni.connectors.configurations.read",
+        "yomni.network.fetch",
+        "yomni.process.spawn",
         ...(options.manager
           ? [
-              "pal.agent-tools.read",
-              "pal.agent-tools.execute",
-              "pal.agent-tools.manage",
+              "yomni.agent-tools.read",
+              "yomni.agent-tools.execute",
+              "yomni.agent-tools.manage",
             ]
           : []),
       ],
@@ -128,18 +128,18 @@ export async function connectorsOwnerFixture(
         ...(options.manager
           ? {
               toolCatalog: {
-                contract: "pal.agent-tools.catalog",
+                contract: "yomni.agent-tools.catalog",
                 apiVersion: 1,
                 autoBind: true,
               },
               toolExecution: {
-                contract: "pal.agent-tools.execution",
+                contract: "yomni.agent-tools.execution",
                 apiVersion: 1,
                 transport: "reference" as const,
                 autoBind: true,
               },
               toolManagement: {
-                contract: "pal.agent-tools.management",
+                contract: "yomni.agent-tools.management",
                 apiVersion: 1,
                 autoBind: true,
               },
@@ -183,8 +183,8 @@ export async function connectorsOwnerFixture(
   };
   const selectedTools = () =>
     runtime.selectService("test.connectors-consumer", "tools", {
-      provider: "pal.connectors",
-      service: "pal.connectors.tools",
+      provider: "yomni.connectors",
+      service: "yomni.connectors.tools",
     });
   let tools = await selectedTools();
   const manager = options.manager
@@ -205,9 +205,9 @@ export async function connectorsOwnerFixture(
     mcp: new McpClient(handles),
     close: () => runtime.close(),
     restart: async () => {
-      enabled.delete("pal.connectors");
+      enabled.delete("yomni.connectors");
       await runtime.reconcile(enabled);
-      enabled.add("pal.connectors");
+      enabled.add("yomni.connectors");
       await runtime.reconcile(enabled);
       tools = await selectedTools();
     },

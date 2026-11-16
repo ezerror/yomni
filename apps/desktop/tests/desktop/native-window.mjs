@@ -9,7 +9,7 @@ export async function expectNativeWorkbenchViewport(application, page) {
           const window = BrowserWindow.getAllWindows().find((candidate) => {
             const url = candidate.webContents.getURL();
             return (
-              url.startsWith("pal-application:") &&
+              url.startsWith("yomni-application:") &&
               new URL(url).pathname.endsWith("/index.html")
             );
           });
@@ -32,7 +32,7 @@ export async function resizeNativeWorkbench(application, page, width, height) {
       const window = BrowserWindow.getAllWindows().find((candidate) => {
         const url = candidate.webContents.getURL();
         return (
-          url.startsWith("pal-application:") &&
+          url.startsWith("yomni-application:") &&
           new URL(url).pathname.endsWith("/index.html")
         );
       });
@@ -57,7 +57,7 @@ export async function resizeNativeWorkbench(application, page, width, height) {
           ({ BrowserWindow }, { width, height }) => {
             const window = BrowserWindow.getAllWindows().find(
               (candidate) =>
-                candidate.webContents.getURL().startsWith("pal-application:") &&
+                candidate.webContents.getURL().startsWith("yomni-application:") &&
                 new URL(candidate.webContents.getURL()).pathname.endsWith(
                   "/index.html",
                 ),

@@ -15,7 +15,7 @@ import { workspacePage } from "./account-pages.mjs";
 import { enableDefaultAgent } from "./agent-runtime.mjs";
 
 // Real locked plugins and deletion replay; model responses stay on a local fixture.
-if (!(process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR))
+if (!(process.env.YOMNI_PLUGINS_DIR))
   throw new Error("Set YOMNI_PLUGINS_DIR");
 const artifacts = resolve("artifacts/desktop", `session-cleanup-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
@@ -63,7 +63,7 @@ const env = {
   YOMNI_TEST_CLOSE_DIALOG: "1",
   YOMNI_DEFAULT_CONFIG: resolve("config/default.yml"),
   YOMNI_TRUSTED_CORE_PLUGINS_DIR:
-    process.env.YOMNI_PLUGINS_DIR ?? process.env.PAL_PLUGINS_DIR,
+    process.env.YOMNI_PLUGINS_DIR,
   ELECTRON_RENDERER_URL: "",
 };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -75,20 +75,20 @@ async function launch(fresh) {
   });
   app.process().stderr?.on("data", (chunk) => stderr.push(String(chunk)));
   await app.context().addInitScript(() => {
-    if (!localStorage.getItem("pal.locale"))
-      localStorage.setItem("pal.locale", "en");
+    if (!localStorage.getItem("yomni.locale"))
+      localStorage.setItem("yomni.locale", "en");
   });
   const account = await app.firstWindow();
-  await account.waitForFunction(() => !!window.pal?.userAccounts);
+  await account.waitForFunction(() => !!window.yomni?.userAccounts);
   await account.evaluate(async (fresh) => {
     if (fresh)
-      await window.pal.userAccounts.setup({
+      await window.yomni.userAccounts.setup({
         username: "cleanup",
         displayName: "Cleanup",
         password: "cleanup-fixture-123",
       });
-    else if (!(await window.pal.userAccounts.session()).user)
-      await window.pal.userAccounts.login("cleanup", "cleanup-fixture-123");
+    else if (!(await window.yomni.userAccounts.session()).user)
+      await window.yomni.userAccounts.login("cleanup", "cleanup-fixture-123");
   }, fresh);
   page = await workspacePage(app);
   page.on("pageerror", (error) => errors.push(error.message));
@@ -97,9 +97,9 @@ async function launch(fresh) {
 async function setPlugin(id, enabled) {
   const result = await page.evaluate(
     async ({ id, enabled }) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, enabled);
+      const ticket = await window.yomni.plugins.prepareEnable(id, enabled);
       if (!ticket.ok) return ticket;
-      return window.pal.plugins.setEnabled(id, enabled, ticket.value.token);
+      return window.yomni.plugins.setEnabled(id, enabled, ticket.value.token);
     },
     { id, enabled },
   );
@@ -107,7 +107,7 @@ async function setPlugin(id, enabled) {
 }
 async function createTasks(profileId) {
   return page.evaluate(async (profileId) => {
-    const draft = await window.pal.conversations.create("default");
+    const draft = await window.yomni.conversations.create("default");
     if (!draft.ok) throw new Error(draft.error.message);
     const sessionId = draft.value.id;
     await new Promise(async (done, reject) => {
@@ -115,7 +115,7 @@ async function createTasks(profileId) {
         off();
         reject(new Error("Fixture run timed out"));
       }, 30000);
-      const off = window.pal.runs.onEvent((event) => {
+      const off = window.yomni.runs.onEvent((event) => {
         if (
           event.sessionId !== sessionId ||
           !["run.completed", "run.failed"].includes(event.type)
@@ -126,7 +126,7 @@ async function createTasks(profileId) {
         if (event.type === "run.failed") reject(new Error(event.message));
         else done();
       });
-      const result = await window.pal.runs.start({
+      const result = await window.yomni.runs.start({
         sessionId,
         projectId: "default",
         content: "Save a task for deletion acceptance.",
@@ -138,7 +138,7 @@ async function createTasks(profileId) {
         reject(new Error(result.error.message));
       }
     });
-    const conversation = await window.pal.conversations.get(sessionId);
+    const conversation = await window.yomni.conversations.get(sessionId);
     if (
       !conversation.ok ||
       !conversation.value?.messages.some((message) =>
@@ -160,12 +160,12 @@ const exists = (path) =>
 try {
   await launch(true);
   await enableDefaultAgent(app, page);
-  await setPlugin("pal.todo", true);
-  await setPlugin("pal.git", true);
+  await setPlugin("yomni.todo", true);
+  await setPlugin("yomni.git", true);
   const profile = await page.evaluate(async (url) => {
-    await window.pal.approvals.setMode("full");
-    await window.pal.tools.setLoadingMode(["todo_manage"], "resident");
-    return window.pal.models.saveProfile({
+    await window.yomni.approvals.setMode("full");
+    await window.yomni.tools.setLoadingMode(["todo_manage"], "resident");
+    return window.yomni.models.saveProfile({
       name: "Cleanup fixture",
       protocol: "openai-chat",
       baseUrl: url,
@@ -179,7 +179,7 @@ try {
     retained = await createTasks(profile.id),
     deferred = await createTasks(profile.id);
   const directories = await Array.fromAsync(
-    glob("**/plugins/storage/pal.todo", { cwd: data }),
+    glob("**/plugins/storage/yomni.todo", { cwd: data }),
   );
   assert.equal(
     directories.length,
@@ -192,7 +192,7 @@ try {
   const reviewPath = (id) =>
     join(
       dirname(store),
-      "pal.git",
+      "yomni.git",
       "turn-changes",
       createHash("sha256").update(id).digest("hex"),
     );
@@ -222,16 +222,16 @@ try {
       "Cleanup acceptance task",
     );
   let result = await page.evaluate(
-    (id) => window.pal.conversations.delete(id, false),
+    (id) => window.yomni.conversations.delete(id, false),
     removed,
   );
   assert.equal(result.ok, true, JSON.stringify(result));
   await expect.poll(() => exists(taskPath(removed))).toBe(false);
   await expect.poll(() => exists(reviewPath(removed))).toBe(false);
-  await setPlugin("pal.todo", false);
-  await setPlugin("pal.git", false);
+  await setPlugin("yomni.todo", false);
+  await setPlugin("yomni.git", false);
   result = await page.evaluate(
-    (id) => window.pal.conversations.delete(id, true),
+    (id) => window.yomni.conversations.delete(id, true),
     deferred,
   );
   assert.equal(result.ok, true, JSON.stringify(result));
@@ -250,8 +250,8 @@ try {
     "Deferred cleanup must survive restart",
   );
   assert(await exists(reviewPath(deferred)));
-  await setPlugin("pal.todo", true);
-  await setPlugin("pal.git", true);
+  await setPlugin("yomni.todo", true);
+  await setPlugin("yomni.git", true);
   await expect
     .poll(() => exists(taskPath(deferred)), { timeout: 15000 })
     .toBe(false);
@@ -262,13 +262,13 @@ try {
   assert(await exists(reviewPath(retained)));
   for (const id of [removed, deferred]) {
     const value = await page.evaluate(
-      (id) => window.pal.conversations.get(id),
+      (id) => window.yomni.conversations.get(id),
       id,
     );
     assert(value.ok && value.value === null);
   }
-  const plugins = await page.evaluate(() => window.pal.plugins.list(null));
-  for (const id of ["pal.memory", "pal.worktrees"])
+  const plugins = await page.evaluate(() => window.yomni.plugins.list(null));
+  for (const id of ["yomni.memory", "yomni.worktrees"])
     assert.equal(
       plugins.plugins.find((plugin) => plugin.manifest.id === id)?.manifest
         .author,
@@ -293,8 +293,8 @@ try {
   });
   await page.evaluate(() =>
     localStorage.setItem(
-      "pal.theme",
-      JSON.stringify({ mode: "dark", lightThemeId: "pal", darkThemeId: "pal" }),
+      "yomni.theme",
+      JSON.stringify({ mode: "dark", lightThemeId: "yomni", darkThemeId: "yomni" }),
     ),
   );
   await page.reload();

@@ -48,7 +48,7 @@ export interface PluginUiHostApi {
   hostPanelCall(
     token: string,
     operation:
-      | "pal.command.execute"
+      | "yomni.command.execute"
       | "services.call"
       | "services.open"
       | "services.next"
@@ -70,7 +70,7 @@ export interface PluginUiHostApi {
       | "action"
       | "read-asset"
       | "save-file"
-      | "pal.command.isAvailable"
+      | "yomni.command.isAvailable"
       | "providers",
     input?: unknown,
   ): Promise<unknown>;

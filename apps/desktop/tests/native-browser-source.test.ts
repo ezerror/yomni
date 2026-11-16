@@ -23,12 +23,12 @@ it("declares the native conversation dependency and publishes exactly its browse
   ).activate({} as PluginContext);
   expect(() => validateDeclarations(manifest, contributions)).not.toThrow();
   expect(contributions?.permissions?.map(({ id }) => id)).toEqual([
-    "pal.browser.control",
+    "yomni.browser.control",
   ]);
   expect(manifest.declarations?.provides?.access).toEqual([
     expect.objectContaining({
       effect: "execute",
-      target: { kind: "permission", id: "pal.browser.control" },
+      target: { kind: "permission", id: "yomni.browser.control" },
     }),
   ]);
 });
@@ -61,7 +61,7 @@ it("registers the permission only while its native dependency is available", asy
       version: "1.0.0",
       apiVersion: 1,
       main: "fixture",
-      permissions: ["pal.browser.control"],
+      permissions: ["yomni.browser.control"],
       declarations: {},
     }),
     load: async () => ({ activate: async () => ({}) }),
@@ -74,7 +74,7 @@ it("registers the permission only while its native dependency is available", asy
     ]);
     await runtime.reconcile(selected);
     expect(runtime.available(consumer)).toBe(true);
-    expect(runtime.permissions.owner("pal.browser.control")).toBe(
+    expect(runtime.permissions.owner("yomni.browser.control")).toBe(
       NATIVE_BROWSER_OWNER,
     );
     const signal = runtime.lifetime(consumer).signal;
@@ -84,7 +84,7 @@ it("registers the permission only while its native dependency is available", asy
     expect(runtime.available(NATIVE_BROWSER_OWNER)).toBe(false);
     expect(runtime.available(consumer)).toBe(false);
     expect(signal.aborted).toBe(true);
-    expect(runtime.permissions.owner("pal.browser.control")).toBeUndefined();
+    expect(runtime.permissions.owner("yomni.browser.control")).toBeUndefined();
   } finally {
     await runtime.close();
   }

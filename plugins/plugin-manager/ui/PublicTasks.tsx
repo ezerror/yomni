@@ -33,7 +33,7 @@ export function PublicTasks({
   const [names, setNames] = useState<Names>({
     projects: {},
     sessions: {},
-    sources: { "pal.host": "Yomni" },
+    sources: { "yomni.host": "Yomni" },
   });
   const projectKey = JSON.stringify(
     [
@@ -51,7 +51,7 @@ export function PublicTasks({
       const next: Names = {
         projects: {},
         sessions: {},
-        sources: { "pal.host": "Yomni" },
+        sources: { "yomni.host": "Yomni" },
       };
       const projects = await services.projects.list().catch(() => undefined);
       for (const project of projects?.items ?? [])

@@ -272,7 +272,7 @@ it("reviews bundle member authority even when the bundle itself is already grant
   await expect(
     f.client.setEnabled({ id: "example.package", enabled: true }),
   ).rejects.toThrow();
-  member.manifest = { ...member.manifest, permissions: ["pal.fs.read"] };
+  member.manifest = { ...member.manifest, permissions: ["yomni.fs.read"] };
   await expect(
     f.client.setEnabled({
       id: "example.package",

@@ -6,15 +6,15 @@
   "license": "MIT",
   "files": [
     "dist",
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "THIRD_PARTY_NOTICES"
   ],
   "exports": "./dist/index.cjs",
-  "pal": {
-    "id": "pal.channels",
+  "yomni": {
+    "id": "yomni.channels",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "scripts": {
     "build": "yomni-plugin-build .",

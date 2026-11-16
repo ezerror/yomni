@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const root = await mkdtemp(join(tmpdir(), "pal-independent-host-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-independent-host-"));
 const plugins = join(root, "arbitrary plugin collection");
 const fixture = join(plugins, "fixture");
 await mkdir(fixture, { recursive: true });
@@ -36,9 +36,9 @@ for (const withPlugins of [false, true]) {
   });
   try {
     const page = await app.firstWindow();
-    await page.waitForFunction(() => Boolean(window.pal));
+    await page.waitForFunction(() => Boolean(window.yomni));
     const result = await page.evaluate(async () =>
-      window.pal.plugins.list((await window.pal.projects.list()).activeId),
+      window.yomni.plugins.list((await window.yomni.projects.list()).activeId),
     );
     expect(result.plugins.map((plugin) => plugin.manifest.id)).toEqual(
       withPlugins ? ["test.independent"] : [],

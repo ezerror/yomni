@@ -10,7 +10,7 @@ const manifest: PluginSource["manifest"] = {
           id: "example.files.read",
           title: "Read",
           readOnly: true,
-          requiredPermissions: ["pal.fs.read"],
+          requiredPermissions: ["yomni.fs.read"],
           inputSchema: {
             type: "object",
             properties: { path: { type: "string" } },
@@ -19,7 +19,7 @@ const manifest: PluginSource["manifest"] = {
           },
         },
       ],
-      ui: [{ id: "example.files.panel", slot: "pal.ui.panel" }],
+      ui: [{ id: "example.files.panel", slot: "yomni.ui.panel" }],
     },
   },
   apiVersion: 1,
@@ -27,8 +27,8 @@ const manifest: PluginSource["manifest"] = {
   name: "Files",
   version: "1.0.0",
   main: "index.cjs",
-  permissions: ["pal.fs.read"],
-  extensions: ["pal.ui.panel"],
+  permissions: ["yomni.fs.read"],
+  extensions: ["yomni.ui.panel"],
   contributions: ["commands"],
   frontends: { main: { root: "ui", entry: "index.html" } },
 };
@@ -46,7 +46,7 @@ function source() {
           id: "example.files.read",
           title: "Read",
           readOnly: true,
-          requiredPermissions: ["pal.fs.read"],
+          requiredPermissions: ["yomni.fs.read"],
           inputSchema: {
             type: "object",
             properties: { path: { type: "string" } },
@@ -61,11 +61,11 @@ function source() {
         });
         yomni.ui.register({
           id: "example.files.panel",
-          slot: "pal.ui.panel",
+          slot: "yomni.ui.panel",
           frontend: "main",
           scope: "project",
           commands: ["example.files.read"],
-          requiredPermissions: ["pal.fs.read"],
+          requiredPermissions: ["yomni.fs.read"],
           render: async () => ({ title: "Files", children: [] }),
         });
       }),
@@ -83,15 +83,15 @@ describe("registration SDK and bound command host routing", () => {
       ...source(),
       manifest: {
         ...manifest,
-        permissions: ["pal.fs.read", "pal.fs.write"],
+        permissions: ["yomni.fs.read", "yomni.fs.write"],
         declarations: {
           provides: {
-            ui: [{ id: "example.files.panel", slot: "pal.ui.panel" }],
+            ui: [{ id: "example.files.panel", slot: "yomni.ui.panel" }],
           },
           consumes: {
             commands: [
               {
-                id: "pal.fs.optional",
+                id: "yomni.fs.optional",
                 reason: "Optional integration",
                 optional: true,
               },
@@ -103,10 +103,10 @@ describe("registration SDK and bound command host routing", () => {
         definePlugin((yomni) =>
           yomni.ui.register({
             id: "example.files.panel",
-            slot: "pal.ui.panel",
+            slot: "yomni.ui.panel",
             frontend: "main",
-            commands: ["pal.fs.optional"],
-            requiredPermissions: ["pal.fs.read"],
+            commands: ["yomni.fs.optional"],
+            requiredPermissions: ["yomni.fs.read"],
             render: async () => ({ title: "Files", children: [] }),
           }),
         ),
@@ -126,16 +126,16 @@ describe("registration SDK and bound command host routing", () => {
         locale: "en",
       };
       await expect(
-        runtime.ui.command(request, context, "pal.fs.optional", {}),
+        runtime.ui.command(request, context, "yomni.fs.optional", {}),
       ).rejects.toThrow();
       runtime.commands.register(
-        "pal.fs",
+        "yomni.fs",
         [
           {
-            id: "pal.fs.optional",
+            id: "yomni.fs.optional",
             title: "Write",
             visibility: "public",
-            requiredPermissions: ["pal.fs.write"],
+            requiredPermissions: ["yomni.fs.write"],
             inputSchema: { type: "object" },
             run: async () => "forbidden",
           },
@@ -144,7 +144,7 @@ describe("registration SDK and bound command host routing", () => {
         true,
       );
       await expect(
-        runtime.ui.command(request, context, "pal.fs.optional", {}),
+        runtime.ui.command(request, context, "yomni.fs.optional", {}),
       ).rejects.toThrow();
     } finally {
       await runtime.close();
@@ -222,7 +222,7 @@ describe("registration SDK and bound command host routing", () => {
                 id: "example.files.read",
                 title: "Read",
                 readOnly: true,
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 inputSchema: {
                   type: "object",
                   properties: { path: { type: "string" } },
@@ -264,7 +264,7 @@ describe("registration SDK and bound command host routing", () => {
                 id: "example.review.inspect",
                 title: "Inspect",
                 readOnly: true,
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 inputSchema: { type: "object" },
               },
             ],
@@ -284,7 +284,7 @@ describe("registration SDK and bound command host routing", () => {
             id: "example.review.inspect",
             title: "Inspect",
             readOnly: true,
-            requiredPermissions: ["pal.fs.read"],
+            requiredPermissions: ["yomni.fs.read"],
             inputSchema: { type: "object" },
             run: (input, execution) =>
               execution.command.execute("example.files.read", input),
@@ -342,7 +342,7 @@ describe("registration SDK and bound command host routing", () => {
                     title: "Read",
                     visibility: "public",
                     readOnly: true,
-                    requiredPermissions: ["pal.fs.read"],
+                    requiredPermissions: ["yomni.fs.read"],
                     inputSchema: { type: "object" },
                   },
                 ],
@@ -362,7 +362,7 @@ describe("registration SDK and bound command host routing", () => {
                 title: "Read",
                 visibility: "public",
                 readOnly: true,
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 inputSchema: { type: "object" },
                 run: (_, execution) => {
                   if (id === "a")
@@ -430,7 +430,7 @@ describe("registration SDK and bound command host routing", () => {
         definePlugin((yomni) =>
           yomni.ui.register({
             id: "example.files.panel",
-            slot: "pal.ui.panel",
+            slot: "yomni.ui.panel",
             frontend: "main",
             commands: ["other.read"],
             requiredPermissions: [],

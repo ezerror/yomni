@@ -131,7 +131,7 @@ export function resolveTypography(input: unknown): Typography {
   };
 }
 export interface Appearance {
-  palette: "pal" | "warm-ink" | "codex" | "graphite" | "warm" | "neutral";
+  palette: "yomni" | "warm-ink" | "codex" | "graphite" | "warm" | "neutral";
   layout: "separated" | "connected";
   execution: ExecutionStyle;
   executionOverflow: "expanded" | "scroll";
@@ -153,7 +153,7 @@ export interface Appearance {
   typography: Typography;
 }
 export type AppearancePreset =
-  | "pal"
+  | "yomni"
   | "warm-ink"
   | "codex"
   | "compact"
@@ -162,7 +162,7 @@ export type AppearancePreset =
 const base = {
   conversationWidthMode: "auto",
   executionOverflow: "expanded",
-  palette: "pal",
+  palette: "yomni",
   motionSpeed: 1,
   motionIntensity: 1,
   messageStyle: "bubble",
@@ -190,7 +190,7 @@ export const appearancePresets: Record<
     conversationWidth: 900,
     conversationPadding: 20,
   },
-  pal: {
+  yomni: {
     ...base,
     layout: "connected",
     execution: "standard",
@@ -257,7 +257,7 @@ export const appearancePresets: Record<
 };
 export const appearancePresetAccents: Record<AppearancePreset, string> = {
   neutral: "#667085",
-  pal: "#4141fd",
+  yomni: "#4141fd",
   "warm-ink": "#c4492d",
   codex: "#10a37f",
   compact: "#7c6cf2",
@@ -269,7 +269,7 @@ export function resolveAppearance(input: unknown = {}): Appearance {
     input && typeof input === "object" && !Array.isArray(input)
       ? (input as Partial<Appearance>)
       : {};
-  const defaults = appearancePresets.pal;
+  const defaults = appearancePresets.yomni;
   const number = (key: keyof Appearance, min: number, max: number) => {
     const candidate = value[key];
     return typeof candidate === "number" && Number.isFinite(candidate)
@@ -284,7 +284,7 @@ export function resolveAppearance(input: unknown = {}): Appearance {
       value.palette === "warm" ||
       value.palette === "neutral"
         ? value.palette
-        : "pal",
+        : "yomni",
     conversationWidthMode:
       value.conversationWidthMode === "fixed" ||
       (value.conversationWidthMode === undefined &&
@@ -354,7 +354,7 @@ export function appearanceVariables(value: Appearance): CSSProperties {
       line: "light-dark(#e5e5e8,#38393d)",
       soft: "light-dark(#f3f3f5,#2b2c30)",
     },
-    pal: {
+    yomni: {
       page: "light-dark(#ffffff,#17191d)",
       card: "light-dark(#ffffff,#20232a)",
       control: "light-dark(#fbfcfe,#252830)",

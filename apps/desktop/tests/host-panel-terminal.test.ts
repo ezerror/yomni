@@ -90,10 +90,10 @@ it("admits a host-rendered terminal only with a panel and process grant", () => 
   const controller = new AbortController();
   const contribution = {
     id: "example.term.panel",
-    slot: "pal.ui.panel" as const,
+    slot: "yomni.ui.panel" as const,
     hostRenderer: "terminal",
     nativeCapabilities: ["terminal" as const],
-    requiredPermissions: ["pal.process.spawn" as const],
+    requiredPermissions: ["yomni.process.spawn" as const],
     render: async () => ({ title: "Terminal", children: [] }),
     bindTerminal: () => fixture().port,
   };
@@ -113,7 +113,7 @@ it("admits a host-rendered terminal only with a panel and process grant", () => 
   expect(() => port.snapshot()).toThrow();
   for (const invalid of [
     { ...contribution, requiredPermissions: [] },
-    { ...contribution, slot: "pal.conversation.header" as const },
+    { ...contribution, slot: "yomni.conversation.header" as const },
     { ...contribution, nativeCapabilities: ["web-preview" as const] },
   ])
     expect(() =>

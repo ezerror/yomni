@@ -71,14 +71,14 @@ function AssistantWorkspace({
 }: PluginWorkspaceModeProps<React.ReactNode>) {
   const { t } = useTranslation("assistants");
   const assistants = useAssistants();
-  const selectionKey = `pal.app-assistants:selected:${snapshot.accountKey}`;
+  const selectionKey = `yomni.app-assistants:selected:${snapshot.accountKey}`;
   const [selected, setSelected] = React.useState(
     () => localStorage.getItem(selectionKey) ?? "",
   );
   const active =
     assistants.items.find((item) => item.id === selected) ??
     assistants.items[0];
-  const draftKey = `pal.assistants.drafts:${snapshot.accountKey}`;
+  const draftKey = `yomni.assistants.drafts:${snapshot.accountKey}`;
   const draftAssistants = React.useRef<Set<string>>(new Set());
   const draftsLoaded = React.useRef(false);
   if (!draftsLoaded.current) {
@@ -575,7 +575,7 @@ function AssistantWorkspace({
             void openAssistant(id, true);
           }
         }}
-        storageKey={`pal.assistants.collapsed:${snapshot.accountKey}`}
+        storageKey={`yomni.assistants.collapsed:${snapshot.accountKey}`}
         reveal={management}
         itemMenu={assistantMenu}
         renderConversations={(id) => (

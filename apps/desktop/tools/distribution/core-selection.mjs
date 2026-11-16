@@ -19,8 +19,8 @@ export async function corePluginDirectories(
       const metadata = JSON.parse(
         await readFile(join(pluginsRoot, entry.name, "package.json"), "utf8"),
       );
-      if (!metadata.pal) continue;
-      const manifest = { id: metadata.pal.id };
+      if (!metadata.yomni) continue;
+      const manifest = { id: metadata.yomni.id };
       if (byId.has(manifest.id))
         throw new Error(`Duplicate plugin id: ${manifest.id}`);
       byId.set(manifest.id, entry.name);

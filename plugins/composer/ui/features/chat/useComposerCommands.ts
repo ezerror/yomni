@@ -14,7 +14,7 @@ export function useComposerCommands(
   const [recent, setRecent] = useState<string[]>(() => {
     try {
       const value = JSON.parse(
-        localStorage.getItem("pal.composer.recentCommands") ?? "[]",
+        localStorage.getItem("yomni.composer.recentCommands") ?? "[]",
       );
       return Array.isArray(value)
         ? value
@@ -30,7 +30,7 @@ export function useComposerCommands(
       const next = [id, ...current.filter((item) => item !== id)].slice(0, 20);
       try {
         localStorage.setItem(
-          "pal.composer.recentCommands",
+          "yomni.composer.recentCommands",
           JSON.stringify(next),
         );
       } catch {
@@ -53,10 +53,10 @@ export function useComposerCommands(
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const changed = () => setRevision((value) => value + 1);
-    window.addEventListener("pal.composer-state", changed);
+    window.addEventListener("yomni.composer-state", changed);
     const unsubscribe = observePluginChanges(changed);
     return () => {
-      window.removeEventListener("pal.composer-state", changed);
+      window.removeEventListener("yomni.composer-state", changed);
       unsubscribe();
     };
   }, []);

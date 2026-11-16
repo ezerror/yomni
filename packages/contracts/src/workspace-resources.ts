@@ -58,16 +58,16 @@ export interface WorkspaceCreateInput {
 }
 
 export const WORKSPACE_RESOURCES_CONTRACT = {
-  contract: "pal.workspaces.resources",
+  contract: "yomni.workspaces.resources",
   apiVersion: 1,
 } as const;
 export const WORKSPACE_LEASES_CONTRACT = {
-  contract: "pal.workspaces.leases",
+  contract: "yomni.workspaces.leases",
   apiVersion: 1,
   transport: "reference",
 } as const;
 export const WORKSPACE_REMOVALS_CONTRACT = {
-  contract: "pal.workspaces.removals",
+  contract: "yomni.workspaces.removals",
   apiVersion: 1,
   transport: "reference",
 } as const;

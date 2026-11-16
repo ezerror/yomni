@@ -117,7 +117,7 @@ try {
       ({ webContents }) =>
         webContents
           .getAllWebContents()
-          .filter((wc) => wc.getURL().startsWith("pal-plugin-ui://")).length,
+          .filter((wc) => wc.getURL().startsWith("yomni-plugin-ui://")).length,
     ),
     0,
   );

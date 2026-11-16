@@ -7,7 +7,7 @@ import { readWorkspace } from "../src/read";
 import { localPath } from "../src/write-path";
 import { pathToFileURL } from "node:url";
 it("keeps explicit local file URIs local when the project is remote", () => {
-  const path = join(tmpdir(), "pal-artifacts", "scene.html");
+  const path = join(tmpdir(), "yomni-artifacts", "scene.html");
   expect(
     localPath("ssh://profile/work/project", pathToFileURL(path).href),
   ).toBe(path);

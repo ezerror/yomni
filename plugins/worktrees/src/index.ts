@@ -11,7 +11,7 @@ import {
   type PluginCommandContribution,
 } from "@yomni/plugin-sdk";
 import { basename, join } from "node:path";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { WorktreeManager, WorktreeError, friendlyError } from "./worktrees";
 import { ComposerSettingsStore } from "./composer-settings";
 import { WorkspaceResourceClient } from "@yomni/plugin-sdk/workspace-resources";
@@ -243,16 +243,16 @@ export const activate: PluginModule["activate"] = async (host) => {
         slotContributions: manifest.declarations.consumes.slots,
         composer: [
           {
-            id: "pal.worktrees.workspace-preparation",
+            id: "yomni.worktrees.workspace-preparation",
             kind: "action",
             title: "新建工作树",
-            configurationUiId: "pal.worktrees.environment",
+            configurationUiId: "yomni.worktrees.environment",
             requiredPermissions: [
-              "pal.fs.read",
-              "pal.fs.write",
-              "pal.process.spawn",
-              "pal.storage.read",
-              "pal.storage.write",
+              "yomni.fs.read",
+              "yomni.fs.write",
+              "yomni.process.spawn",
+              "yomni.storage.read",
+              "yomni.storage.write",
             ],
             execute: async () => [],
             workspacePreparation: {
@@ -297,7 +297,7 @@ export const activate: PluginModule["activate"] = async (host) => {
               ...definition,
               visibility: definition.visibility,
               run: (input, execution) =>
-                definition.id.startsWith("pal.worktrees.project.")
+                definition.id.startsWith("yomni.worktrees.project.")
                   ? projectCommand(
                       definition.id,
                       input,
@@ -307,7 +307,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                       throw new WorktreeError(friendlyError(error));
                     })
                   : run(
-                      definition.id.slice("pal.worktrees.".length),
+                      definition.id.slice("yomni.worktrees.".length),
                       input,
                       execution.context,
                     ),

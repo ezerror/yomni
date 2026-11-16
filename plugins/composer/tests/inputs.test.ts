@@ -76,17 +76,17 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
     };
   };
   runtime.add(
-    own("pal.ui-frames", ["pal.ui-frames.read", "pal.ui-frames.write"], {
-      "pal.ui-frames.views": {
-        contract: "pal.platform.ui-frames",
+    own("yomni.ui-frames", ["yomni.ui-frames.read", "yomni.ui-frames.write"], {
+      "yomni.ui-frames.views": {
+        contract: "yomni.platform.ui-frames",
         apiVersion: 1,
         methods: {
           snapshot: {
-            requiredPermissions: ["pal.ui-frames.read"],
+            requiredPermissions: ["yomni.ui-frames.read"],
             call: async () => ({}),
           },
           action: {
-            requiredPermissions: ["pal.ui-frames.write"],
+            requiredPermissions: ["yomni.ui-frames.write"],
             call: async () => ({}),
           },
         },
@@ -94,13 +94,13 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
     }),
   );
   runtime.add(
-    own("pal.runs", ["pal.runs.execute"], {
-      "pal.runs.commands": {
-        contract: "pal.runs.commands",
+    own("yomni.runs", ["yomni.runs.execute"], {
+      "yomni.runs.commands": {
+        contract: "yomni.runs.commands",
         apiVersion: 1,
         methods: {
           start: {
-            requiredPermissions: ["pal.runs.execute"],
+            requiredPermissions: ["yomni.runs.execute"],
             call: async () => ({}),
           },
         },
@@ -111,25 +111,25 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
     messages: unknown[] = [];
   runtime.add(
     own(
-      "pal.conversation-workflow",
-      ["pal.conversation-workflow.read", "pal.conversation-workflow.write"],
+      "yomni.conversation-workflow",
+      ["yomni.conversation-workflow.read", "yomni.conversation-workflow.write"],
       {
-        "pal.conversation-workflow.query": {
-          contract: "pal.conversations.workflow.query",
+        "yomni.conversation-workflow.query": {
+          contract: "yomni.conversations.workflow.query",
           apiVersion: 1,
           methods: {
             get: {
-              requiredPermissions: ["pal.conversation-workflow.read"],
+              requiredPermissions: ["yomni.conversation-workflow.read"],
               call: async () => ({ id: sessionId, messages }),
             },
           },
         },
-        "pal.conversation-workflow.write": {
-          contract: "pal.conversations.workflow.write",
+        "yomni.conversation-workflow.write": {
+          contract: "yomni.conversations.workflow.write",
           apiVersion: 1,
           methods: {
             appendUiMessage: {
-              requiredPermissions: ["pal.conversation-workflow.write"],
+              requiredPermissions: ["yomni.conversation-workflow.write"],
               call: async (raw) => {
                 messages.push((raw as { args: unknown[] }).args[2]);
                 return { id: sessionId, messages };
@@ -141,13 +141,13 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
     ),
   );
   runtime.add(
-    own("pal.app-workspaces", ["pal.app-workspaces.read"], {
-      "pal.app-workspaces.context": {
-        contract: "pal.conversations.workspaces",
+    own("yomni.app-workspaces", ["yomni.app-workspaces.read"], {
+      "yomni.app-workspaces.context": {
+        contract: "yomni.conversations.workspaces",
         apiVersion: 1,
         methods: {
           context: {
-            requiredPermissions: ["pal.app-workspaces.read"],
+            requiredPermissions: ["yomni.app-workspaces.read"],
             call: async () => ({ path: root, source: "session" }),
           },
         },
@@ -162,7 +162,7 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
   const command = {
     id: "example.inputs.read",
     title: "Read test file",
-    requiredPermissions: ["pal.fs.read"],
+    requiredPermissions: ["yomni.fs.read"],
     inputSchema: {
       type: "object",
       properties: {},
@@ -178,12 +178,12 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
       apiVersion: 1,
       main: "test",
       permissions: [
-        "pal.fs.read",
-        "pal.history.write",
-        "pal.composer.read",
-        "pal.composer.coordinate",
+        "yomni.fs.read",
+        "yomni.history.write",
+        "yomni.composer.read",
+        "yomni.composer.coordinate",
       ],
-      optionalPermissions: ["pal.composer.read", "pal.composer.coordinate"],
+      optionalPermissions: ["yomni.composer.read", "yomni.composer.coordinate"],
       contributions: ["commands", "services"],
       provides: { "example.inputs.composer-source": COMPOSER_SOURCE_CONTRACT },
       declarations: { provides: { commands: [command] } },
@@ -215,7 +215,7 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
               id: "example.inputs.files",
               title: "Files",
               kind: "mentionProvider",
-              requiredPermissions: ["pal.fs.read"],
+              requiredPermissions: ["yomni.fs.read"],
               search: async () => ({
                 items: [{ id: "note.txt", title: "Note" }],
               }),
@@ -231,7 +231,7 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
               id: "example.inputs.message",
               title: "Visible message",
               kind: "command",
-              requiredPermissions: ["pal.history.write"],
+              requiredPermissions: ["yomni.history.write"],
               execute: async () => [
                 { type: "appendMessage", text: "Visible command result" },
                 { type: "appendMessage", text: "Second command result" },
@@ -267,7 +267,7 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
   });
   if (extraCatalog)
     runtime.add(
-      own("example.extra", ["pal.composer.read"], {
+      own("example.extra", ["yomni.composer.read"], {
         "example.extra.source": {
           ...COMPOSER_SOURCE_CONTRACT,
           methods: { catalog: extraCatalog },
@@ -282,7 +282,7 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
       version: "1.0.0",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.composer.read", "pal.composer.write"],
+      permissions: ["yomni.composer.read", "yomni.composer.write"],
       declarations: {},
       consumes: {
         query: { ...COMPOSER_QUERY_CONTRACT, autoBind: true },
@@ -298,13 +298,13 @@ async function fixture(extraCatalog?: PluginService["methods"]["catalog"]) {
   });
   await runtime.reconcile(
     new Set([
-      "pal.ui-frames",
-      "pal.runs",
-      "pal.conversation-workflow",
-      "pal.app-workspaces",
+      "yomni.ui-frames",
+      "yomni.runs",
+      "yomni.conversation-workflow",
+      "yomni.app-workspaces",
       "example.inputs",
       ...(extraCatalog ? ["example.extra"] : []),
-      "pal.composer",
+      "yomni.composer",
       "example.frontend",
     ]),
   );
@@ -355,7 +355,7 @@ it("resolves a chosen input without querying unrelated plugin catalogs", async (
   const call = vi.fn(async () => {
     throw new Error("Unrelated provider unavailable");
   });
-  const f = await fixture({ requiredPermissions: ["pal.composer.read"], call });
+  const f = await fixture({ requiredPermissions: ["yomni.composer.read"], call });
   const scoped = f.client.withScope({ sessionId: f.sessionId });
   await expect(
     scoped.call({

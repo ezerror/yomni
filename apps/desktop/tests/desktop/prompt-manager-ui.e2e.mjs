@@ -10,18 +10,18 @@ import assert from "node:assert/strict";
 import { pluginPath } from "../../tools/workspace-paths.mjs";
 
 const require = createRequire(import.meta.url);
-const data = await mkdtemp(join(tmpdir(), "pal-prompt-ui-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-prompt-ui-"));
 const ui = pluginPath("prompt-manager", "dist", "ui");
 const { activate } = require(pluginPath("prompt-manager", "dist", "index.cjs"));
 const agent = await require(
   pluginPath("default-agent", "dist", "index.cjs"),
 ).activate();
 const blocks = [
-  { owner: "pal.default-agent", ...agent.promptPolicy, kind: "base" },
+  { owner: "yomni.default-agent", ...agent.promptPolicy, kind: "base" },
   {
-    owner: "pal.search",
+    owner: "yomni.search",
     id: "tool-guidance",
-    source: "pal-manifest.json",
+    source: "yomni-manifest.json",
     kind: "guidance",
     text: "先搜索相关代码，再读取必要的文件。引用具体路径，避免猜测。",
   },
@@ -85,7 +85,7 @@ try {
   browser = await chromium.launch({
     channel:
       process.env.YOMNI_TEST_BROWSER ??
-      process.env.PAL_TEST_BROWSER ??
+      process.env.YOMNI_TEST_BROWSER ??
       "msedge",
     headless: true,
   });
@@ -101,17 +101,17 @@ try {
       .run(value, { context }),
   );
   await page.addInitScript(() => {
-    window.palPlugin = {
+    window.yomniPlugin = {
       snapshot: async () => ({
         locale: "zh-CN",
-        slot: "pal.ui.settings",
+        slot: "yomni.ui.settings",
         view: {
           data: {
             projectId: "project-one",
             pluginNames: {
-              "pal.default-agent": "默认智能体",
+              "yomni.default-agent": "默认智能体",
               "example.instructions": "项目约定",
-              "pal.search": "代码搜索",
+              "yomni.search": "代码搜索",
             },
           },
           children: [],
@@ -128,7 +128,7 @@ try {
   });
   await page.goto(`http://127.0.0.1:${server.address().port}/settings.html`);
   const base = page.getByRole("group", {
-    name: "编辑提示词: pal.default-agent",
+    name: "编辑提示词: yomni.default-agent",
   });
   const project = page.getByRole("group", { name: "编辑提示词: AGENTS.md" });
   await expect(base).toContainText("你是 Yomni");
@@ -142,7 +142,7 @@ try {
   );
   const output =
     process.env.YOMNI_VISUAL_OUTPUT ??
-    process.env.PAL_VISUAL_OUTPUT ??
+    process.env.YOMNI_VISUAL_OUTPUT ??
     resolve("artifacts/prompt-manager");
   await mkdir(output, { recursive: true });
   const documentBounds = await page.locator(".prompt-document").boundingBox();
@@ -162,7 +162,7 @@ try {
   await page.getByRole("button", { name: "默认智能体", exact: true }).click();
   assert.equal(
     await page.evaluate(() => window.lastSettingsPage),
-    "plugin-details:pal.default-agent",
+    "plugin-details:yomni.default-agent",
   );
   await page.getByRole("button", { name: "关闭批注" }).click();
   await page
@@ -192,7 +192,7 @@ try {
   await expect(project.locator("pre code")).toHaveText("const ready = true;\n");
   await expect(project.getByRole("checkbox")).toBeChecked();
   const state = await plugin.commands
-    .find((command) => command.id === "pal.prompt-manager.read")
+    .find((command) => command.id === "yomni.prompt-manager.read")
     .run({ scope: "project" }, { context });
   assert.equal(state.projectId, "project-one");
   await page.getByRole("button", { name: "停用", exact: true }).click();
@@ -287,7 +287,7 @@ try {
     const ordinary = await page.locator(".settings-content").boundingBox();
     await page.goto(`http://127.0.0.1:${server.address().port}/host`);
     const source = guest.getByRole("group", {
-      name: "编辑提示词: pal.default-agent",
+      name: "编辑提示词: yomni.default-agent",
     });
     await source.click({ position: { x: 100, y: 100 } });
     const text = await source.boundingBox();
@@ -338,7 +338,7 @@ try {
   await browser?.close();
   server.close();
   assert.ok(
-    resolve(data).startsWith(resolve(tmpdir()) + sep + "pal-prompt-ui-"),
+    resolve(data).startsWith(resolve(tmpdir()) + sep + "yomni-prompt-ui-"),
   );
   await rm(data, { recursive: true, force: true });
 }

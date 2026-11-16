@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-file-media-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-file-media-"));
 const workspace = join(data, "workspace");
 const output = resolve("artifacts/desktop/file-media-preview");
 await mkdir(workspace);
 await mkdir(output, { recursive: true });
 const bundled = await prepareBundledPlugins(
-  ["pal.file-manager"],
+  ["yomni.file-manager"],
   join(data, "bundled-cache"),
 );
 await mkdir(join(data, "plugins"));
@@ -126,15 +126,15 @@ try {
     hostLogs += bytes.toString();
   });
   page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   )
     await page.evaluate(
       ({ username, password }) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username,
           displayName: "Media acceptance",
           password,
@@ -187,12 +187,12 @@ try {
   });
   await writeFile(join(workspace, "movie.webm"), Buffer.from(webm));
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.file-manager",
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.file-manager",
       true,
     );
-    await window.pal.plugins.setEnabled(
-      "pal.file-manager",
+    await window.yomni.plugins.setEnabled(
+      "yomni.file-manager",
       true,
       ticket.value.token,
     );

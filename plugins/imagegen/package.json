@@ -3,7 +3,7 @@
   "version": "0.1.2",
   "type": "module",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "scripts": {
@@ -26,11 +26,11 @@
     "@yomni/plugin-host": "0.1.0",
     "vitest": "^3.2.7"
   },
-  "pal": {
-    "id": "pal.imagegen",
+  "yomni": {
+    "id": "yomni.imagegen",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "description": "Generate and edit images independently of the chat model using OpenAI API or Codex CLI.",

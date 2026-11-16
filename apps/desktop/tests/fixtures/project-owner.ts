@@ -27,7 +27,7 @@ export async function isolatedProjectOwner(
 ) {
   const sources = await projectOwnerSources();
   const source = sources.find(
-    (entry) => entry.manifest.id === "pal.app-projects",
+    (entry) => entry.manifest.id === "yomni.app-projects",
   )!;
   const storage = join(root, source.manifest.id);
   const runtime = new PluginRuntime(
@@ -46,7 +46,7 @@ export async function isolatedProjectOwner(
       apiVersion: 1,
       main: "test",
       declarations: {},
-      permissions: ["pal.app-projects.read", "pal.app-projects.write"],
+      permissions: ["yomni.app-projects.read", "yomni.app-projects.write"],
       consumes: {
         catalog: { ...PROJECT_CATALOG_CONTRACT, autoBind: true },
         operations: { ...PROJECT_OPERATIONS_CONTRACT, autoBind: true },

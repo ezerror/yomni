@@ -7,11 +7,11 @@ const metadata = {
   version: "1.0.0",
   type: "module",
   exports: "./index.js",
-  pal: {
+  yomni: {
     id: "example.plugin",
     apiVersion: 1,
     runtime: "node",
-    manifest: "./pal-manifest.json",
+    manifest: "./yomni-manifest.json",
   },
   dist: {
     tarball: "https://registry.example/plugin.tgz",

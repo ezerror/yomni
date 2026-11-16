@@ -4,7 +4,7 @@
   "type": "module",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "scripts": {
@@ -24,11 +24,11 @@
     "typescript": "^5.9.2",
     "vitest": "^3.2.7"
   },
-  "pal": {
-    "id": "pal.hooks",
+  "yomni": {
+    "id": "yomni.hooks",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "description": "Configure lifecycle command hooks for Yomni projects.",

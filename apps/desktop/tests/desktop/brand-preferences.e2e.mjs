@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-preferences-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-preferences-"));
 const evidence = resolve(
   "artifacts/brand-unification",
   `preferences-${Date.now()}`,
@@ -25,11 +25,11 @@ try {
   ).toBeEditable();
   await page.evaluate(() => {
     for (const name of ["theme", "locale", "modelSelection"])
-      localStorage.removeItem(`pal.${name}`);
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "dark" }));
-    localStorage.setItem("pal.locale", "en");
+      localStorage.removeItem(`yomni.${name}`);
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "dark" }));
+    localStorage.setItem("yomni.locale", "en");
     localStorage.setItem(
-      "pal.modelSelection",
+      "yomni.modelSelection",
       JSON.stringify({
         profileId: "test-profile",
         model: "test-model",
@@ -46,7 +46,7 @@ try {
     Object.fromEntries(
       ["theme", "locale", "modelSelection"].map((name) => [
         name,
-        localStorage.getItem(`pal.${name}`),
+        localStorage.getItem(`yomni.${name}`),
       ]),
     ),
   );
@@ -56,8 +56,8 @@ try {
     "dark",
   );
   await page.evaluate(() => {
-    localStorage.setItem("pal.theme", JSON.stringify({ mode: "light" }));
-    localStorage.setItem("pal.locale", "zh-CN");
+    localStorage.setItem("yomni.theme", JSON.stringify({ mode: "light" }));
+    localStorage.setItem("yomni.locale", "zh-CN");
   });
   await app.close();
   app = await launch();
@@ -66,7 +66,7 @@ try {
   await expect(
     page.getByRole("button", { name: "新对话", exact: true }).first(),
   ).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("pal.locale"))).toBe(
+  expect(await page.evaluate(() => localStorage.getItem("yomni.locale"))).toBe(
     "zh-CN",
   );
   await page.screenshot({ path: join(evidence, "preferences.png") });

@@ -96,7 +96,7 @@ export async function startConversationRuntime(
   options: ConversationOwnerOptions = {},
 ) {
   const root =
-    options.root ?? (await mkdtemp(join(tmpdir(), "pal-conversation-owner-")));
+    options.root ?? (await mkdtemp(join(tmpdir(), "yomni-conversation-owner-")));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -107,19 +107,19 @@ export async function startConversationRuntime(
     runs!: RunStateClient;
   let consumer!: PluginContext, attachments!: AttachmentClient;
   const hooks = {
-    "pal.conversations.query.get": options.faults?.recordGet,
-    "pal.conversations.write.create": options.faults?.recordCreate,
-    "pal.conversations.write.commit": options.faults?.recordCommit,
-    "pal.conversations.write.remove": options.faults?.recordRemove,
-    "pal.run-state.write.commit": options.faults?.runCommit,
-    "pal.run-state.write.prepare": options.faults?.runPrepare,
-    "pal.run-state.write.acknowledge": options.faults?.runAcknowledge,
-    "pal.run-state.write.erase": options.faults?.runErase,
-    "pal.conversation-workflow.write.acknowledgePluginCleanup":
+    "yomni.conversations.query.get": options.faults?.recordGet,
+    "yomni.conversations.write.create": options.faults?.recordCreate,
+    "yomni.conversations.write.commit": options.faults?.recordCommit,
+    "yomni.conversations.write.remove": options.faults?.recordRemove,
+    "yomni.run-state.write.commit": options.faults?.runCommit,
+    "yomni.run-state.write.prepare": options.faults?.runPrepare,
+    "yomni.run-state.write.acknowledge": options.faults?.runAcknowledge,
+    "yomni.run-state.write.erase": options.faults?.runErase,
+    "yomni.conversation-workflow.write.acknowledgePluginCleanup":
       options.faults?.cleanupAcknowledge,
-    "pal.content.catalog.get": options.faults?.contentGet,
-    "pal.content.attachments.remove": options.faults?.contentRemove,
-    "pal.content.attachments.clone": options.faults?.contentClone,
+    "yomni.content.catalog.get": options.faults?.contentGet,
+    "yomni.content.attachments.remove": options.faults?.contentRemove,
+    "yomni.content.attachments.clone": options.faults?.contentClone,
   };
   const ownerIds: string[] = [];
   for (const directory of [
@@ -175,13 +175,13 @@ export async function startConversationRuntime(
       apiVersion: 1,
       main: "embedded",
       permissions: [
-        "pal.conversation-workflow.read",
-        "pal.conversation-workflow.write",
-        "pal.conversations.read",
-        "pal.conversations.write",
-        "pal.run-state.read",
-        "pal.run-state.write",
-        ...(options.content ? ["pal.fs.read", "pal.fs.write"] : []),
+        "yomni.conversation-workflow.read",
+        "yomni.conversation-workflow.write",
+        "yomni.conversations.read",
+        "yomni.conversations.write",
+        "yomni.run-state.read",
+        "yomni.run-state.write",
+        ...(options.content ? ["yomni.fs.read", "yomni.fs.write"] : []),
       ],
       declarations: {},
       consumes: {
@@ -383,7 +383,7 @@ function json(value: unknown): ConversationRecordJson {
 function ownerDirectory(directory: string): string {
   return join(
     process.env.YOMNI_PLUGINS_DIR ??
-      process.env.PAL_PLUGINS_DIR ??
+      process.env.YOMNI_PLUGINS_DIR ??
       resolve("../..", "plugins"),
     directory,
   );
@@ -408,7 +408,7 @@ export async function inspectConversationRuntime(root: string) {
       version: "1.0.0",
       apiVersion: 1,
       main: "embedded",
-      permissions: ["pal.conversations.read", "pal.run-state.read"],
+      permissions: ["yomni.conversations.read", "yomni.run-state.read"],
       declarations: {},
       consumes: {
         query: { ...CONVERSATION_RECORDS_QUERY, autoBind: true },
@@ -423,7 +423,7 @@ export async function inspectConversationRuntime(root: string) {
     }),
   });
   await runtime.reconcile(
-    new Set(["pal.conversations", "pal.run-state", owner]),
+    new Set(["yomni.conversations", "yomni.run-state", owner]),
   );
   const failed = runtime.list().filter((entry) => entry.state !== "active");
   if (failed.length) {

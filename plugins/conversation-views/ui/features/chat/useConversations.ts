@@ -64,8 +64,8 @@ export function useConversations(
   } = drafts;
   const modeKey = mode?.key;
   const selectionKey = modeKey
-    ? `pal:last-mode-conversation:${JSON.stringify([account, modeKey, projectId])}`
-    : `pal:last-conversation:${JSON.stringify([account, projectId])}`;
+    ? `yomni:last-mode-conversation:${JSON.stringify([account, modeKey, projectId])}`
+    : `yomni:last-conversation:${JSON.stringify([account, projectId])}`;
   const draftScope = modeKey ? `mode:${modeKey}` : projectId;
   const [items, setItems] = useState<readonly ConversationSummary[]>([]);
   const [active, setActive] = useState<Conversation | null>(null);
@@ -247,9 +247,9 @@ export function useConversations(
     const changed = () => {
       void refresh().catch((cause: unknown) => reportError(cause));
     };
-    window.addEventListener("pal.conversations-changed", changed);
+    window.addEventListener("yomni.conversations-changed", changed);
     return () =>
-      window.removeEventListener("pal.conversations-changed", changed);
+      window.removeEventListener("yomni.conversations-changed", changed);
   }, [refresh]);
 
   useEffect(() => {
@@ -288,7 +288,7 @@ export function useConversations(
       localStorage.removeItem(
         modeKey
           ? selectionKey
-          : `pal:last-conversation:${JSON.stringify([account, targetProjectId])}`,
+          : `yomni:last-conversation:${JSON.stringify([account, targetProjectId])}`,
       );
     } catch {}
     if (!preserveInput)

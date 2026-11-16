@@ -11,7 +11,7 @@ describe("file change publication", () => {
     const dispose = events.service.events!.applied!.subscribe(
       (event) => received.push(event),
       {
-        caller: "pal.git",
+        caller: "yomni.git",
         projectId: "project",
         sessionId: "session",
         depth: 1,

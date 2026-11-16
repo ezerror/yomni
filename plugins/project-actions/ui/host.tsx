@@ -203,19 +203,19 @@ function ProjectCard({
 }) {
   const workspace = useSlots({
     api,
-    slot: "pal.project-actions.workspace",
+    slot: "yomni.project-actions.workspace",
     context: {},
     active,
   });
   const review = useSlots({
     api,
-    slot: "pal.project-actions.review",
+    slot: "yomni.project-actions.review",
     context: {},
     active,
   });
   const actions = useSlots({
     api,
-    slot: "pal.project-actions.actions",
+    slot: "yomni.project-actions.actions",
     context: {},
     active,
   });

@@ -47,16 +47,16 @@ describe("embedded conversation service provider", () => {
       name: "Track",
       version: "1.0.0",
       main: "test",
-      permissions: ["pal.history.read", "pal.runs.observe"],
+      permissions: ["yomni.history.read", "yomni.runs.observe"],
       declarations: {},
       consumes: {
         history: {
-          contract: "pal.conversations.history",
+          contract: "yomni.conversations.history",
           apiVersion: 1,
           autoBind: true,
         },
         events: {
-          contract: "pal.conversations.events",
+          contract: "yomni.conversations.events",
           apiVersion: 1,
           autoBind: true,
         },

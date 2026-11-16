@@ -5,7 +5,7 @@ import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 import type { DesktopPluginCapabilities } from "@yomni/plugin-sdk/desktop";
 
 import type { PluginModule, ToolDefinition } from "@yomni/contracts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { EngineRuntime } from "./engine.ts";
 import { Memory } from "./memory.ts";
 import { Store } from "./store.ts";
@@ -77,12 +77,12 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         | undefined;
       try {
         lease =
-          store.config.mode === "local" && store.config.provider === "pal"
+          store.config.mode === "local" && store.config.provider === "yomni"
             ? await models.lease(store.config.modelId)
             : undefined;
         if (
           store.config.mode === "local" &&
-          store.config.provider === "pal" &&
+          store.config.provider === "yomni" &&
           !lease
         )
           throw new Error("Host model service unavailable");
@@ -204,8 +204,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
         },
       ],
       services: {
-        "pal.memory.query": {
-          contract: "pal.memory.query",
+        "yomni.memory.query": {
+          contract: "yomni.memory.query",
           apiVersion: 1,
           methods: {
             search: {
@@ -218,8 +218,8 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       },
       ui: [
         {
-          id: "pal.memory.panel",
-          slot: "pal.ui.panel",
+          id: "yomni.memory.panel",
+          slot: "yomni.ui.panel",
           scope: "conversation",
           frontend: "memory",
           launcher: {
@@ -298,10 +298,10 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
                 throw new Error("Invalid mode");
               if (
                 value.mode === "local" &&
-                (!(value.provider === "pal"
+                (!(value.provider === "yomni"
                   ? value.modelId?.trim()
                   : value.model?.trim()) ||
-                  !["pal", "openai", "ollama", "anthropic", "gemini"].includes(
+                  !["yomni", "openai", "ollama", "anthropic", "gemini"].includes(
                     value.provider,
                   ) ||
                   !Number.isInteger(value.port) ||

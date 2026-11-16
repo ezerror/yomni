@@ -3,7 +3,7 @@ import { composerSourceContributions } from "@yomni/plugin-sdk/composer-source";
 import type { PluginContext } from "@yomni/contracts/plugin";
 import type { AgentPluginCapabilities } from "@yomni/plugin-sdk/agent";
 
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { definePlugin } from "@yomni/plugin-sdk";
 import type {
   ToolContext,
@@ -45,11 +45,11 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
     let progress: InstallProgress | undefined;
     const attachmentTranscripts = new Map<string, AudioAttachmentResult>();
     const permissions = [
-      "pal.audio.record",
-      "pal.process.spawn",
-      "pal.network.fetch",
-      "pal.storage.read",
-      "pal.storage.write",
+      "yomni.audio.record",
+      "yomni.process.spawn",
+      "yomni.network.fetch",
+      "yomni.storage.read",
+      "yomni.storage.write",
     ] as const;
     const settings = async (projectId?: string) => {
       const values = (await host.config?.read())?.values ?? {};
@@ -321,7 +321,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       try {
         const task = await tasks.submit({
           title: "安装本地语音模型",
-          command: "pal.voice-input.install.run",
+          command: "yomni.voice-input.install.run",
           input: {},
           scope: context.sessionId
             ? "session"
@@ -395,16 +395,16 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           requiredPermissions: definition.requiredPermissions,
           inputSchema: definition.inputSchema,
           run: async (input, execution) => {
-            if (definition.id === "pal.voice-input.transcribe-attachment")
+            if (definition.id === "yomni.voice-input.transcribe-attachment")
               return transcribeAttachment(
                 input as Parameters<typeof transcribeAttachment>[0],
                 execution,
               );
-            if (definition.id === "pal.voice-input.status")
+            if (definition.id === "yomni.voice-input.status")
               return status(execution.request, execution.context);
-            if (definition.id === "pal.voice-input.install")
+            if (definition.id === "yomni.voice-input.install")
               return install(execution.context);
-            if (definition.id === "pal.voice-input.install.run")
+            if (definition.id === "yomni.voice-input.install.run")
               return installModels(execution);
             return transcribe(input as ComposerRequest, execution.context);
           },
@@ -412,23 +412,23 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       for (const provider of manifest.declarations.provides.providers)
         yomni.providers.register(provider);
       yomni.ui.register({
-        id: "pal.voice-input.microphone",
-        slot: "pal.conversation.composer",
+        id: "yomni.voice-input.microphone",
+        slot: "yomni.conversation.composer",
         requiredPermissions: permissions,
         audioInput: {
-          contributionId: "pal.voice-input.transcribe",
-          prepareCommand: "pal.voice-input.install",
+          contributionId: "yomni.voice-input.transcribe",
+          prepareCommand: "yomni.voice-input.install",
         },
-        commands: ["pal.voice-input.install"],
+        commands: ["yomni.voice-input.install"],
         render: (request, context, execution) =>
           (execution?.command ?? commands(context)).execute(
-            "pal.voice-input.status",
+            "yomni.voice-input.status",
             {},
           ) as Promise<PluginUiView>,
       });
       yomni.ui.register({
-        id: "pal.voice-input.decoder-setup",
-        slot: "pal.conversation.composer.dock",
+        id: "yomni.voice-input.decoder-setup",
+        slot: "yomni.conversation.composer.dock",
         requiredPermissions: permissions,
         actions: ["prepare"],
         render: async (request, context) => {
@@ -457,7 +457,7 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
           };
         },
         act: async (_action, context) => {
-          await commands(context).execute("pal.voice-input.install", {});
+          await commands(context).execute("yomni.voice-input.install", {});
         },
       });
     }).activate(host);
@@ -465,13 +465,13 @@ const activateContributions: PluginModule<DomainPluginContext>["activate"] =
       ...registered,
       composer: [
         {
-          id: "pal.voice-input.transcribe",
+          id: "yomni.voice-input.transcribe",
           title: "Transcribe local audio",
           kind: "action",
           requiredPermissions: permissions,
           audioInput: { maxDurationSeconds: 120 },
           execute: (request, context) =>
-            commands(context).execute("pal.voice-input.transcribe", {
+            commands(context).execute("yomni.voice-input.transcribe", {
               locale: request.locale,
               query: request.query,
               ...(request.audio ? { audio: request.audio } : {}),

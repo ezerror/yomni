@@ -11,7 +11,7 @@ import {
 } from "../../../tools/test-fixtures/run-owner";
 
 it("keeps a bound run alive while its optional workspace coordinator restarts and ensures the next workspace", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-run-workspace-provider-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-run-workspace-provider-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -57,8 +57,8 @@ it("keeps a bound run alive while its optional workspace coordinator restarts an
     const generation = (id: string) =>
       f.consumer.catalog!.list().find((entry) => entry.manifest.id === id)!
         .generation;
-    const runsGeneration = generation("pal.runs");
-    const coordinatorGeneration = generation("pal.app-workspaces");
+    const runsGeneration = generation("yomni.runs");
+    const coordinatorGeneration = generation("yomni.app-workspaces");
     const conversation = await f.workflow.create(undefined);
     const resource = await f.resources.allocate();
     await f.workflow.setWorkspaceBinding(conversation.id, undefined, {
@@ -74,7 +74,7 @@ it("keeps a bound run alive while its optional workspace coordinator restarts an
     expect(requests[0]!.workspacePath).toBe(resource.path);
 
     const assertOriginalRun = async () => {
-      expect(generation("pal.runs")).toBe(runsGeneration);
+      expect(generation("yomni.runs")).toBe(runsGeneration);
       expect(requests[0]!.signal.aborted).toBe(false);
       expect(await f.client.isSessionBusy(conversation.id)).toBe(true);
       expect((await f.workflow.get(conversation.id))?.run).toMatchObject({
@@ -82,15 +82,15 @@ it("keeps a bound run alive while its optional workspace coordinator restarts an
         status: "running",
       });
     };
-    f.selected.delete("pal.app-workspaces");
+    f.selected.delete("yomni.app-workspaces");
     await runtime.reconcile(f.selected);
-    expect(runtime.available("pal.app-workspaces")).toBe(false);
+    expect(runtime.available("yomni.app-workspaces")).toBe(false);
     await assertOriginalRun();
 
-    f.selected.add("pal.app-workspaces");
+    f.selected.add("yomni.app-workspaces");
     await runtime.reconcile(f.selected);
-    expect(runtime.available("pal.app-workspaces")).toBe(true);
-    expect(generation("pal.app-workspaces")).toBeGreaterThan(
+    expect(runtime.available("yomni.app-workspaces")).toBe(true);
+    expect(generation("yomni.app-workspaces")).toBeGreaterThan(
       coordinatorGeneration,
     );
     await assertOriginalRun();
@@ -129,7 +129,7 @@ it("keeps a bound run alive while its optional workspace coordinator restarts an
       }),
     );
     expect(requests).toHaveLength(2);
-    expect(generation("pal.runs")).toBe(runsGeneration);
+    expect(generation("yomni.runs")).toBe(runsGeneration);
   } finally {
     releaseFirst();
     if (fixture) await fixture.close();

@@ -1,0 +1,754 @@
+{
+  "title": "Agents",
+  "author": "Yomni",
+  "category": "productivity",
+  "icon": "bot",
+  "permissions": [
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.runs.delegate",
+    "yomni.executors.read"
+  ],
+  "extensions": ["yomni.ui.settings"],
+  "locales": {
+    "zh-CN": {
+      "name": "智能体",
+      "description": "管理个人和项目智能体，选择团队并委派独立子任务。"
+    }
+  },
+  "requiresHost": {
+    "yomni.conversations.executors": 1,
+    "yomni.conversations.executors.settings": 1,
+    "yomni.conversations.executors.identity": 1,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.selectService": 1
+  },
+  "tools": [
+    {
+      "id": "agent_roles",
+      "contextCategory": "agents",
+      "title": "List team members",
+      "description": "Read the frozen team member catalog for this conversation. Choose a team in a new conversation before delegating.",
+      "requiredPermissions": ["yomni.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "查看团队成员"
+        }
+      }
+    },
+    {
+      "id": "agent_spawn",
+      "contextCategory": "agents",
+      "title": "Delegate task",
+      "description": "Start an independent child with a role returned by agent_roles. Maximum four concurrent children. Prefer background for independent tasks. Child reports are delivered by the host; never fabricate their results.",
+      "requiredPermissions": ["yomni.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "task": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "mode": {
+            "enum": ["foreground", "background"]
+          }
+        },
+        "required": ["roleId", "task"],
+        "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "委派子任务"
+        }
+      }
+    },
+    {
+      "id": "agent_list",
+      "contextCategory": "agents",
+      "title": "List child tasks",
+      "description": "Read child statuses in this conversation.",
+      "requiredPermissions": ["yomni.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "查看子任务"
+        }
+      }
+    },
+    {
+      "id": "agent_wait",
+      "contextCategory": "agents",
+      "title": "Wait for child tasks",
+      "description": "Wait until any selected child settles, up to 60 seconds. Results arrive through the host.",
+      "requiredPermissions": ["yomni.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "maxItems": 4,
+            "uniqueItems": true
+          },
+          "timeoutMs": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 60000
+          }
+        },
+        "required": ["ids"],
+        "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "等待子任务"
+        }
+      }
+    },
+    {
+      "id": "agent_stop",
+      "contextCategory": "agents",
+      "title": "Stop child task",
+      "description": "Cancel a child owned by this conversation.",
+      "requiredPermissions": ["yomni.runs.delegate"],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "locales": {
+        "zh-CN": {
+          "title": "停止子任务"
+        }
+      }
+    }
+  ],
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.agents.settings.read",
+          "title": "Read agent settings",
+          "description": "Read personal and project configurations, their revision, and available model and tool options.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取智能体设置",
+              "description": "读取个人与项目配置、版本，以及可选模型和工具。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh-CN": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.agents.settings.read"
+          }
+        },
+        {
+          "id": "yomni.agents.settings.save",
+          "title": "Save agent settings",
+          "description": "Create or update a personal or project agent or team, then return the updated settings.",
+          "locales": {
+            "zh-CN": {
+              "title": "保存智能体设置",
+              "description": "新建或更新个人、项目智能体或团队，并返回更新后的设置。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh-CN": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.agents.settings.save"
+          }
+        },
+        {
+          "id": "yomni.agents.settings.mutate",
+          "title": "Change agent configuration",
+          "description": "Copy, archive or restore a configuration, create a project override, or reset an override.",
+          "locales": {
+            "zh-CN": {
+              "title": "调整智能体配置",
+              "description": "复制、归档或恢复配置，创建项目覆盖或重置覆盖，并返回更新后的设置。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh-CN": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effects": ["write", "read"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.agents.settings.mutate"
+          }
+        },
+        {
+          "id": "yomni.agents.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.agents.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "yomni.agents.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "yomni.agents.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "yomni.agents.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "yomni.agents.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "yomni.agents.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "yomni.agents.source.list",
+          "title": "List available agents and teams",
+          "description": "List available agents and teams",
+          "locales": {
+            "zh": {
+              "title": "列出可用智能体与团队",
+              "description": "列出可用智能体与团队"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.executors.source",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.agents.source.changed",
+          "title": "Observe agent and team changes",
+          "description": "Observe changes to available agents and teams.",
+          "locales": {
+            "zh": {
+              "title": "订阅智能体与团队变化",
+              "description": "订阅可用智能体与团队的变化。"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "observe",
+          "scope": "global",
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.executors.source",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.agents.source.resolve",
+          "title": "Read a selected execution policy",
+          "description": "Read a selected execution policy",
+          "locales": {
+            "zh": {
+              "title": "读取所选执行策略",
+              "description": "读取所选执行策略"
+            }
+          },
+          "group": {
+            "id": "yomni.agents",
+            "title": "Agents and teams",
+            "locales": {
+              "zh": {
+                "title": "智能体与团队"
+              }
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.executors.source",
+            "operation": "resolve"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.agents.settings.read",
+          "title": "读取智能体设置",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["yomni.storage.read", "yomni.runs.delegate"],
+          "inputSchema": {
+            "type": "object",
+            "properties": {},
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.agents.settings.save",
+          "title": "保存智能体设置",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.runs.delegate",
+            "yomni.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "scope": {
+                "enum": ["personal", "project"]
+              },
+              "profile": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "kind": {
+                    "enum": ["agent", "team"]
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32000
+                  },
+                  "icon": {
+                    "enum": [
+                      "bot",
+                      "code",
+                      "compass",
+                      "book",
+                      "sparkles",
+                      "users"
+                    ]
+                  },
+                  "archived": {
+                    "type": "boolean"
+                  },
+                  "members": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+                    },
+                    "maxItems": 32,
+                    "uniqueItems": true
+                  },
+                  "tools": {
+                    "anyOf": [
+                      {
+                        "const": "inherit"
+                      },
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "maxItems": 256,
+                        "uniqueItems": true
+                      }
+                    ]
+                  },
+                  "selection": {
+                    "type": "object",
+                    "properties": {
+                      "profileId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "reasoningEffort": {
+                        "enum": [
+                          "none",
+                          "minimal",
+                          "low",
+                          "medium",
+                          "high",
+                          "xhigh",
+                          "max",
+                          "default"
+                        ]
+                      },
+                      "cliReasoning": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["profileId", "model", "reasoningEffort"],
+                    "additionalProperties": false
+                  },
+                  "limits": {
+                    "type": "object",
+                    "properties": {
+                      "maxSteps": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "maxTokens": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "maxDurationMs": {
+                        "type": "integer",
+                        "minimum": 1
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "description",
+                  "kind",
+                  "prompt",
+                  "members",
+                  "archived"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": ["revision", "scope", "profile"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "id": "yomni.agents.settings.mutate",
+          "title": "调整智能体配置",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.runs.delegate",
+            "yomni.storage.write"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "revision": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "scope": {
+                "enum": ["personal", "project"]
+              },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+              },
+              "operation": {
+                "enum": ["copy", "archive", "override", "reset"]
+              }
+            },
+            "required": ["revision", "scope", "id", "operation"],
+            "additionalProperties": false
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": []
+    }
+  },
+  "settings": {
+    "title": "Agents",
+    "frontend": "settings",
+    "width": "wide",
+    "waitForReady": true,
+    "locales": {
+      "zh-CN": {
+        "title": "智能体"
+      }
+    }
+  },
+  "frontends": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.html"
+    }
+  },
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "yomni.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "delegation": {
+      "contract": "yomni.runs.delegation",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "yomni.agents.tools": {
+      "contract": "yomni.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.agents.source": {
+      "contract": "yomni.executors.source",
+      "apiVersion": 1
+    }
+  },
+  "optionalPermissions": ["yomni.runs.delegate", "yomni.executors.read"],
+  "contributions": ["services"]
+}

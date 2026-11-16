@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { writePluginPackage } from "../../../../tools/test-plugin-package.mjs";
 import { accountPage, setupAdministrator } from "./account-pages.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-settings-command-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-settings-command-"));
 const directory = join(data, "fixture");
 const id = "test.settings-command";
 const command = {
@@ -27,7 +27,7 @@ await writePluginPackage(directory, {
     consumes: {
       commands: [
         {
-          id: "pal.frontend.settings",
+          id: "yomni.frontend.settings",
           reason: "Settings configuration acceptance",
         },
       ],
@@ -72,23 +72,23 @@ try {
     });
   }, directory);
   expect(
-    await page.evaluate(() => window.pal.plugins.importDirectory()),
+    await page.evaluate(() => window.yomni.plugins.importDirectory()),
   ).toMatchObject({ ok: true });
   expect(
     await page.evaluate(async (id) => {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) return ticket;
-      return window.pal.plugins.setEnabled(id, true, ticket.value.token);
+      return window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }, id),
   ).toMatchObject({ ok: true });
   const surface = await page.evaluate(async (id) => {
-    const surface = await window.pal.surfaces.mount({
+    const surface = await window.yomni.surfaces.mount({
       kind: "settings",
       id,
       projectId: null,
       locale: "en",
     });
-    await window.pal.surfaces.layout(surface, {
+    await window.yomni.surfaces.layout(surface, {
       x: 400,
       y: 160,
       width: 640,
@@ -109,7 +109,7 @@ try {
               .getAllWebContents()
               .find(
                 (w) =>
-                  w.getURL().startsWith("pal-plugin-ui://") &&
+                  w.getURL().startsWith("yomni-plugin-ui://") &&
                   w.getURL().includes("settings.html"),
               )?.id,
         );
@@ -126,21 +126,21 @@ try {
     );
   expect(
     await execute(
-      `palPlugin.command.execute(${JSON.stringify(command.id)},{text:"a\\nb"})`,
+      `yomniPlugin.command.execute(${JSON.stringify(command.id)},{text:"a\\nb"})`,
     ),
   ).toEqual({ text: "a\nb" });
-  expect(await execute("typeof palPlugin.settings.action")).toBe("undefined");
+  expect(await execute("typeof yomniPlugin.settings.action")).toBe("undefined");
   expect(
     await execute(
-      `palPlugin.command.execute(${JSON.stringify(id + ".unknown")},{}).then(()=>false,()=>true)`,
+      `yomniPlugin.command.execute(${JSON.stringify(id + ".unknown")},{}).then(()=>false,()=>true)`,
     ),
   ).toBe(true);
   expect(
     await execute(
-      `(async()=>{const s=await palPlugin.settings.read();await palPlugin.settings.save(s.revision,{greeting:"saved"});return (await palPlugin.settings.read()).values.greeting})()`,
+      `(async()=>{const s=await yomniPlugin.settings.read();await yomniPlugin.settings.save(s.revision,{greeting:"saved"});return (await yomniPlugin.settings.read()).values.greeting})()`,
     ),
   ).toBe("saved");
-  await page.evaluate((surface) => window.pal.surfaces.close(surface), surface);
+  await page.evaluate((surface) => window.yomni.surfaces.close(surface), surface);
   console.log(
     "Settings desktop acceptance passed: command, rejection, config read/save, no old action bridge.",
   );

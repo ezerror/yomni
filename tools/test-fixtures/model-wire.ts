@@ -12,7 +12,7 @@ async function wire(
   > = {
     id: "fixture",
     name: "Fixture",
-    provider: protocol === "openai-chat" ? "pal-api" : "anthropic",
+    provider: protocol === "openai-chat" ? "yomni-api" : "anthropic",
     api:
       protocol === "openai-chat" ? "openai-completions" : "anthropic-messages",
     baseUrl: "https://fixture.test/v1",

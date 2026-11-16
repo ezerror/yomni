@@ -19,7 +19,7 @@ afterEach(async () => {
   );
 });
 async function fixture() {
-  const dir = await mkdtemp(join(tmpdir(), "pal-embedding-profile-"));
+  const dir = await mkdtemp(join(tmpdir(), "yomni-embedding-profile-"));
   paths.push(dir);
   const path = join(dir, "profiles.json");
   return {

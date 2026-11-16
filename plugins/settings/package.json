@@ -5,7 +5,7 @@
   "description": "Application settings composition",
   "license": "GPL-3.0-only",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -31,10 +31,10 @@
     "react-i18next": "^17.0.13",
     "i18next": "^26.4.2"
   },
-  "pal": {
-    "id": "pal.settings",
+  "yomni": {
+    "id": "yomni.settings",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   }
 }

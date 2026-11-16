@@ -38,7 +38,7 @@ export function FileOpenControl({
     setTerminal(false);
     if (active)
       void api.command
-        .isAvailable("pal.terminal.open")
+        .isAvailable("yomni.terminal.open")
         .then((available) => {
           if (alive) setTerminal(available);
         })

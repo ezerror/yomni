@@ -137,7 +137,7 @@ export const createDingtalkAdapter: ChannelAdapterFactory = (account, host) => {
         ...jsonBody({
           clientId: appKey(),
           clientSecret: appSecret(),
-          ua: "pal",
+          ua: "yomni",
           subscriptions: [{ type: "CALLBACK", topic: ROBOT_TOPIC }],
         }),
         headers: {

@@ -2,199 +2,199 @@
   "format": 1,
   "plugins": [
     {
-      "id": "pal.system-components",
+      "id": "yomni.system-components",
       "directory": "system-components",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/system-components"
     },
     {
-      "id": "pal.web-computer-tools",
+      "id": "yomni.web-computer-tools",
       "directory": "web-computer-tools",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/web-computer-tools"
     },
     {
-      "id": "pal.knowledge-tools",
+      "id": "yomni.knowledge-tools",
       "directory": "knowledge-tools",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/knowledge-tools"
     },
     {
-      "id": "pal.assistant-tools",
+      "id": "yomni.assistant-tools",
       "directory": "assistant-tools",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/assistant-tools"
     },
     {
-      "id": "pal.model-connections",
+      "id": "yomni.model-connections",
       "directory": "model-connections",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/model-connections"
     },
     {
-      "id": "pal.automation-tools",
+      "id": "yomni.automation-tools",
       "directory": "automation-tools",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/automation-tools"
     },
     {
-      "id": "pal.creative-tools",
+      "id": "yomni.creative-tools",
       "directory": "creative-tools",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/creative-tools"
     },
     {
-      "id": "pal.development-tools",
+      "id": "yomni.development-tools",
       "directory": "development-tools",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/development-tools"
     },
     {
-      "id": "pal.channels",
+      "id": "yomni.channels",
       "directory": "channels",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/channels"
     },
     {
-      "id": "pal.agents",
+      "id": "yomni.agents",
       "directory": "agents",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/agents"
     },
     {
-      "id": "pal.browser",
+      "id": "yomni.browser",
       "directory": "browser",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/browser"
     },
     {
-      "id": "pal.computer-use",
+      "id": "yomni.computer-use",
       "directory": "computer-use",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/computer-use"
     },
     {
-      "id": "pal.default-agent",
+      "id": "yomni.default-agent",
       "directory": "default-agent",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/default-agent"
     },
     {
-      "id": "pal.file-manager",
+      "id": "yomni.file-manager",
       "directory": "file-manager",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/file-manager"
     },
     {
-      "id": "pal.filesystem",
+      "id": "yomni.filesystem",
       "directory": "filesystem",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/filesystem"
     },
     {
-      "id": "pal.git",
+      "id": "yomni.git",
       "directory": "git",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/git"
     },
     {
-      "id": "pal.hooks",
+      "id": "yomni.hooks",
       "directory": "hooks",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/hooks"
     },
     {
-      "id": "pal.imagegen",
+      "id": "yomni.imagegen",
       "directory": "imagegen",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/imagegen"
     },
     {
-      "id": "pal.interaction",
+      "id": "yomni.interaction",
       "directory": "interaction",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/interaction"
     },
     {
-      "id": "pal.knowledge",
+      "id": "yomni.knowledge",
       "directory": "knowledge",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/knowledge"
     },
     {
-      "id": "pal.memory",
+      "id": "yomni.memory",
       "directory": "memory",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/memory"
     },
     {
-      "id": "pal.notifications",
+      "id": "yomni.notifications",
       "directory": "notifications",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/notifications"
     },
     {
-      "id": "pal.pets",
+      "id": "yomni.pets",
       "directory": "pets",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/pets"
     },
     {
-      "id": "pal.project-actions",
+      "id": "yomni.project-actions",
       "directory": "project-actions",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/project-actions"
     },
     {
-      "id": "pal.prompt-manager",
+      "id": "yomni.prompt-manager",
       "directory": "prompt-manager",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/prompt-manager"
     },
     {
-      "id": "pal.scheduler",
+      "id": "yomni.scheduler",
       "directory": "scheduler",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/scheduler"
     },
     {
-      "id": "pal.search",
+      "id": "yomni.search",
       "directory": "search",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/search"
     },
     {
-      "id": "pal.terminal",
+      "id": "yomni.terminal",
       "directory": "terminal",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/terminal"
     },
     {
-      "id": "pal.todo",
+      "id": "yomni.todo",
       "directory": "todo",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/todo"
     },
     {
-      "id": "pal.usage",
+      "id": "yomni.usage",
       "directory": "usage",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/usage"
     },
     {
-      "id": "pal.voice-input",
+      "id": "yomni.voice-input",
       "directory": "voice-input",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/voice-input"
     },
     {
-      "id": "pal.websearch",
+      "id": "yomni.websearch",
       "directory": "websearch",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/websearch"
     },
     {
-      "id": "pal.worktrees",
+      "id": "yomni.worktrees",
       "directory": "worktrees",
       "repository": "ezerror/yomni",
       "sourceDirectory": "plugins/worktrees"

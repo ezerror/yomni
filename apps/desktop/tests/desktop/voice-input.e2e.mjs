@@ -10,7 +10,7 @@ if (!cache) throw new Error("Provide an installed local speech model cache");
 const artifacts = resolve("artifacts/voice-input");
 await mkdir(artifacts, { recursive: true });
 const data = await mkdtemp(join(artifacts, "desktop-profile-"));
-const storage = join(data, "plugin-storage", "pal.voice-input");
+const storage = join(data, "plugin-storage", "yomni.voice-input");
 await mkdir(storage, { recursive: true });
 await symlink(cache, join(storage, "sensevoice"), "junction");
 const source = process.env.VOICE_MODEL_SOURCE ?? "hf-mirror.com";
@@ -49,12 +49,12 @@ try {
     });
   }, resolve("../../plugins/voice-input"));
   await page.evaluate(async () => {
-    const imported = await window.pal.plugins.importDirectory();
+    const imported = await window.yomni.plugins.importDirectory();
     if (!imported.ok) throw Error(JSON.stringify(imported));
-    const config = await window.pal.plugins.config("pal.voice-input");
+    const config = await window.yomni.plugins.config("yomni.voice-input");
     if (!config.ok) throw Error(JSON.stringify(config));
-    const saved = await window.pal.plugins.saveConfig({
-      id: "pal.voice-input",
+    const saved = await window.yomni.plugins.saveConfig({
+      id: "yomni.voice-input",
 
       revision: config.value.revision,
       overrides: {
@@ -66,13 +66,13 @@ try {
       },
     });
     if (!saved.ok) throw Error(JSON.stringify(saved));
-    const ticket = await window.pal.plugins.prepareEnable(
-      "pal.voice-input",
+    const ticket = await window.yomni.plugins.prepareEnable(
+      "yomni.voice-input",
       true,
     );
     if (!ticket.ok) throw Error(JSON.stringify(ticket));
-    const enabled = await window.pal.plugins.setEnabled(
-      "pal.voice-input",
+    const enabled = await window.yomni.plugins.setEnabled(
+      "yomni.voice-input",
       true,
       ticket.value.token,
     );

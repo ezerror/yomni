@@ -5,7 +5,7 @@ import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-const data = await mkdtemp(join(tmpdir(), "pal-new-conversation-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-new-conversation-"));
 await mkdir(join(data, "plugins"));
 const artifacts = resolve("artifacts/desktop/new-conversation");
 await mkdir(artifacts, { recursive: true });
@@ -99,7 +99,7 @@ try {
       filePaths: [directory],
     });
   }, data);
-  await page.evaluate(() => window.pal.projects.createDirectory("Picker test"));
+  await page.evaluate(() => window.yomni.projects.createDirectory("Picker test"));
   await page.reload();
   await page.locator(".composer-project-trigger").click();
   await expect
@@ -150,7 +150,7 @@ try {
     "Imported project",
   );
   const importedId = await page.evaluate(
-    async () => (await window.pal.projects.list()).activeId,
+    async () => (await window.yomni.projects.list()).activeId,
   );
   await page.locator(".composer-project-trigger").click();
   await page
@@ -162,7 +162,7 @@ try {
   );
   await page.screenshot({ path: join(artifacts, "centered.png") });
   const result = await page.evaluate(() =>
-    window.pal.conversations.create("default"),
+    window.yomni.conversations.create("default"),
   );
   assert.ok(result.ok);
   const conversation = result.value;
@@ -202,13 +202,13 @@ try {
     JSON.stringify([conversation, retained]),
   );
   const removed = await page.evaluate(
-    (id) => window.pal.projects.remove(id),
+    (id) => window.yomni.projects.remove(id),
     importedId,
   );
   assert.ok(removed.ok, JSON.stringify(removed));
   assert.deepEqual(JSON.parse(await readFile(retainedPath, "utf8")), retained);
   assert.ok(
-    !(await page.evaluate(() => window.pal.projects.list())).items.some(
+    !(await page.evaluate(() => window.yomni.projects.list())).items.some(
       (project) => project.id === importedId,
     ),
   );

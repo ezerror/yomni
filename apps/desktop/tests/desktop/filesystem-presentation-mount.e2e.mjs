@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { bundledPluginPath } from "./bundled-plugins.mjs";
 const source = await readFile(
   process.env.YOMNI_TEST_FILE_MODULE ??
-    process.env.PAL_TEST_FILE_MODULE ??
+    process.env.YOMNI_TEST_FILE_MODULE ??
     bundledPluginPath("filesystem", "dist/ui/write-result.js"),
   "utf8",
 );
@@ -129,7 +129,7 @@ try {
   assert.ok(
     await page.evaluate(() =>
       window.calls.every(
-        (call) => call.id === "pal.filesystem.presentation.read",
+        (call) => call.id === "yomni.filesystem.presentation.read",
       ),
     ),
   );

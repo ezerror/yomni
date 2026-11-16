@@ -13,7 +13,7 @@ import {
 const artifacts = resolve("artifacts/desktop", `welcome-refresh-${Date.now()}`);
 await mkdir(artifacts, { recursive: true });
 const data = await mkdtemp(join(artifacts, "profile-"));
-const memoryPath = join(data, "data/plugins/storage/pal.memory/memory.json");
+const memoryPath = join(data, "data/plugins/storage/yomni.memory/memory.json");
 let completed = false;
 let polls = 0;
 const server = createServer((request, response) => {
@@ -28,7 +28,7 @@ const server = createServer((request, response) => {
   }
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-await mkdir(join(data, "data/plugins/storage/pal.memory"), { recursive: true });
+await mkdir(join(data, "data/plugins/storage/yomni.memory"), { recursive: true });
 await writeFile(
   memoryPath,
   JSON.stringify({
@@ -87,8 +87,8 @@ try {
 
   // Activate the real bundled memory owner through its ordinary UI request.
   await page.evaluate(() =>
-    globalThis.palPlatform.ui.uiRequest({
-      id: "pal.memory.panel",
+    globalThis.yomniPlatform.ui.uiRequest({
+      id: "yomni.memory.panel",
       sessionId: "",
       locale: "en",
     }),
@@ -165,7 +165,7 @@ try {
       page.evaluate(
         () =>
           globalThis.__welcomeChanges.filter(
-            (event) => event.owner === "pal.memory",
+            (event) => event.owner === "yomni.memory",
           ).length,
       ),
     )
@@ -211,7 +211,7 @@ try {
   const closed = app.waitForEvent("close");
   void nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     "application",
     "quit",
   ).catch(() => {});
@@ -241,7 +241,7 @@ try {
     const closed = app.waitForEvent("close", { timeout: 10000 });
     void nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "application",
       "quit",
     ).catch(() => {});

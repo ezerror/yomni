@@ -4,7 +4,7 @@
   "type": "module",
   "description": "读取本地文件，预览并应用文件创建、文本替换及按行复制或剪切。",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -51,11 +51,11 @@
     "word-extractor": "1.0.4"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.filesystem",
+  "yomni": {
+    "id": "yomni.filesystem",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

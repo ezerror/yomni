@@ -2,7 +2,7 @@ import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provi
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTools } from "@yomni/plugin-sdk/agent";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { ComputerService } from "./service";
 
 let service: ComputerService | undefined;
@@ -17,7 +17,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         async run(input, execution) {
           const context = execution.context;
           context.signal.throwIfAborted();
-          const operation = declaration.id.slice("pal.computer-use.".length);
+          const operation = declaration.id.slice("yomni.computer-use.".length);
           if (operation === "status") return runtime.status(context);
           if (operation === "install") return runtime.install(context);
           if (operation === "stop") return runtime.stop();
@@ -36,10 +36,10 @@ const activateContributions: PluginModule["activate"] = async (host) => {
     settings: {
       timeoutMs: 120000,
       commands: [
-        "pal.computer-use.status",
-        "pal.computer-use.install",
-        "pal.computer-use.stop",
-        "pal.computer-use.resume",
+        "yomni.computer-use.status",
+        "yomni.computer-use.install",
+        "yomni.computer-use.stop",
+        "yomni.computer-use.resume",
       ],
     },
     tools: declaredTools(manifest).map((definition) => ({
@@ -53,7 +53,7 @@ const activateContributions: PluginModule["activate"] = async (host) => {
         return host
           .command(context)
           .execute(
-            "pal.computer-use." + definition.id.slice("computer_".length),
+            "yomni.computer-use." + definition.id.slice("computer_".length),
             input,
           );
       },

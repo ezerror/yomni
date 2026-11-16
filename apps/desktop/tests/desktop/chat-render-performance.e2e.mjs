@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-const data = await mkdtemp(join(tmpdir(), "pal-long-chat-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-long-chat-"));
 await mkdir(join(data, "sessions/conversations"), { recursive: true });
 const now = new Date().toISOString(),
   id = randomUUID();

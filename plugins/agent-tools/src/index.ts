@@ -1,4 +1,4 @@
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import type {
   PluginModule,
   PluginServiceMethod,
@@ -37,7 +37,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: declaration.declarations.provides
       .permissions as readonly PluginPermissionDefinition[],
     services: {
-      "pal.agent-tools.authorizations": {
+      "yomni.agent-tools.authorizations": {
         ...TOOL_AUTHORIZATIONS_CONTRACT,
         methods: {
           claim: {
@@ -47,59 +47,59 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
       },
-      "pal.agent-tools.catalog": {
+      "yomni.agent-tools.catalog": {
         ...AGENT_TOOLS_CATALOG_CONTRACT,
         methods: {
-          settings: method("pal.agent-tools.read", (input, context) =>
+          settings: method("yomni.agent-tools.read", (input, context) =>
             owner.settings(input, context),
           ),
-          approvals: method("pal.agent-tools.read", () =>
+          approvals: method("yomni.agent-tools.read", () =>
             owner.approvals.snapshot(),
           ),
-          view: method("pal.agent-tools.read", (input, context) =>
+          view: method("yomni.agent-tools.read", (input, context) =>
             owner.view(input, context),
           ),
-          presentation: method("pal.agent-tools.read", (input, context) =>
+          presentation: method("yomni.agent-tools.read", (input, context) =>
             owner.presentation(input, context),
           ),
         },
         events: {
           changed: {
-            requiredPermissions: ["pal.agent-tools.read"],
+            requiredPermissions: ["yomni.agent-tools.read"],
             subscribe: (emit) => owner.subscribe(emit),
           },
         },
       },
-      "pal.agent-tools.approvals": {
+      "yomni.agent-tools.approvals": {
         ...AGENT_TOOLS_APPROVALS_CONTRACT,
         methods: {
           request: method(
-            "pal.agent-tools.execute",
+            "yomni.agent-tools.execute",
             (input, context) => owner.requestApproval(input, context),
             125000,
           ),
-          mode: method("pal.agent-tools.execute", () => owner.preferences.mode),
+          mode: method("yomni.agent-tools.execute", () => owner.preferences.mode),
         },
       },
-      "pal.agent-tools.management": {
+      "yomni.agent-tools.management": {
         ...AGENT_TOOLS_MANAGEMENT_CONTRACT,
         methods: {
-          setLoadingMode: method("pal.agent-tools.manage", (input, context) =>
+          setLoadingMode: method("yomni.agent-tools.manage", (input, context) =>
             owner.setLoading(input, context),
           ),
-          setOwnerEnabled: method("pal.agent-tools.manage", (input, context) =>
+          setOwnerEnabled: method("yomni.agent-tools.manage", (input, context) =>
             owner.setOwner(input, context),
           ),
-          setToolsEnabled: method("pal.agent-tools.manage", (input) =>
+          setToolsEnabled: method("yomni.agent-tools.manage", (input) =>
             owner.setToolsEnabled(input),
           ),
-          setApprovalMode: method("pal.agent-tools.manage", (input) =>
+          setApprovalMode: method("yomni.agent-tools.manage", (input) =>
             owner.approvals.mode(
               (input as { mode: Parameters<typeof owner.approvals.mode>[0] })
                 .mode,
             ),
           ),
-          resolveApproval: method("pal.agent-tools.manage", (input) => {
+          resolveApproval: method("yomni.agent-tools.manage", (input) => {
             const value = input as {
               id: string;
               allow: boolean;
@@ -118,26 +118,26 @@ export const activate: PluginModule["activate"] = async (host) => {
               value.remember === true,
             );
           }),
-          revokeApproval: method("pal.agent-tools.manage", (input) =>
+          revokeApproval: method("yomni.agent-tools.manage", (input) =>
             owner.approvals.revoke((input as { id: string }).id),
           ),
         },
       },
-      "pal.agent-tools.execution": {
+      "yomni.agent-tools.execution": {
         ...AGENT_TOOLS_EXECUTION_CONTRACT,
         methods: {
-          open: method("pal.agent-tools.execute", (input, context) =>
+          open: method("yomni.agent-tools.execute", (input, context) =>
             owner.open(input, context),
           ),
-          preview: method("pal.agent-tools.execute", (input, context) =>
+          preview: method("yomni.agent-tools.execute", (input, context) =>
             owner.preview(input, context),
           ),
-          close: method("pal.agent-tools.execute", (input, context) =>
+          close: method("yomni.agent-tools.execute", (input, context) =>
             owner.closeExecution((input as { id: string }).id, context),
           ),
           execute: {
             ...method(
-              "pal.agent-tools.execute",
+              "yomni.agent-tools.execute",
               (input, context) => owner.execute(input, context),
               0,
             ),

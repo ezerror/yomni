@@ -118,7 +118,7 @@ it("keeps disabled, ungranted and role-hidden tools out of discovery and recheck
       title: "Private",
       description: "Private operation",
       inputSchema: {},
-      requiredPermissions: ["pal.fs.write"],
+      requiredPermissions: ["yomni.fs.write"],
     },
     execute: async () => {
       throw new Error("not reachable");

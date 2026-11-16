@@ -27,7 +27,7 @@ async function pending(owner: ConversationOwnerFixture) {
     await readFile(
       join(
         owner.root,
-        "pal.conversation-workflow",
+        "yomni.conversation-workflow",
         "workflow",
         "attachment-cleanup.json",
       ),

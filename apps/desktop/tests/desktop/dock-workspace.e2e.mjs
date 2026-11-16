@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 
-const root = await mkdtemp(join(tmpdir(), "pal-dock-ui-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-dock-ui-"));
 const data = join(root, "profile"),
   project = join(root, "project");
 await Promise.all([mkdir(data), mkdir(project)]);
@@ -43,7 +43,7 @@ try {
   const page = await app.firstWindow();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.waitForFunction(() => !!window.pal?.plugins);
+  await page.waitForFunction(() => !!window.yomni?.plugins);
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async () => ({
       response: 1,
@@ -51,9 +51,9 @@ try {
     });
   });
   await page.evaluate(async () => {
-    for (const id of ["pal.git", "pal.notifications"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.git", "yomni.notifications"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "切换侧栏", exact: true }).click();

@@ -31,12 +31,12 @@ const input = (): ModelRequest => ({
   signal: new AbortController().signal,
 });
 const defaultBinding = {
-  provider: "pal.default-agent",
-  service: "pal.default-agent.runtime",
+  provider: "yomni.default-agent",
+  service: "yomni.default-agent.runtime",
 };
 
 async function harness() {
-  const enabled = new Set(["pal.default-agent"]);
+  const enabled = new Set(["yomni.default-agent"]);
   const runtime = new PluginRuntime(
     new ToolRegistry(),
     (id) => enabled.has(id),
@@ -90,18 +90,18 @@ it("uses the independently built default provider and recognizes cross-bundle re
 
 it("pins a running provider and supports a second loop by changing only the binding", async () => {
   const h = await harness();
-  const root = await mkdtemp(join(tmpdir(), "pal-agent-provider-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-agent-provider-"));
   try {
     const example = join(root, "example");
     await mkdir(example);
-    for (const path of ["pal-manifest.json", "package.json", "src"]) {
+    for (const path of ["yomni-manifest.json", "package.json", "src"]) {
       await cp(
         join(examplePath("pass-through-agent"), path),
         join(example, path),
         { recursive: true },
       );
     }
-    const manifestPath = join(example, "pal-manifest.json");
+    const manifestPath = join(example, "yomni-manifest.json");
     const exampleManifest = JSON.parse(await readFile(manifestPath, "utf8"));
     await writeFile(
       manifestPath,

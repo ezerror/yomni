@@ -9,9 +9,9 @@ type RendererBridge = {
 /** One context identity per renderer, with a separate value for every mounted contribution. */
 function context() {
   const global = globalThis as typeof globalThis & {
-    __palTrustedRenderer?: RendererBridge;
+    __yomniTrustedRenderer?: RendererBridge;
   };
-  const shared = (global.__palTrustedRenderer ??= {});
+  const shared = (global.__yomniTrustedRenderer ??= {});
   return (shared.applicationContext ??=
     React.createContext<ApplicationPlatform | undefined>(undefined));
 }

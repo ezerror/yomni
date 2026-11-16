@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { cachedDevelopmentBuild, sharedPluginCacheRoot } from './shared-plugin-cache.mjs';
 
 async function fixture(t) {
-  const root = await mkdtemp(join(tmpdir(), 'pal-worktree-cache-'));
+  const root = await mkdtemp(join(tmpdir(), 'yomni-worktree-cache-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const a = join(root, 'main');
   const b = join(root, 'branch');
@@ -16,8 +16,8 @@ async function fixture(t) {
   git('init', '-q');
   git('config', 'core.autocrlf', 'false');
   await writeFile(join(a, '.gitignore'), 'dist/\n');
-  await writeFile(join(a, 'package.json'), JSON.stringify({ pal: { manifest: 'pal-manifest.json' } }));
-  await writeFile(join(a, 'pal-manifest.json'), JSON.stringify({ main: 'dist/index.cjs' }));
+  await writeFile(join(a, 'package.json'), JSON.stringify({ yomni: { manifest: 'yomni-manifest.json' } }));
+  await writeFile(join(a, 'yomni-manifest.json'), JSON.stringify({ main: 'dist/index.cjs' }));
   await writeFile(join(a, 'source.js'), 'one');
   await writeFile(join(a, 'lock.json'), 'dependencies');
   git('add', '.');

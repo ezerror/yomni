@@ -61,7 +61,7 @@ it("maps a sign-in vendor onto the models.dev provider that publishes it", () =>
 });
 
 it("opens a signed-in account with every served model selected and catalog facts applied", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-vendor-catalog-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-vendor-catalog-"));
   try {
     const path = join(root, "accounts.json");
     const store = new AccountStore(path, {

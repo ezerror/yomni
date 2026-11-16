@@ -1,6 +1,6 @@
 /** Conversation workspace binding and occupancy, independent of resource type. */
 export const WORKSPACE_BINDING_CONTRACT = {
-  contract: "pal.conversations.workspaces",
+  contract: "yomni.conversations.workspaces",
   apiVersion: 1,
 } as const;
 

@@ -8,6 +8,6 @@ const { manifest } = await buildPlugin(root);
 const { package: pkg, rawDeclaration } = await readPluginDescription(root);
 const requiresHost = inferHostRequirements(root, manifest);
 await writeFile(
-  join(root, pkg.pal.manifest),
+  join(root, pkg.yomni.manifest),
   JSON.stringify({ ...rawDeclaration, requiresHost }, null, 2),
 );

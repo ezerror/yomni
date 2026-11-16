@@ -1,0 +1,317 @@
+import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { _electron as electron, expect } from "@playwright/test";
+import { parse, stringify } from "yaml";
+import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
+import { localAuthFixture } from "./local-auth-fixture.mjs";
+import { resizeNativeWorkbench } from "./native-window.mjs";
+import {
+  nativeContributionCall,
+  nativeServiceCall,
+  prepareAccount,
+  workbenchPage,
+} from "./native-services.mjs";
+
+const desktop = resolve(fileURLToPath(new URL("../../", import.meta.url)));
+const artifacts = join(
+  desktop,
+  "artifacts/desktop",
+  `welcome-backgrounds-${Date.now()}`,
+);
+const profile = join(artifacts, "profile");
+await mkdir(profile, { recursive: true });
+const auth = await localAuthFixture();
+const config = parse(
+  await readFile(join(desktop, "config/default.yml"), "utf8"),
+);
+config.profiles.default.plugins["yomni.user-accounts"].config = auth.config;
+config.profiles.default.plugins["yomni.memory"].enabled = false;
+const configFile = join(artifacts, "fixture.yml");
+await writeFile(configFile, stringify(config));
+const plugins = process.env.YOMNI_TEST_SOURCE_PLUGINS
+  ? resolve(process.env.YOMNI_TEST_SOURCE_PLUGINS)
+  : await prepareBundledPlugins();
+const env = {
+  ...process.env,
+  YOMNI_TEST_DATA: profile,
+  YOMNI_DATA_DIR: profile,
+  YOMNI_DEFAULT_CONFIG: configFile,
+  YOMNI_PLUGINS_DIR: plugins,
+  YOMNI_TRUSTED_CORE_PLUGINS_DIR: plugins,
+  ELECTRON_RENDERER_URL: "",
+};
+for (const key of [
+  "ELECTRON_RUN_AS_NODE",
+  "YOMNI_DEV_BRIDGE_DIR",
+  "YOMNI_CONFIG",
+  "PAL_CONFIG",
+  "PAL_DATA_DIR",
+])
+  delete env[key];
+const result = {
+  artifacts,
+  plugins,
+  sourcePlugins: !!process.env.YOMNI_TEST_SOURCE_PLUGINS,
+  passed: false,
+  checks: [],
+  pageErrors: [],
+};
+let app, page;
+const choices = [
+  ["clouds-and-swallows", "云间飞鸟"],
+  ["paper-hills", "纸艺丘陵"],
+  ["paper-garden", "花枝小鸟"],
+  ["clouds-and-sailboat", "云海纸船"],
+  ["apricot-watercolor", "暖杏水彩"],
+  ["mint-botanical", "薄荷植物"],
+  ["plum-night", "暮紫星空"],
+  ["terracotta-geometry", "陶土几何"],
+  ["monochrome-ink", "黑白水墨"],
+];
+const group = () =>
+  page.getByRole("group", { name: /背景图片|Background image/ });
+async function launch() {
+  app = await electron.launch({
+    args: [join(desktop, "tests/desktop/bootstrap.mjs")],
+    cwd: desktop,
+    env,
+  });
+  page = await workbenchPage(app);
+  page.setDefaultTimeout(15000);
+  page.on("pageerror", (error) => result.pageErrors.push(error.message));
+}
+async function stop() {
+  const pid = await app.evaluate(() => process.pid);
+  await app.evaluate(({ webContents }) => {
+    for (const contents of webContents.getAllWebContents())
+      contents.session.flushStorageData();
+  });
+  await page.goto("about:blank");
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  await app.evaluate(({ app }) => app.exit(0)).catch(() => {});
+  for (let attempt = 0; attempt < 40; attempt++) {
+    try {
+      process.kill(pid, 0);
+    } catch {
+      app = undefined;
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  process.kill(pid);
+  app = undefined;
+}
+async function settings() {
+  await expect(page.locator(".composer textarea")).toBeVisible();
+  await page.waitForTimeout(250);
+  await page.evaluate(() =>
+    window.dispatchEvent(new CustomEvent("yomni.open-settings")),
+  );
+  await page
+    .locator(".settings-nav")
+    .getByRole("button", { name: /^(外观|Appearance)$/ })
+    .click();
+  await expect(group()).toBeVisible();
+}
+async function home() {
+  await page.keyboard.press("Control+n");
+  await expect(page.locator(".workspace.new-conversation")).toBeVisible();
+}
+async function capture(name) {
+  if (name.startsWith("settings-")) await group().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+  await page.screenshot({
+    path: join(artifacts, `${name}.png`),
+    animations: "disabled",
+  });
+}
+async function expectBackground(present) {
+  await expect
+    .poll(() =>
+      page.locator(".workspace.new-conversation").evaluate((node) => {
+        const style = getComputedStyle(node, "::before");
+        return (
+          style.backgroundImage.includes("data:image/webp") &&
+          style.content !== "none"
+        );
+      }),
+    )
+    .toBe(present);
+}
+async function noOverflow() {
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > innerWidth,
+    ),
+    false,
+  );
+  assert.equal(
+    await group().evaluate((node) => node.scrollWidth > node.clientWidth + 1),
+    false,
+  );
+}
+try {
+  await launch();
+  await prepareAccount(page, auth.credentials);
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "zh-CN"));
+  await page.reload();
+  await resizeNativeWorkbench(app, page, 1280, 900);
+  await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
+  await settings();
+  await expect(group().getByRole("button")).toHaveCount(10);
+  await expect(
+    group().getByRole("button", { name: "无背景", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  for (const [id, name] of choices) {
+    const button = group().getByRole("button", { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    assert.equal(
+      await page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem("yomni.theme")).welcomeBackgroundId,
+      ),
+      id,
+    );
+    await expect
+      .poll(() =>
+        button
+          .locator("img")
+          .evaluate((image) => image.complete && image.naturalWidth > 0),
+      )
+      .toBe(true);
+    await home();
+    await expectBackground(true);
+    if (
+      [
+        "clouds-and-swallows",
+        "apricot-watercolor",
+        "mint-botanical",
+        "monochrome-ink",
+      ].includes(id)
+    )
+      await capture(id);
+    await settings();
+  }
+  await noOverflow();
+  await capture("settings-light");
+  await group().getByRole("button", { name: "无背景", exact: true }).click();
+  await home();
+  await expectBackground(false);
+  await capture("none-light");
+  result.checks.push(
+    "all nine thumbnails load and selections render; none removes wallpaper",
+  );
+  await settings();
+  const plum = group().getByRole("button", { name: "暮紫星空", exact: true });
+  await plum.focus();
+  await page.keyboard.press("Enter");
+  await expect(plum).toHaveAttribute("aria-pressed", "true");
+  await home();
+  await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
+  await expect(page.locator(".desktop-appearance").first()).toHaveAttribute(
+    "data-theme",
+    "dark",
+  );
+  await expectBackground(true);
+  await capture("plum-dark");
+  await resizeNativeWorkbench(app, page, 800, 720);
+  await settings();
+  await noOverflow();
+  await capture("settings-dark-narrow");
+  // Full process restart, retaining only this isolated profile.
+  await page.reload();
+  await expect(page.locator(".composer textarea")).toBeVisible();
+  await expectBackground(true);
+  await stop();
+  await launch();
+  await settings();
+  await expect(
+    group().getByRole("button", { name: "暮紫星空", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await home();
+  await expectBackground(true);
+  result.checks.push(
+    "keyboard selection and full process restart restore background",
+  );
+  await settings();
+  await group().getByRole("button", { name: "云间飞鸟", exact: true }).click();
+  await home();
+  await capture("clouds-dark-narrow");
+  // A populated conversation must not retain the welcome artwork.
+  const call = (method, input) =>
+    nativeContributionCall(
+      page,
+      ["yomni.app-shell.workspace"],
+      "workflowWrite",
+      method,
+      input,
+    );
+  const conversation = await call("create", { args: [] });
+  await call("appendUiMessage", {
+    args: [
+      conversation.id,
+      undefined,
+      {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        content: "Background visibility fixture",
+        createdAt: new Date().toISOString(),
+      },
+    ],
+  });
+  await page.evaluate(
+    (sessionId) =>
+      window.dispatchEvent(
+        new CustomEvent("yomni.workbench.open-conversation", {
+          detail: { sessionId },
+        }),
+      ),
+    conversation.id,
+  );
+  await expect(page.locator(".message-row")).toContainText(
+    "Background visibility fixture",
+  );
+  await expect(page.locator(".workspace.new-conversation")).toHaveCount(0);
+  await capture("populated-conversation");
+  result.checks.push("populated conversations exclude welcome background");
+  await settings();
+  await page
+    .getByRole("button", {
+      name: /^(恢复默认|Reset defaults|Restore defaults|Reset)$/i,
+    })
+    .click();
+  await expect(
+    group().getByRole("button", { name: "无背景", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.evaluate(() => localStorage.setItem("yomni.locale", "en"));
+  await page.reload();
+  await settings();
+  await expect(
+    group().getByRole("button", { name: "None", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    group().getByRole("button", { name: "Apricot watercolor", exact: true }),
+  ).toBeVisible();
+  await capture("settings-english");
+  result.checks.push(
+    "reset returns to none; English labels available; narrow layouts do not overflow",
+  );
+  assert.deepEqual(result.pageErrors, []);
+  result.passed = true;
+} catch (error) {
+  result.error = error.stack;
+  process.exitCode = 1;
+  if (page && !page.isClosed()) await capture("failure").catch(() => {});
+} finally {
+  if (app) await stop();
+  await auth.close();
+  await writeFile(
+    join(artifacts, "result.json"),
+    JSON.stringify(result, null, 2),
+  );
+  console.log(JSON.stringify(result, null, 2));
+}
+process.exit(process.exitCode ?? 0);

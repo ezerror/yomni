@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 
 it("copies the ordinary plugin resource tree and runs its Python/SQLite/engine without system Python", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-assistant-resource-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-assistant-resource-"));
   roots.push(root);
   const resources = join(
     root,

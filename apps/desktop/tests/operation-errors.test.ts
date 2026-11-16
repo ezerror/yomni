@@ -12,7 +12,7 @@ describe("operation failure presentation", () => {
     ).toBe("Cannot create process, error code: 267");
     expect(
       operationErrorDetail(
-        "Error: Error invoking remote method 'pal.frontend.action': Error: ENOENT: no such file or directory, realpath 'D:\\moved'",
+        "Error: Error invoking remote method 'yomni.frontend.action': Error: ENOENT: no such file or directory, realpath 'D:\\moved'",
       ),
     ).toContain("ENOENT: no such file or directory");
     expect(operationErrorDetail("\x1b[2Jfailed\x00")).toBe("failed");

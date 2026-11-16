@@ -10,16 +10,16 @@ import type {
 } from "@yomni/contracts/model-profiles";
 import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { activate } from "../src/index";
 
 const owner = parsePluginPackage(pkg, declaration).manifest;
 const modelPermissions = [
-  "pal.models.read",
-  "pal.models.write",
-  "pal.models.use",
-  "pal.models.providers.publish",
-  "pal.models.credentials.read",
+  "yomni.models.read",
+  "yomni.models.write",
+  "yomni.models.use",
+  "yomni.models.providers.publish",
+  "yomni.models.credentials.read",
 ];
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -47,7 +47,7 @@ const input = {
 async function fixture(
   options: { secure?: boolean; restricted?: boolean } = {},
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-model-owner-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-model-owner-"));
   const selected = new Set([owner.id, "test.consumer"]);
   const runtime = new PluginRuntime(
     [],
@@ -67,10 +67,10 @@ async function fixture(
     runtime.add({
       manifest: {
         ...manifest("test.secure"),
-        permissions: ["pal.storage.read", "pal.storage.write"],
+        permissions: ["yomni.storage.read", "yomni.storage.write"],
         provides: {
           "test.secure.storage": {
-            contract: "pal.platform.secure-storage",
+            contract: "yomni.platform.secure-storage",
             apiVersion: 1,
           },
         },
@@ -79,15 +79,15 @@ async function fixture(
         activate: async () => ({
           services: {
             "test.secure.storage": {
-              contract: "pal.platform.secure-storage",
+              contract: "yomni.platform.secure-storage",
               apiVersion: 1,
               methods: {
                 status: {
-                  requiredPermissions: ["pal.storage.read"],
+                  requiredPermissions: ["yomni.storage.read"],
                   call: async () => ({ available: true }),
                 },
                 encrypt: {
-                  requiredPermissions: ["pal.storage.write"],
+                  requiredPermissions: ["yomni.storage.write"],
                   call: async (raw) => {
                     codecs.encrypt++;
                     return {
@@ -96,7 +96,7 @@ async function fixture(
                   },
                 },
                 decrypt: {
-                  requiredPermissions: ["pal.storage.read"],
+                  requiredPermissions: ["yomni.storage.read"],
                   call: async (raw) => {
                     codecs.decrypt++;
                     return {
@@ -119,7 +119,7 @@ async function fixture(
   runtime.add({
     manifest: {
       ...manifest("test.consumer"),
-      permissions: options.restricted ? ["pal.models.read"] : modelPermissions,
+      permissions: options.restricted ? ["yomni.models.read"] : modelPermissions,
       consumes: Object.fromEntries(
         [
           "profiles",
@@ -131,7 +131,7 @@ async function fixture(
         ].map((alias) => [
           alias,
           {
-            contract: `pal.models.${alias}`,
+            contract: `yomni.models.${alias}`,
             apiVersion: 1,
             autoBind: true,
             ...(options.restricted ? { optional: true } : {}),
@@ -156,10 +156,10 @@ async function fixture(
     runtime.add({
       manifest: {
         ...manifest(id),
-        permissions: ["pal.models.providers.publish"],
+        permissions: ["yomni.models.providers.publish"],
         consumes: {
           registry: {
-            contract: "pal.models.providers",
+            contract: "yomni.models.providers",
             apiVersion: 1,
             autoBind: true,
           },
@@ -614,10 +614,10 @@ describe("independent model owner", () => {
     f.runtime.add({
       manifest: {
         ...manifest(probe),
-        permissions: ["pal.models.read"],
+        permissions: ["yomni.models.read"],
         consumes: {
           profiles: {
-            contract: "pal.models.profiles",
+            contract: "yomni.models.profiles",
             apiVersion: 1,
             autoBind: true,
           },

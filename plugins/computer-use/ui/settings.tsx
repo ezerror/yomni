@@ -33,7 +33,7 @@ function Settings() {
   const [feedback, setFeedback] = useState("");
   const t = (zh: string, en: string) => (s.zh ? zh : en);
   const refresh = async () =>
-    setStatus(await yomni.command.execute<Status>("pal.computer-use.status", {}));
+    setStatus(await yomni.command.execute<Status>("yomni.computer-use.status", {}));
   useEffect(() => {
     let alive = true,
       pending = false;
@@ -42,7 +42,7 @@ function Settings() {
       pending = true;
       try {
         const next = await yomni.command.execute<Status>(
-          "pal.computer-use.status",
+          "yomni.computer-use.status",
           {},
         );
         if (alive) setStatus(next);
@@ -66,7 +66,7 @@ function Settings() {
     setStopping(true);
     setError("");
     try {
-      await yomni.command.execute("pal.computer-use." + operation, {});
+      await yomni.command.execute("yomni.computer-use." + operation, {});
       await refresh();
     } catch (cause) {
       setError(String(cause));
@@ -80,7 +80,7 @@ function Settings() {
     setFeedback(t("正在下载并校验驱动…", "Downloading and verifying driver…"));
     try {
       const result = await yomni.command.execute<{ path: string }>(
-        "pal.computer-use.install",
+        "yomni.computer-use.install",
         {},
       );
       change("driverPath", result.path);

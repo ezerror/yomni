@@ -41,9 +41,9 @@ function parseRemove(raw: unknown) {
   return value;
 }
 const permissions = [
-  "pal.browser.control",
-  "pal.fs.write",
-  "pal.composer.write",
+  "yomni.browser.control",
+  "yomni.fs.write",
+  "yomni.composer.write",
 ];
 const scope = (context: ServiceCallContext): ServiceCallScope => ({
   ...(context.projectId ? { projectId: context.projectId } : {}),

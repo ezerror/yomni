@@ -135,7 +135,7 @@ const composerDraftRevision = (key: string): number =>
 
 /** Called only after the host confirms project removal. */
 function discardProjectComposerDrafts(projectId: string): void {
-  const prefix = `pal.composer.draft.v1:${encodeURIComponent(projectId)}:`;
+  const prefix = `yomni.composer.draft.v1:${encodeURIComponent(projectId)}:`;
   removedProjectPrefixes.add(prefix);
   const keys = new Set<string>([composerDraftKey(projectId)]);
   for (const key of cache.keys()) if (key.startsWith(prefix)) keys.add(key);
@@ -151,7 +151,7 @@ function discardProjectComposerDrafts(projectId: string): void {
 }
 
 const belongsToRemovedProject = (key: string): boolean => {
-  const separator = key.indexOf(":", "pal.composer.draft.v1:".length);
+  const separator = key.indexOf(":", "yomni.composer.draft.v1:".length);
   return (
     separator >= 0 && removedProjectPrefixes.has(key.slice(0, separator + 1))
   );
@@ -346,7 +346,7 @@ function requestComposerSubmit(
   return controller;
 }
 function accountStorage(accountKey: string): Storage {
-  const prefix = `pal.composer.account:${encodeURIComponent(accountKey)}:`;
+  const prefix = `yomni.composer.account:${encodeURIComponent(accountKey)}:`;
   const keys = () => Array.from({ length: globalThis.localStorage.length }, (_, index) => globalThis.localStorage.key(index)).filter((key): key is string => !!key?.startsWith(prefix));
   return {
     get length() { return keys().length; }, key: index => keys()[index]?.slice(prefix.length) ?? null,

@@ -109,7 +109,7 @@ const compiled = await build({
 const browser = await chromium.launch({
   channel:
     (process.env.YOMNI_E2E_BROWSER_CHANNEL ??
-      process.env.PAL_E2E_BROWSER_CHANNEL) ||
+      process.env.YOMNI_E2E_BROWSER_CHANNEL) ||
     "chrome",
 });
 try {

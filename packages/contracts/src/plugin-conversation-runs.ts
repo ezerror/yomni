@@ -2,16 +2,16 @@ import type { ConversationExecutorRef } from "./conversation-executors";
 import type { ModelSelection } from "./models";
 
 export const CONVERSATION_RUNS_CONTRACT = {
-  contract: "pal.conversations.runs",
+  contract: "yomni.conversations.runs",
   apiVersion: 1,
 } as const;
 export const CONVERSATION_INTERACTIONS_CONTRACT = {
-  contract: "pal.conversations.interactions",
+  contract: "yomni.conversations.interactions",
   apiVersion: 1,
 } as const;
 /** Interaction providers retain their own validation and settlement lifecycle. */
 export const RUN_QUESTIONS_CONTRACT = {
-  contract: "pal.run.questions",
+  contract: "yomni.run.questions",
   apiVersion: 1,
 } as const;
 

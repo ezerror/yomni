@@ -5,7 +5,7 @@
   "description": "Personal accounts with Supabase email and social sign-in",
   "license": "MIT",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist"
   ],
   "exports": "./dist/index.cjs",
@@ -37,11 +37,11 @@
     "vitest": "^3.2.7",
     "zod": "^3.24.1"
   },
-  "pal": {
-    "id": "pal.user-accounts",
+  "yomni": {
+    "id": "yomni.user-accounts",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "repository": {
     "type": "git",

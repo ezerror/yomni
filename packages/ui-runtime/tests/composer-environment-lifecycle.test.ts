@@ -88,7 +88,7 @@ const descriptor = (id: string, owner = id) =>
   ({
     id,
     owner,
-    slot: "pal.composer.environment",
+    slot: "yomni.composer.environment",
     requiredPermissions: [],
     actions: [],
   }) as PluginUiDescriptor;
@@ -122,7 +122,7 @@ it("does not re-read environment views for unrelated notifications or equivalent
   await flush();
   render();
   expect(hooks.read).toHaveBeenCalledTimes(1);
-  for (const owner of ["pal.memory", "pal.channels"]) {
+  for (const owner of ["yomni.memory", "yomni.channels"]) {
     hooks.context.revisions = { ...hooks.context.revisions, [owner]: 1 };
     hooks.descriptors = hooks.descriptors.map((item) => ({
       ...item,

@@ -1,6 +1,6 @@
 export interface AppRelease {
   format: 1;
-  repository: "ezerror/yomni" | "ezerror/pal";
+  repository: "ezerror/yomni" | "ezerror/yomni";
   channel: "stable";
   version: string;
   publishedAt: string;
@@ -47,10 +47,10 @@ export interface AppUpdateApi {
 }
 
 export const APP_UPDATE_QUERY_CONTRACT = {
-  contract: "pal.updates.query",
+  contract: "yomni.updates.query",
   apiVersion: 1,
 } as const;
 export const APP_UPDATE_OPERATIONS_CONTRACT = {
-  contract: "pal.updates.operations",
+  contract: "yomni.updates.operations",
   apiVersion: 1,
 } as const;

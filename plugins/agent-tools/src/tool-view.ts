@@ -42,7 +42,7 @@ export async function toolView(
         ? Object.entries(row.manifest.provides ?? {})
             .filter(
               ([, offer]) =>
-                offer.contract === "pal.conversations.workflow.query" &&
+                offer.contract === "yomni.conversations.workflow.query" &&
                 offer.apiVersion === 1 &&
                 (offer.transport ?? "clone") === "clone",
             )
@@ -133,7 +133,7 @@ export async function toolView(
   context.signal.throwIfAborted();
   return {
     request: {
-      id: `pal.agent-tools.ui.tool.${input.phase}`,
+      id: `yomni.agent-tools.ui.tool.${input.phase}`,
       sessionId: conversation.id,
       locale: input.locale,
       toolCallId: call.id,

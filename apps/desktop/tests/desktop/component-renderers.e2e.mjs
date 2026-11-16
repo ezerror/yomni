@@ -5,7 +5,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import assert from "node:assert/strict";
-const data = await mkdtemp(join(tmpdir(), "pal-renderers-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-renderers-"));
 const plugins = bundledPluginPath("");
 const replies = [];
 let count = 0;
@@ -92,7 +92,7 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Fixture",
         protocol: "openai-chat",
         baseUrl,
@@ -228,7 +228,7 @@ try {
       )
       .toBeLessThan(1);
   }
-  assert.match(replies[1].output, /HELLO_Pal/);
+  assert.match(replies[1].output, /HELLO_Yomni/);
   assert.deepEqual(errors, []);
   console.log(
     "PASS: real plugin React question, preserved draft, approval preview, terminal input, and sidebar context menus; no renderer errors",

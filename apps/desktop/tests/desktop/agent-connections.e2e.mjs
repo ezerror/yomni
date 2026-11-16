@@ -2,7 +2,7 @@ import { _electron as electron, expect } from "@playwright/test";
 import { mkdtemp, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-const data = await mkdtemp(join(tmpdir(), "pal-connections-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-connections-"));
 let app;
 try {
   app = await electron.launch({
@@ -10,7 +10,7 @@ try {
     env: { ...process.env, YOMNI_TEST_DATA: data, ELECTRON_RENDERER_URL: "" },
   });
   const page = await app.firstWindow();
-  await page.waitForFunction(() => Boolean(window.pal));
+  await page.waitForFunction(() => Boolean(window.yomni));
   await page.getByRole("button", { name: "设置", exact: true }).click();
   await page
     .locator(".settings-nav")
@@ -23,7 +23,7 @@ try {
   await page
     .getByLabel("CLI 程序路径", { exact: true })
     .fill(
-      (process.env.YOMNI_CODEX_PATH ?? process.env.PAL_CODEX_PATH) || "codex",
+      (process.env.YOMNI_CODEX_PATH) || "codex",
     );
   await page
     .getByRole("button", { name: "检测连接并获取模型", exact: true })
@@ -34,10 +34,10 @@ try {
   await page.locator(".connection-model-option input").first().check();
   await page.getByRole("button", { name: "保存服务", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  const connections = await page.evaluate(() => window.pal.connections.list());
+  const connections = await page.evaluate(() => window.yomni.connections.list());
   expect(connections).toHaveLength(1);
   expect(connections[0].models).toHaveLength(1);
-  const profiles = await page.evaluate(() => window.pal.models.listProfiles());
+  const profiles = await page.evaluate(() => window.yomni.models.listProfiles());
   expect(profiles[0].connection.kind).toBe("agent");
   expect(
     profiles[0].modelConfigurations[connections[0].models[0]].reasoningEfforts
@@ -58,10 +58,10 @@ try {
       exact: true,
     }),
   ).toBeVisible();
-  if ((process.env.YOMNI_CODEX_LIVE ?? process.env.PAL_CODEX_LIVE) === "1") {
+  if ((process.env.YOMNI_CODEX_LIVE) === "1") {
     const result = await page.evaluate(async () => {
-      const [profile] = await window.pal.models.listProfiles();
-      const conversation = await window.pal.conversations
+      const [profile] = await window.yomni.models.listProfiles();
+      const conversation = await window.yomni.conversations
         .create("default")
         .then((result) => result.value);
       const selection = {
@@ -79,7 +79,7 @@ try {
             off();
             reject(new Error("Live CLI smoke timed out"));
           }, 120000);
-          const off = window.pal.runs.onEvent((event) => {
+          const off = window.yomni.runs.onEvent((event) => {
             if (event.sessionId !== conversation.id) return;
             if (event.type === "run.completed") {
               clearTimeout(timer);
@@ -92,7 +92,7 @@ try {
               reject(new Error(event.message));
             }
           });
-          window.pal.runs
+          window.yomni.runs
             .start({
               sessionId: conversation.id,
               projectId: "default",
@@ -118,7 +118,7 @@ try {
           off();
           reject(new Error("Live queued CLI smoke timed out"));
         }, 120000);
-        const off = window.pal.runs.onEvent((event) => {
+        const off = window.yomni.runs.onEvent((event) => {
           if (event.sessionId !== conversation.id) return;
           if (event.type === "run.failed") {
             clearTimeout(timer);
@@ -135,7 +135,7 @@ try {
           }
         });
         try {
-          const startedResult = await window.pal.runs.start({
+          const startedResult = await window.yomni.runs.start({
             sessionId: conversation.id,
             projectId: "default",
             selection,
@@ -143,7 +143,7 @@ try {
               "Reply with only FIRST. Do not use tools, read files, or modify anything.",
           });
           if (!startedResult.ok) throw new Error(startedResult.error.message);
-          const queuedResult = await window.pal.runs.enqueue({
+          const queuedResult = await window.yomni.runs.enqueue({
             runId: startedResult.value.runId,
             sessionId: conversation.id,
             projectId: "default",
@@ -158,7 +158,7 @@ try {
         }
       });
       const processEvents = [];
-      const offProcess = window.pal.runs.onEvent((event) => {
+      const offProcess = window.yomni.runs.onEvent((event) => {
         if (
           event.sessionId === conversation.id &&
           ["tool.started", "tool.finished", "model.thinking.delta"].includes(
@@ -171,7 +171,7 @@ try {
         "Use the terminal tool to run pwd once, then reply with the working directory. Do not modify files.",
       );
       offProcess();
-      const saved = await window.pal.conversations
+      const saved = await window.yomni.conversations
         .get(conversation.id)
         .then((result) => result.value);
       return {

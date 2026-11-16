@@ -58,7 +58,7 @@ describe("direct image input", () => {
   });
 
   it("resolves attachment bytes for a transient request, leaving stored messages unchanged", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-user-image-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-user-image-"));
     try {
       const attachments = await createAttachmentClient(root);
       const file = await attachments.upload("image.png", Buffer.from([1, 2]));
@@ -125,7 +125,7 @@ describe("direct image input", () => {
   });
 
   it("adds persisted browser context to historical model input without changing visible messages", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-annotation-input-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-annotation-input-"));
     try {
       const attachments = await createAttachmentClient(root);
       const annotation = {
@@ -195,7 +195,7 @@ describe("direct image input", () => {
   });
 
   it("does not decode image attachments as text for the attachment_read tool", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-image-read-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-image-read-"));
     try {
       const attachments = await createAttachmentClient(root);
       const file = await attachments.upload("image.png", Buffer.from([1, 2]));
@@ -208,7 +208,7 @@ describe("direct image input", () => {
   });
 
   it("uses exact catalog capability unless an explicit per-model override exists", async () => {
-    const root = await mkdtemp(join(tmpdir(), "pal-model-images-"));
+    const root = await mkdtemp(join(tmpdir(), "yomni-model-images-"));
     const { client: service, close } = await modelOwnerFixture(root, {
       list: async () => ({
         source: "fixture",

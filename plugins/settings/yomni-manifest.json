@@ -1,0 +1,146 @@
+{
+  "title": "Settings",
+  "category": "system",
+  "permissions": [
+    "yomni.plugins.read",
+    "yomni.app-shell.appearance.read",
+    "yomni.app-shell.appearance.write"
+  ],
+  "consumes": {
+    "pluginCatalog": {
+      "contract": "yomni.plugins.catalog",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "pluginAssets": {
+      "contract": "yomni.plugins.assets",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "appearance": {
+      "contract": "yomni.app-shell.appearance",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "kinds": [
+        {
+          "id": "yomni.settings.section",
+          "version": 1,
+          "mode": "ui",
+          "contextSchema": {
+            "type": "object",
+            "properties": {
+              "locale": {
+                "type": "string"
+              },
+              "projectId": {
+                "type": "string"
+              },
+              "sessionId": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "contentSchema": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "icon": {
+                "type": "string"
+              },
+              "order": {
+                "type": "number"
+              },
+              "locales": {
+                "type": "object"
+              },
+              "component": {
+                "type": "object",
+                "properties": {
+                  "module": {
+                    "type": "string"
+                  },
+                  "export": {
+                    "type": "string"
+                  }
+                },
+                "required": ["module", "export"],
+                "additionalProperties": false
+              },
+              "props": {
+                "type": "object"
+              }
+            },
+            "required": ["title", "component", "props"],
+            "additionalProperties": false
+          }
+        }
+      ],
+      "slots": [
+        {
+          "id": "yomni.settings.sections",
+          "version": 1,
+          "kind": {
+            "id": "yomni.settings.section",
+            "version": 1
+          }
+        },
+        {
+          "id": "yomni.settings.general.panels",
+          "version": 1,
+          "kind": {
+            "id": "yomni.settings.section",
+            "version": 1
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.settings.page",
+          "target": {
+            "kind": "yomni.app-shell.settings-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "optionalPermissions": [
+    "yomni.app-shell.appearance.read",
+    "yomni.app-shell.appearance.write"
+  ],
+  "requiresHost": {
+    "yomni.ui.workbench.hostRenderer": 2
+  }
+}

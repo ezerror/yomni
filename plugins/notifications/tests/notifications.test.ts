@@ -26,12 +26,12 @@ afterEach(async () => {
   for (const close of cleanup.splice(0).reverse()) await close();
 });
 async function fixture() {
-  const root = await mkdtemp(join(tmpdir(), "pal-notifications-owner-")),
+  const root = await mkdtemp(join(tmpdir(), "yomni-notifications-owner-")),
     enabled = new Set([
-      "pal.notifications",
+      "yomni.notifications",
       "example.publisher",
       "example.ui",
-      "pal.plugins",
+      "yomni.plugins",
     ]);
   const runtime = new PluginRuntime(
     [],
@@ -54,8 +54,8 @@ async function fixture() {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.notifications.show", "pal.notifications.manage"],
-      optionalPermissions: ["pal.notifications.manage"],
+      permissions: ["yomni.notifications.show", "yomni.notifications.manage"],
+      optionalPermissions: ["yomni.notifications.manage"],
       declarations: {},
       provides: { "example.publisher.actions": NOTIFICATION_ACTIONS },
       consumes: {
@@ -86,7 +86,7 @@ async function fixture() {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.notifications.read", "pal.notifications.manage"],
+      permissions: ["yomni.notifications.read", "yomni.notifications.manage"],
       declarations: {},
       consumes: {
         query: { ...NOTIFICATIONS_QUERY, autoBind: true },
@@ -98,7 +98,7 @@ async function fixture() {
   let taskReaders = 0;
   const taskPermissions = [
     {
-      id: "pal.plugins.presentation.read",
+      id: "yomni.plugins.presentation.read",
       title: "Read task activity",
       description: "Read task activity",
       scope: "global" as const,
@@ -106,31 +106,31 @@ async function fixture() {
   ];
   runtime.add({
     manifest: {
-      id: "pal.plugins",
+      id: "yomni.plugins",
       name: "Tasks",
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.plugins.presentation.read"],
+      permissions: ["yomni.plugins.presentation.read"],
       contributions: ["services", "permissions"],
       declarations: { provides: { permissions: taskPermissions } },
-      provides: { "pal.plugins.catalog": PLATFORM_TASKS_CATALOG_CONTRACT },
+      provides: { "yomni.plugins.catalog": PLATFORM_TASKS_CATALOG_CONTRACT },
     },
     load: async () => ({
       activate: async () => ({
         permissions: taskPermissions,
         services: {
-          "pal.plugins.catalog": {
+          "yomni.plugins.catalog": {
             ...PLATFORM_TASKS_CATALOG_CONTRACT,
             methods: {
               list: {
-                requiredPermissions: ["pal.plugins.presentation.read"],
+                requiredPermissions: ["yomni.plugins.presentation.read"],
                 call: async () => runtime.tasks.list(),
               },
             },
             events: {
               changed: {
-                requiredPermissions: ["pal.plugins.presentation.read"],
+                requiredPermissions: ["yomni.plugins.presentation.read"],
                 subscribe: (emit) => {
                   taskReaders++;
                   const off = runtime.tasks.subscribe(() => emit(null));
@@ -206,7 +206,7 @@ test("owns durable projectless history, concurrent deduplication and preferences
     f.runtime
       .list()
       .some((row) =>
-        ["pal.projects", "pal.runs", "pal.models"].includes(row.manifest.id),
+        ["yomni.projects", "yomni.runs", "yomni.models"].includes(row.manifest.id),
       ),
   ).toBe(false);
 });
@@ -526,12 +526,12 @@ test("ordinary approval and run directories drive reminders without main callbac
   }
   f.runtime.add(
     directory(
-      "pal.agent-tools",
+      "yomni.agent-tools",
       AGENT_TOOLS_CATALOG_CONTRACT,
-      "pal.agent-tools.read",
+      "yomni.agent-tools.read",
       {
         approvals: {
-          requiredPermissions: ["pal.agent-tools.read"],
+          requiredPermissions: ["yomni.agent-tools.read"],
           call: async () => ({ mode: "safe", pending, remembered: [] }),
         },
       },
@@ -540,21 +540,21 @@ test("ordinary approval and run directories drive reminders without main callbac
   );
   f.runtime.add(
     directory(
-      "pal.runs",
+      "yomni.runs",
       RUN_EXECUTION_QUERY,
-      "pal.runs.read",
+      "yomni.runs.read",
       {},
       { name: "event", listeners: runEvents },
     ),
   );
   f.runtime.add(
     directory(
-      "pal.conversation-workflow",
+      "yomni.conversation-workflow",
       CONVERSATION_WORKFLOW_QUERY,
-      "pal.conversation-workflow.read",
+      "yomni.conversation-workflow.read",
       {
         get: {
-          requiredPermissions: ["pal.conversation-workflow.read"],
+          requiredPermissions: ["yomni.conversation-workflow.read"],
           call: async () => ({
             id: sessionId,
             title: "Research",
@@ -564,7 +564,7 @@ test("ordinary approval and run directories drive reminders without main callbac
       },
     ),
   );
-  for (const id of ["pal.agent-tools", "pal.runs", "pal.conversation-workflow"])
+  for (const id of ["yomni.agent-tools", "yomni.runs", "yomni.conversation-workflow"])
     f.enabled.add(id);
   await f.runtime.reconcile(f.enabled);
   await expect.poll(() => approvalEvents.size).toBe(1);

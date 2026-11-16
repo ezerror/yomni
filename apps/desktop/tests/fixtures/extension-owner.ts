@@ -50,10 +50,10 @@ export async function extensionOwnerFixture(
       apiVersion: 1,
       main: "test",
       declarations: {},
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       provides: {
         "test.extensions-platform.secure": {
-          contract: "pal.platform.secure-storage",
+          contract: "yomni.platform.secure-storage",
           apiVersion: 1,
         },
       },
@@ -62,15 +62,15 @@ export async function extensionOwnerFixture(
       activate: async () => ({
         services: {
           "test.extensions-platform.secure": {
-            contract: "pal.platform.secure-storage",
+            contract: "yomni.platform.secure-storage",
             apiVersion: 1,
             methods: {
               status: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async () => ({ available: true }),
               },
               encrypt: {
-                requiredPermissions: ["pal.storage.write"],
+                requiredPermissions: ["yomni.storage.write"],
                 call: async (input) => ({
                   ciphertext: Buffer.from(
                     (input as { value: string }).value,
@@ -78,7 +78,7 @@ export async function extensionOwnerFixture(
                 }),
               },
               decrypt: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async (input) => ({
                   value: Buffer.from(
                     (input as { ciphertext: string }).ciphertext,
@@ -94,16 +94,16 @@ export async function extensionOwnerFixture(
   });
   let host!: PluginContext;
   const aliases = {
-    skills: "pal.skills.catalog",
-    instructions: "pal.skills.instructions",
-    skillManagement: "pal.skills.management",
-    tools: "pal.agent-tools.execution",
-    toolManagement: "pal.agent-tools.management",
-    toolCatalog: "pal.agent-tools.catalog",
-    connectors: "pal.connectors.catalog",
-    connectorOperations: "pal.connectors.operations",
-    resources: "pal.workspaces.resources",
-    leases: "pal.workspaces.leases",
+    skills: "yomni.skills.catalog",
+    instructions: "yomni.skills.instructions",
+    skillManagement: "yomni.skills.management",
+    tools: "yomni.agent-tools.execution",
+    toolManagement: "yomni.agent-tools.management",
+    toolCatalog: "yomni.agent-tools.catalog",
+    connectors: "yomni.connectors.catalog",
+    connectorOperations: "yomni.connectors.operations",
+    resources: "yomni.workspaces.resources",
+    leases: "yomni.workspaces.leases",
   };
   const source: PluginSource = {
     manifest: parsePluginManifest({
@@ -114,21 +114,21 @@ export async function extensionOwnerFixture(
       main: "test",
       declarations: {},
       permissions: [
-        "pal.skills.read",
-        "pal.skills.manage",
-        "pal.agent-tools.execute",
-        "pal.agent-tools.manage",
-        "pal.agent-tools.read",
-        "pal.connectors.read",
-        "pal.connectors.write",
-        "pal.storage.read",
-        "pal.storage.write",
-        "pal.fs.read",
-        "pal.fs.write",
-        "pal.network.fetch",
-        "pal.process.spawn",
-        "pal.workspace-resources.manage",
-        "pal.workspace-resources.use",
+        "yomni.skills.read",
+        "yomni.skills.manage",
+        "yomni.agent-tools.execute",
+        "yomni.agent-tools.manage",
+        "yomni.agent-tools.read",
+        "yomni.connectors.read",
+        "yomni.connectors.write",
+        "yomni.storage.read",
+        "yomni.storage.write",
+        "yomni.fs.read",
+        "yomni.fs.write",
+        "yomni.network.fetch",
+        "yomni.process.spawn",
+        "yomni.workspace-resources.manage",
+        "yomni.workspace-resources.use",
       ],
       consumes: Object.fromEntries(
         Object.entries(aliases).map(([alias, contract]) => [

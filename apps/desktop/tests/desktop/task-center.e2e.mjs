@@ -98,7 +98,7 @@ try {
   await popup.getByRole("combobox", { name: "状态", exact: true }).click();
   assert.equal(
     await page.locator(".mu-select-content").evaluate((menu) => {
-      const panel = document.querySelector(".pal-task-center");
+      const panel = document.querySelector(".yomni-task-center");
       return (
         Number(getComputedStyle(menu).zIndex) >
         Number(getComputedStyle(panel).zIndex)
@@ -171,7 +171,7 @@ try {
       (element) =>
         Number(getComputedStyle(element).zIndex) >
         Number(
-          getComputedStyle(document.querySelector(".pal-task-center")).zIndex,
+          getComputedStyle(document.querySelector(".yomni-task-center")).zIndex,
         ),
     ),
     true,
@@ -199,7 +199,7 @@ try {
       (menu) =>
         Number(getComputedStyle(menu).zIndex) >
         Number(
-          getComputedStyle(document.querySelector(".pal-task-center")).zIndex,
+          getComputedStyle(document.querySelector(".yomni-task-center")).zIndex,
         ),
     ),
     true,
@@ -207,7 +207,7 @@ try {
   await expect(narrowMenu).toHaveCSS(
     "color",
     await page
-      .locator(".pal-task-center")
+      .locator(".yomni-task-center")
       .evaluate((element) => getComputedStyle(element).color),
   );
   await page.screenshot({ path: resolve(directory, "narrow-menu.png") });

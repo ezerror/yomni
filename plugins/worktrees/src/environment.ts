@@ -12,13 +12,13 @@ export function worktreeEnvironment(
       ? manager.isRepository(context.workspacePath, context.signal)
       : Promise.resolve(false);
   return {
-    id: "pal.worktrees.environment",
-    slot: "pal.composer.environment",
+    id: "yomni.worktrees.environment",
+    slot: "yomni.composer.environment",
     requiredPermissions: [
-      "pal.fs.read",
-      "pal.process.spawn",
-      "pal.storage.read",
-      "pal.storage.write",
+      "yomni.fs.read",
+      "yomni.process.spawn",
+      "yomni.storage.read",
+      "yomni.storage.write",
     ],
     actions: ["toggle", "branches", "select-branch", "back"],
     readOnlyActions: [],

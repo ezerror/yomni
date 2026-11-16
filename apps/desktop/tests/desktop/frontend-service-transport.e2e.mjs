@@ -93,7 +93,7 @@ import {contextBridge,ipcRenderer} from "electron";
 import {createFrontendServiceTransport} from "../../packages/plugin-sdk/src/frontend-services.ts";
 let epoch=0;
 ipcRenderer.on("fixture:epoch",(_event,value)=>{epoch=value});
-contextBridge.exposeInMainWorld("palPlugin",{services:createFrontendServiceTransport((operation,input)=>ipcRenderer.invoke("pal.service."+operation,{...input,epoch}))});
+contextBridge.exposeInMainWorld("yomniPlugin",{services:createFrontendServiceTransport((operation,input)=>ipcRenderer.invoke("yomni.service."+operation,{...input,epoch}))});
 contextBridge.exposeInMainWorld("fixture",{stats:()=>ipcRenderer.invoke("fixture:stats"),switch:()=>ipcRenderer.invoke("fixture:switch"),disable:()=>ipcRenderer.invoke("fixture:disable"),enable:()=>ipcRenderer.invoke("fixture:enable"),epoch:()=>epoch});
 `,
   },
@@ -130,7 +130,7 @@ try {
   await page.addScriptTag({ path: renderer });
   const subscription = await page.evaluate(async () => {
     const handle = globalThis.createServiceHandle(
-      window.palPlugin.services,
+      window.yomniPlugin.services,
       "data",
     );
     const events = handle.subscribe("changed");
@@ -152,7 +152,7 @@ try {
   assert.equal(subscription.stats.subscribers, 0);
   const stream = await page.evaluate(async () => {
     const handle = globalThis.createServiceHandle(
-      window.palPlugin.services,
+      window.yomniPlugin.services,
       "data",
     );
     const stream = handle.stream("sequence", {});
@@ -175,7 +175,7 @@ try {
   assert.equal(stream.after.returned, 1);
   assert.equal(stream.done.done, true);
   const concurrent = await page.evaluate(async () => {
-    const transport = window.palPlugin.services;
+    const transport = window.yomniPlugin.services;
     const channel = await transport.open({
       kind: "stream",
       alias: "data",
@@ -209,7 +209,7 @@ try {
   assert.equal(concurrent.stats.waitingReturn, 1);
   const revoked = await page.evaluate(async () => {
     const handle = globalThis.createServiceHandle(
-      window.palPlugin.services,
+      window.yomniPlugin.services,
       "data",
     );
     const events = handle.subscribe("changed");
@@ -226,7 +226,7 @@ try {
   await page.waitForFunction(() => window.fixture.epoch() === 1);
   const disabled = await page.evaluate(async () => {
     const handle = globalThis.createServiceHandle(
-      window.palPlugin.services,
+      window.yomniPlugin.services,
       "data",
     );
     const events = handle.subscribe("changed");
@@ -249,7 +249,7 @@ try {
   await page.evaluate(async () => {
     await window.fixture.enable();
     const handle = globalThis.createServiceHandle(
-      window.palPlugin.services,
+      window.yomniPlugin.services,
       "data",
     );
     globalThis.retainedEvents = handle.subscribe("changed");

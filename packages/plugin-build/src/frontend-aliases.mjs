@@ -1,10 +1,10 @@
 import { isAbsolute, relative, resolve } from "node:path";
 
-/** Exact frontend-only module substitutions, declared in package.json palBuild. */
+/** Exact frontend-only module substitutions, declared in package.json yomniBuild. */
 export function frontendAliases(root, aliases = {}) {
   if (!aliases || typeof aliases !== "object" || Array.isArray(aliases))
     throw new Error(
-      "palBuild.frontendAliases must be a module-to-local-file object",
+      "yomniBuild.frontendAliases must be a module-to-local-file object",
     );
   const resolved = new Map();
   for (const [name, target] of Object.entries(aliases)) {

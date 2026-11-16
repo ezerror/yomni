@@ -98,7 +98,7 @@ const region =
   (name: string, scope: "conversation" | "application" = "conversation") =>
   (props: Record<string, any>) => (
     <ApplicationContribution
-      slot={`pal.app-conversations.${name}`}
+      slot={`yomni.app-conversations.${name}`}
       context={
         scope === "application"
           ? {}
@@ -156,7 +156,7 @@ function ProjectProjection({
   }) => void;
 }) {
   const state = useApplicationContributions({
-    slot: "pal.app-conversations.project-state",
+    slot: "yomni.app-conversations.project-state",
     context: { locale },
   });
   if (!state.ready) return null;
@@ -267,7 +267,7 @@ export function ApplicationWorkspace({
     expectedProjectId?: string | undefined;
     childPanel?: boolean | undefined;
   }>();
-  const modeLocationsKey = `pal.workspace-mode.locations.v1:${account}`;
+  const modeLocationsKey = `yomni.workspace-mode.locations.v1:${account}`;
   const modeLocations = useRef(
     new Map<string, { projectId: string; scope: string }>(
       (() => {
@@ -290,7 +290,7 @@ export function ApplicationWorkspace({
       })(),
     ),
   );
-  const navigationKey = `pal:workspace-scope:${account}`;
+  const navigationKey = `yomni:workspace-scope:${account}`;
   const [scope, setScope] = useState(() => {
     try {
       return localStorage.getItem(navigationKey) || "recent";
@@ -449,7 +449,7 @@ export function ApplicationWorkspace({
         request.signal.throwIfAborted();
         if (childSessionId)
           window.dispatchEvent(
-            new CustomEvent("pal.open-child", {
+            new CustomEvent("yomni.open-child", {
               detail: { sessionId: childSessionId },
             }),
           );
@@ -617,7 +617,7 @@ export function ApplicationWorkspace({
         navigation={navigation}
         projectSelector={(variant) => (
           <ApplicationContribution
-            slot="pal.app-conversations.project-selector"
+            slot="yomni.app-conversations.project-selector"
             context={{ locale: i18n.language }}
             ownerProps={{
               variant,
@@ -638,7 +638,7 @@ export function ApplicationWorkspace({
           presentation,
         ) => (
           <ApplicationContribution
-            slot="pal.app-conversations.project-navigation"
+            slot="yomni.app-conversations.project-navigation"
             fallback={
               <>
                 {presentation?.before}
@@ -813,7 +813,7 @@ function ProjectApp({
     if (projectId !== targetProject && !(await onScopeChange(targetProject)))
       return;
     conversations.newDraft(targetProject);
-    window.dispatchEvent(new Event("pal.conversation-created-draft"));
+    window.dispatchEvent(new Event("yomni.conversation-created-draft"));
   }
   useEffect(() => {
     conversations.setArchived(false);
@@ -862,7 +862,7 @@ function ProjectApp({
   const [workbenchError, setWorkbenchError] = useState("");
   // Navigation lists application contributions. The opened workbench receives
   // the current project/session separately; changing chats must not clear it.
-  const publishedWorkbenches = useUiPosition("pal.ui.workbench", {
+  const publishedWorkbenches = useUiPosition("yomni.ui.workbench", {
     projectId: null,
     sessionId: "",
   });
@@ -972,7 +972,7 @@ function ProjectApp({
           return;
       } else {
         conversations.newDraft();
-        window.dispatchEvent(new Event("pal.conversation-created-draft"));
+        window.dispatchEvent(new Event("yomni.conversation-created-draft"));
       }
       setWorkbench(target.workbench);
       setWorkbenchResource(target.resource);
@@ -994,7 +994,7 @@ function ProjectApp({
       state.index = state.entries.length - 1;
     }
     window.dispatchEvent(
-      new CustomEvent("pal.navigation-state", {
+      new CustomEvent("yomni.navigation-state", {
         detail: {
           back: state.index > 0,
           forward: state.index < state.entries.length - 1,
@@ -1031,7 +1031,7 @@ function ProjectApp({
           return;
         }
         conversations.newDraft();
-        window.dispatchEvent(new Event("pal.conversation-created-draft"));
+        window.dispatchEvent(new Event("yomni.conversation-created-draft"));
         setWorkbench(target.workbench);
         setWorkbenchResource(target.resource);
         setSettings(target.settings);
@@ -1043,11 +1043,11 @@ function ProjectApp({
     };
     const back = () => move(-1),
       forward = () => move(1);
-    window.addEventListener("pal.navigate-back", back);
-    window.addEventListener("pal.navigate-forward", forward);
+    window.addEventListener("yomni.navigate-back", back);
+    window.addEventListener("yomni.navigate-forward", forward);
     return () => {
-      window.removeEventListener("pal.navigate-back", back);
-      window.removeEventListener("pal.navigate-forward", forward);
+      window.removeEventListener("yomni.navigate-back", back);
+      window.removeEventListener("yomni.navigate-forward", forward);
     };
   }, [
     projectId,
@@ -1065,7 +1065,7 @@ function ProjectApp({
   const [sidebarDragWidth, setSidebarDragWidth] = useState<number | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(() =>
     leftSidebarWidth(
-      Number(localStorage.getItem("pal.sidebar.width")) ||
+      Number(localStorage.getItem("yomni.sidebar.width")) ||
         LEFT_SIDEBAR_DEFAULT_WIDTH,
     ),
   );
@@ -1095,7 +1095,7 @@ function ProjectApp({
     },
   );
   useEffect(() => {
-    localStorage.setItem("pal.sidebar.width", String(sidebarWidth));
+    localStorage.setItem("yomni.sidebar.width", String(sidebarWidth));
   }, [sidebarWidth]);
   const unread = useConversationUnread();
   const unreadCount = conversations.items.filter(
@@ -1146,7 +1146,7 @@ function ProjectApp({
         : undefined,
     );
     const surface = navigation.route?.surface;
-    if (surface?.descriptor.slot === "pal.ui.workbench") {
+    if (surface?.descriptor.slot === "yomni.ui.workbench") {
       setWorkbenches((items) => [
         ...items.filter((item) => item.id !== surface.descriptor.id),
         surface.descriptor,
@@ -1175,7 +1175,7 @@ function ProjectApp({
       .catch(() => onNavigationApplied(navigation.key, false));
     if (target.type === "panel")
       window.dispatchEvent(
-        new CustomEvent("pal.notification-panel", { detail: target }),
+        new CustomEvent("yomni.notification-panel", { detail: target }),
       );
   }, [navigation, projectId, modeId, modeContext?.key]);
   useEffect(() => {
@@ -1209,14 +1209,14 @@ function ProjectApp({
         ?.pluginId;
       setSettings(pluginId ? `plugin:${pluginId}` : "general");
     };
-    window.addEventListener("pal.toggle-sidebar", toggleSidebar);
-    window.addEventListener("pal.new-conversation", newConversation);
-    window.dispatchEvent(new Event("pal.shell-ready"));
-    window.addEventListener("pal.open-settings", openSettings);
+    window.addEventListener("yomni.toggle-sidebar", toggleSidebar);
+    window.addEventListener("yomni.new-conversation", newConversation);
+    window.dispatchEvent(new Event("yomni.shell-ready"));
+    window.addEventListener("yomni.open-settings", openSettings);
     return () => {
-      window.removeEventListener("pal.toggle-sidebar", toggleSidebar);
-      window.removeEventListener("pal.new-conversation", newConversation);
-      window.removeEventListener("pal.open-settings", openSettings);
+      window.removeEventListener("yomni.toggle-sidebar", toggleSidebar);
+      window.removeEventListener("yomni.new-conversation", newConversation);
+      window.removeEventListener("yomni.open-settings", openSettings);
     };
   }, [conversations.newDraft, scope, projectId, onScopeChange]);
   const sidebarVisible =
@@ -1276,7 +1276,7 @@ function ProjectApp({
       projectId,
       conversations.active?.id,
     ).execute({
-      id: "pal.files.open",
+      id: "yomni.files.open",
       input: { path },
       ...(workspace.path ? { workspacePath: workspace.path } : {}),
       locale: i18n.language,
@@ -1357,7 +1357,7 @@ function ProjectApp({
       setSourceTarget(undefined);
       setSettings(null);
       conversations.newDraft(undefined, options?.preserveInput);
-      window.dispatchEvent(new Event("pal.conversation-created-draft"));
+      window.dispatchEvent(new Event("yomni.conversation-created-draft"));
     },
   );
   const workspaceApi = useMemo<
@@ -1772,7 +1772,7 @@ function ProjectApp({
                     const available = await scopedPlugins(
                       source.projectId,
                       undefined,
-                    ).uiDirectory("pal.ui.workbench");
+                    ).uiDirectory("yomni.ui.workbench");
                     const descriptor = available.find(
                       (item) =>
                         item.id === source.workbenchId &&
@@ -2163,7 +2163,7 @@ function ProjectApp({
             setSettings(null);
           }}
           onSearch={() =>
-            window.dispatchEvent(new Event("pal.open-command-palette"))
+            window.dispatchEvent(new Event("yomni.open-command-palette"))
           }
           onSelect={(id) => {
             setSourceTarget(undefined);
@@ -2200,7 +2200,7 @@ function ProjectApp({
                           (event.key === "ArrowLeft" ? -16 : 16),
                         shellWidth,
                       );
-                      localStorage.setItem("pal.sidebar.width", String(next));
+                      localStorage.setItem("yomni.sidebar.width", String(next));
                       return next;
                     });
                   }
@@ -2280,7 +2280,7 @@ function ProjectApp({
         }}
       >
         <ApplicationContribution
-          slot="pal.app-conversations.notification-presenter"
+          slot="yomni.app-conversations.notification-presenter"
           context={{
             ...(domainProjectId(projectId)
               ? { projectId: domainProjectId(projectId) }

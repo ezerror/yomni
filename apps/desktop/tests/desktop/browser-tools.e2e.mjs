@@ -71,7 +71,7 @@ try {
   });
   const page = await app.firstWindow();
   const root = await page.evaluate(async (baseUrl) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Fixture",
       protocol: "openai-chat",
       baseUrl,
@@ -79,11 +79,11 @@ try {
       models: ["fixture"],
       apiKey: "fixture",
     });
-    for (const id of ["pal.browser", "pal.websearch"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.browser", "yomni.websearch"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
-    return (await window.pal.projects.list()).items[0].path;
+    return (await window.yomni.projects.list()).items[0].path;
   }, `http://127.0.0.1:${model.address().port}/v1`);
   uploadPath = join(root, "upload-fixture.txt");
   await writeFile(uploadPath, "fixture");
@@ -102,7 +102,7 @@ try {
           .filter((wc) => wc.getURL().includes("settings.html"))) {
           try {
             return await wc.executeJavaScript(
-              `(async()=>{const s=await window.palPlugin.snapshot();return {text:document.body.innerText,busy:[...document.querySelectorAll("button")].some(b=>b.disabled),slot:s.slot,enabled:s.view.data.enabled}})()`,
+              `(async()=>{const s=await window.yomniPlugin.snapshot();return {text:document.body.innerText,busy:[...document.querySelectorAll("button")].some(b=>b.disabled),slot:s.slot,enabled:s.view.data.enabled}})()`,
             );
           } catch {}
         }

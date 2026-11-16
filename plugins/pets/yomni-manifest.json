@@ -1,0 +1,433 @@
+{
+  "title": "Desktop Pets",
+  "author": "Yomni",
+  "category": "personalization",
+  "icon": "paw-print",
+  "permissions": [
+    "yomni.desktop.windows",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.network.fetch",
+    "yomni.runs.read"
+  ],
+  "extensions": ["yomni.ui.settings"],
+  "settings": {
+    "title": "Desktop pets",
+    "frontend": "pets",
+    "waitForReady": true,
+    "locales": {
+      "zh-CN": {
+        "title": "桌面宠物"
+      }
+    }
+  },
+  "frontends": {
+    "pets": {
+      "root": "dist/ui",
+      "entry": "index.html"
+    }
+  },
+  "locales": {
+    "zh-CN": {
+      "name": "桌面宠物",
+      "description": "导入 Codex 宠物资源，在桌面显示可拖动、跟随鼠标和响应任务状态的宠物。"
+    }
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.pets.show",
+          "title": "Toggle desktop pet",
+          "description": "Open or close the selected desktop pet and save its enabled state.",
+          "locales": {
+            "zh-CN": {
+              "title": "显示或隐藏桌面宠物",
+              "description": "打开或关闭选定的桌面宠物，并保存启用状态。"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "yomni.pets",
+            "title": "Desktop pets",
+            "locales": {
+              "zh-CN": {
+                "title": "桌面宠物"
+              }
+            }
+          },
+          "effects": ["execute", "write"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.pets.show"
+          }
+        },
+        {
+          "id": "yomni.pets.snapshot",
+          "title": "Read desktop pets",
+          "description": "Read installed pets, current selection and enabled state.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取桌面宠物",
+              "description": "读取已安装宠物、当前选择及启用状态。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.pets",
+            "title": "Desktop pets",
+            "locales": {
+              "zh-CN": {
+                "title": "桌面宠物"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.pets.snapshot"
+          }
+        },
+        {
+          "id": "yomni.pets.preview",
+          "title": "Read pet preview",
+          "description": "Read a pet's animation or still image for preview.",
+          "locales": {
+            "zh-CN": {
+              "title": "读取宠物预览",
+              "description": "读取宠物的动画或静态图片用于预览。"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.pets",
+            "title": "Desktop pets",
+            "locales": {
+              "zh-CN": {
+                "title": "桌面宠物"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.pets.preview"
+          }
+        },
+        {
+          "id": "yomni.pets.import",
+          "title": "Import desktop pet",
+          "description": "Import a pet package from a local source or download link into the pet library.",
+          "locales": {
+            "zh-CN": {
+              "title": "导入桌面宠物",
+              "description": "从本地来源或下载链接导入宠物包到宠物库。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.pets",
+            "title": "Desktop pets",
+            "locales": {
+              "zh-CN": {
+                "title": "桌面宠物"
+              }
+            }
+          },
+          "effects": ["write", "read", "external"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.pets.import"
+          }
+        },
+        {
+          "id": "yomni.pets.select",
+          "title": "Select desktop pet",
+          "description": "Save the selected pet and display it in a desktop window.",
+          "locales": {
+            "zh-CN": {
+              "title": "选择桌面宠物",
+              "description": "保存选定宠物并在桌面窗口显示。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.pets",
+            "title": "Desktop pets",
+            "locales": {
+              "zh-CN": {
+                "title": "桌面宠物"
+              }
+            }
+          },
+          "effects": ["write", "execute"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.pets.select"
+          }
+        },
+        {
+          "id": "yomni.pets.hide",
+          "title": "Hide desktop pet",
+          "description": "Close the desktop pet window and save the disabled state.",
+          "locales": {
+            "zh-CN": {
+              "title": "隐藏桌面宠物",
+              "description": "关闭桌面宠物窗口并保存停用状态。"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "group": {
+            "id": "yomni.pets",
+            "title": "Desktop pets",
+            "locales": {
+              "zh-CN": {
+                "title": "桌面宠物"
+              }
+            }
+          },
+          "effects": ["execute", "write"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.pets.hide"
+          }
+        },
+        {
+          "id": "yomni.pets.remove",
+          "title": "Remove desktop pet",
+          "description": "Delete an installed pet and close its window if it is selected.",
+          "locales": {
+            "zh-CN": {
+              "title": "移除桌面宠物",
+              "description": "删除已安装宠物；若正在使用则关闭其窗口。"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.pets",
+            "title": "Desktop pets",
+            "locales": {
+              "zh-CN": {
+                "title": "桌面宠物"
+              }
+            }
+          },
+          "effects": ["write", "execute"],
+          "target": {
+            "kind": "command",
+            "id": "yomni.pets.remove"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.pets.show",
+          "title": "显示宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.storage.write",
+            "yomni.desktop.windows"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          },
+          "accountMenu": {
+            "title": "Show pet",
+            "locales": {
+              "zh-CN": {
+                "title": "显示宠物"
+              }
+            }
+          }
+        },
+        {
+          "id": "yomni.pets.snapshot",
+          "title": "读取宠物列表",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["yomni.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "yomni.pets.preview",
+          "title": "预览宠物",
+          "visibility": "private",
+          "readOnly": true,
+          "requiredPermissions": ["yomni.storage.read"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "offset": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 20971520
+              },
+              "animated": {
+                "type": "boolean"
+              }
+            },
+            "required": ["id"]
+          }
+        },
+        {
+          "id": "yomni.pets.import",
+          "title": "导入宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.storage.read", "yomni.storage.write"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "source": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              }
+            },
+            "required": ["source"]
+          }
+        },
+        {
+          "id": "yomni.pets.select",
+          "title": "选择宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.storage.write",
+            "yomni.desktop.windows"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": ["id"]
+          }
+        },
+        {
+          "id": "yomni.pets.hide",
+          "title": "隐藏宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.storage.write",
+            "yomni.desktop.windows"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {}
+          }
+        },
+        {
+          "id": "yomni.pets.remove",
+          "title": "移除宠物",
+          "visibility": "private",
+          "readOnly": false,
+          "requiredPermissions": [
+            "yomni.storage.read",
+            "yomni.storage.write",
+            "yomni.desktop.windows"
+          ],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              }
+            },
+            "required": ["id"]
+          }
+        }
+      ]
+    },
+    "consumes": {
+      "commands": [
+        {
+          "id": "yomni.toast.show",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "yomni.host.interaction.close",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "yomni.host.interaction.list",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "yomni.host.interaction.respond",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "yomni.host.interaction.action",
+          "reason": "显示设置操作结果与简短失败提示"
+        },
+        {
+          "id": "yomni.frontend.context",
+          "reason": "使用已声明前端的宿主能力"
+        },
+        {
+          "id": "yomni.frontend.settings",
+          "reason": "使用已声明前端的宿主能力"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.runs.read",
+          "reason": "Animate the pet from current run activity when the Runs provider is enabled"
+        }
+      ]
+    }
+  },
+  "requiresHost": {
+    "yomni.plugin.declarations": 1,
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.command.settings": 1,
+    "yomni.command.accountMenu": 1,
+    "yomni.command.accountMenu.dynamic": 1,
+    "yomni.context.desktopWindows": 1,
+    "yomni.frontend.toast": 1
+  },
+  "optionalPermissions": ["yomni.runs.read"],
+  "consumes": {
+    "runs": {
+      "contract": "yomni.runs.query",
+      "apiVersion": 1,
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  }
+}

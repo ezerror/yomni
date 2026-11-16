@@ -10,7 +10,7 @@ import { worktreeEnvironment } from "../src/environment";
 import { WorktreeManager } from "../src/worktrees";
 
 async function fixture(t: test.TestContext) {
-  const root = await mkdtemp(join(tmpdir(), "pal-environment-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-environment-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const manager = new WorktreeManager(join(root, "state"), join(root, "trees"));
   const settings = new ComposerSettingsStore(join(root, "state"));

@@ -28,7 +28,7 @@ export class SandboxDocuments {
     }
   >();
   constructor() {
-    protocol.handle("pal-sandbox-document", (request) => {
+    protocol.handle("yomni-sandbox-document", (request) => {
       const doc =
         request.method === "GET" ? this.documents.get(request.url) : undefined;
       return new Response(doc?.html ?? "Document unavailable", {
@@ -44,7 +44,7 @@ export class SandboxDocuments {
   }
   private create(html: string, lease: string, sender: number) {
     htmlSchema.parse(html);
-    const url = `pal-sandbox-document://${randomUUID()}/index.html`;
+    const url = `yomni-sandbox-document://${randomUUID()}/index.html`;
     this.documents.set(url, { html, lease, sender });
     return { url };
   }
@@ -80,7 +80,7 @@ export class SandboxDocuments {
       });
       sender.on("will-frame-navigate", (navigation) => {
         if (
-          navigation.initiator?.url.startsWith("pal-sandbox-document:") &&
+          navigation.initiator?.url.startsWith("yomni-sandbox-document:") &&
           navigation.url !== navigation.frame?.url
         )
           navigation.preventDefault();

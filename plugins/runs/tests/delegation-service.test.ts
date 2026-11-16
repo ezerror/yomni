@@ -48,9 +48,9 @@ async function harness(profileOptions?: readonly ModelProfile[]) {
   let enabled = true;
   let ownsCall = true;
   const catalog = [
-    { id: "read", requiredPermissions: ["pal.fs.read"] },
-    { id: "write", requiredPermissions: ["pal.fs.write"] },
-    { id: "spawn", requiredPermissions: ["pal.runs.delegate"] },
+    { id: "read", requiredPermissions: ["yomni.fs.read"] },
+    { id: "write", requiredPermissions: ["yomni.fs.write"] },
+    { id: "spawn", requiredPermissions: ["yomni.runs.delegate"] },
     { id: "ask", requiredPermissions: [], executionKind: "interaction" },
   ];
   const execute = vi.fn(async () => "ok");
@@ -493,18 +493,18 @@ describe("host delegation", () => {
       [
         {
           id: "web_search",
-          requiredPermissions: ["pal.network.fetch", "pal.process.spawn"],
+          requiredPermissions: ["yomni.network.fetch", "yomni.process.spawn"],
           concurrency: "independent-read",
         },
         {
           id: "web_fetch",
-          requiredPermissions: ["pal.network.fetch", "pal.process.spawn"],
+          requiredPermissions: ["yomni.network.fetch", "yomni.process.spawn"],
           concurrency: "independent-read",
         },
-        { id: "shell", requiredPermissions: ["pal.process.spawn"] },
+        { id: "shell", requiredPermissions: ["yomni.process.spawn"] },
         {
           id: "spawn",
-          requiredPermissions: ["pal.runs.delegate"],
+          requiredPermissions: ["yomni.runs.delegate"],
           concurrency: "independent-read",
         },
       ] as never;

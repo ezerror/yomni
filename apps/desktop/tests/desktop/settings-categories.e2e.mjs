@@ -189,7 +189,7 @@ try {
   const stopped = app.waitForEvent("close", { timeout: 10000 });
   await nativeContributionCall(
     page,
-    ["pal.app-shell.workspace"],
+    ["yomni.app-shell.workspace"],
     "application",
     "quit",
   );
@@ -248,7 +248,7 @@ try {
     const closed = app.waitForEvent("close", { timeout: 10000 });
     void nativeContributionCall(
       page,
-      ["pal.app-shell.workspace"],
+      ["yomni.app-shell.workspace"],
       "application",
       "quit",
     ).catch(() => {});

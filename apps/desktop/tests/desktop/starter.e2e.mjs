@@ -4,14 +4,14 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 
 const directory = resolve(
-  process.argv[2] || "artifacts/pal-split/verified-plugin",
+  process.argv[2] || "artifacts/yomni-split/verified-plugin",
 );
 const packages = join(directory, "release/plugin-npm");
 const file = (await readdir(packages)).find((name) => name.endsWith(".tgz"));
 if (!file) throw new Error("Build and pack the generated starter first");
-const data = await mkdtemp(join(tmpdir(), "pal-starter-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-starter-"));
 const evidence = resolve(
-  "artifacts/pal-split",
+  "artifacts/yomni-split",
   `starter-desktop-${Date.now()}`,
 );
 await mkdir(evidence, { recursive: true });
@@ -40,21 +40,21 @@ try {
     join(packages, file),
   );
   const imported = await page.evaluate(() =>
-    window.pal.plugins.market.importPackage(),
+    window.yomni.plugins.market.importPackage(),
   );
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable(
+    const ticket = await window.yomni.plugins.prepareEnable(
       "example.verified",
       true,
     );
-    await window.pal.plugins.setEnabled(
+    await window.yomni.plugins.setEnabled(
       "example.verified",
       true,
       ticket.value.token,
     );
   });
   const snapshot = await page.evaluate(async () =>
-    window.pal.plugins.list((await window.pal.projects.list()).activeId),
+    window.yomni.plugins.list((await window.yomni.projects.list()).activeId),
   );
   expect(
     snapshot.plugins.find((plugin) => plugin.manifest.id === "example.verified")
@@ -64,8 +64,8 @@ try {
     join(evidence, "ui.json"),
     JSON.stringify(
       await page.evaluate(async () => ({
-        ui: await window.pal.plugins.uiList(
-          (await window.pal.projects.list()).activeId,
+        ui: await window.yomni.plugins.uiList(
+          (await window.yomni.projects.list()).activeId,
         ),
         text: document.body.innerText,
       })),
@@ -81,7 +81,7 @@ try {
       app.evaluate(async ({ webContents }) => {
         const guest = webContents
           .getAllWebContents()
-          .find((item) => item.getURL().startsWith("pal-plugin-ui:"));
+          .find((item) => item.getURL().startsWith("yomni-plugin-ui:"));
         return guest ? guest.executeJavaScript("document.body.innerText") : "";
       }),
     )

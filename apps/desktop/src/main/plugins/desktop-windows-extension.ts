@@ -13,7 +13,7 @@ export function desktopWindowsExtension(
 } {
   return {
     context(entry): DesktopPluginCapabilities {
-      if (!entry.source.manifest.permissions.includes("pal.desktop.windows"))
+      if (!entry.source.manifest.permissions.includes("yomni.desktop.windows"))
         return {};
       const owner = entry.source.manifest.id;
       const authorize = () => {

@@ -27,7 +27,7 @@ await new Promise((done) => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch({
   headless: true,
   channel:
-    process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER ?? "chrome",
+    process.env.YOMNI_TEST_BROWSER ?? "chrome",
 });
 try {
   const page = await browser.newPage();
@@ -35,7 +35,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
     window.calls = [];
-    window.palPlugin = {
+    window.yomniPlugin = {
       snapshot: async () => ({
         locale: "zh-CN",
         view: { data: { bookmarks: [] } },

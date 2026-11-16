@@ -13,7 +13,7 @@ export async function runConnectionTask(
   runtime: (references: readonly string[]) => Promise<AgentRuntime>,
   inspect: (bytes: Buffer) => Promise<boolean>,
 ) {
-  if (input.capability !== "pal.connection.image-generation")
+  if (input.capability !== "yomni.connection.image-generation")
     throw new Error("Connection capability unavailable");
   if (!context.workspacePath) throw new Error("IMAGE_PROJECT_REQUIRED");
   if (
@@ -29,7 +29,7 @@ export async function runConnectionTask(
     throw new Error("IMAGE_REFERENCE_LIMIT");
   const signal = AbortSignal.any([context.signal, AbortSignal.timeout(600000)]);
   signal.throwIfAborted();
-  const directory = await mkdtemp(join(tmpdir(), "pal-image-"));
+  const directory = await mkdtemp(join(tmpdir(), "yomni-image-"));
   const paths: string[] = [];
   try {
     for (const ref of input.references ?? []) {
@@ -96,7 +96,7 @@ export async function runConnectionTask(
     const target = resolve(directory);
     if (
       dirname(target) !== resolve(tmpdir()) ||
-      !target.startsWith(join(resolve(tmpdir()), "pal-image-"))
+      !target.startsWith(join(resolve(tmpdir()), "yomni-image-"))
     )
       throw new Error("Invalid connection task cleanup path");
     const info = await lstat(target);

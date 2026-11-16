@@ -111,7 +111,7 @@ export function ToolPresentationSlot({
             loadContributionComponent(source, name, platform, api),
         );
         mount = await api.mount({
-          slot: `pal.agent-tools.ui.tool.${phase}`,
+          slot: `yomni.agent-tools.ui.tool.${phase}`,
           context: {},
         });
         if (!alive) {

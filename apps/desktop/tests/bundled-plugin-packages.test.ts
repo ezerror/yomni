@@ -15,22 +15,22 @@ it("ships the browser package and enables it in the default profile", async () =
   );
   const lock = JSON.parse(await readFile(join(packages, "lock.json"), "utf8"));
   expect(
-    lock.plugins.find((item: { id: string }) => item.id === "pal.browser"),
+    lock.plugins.find((item: { id: string }) => item.id === "yomni.browser"),
   ).toMatchObject({ directory: "browser", version: "0.1.2" });
   const defaults = await readFile(
     new URL("../config/default.yml", import.meta.url),
     "utf8",
   );
-  expect(defaults).toContain("pal.browser: { enabled: true }");
+  expect(defaults).toContain("yomni.browser: { enabled: true }");
   const root = await unpackBundledPlugins(
     packages,
     join(packages, "../artifacts/bundled-plugins"),
     "0.1.0",
-    ["pal.browser"],
+    ["yomni.browser"],
     inventoryRuntime(lock),
   );
   const manifest = readPluginManifest(join(root, "browser"));
-  expect(manifest.id).toBe("pal.browser");
+  expect(manifest.id).toBe("yomni.browser");
   expect(manifest.version).toBe("0.1.2");
   expect(
     manifest.tools?.some(
@@ -48,7 +48,7 @@ it("ships knowledge as a default-enabled host renderer with its PDF worker", asy
   );
   const lock = JSON.parse(await readFile(join(packages, "lock.json"), "utf8"));
   expect(
-    lock.plugins.find((item: { id: string }) => item.id === "pal.knowledge"),
+    lock.plugins.find((item: { id: string }) => item.id === "yomni.knowledge"),
   ).toMatchObject({
     directory: "knowledge",
     packageName: "@yomni/plugin-knowledge",
@@ -58,7 +58,7 @@ it("ships knowledge as a default-enabled host renderer with its PDF worker", asy
     new URL("../config/default.yml", import.meta.url),
     "utf8",
   );
-  expect(defaults).toContain("pal.knowledge: { enabled: true }");
+  expect(defaults).toContain("yomni.knowledge: { enabled: true }");
   const official = JSON.parse(
     await readFile(
       new URL("../config/official-plugins.json", import.meta.url),
@@ -67,7 +67,7 @@ it("ships knowledge as a default-enabled host renderer with its PDF worker", asy
   );
   expect(
     official.plugins.find(
-      (item: { id: string }) => item.id === "pal.knowledge",
+      (item: { id: string }) => item.id === "yomni.knowledge",
     ),
   ).toMatchObject({
     directory: "knowledge",
@@ -77,7 +77,7 @@ it("ships knowledge as a default-enabled host renderer with its PDF worker", asy
     packages,
     join(packages, "../artifacts/bundled-plugins"),
     "0.1.0",
-    ["pal.knowledge"],
+    ["yomni.knowledge"],
     inventoryRuntime(lock),
   );
   const manifest = readPluginManifest(join(root, "knowledge"));
@@ -102,7 +102,7 @@ it("ships knowledge as a default-enabled host renderer with its PDF worker", asy
 async function fixture(
   run: (root: string, packages: string, cache: string) => Promise<void>,
 ) {
-  const root = await mkdtemp(join(tmpdir(), "pal-bundled-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-bundled-test-"));
   const packages = join(root, "packages"),
     cache = join(root, "cache");
   await mkdir(packages);
@@ -118,7 +118,7 @@ async function fixture(
     },
   );
   entry.directory = "test";
-  entry.package = "test.pal.tgz";
+  entry.package = "test.yomni.tgz";
   await writeFile(join(packages, entry.package), bytes);
   await writeFile(
     join(packages, "lock.json"),
@@ -142,7 +142,7 @@ it("extracts binary assets without evaluating code and safely reuses the immutab
 
 it("rejects modified package bytes before extraction", () =>
   fixture(async (_root, packages, cache) => {
-    await writeFile(join(packages, "test.pal.tgz"), "tampered");
+    await writeFile(join(packages, "test.yomni.tgz"), "tampered");
     await expect(
       unpackBundledPlugins(packages, cache, "0.1.0"),
     ).rejects.toThrow("digest mismatch");
@@ -166,7 +166,7 @@ it("does not hash code or frontend dependencies while retaining declaration chec
 it("rejects changed declarations without inspecting dependency file contents", () =>
   fixture(async (_root, packages, cache) => {
     const root = await unpackBundledPlugins(packages, cache, "0.1.0");
-    const file = join(root, "test", "pal-manifest.json");
+    const file = join(root, "test", "yomni-manifest.json");
     const declaration = JSON.parse(await readFile(file, "utf8"));
     declaration.title = "Changed declaration";
     await writeFile(file, JSON.stringify(declaration));
@@ -210,7 +210,7 @@ it("rejects unsafe inventory paths and duplicate plugin IDs", () =>
     lock.plugins.push({
       ...lock.plugins[0],
       directory: "other",
-      package: "other.pal.tgz",
+      package: "other.yomni.tgz",
     });
     await writeFile(join(packages, "lock.json"), JSON.stringify(lock));
     await expect(

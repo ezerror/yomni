@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-const data = await mkdtemp(join(tmpdir(), "pal-terminal-agent-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-terminal-agent-"));
 const artifacts = resolve(
   "artifacts/desktop/terminal-agent-tools",
   String(Date.now()),
@@ -87,15 +87,15 @@ try {
     logs += b;
   });
   let page = await app.firstWindow();
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   ) {
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "slots",
           displayName: "Slots",
           password,
@@ -128,13 +128,13 @@ try {
   page.on("pageerror", (error) => errors.push(error.message));
   await enableDefaultAgent(app, page);
   await page.evaluate(async (baseUrl) => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.terminal", true);
-    await window.pal.plugins.setEnabled(
-      "pal.terminal",
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.terminal", true);
+    await window.yomni.plugins.setEnabled(
+      "yomni.terminal",
       true,
       ticket.value.token,
     );
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Fixture",
       protocol: "openai-chat",
       baseUrl,

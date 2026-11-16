@@ -11,10 +11,10 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
   try {
     await writeFile(join(root, "sample.txt"), "one\ntwo\nthree");
     const fixture = await activate({
-      pluginId: "pal.filesystem",
+      pluginId: "yomni.filesystem",
       storagePath: root,
       readDirectories: [parent],
-      grantedPermissions: new Set(["pal.fs.read"]),
+      grantedPermissions: new Set(["yomni.fs.read"]),
       signal: new AbortController().signal,
     });
     const context = {
@@ -109,12 +109,12 @@ it("reads bounded numbered lines and accepts absolute and parent paths", async (
 });
 
 it("reports an empty directory without guessing files", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-empty-test-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-empty-test-"));
   try {
     const fixture = await activate({
       pluginId: "test",
       storagePath: root,
-      grantedPermissions: new Set(["pal.fs.read"]),
+      grantedPermissions: new Set(["yomni.fs.read"]),
       signal: new AbortController().signal,
     });
     const context = {

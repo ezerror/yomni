@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-plugin-settings-codex-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-plugin-settings-codex-"));
 const artifacts = resolve(
   "artifacts/desktop",
   `settings-special-${Date.now()}`,
@@ -57,10 +57,10 @@ try {
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.evaluate(async () => {
-    for (const id of ["pal.imagegen", "pal.prompt-manager"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+    for (const id of ["yomni.imagegen", "yomni.prompt-manager"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page.getByRole("button", { name: "设置", exact: true }).click();

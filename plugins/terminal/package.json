@@ -4,7 +4,7 @@
   "type": "module",
   "description": "执行构建、测试与 Git 命令，支持审批、取消和超时。",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -37,11 +37,11 @@
     "access": "public"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.terminal",
+  "yomni": {
+    "id": "yomni.terminal",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

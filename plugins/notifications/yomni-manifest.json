@@ -1,0 +1,1129 @@
+{
+  "title": "Notifications",
+  "extensions": [],
+  "author": "Yomni",
+  "category": "productivity",
+  "icon": "bell",
+  "tools": [
+    {
+      "id": "notifications_manage",
+      "title": "Notifications",
+      "description": "Publish a plain-text message to the system notification center. Use only for meaningful background results, not routine progress.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 4000
+          }
+        },
+        "required": ["title", "body"]
+      },
+      "requiredPermissions": ["yomni.notifications.show"]
+    }
+  ],
+  "locales": {
+    "zh-CN": {
+      "name": "通知",
+      "description": "向系统消息中心发布重要任务结果。"
+    }
+  },
+  "requiresHost": {
+    "yomni.command.callable": 1,
+    "yomni.command.dispatch": 1,
+    "yomni.context.command": 1,
+    "yomni.plugin.declarations": 2,
+    "yomni.services.callerAuthority": 1,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.context.selectService": 1,
+    "yomni.context.catalog": 1,
+    "yomni.ui.workbench.hostRenderer": 2
+  },
+  "declarations": {
+    "provides": {
+      "access": [
+        {
+          "id": "yomni.notifications.publish",
+          "title": "Publish notification",
+          "description": "Create a notification with a title and message linked to the current conversation.",
+          "locales": {
+            "zh-CN": {
+              "title": "发布通知",
+              "description": "创建包含标题和正文、关联当前会话的通知。"
+            }
+          },
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            }
+          },
+          "target": {
+            "kind": "command",
+            "id": "yomni.notifications.publish"
+          }
+        },
+        {
+          "id": "yomni.notifications.tools.catalog",
+          "title": "Read provided tools",
+          "description": "Read provided tools",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所提供的工具",
+              "description": "读取所提供的工具"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.notifications.tools.validate",
+          "title": "Validate a tool call",
+          "description": "Validate a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "校验工具调用",
+              "description": "校验工具调用"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "yomni.notifications.tools.prepare",
+          "title": "Prepare a tool call",
+          "description": "Prepare a tool call",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "准备工具调用",
+              "description": "准备工具调用"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "yomni.notifications.tools.execute",
+          "title": "Execute a prepared tool",
+          "description": "Execute a prepared tool",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "执行已准备的工具",
+              "description": "执行已准备的工具"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "yomni.notifications.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "yomni.notifications.tools.preview",
+          "title": "Preview tool input",
+          "description": "Preview tool input",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "预览工具输入",
+              "description": "预览工具输入"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "yomni.notifications.tools.result-available",
+          "title": "Check retained tool access",
+          "description": "Check retained tool access",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "检查工具结果访问权限",
+              "description": "检查工具结果访问权限"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "resultAvailable"
+          }
+        },
+        {
+          "id": "yomni.notifications.read",
+          "title": "Read notification history",
+          "description": "Read notification messages, preferences and presentation state",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取通知记录",
+              "description": "读取通知内容、偏好设置和呈现状态"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.notifications.read"
+          }
+        },
+        {
+          "id": "yomni.notifications.manage",
+          "title": "Manage notifications",
+          "description": "Mark messages read, resolve actions and change preferences",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "管理通知",
+              "description": "标为已读、处理操作及修改通知偏好"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.notifications.manage"
+          }
+        },
+        {
+          "id": "yomni.notifications.query.snapshot",
+          "title": "Read notification history",
+          "description": "Read notification history using the notification owner",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取通知记录",
+              "description": "读取通知记录，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.query",
+            "operation": "snapshot"
+          }
+        },
+        {
+          "id": "yomni.notifications.query.overlay",
+          "title": "Read presentation state",
+          "description": "Read presentation state using the notification owner",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取呈现状态",
+              "description": "读取呈现状态，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.query",
+            "operation": "overlay"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.action",
+          "title": "Resolve notification action",
+          "description": "Resolve notification action using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "处理通知操作",
+              "description": "处理通知操作，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "action"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.change",
+          "title": "Update notification state",
+          "description": "Update notification state using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新通知状态",
+              "description": "更新通知状态，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "change"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.read-all",
+          "title": "Mark all notifications read",
+          "description": "Mark all notifications read using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "全部标为已读",
+              "description": "全部标为已读，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "readAll"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.clear-read",
+          "title": "Clear resolved history",
+          "description": "Clear resolved history using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "清除已读记录",
+              "description": "清除已读记录，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "clearRead"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.preferences",
+          "title": "Change notification preferences",
+          "description": "Change notification preferences using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "修改通知偏好",
+              "description": "修改通知偏好，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "preferences"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.context",
+          "title": "Update active conversation context",
+          "description": "Update active conversation context using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新活动会话状态",
+              "description": "更新活动会话状态，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "context"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.center",
+          "title": "Show notification center",
+          "description": "Show notification center using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "显示通知中心",
+              "description": "显示通知中心，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "center"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.preview",
+          "title": "Show notification preview",
+          "description": "Show notification preview using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "显示通知预览",
+              "description": "显示通知预览，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.dismiss",
+          "title": "Dismiss notification overlay",
+          "description": "Dismiss notification overlay using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "关闭通知浮层",
+              "description": "关闭通知浮层，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "dismiss"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.release-context",
+          "title": "Release presentation context",
+          "description": "Release presentation context using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放呈现状态",
+              "description": "释放呈现状态，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "releaseContext"
+          }
+        },
+        {
+          "id": "yomni.notifications.publisher.publish",
+          "title": "Publish a message",
+          "description": "Publish a message using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "发布消息",
+              "description": "发布消息，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.publisher",
+            "operation": "publish"
+          }
+        },
+        {
+          "id": "yomni.notifications.publisher.update",
+          "title": "Update a published message",
+          "description": "Update a published message using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "更新已发布消息",
+              "description": "更新已发布消息，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.publisher",
+            "operation": "update"
+          }
+        },
+        {
+          "id": "yomni.notifications.publisher.settle",
+          "title": "Resolve a published request",
+          "description": "Resolve a published request using the notification owner",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "结束已发布请求",
+              "description": "结束已发布请求，由通知服务处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.publisher",
+            "operation": "settle"
+          }
+        },
+        {
+          "id": "yomni.notifications.query.changed",
+          "title": "Follow notification history",
+          "description": "Follow notification history through ordinary notification events",
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅通知记录",
+              "description": "通过普通通知事件订阅通知记录"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.notifications.query",
+            "operation": "changed"
+          }
+        },
+        {
+          "id": "yomni.notifications.query.presentation",
+          "title": "Follow overlay presentation",
+          "description": "Follow overlay presentation through ordinary notification events",
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅浮层呈现",
+              "description": "通过普通通知事件订阅浮层呈现"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.notifications.query",
+            "operation": "presentation"
+          }
+        },
+        {
+          "id": "yomni.notifications.query.navigate",
+          "title": "Follow notification navigation",
+          "description": "Follow notification navigation through ordinary notification events",
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "订阅通知跳转",
+              "description": "通过普通通知事件订阅通知跳转"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.notifications.query",
+            "operation": "navigate"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.fit-banner",
+          "title": "Fit notification overlay",
+          "description": "Fit notification overlay for the calling window",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "适配通知浮层尺寸",
+              "description": "为当前窗口适配通知浮层尺寸"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "fitBanner"
+          }
+        },
+        {
+          "id": "yomni.notifications.management.settings",
+          "title": "Open notification settings",
+          "description": "Open notification settings for the calling window",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "打开通知设置",
+              "description": "为当前窗口打开通知设置"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.management",
+            "operation": "settings"
+          }
+        },
+        {
+          "id": "yomni.notifications.pending.publish",
+          "title": "Show a pending request",
+          "description": "Show a request until the source activity completes or is cancelled",
+          "effect": "write",
+          "scope": "conversation",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "显示待处理请求",
+              "description": "显示请求，直至来源活动完成或取消"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.pending",
+            "operation": "publish"
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": "yomni.notifications.publish",
+          "title": "Publish notification",
+          "visibility": "public",
+          "readOnly": false,
+          "requiredPermissions": ["yomni.notifications.show"],
+          "inputSchema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 4000
+              }
+            },
+            "required": ["title", "body"]
+          }
+        }
+      ],
+      "permissions": [
+        {
+          "id": "yomni.notifications.read",
+          "title": "Read notification history",
+          "description": "Read notification messages, preferences and presentation state",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.notifications.manage",
+          "title": "Manage notifications",
+          "description": "Mark messages read, resolve actions and change notification preferences",
+          "scope": "global"
+        }
+      ]
+    },
+    "consumes": {
+      "slots": [
+        {
+          "id": "yomni.notifications.settings",
+          "target": {
+            "slot": "yomni.settings.sections",
+            "version": 1
+          },
+          "content": {
+            "title": "Notifications",
+            "icon": "bell",
+            "order": 0,
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            },
+            "component": {
+              "module": "settings",
+              "export": "default"
+            },
+            "props": {
+              "sectionId": "notifications"
+            }
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.notifications.entry",
+          "target": {
+            "kind": "yomni.app-shell.notification-entry-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "entry",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        },
+        {
+          "id": "yomni.notifications.presenter",
+          "target": {
+            "kind": "yomni.app-shell.notification-presenter-view",
+            "version": 1
+          },
+          "content": {
+            "component": {
+              "module": "presenter",
+              "export": "default"
+            },
+            "props": {}
+          },
+          "commands": []
+        }
+      ]
+    }
+  },
+  "consumes": {
+    "toolAuthorizations": {
+      "contract": "yomni.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "nativeNotifications": {
+      "contract": "yomni.platform.native-notifications",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "actions": {
+      "contract": "yomni.notifications.actions",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationQuery": {
+      "contract": "yomni.notifications.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationManagement": {
+      "contract": "yomni.notifications.management",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "tasks": {
+      "contract": "yomni.platform.tasks.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "toolsCatalog": {
+      "contract": "yomni.agent-tools.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "runs": {
+      "contract": "yomni.runs.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "conversations": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationsQuery": {
+      "contract": "yomni.notifications.query",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "notificationsManagement": {
+      "contract": "yomni.notifications.management",
+      "apiVersion": 1,
+      "transport": "clone",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "provides": {
+    "yomni.notifications.tools": {
+      "contract": "yomni.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.notifications.query": {
+      "contract": "yomni.notifications.query",
+      "apiVersion": 1
+    },
+    "yomni.notifications.management": {
+      "contract": "yomni.notifications.management",
+      "apiVersion": 1
+    },
+    "yomni.notifications.publisher": {
+      "contract": "yomni.notifications.publisher",
+      "apiVersion": 1
+    },
+    "yomni.notifications.pending": {
+      "contract": "yomni.notifications.pending",
+      "apiVersion": 1,
+      "transport": "reference"
+    }
+  },
+  "contributions": ["services", "permissions"],
+  "permissions": [
+    "yomni.notifications.show",
+    "yomni.notifications.read",
+    "yomni.notifications.manage",
+    "yomni.plugins.presentation.read",
+    "yomni.agent-tools.read",
+    "yomni.runs.read",
+    "yomni.conversation-workflow.read"
+  ],
+  "frontends": {
+    "overlay": {
+      "root": "dist/ui",
+      "entry": "overlay.html"
+    }
+  },
+  "optionalPermissions": [
+    "yomni.plugins.presentation.read",
+    "yomni.agent-tools.read",
+    "yomni.runs.read",
+    "yomni.conversation-workflow.read"
+  ],
+  "hostRenderers": {
+    "settings": {
+      "root": "dist/ui",
+      "entry": "settings.js"
+    },
+    "entry": {
+      "root": "dist/ui",
+      "entry": "NotificationEntry.js"
+    },
+    "presenter": {
+      "root": "dist/ui",
+      "entry": "NotificationPresenter.js"
+    }
+  }
+}

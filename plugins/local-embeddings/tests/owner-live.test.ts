@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import { LocalEmbeddingsOwner } from "../src/owner";
 
-test.skipIf(!(process.env.YOMNI_LOCAL_EMBED_TEST_DIR ?? process.env.PAL_LOCAL_EMBED_TEST_DIR)).each([
+test.skipIf(!(process.env.YOMNI_LOCAL_EMBED_TEST_DIR)).each([
   { model: "BAAI/bge-small-zh-v1.5", dimension: 512 },
   { model: "sentence-transformers/all-MiniLM-L6-v2", dimension: 384 },
 ])(
   "downloads, runs and restarts local ONNX $model",
   async ({ model, dimension }) => {
-    const root = (process.env.YOMNI_LOCAL_EMBED_TEST_DIR ?? process.env.PAL_LOCAL_EMBED_TEST_DIR)!;
+    const root = (process.env.YOMNI_LOCAL_EMBED_TEST_DIR)!;
     const service = new LocalEmbeddingsOwner(
       root,
       new AbortController().signal,

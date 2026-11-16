@@ -27,7 +27,7 @@ import { BrowserExtensionRuntime } from ${JSON.stringify(resolve("src/main/web-p
 const output = ${JSON.stringify(output)};
 const result = { checks: [], errors: [], warnings: [], popupText: "", unhandledRejections: [] };
 process.on("unhandledRejection", reason => result.unhandledRejections.push(String(reason?.stack || reason)));
-const root = await mkdtemp(join(tmpdir(), "pal-compat-"));
+const root = await mkdtemp(join(tmpdir(), "yomni-compat-"));
 result.profileRoot = root;
 app.setPath("userData", join(root, "profile"));
 app.commandLine.appendSwitch("disable-gpu");
@@ -112,14 +112,14 @@ try {
   await popup.webContents.executeJavaScript("chrome.windows.remove("+page.id+")");
   assert(!page.isDestroyed(),"Extension must not close application shell");
   result.checks.push("application window removal denied");
-  await popup.webContents.executeJavaScript('chrome.declarativeNetRequest.updateSessionRules({addRules:[{id:2000000001,priority:2147483647,action:{type:"block"},condition:{urlFilter:"/pal-ad-probe",resourceTypes:["xmlhttprequest"]}}]})');
+  await popup.webContents.executeJavaScript('chrome.declarativeNetRequest.updateSessionRules({addRules:[{id:2000000001,priority:2147483647,action:{type:"block"},condition:{urlFilter:"/yomni-ad-probe",resourceTypes:["xmlhttprequest"]}}]})');
   result.ruleState=await popup.webContents.executeJavaScript('(async()=>{const r=await chrome.declarativeNetRequest.getSessionRules();return {probe:r.find(x=>x.id===2000000001),count:r.length,maxPriority:Math.max(...r.map(x=>x.priority||1))}})()');
-  const blocked=await page.webContents.executeJavaScript('fetch("/pal-ad-probe").then(()=>false,()=>true)');
+  const blocked=await page.webContents.executeJavaScript('fetch("/yomni-ad-probe").then(()=>false,()=>true)');
   result.blockedWithHostGuard=blocked;
   ses.webRequest.onBeforeRequest(null);
-  result.blockedWithoutHostGuard=await page.webContents.executeJavaScript('fetch("/pal-ad-probe?second",{cache:"no-store"}).then(()=>false,()=>true)');
+  result.blockedWithoutHostGuard=await page.webContents.executeJavaScript('fetch("/yomni-ad-probe?second",{cache:"no-store"}).then(()=>false,()=>true)');
   ses.webRequest.onBeforeRequest({urls:["file://*/*"]},(details,callback)=>callback({cancel:true}));
-  result.blockedWithNarrowGuard=await page.webContents.executeJavaScript('fetch("/pal-ad-probe?third",{cache:"no-store"}).then(()=>false,()=>true)');
+  result.blockedWithNarrowGuard=await page.webContents.executeJavaScript('fetch("/yomni-ad-probe?third",{cache:"no-store"}).then(()=>false,()=>true)');
   result.capabilities = { nativeDnrBlocking: result.blockedWithoutHostGuard };
   result.checks.push("native DNR capability measured (see capabilities)");
   popup.destroy();

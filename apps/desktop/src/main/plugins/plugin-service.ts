@@ -184,7 +184,7 @@ export class PluginService {
       !source ||
       !this.isGranted(owner, source) ||
       !source.manifest.permissions.includes(
-        write ? "pal.fs.write" : "pal.fs.read",
+        write ? "yomni.fs.write" : "yomni.fs.read",
       )
     )
       throw new Error("Plugin file permission unavailable");
@@ -511,7 +511,7 @@ export class PluginService {
       !injection ||
       !this.isGranted(owner, source) ||
       !this.runtime.available(owner) ||
-      !source.manifest.permissions.includes("pal.host.inject")
+      !source.manifest.permissions.includes("yomni.host.inject")
     )
       throw new Error("Host injection unavailable");
     const read = async (path: string, mime: string) => {
@@ -595,7 +595,7 @@ export class PluginService {
         projectId,
         config: this.config.read(id),
         fields: source.manifest.config ?? {},
-        ...(source.manifest.permissions.includes("pal.prompts.read")
+        ...(source.manifest.permissions.includes("yomni.prompts.read")
           ? {
               pluginNames: Object.fromEntries(
                 this.runtime
@@ -756,7 +756,7 @@ export class PluginService {
     return (
       !!this.sources
         .get(owner)
-        ?.manifest.permissions.includes("pal.runs.schedule") &&
+        ?.manifest.permissions.includes("yomni.runs.schedule") &&
       this.runtime.available(owner)
     );
   }
@@ -764,13 +764,13 @@ export class PluginService {
     return (
       !!this.sources
         .get(owner)
-        ?.manifest.permissions.includes("pal.history.read") &&
+        ?.manifest.permissions.includes("yomni.history.read") &&
       this.runtime.available(owner)
     );
   }
   canReadWorkspace(owner: string, projectId: string): boolean {
     return (
-      !!this.sources.get(owner)?.manifest.permissions.includes("pal.fs.read") &&
+      !!this.sources.get(owner)?.manifest.permissions.includes("yomni.fs.read") &&
       this.runtime.available(owner)
     );
   }
@@ -778,7 +778,7 @@ export class PluginService {
     return (
       !!this.sources
         .get(owner)
-        ?.manifest.permissions.includes("pal.runs.delegate") &&
+        ?.manifest.permissions.includes("yomni.runs.delegate") &&
       this.runtime.available(owner)
     );
   }
@@ -987,8 +987,8 @@ export class PluginService {
         !!manifest?.declarations?.consumes?.commands?.some(
           (c) =>
             c.id.startsWith(id + ".") ||
-            (id === "pal.interaction" &&
-              c.id.startsWith("pal.host.interaction.")),
+            (id === "yomni.interaction" &&
+              c.id.startsWith("yomni.host.interaction.")),
         ),
     };
   }
@@ -1115,14 +1115,14 @@ export class PluginService {
           !this.runtime.available(id) ||
           !this.sources
             .get(id)
-            ?.manifest.permissions.includes("pal.browser.control")
+            ?.manifest.permissions.includes("yomni.browser.control")
         )
           throw new Error("Browser capability unavailable");
         if (
           (command.type === "extensions-load" ||
             (command.type === "cdp" &&
               command.method === "DOM.setFileInputFiles")) &&
-          !this.sources.get(id)?.manifest.permissions.includes("pal.fs.read")
+          !this.sources.get(id)?.manifest.permissions.includes("yomni.fs.read")
         )
           throw new Error("Workspace read permission required");
         ownerSignal.throwIfAborted();
@@ -1140,7 +1140,7 @@ export class PluginService {
         () =>
           !!this.sources
             .get(id)
-            ?.manifest.permissions.includes("pal.browser.control"),
+            ?.manifest.permissions.includes("yomni.browser.control"),
         (permission) =>
           !!this.sources.get(id)?.manifest.permissions.includes(permission),
       );
@@ -1173,11 +1173,11 @@ export class PluginService {
             const permissions = entry.source.manifest.permissions;
             return {
               ...(permissions.some((permission) =>
-                ["pal.storage.read", "pal.storage.write"].includes(permission),
+                ["yomni.storage.read", "yomni.storage.write"].includes(permission),
               )
                 ? { localData: createLocalData(id, entry.lifetime!.signal) }
                 : {}),
-              ...(permissions.includes("pal.browser.control")
+              ...(permissions.includes("yomni.browser.control")
                 ? { webPages: webPages(id, entry.lifetime!.signal) }
                 : {}),
               panels: panels(id),
@@ -1187,7 +1187,7 @@ export class PluginService {
         {
           context: (entry) => ({
             ...(entry.source.manifest.permissions.includes(
-              "pal.browser.control",
+              "yomni.browser.control",
             )
               ? {
                   sandboxDocuments: {
@@ -1230,7 +1230,7 @@ export class PluginService {
                 ]),
               onResult: (id, input, result, context, signal) => {
                 if (
-                  id === "pal.process.start" &&
+                  id === "yomni.process.start" &&
                   context.toolCallId &&
                   (input as { mode?: string })?.mode === "pipe"
                 )
@@ -1377,7 +1377,7 @@ export class PluginService {
     });
     this.hostCommandDisposers.push(
       this.runtime.commands.register(
-        "pal.host.interactions",
+        "yomni.host.interactions",
         PUBLIC_COMMAND_DEFINITIONS.map((definition) => ({
           ...definition,
           run: (input, execution) => {
@@ -3210,7 +3210,7 @@ export class PluginService {
       workspace?.startsWith("ssh://") &&
       manifest &&
       manifest.permissions.some((permission) =>
-        ["pal.fs.read", "pal.fs.write", "pal.process.spawn"].includes(
+        ["yomni.fs.read", "yomni.fs.write", "yomni.process.spawn"].includes(
           permission,
         ),
       ) &&

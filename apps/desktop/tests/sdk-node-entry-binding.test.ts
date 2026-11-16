@@ -36,8 +36,8 @@ it("shares SDK binding across published Node entries and formats while retaining
     async function provider(pluginId, adapt) {
       const module = esm.__bindPluginModule({
         activate: (context) => adapt(context, { contextProviders: [{ provide: async () => {
-          const first = await esm.pal.command.execute("example.command", {});
-          const second = await common.pal.command.execute("example.command", {});
+          const first = await esm.yomni.command.execute("example.command", {});
+          const second = await common.yomni.command.execute("example.command", {});
           return [{ owner: "ignored", id: "binding", text: first + ":" + second }];
         } }] }),
       });

@@ -46,7 +46,7 @@ async function fixture() {
       {
         id: "example.layout.content",
         version: 1,
-        extends: [{ id: "pal.ui.floating-widget", version: 1 }],
+        extends: [{ id: "yomni.ui.floating-widget", version: 1 }],
       },
     ],
     slots: [

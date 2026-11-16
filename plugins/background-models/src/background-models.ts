@@ -230,7 +230,7 @@ export class BackgroundModels {
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<PluginTextCompletionResult> {
-    assertServiceCallPermissions(context, ["pal.models.generate"]);
+    assertServiceCallPermissions(context, ["yomni.models.generate"]);
     const request = completionRequest.parse(raw);
     if (Buffer.byteLength(JSON.stringify(request)) > 8 * 1024 * 1024)
       throw new Error("Background text model request exceeds its size limit");
@@ -327,7 +327,7 @@ export class BackgroundModels {
     return { text, ...(usage ? { usage } : {}) };
   }
   async embed(raw: unknown, context: ServiceCallContext) {
-    assertServiceCallPermissions(context, ["pal.models.generate"]);
+    assertServiceCallPermissions(context, ["yomni.models.generate"]);
     const input = embedRequest.parse(raw);
     const local = (await this.local(context)).find(
       (item) =>
@@ -366,7 +366,7 @@ export class BackgroundModels {
     raw: unknown,
     context: ServiceCallContext,
   ): Promise<ModelWorkerTransportLease> {
-    assertServiceCallPermissions(context, ["pal.models.generate"]);
+    assertServiceCallPermissions(context, ["yomni.models.generate"]);
     const input = z
       .object({ modelId: z.string().min(1) })
       .strict()

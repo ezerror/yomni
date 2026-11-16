@@ -1,7 +1,7 @@
 import type { PluginKindDefinition, PluginSlotDefinition, PluginSlotContribution } from "@yomni/contracts";
 export const uiKinds: readonly PluginKindDefinition[] = [
   {
-    "id": "pal.app-conversations.project-selector-view",
+    "id": "yomni.app-conversations.project-selector-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -60,7 +60,7 @@ export const uiKinds: readonly PluginKindDefinition[] = [
     }
   },
   {
-    "id": "pal.app-conversations.project-navigation-view",
+    "id": "yomni.app-conversations.project-navigation-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -119,7 +119,7 @@ export const uiKinds: readonly PluginKindDefinition[] = [
     }
   },
   {
-    "id": "pal.app-conversations.project-state-view",
+    "id": "yomni.app-conversations.project-state-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -178,7 +178,7 @@ export const uiKinds: readonly PluginKindDefinition[] = [
     }
   },
   {
-    "id": "pal.app-conversations.composer-view",
+    "id": "yomni.app-conversations.composer-view",
     "version": 1,
     "mode": "ui",
     "contextSchema": {
@@ -239,107 +239,107 @@ export const uiKinds: readonly PluginKindDefinition[] = [
 ];
 export const uiSlots: readonly PluginSlotDefinition[] = [
   {
-    "id": "pal.app-conversations.project-selector",
+    "id": "yomni.app-conversations.project-selector",
     "version": 1,
     "kind": {
-      "id": "pal.app-conversations.project-selector-view",
+      "id": "yomni.app-conversations.project-selector-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.project-navigation",
+    "id": "yomni.app-conversations.project-navigation",
     "version": 1,
     "kind": {
-      "id": "pal.app-conversations.project-navigation-view",
+      "id": "yomni.app-conversations.project-navigation-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.project-state",
+    "id": "yomni.app-conversations.project-state",
     "version": 1,
     "kind": {
-      "id": "pal.app-conversations.project-state-view",
+      "id": "yomni.app-conversations.project-state-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.composer",
+    "id": "yomni.app-conversations.composer",
     "version": 1,
     "kind": {
-      "id": "pal.app-conversations.composer-view",
+      "id": "yomni.app-conversations.composer-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.account-menu",
+    "id": "yomni.app-conversations.account-menu",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.account-menu-view",
+      "id": "yomni.app-shell.account-menu-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.settings",
+    "id": "yomni.app-conversations.settings",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.settings-view",
+      "id": "yomni.app-shell.settings-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.plugins",
+    "id": "yomni.app-conversations.plugins",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.plugin-manager-view",
+      "id": "yomni.app-shell.plugin-manager-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.connectors",
+    "id": "yomni.app-conversations.connectors",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.connectors-view",
+      "id": "yomni.app-shell.connectors-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.tasks-entry",
+    "id": "yomni.app-conversations.tasks-entry",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.tasks-entry-view",
+      "id": "yomni.app-shell.tasks-entry-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.updates-entry",
+    "id": "yomni.app-conversations.updates-entry",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.updates-entry-view",
+      "id": "yomni.app-shell.updates-entry-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.notification-entry",
+    "id": "yomni.app-conversations.notification-entry",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.notification-entry-view",
+      "id": "yomni.app-shell.notification-entry-view",
       "version": 1
     }
   },
   {
-    "id": "pal.app-conversations.notification-presenter",
+    "id": "yomni.app-conversations.notification-presenter",
     "version": 1,
     "kind": {
-      "id": "pal.app-shell.notification-presenter-view",
+      "id": "yomni.app-shell.notification-presenter-view",
       "version": 1
     }
   }
 ];
 export const uiContributions: readonly PluginSlotContribution[] = [
   {
-    "id": "pal.app-conversations.application",
+    "id": "yomni.app-conversations.application",
     "target": {
-      "slot": "pal.app-shell.workspace",
+      "slot": "yomni.app-shell.workspace",
       "version": 1
     },
     "content": {
@@ -351,9 +351,9 @@ export const uiContributions: readonly PluginSlotContribution[] = [
     }
   },
   {
-    "id": "pal.app-conversations.window-policy",
+    "id": "yomni.app-conversations.window-policy",
     "target": {
-      "kind": "pal.app-shell.effects-view",
+      "kind": "yomni.app-shell.effects-view",
       "version": 1
     },
     "content": {

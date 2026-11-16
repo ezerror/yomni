@@ -296,10 +296,10 @@ it("a foreground card can inspect and stop its own pending command without a pub
       context,
     );
     const read = contributions!.commands!.find(
-      (command) => command.id === "pal.terminal.presentation.read",
+      (command) => command.id === "yomni.terminal.presentation.read",
     )!;
     const act = contributions!.commands!.find(
-      (command) => command.id === "pal.terminal.presentation.act",
+      (command) => command.id === "yomni.terminal.presentation.act",
     )!;
     const request = {
       tool: {

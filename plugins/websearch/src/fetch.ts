@@ -1,4 +1,4 @@
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import type { Page } from "puppeteer-core";
 import type { ToolDefinition } from "@yomni/plugin-sdk/agent";
 import { declaredTool } from "@yomni/plugin-sdk/agent";

@@ -7,7 +7,7 @@ import { resolveConfig } from "electron-vite";
 import { build } from "vite";
 
 it("keeps import-like dictionary tokens intact while shimming real entry and dynamic modules", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-electron-esm-shim-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-electron-esm-shim-"));
   const mode = process.env.NODE_ENV;
   try {
     await writeFile(

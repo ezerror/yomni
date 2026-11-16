@@ -17,7 +17,7 @@ export function useWorkspaceModes(
   projectId: string,
   locale: string,
 ) {
-  const key = `pal.workspace-mode.v1:${account}`;
+  const key = `yomni.workspace-mode.v1:${account}`;
   const [saved, setSaved] = React.useState(
     () => localStorage.getItem(key) ?? "",
   );

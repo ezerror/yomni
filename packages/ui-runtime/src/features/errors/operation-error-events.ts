@@ -1,4 +1,4 @@
-export const OPERATION_ERROR_EVENT = "pal.operation-error";
+export const OPERATION_ERROR_EVENT = "yomni.operation-error";
 export interface OperationFailure {
   cause: unknown;
   projectId?: string | undefined;

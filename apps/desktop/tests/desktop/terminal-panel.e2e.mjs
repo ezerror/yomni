@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { resolve, join } from "node:path";
 import assert from "node:assert/strict";
 
-const data = await mkdtemp(join(tmpdir(), "pal-terminal-panel-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-terminal-panel-"));
 await writeFile(
   join(data, "plugins.json"),
   JSON.stringify({
     installed: [],
-    global: { "pal.terminal": true },
+    global: { "yomni.terminal": true },
     projects: {},
   }),
 );
@@ -37,7 +37,7 @@ try {
     .poll(async () => {
       for (const candidate of application.context().pages()) {
         if (
-          candidate.url().includes("pal-plugin-ui://") &&
+          candidate.url().includes("yomni-plugin-ui://") &&
           (await candidate.getByText("智能体环境", { exact: true }).count())
         ) {
           guest = candidate;
@@ -81,7 +81,7 @@ try {
         ({ webContents }) =>
           webContents
             .getAllWebContents()
-            .filter((item) => item.getURL().startsWith("pal-plugin-ui://"))
+            .filter((item) => item.getURL().startsWith("yomni-plugin-ui://"))
             .length,
       ),
     )
@@ -89,7 +89,7 @@ try {
   const terminalState = await application.evaluate(async ({ webContents }) => {
     const guest = webContents
       .getAllWebContents()
-      .find((item) => item.getURL().startsWith("pal-plugin-ui://"));
+      .find((item) => item.getURL().startsWith("yomni-plugin-ui://"));
     if (!guest) return null;
     return guest.executeJavaScript(
       `({ terminal: !!document.querySelector('.xterm'), error: document.querySelector('.terminal-error')?.textContent || '' })`,

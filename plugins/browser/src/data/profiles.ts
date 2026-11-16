@@ -65,7 +65,7 @@ export async function rows(
   path: string,
   sql: string,
 ): Promise<Record<string, unknown>[]> {
-  const dir = await mkdtemp(join(tmpdir(), "pal-import-"));
+  const dir = await mkdtemp(join(tmpdir(), "yomni-import-"));
   try {
     await copyFile(path, join(dir, "data"));
     for (const suffix of ["-wal", "-shm"])

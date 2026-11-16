@@ -26,7 +26,7 @@ it("records failed timing without logging or replacing the original error", asyn
     ),
   ).rejects.toBe(failure);
   const [label, line] = log.mock.calls[0]!;
-  expect(label).toBe("[pal.startup.detail]");
+  expect(label).toBe("[yomni.startup.detail]");
   expect(JSON.parse(line as string)).toMatchObject({
     phase: "fixture",
     pluginId: "example.fixture",

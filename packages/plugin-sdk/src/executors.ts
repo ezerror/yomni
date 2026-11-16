@@ -10,7 +10,7 @@ import {
   EXECUTOR_SOURCE_CONTRACT,
 } from "@yomni/contracts";
 import { assertServiceCallPermissions } from "./service-authority";
-import { withPalOperationContext } from "./pal-binding";
+import { withYomniOperationContext } from "./yomni-binding";
 export {
   EXECUTOR_READ_PERMISSION,
   EXECUTOR_SOURCE_CONTRACT,
@@ -67,7 +67,7 @@ export function createExecutorSource(
               ...(context.sessionId ? { sessionId: context.sessionId } : {}),
               signal: context.signal,
             };
-            return withPalOperationContext(
+            return withYomniOperationContext(
               host,
               { ...scope, sessionId: context.sessionId ?? "", runId: "" },
               async () => {

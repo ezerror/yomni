@@ -33,7 +33,7 @@ export function conversationInputServices(
   questions: () => ServiceHandle | undefined,
 ): Record<string, PluginService> {
   return {
-    "pal.runs.conversations": {
+    "yomni.runs.conversations": {
       ...CONVERSATION_RUNS_CONTRACT,
       methods: {
         options: method(RUN_OBSERVE, (_input, context) =>
@@ -50,7 +50,7 @@ export function conversationInputServices(
         ),
       },
     },
-    "pal.runs.interactions": {
+    "yomni.runs.interactions": {
       ...CONVERSATION_INTERACTIONS_CONTRACT,
       methods: {
         list: method(RUN_RESPOND, async (input, context) => {

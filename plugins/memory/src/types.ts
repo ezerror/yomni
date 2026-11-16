@@ -1,4 +1,6 @@
 export interface MemoryConfig {
+  /** Existing external banks keep their provider-owned locator across the brand migration. */
+  bankPrefix?: "yomni" | "pal";
   mode: "local" | "remote";
   url: string;
   port: number;
@@ -10,10 +12,11 @@ export interface MemoryConfig {
   configured: boolean;
 }
 export const defaultConfig: MemoryConfig = {
+  bankPrefix: "yomni",
   mode: "local",
   url: "http://127.0.0.1:9077",
   port: 9077,
-  provider: "pal",
+  provider: "yomni",
   modelId: "",
   model: "qwen3-coder:30b",
   modelUrl: "http://127.0.0.1:11434/v1",

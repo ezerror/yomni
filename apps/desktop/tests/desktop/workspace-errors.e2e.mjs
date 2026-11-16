@@ -52,7 +52,7 @@ try {
   });
   const page = await app.firstWindow();
   page.setDefaultTimeout(15000);
-  await page.waitForFunction(() => !!window.pal?.plugins);
+  await page.waitForFunction(() => !!window.yomni?.plugins);
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async () => ({
       response: 1,
@@ -60,17 +60,17 @@ try {
     });
   });
   await page.evaluate(async () => {
-    for (const id of ["pal.file-manager", "pal.terminal"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
+    for (const id of ["yomni.file-manager", "yomni.terminal"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
       if (!ticket.ok) throw Error(JSON.stringify(ticket));
-      const result = await window.pal.plugins.setEnabled(
+      const result = await window.yomni.plugins.setEnabled(
         id,
         true,
         ticket.value.token,
       );
       if (!result.ok) throw Error(JSON.stringify(result));
     }
-    const selected = await window.pal.projects.select("fixture");
+    const selected = await window.yomni.projects.select("fixture");
     if (!selected.ok) throw Error(JSON.stringify(selected));
   });
   await page.locator(".composer-project-trigger").click();
@@ -95,7 +95,7 @@ try {
           .pages()
           .find(
             (candidate) =>
-              candidate.url().startsWith("pal-plugin-ui://") &&
+              candidate.url().startsWith("yomni-plugin-ui://") &&
               candidate.url().endsWith(ending),
           );
         return !!found;
@@ -131,7 +131,7 @@ try {
   await expect(terminal.locator(".xterm")).toBeVisible();
   await expect(terminal.locator(".terminal-retry")).toBeVisible();
   const startupError = await terminal.evaluate(
-    async () => (await window.palPlugin.snapshot()).view.data.startupError,
+    async () => (await window.yomniPlugin.snapshot()).view.data.startupError,
   );
   assert.match(startupError, /ENOENT|not.*directory|不存在/i);
   await expect
@@ -145,14 +145,14 @@ try {
     });
   }, moved);
   const result = await page.evaluate(async () => {
-    const result = await window.pal.projects.relocate("fixture");
+    const result = await window.yomni.projects.relocate("fixture");
     if (result.ok && result.value) {
       window.dispatchEvent(
-        new CustomEvent("pal.project-directory-change", {
+        new CustomEvent("yomni.project-directory-change", {
           detail: "fixture",
         }),
       );
-      window.dispatchEvent(new Event("pal.project-change"));
+      window.dispatchEvent(new Event("yomni.project-change"));
     }
     return result;
   });
@@ -160,7 +160,7 @@ try {
   await expect
     .poll(
       async () =>
-        (await page.evaluate(() => window.pal.projects.list())).items.find(
+        (await page.evaluate(() => window.yomni.projects.list())).items.find(
           (item) => item.id === "fixture",
         ).path,
     )

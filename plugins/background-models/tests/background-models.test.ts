@@ -12,13 +12,13 @@ import { PluginRuntime, parsePluginPackage } from "@yomni/plugin-host";
 import { __bindPluginModule } from "@yomni/plugin-sdk";
 import { BackgroundModelsClient } from "../../../packages/plugin-sdk/src/background-models";
 import modelsPackage from "../../models/package.json";
-import modelsDeclaration from "../../models/pal-manifest.json";
+import modelsDeclaration from "../../models/yomni-manifest.json";
 import { activate as models } from "../../models/src/index";
 import apiPackage from "../../model-api/package.json";
-import apiDeclaration from "../../model-api/pal-manifest.json";
+import apiDeclaration from "../../model-api/yomni-manifest.json";
 import { activate as api } from "../../model-api/src/index";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 import { activate } from "../src/index";
 
 const modelsManifest = parsePluginPackage(
@@ -48,7 +48,7 @@ const contract = (name: string) => ({
   autoBind: true,
 });
 async function fixture(options: { secondApi?: boolean } = {}) {
-  const root = await mkdtemp(join(tmpdir(), "pal-background-owner-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-background-owner-"));
   const enabled = new Set([
     modelsManifest.id,
     apiManifest.id,
@@ -72,23 +72,23 @@ async function fixture(options: { secondApi?: boolean } = {}) {
   runtime.add({
     manifest: {
       ...bare("test.secure"),
-      permissions: ["pal.storage.read", "pal.storage.write"],
+      permissions: ["yomni.storage.read", "yomni.storage.write"],
       provides: {
-        "test.secure.storage": contract("pal.platform.secure-storage"),
+        "test.secure.storage": contract("yomni.platform.secure-storage"),
       },
     },
     load: async () => ({
       activate: async () => ({
         services: {
           "test.secure.storage": {
-            ...contract("pal.platform.secure-storage"),
+            ...contract("yomni.platform.secure-storage"),
             methods: {
               status: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async () => ({ available: true }),
               },
               encrypt: {
-                requiredPermissions: ["pal.storage.write"],
+                requiredPermissions: ["yomni.storage.write"],
                 call: async (input) => ({
                   ciphertext: Buffer.from(
                     (input as { value: string }).value,
@@ -96,7 +96,7 @@ async function fixture(options: { secondApi?: boolean } = {}) {
                 }),
               },
               decrypt: {
-                requiredPermissions: ["pal.storage.read"],
+                requiredPermissions: ["yomni.storage.read"],
                 call: async (input) => ({
                   value: Buffer.from(
                     (input as { ciphertext: string }).ciphertext,
@@ -121,7 +121,7 @@ async function fixture(options: { secondApi?: boolean } = {}) {
   if (options.secondApi) {
     const second = JSON.parse(
       JSON.stringify(apiManifest).replaceAll(
-        "pal.model-api",
+        "yomni.model-api",
         "test.second-api",
       ),
     ) as PluginManifest;
@@ -142,19 +142,19 @@ async function fixture(options: { secondApi?: boolean } = {}) {
       manifest: {
         ...bare(id),
         permissions: [
-          "pal.models.read",
-          "pal.models.write",
-          "pal.models.use",
-          "pal.models.generate",
+          "yomni.models.read",
+          "yomni.models.write",
+          "yomni.models.use",
+          "yomni.models.generate",
         ],
         consumes: {
-          operations: contract("pal.models.operations"),
-          profiles: contract("pal.models.profiles"),
-          selection: contract("pal.models.selection"),
-          catalog: contract("pal.background-models.catalog"),
-          inference: contract("pal.background-models.inference"),
+          operations: contract("yomni.models.operations"),
+          profiles: contract("yomni.models.profiles"),
+          selection: contract("yomni.models.selection"),
+          catalog: contract("yomni.background-models.catalog"),
+          inference: contract("yomni.background-models.inference"),
           workers: {
-            ...contract("pal.background-models.workers"),
+            ...contract("yomni.background-models.workers"),
             transport: "reference",
           },
         },
@@ -241,7 +241,7 @@ describe("background model owner over real model services", () => {
       RequestInit,
     ];
     expect(new Headers(firstRequest[1].headers).get("authorization")).toBe(
-      "Bearer secret:pal.model-api",
+      "Bearer secret:yomni.model-api",
     );
     const body = JSON.parse(String(firstRequest[1].body));
     expect(body).toMatchObject({ model: "fixture", temperature: 0.2 });
@@ -313,7 +313,7 @@ describe("background model owner over real model services", () => {
       [3, 4],
     ]);
     expect(String(fetcher.mock.calls[0]![0])).toBe(
-      "https://pal.model-api.example/v1/embeddings",
+      "https://yomni.model-api.example/v1/embeddings",
     );
     fetcher.mockResolvedValueOnce(
       Response.json({
@@ -353,7 +353,7 @@ describe("background model owner over real model services", () => {
     const second = await f.client("test.other").lease(`${profile.id}/fixture`);
     setup.abort();
     expect(first.signal.aborted).toBe(false);
-    expect(first.apiKey).not.toBe("secret:pal.model-api");
+    expect(first.apiKey).not.toBe("secret:yomni.model-api");
     expect(
       (
         await nativeFetch(`${first.baseUrl}/chat/completions`, {
@@ -371,7 +371,7 @@ describe("background model owner over real model services", () => {
     expect(await response.json()).toEqual({ model: "fixture" });
     expect(
       new Headers(fetcher.mock.calls.at(-1)![1]?.headers).get("authorization"),
-    ).toBe("Bearer secret:pal.model-api");
+    ).toBe("Bearer secret:yomni.model-api");
     f.enabled.delete("test.consumer");
     await f.runtime.reconcile(f.enabled);
     expect(first.signal.aborted).toBe(true);
@@ -406,11 +406,11 @@ describe("background model owner over real model services", () => {
     f.runtime.add({
       manifest: {
         ...bare(reader),
-        permissions: ["pal.models.read"],
+        permissions: ["yomni.models.read"],
         consumes: {
-          catalog: contract("pal.background-models.catalog"),
+          catalog: contract("yomni.background-models.catalog"),
           inference: {
-            ...contract("pal.background-models.inference"),
+            ...contract("yomni.background-models.inference"),
             optional: true,
           },
         },
@@ -435,7 +435,7 @@ it("rejects restricted completion, embedding and worker leases before any transp
   vi.stubGlobal("fetch", fetcher);
   for (const policy of [
     { readOnly: true },
-    { permissionBudget: ["pal.models.read"] },
+    { permissionBudget: ["yomni.models.read"] },
   ]) {
     await expect(
       f.actor.withCallPolicy!(policy, () =>

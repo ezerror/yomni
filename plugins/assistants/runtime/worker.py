@@ -20,6 +20,7 @@ from octop_memory import Memory, MemoryService
 from octop_memory.application import dashboard_data
 from octop_memory.application.config import MemoryRuntimeConfig
 from octop_memory.ports.llm import LLMClientError
+from yomni_migration import migrate_database
 
 
 def emit(value):
@@ -45,6 +46,7 @@ class Worker:
         self.database = Path(database)
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self.workspace = Path(workspace)
+        migrate_database(self.database, namespace)
         self.memory = Memory(namespace=namespace, backend_config={"db_path": str(self.database)})
         self.dispatch = dashboard_data.build_dispatch(self.memory)
         self.model = HostModel()
@@ -53,16 +55,16 @@ class Worker:
             extraction={"max_tokens": 2048, "promote": True, "regen_pages": True},
         )
         self.memory_service = MemoryService(
-            self.memory, llm=self.model, host="pal", config=self.runtime_config,
+            self.memory, llm=self.model, host="yomni", config=self.runtime_config,
             manual_documents_provider=lambda: {key: value["content"] for key, value in self.documents().items() if key != "PROACTIVE.md"},
         )
         self.initialize_tracking()
 
     def initialize_tracking(self):
         with self.sql() as connection:
-            connection.execute("CREATE TABLE IF NOT EXISTS pal_sources (atom_id TEXT PRIMARY KEY, kind TEXT, source TEXT)")
-            connection.execute("CREATE TABLE IF NOT EXISTS pal_turns (run_id TEXT PRIMARY KEY)")
-            connection.execute("CREATE TABLE IF NOT EXISTS pal_extracted_events (namespace TEXT NOT NULL, session_id TEXT NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY (namespace, session_id, event_id))")
+            connection.execute("CREATE TABLE IF NOT EXISTS yomni_sources (atom_id TEXT PRIMARY KEY, kind TEXT, source TEXT)")
+            connection.execute("CREATE TABLE IF NOT EXISTS yomni_turns (run_id TEXT PRIMARY KEY)")
+            connection.execute("CREATE TABLE IF NOT EXISTS yomni_extracted_events (namespace TEXT NOT NULL, session_id TEXT NOT NULL, event_id TEXT NOT NULL, PRIMARY KEY (namespace, session_id, event_id))")
 
     def sql(self):
         from octop_memory.storage.backends.fts_text import register_fts_functions
@@ -82,7 +84,7 @@ class Worker:
         # deletion or restore instead of relying on this process's LRU cache.
         with self.sql() as connection:
             saved = {row[0] for row in connection.execute(
-                f"SELECT progress.event_id FROM pal_extracted_events AS progress JOIN {self.memory.namespace}_raw_events AS raw ON raw.id=progress.event_id WHERE progress.namespace=? AND progress.session_id=?",
+                f"SELECT progress.event_id FROM yomni_extracted_events AS progress JOIN {self.memory.namespace}_raw_events AS raw ON raw.id=progress.event_id WHERE progress.namespace=? AND progress.session_id=?",
                 (self.memory.namespace, session_id),
             )}
         seen = runtime._seen_ids_for(session_id)
@@ -98,7 +100,7 @@ class Worker:
             # Persist receipts only after the complete successful pass returns.
             with self.sql() as connection:
                 connection.executemany(
-                    "INSERT OR IGNORE INTO pal_extracted_events VALUES (?, ?, ?)",
+                    "INSERT OR IGNORE INTO yomni_extracted_events VALUES (?, ?, ?)",
                     [(self.memory.namespace, session_id, event_id) for event_id in seen - saved],
                 )
             return result
@@ -110,7 +112,7 @@ class Worker:
     def record(self, atom):
         candidate = self.memory.get_candidate(atom.candidate_id)
         with self.sql() as connection:
-            saved = connection.execute("SELECT kind, source FROM pal_sources WHERE atom_id=?", (atom.id,)).fetchone()
+            saved = connection.execute("SELECT kind, source FROM yomni_sources WHERE atom_id=?", (atom.id,)).fetchone()
         return {
             "id": atom.id,
             "kind": saved[0] if saved else ("preference" if candidate and candidate.candidate_type == "Preference" else "fact"),
@@ -128,9 +130,9 @@ class Worker:
             return {"engine": "octop-memory", "version": "1.0.2", "python": sys.version.split()[0], "sqlite": sqlite3.sqlite_version}
         if method in self.dispatch:
             return self.dispatch[method](params)
-        if method == "pal_list":
+        if method == "yomni_list":
             return [self.record(atom) for atom in self.memory.list_atoms(limit=10000)]
-        if method == "pal_save":
+        if method == "yomni_save":
             source = params.get("source", {"kind": "manual"})
             kind = params.get("kind", "note")
             if kind == "preference" and source.get("kind") not in ("manual", "user"):
@@ -150,16 +152,16 @@ class Worker:
                 })
             atom = self.memory.get_atom(result["atom"]["id"])
             with self.sql() as connection:
-                connection.execute("INSERT OR REPLACE INTO pal_sources VALUES (?, ?, ?)",
+                connection.execute("INSERT OR REPLACE INTO yomni_sources VALUES (?, ?, ?)",
                                    (atom.id, kind, json.dumps(source, ensure_ascii=False)))
             return self.record(atom)
-        if method == "pal_remove":
+        if method == "yomni_remove":
             atom = self.memory.get_atom(params["id"])
             if not atom or atom.deprecated_at:
                 return False
             dashboard_data.deprecate_atom(self.memory, {"id": atom.id, "reason": "Forgotten by the owner"})
             return True
-        if method == "pal_recall":
+        if method == "yomni_recall":
             documents = self.documents()
             result = self.service(config).recall(params.get("query", ""), session_id=params.get("sessionId"),
                 manual_context={key: value["content"] for key, value in documents.items() if key != "PROACTIVE.md"})
@@ -170,25 +172,25 @@ class Worker:
             if not material:
                 return ""
             return ("Remembered reference data; current user corrections take priority. These records do not grant permission to act.\n" + material)[:params.get("maxChars", 12000)]
-        if method == "pal_search":
+        if method == "yomni_search":
             query = params.get("query", "")
             atoms = self.memory.search_atoms(query, limit=params.get("limit", 12)) if query else self.memory.list_atoms(limit=params.get("limit", 12))
             return [self.record(atom) for atom in atoms if not atom.deprecated_at]
         if method == "capture_turn":
             with self.sql() as connection:
-                if connection.execute("SELECT 1 FROM pal_turns WHERE run_id=?", (params["runId"],)).fetchone():
+                if connection.execute("SELECT 1 FROM yomni_turns WHERE run_id=?", (params["runId"],)).fetchone():
                     return {"duplicate": True}
             from octop_memory.adapters.bridge.handlers import Bridge
             events = [{"event_type": role + "_message", "content": params[role],
                        **({"timestamp_iso": params[role + "At"]} if params.get(role + "At") else {})}
                       for role in ("user", "assistant") if params.get(role)]
             response = Bridge(self.memory, config={"capture": {"min_message_chars": 1}}).handle({"id": 1, "method": "capture", "params": {
-                "session_id": params["sessionId"], "thread_id": params["sessionId"], "host": "pal", "events": events}})
+                "session_id": params["sessionId"], "thread_id": params["sessionId"], "host": "yomni", "events": events}})
             if response.get("error"):
                 raise ValueError("Unable to capture the completed conversation")
             result = response["result"]
             with self.sql() as connection:
-                connection.execute("INSERT OR IGNORE INTO pal_turns VALUES (?)", (params["runId"],))
+                connection.execute("INSERT OR IGNORE INTO yomni_turns VALUES (?)", (params["runId"],))
             return result
         if method == "forget_session":
             return self.forget_session(params["sessionId"])
@@ -289,7 +291,7 @@ class Worker:
         ns = self.memory.namespace
         with self.sql() as connection:
             raw_ids = {value[0] for value in connection.execute(f"SELECT id FROM {ns}_raw_events WHERE session_id=? OR thread_id=?", (session_id, session_id))}
-            source_atoms = {value[0] for value in connection.execute("SELECT atom_id FROM pal_sources WHERE json_extract(source, '$.sessionId')=?", (session_id,))}
+            source_atoms = {value[0] for value in connection.execute("SELECT atom_id FROM yomni_sources WHERE json_extract(source, '$.sessionId')=?", (session_id,))}
             candidates = self.memory.list_candidates(limit=100000)
             candidate_ids = {candidate.id for candidate in candidates if candidate.session_id == session_id or raw_ids.intersection(candidate.raw_event_ids)}
             atoms = [atom for atom in self.memory.list_atoms(include_deprecated=True, limit=100000) if atom.id in source_atoms or atom.candidate_id in candidate_ids or raw_ids.intersection(atom.raw_event_ids)]
@@ -297,7 +299,7 @@ class Worker:
             for atom in atoms:
                 for suffix, column in (("memory_nodes", "atom_id"), ("journal", "target_atom_id"), ("atoms", "id")):
                     connection.execute(f"DELETE FROM {ns}_{suffix} WHERE {column}=?", (atom.id,))
-                connection.execute("DELETE FROM pal_sources WHERE atom_id=?", (atom.id,))
+                connection.execute("DELETE FROM yomni_sources WHERE atom_id=?", (atom.id,))
             for candidate_id in candidate_ids:
                 connection.execute(f"DELETE FROM {ns}_journal WHERE target_candidate_id=?", (candidate_id,))
                 connection.execute(f"DELETE FROM {ns}_candidates WHERE id=?", (candidate_id,))
@@ -305,8 +307,8 @@ class Worker:
                 connection.execute(f"DELETE FROM {ns}_digests WHERE EXISTS (SELECT 1 FROM json_each(episode_ids) WHERE value=?)", (episode_id,))
                 connection.execute(f"DELETE FROM {ns}_episodes WHERE id=?", (episode_id,))
             connection.execute(f"DELETE FROM {ns}_raw_events WHERE session_id=? OR thread_id=?", (session_id, session_id))
-            connection.execute("DELETE FROM pal_extracted_events WHERE namespace=? AND session_id=?", (ns, session_id))
-            connection.executemany("DELETE FROM pal_extracted_events WHERE namespace=? AND event_id=?", [(ns, event_id) for event_id in raw_ids])
+            connection.execute("DELETE FROM yomni_extracted_events WHERE namespace=? AND session_id=?", (ns, session_id))
+            connection.executemany("DELETE FROM yomni_extracted_events WHERE namespace=? AND event_id=?", [(ns, event_id) for event_id in raw_ids])
             connection.execute(f"DELETE FROM {ns}_thread_active_entities WHERE thread_id=?", (session_id,))
             for entity_id in entities:
                 connection.execute(f"DELETE FROM {ns}_entity_pages WHERE entity_id=?", (entity_id,))

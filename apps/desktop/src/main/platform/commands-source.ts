@@ -13,7 +13,7 @@ import {
   type CommandInvocation,
   type CommandMenuInvocation,
 } from "@yomni/contracts/commands";
-export const COMMANDS_OWNER = "pal.commands";
+export const COMMANDS_OWNER = "yomni.commands";
 export function commandsSource(ports: {
   list(context: ServiceCallContext): readonly PluginCommandDescriptor[];
   executeMenu(

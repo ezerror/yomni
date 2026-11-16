@@ -22,7 +22,7 @@ interface UsageSnapshot {
 }
 
 it("persists real run completion through Support observations and restores Usage statistics after restart", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-run-usage-integration-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-run-usage-integration-"));
   let modelRequests = 0;
   const adapter: ModelAdapter = {
     async *stream(request) {
@@ -60,9 +60,9 @@ it("persists real run completion through Support observations and restores Usage
     fixture: Awaited<ReturnType<typeof open>>,
   ): Promise<UsageSnapshot> =>
     (await fixture.runtime.settingsCommand(
-      "pal.usage",
+      "yomni.usage",
       null,
-      "pal.usage.snapshot",
+      "yomni.usage.snapshot",
       {},
     )) as UsageSnapshot;
   let fixture: Awaited<ReturnType<typeof open>> | undefined;
@@ -100,7 +100,7 @@ it("persists real run completion through Support observations and restores Usage
     };
     expect(await snapshot(fixture)).toMatchObject(expected);
     const saved = JSON.parse(
-      await readFile(join(root, "pal.usage", "usage.json"), "utf8"),
+      await readFile(join(root, "yomni.usage", "usage.json"), "utf8"),
     );
     expect(saved.records).toHaveLength(1);
     expect(saved.records[0]).toMatchObject({

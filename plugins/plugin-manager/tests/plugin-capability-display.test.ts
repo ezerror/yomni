@@ -13,8 +13,8 @@ const manifest: PluginManifest = {
   id: "example.review",
   name: "Review",
   version: "1.0.0",
-  permissions: ["pal.clipboard.write"],
-  extensions: ["pal.ui.panel", "pal.ui.panel"],
+  permissions: ["yomni.clipboard.write"],
+  extensions: ["yomni.ui.panel", "yomni.ui.panel"],
   declarations: {
     provides: {
       capabilities: [
@@ -28,7 +28,7 @@ const manifest: PluginManifest = {
       providers: [
         {
           id: "example.review.viewer",
-          capability: "pal.files.open",
+          capability: "yomni.files.open",
           version: 1,
           title: "审查查看器",
           command: "example.review.patch",
@@ -38,12 +38,12 @@ const manifest: PluginManifest = {
         {
           id: "example.review.patch",
           title: "生成补丁",
-          requiredPermissions: ["pal.fs.read"],
+          requiredPermissions: ["yomni.fs.read"],
           inputSchema: { type: "object" },
         },
       ],
     },
-    consumes: { commands: [{ id: "pal.clipboard.write", reason: "复制补丁" }] },
+    consumes: { commands: [{ id: "yomni.clipboard.write", reason: "复制补丁" }] },
   },
 };
 it("normalizes old and new panel names before deduplicating badges", () => {
@@ -62,7 +62,7 @@ it("shows provided and consumed declarations separately from required permission
     "审查查看器",
     "example.review.patch",
     "消费：Command",
-    "pal.clipboard.write",
+    "yomni.clipboard.write",
     "复制补丁",
     "权限要求",
     "不代表已经授权",
@@ -80,7 +80,7 @@ it.each([undefined, false, true])(
           ui: [
             {
               id: "example.review.panel",
-              slot: "pal.ui.panel",
+              slot: "yomni.ui.panel",
               ...(messagePresentation !== undefined
                 ? { messagePresentation }
                 : {}),

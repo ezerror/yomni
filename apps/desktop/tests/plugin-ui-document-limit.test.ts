@@ -15,7 +15,7 @@ test("plugin document accepts a large merge preview without an implicit UI chara
     "example.preview",
     {
       id: "example.preview.workbench",
-      slot: "pal.ui.workbench",
+      slot: "yomni.ui.workbench",
       requiredPermissions: [],
       workbench: { title: "Preview" },
       render: async () => ({

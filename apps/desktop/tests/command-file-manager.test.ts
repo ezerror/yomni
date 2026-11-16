@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 it("preserves file-manager resource previews but never reapplies them to a cross-plugin read", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-command-path-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-command-path-"));
   const lifetime = new AbortController();
   const runtime = new PluginRuntime(
     [],
@@ -28,7 +28,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
       id: "example.review.inspect",
       title: "Inspect",
       readOnly: true,
-      requiredPermissions: ["pal.fs.read"],
+      requiredPermissions: ["yomni.fs.read"],
       inputSchema: { type: "object" as const },
     };
     runtime.add({
@@ -38,13 +38,13 @@ it("preserves file-manager resource previews but never reapplies them to a cross
         version: "1",
         apiVersion: 1,
         main: "test",
-        permissions: ["pal.fs.read"],
+        permissions: ["yomni.fs.read"],
         declarations: {
           provides: { commands: [declaration] },
           consumes: {
             commands: [
               {
-                id: "pal.file-manager.read",
+                id: "yomni.file-manager.read",
                 reason: "Inspect workspace-relative files",
               },
             ],
@@ -57,13 +57,13 @@ it("preserves file-manager resource previews but never reapplies them to a cross
             {
               ...declaration,
               run: (input, execution) =>
-                execution.command.execute("pal.file-manager.read", input),
+                execution.command.execute("yomni.file-manager.read", input),
             },
           ],
         }),
       }),
     });
-    await runtime.reconcile(new Set(["pal.file-manager", "example.review"]));
+    await runtime.reconcile(new Set(["yomni.file-manager", "example.review"]));
     expect(
       runtime.list().map((row) => ({ state: row.state, error: row.error })),
     ).toEqual([
@@ -79,7 +79,7 @@ it("preserves file-manager resource previews but never reapplies them to a cross
       signal: lifetime.signal,
     };
     const request = {
-      id: "pal.file-manager.panel",
+      id: "yomni.file-manager.panel",
       sessionId: "s",
       locale: "en",
       resource: JSON.stringify({ path: "nested" }),
@@ -87,12 +87,12 @@ it("preserves file-manager resource previews but never reapplies them to a cross
     // A local panel still reads relative to its directory reference.
     expect(
       await registry.executeBound(
-        "pal.file-manager",
-        "pal.file-manager.read",
+        "yomni.file-manager",
+        "yomni.file-manager.read",
         { path: "a.txt" },
         context,
         request,
-        ["pal.file-manager.read"],
+        ["yomni.file-manager.read"],
       ),
     ).toMatchObject({
       root: join(root, "nested"),

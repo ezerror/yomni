@@ -2433,8 +2433,8 @@ export class PluginRuntime {
           )
         )
           throw new Error("Invalid opener contributions");
-        if (!entry.source.manifest.permissions.includes("pal.process.spawn"))
-          throw new Error("Opener contribution requires pal.process.spawn");
+        if (!entry.source.manifest.permissions.includes("yomni.process.spawn"))
+          throw new Error("Opener contribution requires yomni.process.spawn");
         entry.disposers.push(this.openers.register(id, contributions.openers));
       }
       if (contributions?.services) {
@@ -2540,7 +2540,7 @@ export class PluginRuntime {
         const callable = ui.commands ?? [];
         if (callable.length) {
           const nativePreparation =
-            ui.slot === "pal.conversation.composer" &&
+            ui.slot === "yomni.conversation.composer" &&
             !!ui.audioInput?.prepareCommand &&
             callable.every(
               (command) => command === ui.audioInput!.prepareCommand,
@@ -2550,9 +2550,9 @@ export class PluginRuntime {
               ((!ui.frontend &&
                 !(
                   ui.hostRenderer &&
-                  ["pal.ui.panel", "pal.ui.workbench"].includes(ui.slot)
+                  ["yomni.ui.panel", "yomni.ui.workbench"].includes(ui.slot)
                 )) ||
-                !["pal.ui.panel", "pal.ui.workbench"].includes(ui.slot))) ||
+                !["yomni.ui.panel", "yomni.ui.workbench"].includes(ui.slot))) ||
             ui.act ||
             ui.actions?.length ||
             new Set(callable).size !== callable.length
@@ -2589,12 +2589,12 @@ export class PluginRuntime {
           ) ||
             !entry.source.readFrontend ||
             ![
-              "pal.ui.panel",
-              "pal.ui.workbench",
-              "pal.tool.result",
-              "pal.tool.approval",
-              "pal.conversation.before-composer",
-              "pal.conversation.header",
+              "yomni.ui.panel",
+              "yomni.ui.workbench",
+              "yomni.tool.result",
+              "yomni.tool.approval",
+              "yomni.conversation.before-composer",
+              "yomni.conversation.header",
             ].includes(ui.slot))
         )
           throw new Error(

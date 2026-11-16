@@ -50,9 +50,9 @@ import {
   type KnowledgeEditor,
 } from "./blocks.tsx";
 import {
-  PalFormattingToolbar,
-  PalSideMenu,
-  PalSuggestionMenu,
+  YomniFormattingToolbar,
+  YomniSideMenu,
+  YomniSuggestionMenu,
 } from "./editor-menus.tsx";
 
 export interface BlockEditorProps {
@@ -188,7 +188,7 @@ export function BlockEditor(props: BlockEditorProps) {
   const Toolbar = useMemo(
     () =>
       function Toolbar() {
-        return <PalFormattingToolbar onLink={openLink} />;
+        return <YomniFormattingToolbar onLink={openLink} />;
       },
     [openLink],
   );
@@ -405,11 +405,11 @@ export function BlockEditor(props: BlockEditorProps) {
               getItems={async (query) =>
                 filterSuggestionItems(slashItems, query)
               }
-              suggestionMenuComponent={PalSuggestionMenu}
+              suggestionMenuComponent={YomniSuggestionMenu}
             />
             <FormattingToolbarController formattingToolbar={Toolbar} />
             <SideMenuController
-              sideMenu={PalSideMenu}
+              sideMenu={YomniSideMenu}
               floatingUIOptions={{ useFloatingOptions: { middleware: [] } }}
             />
           </BlockNoteView>

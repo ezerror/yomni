@@ -6,15 +6,15 @@
   "license": "MIT",
   "files": [
     "dist",
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "THIRD_PARTY_NOTICES"
   ],
   "exports": "./dist/index.cjs",
-  "pal": {
-    "id": "pal.executors",
+  "yomni": {
+    "id": "yomni.executors",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

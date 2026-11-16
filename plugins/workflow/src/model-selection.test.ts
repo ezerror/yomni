@@ -5,7 +5,7 @@ import type {
   PluginContext,
   ScheduledRunTarget,
 } from "@yomni/contracts";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { normalizeGraph } from "./graph";
 import {
   normalizeWorkflowNodeSelections,

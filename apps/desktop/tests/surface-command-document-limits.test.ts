@@ -53,7 +53,7 @@ test("surface commands transport large documents without default quotas and hono
   let response = "";
   const contribution = {
     id: "example.editor",
-    slot: "pal.ui.panel" as const,
+    slot: "yomni.ui.panel" as const,
     frontend: "editor",
     requiredPermissions: [],
     commands: ["example.save"],
@@ -82,7 +82,7 @@ test("surface commands transport large documents without default quotas and hono
     id: "surface",
     owner: "example",
     projectId: "project",
-    slot: "pal.ui.panel",
+    slot: "yomni.ui.panel",
     request: { id: "example.large", sessionId: "", locale: "en" },
     view: { webContents: sender },
   };

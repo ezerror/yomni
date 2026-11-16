@@ -17,7 +17,7 @@ it.each(["user", "agent"] as const)(
       ...processHost(() => controller.signal),
       pluginId: "test",
       storagePath: root,
-      grantedPermissions: new Set(["pal.process.spawn"]),
+      grantedPermissions: new Set(["yomni.process.spawn"]),
       signal: controller.signal,
       tasks: localTasks(controller.signal, (promise) => tasks.push(promise)),
     });

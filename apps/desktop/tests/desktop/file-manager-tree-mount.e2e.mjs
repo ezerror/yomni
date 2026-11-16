@@ -8,7 +8,7 @@ import { bundledPluginPath } from "./bundled-plugins.mjs";
 
 const source = await readFile(
   process.env.YOMNI_TEST_FILE_MANAGER_MODULE ??
-    process.env.PAL_TEST_FILE_MANAGER_MODULE ??
+    process.env.YOMNI_TEST_FILE_MANAGER_MODULE ??
     bundledPluginPath("file-manager", "dist/ui/host.js"),
   "utf8",
 );
@@ -83,10 +83,10 @@ let browser;
 try {
   browser = await chromium.launch({
     headless: true,
-    ...((process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER)
+    ...((process.env.YOMNI_TEST_BROWSER)
       ? {
           executablePath:
-            process.env.YOMNI_TEST_BROWSER ?? process.env.PAL_TEST_BROWSER,
+            process.env.YOMNI_TEST_BROWSER,
         }
       : process.platform === "win32"
         ? { channel: "msedge" }
@@ -162,7 +162,7 @@ try {
     .toBe(2);
   if (
     (process.env.YOMNI_TEST_RESOURCE_TOAST_ONLY ??
-      process.env.PAL_TEST_RESOURCE_TOAST_ONLY) === "1"
+      process.env.YOMNI_TEST_RESOURCE_TOAST_ONLY) === "1"
   ) {
     await page.getByRole("treeitem", { name: "root.txt", exact: true }).click();
     await expect(

@@ -30,24 +30,24 @@ async function installationApi() {
 /** Builds a real pnpm/offline fixture; it does not duplicate the receipt implementation. */
 export async function offlineFixture(patch = {}, assets = {}) {
   const api = await (preparing ??= installationApi());
-  const root = await mkdtemp(join(tmpdir(), "pal-offline-fixture-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-offline-fixture-"));
   try {
-    const { id = "pal.fixture", version = "0.1.0", ...declaration } = patch;
+    const { id = "yomni.fixture", version = "0.1.0", ...declaration } = patch;
     const pkg = {
-      name: "pal-test-fixture",
+      name: "yomni-test-fixture",
       version,
       type: "commonjs",
       exports: "./dist/index.cjs",
-      pal: {
+      yomni: {
         id,
         apiVersion: 1,
         runtime: "node",
-        manifest: "./pal-manifest.json",
+        manifest: "./yomni-manifest.json",
       },
     };
     const files = {
       "package.json": JSON.stringify(pkg),
-      "pal-manifest.json": JSON.stringify({
+      "yomni-manifest.json": JSON.stringify({
         title: "Fixture",
         permissions: [],
         declarations: {},
@@ -73,7 +73,7 @@ export async function offlineFixture(patch = {}, assets = {}) {
       digest(await readFile(source)),
       new AbortController().signal,
     );
-    const file = join(root, "fixture.pal.tgz");
+    const file = join(root, "fixture.yomni.tgz");
     const archive = await api.packOfflineInstallation(
       prepared.directory,
       prepared.generation,
@@ -87,7 +87,7 @@ export async function offlineFixture(patch = {}, assets = {}) {
         version,
         directory: "fixture",
         packageName: pkg.name,
-        package: `fixture-${archive.generation.slice(0, 12)}.pal.tgz`,
+        package: `fixture-${archive.generation.slice(0, 12)}.yomni.tgz`,
         sha256: archive.sha256,
         generation: archive.generation,
         platform: process.platform,

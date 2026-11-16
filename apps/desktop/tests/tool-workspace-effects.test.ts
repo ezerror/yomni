@@ -8,7 +8,7 @@ it("evaluates declared workspace effects for arbitrary owners and retains captur
   const executor = new ToolExecutor(
     registry,
     async () => true,
-    new Set(["pal.process.spawn"]),
+    new Set(["yomni.process.spawn"]),
   );
   const context = {
     projectId: "p",
@@ -20,7 +20,7 @@ it("evaluates declared workspace effects for arbitrary owners and retains captur
     id: "example_probe",
     title: "Probe",
     description: "Probe",
-    requiredPermissions: ["pal.process.spawn"],
+    requiredPermissions: ["yomni.process.spawn"],
     inputSchema: { type: "object" },
     workspaceEffects: "input" as const,
   };

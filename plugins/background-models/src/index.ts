@@ -24,42 +24,42 @@ export const activate: PluginModule["activate"] = async (host) => {
   const empty = z.object({}).strict();
   return {
     services: {
-      "pal.background-models.catalog": {
+      "yomni.background-models.catalog": {
         ...BACKGROUND_MODEL_CATALOG_CONTRACT,
         methods: {
-          list: method("pal.models.read", async (input, context) => {
+          list: method("yomni.models.read", async (input, context) => {
             empty.parse(input);
             return owner.list(context);
           }),
-          listTextModels: method("pal.models.read", async (input, context) => {
+          listTextModels: method("yomni.models.read", async (input, context) => {
             empty.parse(input);
             return owner.listTextModels(context);
           }),
-          listEmbeddings: method("pal.models.read", async (input, context) => {
+          listEmbeddings: method("yomni.models.read", async (input, context) => {
             empty.parse(input);
             return owner.listEmbeddings(context);
           }),
         },
       },
-      "pal.background-models.inference": {
+      "yomni.background-models.inference": {
         ...BACKGROUND_MODEL_INFERENCE_CONTRACT,
         methods: {
           complete: method(
-            "pal.models.generate",
+            "yomni.models.generate",
             (input, context) => owner.complete(input, context),
             1800000,
           ),
           embed: method(
-            "pal.models.generate",
+            "yomni.models.generate",
             (input, context) => owner.embed(input, context),
             120000,
           ),
         },
       },
-      "pal.background-models.workers": {
+      "yomni.background-models.workers": {
         ...BACKGROUND_MODEL_WORKERS_CONTRACT,
         methods: {
-          lease: method("pal.models.generate", (input, context) =>
+          lease: method("yomni.models.generate", (input, context) =>
             owner.lease(input, context),
           ),
         },

@@ -39,16 +39,16 @@ export function windowShortcut(event: ShortcutEvent): string | undefined {
     event.repeat
   )
     return undefined;
-  if (event.code === "Backquote") return "pal.toggle-bottom-panel";
+  if (event.code === "Backquote") return "yomni.toggle-bottom-panel";
   switch (event.key.toLowerCase()) {
     case "`":
-      return "pal.toggle-bottom-panel";
+      return "yomni.toggle-bottom-panel";
     case "n":
-      return "pal.new-conversation";
+      return "yomni.new-conversation";
     case ",":
-      return "pal.open-settings";
+      return "yomni.open-settings";
     case "b":
-      return isEditing(event) ? undefined : "pal.toggle-sidebar";
+      return isEditing(event) ? undefined : "yomni.toggle-sidebar";
     case "r":
       return "reload";
     case "y":

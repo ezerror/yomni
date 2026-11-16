@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { prepareBundledPlugins } from "../../../../tools/bundled-plugins.mjs";
 
-const data = await mkdtemp(join(tmpdir(), "pal-review-host-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-review-host-"));
 const artifacts = resolve("artifacts/desktop/git-panel-host");
 await mkdir(artifacts, { recursive: true });
 const workspace = join(data, "workspace");
@@ -22,19 +22,19 @@ await writeFile(join(workspace, "help.md"), "# Help\r\nOld text\r\n");
 git("add", ".");
 git("commit", "-m", "Initial docs");
 await writeFile(join(workspace, "help.md"), "# Help\r\nUpdated text\r\n");
-const bundled = await prepareBundledPlugins(["pal.git"], join(data, "bundle"));
+const bundled = await prepareBundledPlugins(["yomni.git"], join(data, "bundle"));
 await mkdir(join(data, "plugins"));
 await cp(join(bundled, "git"), join(data, "plugins/git"), { recursive: true });
 if (
   process.env.YOMNI_TEST_REVIEW_DIRECTORY ??
-  process.env.PAL_TEST_REVIEW_DIRECTORY
+  process.env.YOMNI_TEST_REVIEW_DIRECTORY
 ) {
   const source = resolve(
     process.env.YOMNI_TEST_REVIEW_DIRECTORY ??
-      process.env.PAL_TEST_REVIEW_DIRECTORY,
+      process.env.YOMNI_TEST_REVIEW_DIRECTORY,
   );
   await Promise.all(
-    ["package.json", "pal-manifest.json"].map((file) =>
+    ["package.json", "yomni-manifest.json"].map((file) =>
       cp(join(source, `${file}`), join(data, `plugins/git/${file}`)),
     ),
   );
@@ -84,7 +84,7 @@ for (const name of ["first", "second"]) {
   const providers = [
     {
       id: `test.${name}.viewer`,
-      capability: "pal.files.open",
+      capability: "yomni.files.open",
       version: 1,
       title: `${name} viewer`,
       command: command.id,
@@ -109,7 +109,7 @@ for (const name of ["first", "second"]) {
     main: "index.cjs",
     permissions: [],
     tools: name === "first" ? [fileTool] : [],
-    extensions: ["pal.ui.panel"],
+    extensions: ["yomni.ui.panel"],
     contributions: ["commands", "providers", "capabilities"],
 
     declarations: {
@@ -117,18 +117,18 @@ for (const name of ["first", "second"]) {
         commands: [command],
         capabilities,
         providers,
-        ui: [{ id: `test.${name}.panel`, slot: "pal.ui.panel" }],
+        ui: [{ id: `test.${name}.panel`, slot: "yomni.ui.panel" }],
       },
       consumes: {
         capabilities: [
-          { id: "pal.files.open", version: 1, reason: "Preview test files" },
+          { id: "yomni.files.open", version: 1, reason: "Preview test files" },
         ],
       },
     },
   });
   await writeFile(
     join(directory, "index.cjs"),
-    `module.exports={activate:async(ctx)=>({capabilities:${JSON.stringify(capabilities)},commands:[{...${JSON.stringify(command)},run:async(input,execution)=>{await ctx.panels.open("test.${name}.panel",JSON.stringify(input),execution.context);return {opened:true}}}],providers:${JSON.stringify(providers)},tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"pal.ui.panel",scope:"conversation",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
+    `module.exports={activate:async(ctx)=>({capabilities:${JSON.stringify(capabilities)},commands:[{...${JSON.stringify(command)},run:async(input,execution)=>{await ctx.panels.open("test.${name}.panel",JSON.stringify(input),execution.context);return {opened:true}}}],providers:${JSON.stringify(providers)},tools:${name === "first" ? "[{definition:" + JSON.stringify(fileTool) + ",execute:async()=>null}]" : "[]"},ui:[{id:"test.${name}.panel",slot:"yomni.ui.panel",scope:"conversation",launcher:{title:"${name} viewer",icon:"file"},requiredPermissions:[],render:async(request)=>({title:"${name} viewer",children:[{type:"text",text:"${name}:"+JSON.parse(request.resource).path}]})}]})};`,
   );
 }
 await writeFile(
@@ -222,15 +222,15 @@ try {
   app = await electron.launch({ args: [bootstrap], env });
   page = await app.firstWindow();
   page.setDefaultTimeout(12000);
-  await page.waitForFunction(() => !!window.pal);
+  await page.waitForFunction(() => !!window.yomni);
   if (
     await page.evaluate(
-      async () => (await window.pal.userAccounts.session()).setupRequired,
+      async () => (await window.yomni.userAccounts.session()).setupRequired,
     )
   )
     await page.evaluate(
       (password) =>
-        window.pal.userAccounts.setup({
+        window.yomni.userAccounts.setup({
           username: "review-test",
           displayName: "Review test",
           password,
@@ -249,13 +249,13 @@ try {
     if (m.type() === "error") errors.push(m.text());
   });
   await page.evaluate(async () => {
-    const ticket = await window.pal.plugins.prepareEnable("pal.git", true);
-    await window.pal.plugins.setEnabled("pal.git", true, ticket.value.token);
+    const ticket = await window.yomni.plugins.prepareEnable("yomni.git", true);
+    await window.yomni.plugins.setEnabled("yomni.git", true, ticket.value.token);
   });
   await page.evaluate(async () => {
     for (const id of ["test.first", "test.second"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   });
   await page
@@ -414,7 +414,7 @@ try {
     .getByRole("menuitem", { name: /未提交|Uncommitted/, exact: true })
     .click();
   const choices = await page.evaluate(
-    (sessionId) => window.pal.plugins.defaultProviders("default", sessionId),
+    (sessionId) => window.yomni.plugins.defaultProviders("default", sessionId),
     id,
   );
   expect(choices[0].providers.map((item) => item.id).sort()).toEqual([
@@ -423,8 +423,8 @@ try {
   ]);
   await page.evaluate(
     (sessionId) =>
-      window.pal.plugins.setDefaultProvider({
-        capability: "pal.files.open",
+      window.yomni.plugins.setDefaultProvider({
+        capability: "yomni.files.open",
         version: 1,
         provider: "test.first.viewer",
         projectId: "default",
@@ -439,15 +439,15 @@ try {
     page.getByText(`first:${join(workspace, "help.md")}`, { exact: true }),
   ).toBeVisible();
   await page.evaluate(async (sessionId) => {
-    await window.pal.plugins.setDefaultProvider({
-      capability: "pal.files.open",
+    await window.yomni.plugins.setDefaultProvider({
+      capability: "yomni.files.open",
       version: 1,
       provider: "test.second.viewer",
       projectId: "default",
       sessionId,
     });
-    await window.pal.plugins.hostCommandExecute({
-      id: "pal.files.open",
+    await window.yomni.plugins.hostCommandExecute({
+      id: "yomni.files.open",
       input: { path: "help.md" },
       projectId: "default",
       sessionId,
@@ -475,7 +475,7 @@ try {
     page.getByText("first viewer", { exact: true }).first(),
   ).toBeVisible();
   await page.evaluate(() =>
-    window.dispatchEvent(new Event("pal.open-settings")),
+    window.dispatchEvent(new Event("yomni.open-settings")),
   );
   await expect(
     page.getByRole("combobox", { name: "Custom preview", exact: true }),
@@ -492,7 +492,7 @@ try {
     .poll(() =>
       page.evaluate(
         (sessionId) =>
-          window.pal.plugins
+          window.yomni.plugins
             .defaultProviders("default", sessionId)
             .then((items) => items[0].selected),
         id,
@@ -500,12 +500,12 @@ try {
     )
     .toBe("test.first.viewer");
   await page.screenshot({ path: join(artifacts, "default-providers.png") });
-  await page.evaluate(() => window.pal.plugins.setEnabled("test.first", false));
+  await page.evaluate(() => window.yomni.plugins.setEnabled("test.first", false));
   await expect(defaults).toContainText(
     /默认提供者不可用|Default provider unavailable/,
   );
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("test.second", false),
+    window.yomni.plugins.setEnabled("test.second", false),
   );
   await expect(
     page.getByText(/Open files: (没有可用提供者|No provider available)/, {

@@ -22,11 +22,11 @@ import {
   installedWindowsApplication,
   prepareWindowsUpdate,
 } from "./windows-installer";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 const empty = z.object({}).strict();
-const READ = "pal.updates.read",
-  MANAGE = "pal.updates.manage";
+const READ = "yomni.updates.read",
+  MANAGE = "yomni.updates.manage";
 
 /** This owner constructs update policy and downloads. The platform only reports native facts and exits. */
 export const activate: PluginModule["activate"] = async (host) => {
@@ -127,7 +127,7 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
-      "pal.updates.query": {
+      "yomni.updates.query": {
         ...APP_UPDATE_QUERY_CONTRACT,
         methods: {
           snapshot: method(READ, true, async () => service.snapshot()),
@@ -145,7 +145,7 @@ export const activate: PluginModule["activate"] = async (host) => {
           },
         },
       },
-      "pal.updates.operations": {
+      "yomni.updates.operations": {
         ...APP_UPDATE_OPERATIONS_CONTRACT,
         methods: {
           check: method(MANAGE, true, async () => service.check(), 30_000),

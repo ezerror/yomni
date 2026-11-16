@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { pruneInstallationCache } from "../src/main/plugins/packages/installation-cache";
 
 it("prunes reserved unreferenced cache entries without following links or touching the pnpm store", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-cache-cleanup-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-cache-cleanup-"));
   try {
     const cache = join(root, "cache"),
       installs = join(cache, "installations");

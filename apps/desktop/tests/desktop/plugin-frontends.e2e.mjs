@@ -47,7 +47,7 @@ try {
   await page.locator(".workspace").waitFor();
   await page.evaluate(
     (baseUrl) =>
-      window.pal.models.saveProfile({
+      window.yomni.models.saveProfile({
         name: "Test",
         protocol: "openai-chat",
         baseUrl,
@@ -70,12 +70,12 @@ try {
     });
   }, examplePath("plugins/hello"));
   await page.evaluate(async () => {
-    await window.pal.plugins.importDirectory();
-    const ticket = await window.pal.plugins.prepareEnable(
+    await window.yomni.plugins.importDirectory();
+    const ticket = await window.yomni.plugins.prepareEnable(
       "example.hello",
       true,
     );
-    await window.pal.plugins.setEnabled(
+    await window.yomni.plugins.setEnabled(
       "example.hello",
       true,
       ticket.value.token,
@@ -86,7 +86,7 @@ try {
     app.evaluate(({ webContents }) =>
       webContents
         .getAllWebContents()
-        .filter((item) => item.getURL().startsWith("pal-plugin-ui://"))
+        .filter((item) => item.getURL().startsWith("yomni-plugin-ui://"))
         .map((item) => item.id),
     );
   try {
@@ -132,7 +132,7 @@ try {
     .toBe("你好插件");
   const isolation = await evaluateGuest(
     first,
-    "({node: typeof require, app: typeof window.pal, parentIsSelf: parent === window, sdk: Object.keys(window.palPlugin)})",
+    "({node: typeof require, app: typeof window.yomni, parentIsSelf: parent === window, sdk: Object.keys(window.yomniPlugin)})",
   );
   assert.equal(isolation.node, "undefined");
   assert.equal(isolation.app, "undefined");
@@ -160,7 +160,7 @@ try {
   assert.equal(
     await evaluateGuest(
       first,
-      "window.palPlugin.action('approve').then(()=> 'allowed',()=> 'blocked')",
+      "window.yomniPlugin.action('approve').then(()=> 'allowed',()=> 'blocked')",
     ),
     "blocked",
   );
@@ -284,11 +284,11 @@ try {
     app.evaluate(async ({ webContents }, wanted) => {
       for (const item of webContents
         .getAllWebContents()
-        .filter((item) => item.getURL().startsWith("pal-plugin-ui://"))) {
+        .filter((item) => item.getURL().startsWith("yomni-plugin-ui://"))) {
         try {
           if (
             await item.executeJavaScript(
-              `window.palPlugin.snapshot().then(s => s.slot === ${JSON.stringify(wanted)})`,
+              `window.yomniPlugin.snapshot().then(s => s.slot === ${JSON.stringify(wanted)})`,
             )
           )
             return item.id;
@@ -296,19 +296,19 @@ try {
       }
       return null;
     }, slot);
-  await expect.poll(() => guestFor("pal.tool.approval")).not.toBeNull();
-  const approval = await guestFor("pal.tool.approval");
+  await expect.poll(() => guestFor("yomni.tool.approval")).not.toBeNull();
+  const approval = await guestFor("yomni.tool.approval");
   assert.equal(
     await evaluateGuest(
       approval,
-      "window.palPlugin.action('save', '伪造').then(()=>'allowed',()=> 'blocked')",
+      "window.yomniPlugin.action('save', '伪造').then(()=>'allowed',()=> 'blocked')",
     ),
     "blocked",
   );
   assert.equal(
     await evaluateGuest(
       approval,
-      "window.palPlugin.openPanel('example.hello.sidebar').then(()=>'allowed',()=> 'blocked')",
+      "window.yomniPlugin.openPanel('example.hello.sidebar').then(()=>'allowed',()=> 'blocked')",
     ),
     "blocked",
   );
@@ -322,7 +322,7 @@ try {
     .locator(".plugin-tool-result .plugin-frontend-surface")
     .scrollIntoViewIfNeeded();
   try {
-    await expect.poll(() => guestFor("pal.tool.result")).not.toBeNull();
+    await expect.poll(() => guestFor("yomni.tool.result")).not.toBeNull();
   } catch (cause) {
     console.log(await page.locator(".plugin-tool-result").innerText());
     console.log(
@@ -332,16 +332,16 @@ try {
     );
     throw cause;
   }
-  const resultId = await guestFor("pal.tool.result");
+  const resultId = await guestFor("yomni.tool.result");
   assert.equal(
     await evaluateGuest(
       resultId,
-      "window.palPlugin.snapshot().then(s => s.view.data.message)",
+      "window.yomniPlugin.snapshot().then(s => s.view.data.message)",
     ),
     "工具真实结果",
   );
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("example.hello", false),
+    window.yomni.plugins.setEnabled("example.hello", false),
   );
   await expect.poll(async () => (await guestIds()).length).toBe(0);
   await expect(

@@ -115,7 +115,7 @@ export async function writeVersion(
         "文件已被其他程序修改，请重新打开后再保存",
       );
   };
-  const temporary = join(dirname(path), `.pal-${randomUUID()}.tmp`);
+  const temporary = join(dirname(path), `.yomni-${randomUUID()}.tmp`);
   let staged = false,
     publishing = false,
     fsynced = false;

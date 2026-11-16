@@ -120,7 +120,7 @@ function bootstrap(
     annotations: [] as unknown[],
   };
   if (preview)
-    Object.defineProperty(window, "__palVisualizationPreview", {
+    Object.defineProperty(window, "__yomniVisualizationPreview", {
       value: feedback,
     });
   const requests = new Map<

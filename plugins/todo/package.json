@@ -4,7 +4,7 @@
   "type": "module",
   "description": "按会话维护任务清单与完成进度。",
   "files": [
-    "pal-manifest.json",
+    "yomni-manifest.json",
     "dist",
     "LICENSE"
   ],
@@ -27,11 +27,11 @@
     "access": "public"
   },
   "license": "MIT",
-  "pal": {
-    "id": "pal.todo",
+  "yomni": {
+    "id": "yomni.todo",
     "apiVersion": 1,
     "runtime": "node",
-    "manifest": "./pal-manifest.json"
+    "manifest": "./yomni-manifest.json"
   },
   "exports": "./dist/index.cjs",
   "repository": {

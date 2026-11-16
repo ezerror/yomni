@@ -16,7 +16,7 @@ import {
   MAX_EDIT_BYTES,
   TEXT_PAGE_BYTES,
 } from "./preview-formats";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 import { operationErrorDetail } from "@yomni/contracts";
 import { spawn } from "@yomni/plugin-sdk/workspace-process";
 import { remoteTransport, withFileCommands, fileCommand } from "./files";
@@ -393,7 +393,7 @@ async function readTarget(
   };
   const kind = previewKind(displayPath);
   if (kind) {
-    const media = await fileCommand("pal.fs.read", {
+    const media = await fileCommand("yomni.fs.read", {
       operation: "preview",
       path: target,
     });
@@ -416,7 +416,7 @@ async function readTarget(
       position < 0
     )
       throw new Error("无效的文本页位置");
-    const page = await fileCommand("pal.fs.read", {
+    const page = await fileCommand("yomni.fs.read", {
       operation: "readChunk",
       path: target,
       offset: position,
@@ -648,7 +648,7 @@ async function executeFileCommand(
       const linked = await existing(root, relative(root, candidate));
       if (!(await stat(linked.target)).isFile())
         throw new Error("链接目标不是文件");
-      const outcome = (await execution.command.execute("pal.files.open", {
+      const outcome = (await execution.command.execute("yomni.files.open", {
         path: linked.target,
       })) as { opened?: boolean; fileManagerTarget?: string } | undefined;
       context.signal.throwIfAborted();
@@ -665,7 +665,7 @@ async function executeFileCommand(
       return { root };
     }
     if (id === "watch") {
-      const changes = await fileCommand("pal.fs.read", {
+      const changes = await fileCommand("yomni.fs.read", {
         operation: "watch",
         path: opened?.external && !directory ? opened.path : root,
         ...(typeof input.cursor === "string" ? { cursor: input.cursor } : {}),
@@ -720,7 +720,7 @@ async function executeFileCommand(
         opened?.external && !directory
           ? opened.path
           : (await existing(root, input.path)).target;
-      const saveAs = (await execution.command.execute("pal.files.save-as", {
+      const saveAs = (await execution.command.execute("yomni.files.save-as", {
         path: source,
         expectedVersion: text(input.version, "version"),
         ...(typeof input.content === "string"
@@ -771,7 +771,7 @@ async function executeFileCommand(
         return { root };
       }
       if (action === "terminal") {
-        await execution.command.execute("pal.terminal.open", {
+        await execution.command.execute("yomni.terminal.open", {
           cwd: (await stat(source.target)).isDirectory()
             ? source.target
             : dirname(source.target),
@@ -779,7 +779,7 @@ async function executeFileCommand(
         return { root };
       }
       if (action === "chat") {
-        await execution.command.execute("pal.files.add-to-chat", {
+        await execution.command.execute("yomni.files.add-to-chat", {
           path: source.target,
         });
         return { root };
@@ -890,7 +890,7 @@ async function executeFileCommand(
         const info = await stat(target);
         if (`${info.mtimeMs}:${info.size}` !== text(input.version, "version"))
           throw new Error("文件已被其他程序修改，请重新打开后再保存");
-        await fileCommand("pal.fs.write", {
+        await fileCommand("yomni.fs.write", {
           path: target,
           content,
           expectedVersion: text(input.version, "version"),
@@ -944,9 +944,9 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
   for (const slot of manifest.declarations.provides.slots)
     yomni.slots.define(slot);
   const definitions = manifest.declarations.provides.commands;
-  const ids = definitions.map((d) => d.id.slice("pal.file-manager.".length));
+  const ids = definitions.map((d) => d.id.slice("yomni.file-manager.".length));
   for (const declaration of definitions) {
-    const name = declaration.id.slice("pal.file-manager.".length);
+    const name = declaration.id.slice("yomni.file-manager.".length);
     yomni.command.register({
       ...declaration,
       visibility: declaration.visibility as "public" | "private",
@@ -957,13 +957,13 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
             throw new Error("Panel navigation unavailable");
           // A request from our own panel can keep its editor and draft state.
           // The caller decides internal vs host tab after default-provider selection.
-          if (execution.request.id === "pal.file-manager.panel")
+          if (execution.request.id === "yomni.file-manager.panel")
             return {
               opened: false,
               fileManagerTarget: (input as { path: string }).path,
             };
           await yomni.context.panels.open(
-            "pal.file-manager.panel",
+            "yomni.file-manager.panel",
             JSON.stringify({
               ...(input as Record<string, unknown>),
               navigationId: crypto.randomUUID(),
@@ -980,7 +980,7 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
             if (!yomni.context.panels)
               throw new Error("Panel navigation unavailable");
             await yomni.context.panels.open(
-              "pal.file-manager.panel",
+              "yomni.file-manager.panel",
               JSON.stringify({ path }),
               context,
             );
@@ -990,16 +990,16 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
     });
   }
   yomni.ui.register({
-    id: "pal.file-manager.panel",
-    slot: "pal.ui.panel",
+    id: "yomni.file-manager.panel",
+    slot: "yomni.ui.panel",
     scope: "project",
     commands: [
       ...ids
         .filter((name) => name !== "reveal")
-        .map((name) => `pal.file-manager.${name}`),
-      "pal.files.open",
-      "pal.host.browser.open",
-      "pal.terminal.open",
+        .map((name) => `yomni.file-manager.${name}`),
+      "yomni.files.open",
+      "yomni.host.browser.open",
+      "yomni.terminal.open",
     ],
     commandLimits: {
       maxInputChars: 24 * 1024 * 1024,
@@ -1017,7 +1017,7 @@ const plugin = definePlugin<DomainPluginContext>((yomni) => {
       contentIcon: "file",
       locales: { "zh-CN": { title: "文件管理器" } },
     },
-    requiredPermissions: ["pal.fs.read", "pal.fs.write", "pal.process.spawn"],
+    requiredPermissions: ["yomni.fs.read", "yomni.fs.write", "yomni.process.spawn"],
     async render(request, context, execution) {
       return withFileCommands(execution, async () => {
         let root = context.workspacePath ?? "";

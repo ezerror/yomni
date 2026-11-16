@@ -8,7 +8,7 @@ describe("Execution metadata snapshots", () => {
       title: "Read",
       description: "Read a file",
       inputSchema: { type: "object", properties: { path: { type: "string" } } },
-      requiredPermissions: ["pal.fs.read"],
+      requiredPermissions: ["yomni.fs.read"],
     };
     const source = {
       id: "execution",

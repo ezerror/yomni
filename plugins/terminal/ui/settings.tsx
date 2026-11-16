@@ -35,7 +35,7 @@ function TerminalSettings() {
     void yomni.ready().catch(() => {});
     void settings.run(async () =>
       setDetected(
-        await yomni.command.execute<Detection>("pal.terminal.detect", {}),
+        await yomni.command.execute<Detection>("yomni.terminal.detect", {}),
       ),
     );
   }, []);

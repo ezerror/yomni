@@ -16,8 +16,8 @@ export function channelsUi(runtime: ChannelRuntime): PluginUiContribution[] {
   let probe: { id: string; ok: boolean } | undefined;
   return [
     {
-      id: "pal.channels.workbench",
-      slot: "pal.ui.workbench",
+      id: "yomni.channels.workbench",
+      slot: "yomni.ui.workbench",
       hostRenderer: "channels",
       actionLimits: { maxValueChars: 160000, timeoutMs: 60000 },
       workbench: {
@@ -27,12 +27,12 @@ export function channelsUi(runtime: ChannelRuntime): PluginUiContribution[] {
         locales: { "zh-CN": { title: "通道" } },
       },
       requiredPermissions: [
-        "pal.storage.read",
-        "pal.storage.write",
-        "pal.app-conversations.read",
-        "pal.app-conversations.write",
-        "pal.runs.execute",
-        "pal.runs.read",
+        "yomni.storage.read",
+        "yomni.storage.write",
+        "yomni.app-conversations.read",
+        "yomni.app-conversations.write",
+        "yomni.runs.execute",
+        "yomni.runs.read",
       ],
       actions: [
         "refresh",

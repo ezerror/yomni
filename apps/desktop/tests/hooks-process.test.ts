@@ -19,7 +19,7 @@ afterEach(async () => {
   for (const dispose of cleanup.splice(0).reverse()) await dispose();
 });
 async function fixture(nodeShell = false) {
-  const workspacePath = await mkdtemp(join(tmpdir(), "pal-hook-pipe-"));
+  const workspacePath = await mkdtemp(join(tmpdir(), "yomni-hook-pipe-"));
   const lifetime = new AbortController();
   let observedOutput!: () => void;
   const output = new Promise<void>((resolve) => {
@@ -91,7 +91,7 @@ async function fixture(nodeShell = false) {
       version: "1",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.agent-support.intercept"],
+      permissions: ["yomni.agent-support.intercept"],
       declarations: {},
       consumes: { hooks: { ...AGENT_SUPPORT_HOOKS_CONTRACT, autoBind: true } },
     }),
@@ -103,7 +103,7 @@ async function fixture(nodeShell = false) {
     }),
   });
   await runtime.reconcile(
-    new Set(["pal.hooks", "pal.agent-support", "example.hook-runner"]),
+    new Set(["yomni.hooks", "yomni.agent-support", "example.hook-runner"]),
   );
   expect(
     runtime
@@ -121,11 +121,11 @@ async function fixture(nodeShell = false) {
   );
   const invokeSettings = (id: string, input: unknown) =>
     runtime.commands.executeBound(
-      "pal.hooks",
+      "yomni.hooks",
       id,
       input,
       context,
-      { id: "pal.hooks.settings", locale: "en", sessionId: context.sessionId },
+      { id: "yomni.hooks.settings", locale: "en", sessionId: context.sessionId },
       [id],
     );
   const run = async (
@@ -133,7 +133,7 @@ async function fixture(nodeShell = false) {
     payload: { content: string },
     timeoutMs = 5000,
   ) => {
-    await invokeSettings("pal.hooks.save", {
+    await invokeSettings("yomni.hooks.save", {
       scope: "global",
       revision: 0,
       rules: [
@@ -154,7 +154,7 @@ async function fixture(nodeShell = false) {
       queued: false,
     });
     const message = decision.allowed ? undefined : decision.reason;
-    const snapshot = (await invokeSettings("pal.hooks.read", {
+    const snapshot = (await invokeSettings("yomni.hooks.read", {
       scope: "global",
     })) as { records: { exitCode: number | null; outcome: string }[] };
     return { message, record: snapshot.records[0]! };
@@ -184,12 +184,12 @@ it.each([70_000, 1_000_000])(
     expect(result.message).toBeUndefined();
     expect(result.record).toMatchObject({ exitCode: 0, outcome: "passed" });
     expect(
-      f.execute.mock.calls.filter(([id]) => id === "pal.process.send-input"),
+      f.execute.mock.calls.filter(([id]) => id === "yomni.process.send-input"),
     ).toHaveLength(1);
     expect(
       f.execute.mock.calls.some(
         ([id]) =>
-          id === "pal.process.write" || id === "pal.process.close-stdin",
+          id === "yomni.process.write" || id === "yomni.process.close-stdin",
       ),
     ).toBe(false);
   },
@@ -280,7 +280,7 @@ it.each([0, 2])(
     const reads = (await Promise.all(
       f.execute.mock.results
         .filter(
-          (_result, i) => f.execute.mock.calls[i]?.[0] === "pal.process.read",
+          (_result, i) => f.execute.mock.calls[i]?.[0] === "yomni.process.read",
         )
         .map((result) => result.value),
     )) as { chunks: { data: string }[] }[];

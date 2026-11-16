@@ -12,7 +12,7 @@ let result;
 let searchResult;
 const toolResults = [];
 const failure =
-  (process.env.YOMNI_WEB_FAILURE ?? process.env.PAL_WEB_FAILURE) === "1";
+  (process.env.YOMNI_WEB_FAILURE) === "1";
 let mainErrors = "";
 const server = createServer(async (request, response) => {
   let body = "";
@@ -67,12 +67,12 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   const projectId = await page.evaluate(
-    async () => (await window.pal.projects.list()).activeId,
+    async () => (await window.yomni.projects.list()).activeId,
   );
   await page.evaluate(async (failure) => {
-    const config = await window.pal.plugins.config("pal.websearch");
-    await window.pal.plugins.saveConfig({
-      id: "pal.websearch",
+    const config = await window.yomni.plugins.config("yomni.websearch");
+    await window.yomni.plugins.saveConfig({
+      id: "yomni.websearch",
 
       revision: config.value.revision,
       overrides: failure
@@ -81,7 +81,7 @@ try {
     });
   }, failure);
   await page.evaluate(async (baseUrl) => {
-    await window.pal.models.saveProfile({
+    await window.yomni.models.saveProfile({
       name: "Test",
       protocol: "openai-chat",
       baseUrl,
@@ -89,9 +89,9 @@ try {
       models: ["test"],
       apiKey: "test-only",
     });
-    for (const id of ["pal.websearch", "pal.browser"]) {
-      const ticket = await window.pal.plugins.prepareEnable(id, true);
-      await window.pal.plugins.setEnabled(id, true, ticket.value.token);
+    for (const id of ["yomni.websearch", "yomni.browser"]) {
+      const ticket = await window.yomni.plugins.prepareEnable(id, true);
+      await window.yomni.plugins.setEnabled(id, true, ticket.value.token);
     }
   }, `http://127.0.0.1:${server.address().port}/v1`);
   await page.reload();
@@ -123,22 +123,22 @@ try {
     );
     const states = await page.evaluate(async (projectId) => {
       const session = (
-        await window.pal.conversations
+        await window.yomni.conversations
           .list(projectId)
           .then((result) => result.value)
       )[0];
       const request = {
-        id: "pal.websearch.search-result",
+        id: "yomni.websearch.search-result",
         sessionId: session.id,
         locale: "en",
         tool: { name: "web_search", input: {}, result: '{"results":[]}' },
       };
       return [
-        await window.pal.plugins.uiRequest({
+        await window.yomni.plugins.uiRequest({
           ...request,
           toolCallId: "web-test-1",
         }),
-        await window.pal.plugins.uiRequest({
+        await window.yomni.plugins.uiRequest({
           ...request,
           toolCallId: "not-yet-persisted",
         }),
@@ -195,7 +195,7 @@ try {
     mainErrors,
   );
   await page.evaluate(() =>
-    window.pal.plugins.setEnabled("pal.websearch", false),
+    window.yomni.plugins.setEnabled("yomni.websearch", false),
   );
   assert.deepEqual(errors, []);
   console.log(

@@ -36,7 +36,7 @@ function fixture() {
     owner: "plugin",
     projectId: "project",
     visible: true,
-    slot: "pal.ui.workbench",
+    slot: "yomni.ui.workbench",
     request: {
       id: "plugin.canvas",
       projectId: "project",
@@ -183,19 +183,19 @@ async function connectComposer(f: ReturnType<typeof fixture>) {
   });
   // Only the external protocol ports are doubled; the receipt checks execute in the shipped owner.
   runtime.add(
-    source("pal.ui-frames", ["pal.ui-frames.read", "pal.ui-frames.write"], {
-      contract: "pal.platform.ui-frames",
+    source("yomni.ui-frames", ["yomni.ui-frames.read", "yomni.ui-frames.write"], {
+      contract: "yomni.platform.ui-frames",
       apiVersion: 1,
       transport: "clone",
       methods: {
         snapshot: {
-          requiredPermissions: ["pal.ui-frames.read"],
+          requiredPermissions: ["yomni.ui-frames.read"],
           call: async () => {
             throw new Error("No draft frame needed for a standard request");
           },
         },
         action: {
-          requiredPermissions: ["pal.ui-frames.write"],
+          requiredPermissions: ["yomni.ui-frames.write"],
           call: async () => {
             throw new Error("A receipt must not edit the frame");
           },
@@ -204,13 +204,13 @@ async function connectComposer(f: ReturnType<typeof fixture>) {
     }),
   );
   runtime.add(
-    source("pal.runs", ["pal.runs.execute"], {
-      contract: "pal.runs.commands",
+    source("yomni.runs", ["yomni.runs.execute"], {
+      contract: "yomni.runs.commands",
       apiVersion: 1,
       transport: "clone",
       methods: {
         start: {
-          requiredPermissions: ["pal.runs.execute"],
+          requiredPermissions: ["yomni.runs.execute"],
           call: async () => {
             throw new Error("Already started by the real request recipient");
           },
@@ -219,13 +219,13 @@ async function connectComposer(f: ReturnType<typeof fixture>) {
     }),
   );
   runtime.add(
-    source("pal.conversation-workflow", ["pal.conversation-workflow.read"], {
-      contract: "pal.conversations.workflow.query",
+    source("yomni.conversation-workflow", ["yomni.conversation-workflow.read"], {
+      contract: "yomni.conversations.workflow.query",
       apiVersion: 1,
       transport: "clone",
       methods: {
         get: {
-          requiredPermissions: ["pal.conversation-workflow.read"],
+          requiredPermissions: ["yomni.conversation-workflow.read"],
           call: async () => f.conversations.get(),
         },
       },
@@ -239,7 +239,7 @@ async function connectComposer(f: ReturnType<typeof fixture>) {
       version: "1.0.0",
       apiVersion: 1,
       main: "test",
-      permissions: ["pal.composer.read", "pal.composer.write"],
+      permissions: ["yomni.composer.read", "yomni.composer.write"],
       declarations: {},
       consumes: { drafts: { ...COMPOSER_DRAFTS_CONTRACT, autoBind: true } },
     }),

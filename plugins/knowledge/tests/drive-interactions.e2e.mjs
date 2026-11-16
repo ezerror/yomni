@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startKnowledgeUi } from "./ui-harness.mjs";
 
-const fixture = await mkdtemp(join(tmpdir(), "pal-drive-interactions-"));
+const fixture = await mkdtemp(join(tmpdir(), "yomni-drive-interactions-"));
 const folder = join(fixture, "Upload pack");
 await mkdir(join(folder, "Nested"), { recursive: true });
 const png = Buffer.from(
@@ -198,7 +198,7 @@ try {
 } finally {
   await h.close();
   assert(
-    resolve(fixture).startsWith(resolve(tmpdir(), "pal-drive-interactions-")),
+    resolve(fixture).startsWith(resolve(tmpdir(), "yomni-drive-interactions-")),
   );
   await rm(fixture, { recursive: true, force: true });
 }

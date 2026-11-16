@@ -21,24 +21,24 @@ it("opens, edits and deletes a projectless conversation through the actual conve
           version: "1.0.0",
           main: "embedded",
           permissions: [
-            "pal.app-conversations.read",
-            "pal.app-conversations.write",
-            "pal.history.read",
+            "yomni.app-conversations.read",
+            "yomni.app-conversations.write",
+            "yomni.history.read",
           ],
           declarations: {},
           consumes: {
             query: {
-              contract: "pal.conversations.catalog",
+              contract: "yomni.conversations.catalog",
               apiVersion: 1,
               autoBind: true,
             },
             edit: {
-              contract: "pal.conversations.operations",
+              contract: "yomni.conversations.operations",
               apiVersion: 1,
               autoBind: true,
             },
             history: {
-              contract: "pal.conversations.history",
+              contract: "yomni.conversations.history",
               apiVersion: 1,
               autoBind: true,
             },
@@ -92,8 +92,8 @@ it("opens, edits and deletes a projectless conversation through the actual conve
       .list()
       .some(
         (entry) =>
-          entry.manifest.id === "pal.app-projects" ||
-          entry.manifest.id === "pal.runs",
+          entry.manifest.id === "yomni.app-projects" ||
+          entry.manifest.id === "yomni.runs",
       ),
   ).toBe(false);
   await changes.return?.();

@@ -9,7 +9,7 @@ import { SlotRegistry } from "../../../packages/plugin-host/src/slots/slot-regis
 import { SlotInstanceService } from "../../../packages/plugin-host/src/slots/slot-instance-service";
 import { CommandRegistry } from "../../../packages/plugin-host/src/command-registry";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
-const WORKSPACE_SHELL_OWNER = "pal.app-shell";
+const WORKSPACE_SHELL_OWNER = "yomni.app-shell";
 
 describe("workspace modes", () => {
   it("admits unrelated providers through the same UI slot with global contributor command scope", async () => {
@@ -130,7 +130,7 @@ describe("workspace modes", () => {
     const shell = await builtSource("workbench");
     const source = await builtSource("projects");
     expect(
-      requiredHostCapabilities(source.manifest)["pal.ui.workspace-mode"],
+      requiredHostCapabilities(source.manifest)["yomni.ui.workspace-mode"],
     ).toBe(1);
     const registry = new SlotRegistry(() => true);
     const declarations = shell.manifest.declarations!;
@@ -157,7 +157,7 @@ describe("workspace modes", () => {
       title: "Coding",
       icon: "terminal",
     });
-    expect(value.matches[0]?.owner).toBe("pal.app-projects");
+    expect(value.matches[0]?.owner).toBe("yomni.app-projects");
     const asset = await source.readFrontend!("mode", "projects-mode.js");
     const objectUrl = vi
       .spyOn(URL, "createObjectURL")

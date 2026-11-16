@@ -10,47 +10,47 @@ import type { PluginConfigSnapshot, PluginConfigUpdate } from "./plugin-config";
 import type { InteractionRecord } from "./public-interactions";
 import type { TaskSnapshot } from "./public-tasks";
 export const PLUGIN_CATALOG_CONTRACT = {
-  contract: "pal.plugins.catalog",
+  contract: "yomni.plugins.catalog",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const PLUGIN_CONFIGURATION_CONTRACT = {
-  contract: "pal.plugins.configuration",
+  contract: "yomni.plugins.configuration",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const PLUGIN_MANAGEMENT_CONTRACT = {
-  contract: "pal.plugins.management",
+  contract: "yomni.plugins.management",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const PLUGIN_ASSETS_CONTRACT = {
-  contract: "pal.plugins.assets",
+  contract: "yomni.plugins.assets",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const PLATFORM_INTERACTIONS_CONTRACT = {
-  contract: "pal.platform.interactions",
+  contract: "yomni.platform.interactions",
   apiVersion: 1,
   transport: "clone",
 } as const;
 export const PLATFORM_TASKS_CONTRACT = {
-  contract: "pal.platform.tasks",
+  contract: "yomni.platform.tasks",
   apiVersion: 1,
   transport: "clone",
 } as const;
 /** Read-only task directory for activity observers that never cancel or dismiss tasks. */
 export const PLATFORM_TASKS_CATALOG_CONTRACT = {
-  contract: "pal.platform.tasks.catalog",
+  contract: "yomni.platform.tasks.catalog",
   apiVersion: 1,
   transport: "clone",
 } as const;
-export const PLUGIN_READ_PERMISSION = "pal.plugins.read";
-export const PLUGIN_MANAGE_PERMISSION = "pal.plugins.manage";
+export const PLUGIN_READ_PERMISSION = "yomni.plugins.read";
+export const PLUGIN_MANAGE_PERMISSION = "yomni.plugins.manage";
 export const PLATFORM_PRESENTATION_READ_PERMISSION =
-  "pal.plugins.presentation.read";
+  "yomni.plugins.presentation.read";
 export const PLATFORM_PRESENTATION_RESPOND_PERMISSION =
-  "pal.plugins.presentation.respond";
+  "yomni.plugins.presentation.respond";
 
 export interface PluginCatalogSnapshot {
   readonly plugins: readonly PluginStatus[];

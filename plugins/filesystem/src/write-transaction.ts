@@ -27,7 +27,7 @@ export async function applyChanges(
 ) {
   await verifyChanges(root, observed);
   context.signal.throwIfAborted();
-  return fileCommand("pal.fs.write", {
+  return fileCommand("yomni.fs.write", {
     operation: "commit",
     path: changes[0]!.target,
     changes: changes.map((change) => ({

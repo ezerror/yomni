@@ -18,7 +18,7 @@ import {
 import { PLATFORM_APPLICATION_CONTRACT } from "@yomni/contracts/platform-window";
 import { applicationUpdatesClient } from "@yomni/plugin-sdk/updates";
 import pkg from "../package.json";
-import declaration from "../pal-manifest.json";
+import declaration from "../yomni-manifest.json";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -27,7 +27,7 @@ afterEach(async () => {
 });
 
 it("owns a checked download and its public task without projects, conversations or a runs provider", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-update-owner-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-update-owner-"));
   cleanup.push(() => rm(root, { recursive: true, force: true }));
   const runtime = new PluginRuntime(
     [],
@@ -74,7 +74,7 @@ it("owns a checked download and its public task without projects, conversations 
       apiVersion: 1,
       version: "1.0.0",
       main: "fixture",
-      permissions: ["pal.fs.read", "pal.process.spawn"],
+      permissions: ["yomni.fs.read", "yomni.process.spawn"],
       declarations: {},
       provides: { "example.native.application": PLATFORM_APPLICATION_CONTRACT },
     }),
@@ -85,7 +85,7 @@ it("owns a checked download and its public task without projects, conversations 
             ...PLATFORM_APPLICATION_CONTRACT,
             methods: {
               info: {
-                requiredPermissions: ["pal.fs.read"],
+                requiredPermissions: ["yomni.fs.read"],
                 call: async () => ({
                   platform: process.platform,
                   arch: process.arch,
@@ -96,7 +96,7 @@ it("owns a checked download and its public task without projects, conversations 
                 }),
               },
               quit: {
-                requiredPermissions: ["pal.process.spawn"],
+                requiredPermissions: ["yomni.process.spawn"],
                 call: async () => {},
               },
             },
@@ -122,7 +122,7 @@ it("owns a checked download and its public task without projects, conversations 
       apiVersion: 1,
       version: "1.0.0",
       main: "fixture",
-      permissions: ["pal.updates.read", "pal.updates.manage"],
+      permissions: ["yomni.updates.read", "yomni.updates.manage"],
       declarations: {},
       consumes: {
         query: { ...APP_UPDATE_QUERY_CONTRACT, autoBind: true },
@@ -136,7 +136,7 @@ it("owns a checked download and its public task without projects, conversations 
     }),
   });
   await runtime.reconcile(
-    new Set(["example.native", "pal.updates", "example.ui"]),
+    new Set(["example.native", "yomni.updates", "example.ui"]),
   );
   expect(
     runtime.list().map(({ state }) => state),
@@ -154,7 +154,7 @@ it("owns a checked download and its public task without projects, conversations 
   await expect.poll(async () => (await updates.snapshot()).phase).toBe("ready");
   const task = runtime.tasks
     .list()
-    .find((item) => item.owner === "pal.updates");
+    .find((item) => item.owner === "yomni.updates");
   expect(task).toMatchObject({
     scope: "plugin",
     status: "succeeded",
@@ -165,7 +165,7 @@ it("owns a checked download and its public task without projects, conversations 
     await readFile(
       join(
         root,
-        "pal.updates",
+        "yomni.updates",
         "downloads",
         `${hash}-Yomni-Setup-0.2.0-x64.exe`,
       ),

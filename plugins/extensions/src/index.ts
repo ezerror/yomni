@@ -11,7 +11,7 @@ import { conversationWorkflowClient } from "@yomni/plugin-sdk/conversation-workf
 import { SkillsClient } from "@yomni/plugin-sdk/skills";
 import { agentSupportContributions } from "@yomni/plugin-sdk/agent-support-provider";
 import { toolProviderContributions } from "@yomni/plugin-sdk/tool-provider";
-import manifest from "../pal-manifest.json";
+import manifest from "../yomni-manifest.json";
 
 interface Input {
   readonly action: "resolve" | "install" | "list" | "connect" | "enable";

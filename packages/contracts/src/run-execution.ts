@@ -20,37 +20,37 @@ import type {
   ScheduledTaskWorkspace,
 } from "./plugin-scheduling";
 
-export const RUN_EXECUTION_OWNER = "pal.runs";
+export const RUN_EXECUTION_OWNER = "yomni.runs";
 export const RUN_EXECUTION_QUERY = {
-  contract: "pal.runs.query",
+  contract: "yomni.runs.query",
   apiVersion: 1,
 } as const;
 export const RUN_EXECUTION_COMMANDS = {
-  contract: "pal.runs.commands",
+  contract: "yomni.runs.commands",
   apiVersion: 1,
 } as const;
 export const RUN_EXECUTION_CONTROL = {
-  contract: "pal.runs.control",
+  contract: "yomni.runs.control",
   apiVersion: 1,
 } as const;
 export const RUN_EXECUTION_MANAGEMENT = {
-  contract: "pal.runs.management",
+  contract: "yomni.runs.management",
   apiVersion: 1,
 } as const;
 export const RUN_EXECUTION_SCHEDULING = {
-  contract: "pal.runs.scheduling",
+  contract: "yomni.runs.scheduling",
   apiVersion: 1,
 } as const;
 export const RUN_EXECUTION_DELEGATION = {
-  contract: "pal.runs.delegation",
+  contract: "yomni.runs.delegation",
   apiVersion: 1,
 } as const;
 export const RUN_EXECUTION_OBSERVATIONS = {
-  contract: "pal.runs.observations",
+  contract: "yomni.runs.observations",
   apiVersion: 1,
 } as const;
 export const RUN_OBSERVATION_GENERATION = {
-  contract: "pal.runs.observation-generation",
+  contract: "yomni.runs.observation-generation",
   apiVersion: 1,
 } as const;
 

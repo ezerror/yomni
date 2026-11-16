@@ -8,7 +8,7 @@ import { AccountStore } from "../src/account-store";
 import { AccountService } from "../src/account-service";
 
 it("reads stored profiles without preparing provider SDKs", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-vendor-startup-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-vendor-startup-"));
   try {
     const store = new AccountStore(join(root, "accounts.json"), {
       encrypt: async (value) => value,
@@ -29,7 +29,7 @@ it("reads stored profiles without preparing provider SDKs", async () => {
 });
 
 it("keeps two vendor accounts isolated and streams through the Yomni model adapter", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-vendor-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-vendor-"));
   try {
     const path = join(root, "accounts.json");
     const store = new AccountStore(path, {
@@ -95,7 +95,7 @@ it("keeps two vendor accounts isolated and streams through the Yomni model adapt
               type: "toolcall_end",
               toolCall: {
                 id: "call-1",
-                name: "pal.fs.read",
+                name: "yomni.fs.read",
                 arguments: { path: "a.txt" },
               },
             };
@@ -109,7 +109,7 @@ it("keeps two vendor accounts isolated and streams through the Yomni model adapt
                   {
                     type: "toolCall",
                     id: "call-1",
-                    name: "pal.fs.read",
+                    name: "yomni.fs.read",
                     arguments: { path: "a.txt" },
                   },
                 ],
@@ -198,7 +198,7 @@ it("keeps two vendor accounts isolated and streams through the Yomni model adapt
       {
         type: "tool-call",
         id: "call-1",
-        name: "pal.fs.read",
+        name: "yomni.fs.read",
         input: { path: "a.txt" },
       },
       { type: "completed" },

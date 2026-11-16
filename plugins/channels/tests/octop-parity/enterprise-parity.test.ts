@@ -221,7 +221,7 @@ describe("Octop enterprise parity", () => {
   it.each(["dingtalk", "feishu", "wecom"] as const)(
     "runs without an optional native typing API: %s",
     async (kind) => {
-      const directory = await mkdtemp(join(tmpdir(), "pal-enterprise-typing-"));
+      const directory = await mkdtemp(join(tmpdir(), "yomni-enterprise-typing-"));
       cleanup.push(() => rm(directory, { recursive: true, force: true }));
       const store = new ChannelStore(join(directory, "channels.json"), {
         protect: async (text) => text,

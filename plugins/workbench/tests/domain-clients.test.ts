@@ -22,7 +22,7 @@ import {
 } from "@yomni/plugin-sdk/application-clients";
 
 it("uses ordinary frontend transport with real data owners and no eager domain calls", async () => {
-  const root = await mkdtemp(join(tmpdir(), "pal-workbench-clients-"));
+  const root = await mkdtemp(join(tmpdir(), "yomni-workbench-clients-"));
   const runtime = new PluginRuntime(
     [],
     () => true,
@@ -49,7 +49,7 @@ it("uses ordinary frontend transport with real data owners and no eager domain c
         await readFile(join(directory, "package.json"), "utf8"),
       );
       const declaration = JSON.parse(
-        await readFile(join(directory, "pal-manifest.json"), "utf8"),
+        await readFile(join(directory, "yomni-manifest.json"), "utf8"),
       );
       const manifest = parsePluginPackage(pkg, declaration).manifest;
       const entry = join(directory, manifest.main!);
@@ -73,10 +73,10 @@ it("uses ordinary frontend transport with real data owners and no eager domain c
         main: "fixture",
         declarations: {},
         permissions: [
-          "pal.conversation-workflow.read",
-          "pal.conversation-workflow.write",
-          "pal.app-projects.read",
-          "pal.app-projects.write",
+          "yomni.conversation-workflow.read",
+          "yomni.conversation-workflow.write",
+          "yomni.app-projects.read",
+          "yomni.app-projects.write",
         ],
         consumes: Object.fromEntries(
           [

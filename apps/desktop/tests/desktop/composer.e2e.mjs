@@ -3,7 +3,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const data = await mkdtemp(join(tmpdir(), "pal-composer-"));
+const data = await mkdtemp(join(tmpdir(), "yomni-composer-"));
 let app;
 const launch = async () => {
   app = await electron.launch({

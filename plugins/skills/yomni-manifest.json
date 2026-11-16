@@ -1,0 +1,866 @@
+{
+  "title": "Skills",
+  "category": "system",
+  "permissions": [
+    "yomni.skills.read",
+    "yomni.skills.manage",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.network.fetch",
+    "yomni.agent-support.read",
+    "yomni.conversation-workflow.read",
+    "yomni.workspace-resources.manage",
+    "yomni.workspace-resources.use"
+  ],
+  "optionalPermissions": [
+    "yomni.agent-support.read",
+    "yomni.conversation-workflow.read",
+    "yomni.workspace-resources.manage",
+    "yomni.workspace-resources.use"
+  ],
+  "contributions": ["services", "permissions"],
+  "requiresHost": {
+    "yomni.context.catalog": 1,
+    "yomni.context.selectService": 1,
+    "yomni.context.withCallPolicy": 1,
+    "yomni.context.lifetime": 2,
+    "yomni.services.callerAuthority": 1
+  },
+  "provides": {
+    "yomni.skills.catalog": {
+      "contract": "yomni.skills.catalog",
+      "apiVersion": 1
+    },
+    "yomni.skills.instructions": {
+      "contract": "yomni.skills.instructions",
+      "apiVersion": 1
+    },
+    "yomni.skills.management": {
+      "contract": "yomni.skills.management",
+      "apiVersion": 1
+    },
+    "yomni.skills.tools": {
+      "contract": "yomni.tools.provider",
+      "apiVersion": 1,
+      "transport": "reference"
+    },
+    "yomni.skills.agent-support.prompts": {
+      "contract": "yomni.agent-support.prompt-provider",
+      "apiVersion": 1
+    }
+  },
+  "consumes": {
+    "skillSources": {
+      "contract": "yomni.skills.source",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workflowQuery": {
+      "contract": "yomni.conversations.workflow.query",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workspaceResources": {
+      "contract": "yomni.workspaces.resources",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "workspaceLeases": {
+      "contract": "yomni.workspaces.leases",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "attachments": {
+      "contract": "yomni.attachments.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "skillValidation": {
+      "contract": "yomni.skills.validation",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "toolAuthorizations": {
+      "contract": "yomni.tools.authorizations",
+      "apiVersion": 1,
+      "transport": "reference",
+      "autoBind": true,
+      "optional": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceRead": {
+      "contract": "yomni.workspaces.remote-read",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "remoteWorkspaceWrite": {
+      "contract": "yomni.workspaces.remote-write",
+      "apiVersion": 1,
+      "transport": "reference",
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    }
+  },
+  "tools": [
+    {
+      "contextCategory": "skills",
+      "requiredPermissions": ["yomni.storage.read"],
+      "workspaceEffects": "none",
+      "id": "skill_execute",
+      "title": "Load skill",
+      "description": "Load a listed skill into the current conversation and follow its instructions to complete the task. Loading is not completion and does not grant permissions.",
+      "locales": {
+        "zh": {
+          "title": "加载技能",
+          "description": "在当前会话加载所列技能并按指令完成任务。加载并非完成，也不会授予权限。"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["skill"],
+        "properties": {
+          "skill": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "contextCategory": "skills",
+      "requiredPermissions": ["yomni.storage.read"],
+      "workspaceEffects": "none",
+      "id": "skill_resource_read",
+      "title": "Read skill resource",
+      "description": "Read one relative resource from an enabled skill.",
+      "locales": {
+        "zh": {
+          "title": "读取技能资源",
+          "description": "读取已启用技能内的相对资源。"
+        }
+      },
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["skill", "path"],
+        "properties": {
+          "skill": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  ],
+  "promptSections": [
+    {
+      "id": "yomni.skills.available",
+      "mode": "dynamic",
+      "contextCategory": "skills",
+      "when": {
+        "anyToolAvailable": ["skill_execute"]
+      },
+      "description": "Available skill metadata and invocation guidance"
+    }
+  ],
+  "declarations": {
+    "provides": {
+      "permissions": [
+        {
+          "id": "yomni.skills.read",
+          "title": "Read available skills and scoped switches",
+          "description": "Read available skills and scoped switches",
+          "scope": "global"
+        },
+        {
+          "id": "yomni.skills.manage",
+          "title": "Manage skill roots, switches and reviewed installations",
+          "description": "Manage skill roots, switches and reviewed installations",
+          "scope": "global"
+        }
+      ],
+      "access": [
+        {
+          "id": "yomni.skills.read",
+          "title": "Read available skills and scoped switches",
+          "description": "Read available skills and scoped switches",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用技能和作用域开关",
+              "description": "读取可用技能和作用域开关"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.skills.read"
+          }
+        },
+        {
+          "id": "yomni.skills.manage",
+          "title": "Manage skill roots, switches and reviewed installations",
+          "description": "Manage skill roots, switches and reviewed installations",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "管理技能目录、开关和已审阅的安装",
+              "description": "管理技能目录、开关和已审阅的安装"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "permission",
+            "id": "yomni.skills.manage"
+          }
+        },
+        {
+          "id": "yomni.skills.catalog.list",
+          "title": "Read available skills",
+          "description": "Read available skills",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用技能",
+              "description": "读取可用技能"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.catalog",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.skills.catalog.refresh",
+          "title": "Refresh skill metadata",
+          "description": "Refresh skill metadata",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "刷新技能元数据",
+              "description": "刷新技能元数据"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.catalog",
+            "operation": "refresh"
+          }
+        },
+        {
+          "id": "yomni.skills.instructions.read",
+          "title": "Read selected skill instructions",
+          "description": "Read selected skill instructions",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所选技能的指令",
+              "description": "读取所选技能的指令"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.instructions",
+            "operation": "read"
+          }
+        },
+        {
+          "id": "yomni.skills.instructions.resources",
+          "title": "List selected skill resources",
+          "description": "List selected skill resources",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出所选技能的资源",
+              "description": "列出所选技能的资源"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.instructions",
+            "operation": "resources"
+          }
+        },
+        {
+          "id": "yomni.skills.instructions.resource",
+          "title": "Read a selected skill resource",
+          "description": "Read a selected skill resource",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取所选技能的资源",
+              "description": "读取所选技能的资源"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.instructions",
+            "operation": "resource"
+          }
+        },
+        {
+          "id": "yomni.skills.management.set-enabled",
+          "title": "Enable or disable skills in a scope",
+          "description": "Enable or disable skills in a scope",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "启用或禁用作用域内的技能",
+              "description": "启用或禁用作用域内的技能"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.management",
+            "operation": "setEnabled"
+          }
+        },
+        {
+          "id": "yomni.skills.management.roots",
+          "title": "List explicit global skill roots",
+          "description": "List explicit global skill roots",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "列出显式全局技能目录",
+              "description": "列出显式全局技能目录"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.management",
+            "operation": "roots"
+          }
+        },
+        {
+          "id": "yomni.skills.management.add-root",
+          "title": "Add an explicit local skill root",
+          "description": "Add an explicit local skill root",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "添加显式本地技能目录",
+              "description": "添加显式本地技能目录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.management",
+            "operation": "addRoot"
+          }
+        },
+        {
+          "id": "yomni.skills.management.remove-root",
+          "title": "Remove a skill discovery root",
+          "description": "Remove a skill discovery root",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "移除技能发现目录",
+              "description": "移除技能发现目录"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.management",
+            "operation": "removeRoot"
+          }
+        },
+        {
+          "id": "yomni.skills.management.resolve",
+          "title": "Stage a skill package for review",
+          "description": "Stage a skill package for review",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "暂存技能包以供审阅",
+              "description": "暂存技能包以供审阅"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.management",
+            "operation": "resolve"
+          }
+        },
+        {
+          "id": "yomni.skills.management.preview",
+          "title": "Review a staged skill package",
+          "description": "Review a staged skill package",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "审阅暂存技能包",
+              "description": "审阅暂存技能包"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.management",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "yomni.skills.management.install",
+          "title": "Install the reviewed skill bytes",
+          "description": "Install the reviewed skill bytes",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "安装已审阅的技能内容",
+              "description": "安装已审阅的技能内容"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.management",
+            "operation": "install"
+          }
+        },
+        {
+          "id": "yomni.skills.management.forget",
+          "title": "Forget a registered skill installation",
+          "description": "Forget a registered skill installation",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "取消登记技能安装",
+              "description": "取消登记技能安装"
+            }
+          },
+          "effect": "write",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.management",
+            "operation": "forget"
+          }
+        },
+        {
+          "id": "yomni.skills.tools.catalog",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.skills.tools.validate",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "validate"
+          }
+        },
+        {
+          "id": "yomni.skills.tools.prepare",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "prepare"
+          }
+        },
+        {
+          "id": "yomni.skills.tools.execute",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "execute"
+          }
+        },
+        {
+          "id": "yomni.skills.tools.preview",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "preview"
+          }
+        },
+        {
+          "id": "yomni.skills.tools.release-prepared",
+          "title": "Release a tool preparation",
+          "description": "Release a tool preparation",
+          "group": {
+            "id": "yomni.tools",
+            "title": "Tools",
+            "locales": {
+              "zh": {
+                "title": "工具"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "释放工具准备资源",
+              "description": "释放工具准备资源"
+            }
+          },
+          "effect": "execute",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "releasePrepared"
+          }
+        },
+        {
+          "id": "yomni.skills.prompts.catalog",
+          "title": "Read available skill guidance",
+          "description": "Read available skill guidance",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用技能指导",
+              "description": "读取可用技能指导"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "catalog"
+          }
+        },
+        {
+          "id": "yomni.skills.prompts.provide",
+          "title": "Read available skill guidance",
+          "description": "Read available skill guidance",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "读取可用技能指导",
+              "description": "读取可用技能指导"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.agent-support.prompt-provider",
+            "operation": "provide"
+          }
+        },
+        {
+          "id": "yomni.skills.tools.result-available",
+          "title": "Use the skill tool provider",
+          "description": "Use the skill tool provider",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": {
+              "zh": {
+                "title": "技能"
+              }
+            }
+          },
+          "locales": {
+            "zh": {
+              "title": "使用技能工具提供方",
+              "description": "使用技能工具提供方"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.tools.provider",
+            "operation": "resultAvailable"
+          }
+        }
+      ]
+    }
+  },
+  "locales": {
+    "zh": {
+      "name": "技能",
+      "description": "发现技能、按需读取指令、管理作用域开关并审阅安装包。"
+    }
+  }
+}
