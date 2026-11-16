@@ -14,6 +14,7 @@ import {
 } from "@yomni/contracts/agent-tools";
 import { AgentToolsOwner } from "./owner";
 import { TOOL_AUTHORIZATIONS_CONTRACT } from "@yomni/contracts/tool-provider";
+import { NOTIFICATION_REQUESTS } from "@yomni/contracts/notifications-entry";
 export const activate: PluginModule["activate"] = async (host) => {
   const owner = new AgentToolsOwner(host, host.storagePath);
   host.lifetime.defer(() => owner.close());
@@ -37,6 +38,23 @@ export const activate: PluginModule["activate"] = async (host) => {
     permissions: declaration.declarations.provides
       .permissions as readonly PluginPermissionDefinition[],
     services: {
+      "yomni.agent-tools.notification-requests": {
+        ...NOTIFICATION_REQUESTS,
+        methods: {
+          list: method("yomni.notifications.read", async () =>
+            owner.approvals.requests(),
+          ),
+          respond: method("yomni.notifications.manage", (input, context) =>
+            owner.approvals.respondRequest(input, context),
+          ),
+        },
+        events: {
+          changed: {
+            requiredPermissions: ["yomni.notifications.read"],
+            subscribe: (emit) => owner.subscribe(() => emit({})),
+          },
+        },
+      },
       "yomni.agent-tools.authorizations": {
         ...TOOL_AUTHORIZATIONS_CONTRACT,
         methods: {
@@ -78,7 +96,10 @@ export const activate: PluginModule["activate"] = async (host) => {
             (input, context) => owner.requestApproval(input, context),
             125000,
           ),
-          mode: method("yomni.agent-tools.execute", () => owner.preferences.mode),
+          mode: method(
+            "yomni.agent-tools.execute",
+            () => owner.preferences.mode,
+          ),
         },
       },
       "yomni.agent-tools.management": {
@@ -87,8 +108,9 @@ export const activate: PluginModule["activate"] = async (host) => {
           setLoadingMode: method("yomni.agent-tools.manage", (input, context) =>
             owner.setLoading(input, context),
           ),
-          setOwnerEnabled: method("yomni.agent-tools.manage", (input, context) =>
-            owner.setOwner(input, context),
+          setOwnerEnabled: method(
+            "yomni.agent-tools.manage",
+            (input, context) => owner.setOwner(input, context),
           ),
           setToolsEnabled: method("yomni.agent-tools.manage", (input) =>
             owner.setToolsEnabled(input),

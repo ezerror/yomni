@@ -6,7 +6,7 @@ const sources = JSON.parse(
 );
 for (const { project, file, sha256 } of sources) {
   let content = await readFile(new URL(`${project}/${file}`, root), "utf8");
-  // Only host inert handling and erased TypeScript assertions differ from source.
+  // Host inert handling, optional localization slots and erased type assertions.
   content = content
     .replace(/\r\n/g, "\n")
     .replace(/from "(?:\.\.\/)+icons\.js"/g, 'from "lucide-react"')
@@ -16,6 +16,29 @@ for (const { project, file, sha256 } of sources) {
     )
     .replace("optionKey(options[idx]!, idx)", "optionKey(options[idx], idx)")
     .replace(
+      /  labels\?: \{ progress\?: \(current: number, total: number\) => string; back\?: string; finish\?: string; continue\?: string; other\?: string; otherPlaceholder\?: string; freeTextPlaceholder\?: string \};\n/,
+      "",
+    )
+    .replace("      labels,\n", "")
+    .replaceAll(" ?? labels?.other", "")
+    .replace(
+      'labels?.otherPlaceholder ?? "Describe in your own words…"',
+      '"Describe in your own words…"',
+    )
+    .replace(
+      'labels?.freeTextPlaceholder ?? "Type your answer…"',
+      '"Type your answer…"',
+    )
+    .replace(
+      "{labels?.progress ? labels.progress(safeIndex + 1, total) : <>Question {safeIndex + 1} of {total}</>}",
+      "Question {safeIndex + 1} of {total}",
+    )
+    .replace('{labels?.back ?? "Back"}', "Back")
+    .replace(
+      'labels?.finish ?? "Finish" : labels?.continue ?? "Continue"',
+      '"Finish" : "Continue"',
+    )
+    .replace(
       "const [up, lo] = inside as [Run, Run];",
       "const [up, lo] = inside;",
     );
@@ -23,5 +46,5 @@ for (const { project, file, sha256 } of sources) {
     throw new Error(`Original source changed: ${project}/${file}`);
 }
 console.log(
-  `${sources.length} original component/dependency sources verified (imports relocated; host inert guard; type-only assertions).`,
+  `${sources.length} original component/dependency sources verified (imports relocated; host inert guard; optional localization slots; type-only assertions).`,
 );

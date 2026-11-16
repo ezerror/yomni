@@ -36,6 +36,38 @@ const answers = {
   optional: { questionId: "optional", selectedIds: [], skipped: true },
 };
 
+it("Inbox keeps repeated tool IDs in separate conversations and rejects an outdated run", async () => {
+  const questions = new Questions(host);
+  const first = { ...context, toolCallId: "same-call" };
+  const second = {
+    ...context,
+    sessionId: "another-chat",
+    runId: "another-run",
+    toolCallId: "same-call",
+  };
+  const one = questions.ask(batch, first);
+  const two = questions.ask(batch, second);
+  const requests = questions.requests();
+  expect(new Set(requests.map((item) => item.input.key)).size).toBe(2);
+  expect(() =>
+    questions.respondRequest(
+      { id: "same-call", runId: "old-run", value: null },
+      first as never,
+    ),
+  ).toThrow("pending");
+  questions.respondRequest(
+    { id: "same-call", runId: first.runId, value: JSON.stringify({ answers }) },
+    first as never,
+  );
+  expect((await one).answered).toBe(true);
+  expect(questions.requests()).toHaveLength(1);
+  questions.respondRequest(
+    { id: "same-call", runId: second.runId, value: null },
+    second as never,
+  );
+  expect((await two).cancelled).toBe(true);
+});
+
 it("keeps a batch pending until every answer is valid and returns stable identities", async () => {
   const questions = new Questions(host);
   let settled = false;

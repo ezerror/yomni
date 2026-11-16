@@ -1,6 +1,8 @@
 {
   "title": "Notifications",
-  "extensions": [],
+  "extensions": [
+    "yomni.ui.workbench"
+  ],
   "author": "Yomni",
   "category": "productivity",
   "icon": "bell",
@@ -23,9 +25,14 @@
             "maxLength": 4000
           }
         },
-        "required": ["title", "body"]
+        "required": [
+          "title",
+          "body"
+        ]
       },
-      "requiredPermissions": ["yomni.notifications.show"]
+      "requiredPermissions": [
+        "yomni.notifications.show"
+      ]
     }
   ],
   "locales": {
@@ -44,7 +51,8 @@
     "yomni.context.lifetime": 2,
     "yomni.context.selectService": 1,
     "yomni.context.catalog": 1,
-    "yomni.ui.workbench.hostRenderer": 2
+    "yomni.ui.workbench.hostRenderer": 2,
+    "yomni.ui.workbench.openConversation": 1
   },
   "declarations": {
     "provides": {
@@ -890,7 +898,9 @@
           "title": "Publish notification",
           "visibility": "public",
           "readOnly": false,
-          "requiredPermissions": ["yomni.notifications.show"],
+          "requiredPermissions": [
+            "yomni.notifications.show"
+          ],
           "inputSchema": {
             "type": "object",
             "additionalProperties": false,
@@ -905,7 +915,10 @@
                 "maxLength": 4000
               }
             },
-            "required": ["title", "body"]
+            "required": [
+              "title",
+              "body"
+            ]
           }
         }
       ],
@@ -921,6 +934,13 @@
           "title": "Manage notifications",
           "description": "Mark messages read, resolve actions and change notification preferences",
           "scope": "global"
+        }
+      ],
+      "ui": [
+        {
+          "id": "yomni.notifications.inbox",
+          "slot": "yomni.ui.workbench",
+          "description": "Review and answer pending requests and task results"
         }
       ]
     },
@@ -1028,13 +1048,6 @@
       "autoBind": true,
       "bindingMode": "dynamic"
     },
-    "toolsCatalog": {
-      "contract": "yomni.agent-tools.catalog",
-      "apiVersion": 1,
-      "optional": true,
-      "autoBind": true,
-      "bindingMode": "dynamic"
-    },
     "runs": {
       "contract": "yomni.runs.query",
       "apiVersion": 1,
@@ -1064,6 +1077,20 @@
       "autoBind": true,
       "optional": true,
       "bindingMode": "dynamic"
+    },
+    "requests": {
+      "contract": "yomni.notifications.requests",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
+    },
+    "projects": {
+      "contract": "yomni.projects.catalog",
+      "apiVersion": 1,
+      "optional": true,
+      "autoBind": true,
+      "bindingMode": "dynamic"
     }
   },
   "provides": {
@@ -1090,15 +1117,18 @@
       "transport": "reference"
     }
   },
-  "contributions": ["services", "permissions"],
+  "contributions": [
+    "services",
+    "permissions"
+  ],
   "permissions": [
     "yomni.notifications.show",
     "yomni.notifications.read",
     "yomni.notifications.manage",
     "yomni.plugins.presentation.read",
-    "yomni.agent-tools.read",
     "yomni.runs.read",
-    "yomni.conversation-workflow.read"
+    "yomni.conversation-workflow.read",
+    "yomni.app-projects.read"
   ],
   "frontends": {
     "overlay": {
@@ -1108,9 +1138,9 @@
   },
   "optionalPermissions": [
     "yomni.plugins.presentation.read",
-    "yomni.agent-tools.read",
     "yomni.runs.read",
-    "yomni.conversation-workflow.read"
+    "yomni.conversation-workflow.read",
+    "yomni.app-projects.read"
   ],
   "hostRenderers": {
     "settings": {
@@ -1124,6 +1154,10 @@
     "presenter": {
       "root": "dist/ui",
       "entry": "NotificationPresenter.js"
+    },
+    "inbox": {
+      "root": "dist/ui",
+      "entry": "InboxWorkbench.js"
     }
   }
 }

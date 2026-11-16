@@ -53,6 +53,38 @@ export const notificationInputSchema = z
     key: z.string().min(1).max(200).optional(),
     level: z.enum(["info", "success", "warning", "error"]).optional(),
     pending: z.boolean().optional(),
+    kind: z.enum(["question", "approval", "result", "message"]).optional(),
+    request: z
+      .object({
+        id: z.string().min(1).max(200),
+        runId: z.string().min(1).max(200),
+        questions: z
+          .array(
+            z.object({
+              id: z.string().min(1).max(100),
+              title: z.string().min(1).max(2000),
+              options: z
+                .array(
+                  z.object({
+                    id: z.string().min(1).max(100),
+                    title: z.string().min(1).max(200),
+                    description: z.string().max(1000).optional(),
+                  }),
+                )
+                .max(16),
+              multiSelect: z.boolean().optional(),
+              allowOther: z.boolean().optional(),
+              skippable: z.boolean().optional(),
+              freeText: z.boolean().optional(),
+            }),
+          )
+          .min(1)
+          .max(12)
+          .optional(),
+        detail: z.string().max(32000).optional(),
+      })
+      .strict()
+      .optional(),
     target: notificationTargetSchema.optional(),
     interaction: z
       .object({
@@ -245,11 +277,14 @@ export class NotificationService {
     sourceLabel: string,
     raw: NotificationInput,
     projectId?: string,
+    isCurrent?: () => boolean,
   ) {
-    const input = notificationInputSchema.parse(raw);
+    const input = notificationInputSchema.parse(raw) as NotificationInput;
     let notice!: NotificationRecord;
     let fresh = false;
     const snapshot = await this.store.transact((next) => {
+      if (isCurrent && !isCurrent())
+        throw new Error("Notification source has changed");
       const existing =
         input.key &&
         next.items.find(
@@ -259,6 +294,18 @@ export class NotificationService {
             item.key === input.key,
         );
       if (existing) {
+        if (input.request) {
+          const changed =
+            !existing.pending ||
+            JSON.stringify(existing.request) !== JSON.stringify(input.request);
+          Object.assign(existing, input, { checking: false });
+          delete existing.resolution;
+          delete existing.resolvedAt;
+          if (changed) {
+            existing.version = (existing.version ?? 1) + 1;
+            existing.read = false;
+          }
+        }
         notice = existing;
         return;
       }
@@ -286,6 +333,7 @@ export class NotificationService {
           ? { projectLabel: this.projectLabel(projectId) }
           : {}),
         createdAt: new Date().toISOString(),
+        version: 1,
         read: this.isViewed?.(input, projectId) ?? false,
         pending: input.pending ?? false,
         level: input.level ?? "info",

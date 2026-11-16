@@ -12,7 +12,9 @@
     "yomni.agent-support.read",
     "yomni.agent-tools.authorize",
     "yomni.conversation-workflow.read",
-    "yomni.app-projects.read"
+    "yomni.app-projects.read",
+    "yomni.notifications.read",
+    "yomni.notifications.manage"
   ],
   "requiresHost": {
     "yomni.context.withCallPolicy": 1,
@@ -44,6 +46,10 @@
       "contract": "yomni.tools.authorizations",
       "apiVersion": 1,
       "transport": "reference"
+    },
+    "yomni.agent-tools.notification-requests": {
+      "contract": "yomni.notifications.requests",
+      "apiVersion": 1
     }
   },
   "consumes": {
@@ -702,6 +708,87 @@
             "contract": "yomni.agent-tools.catalog",
             "operation": "view"
           }
+        },
+        {
+          "id": "yomni.agent-tools.notification-requests.list",
+          "title": "Read pending requests",
+          "description": "Use the source-owned Inbox request lifecycle",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取待处理请求",
+              "description": "通过来源插件的公开收件箱请求生命周期处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.requests",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.agent-tools.notification-requests.respond",
+          "title": "Respond to a pending request",
+          "description": "Use the source-owned Inbox request lifecycle",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "答复待处理请求",
+              "description": "通过来源插件的公开收件箱请求生命周期处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.requests",
+            "operation": "respond"
+          }
+        },
+        {
+          "id": "yomni.agent-tools.notification-requests.changed",
+          "title": "Read pending requests",
+          "description": "Use the source-owned Inbox request lifecycle",
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取待处理请求",
+              "description": "通过来源插件的公开收件箱请求生命周期处理"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.notifications.requests",
+            "operation": "changed"
+          }
         }
       ],
       "permissions": [
@@ -790,6 +877,14 @@
         {
           "id": "yomni.conversation-workflow.read",
           "reason": "Read recorded tool calls, results and workspace bindings for conversation tool views"
+        },
+        {
+          "id": "yomni.notifications.read",
+          "reason": "Expose source-owned pending requests to the Inbox"
+        },
+        {
+          "id": "yomni.notifications.manage",
+          "reason": "Expose source-owned pending requests to the Inbox"
         }
       ],
       "slots": [
@@ -845,7 +940,9 @@
   "optionalPermissions": [
     "yomni.agent-support.read",
     "yomni.conversation-workflow.read",
-    "yomni.app-projects.read"
+    "yomni.app-projects.read",
+    "yomni.notifications.read",
+    "yomni.notifications.manage"
   ],
   "contributions": ["permissions", "services", "slots"],
   "hostRenderers": {

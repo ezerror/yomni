@@ -100,6 +100,7 @@ export interface AskUserQuestionsProps
   onComplete?: (answers: Record<string, AskUserAnswer>) => void;
   onSkip?: (questionId: string, currentIndex: number) => void;
   skipLabel?: string;
+  labels?: { progress?: (current: number, total: number) => string; back?: string; finish?: string; continue?: string; other?: string; otherPlaceholder?: string; freeTextPlaceholder?: string };
   /** Pins the flow to one step of the size ladder (default 36px, compact
    *  28px — see /docs/sizes). Omitted, it follows the surrounding
    *  SizeProvider. */
@@ -141,6 +142,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
       onComplete,
       onSkip,
       skipLabel = "Skip",
+      labels,
       size,
       className,
       ...rest
@@ -1139,7 +1141,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
             topAlign={isOtherMultiline}
             chipPosition={question.chipPosition ?? "right"}
             ariaLabel={
-              question.otherPlaceholder ?? "Describe in your own words"
+              question.otherPlaceholder ?? labels?.other ?? "Describe in your own words"
             }
             showArrow={
               !isMulti &&
@@ -1167,10 +1169,10 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
                 value={otherText}
                 placeholder={
                   question.otherPlaceholder ??
-                  "Describe in your own words…"
+                  labels?.otherPlaceholder ?? "Describe in your own words…"
                 }
                 aria-label={
-                  question.otherPlaceholder ?? "Describe in your own words"
+                  question.otherPlaceholder ?? labels?.other ?? "Describe in your own words"
                 }
                 onChange={(e) => handleOtherChange(e.target.value)}
                 onKeyDown={(e) => {
@@ -1243,7 +1245,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
           )}
         >
           <span>
-            Question {safeIndex + 1} of {total}
+            {labels?.progress ? labels.progress(safeIndex + 1, total) : <>Question {safeIndex + 1} of {total}</>}
           </span>
         </div>
 
@@ -1351,7 +1353,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
                         ref={otherInputRef}
                         rows={1}
                         placeholder={
-                          question.freeTextPlaceholder ?? "Type your answer…"
+                          question.freeTextPlaceholder ?? labels?.freeTextPlaceholder ?? "Type your answer…"
                         }
                         aria-labelledby={`${reactId}-${qId}-title`}
                         onKeyDown={(e) => {
@@ -1452,7 +1454,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
                           // mobile where it's hidden, tighten for the icon on ≥sm.
                           className="pl-3 sm:pl-2"
                         >
-                          Back
+                          {labels?.back ?? "Back"}
                         </Button>
                       </motion.div>
                     )}
@@ -1547,7 +1549,7 @@ const AskUserQuestions = forwardRef<HTMLDivElement, AskUserQuestionsProps>(
                         >
                           <span className="inline-flex items-center gap-1.5">
                             {question.nextLabel ??
-                              (safeIndex >= total - 1 ? "Finish" : "Continue")}
+                              (safeIndex >= total - 1 ? labels?.finish ?? "Finish" : labels?.continue ?? "Continue")}
                             {/* Shortcut hint — replaces the trailing arrow. Sits
                                 inside the button so it dims with the disabled
                                 state. ⌘↵ on macOS, ⌃↵ elsewhere. Desktop-only:

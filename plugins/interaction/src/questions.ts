@@ -1,6 +1,7 @@
 import type { PluginContext } from "@yomni/plugin-sdk";
 import type { ToolContext } from "@yomni/plugin-sdk/agent";
 import { AsyncResource } from "node:async_hooks";
+import { createHash } from "node:crypto";
 import { NotificationPendingClient } from "@yomni/plugin-sdk/notifications";
 
 export interface Question {
@@ -137,6 +138,78 @@ export function normalizeQuestion(raw: unknown): Question {
 }
 /** Only UI actions can settle these promises; model arguments never contain answers. */
 export class Questions {
+  private readonly listeners = new Set<() => void>();
+  subscribe(listener: () => void) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  private changed() {
+    for (const listener of this.listeners) listener();
+  }
+  private notificationKey(context: ToolContext) {
+    return `question:${createHash("sha256")
+      .update(
+        JSON.stringify([
+          context.projectId,
+          context.sessionId,
+          context.runId,
+          context.toolCallId,
+        ]),
+      )
+      .digest("hex")}`;
+  }
+  requests(): import("@yomni/contracts/notifications-entry").NotificationRequestItem[] {
+    return [...this.pending.values()]
+      .filter((item) => !item.context.signal.aborted)
+      .map((item) => ({
+        projectId: item.context.projectId,
+        sessionId: item.context.sessionId,
+        input: {
+          key: this.notificationKey(item.context),
+          kind: "question" as const,
+          title: "Your answer is needed",
+          body: item.question.questions
+            .map((question) => question.title)
+            .join("\n")
+            .slice(0, 4000),
+          pending: true,
+          target: {
+            type: "conversation" as const,
+            sessionId: item.context.sessionId,
+          },
+          request: {
+            id: item.context.toolCallId!,
+            runId: item.context.runId,
+            questions: item.question.questions,
+          },
+        },
+      }));
+  }
+  respondRequest(
+    raw: unknown,
+    scope: import("@yomni/contracts").ServiceCallContext,
+  ) {
+    const value =
+      raw as import("@yomni/contracts/notifications-entry").NotificationRequestResponse;
+    scope.signal.throwIfAborted();
+    const item = [...this.pending.values()].find(
+      (item) =>
+        item.context.toolCallId === value?.id &&
+        item.context.runId === value.runId &&
+        item.context.projectId === scope.projectId &&
+        item.context.sessionId === scope.sessionId,
+    );
+    if (!item || !["string", "object"].includes(typeof value.value))
+      throw new Error("Question is no longer pending");
+    this.respond(
+      value.id,
+      typeof value.value === "string" ? value.value : undefined,
+      item.context,
+      value.value === null,
+    );
+  }
   private readonly notificationOperation = AsyncResource.bind(
     <T>(operation: () => T) => operation(),
   );
@@ -183,6 +256,7 @@ export class Questions {
           this.finished.delete(this.finished.keys().next().value!);
         this.finished.set(key, { question, answer });
         this.host.invalidateUi?.(context.sessionId);
+        this.changed();
         resolve(answer);
       };
       const cancelled = () => finish(this.cancelled(question));
@@ -195,6 +269,7 @@ export class Questions {
       });
       signal.addEventListener("abort", cancelled, { once: true });
       this.host.invalidateUi?.(context.sessionId);
+      this.changed();
       if (signal.aborted) cancelled();
       if (!settled && notifications)
         void this.notificationOperation(() =>
@@ -203,7 +278,13 @@ export class Questions {
             ...(context.projectId ? { projectId: context.projectId } : {}),
             sessionId: context.sessionId,
           }).open({
-            key: `question:${context.toolCallId}`,
+            key: this.notificationKey(context),
+            kind: "question",
+            request: {
+              id: context.toolCallId!,
+              runId: context.runId,
+              questions: question.questions,
+            },
             title: "Your answer is needed",
             body: question.questions
               .map((item) => item.title)

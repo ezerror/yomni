@@ -1,0 +1,43 @@
+.inbox-scope {
+  height: 100%;
+  min-height: 0;
+}
+.inbox-workbench {
+  --mu-management-width: var(--mu-settings-wide-width, 1120px);
+}
+.inbox-workbench > .mu-management-content {
+  overflow: hidden;
+  padding-top: 18px;
+}
+.inbox-workbench .mu-collection-toolbar {
+  flex: none;
+  margin-bottom: 16px;
+}
+.inbox-workbench .mu-collection-actions {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.inbox-workbench .mu-inbox-layout {
+  min-height: 0;
+}
+.inbox-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.inbox-workbench .mu-inbox-layout .mu-collection-detail-body {
+  min-height: 180px;
+}
+.inbox-approval-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.inbox-workbench .mu-inbox-detail .mu-question-prompt {
+  display: none;
+}
+.inbox-workbench .mu-question-interaction {
+  min-width: 0;
+}

@@ -31,6 +31,16 @@ export const NOTIFICATION_ACTIONS = {
   contract: "yomni.notifications.actions",
   apiVersion: 1,
 } as const;
+/** Sources expose their live requests through the same list/respond/event contract. */
+export const NOTIFICATION_REQUESTS = {
+  contract: "yomni.notifications.requests",
+  apiVersion: 1,
+} as const;
+export type {
+  NotificationRequestBinding,
+  NotificationRequestItem,
+  NotificationRequestResponse,
+} from "./notifications";
 export const NATIVE_NOTIFICATIONS = {
   contract: "yomni.platform.native-notifications",
   apiVersion: 1,

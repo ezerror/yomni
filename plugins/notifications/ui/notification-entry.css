@@ -32,3 +32,12 @@
   padding: 1px 4px;
   font-size: 9px;
 }
+.notification-entry > .notification-unread-dot {
+  min-width: 0;
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  top: 5px;
+  right: 5px;
+  background: var(--mu-muted);
+}

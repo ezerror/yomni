@@ -22,6 +22,7 @@ import manifest from "../yomni-manifest.json";
 import { NotificationsOwner, clientIdSchema, anchorSchema } from "./owner";
 import { notificationInputSchema } from "./notification-service";
 import { conversationNotification } from "./publish";
+import { inboxUi } from "./inbox-ui";
 
 const empty = z.object({}).strict();
 const id = z.string().uuid();
@@ -75,7 +76,9 @@ export const activate: PluginModule["activate"] = async (host) => {
   ).activate(host);
   return toolProviderContributions(host, {
     ...plugin,
-    slotContributions: manifest.declarations.consumes.slots as import("@yomni/contracts").PluginSlotContribution[],
+    ui: [inboxUi(owner, host)],
+    slotContributions: manifest.declarations.consumes
+      .slots as import("@yomni/contracts").PluginSlotContribution[],
     permissions: manifest.declarations.provides
       .permissions as PluginPermissionDefinition[],
     services: {
@@ -244,7 +247,9 @@ export const activate: PluginModule["activate"] = async (host) => {
               );
             },
             async *stream(raw, context) {
-              assertServiceCallPermissions(context, ["yomni.notifications.show"]);
+              assertServiceCallPermissions(context, [
+                "yomni.notifications.show",
+              ]);
               const notice = await owner.publish(
                 {
                   ...notificationInputSchema.parse(raw),

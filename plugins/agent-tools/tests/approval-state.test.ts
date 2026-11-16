@@ -88,6 +88,36 @@ it("distinguishes refusal from timeout and removes the pending request", async (
   expect(f.approvals.snapshot().pending).toEqual([]);
 });
 
+it("Inbox decisions validate the original conversation and run and never remember approval", async () => {
+  const f = await fixture();
+  const pending = f.approvals.request(f.call, f.context);
+  const item = f.approvals.requests()[0]!;
+  const response = {
+    id: item.input.request.id,
+    runId: f.context.runId,
+    value: true,
+  };
+  await expect(
+    f.approvals.respondRequest(response, {
+      ...f.context,
+      sessionId: "other",
+    } as never),
+  ).rejects.toThrow("pending");
+  await expect(
+    f.approvals.respondRequest(
+      { ...response, runId: "old-run" },
+      f.context as never,
+    ),
+  ).rejects.toThrow("pending");
+  expect(f.approvals.requests()).toHaveLength(1);
+  await f.approvals.respondRequest(response, f.context as never);
+  expect(await pending).toBe(true);
+  expect(f.approvals.snapshot().remembered).toEqual([]);
+  await expect(
+    f.approvals.respondRequest(response, f.context as never),
+  ).rejects.toThrow("pending");
+});
+
 it("persists the approval mode and keeps unknown or writing actions pending in smart mode", async () => {
   const f = await fixture();
   expect(f.preferences.mode).toBe("ask");

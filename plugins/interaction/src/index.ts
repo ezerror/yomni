@@ -4,6 +4,7 @@ import manifest from "../yomni-manifest.json";
 import { definePlugin, type PluginModule } from "@yomni/plugin-sdk";
 import { declaredTool } from "@yomni/plugin-sdk/agent";
 import { normalizeQuestion, Questions } from "./questions";
+import { NOTIFICATION_REQUESTS } from "@yomni/contracts/notifications-entry";
 const definition = declaredTool(manifest, "ask_user_question");
 const activateContributions: PluginModule["activate"] = async (host) => {
   const questions = new Questions(host);
@@ -69,6 +70,26 @@ const activateContributions: PluginModule["activate"] = async (host) => {
     ...registered,
     services: {
       ...registered?.services,
+      "yomni.interaction.notification-requests": {
+        ...NOTIFICATION_REQUESTS,
+        methods: {
+          list: {
+            requiredPermissions: ["yomni.notifications.read"],
+            call: async () => questions.requests(),
+          },
+          respond: {
+            requiredPermissions: ["yomni.notifications.manage"],
+            call: async (input, context) =>
+              questions.respondRequest(input, context),
+          },
+        },
+        events: {
+          changed: {
+            requiredPermissions: ["yomni.notifications.read"],
+            subscribe: (emit) => questions.subscribe(() => emit({})),
+          },
+        },
+      },
       "yomni.interaction.questions": {
         contract: "yomni.run.questions",
         apiVersion: 1,

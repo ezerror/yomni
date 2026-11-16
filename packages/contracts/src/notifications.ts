@@ -38,6 +38,30 @@ export interface NotificationInput {
   pending?: boolean | undefined;
   target?: NotificationTarget | undefined;
   interaction?: NotificationInteraction | undefined;
+  kind?: "question" | "approval" | "result" | "message" | undefined;
+  /** A live request remains owned and validated by its source plugin. */
+  request?: NotificationRequestBinding | undefined;
+}
+export interface NotificationRequestBinding {
+  id: string;
+  runId: string;
+  questions?:
+    | readonly import("./plugin-conversation-runs").ConversationRunQuestion[]
+    | undefined;
+  detail?: string | undefined;
+}
+export interface NotificationRequestItem {
+  projectId?: string | undefined;
+  sessionId: string;
+  input: NotificationInput & {
+    key: string;
+    request: NotificationRequestBinding;
+  };
+}
+export interface NotificationRequestResponse {
+  id: string;
+  runId: string;
+  value: boolean | string | null;
 }
 export interface NotificationRecord extends NotificationInput {
   id: string;
@@ -48,6 +72,10 @@ export interface NotificationRecord extends NotificationInput {
   createdAt: string;
   read: boolean;
   resolvedAt?: string | undefined;
+  resolution?: "resolved" | "expired" | undefined;
+  version?: number | undefined;
+  /** Pending records are checked against the source after activation. */
+  checking?: boolean | undefined;
   pending: boolean;
   level: "info" | "success" | "warning" | "error";
 }

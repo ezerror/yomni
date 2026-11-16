@@ -15,9 +15,9 @@ import {
   NOTIFICATIONS_PUBLISHER,
   NOTIFICATIONS_PENDING,
   NOTIFICATION_ACTIONS,
+  NOTIFICATION_REQUESTS,
 } from "@yomni/contracts/notifications-entry";
 import { PLATFORM_TASKS_CATALOG_CONTRACT } from "@yomni/contracts/plugin-catalog";
-import { AGENT_TOOLS_CATALOG_CONTRACT } from "@yomni/contracts/agent-tools";
 import { RUN_EXECUTION_QUERY } from "@yomni/contracts/run-execution";
 import { CONVERSATION_WORKFLOW_QUERY } from "@yomni/contracts/conversation-workflow";
 import { builtSource } from "../../../tools/test-fixtures/run-owner";
@@ -206,7 +206,9 @@ test("owns durable projectless history, concurrent deduplication and preferences
     f.runtime
       .list()
       .some((row) =>
-        ["yomni.projects", "yomni.runs", "yomni.models"].includes(row.manifest.id),
+        ["yomni.projects", "yomni.runs", "yomni.models"].includes(
+          row.manifest.id,
+        ),
       ),
   ).toBe(false);
 });
@@ -476,7 +478,11 @@ test("ordinary approval and run directories drive reminders without main callbac
     methods: NonNullable<
       import("@yomni/contracts/plugin").PluginService["methods"]
     >,
-    event?: { name: string; listeners: Set<(value: unknown) => void> },
+    event?: {
+      name: string;
+      permission?: string;
+      listeners: Set<(value: unknown) => void>;
+    },
   ): PluginSource {
     const permissions = [
       {
@@ -493,7 +499,14 @@ test("ordinary approval and run directories drive reminders without main callbac
         version: "1",
         apiVersion: 1,
         main: "test",
-        permissions: [permission],
+        permissions: [
+          ...new Set([
+            permission,
+            ...Object.values(methods).flatMap(
+              (method) => method.requiredPermissions,
+            ),
+          ]),
+        ],
         contributions: ["services", "permissions"],
         declarations: { provides: { permissions } },
         provides: { [`${owner}.catalog`]: contract },
@@ -509,7 +522,7 @@ test("ordinary approval and run directories drive reminders without main callbac
                 ? {
                     events: {
                       [event.name]: {
-                        requiredPermissions: [permission],
+                        requiredPermissions: [event.permission ?? permission],
                         subscribe: (emit: (value: unknown) => void) => {
                           event.listeners.add(emit);
                           return () => event.listeners.delete(emit);
@@ -527,15 +540,32 @@ test("ordinary approval and run directories drive reminders without main callbac
   f.runtime.add(
     directory(
       "yomni.agent-tools",
-      AGENT_TOOLS_CATALOG_CONTRACT,
+      NOTIFICATION_REQUESTS,
       "yomni.agent-tools.read",
       {
-        approvals: {
-          requiredPermissions: ["yomni.agent-tools.read"],
-          call: async () => ({ mode: "safe", pending, remembered: [] }),
+        list: {
+          requiredPermissions: ["yomni.notifications.read"],
+          call: async () =>
+            pending.map((item) => ({
+              projectId: "project",
+              sessionId,
+              input: {
+                title: item.title,
+                body: item.title,
+                key: `approval:${item.id}`,
+                kind: "approval",
+                pending: true,
+                target: { type: "conversation", sessionId },
+                request: { id: item.id, runId: "run" },
+              },
+            })),
         },
       },
-      { name: "changed", listeners: approvalEvents },
+      {
+        name: "changed",
+        permission: "yomni.notifications.read",
+        listeners: approvalEvents,
+      },
     ),
   );
   f.runtime.add(
@@ -559,14 +589,25 @@ test("ordinary approval and run directories drive reminders without main callbac
             id: sessionId,
             title: "Research",
             projectId: "project",
+            messages: [{ role: "assistant", content: "Research result" }],
           }),
         },
       },
     ),
   );
-  for (const id of ["yomni.agent-tools", "yomni.runs", "yomni.conversation-workflow"])
+  for (const id of [
+    "yomni.agent-tools",
+    "yomni.runs",
+    "yomni.conversation-workflow",
+  ])
     f.enabled.add(id);
   await f.runtime.reconcile(f.enabled);
+  expect(
+    f.runtime
+      .list()
+      .filter((row) => row.state === "error")
+      .map((row) => row.error),
+  ).toEqual([]);
   await expect.poll(() => approvalEvents.size).toBe(1);
   await expect.poll(() => runEvents.size).toBe(1);
   pending = [{ id: "approval", title: "Write the report", sessionId }];
@@ -605,9 +646,9 @@ test("ordinary approval and run directories drive reminders without main callbac
         (await f.ui().snapshot()).items.find((item) => item.key === "run:run")
           ?.body,
     )
-    .toBe("Research");
+    .toBe("Research result");
   expect(
     (await f.ui().snapshot()).items.find((item) => item.key === "run:run")
       ?.title,
-  ).toBe("Conversation run failed");
+  ).toBe("Research");
 });

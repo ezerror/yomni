@@ -24,6 +24,7 @@ import { NotificationStore } from "./notification-store";
 import { NotificationPresentations } from "./presentations";
 import { notificationDelivery } from "./notification-policy";
 import { ActivityNotifications } from "./activity-notifications";
+import { RequestNotifications } from "./request-notifications";
 
 export const clientIdSchema = z.string().min(1).max(200);
 export const anchorSchema = z
@@ -60,6 +61,7 @@ export class NotificationsOwner {
   readonly service: NotificationService;
   readonly presentations: NotificationPresentations;
   private readonly activity: ActivityNotifications;
+  readonly requests: RequestNotifications;
   private readonly changes = new Set<(change: NotificationChanged) => void>();
   private readonly navigations = new Set<
     (value: NotificationNavigation) => void
@@ -82,10 +84,12 @@ export class NotificationsOwner {
     );
     this.presentations = new NotificationPresentations(this.service);
     this.activity = new ActivityNotifications(host, this.service);
+    this.requests = new RequestNotifications(host, this.service);
     this.service.isViewed = (input, projectId) =>
       this.presentations.isViewed(input, projectId);
     const off = this.service.subscribe((snapshot, notice) => {
       this.presentations.changed(snapshot);
+      host.invalidateUi?.();
       for (const id of this.sourceGenerations.keys())
         if (!snapshot.items.some((item) => item.id === id && item.pending))
           this.sourceGenerations.delete(id);
@@ -98,6 +102,7 @@ export class NotificationsOwner {
     host.lifetime.defer(async () => {
       off();
       await this.activity.close();
+      await this.requests.close();
       this.nativeController?.abort();
       await Promise.allSettled([...this.nativeReaders]);
       await Promise.allSettled([...this.pending]);
@@ -123,13 +128,16 @@ export class NotificationsOwner {
       await this.service.mutate((next) => {
         for (const item of next.items)
           if (item.pending) {
-            item.pending = false;
-            item.body =
-              "This request has ended. Open the original conversation to check its status.";
+            if (item.request) item.checking = true;
+            else {
+              item.pending = false;
+              item.resolution = "expired";
+            }
           }
       });
     this.followNative();
     this.activity.refresh();
+    this.requests.refresh();
     const watching = (async () => {
       try {
         for await (const _revision of this.host.catalog!.changes(
@@ -137,6 +145,7 @@ export class NotificationsOwner {
         )) {
           this.followNative();
           this.activity.refresh();
+          this.requests.refresh();
           this.track(this.settleStoppedSources());
         }
       } catch (error) {
@@ -158,6 +167,7 @@ export class NotificationsOwner {
       .items.filter(
         (item) =>
           item.pending &&
+          !item.request &&
           item.source !== this.host.pluginId &&
           (!entries.get(item.source)?.available ||
             (this.sourceGenerations.has(item.id) &&

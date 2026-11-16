@@ -21,6 +21,52 @@ interface Pending {
 /** Approval state and remembered decisions belong to the tool owner, never to the UI. */
 export class ToolApprovals {
   private readonly pending = new Map<string, Pending>();
+  requests(): import("@yomni/contracts/notifications-entry").NotificationRequestItem[] {
+    return [...this.pending.values()]
+      .filter((item) => !item.context.signal.aborted)
+      .map((item) => ({
+        projectId: item.context.projectId,
+        sessionId: item.context.sessionId,
+        input: {
+          key: `approval:${item.request.id}`,
+          kind: "approval" as const,
+          title: item.request.title,
+          body: item.request.call.title ?? item.request.title,
+          level: "warning" as const,
+          pending: true,
+          target: {
+            type: "conversation" as const,
+            sessionId: item.context.sessionId,
+          },
+          request: {
+            id: item.request.id,
+            runId: item.context.runId,
+            detail: JSON.stringify(item.request.call.input, null, 2)?.slice(
+              0,
+              32000,
+            ),
+          },
+        },
+      }));
+  }
+  async respondRequest(
+    raw: unknown,
+    scope: import("@yomni/contracts").ServiceCallContext,
+  ) {
+    const value =
+      raw as import("@yomni/contracts/notifications-entry").NotificationRequestResponse;
+    scope.signal.throwIfAborted();
+    const item = this.pending.get(value?.id);
+    if (
+      !item ||
+      item.context.runId !== value.runId ||
+      item.context.projectId !== scope.projectId ||
+      item.context.sessionId !== scope.sessionId ||
+      typeof value.value !== "boolean"
+    )
+      throw new Error("Approval is no longer pending");
+    await this.resolve(value.id, value.value, false);
+  }
   constructor(
     private readonly preferences: ToolPreferences,
     private readonly registry: () => ToolRegistry | undefined,

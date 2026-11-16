@@ -737,6 +737,7 @@ export class UiRegistry {
             "network",
             "waypoints",
             "kanban",
+            "inbox",
           ])
           .optional(),
         order: z.number().int().optional(),

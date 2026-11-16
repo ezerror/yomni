@@ -282,7 +282,8 @@ export interface PluginUiDescriptor {
       | "files"
       | "network"
       | "waypoints"
-      | "kanban";
+      | "kanban"
+      | "inbox";
     order?: number;
     locales?: import("./localization").MetadataLocales;
   };

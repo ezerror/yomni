@@ -3,7 +3,9 @@
   "permissions": [
     "yomni.runs.interact",
     "yomni.notifications.show",
-    "yomni.agent-support.read"
+    "yomni.agent-support.read",
+    "yomni.notifications.read",
+    "yomni.notifications.manage"
   ],
   "provides": {
     "yomni.interaction.questions": {
@@ -17,6 +19,10 @@
     },
     "yomni.interaction.agent-support.prompts": {
       "contract": "yomni.agent-support.prompt-provider",
+      "apiVersion": 1
+    },
+    "yomni.interaction.notification-requests": {
+      "contract": "yomni.notifications.requests",
       "apiVersion": 1
     }
   },
@@ -539,6 +545,87 @@
             "contract": "yomni.agent-support.prompt-provider",
             "operation": "provide"
           }
+        },
+        {
+          "id": "yomni.interaction.notification-requests.list",
+          "title": "Read pending requests",
+          "description": "Use the source-owned Inbox request lifecycle",
+          "effect": "read",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取待处理请求",
+              "description": "通过来源插件的公开收件箱请求生命周期处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.requests",
+            "operation": "list"
+          }
+        },
+        {
+          "id": "yomni.interaction.notification-requests.respond",
+          "title": "Respond to a pending request",
+          "description": "Use the source-owned Inbox request lifecycle",
+          "effect": "write",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "答复待处理请求",
+              "description": "通过来源插件的公开收件箱请求生命周期处理"
+            }
+          },
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.notifications.requests",
+            "operation": "respond"
+          }
+        },
+        {
+          "id": "yomni.interaction.notification-requests.changed",
+          "title": "Read pending requests",
+          "description": "Use the source-owned Inbox request lifecycle",
+          "effect": "observe",
+          "scope": "global",
+          "group": {
+            "id": "yomni.notifications",
+            "title": "Notifications",
+            "locales": {
+              "zh-CN": {
+                "title": "通知"
+              }
+            }
+          },
+          "locales": {
+            "zh-CN": {
+              "title": "读取待处理请求",
+              "description": "通过来源插件的公开收件箱请求生命周期处理"
+            }
+          },
+          "target": {
+            "kind": "service-event",
+            "contract": "yomni.notifications.requests",
+            "operation": "changed"
+          }
         }
       ],
       "commands": [
@@ -604,6 +691,16 @@
           "id": "yomni.frontend.context",
           "reason": "使用已声明前端的宿主能力"
         }
+      ],
+      "access": [
+        {
+          "id": "yomni.notifications.read",
+          "reason": "Expose source-owned pending requests to the Inbox"
+        },
+        {
+          "id": "yomni.notifications.manage",
+          "reason": "Expose source-owned pending requests to the Inbox"
+        }
       ]
     }
   },
@@ -636,6 +733,10 @@
       "bindingMode": "dynamic"
     }
   },
-  "optionalPermissions": ["yomni.agent-support.read"],
+  "optionalPermissions": [
+    "yomni.agent-support.read",
+    "yomni.notifications.read",
+    "yomni.notifications.manage"
+  ],
   "contributions": ["services"]
 }

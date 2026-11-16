@@ -1,9 +1,7 @@
 import { AsyncResource } from "node:async_hooks";
 import type { PluginContext, ServiceHandle } from "@yomni/contracts/plugin";
 import type { TaskSnapshot, RunEvent } from "@yomni/contracts";
-import type { AgentToolsApprovalSnapshot } from "@yomni/contracts/agent-tools";
 import { PLATFORM_TASKS_CATALOG_CONTRACT } from "@yomni/contracts/plugin-catalog";
-import { AGENT_TOOLS_CATALOG_CONTRACT } from "@yomni/contracts/agent-tools";
 import { RUN_EXECUTION_QUERY } from "@yomni/contracts/run-execution";
 import { CONVERSATION_WORKFLOW_QUERY } from "@yomni/contracts/conversation-workflow";
 import type { ConversationWorkflowSnapshot } from "@yomni/contracts/conversation-workflow";
@@ -20,7 +18,6 @@ export class ActivityNotifications {
   >();
   private readonly work = new Set<Promise<unknown>>();
   private readonly taskStates = new Map<string, TaskSnapshot["status"]>();
-  private readonly approvalProjects = new Map<string, string | undefined>();
   private readonly failures = new Set<string>();
   constructor(
     private readonly host: PluginContext,
@@ -37,27 +34,6 @@ export class ActivityNotifications {
         )
     )
       return;
-    if (
-      !this.provider(AGENT_TOOLS_CATALOG_CONTRACT).length &&
-      this.approvalProjects.size
-    ) {
-      const ended = [...this.approvalProjects];
-      this.approvalProjects.clear();
-      const settling = this.owned(async () => {
-        for (const [id, project] of ended)
-          await this.notifications.settle("system", `approval:${id}`, project);
-      });
-      this.work.add(settling);
-      void settling
-        .catch((error) => {
-          if (!this.host.signal.aborted)
-            console.warn(
-              "Approval notification settlement is unavailable",
-              error,
-            );
-        })
-        .finally(() => this.work.delete(settling));
-    }
     this.follow(
       "tasks",
       PLATFORM_TASKS_CATALOG_CONTRACT,
@@ -89,6 +65,7 @@ export class ActivityNotifications {
             task.presentation?.ownerLabel ?? task.owner,
             {
               key: `task:${task.id}`,
+              kind: "result",
               title: zh
                 ? task.status === "failed"
                   ? "任务失败"
@@ -113,56 +90,16 @@ export class ActivityNotifications {
       },
     );
     this.follow(
-      "toolsCatalog",
-      AGENT_TOOLS_CATALOG_CONTRACT,
-      "changed",
-      async (handle, signal) => {
-        const snapshot = (await handle.call(
-          "approvals",
-          {},
-          { signal },
-        )) as AgentToolsApprovalSnapshot;
-        const pending = new Set(snapshot.pending.map((item) => item.id));
-        for (const [id, project] of this.approvalProjects)
-          if (!pending.has(id)) {
-            await this.notifications.settle(
-              "system",
-              `approval:${id}`,
-              project,
-            );
-            this.approvalProjects.delete(id);
-          }
-        for (const item of snapshot.pending)
-          if (!this.approvalProjects.has(item.id)) {
-            const conversation = await this.conversation(
-              item.sessionId,
-              signal,
-            );
-            this.approvalProjects.set(item.id, conversation?.projectId);
-            await this.notifications.publish(
-              "system",
-              "Yomni",
-              {
-                key: `approval:${item.id}`,
-                title: "Your confirmation is needed",
-                body: item.title,
-                level: "warning",
-                pending: true,
-                target: { type: "conversation", sessionId: item.sessionId },
-              },
-              conversation?.projectId,
-            );
-          }
-      },
-    );
-    this.follow(
       "runs",
       RUN_EXECUTION_QUERY,
       "event",
       async (_handle, signal, initial, raw) => {
         if (initial) return;
         const event = raw as RunEvent;
-        if (event?.type !== "run.failed" || this.failures.has(event.runId))
+        if (
+          !["run.completed", "run.failed"].includes(event?.type) ||
+          this.failures.has(event.runId)
+        )
           return;
         const conversation = await this.conversation(event.sessionId, signal);
         if (
@@ -184,9 +121,17 @@ export class ActivityNotifications {
           "Yomni",
           {
             key: `run:${event.runId}`,
-            title: "Conversation run failed",
-            body: conversation.title,
-            level: "error",
+            kind: "result",
+            title: conversation.title,
+            body:
+              (conversation.messages ?? [])
+                .filter((message) => message.role === "assistant")
+                .at(-1)
+                ?.content?.slice(0, 4000) ??
+              (event.type === "run.failed"
+                ? "Conversation run failed"
+                : "Conversation completed"),
+            level: event.type === "run.failed" ? "error" : "success",
             target: { type: "conversation", sessionId: event.sessionId },
           },
           conversation.projectId,

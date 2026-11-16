@@ -25,10 +25,10 @@ export function NotificationEntry({
   const { snapshot, error } = useNotifications();
   const { i18n } = useTranslation();
   const zh = i18n.language.startsWith("zh");
-  const count =
-    snapshot?.items.filter(
-      (item) => item.pending || (!item.read && !item.resolvedAt),
-    ).length ?? 0;
+  const count = snapshot?.items.filter((item) => item.pending).length ?? 0;
+  const unread = snapshot?.items.some(
+    (item) => !item.pending && !item.read && !item.resolvedAt,
+  );
   return (
     <button
       className="notification-entry"
@@ -50,6 +50,7 @@ export function NotificationEntry({
     >
       <Bell size={anchored ? 15 : 18} />
       {count > 0 && <span>{count > 99 ? "99+" : count}</span>}
+      {count === 0 && unread && <span className="notification-unread-dot" />}
     </button>
   );
 }
