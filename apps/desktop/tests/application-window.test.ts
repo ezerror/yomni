@@ -320,17 +320,17 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   expect(clipboardSettled).toBe(false);
   finishWrite();
   await expect(copied).resolves.toBeUndefined();
-  expect(await electron.handlers.get("yomni.application.input")!(event)).toEqual(
-    initialInput,
-  );
+  expect(
+    await electron.handlers.get("yomni.application.input")!(event),
+  ).toEqual(initialInput);
   const nextInput = {
     arguments: ["yomni.exe", "--example-view=second"],
     cwd: "D:/work",
   };
   host.setInput(window as never, nextInput);
-  expect(await electron.handlers.get("yomni.application.input")!(event)).toEqual(
-    nextInput,
-  );
+  expect(
+    await electron.handlers.get("yomni.application.input")!(event),
+  ).toEqual(nextInput);
   expect(sender.send).toHaveBeenCalledWith(
     "yomni.application.input.changed",
     nextInput,
@@ -388,9 +388,12 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   // Native guests sit outside the root DOM. The page decides how to dismiss its layers.
   const guest = { id: 77, hostWebContents: sender };
   electron.listeners.get("yomni.platform.pointer")!({ sender: guest });
-  expect(sender.send).toHaveBeenCalledWith("yomni.application.overlay.outside", {
-    id,
-  });
+  expect(sender.send).toHaveBeenCalledWith(
+    "yomni.application.overlay.outside",
+    {
+      id,
+    },
+  );
   expect(view.webContents.close).not.toHaveBeenCalled();
   await electron.handlers.get("yomni.application.close-listen")!(event, {
     active: true,
@@ -450,10 +453,57 @@ it("loads a declared root frontend, uses its ordinary data services and releases
   expect(view.webContents.close).toHaveBeenCalledTimes(1);
   expect(window.contentView.children).toEqual([]);
   expect(
-    (await electron.protocols.get("yomni-application")!(new Request(url))).status,
+    (await electron.protocols.get("yomni-application")!(new Request(url)))
+      .status,
   ).toBe(404);
   await expect(data.call("echo", {})).rejects.toMatchObject({
     code: "CANCELLED",
     source: "plugin-service",
   });
+});
+
+it("releases a destroyed native window without reading its dead Electron properties", () => {
+  const owner = new AbortController();
+  const host = new PluginWindowHost({
+    select: () => ({
+      owner: "example.ui",
+      frontend: "main",
+      entry: "index.html",
+      signal: owner.signal,
+      read: async () => ({ body: new Uint8Array(), mime: "text/html" }),
+    }),
+    handle: async () => {
+      throw new Error("No service needed");
+    },
+    changed: () => () => {},
+  });
+  cleanups.push(() => host.dispose());
+  let destroyed = false;
+  const sender = Object.assign(new EventEmitter(), {
+    isDestroyed: () => destroyed,
+  });
+  Object.defineProperty(sender, "id", {
+    get: () => {
+      if (destroyed) throw new TypeError("Object has been destroyed");
+      return 73;
+    },
+  });
+  const window = Object.assign(new EventEmitter(), {
+    isDestroyed: () => destroyed,
+    loadURL: vi.fn(async () => {}),
+  });
+  Object.defineProperty(window, "webContents", {
+    get: () => {
+      if (destroyed) throw new TypeError("Object has been destroyed");
+      return sender;
+    },
+  });
+  host.attach(window as never, PLATFORM_MAIN_WINDOW_SLOT);
+  const signal = host.signal(sender as never);
+  destroyed = true;
+  expect(() => window.emit("closed")).not.toThrow();
+  expect(signal.aborted).toBe(true);
+  expect(host.signal(sender as never)).toBe(signal);
+  expect(() => owner.abort()).not.toThrow();
+  expect(() => host.dispose()).not.toThrow();
 });

@@ -55,6 +55,7 @@ interface Page {
   readonly origin: string;
   readonly window: BrowserWindow;
   readonly contents: WebContents;
+  readonly windowContents: boolean;
   input: unknown;
   readonly onRelease?: () => void;
   readonly frontend: WindowFrontend;
@@ -432,7 +433,7 @@ export class PluginWindowHost {
   }
   signal(contents: WebContents): AbortSignal {
     const signal =
-      this.pages.get(contents.id)?.signal ?? this.releasedPages.get(contents);
+      this.releasedPages.get(contents) ?? this.pages.get(contents.id)?.signal;
     // Late requests from a page we actually released retain its cancellation
     // reason. A WebContents that never belonged to this host still fails.
     if (!signal) throw new Error("Application frontend unavailable");
@@ -528,6 +529,7 @@ export class PluginWindowHost {
     options?: { contents: WebContents; input?: unknown; onRelease: () => void },
   ): Promise<void> {
     const contents = options?.contents ?? window.webContents;
+    const contentsId = contents.id;
     const controller = new AbortController();
     const signal = AbortSignal.any([
       controller.signal,
@@ -542,14 +544,16 @@ export class PluginWindowHost {
         .slice(0, 32),
       window,
       contents,
+      windowContents: contents === window.webContents,
       input: options ? options.input : this.windowInputs.get(window),
       ...(options ? { onRelease: options.onRelease } : {}),
       frontend,
       controller,
       signal,
     };
-    this.pages.set(contents.id, page);
-    signal.addEventListener("abort", () => this.release(contents.id), {
+    this.releasedPages.delete(contents);
+    this.pages.set(contentsId, page);
+    signal.addEventListener("abort", () => this.release(contentsId), {
       once: true,
     });
     if (parent && !options)
@@ -708,8 +712,7 @@ export class PluginWindowHost {
     if (!page) return;
     this.pages.delete(id);
     this.releasedPages.set(page.contents, page.signal);
-    if (page.contents === page.window.webContents)
-      this.closeListeners.delete(page.window);
+    if (page.windowContents) this.closeListeners.delete(page.window);
     page.controller.abort(
       new ServiceError("CANCELLED", "Application frontend closed"),
     );

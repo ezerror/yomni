@@ -77,8 +77,33 @@ async function capture(name) {
 }
 async function stop() {
   if (application) {
-    await application.evaluate(({ app }) => app.exit(0)).catch(() => {});
+    const current = application;
     application = undefined;
+    if (current.process().exitCode === null) {
+      let timeout;
+      try {
+        await Promise.race([
+          current.close(),
+          new Promise((_, reject) => {
+            timeout = setTimeout(
+              () => reject(new Error("Isolated Yomni did not exit normally")),
+              30000,
+            );
+          }),
+        ]);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    const errors = await readFile(
+      join(home, "main-process-errors.log"),
+      "utf8",
+    );
+    assert.equal(
+      errors.trim(),
+      "",
+      `Main-process errors during shutdown:\n${errors}`,
+    );
   }
 }
 try {
@@ -221,11 +246,17 @@ try {
   assert.equal(result.pageErrors.length, 0, result.pageErrors.join("\n"));
   result.passed = true;
 } finally {
-  await writeFile(
-    join(artifacts, "result.json"),
-    JSON.stringify(result, null, 2),
-  );
-  await stop();
-  await auth.close();
+  try {
+    await stop();
+  } catch (error) {
+    result.passed = false;
+    throw error;
+  } finally {
+    await writeFile(
+      join(artifacts, "result.json"),
+      JSON.stringify(result, null, 2),
+    );
+    await auth.close();
+  }
   console.log(JSON.stringify(result, null, 2));
 }
