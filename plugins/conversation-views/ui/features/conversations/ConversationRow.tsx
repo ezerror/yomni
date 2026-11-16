@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { ConversationWorkflowSummary as ConversationSummary } from "@yomni/contracts/conversation-workflow";
 import { SidebarRowStatus } from "../../app/SidebarRowStatus";
 import {
@@ -14,7 +15,8 @@ import {
   EyeOff,
   MessageSquare,
 } from "@yomni/ui/icons";
-import { Menu, type MenuItem } from "@yomni/ui/menu";
+import type { MenuItem } from "@yomni/ui/menu";
+import { SidebarConversationRow, Tooltip } from "@yomni/ui";
 import { useTranslation } from "react-i18next";
 
 import { ConversationTitle } from "./ConversationTitle";
@@ -32,6 +34,7 @@ export type ConversationAction =
   | "delete"
   | "read";
 interface Props {
+  readonly pinScopeEnabled?: boolean;
   readonly unread?: boolean | undefined;
   readonly menuItems?: MenuItem[] | undefined;
   readonly projectLabel?: string | undefined;
@@ -52,6 +55,7 @@ interface Props {
 }
 
 export function ConversationRow({
+  pinScopeEnabled = true,
   unread,
   menuItems: batchItems,
   projectLabel,
@@ -71,6 +75,7 @@ export function ConversationRow({
   onAction,
 }: Props): React.JSX.Element {
   const { t } = useTranslation("core");
+  const [menuOpen, setMenuOpen] = useState(false);
   const actions = [
     { action: "rename", label: "rename", Icon: Pencil },
     {
@@ -84,6 +89,7 @@ export function ConversationRow({
       label: item.archived ? "restore" : "archive",
       Icon: item.archived ? ArchiveRestore : Archive,
     },
+    { action: "delete", label: "delete", Icon: Trash2 },
   ] as const;
   const content = (
     <>
@@ -95,15 +101,9 @@ export function ConversationRow({
         />
       ) : (
         <>
-          <button
-            type="button"
-            className="conversation"
-            data-sidebar-session={item.id}
-            aria-current={active ? "page" : undefined}
-            aria-pressed={selected || undefined}
-            onClick={onSelect}
-            disabled={busy}
-            title={[
+          <Tooltip
+            open={menuOpen ? false : undefined}
+            content={[
               item.title,
               activity && t(`conversations.activity.${activity}`),
               projectLabel,
@@ -111,42 +111,49 @@ export function ConversationRow({
               .filter(Boolean)
               .join(" · ")}
           >
-            {!activity &&
-              (item.pinned ? (
-                <Pin size={14} selected={active || selected} />
-              ) : (
-                <MessageSquare size={15} selected={active || selected} />
-              ))}
-            <span
-              className={`conversation-row-content${activity ? " has-activity" : ""}`}
+            <button
+              type="button"
+              className="conversation"
+              data-sidebar-session={item.id}
+              aria-current={active ? "page" : undefined}
+              aria-pressed={selected || undefined}
+              onClick={onSelect}
+              disabled={busy}
             >
-              <ConversationTitle title={item.title} />
-              {(activity || projectLabel || item.delegationSource) && (
-                <span className="conversation-row-meta">
-                  {activity && (
-                    <small
-                      className={`conversation-activity-label ${activity}`}
-                    >
-                      {t(`conversations.activity.${activity}`)}
-                    </small>
-                  )}
-                  {item.delegationSource && (
-                    <small className="conversation-project-tag">
-                      {t("conversation.subagent")}
-                    </small>
-                  )}
-                  {projectLabel && (
-                    <small
-                      className="conversation-project-tag"
-                      title={projectLabel}
-                    >
-                      {projectLabel}
-                    </small>
-                  )}
-                </span>
-              )}
-            </span>
-          </button>
+              {!activity &&
+                (item.pinned ? (
+                  <Pin size={14} selected={active || selected} />
+                ) : (
+                  <MessageSquare size={15} selected={active || selected} />
+                ))}
+              <span
+                className={`conversation-row-content${activity ? " has-activity" : ""}`}
+              >
+                <ConversationTitle title={item.title} />
+                {(activity || projectLabel || item.delegationSource) && (
+                  <span className="conversation-row-meta">
+                    {activity && (
+                      <small
+                        className={`conversation-activity-label ${activity}`}
+                      >
+                        {t(`conversations.activity.${activity}`)}
+                      </small>
+                    )}
+                    {item.delegationSource && (
+                      <small className="conversation-project-tag">
+                        {t("conversation.subagent")}
+                      </small>
+                    )}
+                    {projectLabel && (
+                      <small className="conversation-project-tag">
+                        {projectLabel}
+                      </small>
+                    )}
+                  </span>
+                )}
+              </span>
+            </button>
+          </Tooltip>
         </>
       )}
     </>
@@ -160,32 +167,46 @@ export function ConversationRow({
     separatorBefore: action === "archive",
     onSelect: () => onAction(action),
   }));
-  menuItems.splice(2, 0, {
-    label: t("conversations.pinScope"),
-    icon: Pin,
-    disabled: busy,
-    children: [
-      {
-        label: t("conversations.pinProject"),
-        disabled: !item.projectId,
-        checked: !!item.pinned && item.pinScope === "project",
-        onSelect: () => onAction("pin-project"),
-      },
-      {
-        label: t("conversations.pinGlobal"),
-        checked: !!item.pinned && item.pinScope !== "project",
-        onSelect: () => onAction("pin-global"),
-      },
-    ],
-  });
+  if (pinScopeEnabled)
+    menuItems.splice(2, 0, {
+      label: t("conversations.pinScope"),
+      icon: Pin,
+      disabled: busy,
+      children: [
+        {
+          label: t("conversations.pinProject"),
+          disabled: !item.projectId,
+          checked: !!item.pinned && item.pinScope === "project",
+          onSelect: () => onAction("pin-project"),
+        },
+        {
+          label: t("conversations.pinGlobal"),
+          checked: !!item.pinned && item.pinScope !== "project",
+          onSelect: () => onAction("pin-global"),
+        },
+      ],
+    });
   return (
-    <Menu
+    <SidebarConversationRow
       className={className}
-      label={t("conversations.actions", { title: item.title })}
+      actionsLabel={t("conversations.actions", { title: item.title })}
+      onOpenChange={setMenuOpen}
       items={batchItems ?? menuItems}
-    >
-      {content}
-      {!selecting &&
+      quickAction={
+        selecting
+          ? undefined
+          : {
+              label: t(
+                item.pinned ? "conversations.unpin" : "conversations.pin",
+              ),
+              icon: item.pinned ? <PinOff size={14} /> : <Pin size={14} />,
+              disabled: busy,
+              projectPinned: !!item.pinned && item.pinScope === "project",
+              onSelect: () => onAction("pin"),
+            }
+      }
+      status={
+        !selecting &&
         !editing &&
         (activity ||
           unread ||
@@ -221,21 +242,10 @@ export function ConversationRow({
               onDismiss={onDismissBackgroundFailure}
             />
           </SidebarRowStatus>
-        )}
-      <button
-        type="button"
-        className="conversation-pin"
-        data-project-pinned={
-          (!!item.pinned && item.pinScope === "project") || undefined
-        }
-        disabled={busy}
-        aria-label={t(
-          item.pinned ? "conversations.unpin" : "conversations.pin",
-        )}
-        onClick={() => onAction("pin")}
-      >
-        {item.pinned ? <PinOff size={14} /> : <Pin size={14} />}
-      </button>
-    </Menu>
+        )
+      }
+    >
+      {content}
+    </SidebarConversationRow>
   );
 }

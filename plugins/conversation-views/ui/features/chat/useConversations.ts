@@ -280,7 +280,7 @@ export function useConversations(
     };
   }, [projectId, listProjectIds, modeKey, refresh]);
 
-  function newDraft(targetProjectId = projectId): void {
+  function newDraft(targetProjectId = projectId, preserveInput = false): void {
     restoration.current = undefined;
     setRestoring(false);
     adoptedDraft.current = undefined;
@@ -291,7 +291,8 @@ export function useConversations(
           : `pal:last-conversation:${JSON.stringify([account, targetProjectId])}`,
       );
     } catch {}
-    resetNewComposerDraft(modeKey ? draftScope : targetProjectId);
+    if (!preserveInput)
+      resetNewComposerDraft(modeKey ? draftScope : targetProjectId);
     setArchived(false);
     selectionVersion.current += 1;
     activeRef.current = null;

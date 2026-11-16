@@ -96,3 +96,4 @@ export * from "./editor-controls.js";
 export * from "./indexing-status.js";
 export * from "./icon-appearance.js";
 export * from "./assistant-avatar.js";
+export * from "./sidebar-conversation.js";

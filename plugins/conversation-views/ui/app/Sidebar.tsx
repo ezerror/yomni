@@ -10,7 +10,6 @@ import { Tooltip } from "@yomni/ui/tooltip";
 import { MessageSquarePlus, Search } from "@yomni/ui/icons";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
-import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
 import { ApplicationContribution } from "@yomni/ui-runtime";
 import { conversationStatusIds } from "../features/conversations/conversation-status";
 import { useBackgroundTasks } from "../features/conversations/BackgroundTasks";
@@ -110,7 +109,7 @@ export function Sidebar({
     onDelete,
   };
   return (
-    <ConversationActivityProvider>
+    <>
       <AnimatedSidebarHeader>
         <span className="app-sidebar-brand">
           <YomniBrand />
@@ -249,7 +248,7 @@ export function Sidebar({
         />
         <div className="app-sidebar-plugin-footer" data-plugin-sidebar-footer />
       </div>
-    </ConversationActivityProvider>
+    </>
   );
 }
 

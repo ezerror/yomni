@@ -1,3 +1,4 @@
+import { Checkbox, SidebarGroupToggle } from "@yomni/ui";
 import { Menu, type MenuItem } from "@yomni/ui/menu";
 import { Tooltip } from "@yomni/ui/tooltip";
 import {
@@ -23,6 +24,8 @@ import { useTranslation } from "react-i18next";
 
 export type BatchAction = "pin" | "unpin" | "archive" | "delete";
 export function ConversationListToolbar({
+  compactControls = false,
+  allowHiddenView = true,
   unread,
   layout,
   onLayout,
@@ -48,6 +51,8 @@ export function ConversationListToolbar({
   onSelectAll,
   onAction,
 }: {
+  readonly compactControls?: boolean;
+  readonly allowHiddenView?: boolean;
   readonly unread?: boolean;
   readonly layout?: string | undefined;
   readonly onLayout?: ((value: string) => void) | undefined;
@@ -103,132 +108,124 @@ export function ConversationListToolbar({
   ];
   return (
     <div className="conversation-list-tools">
-      <Menu
-        className={
-          "conversation-list-heading" + (onNew ? " has-new-conversation" : "")
-        }
-        label={t("conversations.listActions")}
-        items={
-          collapsed !== undefined
-            ? [
-                ...(onLayout
-                  ? [
-                      {
-                        label: t("navigation.organizeSidebar"),
-                        icon: PanelLeft,
-                        children: [
-                          {
-                            label: t("navigation.byProject"),
-                            icon: FolderOpen,
-                            checked: layout === "projects",
-                            onSelect: () => onLayout("projects"),
-                          },
-                          {
-                            label: t("navigation.merged"),
-                            icon: List,
-                            checked: layout === "merged",
-                            onSelect: () => onLayout("merged"),
-                          },
-                        ],
-                      },
-                      {
-                        label: t("navigation.chatSort"),
-                        icon: ArrowDownUp,
-                        children: [
-                          {
-                            label: t("navigation.recentSort"),
-                            checked: sortMode === "recent",
-                            onSelect: () => onSort?.("recent"),
-                          },
-                          {
-                            label: t("navigation.manualSort"),
-                            checked: sortMode === "manual",
-                            onSelect: () => onSort?.("manual"),
-                          },
-                        ],
-                      },
-                    ]
-                  : [
-                      {
-                        label: t("navigation.recentSort"),
-                        checked: sortMode === "recent",
-                        onSelect: () => onSort?.("recent"),
-                      },
-                      {
-                        label: t("navigation.manualSort"),
-                        checked: sortMode === "manual",
-                        onSelect: () => onSort?.("manual"),
-                      },
-                    ]),
-                ...(onShowProjectChats
-                  ? [
-                      {
-                        label: t("navigation.showProjectChats"),
-                        checked: Boolean(showProjectChats),
-                        separatorBefore: true,
-                        onSelect: onShowProjectChats,
-                      },
-                    ]
-                  : []),
-              ]
-            : items.slice(0, 1)
-        }
-      >
-        <div className="conversation-list-heading-text">
-          {collapsed !== undefined ? (
-            <button
-              className="sidebar-group-toggle"
-              type="button"
-              aria-expanded={!collapsed}
-              onClick={onToggle}
-            >
-              <h2 title={scopeLabel}>
-                {scopeLabel ?? t("navigation.conversations")}
-              </h2>
-              {unread && (
-                <span
-                  className="conversation-unread-dot"
-                  aria-label={t("conversations.unread")}
-                />
-              )}
-              {collapsed ? (
-                <ChevronRight size={14} />
-              ) : (
-                <ChevronDown size={14} />
-              )}
-            </button>
-          ) : (
-            <h2 title={scopeLabel}>
-              {scopeLabel ?? t("navigation.conversations")}
-            </h2>
+      {!compactControls && (
+        <Menu
+          className={
+            "conversation-list-heading" + (onNew ? " has-new-conversation" : "")
+          }
+          label={t("conversations.listActions")}
+          items={
+            collapsed !== undefined
+              ? [
+                  ...(onLayout
+                    ? [
+                        {
+                          label: t("navigation.organizeSidebar"),
+                          icon: PanelLeft,
+                          children: [
+                            {
+                              label: t("navigation.byProject"),
+                              icon: FolderOpen,
+                              checked: layout === "projects",
+                              onSelect: () => onLayout("projects"),
+                            },
+                            {
+                              label: t("navigation.merged"),
+                              icon: List,
+                              checked: layout === "merged",
+                              onSelect: () => onLayout("merged"),
+                            },
+                          ],
+                        },
+                        {
+                          label: t("navigation.chatSort"),
+                          icon: ArrowDownUp,
+                          children: [
+                            {
+                              label: t("navigation.recentSort"),
+                              checked: sortMode === "recent",
+                              onSelect: () => onSort?.("recent"),
+                            },
+                            {
+                              label: t("navigation.manualSort"),
+                              checked: sortMode === "manual",
+                              onSelect: () => onSort?.("manual"),
+                            },
+                          ],
+                        },
+                      ]
+                    : [
+                        {
+                          label: t("navigation.recentSort"),
+                          checked: sortMode === "recent",
+                          onSelect: () => onSort?.("recent"),
+                        },
+                        {
+                          label: t("navigation.manualSort"),
+                          checked: sortMode === "manual",
+                          onSelect: () => onSort?.("manual"),
+                        },
+                      ]),
+                  ...(onShowProjectChats
+                    ? [
+                        {
+                          label: t("navigation.showProjectChats"),
+                          checked: Boolean(showProjectChats),
+                          separatorBefore: true,
+                          onSelect: onShowProjectChats,
+                        },
+                      ]
+                    : []),
+                ]
+              : items.filter((_, index) => allowHiddenView || index !== 2)
+          }
+        >
+          <div className="conversation-list-heading-text">
+            {collapsed !== undefined ? (
+              <SidebarGroupToggle
+                className="sidebar-group-toggle"
+                expanded={!collapsed}
+                onToggle={() => onToggle?.()}
+              >
+                <h2>{scopeLabel ?? t("navigation.conversations")}</h2>
+                {unread && (
+                  <span
+                    className="conversation-unread-dot"
+                    aria-label={t("conversations.unread")}
+                  />
+                )}
+              </SidebarGroupToggle>
+            ) : (
+              <h2>{scopeLabel ?? t("navigation.conversations")}</h2>
+            )}
+            {scopeDescription && !archived && !showHidden && (
+              <p>{scopeDescription}</p>
+            )}
+            {(archived || showHidden) && (
+              <p>
+                {[
+                  archived && t("conversations.archived"),
+                  showHidden && t("conversations.hidden"),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </p>
+            )}
+          </div>
+          {onNew && (
+            <Tooltip content={t("navigation.newIndependentChat")}>
+              <button
+                className="recent-new-conversation"
+                type="button"
+                aria-label={t("navigation.newIndependentChat")}
+                onClick={onNew}
+              >
+                <SquarePen size={15} />
+              </button>
+            </Tooltip>
           )}
-          {scopeDescription && !archived && !showHidden && (
-            <p>{scopeDescription}</p>
-          )}
-          {(archived || showHidden) && (
-            <p>
-              {[
-                archived && t("conversations.archived"),
-                showHidden && t("conversations.hidden"),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-            </p>
-          )}
-        </div>
-        {onNew && (
-          <Tooltip content={t("navigation.newIndependentChat")}>
-            <button
-              className="recent-new-conversation"
-              type="button"
-              aria-label={t("navigation.newIndependentChat")}
-              onClick={onNew}
-            >
-              <SquarePen size={15} />
-            </button>
-          </Tooltip>
-        )}
-      </Menu>
+        </Menu>
+      )}
       {(archived || showHidden) && (
         <button
           className="conversation-list-back"
@@ -245,16 +242,15 @@ export function ConversationListToolbar({
       )}
       {selecting && (
         <div className="conversation-batch-toolbar">
-          <label>
-            <input
-              type="checkbox"
+          <div className="conversation-batch-selection">
+            <Checkbox
               checked={allSelected}
               disabled={busy}
-              onChange={onSelectAll}
-              aria-label={t("conversations.selectAll")}
+              onCheckedChange={() => onSelectAll()}
+              label={t("conversations.selectAll")}
             />
-            {t("conversations.selectedCount", { count })}
-          </label>
+            <span>{t("conversations.selectedCount", { count })}</span>
+          </div>
           {(
             [
               ["pin", Pin, "pin"],

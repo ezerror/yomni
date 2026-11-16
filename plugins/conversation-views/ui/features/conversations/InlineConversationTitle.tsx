@@ -1,3 +1,4 @@
+import { Input } from "@yomni/ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -34,22 +35,24 @@ export function InlineConversationTitle({
       await onSave(next);
       onClose();
     } catch (cause) {
-      setError(String(cause));
+      setError(t("conversations.batchFailed", { count: 1 }));
       locked.current = false;
       setBusy(false);
     }
   }
   return (
     <div className="conversation-inline-edit">
-      <input
+      <Input
+        label={t("conversations.title")}
+        hideLabel
         ref={input}
         value={value}
         maxLength={120}
         readOnly={busy}
         aria-label={t("conversations.title")}
         aria-invalid={Boolean(error)}
-        onChange={(event) => {
-          setValue(event.target.value);
+        onChange={(value) => {
+          setValue(value);
           setError("");
         }}
         onBlur={() => {

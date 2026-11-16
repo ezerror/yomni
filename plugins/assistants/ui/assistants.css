@@ -620,3 +620,59 @@
   flex: 1;
   min-width: 0;
 }
+
+.mu-assistant-contact-heading {
+  gap: 0;
+}
+.mu-assistant-contact-heading > .mu-assistant-list-item {
+  flex: 1;
+  width: auto;
+  padding-right: 60px;
+  padding-left: 2px;
+}
+.mu-assistant-contact-heading > .mu-sidebar-group-toggle {
+  width: 20px;
+  min-width: 20px;
+  padding: 2px;
+}
+.mu-assistant-contact-actions {
+  right: 30px;
+}
+.mu-assistant-contact-heading > .mu-menu-trigger {
+  right: 3px;
+  width: 26px;
+  height: 26px;
+  opacity: 1;
+}
+.mu-assistant-conversations {
+  margin-left: 14px;
+}
+.mu-assistant-conversations .conversation-tree-list {
+  padding: 0;
+}
+.mu-assistant-conversations .conversation {
+  padding-left: 8px;
+}
+.mu-assistant-conversations .conversation-list-tools {
+  margin-left: 0;
+}
+.mu-assistant-conversations .conversation-list-heading-text {
+  padding: 0 30px 0 8px;
+}
+.mu-assistant-conversations .conversation-list-heading h2 {
+  display: none;
+}
+.mu-assistant-conversations .conversation-list-heading p {
+  margin: 0;
+}
+
+.app-sidebar-work-scroll .mu-assistant-conversations .mu-chat-sidebar-section {
+  margin-top: 0;
+}
+.mu-assistant-conversations .conversation-list {
+  margin-top: 0;
+}
+.mu-assistant-conversations .conversation-batch-toolbar {
+  margin-top: 2px;
+  padding: 4px;
+}

@@ -1,10 +1,22 @@
+import {
+  Archive,
+  ListChecks,
+  Bot,
+  Brain,
+  Folder,
+  Trash2,
+  MessageSquarePlus,
+  PanelRight,
+} from "@yomni/ui/icons";
+import { AssistantConversations } from "./AssistantConversations";
+import type { AssistantSummary } from "../shared/types";
 import * as React from "react";
 import {
   unwrapHostResult,
   type PluginWorkspaceModeProps,
   type SessionId,
 } from "@yomni/contracts";
-import { Button, DialogNotice } from "@yomni/ui";
+import { Button, Dialog, DialogNotice, Menu, type MenuItem } from "@yomni/ui";
 import { I18nextProvider, useTranslation } from "react-i18next";
 import { AssistantList } from "./assistant-components";
 import { client, configureClient } from "./client";
@@ -48,6 +60,7 @@ function AssistantWorkspace({
   snapshot,
   renderLayout,
   renderNativeConversation,
+  renderConversationList,
 }: PluginWorkspaceModeProps<React.ReactNode>) {
   const { t } = useTranslation("assistants");
   const assistants = useAssistants();
@@ -58,13 +71,40 @@ function AssistantWorkspace({
   const active =
     assistants.items.find((item) => item.id === selected) ??
     assistants.items[0];
+  const draftKey = `pal.assistants.drafts:${snapshot.accountKey}`;
+  const draftAssistants = React.useRef<Set<string>>(new Set());
+  const draftsLoaded = React.useRef(false);
+  if (!draftsLoaded.current) {
+    draftsLoaded.current = true;
+    try {
+      draftAssistants.current = new Set(
+        JSON.parse(localStorage.getItem(draftKey) ?? "[]"),
+      );
+    } catch {
+      /* Start with no saved draft locations. */
+    }
+  }
   const [opening, setOpening] = React.useState(false);
-  const [draftRequest, setDraftRequest] = React.useState<{ id: string }>();
+  const [draftRequest, setDraftRequest] = React.useState<{
+    id: string;
+    preserveInput?: boolean;
+  }>();
   const [openFailed, setOpenFailed] = React.useState(false);
   const [ownership, setOwnership] =
     React.useState<AssistantConversationOwnership>();
-  const [pendingProfile, setPendingProfile] = React.useState<string>();
+  const [pendingProfile, setPendingProfile] = React.useState<{
+    id: string;
+    section: "general" | "memory";
+  }>();
   const [overviewOpen, setOverviewOpen] = React.useState(false);
+  const [management, setManagement] = React.useState<{
+    id: string;
+    action: "archive" | "select" | "active";
+    key: number;
+  }>();
+  const [removing, setRemoving] = React.useState<AssistantSummary>();
+  const [removeBusy, setRemoveBusy] = React.useState(false);
+  const [removeFailed, setRemoveFailed] = React.useState(false);
   const [operationFailed, setOperationFailed] = React.useState(false);
   const [workspaceFailed, setWorkspaceFailed] = React.useState(false);
   const locationKey = conversationLocationKey(snapshot);
@@ -103,6 +143,8 @@ function AssistantWorkspace({
       fresh = false,
       ensureSession = false,
     ): Promise<boolean> => {
+      const restoreDraft =
+        !fresh && !ensureSession && draftAssistants.current.has(id);
       const attempt = navigation.current.begin(undefined, id);
       bootstrapStarted.current = true;
       setDraftRequest(undefined);
@@ -118,9 +160,14 @@ function AssistantWorkspace({
           return false;
         if (
           !ensureSession &&
-          (fresh || !history.some((item) => !item.archived))
+          (fresh || restoreDraft || !history.some((item) => !item.archived))
         ) {
-          setDraftRequest({ id });
+          draftAssistants.current.add(id);
+          localStorage.setItem(
+            draftKey,
+            JSON.stringify([...draftAssistants.current]),
+          );
+          setDraftRequest({ id, preserveInput: restoreDraft });
           return true;
         }
         const conversation = await assistants.open(id);
@@ -313,23 +360,7 @@ function AssistantWorkspace({
     },
     onOpenConversation: (conversation) => openHistory(conversation.id),
     onOpenWorkspace: () => {
-      controls.closeProfile();
-      setOverviewOpen(false);
-      setWorkspaceFailed(false);
-      void (async () => {
-        if (!active) return;
-        if (
-          !assistantConversationReady(snapshot, ownership, active.executor) &&
-          !(await openAssistant(active.id, false, true))
-        )
-          return;
-        await api.openFile(".");
-      })().catch((cause) => {
-        if (!api.signal.aborted) {
-          setWorkspaceFailed(true);
-          reportOperationError(cause);
-        }
-      });
+      if (active) void openWorkspace(active.id);
     },
     overviewOpen,
     onToggleOverview: () => setOverviewOpen((value) => !value),
@@ -365,7 +396,7 @@ function AssistantWorkspace({
   ]);
   React.useEffect(() => {
     if (draftRequest && snapshot.context?.key === draftRequest.id) {
-      api.newDraft();
+      api.newDraft({ preserveInput: draftRequest.preserveInput ?? false });
       setDraftRequest(undefined);
     }
   }, [api, draftRequest, snapshot.context?.key]);
@@ -382,11 +413,127 @@ function AssistantWorkspace({
     }
   }, [locationKey, snapshot.navigation?.id]);
   React.useEffect(() => {
-    if (pendingProfile === active?.id) {
-      controls.openProfile("general");
+    if (pendingProfile && pendingProfile.id === active?.id) {
+      controls.openProfile(pendingProfile.section);
       setPendingProfile(undefined);
     }
   }, [pendingProfile, active?.id]);
+  async function openWorkspace(id: string) {
+    controls.closeProfile();
+    setOverviewOpen(false);
+    setWorkspaceFailed(false);
+    try {
+      if (
+        id !== active?.id ||
+        !assistantConversationReady(snapshot, ownership, active.executor)
+      ) {
+        if (!(await openAssistant(id, false, true))) return;
+      }
+      await api.openFile(".");
+    } catch (cause) {
+      if (!api.signal.aborted) {
+        setWorkspaceFailed(true);
+        reportOperationError(cause);
+      }
+    }
+  }
+  function profile(id: string, section: "general" | "memory") {
+    if (id === active?.id) controls.openProfile(section);
+    else {
+      setPendingProfile({ id, section });
+      void openAssistant(id);
+    }
+  }
+  function manage(id: string, action: "archive" | "select" | "active") {
+    setManagement((previous) => ({
+      id,
+      action,
+      key: (previous?.key ?? 0) + 1,
+    }));
+  }
+  const assistantMenu = (id: string): MenuItem[] => [
+    {
+      label: t("newChat"),
+      icon: MessageSquarePlus,
+      onSelect: () => {
+        manage(id, "active");
+        void openAssistant(id, true);
+      },
+    },
+    {
+      label: t("profileShort"),
+      icon: Bot,
+      onSelect: () => profile(id, "general"),
+    },
+    {
+      label: t("memoryShort"),
+      icon: Brain,
+      onSelect: () => profile(id, "memory"),
+    },
+    {
+      label: t("workspace"),
+      icon: Folder,
+      onSelect: () => {
+        void openWorkspace(id);
+      },
+    },
+    {
+      label: t("activeChats"),
+      icon: MessageSquarePlus,
+      separatorBefore: true,
+      onSelect: () => manage(id, "active"),
+    },
+    {
+      label: t("archivedChats"),
+      icon: Archive,
+      separatorBefore: true,
+      onSelect: () => manage(id, "archive"),
+    },
+    {
+      label: t("selectChats"),
+      icon: ListChecks,
+      onSelect: () => manage(id, "select"),
+    },
+    {
+      label: t("removeAssistant"),
+      icon: Trash2,
+      separatorBefore: true,
+      onSelect: () => {
+        setRemoveFailed(false);
+        setRemoving(assistants.items.find((item) => item.id === id));
+      },
+    },
+  ];
+  React.useEffect(() => {
+    if (
+      !active ||
+      opening ||
+      draftRequest ||
+      navigation.current.opening ||
+      snapshot.context?.key !== active.id
+    )
+      return;
+    if (!snapshot.sessionId) draftAssistants.current.add(active.id);
+    else if (
+      ownership?.identity?.id === active.id &&
+      conversationLocationKey(ownership.location) === locationKey
+    )
+      draftAssistants.current.delete(active.id);
+    else return;
+    localStorage.setItem(
+      draftKey,
+      JSON.stringify([...draftAssistants.current]),
+    );
+  }, [
+    active?.id,
+    snapshot.sessionId,
+    snapshot.context?.key,
+    ownership,
+    opening,
+    draftRequest,
+    locationKey,
+    draftKey,
+  ]);
   const home = snapshot.view === "conversation";
   // Each mode-owned region keeps its translations inside the shared shell.
   const ownContent = (content: React.ReactNode) => (
@@ -413,6 +560,7 @@ function AssistantWorkspace({
         }}
         onCreate={controls.openCreate}
         onNewConversation={(id) => {
+          manage(id, "active");
           controls.closeProfile();
           if (active?.id === id) void openAssistant(id, true);
           else {
@@ -420,26 +568,32 @@ function AssistantWorkspace({
             void openAssistant(id, true);
           }
         }}
-        onOpenProfile={(id) => {
-          if (id === active?.id) controls.openProfile("general");
-          else {
-            setPendingProfile(id);
-            void openAssistant(id);
-          }
-        }}
-        conversations={controls.history}
-        activeConversationId={snapshot.sessionId}
-        conversationsLoading={controls.historyLoading}
-        conversationsError={
-          controls.historyFailed ? t("historyFailed") : undefined
-        }
-        onRetryConversations={() => {
-          void controls.refreshHistory();
-        }}
-        onSelectConversation={(id) => {
-          controls.closeProfile();
-          void openHistory(id);
-        }}
+        storageKey={`pal.assistants.collapsed:${snapshot.accountKey}`}
+        reveal={management}
+        itemMenu={assistantMenu}
+        renderConversations={(id) => (
+          <AssistantConversations
+            id={id}
+            scopeKey={`assistant:${snapshot.accountKey}:${id}`}
+            activeId={snapshot.sessionId}
+            request={management?.id === id ? management : undefined}
+            renderList={renderConversationList}
+            onSelect={(sessionId) => {
+              controls.closeProfile();
+              void openHistory(sessionId);
+            }}
+            onUpdated={(sessionId, patch) => {
+              if (patch.archived && snapshot.sessionId === sessionId)
+                void openAssistant(id, true);
+            }}
+            onRemoved={(sessionId) => {
+              if (snapshot.sessionId === sessionId) {
+                manage(id, "active");
+                void openAssistant(id, true);
+              }
+            }}
+          />
+        )}
         busy={assistants.busy || opening}
         loading={assistants.loading}
         error={assistants.loadError ? t("loadFailed") : undefined}
@@ -447,6 +601,9 @@ function AssistantWorkspace({
           void assistants.refresh().catch(() => {});
         }}
         labels={{
+          actions: t("actions"),
+          expand: t("expandChats"),
+          collapse: t("collapseChats"),
           title: t("assistants"),
           create: t("create"),
           empty: t("empty"),
@@ -467,44 +624,66 @@ function AssistantWorkspace({
           className="assistant-plugin-chat"
           hidden={home && controls.profileOpen}
         >
-          {renderNativeConversation({
-            title: active?.name,
-            icon: (
-              <AssistantAvatar
-                identity={active?.id}
-                avatar={active?.avatar}
-                size={22}
-              />
-            ),
-            welcomeIcon: (
-              <AssistantAvatar
-                identity={active?.id}
-                avatar={active?.avatar}
-                size={56}
-              />
-            ),
-            headerActions: controls.header,
-            welcomeTitle: null,
-            executor: contextAssistant?.executor,
-            defaultSelection: contextAssistant?.selection,
-            hidden: home && controls.profileOpen,
-            pending:
-              opening ||
-              !active ||
-              (snapshot.sessionId
-                ? !assistantConversationReady(
-                    snapshot,
-                    ownership,
-                    active.executor,
-                  )
-                : snapshot.context?.key !== active.id ||
-                  assistantNavigationPending(snapshot)),
-            showProjectSelector: false,
-            showSourceBadge: false,
-            showMetrics: false,
-            showWelcomeContributions: false,
-            className: "assistant-plugin-native",
-          })}
+          {!active && !assistants.loading ? (
+            <div className="assistant-plugin-empty">
+              <Button onClick={controls.openCreate}>
+                <MessageSquarePlus size={15} />
+                {t("create")}
+              </Button>
+            </div>
+          ) : (
+            renderNativeConversation({
+              title: active?.name,
+              icon: (
+                <AssistantAvatar
+                  identity={active?.id}
+                  avatar={active?.avatar}
+                  size={22}
+                />
+              ),
+              welcomeIcon: (
+                <AssistantAvatar
+                  identity={active?.id}
+                  avatar={active?.avatar}
+                  size={56}
+                />
+              ),
+              headerActions: active ? (
+                <div className="assistant-controls">
+                  <Button
+                    variant="quiet"
+                    size="small"
+                    aria-pressed={overviewOpen}
+                    onClick={() => setOverviewOpen((value) => !value)}
+                  >
+                    <PanelRight size={14} />
+                    {t("overview")}
+                  </Button>
+                  <Menu label={t("actions")} items={assistantMenu(active.id)} />
+                </div>
+              ) : undefined,
+              welcomeTitle: null,
+              executor: contextAssistant?.executor,
+              defaultSelection: contextAssistant?.selection,
+              hidden: home && controls.profileOpen,
+              pending:
+                opening ||
+                !active ||
+                (snapshot.sessionId
+                  ? !assistantConversationReady(
+                      snapshot,
+                      ownership,
+                      active.executor,
+                    )
+                  : snapshot.context?.key !== active.id ||
+                    assistantNavigationPending(snapshot)),
+              showProjectSelector: false,
+              showSourceBadge: false,
+              showMetrics: false,
+              showWelcomeContributions: false,
+              className: "assistant-plugin-native",
+            })
+          )}
           {home && active && overviewOpen && !controls.profileOpen && (
             <div className="assistant-plugin-overview">{controls.overview}</div>
           )}
@@ -546,6 +725,57 @@ function AssistantWorkspace({
               {t("close")}
             </Button>
           </DialogNotice>
+        )}
+        {removing && (
+          <Dialog
+            open
+            title={t("removeAssistant")}
+            size="compact"
+            onOpenChange={(open) => {
+              if (!open && !removeBusy) setRemoving(undefined);
+            }}
+            footer={
+              <>
+                <Button
+                  disabled={removeBusy}
+                  onClick={() => setRemoving(undefined)}
+                >
+                  {t("cancel")}
+                </Button>
+                <Button
+                  loading={removeBusy}
+                  disabled={removeBusy}
+                  onClick={() => {
+                    if (removeBusy) return;
+                    const target = removing;
+                    setRemoveBusy(true);
+                    setRemoveFailed(false);
+                    void assistants
+                      .remove(target.id)
+                      .then(() => {
+                        setRemoving(undefined);
+                        if (active?.id === target.id) {
+                          controls.closeProfile();
+                          api.newDraft();
+                          setSelected("");
+                        }
+                      })
+                      .catch(() => setRemoveFailed(true))
+                      .finally(() => setRemoveBusy(false));
+                  }}
+                >
+                  {t("removeAssistant")}
+                </Button>
+              </>
+            }
+          >
+            <p>{t("removeAssistantConfirm", { name: removing.name })}</p>
+            {removeFailed && (
+              <DialogNotice tone="error">
+                {t("removeAssistantFailed")}
+              </DialogNotice>
+            )}
+          </Dialog>
         )}
         {controls.dialogs}
       </div>,

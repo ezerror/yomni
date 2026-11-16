@@ -853,3 +853,37 @@ it("activates its source with public owner services and owns data without a user
     await runtime.close();
   }
 });
+
+it("updates assistant chat titles, pinning and archive state through the owned workflow boundary", async () => {
+  const f = await fixture();
+  const [assistant] = (await f.ui("list")) as { id: string }[];
+  const chat = (await f.ui("open", { id: assistant!.id })) as Conversation;
+  await f.ui("conversationUpdate", {
+    id: chat.id,
+    patch: {
+      title: "Renamed",
+      pinned: true,
+      pinScope: "global",
+      archived: true,
+    },
+  });
+  expect(f.rows.get(chat.id)).toMatchObject({
+    title: "Renamed",
+    pinned: true,
+    pinScope: "global",
+    archived: true,
+    hidden: true,
+  });
+  await f.ui("conversationUpdate", {
+    id: chat.id,
+    patch: { archived: false, pinned: false },
+  });
+  expect(f.rows.get(chat.id)).toMatchObject({
+    archived: false,
+    pinned: false,
+    hidden: true,
+  });
+  await expect(
+    f.ui("conversationUpdate", { id: chat.id, patch: { hidden: false } }),
+  ).rejects.toThrow();
+});

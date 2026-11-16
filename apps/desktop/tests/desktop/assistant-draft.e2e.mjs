@@ -59,6 +59,8 @@ const server = createServer(async (req, res) => {
     return;
   }
   requests.push(JSON.parse(raw));
+  if (requests.length === 1)
+    await new Promise((done) => setTimeout(done, 1500));
   res.setHeader("Content-Type", "text/event-stream");
   res.end(
     `data: ${JSON.stringify({ choices: [{ index: 0, delta: { content: "DRAFT_OK" } }] })}\n\ndata: ${JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`,
@@ -84,6 +86,11 @@ try {
   page = await workbenchPage(application);
   page.setDefaultTimeout(20000);
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (message) => {
+    if (["error", "warning"].includes(message.type())) {
+      logs.push(message.text());
+    }
+  });
   await page.evaluate(() => localStorage.setItem("pal.locale", "zh-CN"));
   await nativeServiceCall(page, "appearance", "setMode", { mode: "light" });
   await page.reload();
@@ -140,6 +147,11 @@ try {
   await textbox.fill("First assistant draft message");
   await textbox.press("Enter");
   await expect(
+    page
+      .locator(".mu-assistant-conversations .conversation-activity.running")
+      .first(),
+  ).toBeVisible();
+  await expect(
     page.locator(".assistant-plugin-native .message-row.assistant").last(),
   ).toContainText("DRAFT_OK", { timeout: 45000 });
   const chats = await list();
@@ -154,7 +166,10 @@ try {
   await fresh.click();
   await expect(welcome).toBeVisible();
   assert.equal((await list()).length, 1);
-  await page.locator(".mu-assistant-conversation").first().click();
+  await page
+    .locator(".mu-assistant-conversations [data-sidebar-session]")
+    .first()
+    .click();
   await expect(
     page.locator(".assistant-plugin-native .message-row.user"),
   ).toContainText("First assistant draft message");
@@ -171,6 +186,233 @@ try {
     page.locator(".assistant-plugin-native .message-row.assistant").last(),
   ).toContainText("DRAFT_OK");
   assert.equal((await list()).length, 2);
+  const firstId = chats[0].id;
+  const secondId = (await list()).find((chat) => chat.id !== firstId).id;
+  const row = (id) =>
+    page.locator(`.mu-assistant-conversations [data-sidebar-session="${id}"]`);
+  const group = page
+    .locator(".mu-assistant-contact")
+    .filter({ hasText: "My assistant" })
+    .first();
+  const action = async (id, name) => {
+    await row(id).click({ button: "right" });
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  const groupAction = async (name) => {
+    await group
+      .getByRole("button", { name: "助理操作: My assistant", exact: true })
+      .click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
+  };
+  await action(firstId, "重命名");
+  await page
+    .locator(".conversation-inline-edit input")
+    .fill("Renamed assistant chat");
+  await page.locator(".conversation-inline-edit input").press("Enter");
+  await expect(row(firstId)).toContainText("Renamed assistant chat");
+  await action(firstId, "置顶");
+  await expect
+    .poll(async () => (await list()).find((chat) => chat.id === firstId).pinned)
+    .toBe(true);
+  await expect(group.locator("[data-sidebar-session]").first()).toHaveAttribute(
+    "data-sidebar-session",
+    firstId,
+  );
+  await action(firstId, "标记为未读");
+  await expect(
+    row(firstId).locator("..").locator(".conversation-unread-marker"),
+  ).toBeVisible();
+  await action(firstId, "标记为已读");
+  await expect(
+    row(firstId).locator("..").locator(".conversation-unread-marker"),
+  ).toHaveCount(0);
+  await row(firstId).click({ button: "right" });
+  await page.waitForTimeout(250);
+  await page.screenshot({
+    path: join(artifacts, "conversation-menu-light.png"),
+  });
+  await page.keyboard.press("Escape");
+  await group
+    .getByRole("button", { name: "收起对话: My assistant", exact: true })
+    .click();
+  await expect(row(firstId)).toHaveCount(0);
+  await expect(
+    page.locator(".assistant-plugin-native .message-row.user"),
+  ).toContainText("Second assistant draft message");
+  await group
+    .getByRole("button", { name: "展开对话: My assistant", exact: true })
+    .click();
+  await expect(row(firstId)).toBeVisible();
+  await action(firstId, "归档");
+  await expect(row(firstId)).toHaveCount(0);
+  await groupAction("已归档对话");
+  await expect(row(firstId)).toBeVisible();
+  await action(firstId, "取消归档");
+  await expect
+    .poll(
+      async () => (await list()).find((chat) => chat.id === firstId).archived,
+    )
+    .toBe(false);
+  await groupAction("当前对话");
+  await expect(row(firstId)).toBeVisible();
+  record(
+    "Shared row right-click rename, pin order, collapse without navigation, archive and restore passed",
+  );
+  await fresh.click();
+  await textbox.fill("Unsent draft belonging to A");
+  await page.locator(".mu-assistant-list-heading button").click();
+  const create = page.locator(".mu-assistant-settings-dialog");
+  await create.getByLabel("名称", { exact: true }).fill("Assistant B");
+  await create.getByRole("button", { name: "保存", exact: true }).click();
+  await expect(create).not.toBeVisible();
+  await expect(textbox).toHaveValue("");
+  await textbox.fill("Unsent draft belonging to B");
+  await group.locator(".mu-assistant-list-item").click();
+  await expect(textbox).toHaveValue("Unsent draft belonging to A");
+  const groupB = page
+    .locator(".mu-assistant-contact")
+    .filter({ hasText: "Assistant B" });
+  await groupB.locator(".mu-assistant-list-item").click();
+  await expect(textbox).toHaveValue("Unsent draft belonging to B");
+  await groupB
+    .getByRole("button", { name: "收起对话: Assistant B", exact: true })
+    .click();
+  await page.reload();
+  await expect(textbox).toHaveValue("Unsent draft belonging to B");
+  await expect(
+    groupB.getByRole("button", { name: "展开对话: Assistant B", exact: true }),
+  ).toBeVisible();
+  await group.locator(".mu-assistant-list-item").click();
+  await expect(textbox).toHaveValue("Unsent draft belonging to A");
+  assert.equal((await list()).length, 2);
+  record(
+    "Two assistant drafts remain separate across switching and reload; collapse preference persists",
+  );
+  await groupAction("选择对话");
+  await row(firstId).click();
+  await row(secondId).click();
+  await expect(group.locator(".conversation-batch-toolbar")).toContainText("2");
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(artifacts, "batch-selection.png") });
+  await group
+    .locator(".conversation-batch-toolbar")
+    .getByRole("button", { name: "归档", exact: true })
+    .click();
+  await expect
+    .poll(async () => (await list()).filter((chat) => chat.archived).length)
+    .toBe(2);
+  await groupAction("已归档对话");
+  await action(secondId, "删除");
+  const deletion = page
+    .getByRole("dialog")
+    .filter({ has: page.locator(".conversation-cleanup-choice") });
+  await expect(deletion).toBeVisible();
+  await deletion.getByRole("button", { name: "取消", exact: true }).click();
+  assert.equal((await list()).length, 2);
+  await action(secondId, "删除");
+  await deletion.getByRole("button", { name: "删除", exact: true }).click();
+  await expect(deletion).not.toBeVisible();
+  await expect.poll(async () => (await list()).length).toBe(1);
+  await action(firstId, "取消归档");
+  await groupAction("当前对话");
+  await group
+    .getByRole("button", { name: "助理操作: My assistant", exact: true })
+    .click();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(artifacts, "assistant-menu-light.png") });
+  await page.getByRole("menuitem", { name: "记忆", exact: true }).click();
+  await expect(page.locator(".mu-assistant-profile")).toBeVisible();
+  await page
+    .locator(".mu-assistant-profile")
+    .getByRole("button", { name: "返回聊天", exact: true })
+    .click();
+  await expect(textbox).toHaveValue("Unsent draft belonging to A");
+  await groupB
+    .getByRole("button", { name: "助理操作: Assistant B", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "移除助理", exact: true }).click();
+  const removeAssistant = page.getByRole("dialog", {
+    name: "移除助理",
+    exact: true,
+  });
+  await expect(removeAssistant).toContainText("工作区文件将保留");
+  await removeAssistant
+    .getByRole("button", { name: "取消", exact: true })
+    .click();
+  await expect(groupB).toBeVisible();
+  await groupB
+    .getByRole("button", { name: "助理操作: Assistant B", exact: true })
+    .click();
+  await page.getByRole("menuitem", { name: "移除助理", exact: true }).click();
+  await removeAssistant
+    .getByRole("button", { name: "移除助理", exact: true })
+    .click();
+  await expect(groupB).toHaveCount(0);
+  assert.equal((await list()).length, 1);
+  record(
+    "Batch archive, conversation delete/cancel, direct memory navigation, assistant removal/cancel passed",
+  );
+  await page
+    .locator(".workspace-mode-switch")
+    .filter({ visible: true })
+    .first()
+    .getByRole("tab", { name: "编程", exact: true })
+    .click();
+  const codingInput = page
+    .locator(".workspace .composer textarea")
+    .filter({ visible: true })
+    .first();
+  await expect(codingInput).toBeEditable();
+  await fresh.click();
+  assert.equal((await list()).length, 1);
+  await expect(
+    page.locator(`.app-sidebar [data-sidebar-session="${firstId}"]`),
+  ).toHaveCount(0);
+  await codingInput.fill("Coding sidebar regression");
+  await codingInput.press("Enter");
+  await expect(
+    page.locator(".workspace .message-row.assistant").last(),
+  ).toContainText("DRAFT_OK", { timeout: 45000 });
+  const codingChat = (await list()).find((chat) => !chat.hidden);
+  assert.ok(codingChat);
+  const codingRow = page
+    .locator(`.app-sidebar [data-sidebar-session="${codingChat.id}"]`)
+    .first();
+  await codingRow.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "重命名", exact: true }).click();
+  await page.locator(".conversation-inline-edit input").fill("Coding renamed");
+  await page.locator(".conversation-inline-edit input").press("Enter");
+  await expect(codingRow).toContainText("Coding renamed");
+  await codingRow.click({ button: "right" });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: join(artifacts, "coding-shared-menu.png") });
+  await page.keyboard.press("Escape");
+  const codingFold = page
+    .locator(".conversation-list-tools .sidebar-group-toggle")
+    .filter({ visible: true })
+    .first();
+  if (await codingFold.count()) {
+    await codingFold.click();
+    await expect(codingRow).not.toBeVisible();
+    await codingFold.click();
+    await expect(codingRow).toBeVisible();
+  }
+  await page
+    .locator(".workspace-mode-switch")
+    .filter({ visible: true })
+    .first()
+    .getByRole("tab", { name: "助理", exact: true })
+    .click();
+  await expect(textbox).toBeEditable();
+  await expect(row(firstId)).toBeVisible();
+  await expect(
+    page.locator(
+      `.mu-assistant-conversations [data-sidebar-session="${codingChat.id}"]`,
+    ),
+  ).toHaveCount(0);
+  record(
+    "Programming mode uses the same row/menu and rename control; source visibility and mode round trip passed",
+  );
   await fresh.click();
   await nativeServiceCall(page, "appearance", "setMode", { mode: "dark" });
   await page.waitForTimeout(300);
@@ -188,8 +430,67 @@ try {
       .evaluate((n) => n.scrollWidth <= n.clientWidth),
     true,
   );
+  await group
+    .getByRole("button", { name: "助理操作: My assistant", exact: true })
+    .click();
+  await page.waitForTimeout(250);
+  await page.screenshot({
+    path: join(artifacts, "assistant-menu-dark-narrow.png"),
+  });
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => localStorage.setItem("pal.locale", "en"));
+  await page.reload();
+  await expect(
+    page.getByRole("button", {
+      name: "Assistant actions: My assistant",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", {
+      name: "Assistant actions: My assistant",
+      exact: true,
+    })
+    .click();
+  await expect(
+    page.getByRole("menuitem", { name: "Archived chats", exact: true }),
+  ).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.screenshot({
+    path: join(artifacts, "assistant-menu-english.png"),
+  });
+  await page.keyboard.press("Escape");
   record(
     "History reopening, assistant-local new chat, second send, dark theme, model menu/Escape and narrow window passed",
+  );
+  await page
+    .getByRole("button", {
+      name: "Assistant actions: My assistant",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("menuitem", { name: "Remove assistant", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Remove assistant", exact: true })
+    .getByRole("button", { name: "Remove assistant", exact: true })
+    .click();
+  const empty = page.locator(".assistant-plugin-empty");
+  await expect(
+    empty.getByRole("button", { name: "New assistant", exact: true }),
+  ).toBeVisible();
+  await empty
+    .getByRole("button", { name: "New assistant", exact: true })
+    .click();
+  await expect(page.locator(".mu-assistant-settings-dialog")).toBeVisible();
+  await page
+    .locator(".mu-assistant-settings-dialog")
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
+  assert.equal((await list()).length, 2);
+  record(
+    "Removing the final assistant keeps conversation records and exposes a working create action",
   );
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ artifacts, checks }));

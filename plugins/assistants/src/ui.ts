@@ -143,8 +143,19 @@ export function assistantUi(
       return client.update(
         sessionId,
         z
-          .object({ title: z.string().trim().min(1).max(300) })
+          .object({
+            title: z.string().trim().min(1).max(300).optional(),
+            pinned: z.boolean().optional(),
+            pinScope: z.enum(["global", "project"]).optional(),
+            archived: z.boolean().optional(),
+          })
           .strict()
+          .transform(({ title, pinned, pinScope, archived }) => ({
+            ...(title !== undefined ? { title } : {}),
+            ...(pinned !== undefined ? { pinned } : {}),
+            ...(pinScope !== undefined ? { pinScope } : {}),
+            ...(archived !== undefined ? { archived } : {}),
+          }))
           .parse(target.patch),
       );
     }

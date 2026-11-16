@@ -1,3 +1,4 @@
+import { Checkbox } from "@yomni/ui";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
@@ -24,7 +25,7 @@ export function ConversationDeleteDialog({
     void onConfirm(forgetDerivedData)
       .then(onClose)
       .catch((cause: unknown) => {
-        setError(String(cause));
+        setError(t("conversations.batchFailed", { count: 1 }));
         locked.current = false;
         setBusy(false);
       });
@@ -42,27 +43,22 @@ export function ConversationDeleteDialog({
           <Button autoFocus disabled={busy} onClick={onClose}>
             {t("conversations.cancel")}
           </Button>
-          <Button
-            className="danger"
-            loading={busy}
-            disabled={busy}
-            onClick={remove}
-          >
+          <Button loading={busy} disabled={busy} onClick={remove}>
             {t(busy ? "conversations.saving" : "conversations.delete")}
           </Button>
         </>
       }
     >
       <p>{t("conversations.deleteManyConfirm", { count })}</p>
-      <label className="conversation-cleanup-choice">
-        <input
-          type="checkbox"
+      <div className="conversation-cleanup-choice">
+        <Checkbox
           checked={forgetDerivedData}
           disabled={busy}
-          onChange={(event) => setForgetDerivedData(event.target.checked)}
+          onCheckedChange={setForgetDerivedData}
+          label={t("conversations.forgetDerivedData")}
         />
-        {t("conversations.forgetDerivedData")}
-      </label>
+        <span>{t("conversations.forgetDerivedData")}</span>
+      </div>
       <p>{t("conversations.cleanupPendingNote")}</p>
       {error && <DialogNotice tone="error">{error}</DialogNotice>}
     </Dialog>

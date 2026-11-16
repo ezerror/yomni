@@ -581,7 +581,7 @@ function SidebarRevealBody({
 }) {
   const present = useIsPresent();
   const animation = useUiMotion();
-  const { reduced } = useSidebar();
+  const { reduced } = animation;
   return (
     <motion.div
       className={className}

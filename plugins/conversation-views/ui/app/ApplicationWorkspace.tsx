@@ -1,3 +1,5 @@
+import { ConversationActivityProvider } from "../features/conversations/useConversationActivity";
+import { NativeConversationList } from "../features/conversations/NativeConversationList";
 import { useProjectScopeRestore } from "./use-project-scope-restore";
 import { useApplicationContributions } from "@yomni/ui-runtime";
 import { useComposerDrafts } from "@yomni/plugin-sdk/composer-ui";
@@ -1347,15 +1349,17 @@ function ProjectApp({
       setBoundContext(bindModeContext(value));
     },
   );
-  const openModeDraft = useStableEvent(() => {
-    modeController.signal.throwIfAborted();
-    onCancelNavigation();
-    setWorkbench("home");
-    setSourceTarget(undefined);
-    setSettings(null);
-    conversations.newDraft();
-    window.dispatchEvent(new Event("pal.conversation-created-draft"));
-  });
+  const openModeDraft = useStableEvent(
+    (options?: { preserveInput?: boolean }) => {
+      modeController.signal.throwIfAborted();
+      onCancelNavigation();
+      setWorkbench("home");
+      setSourceTarget(undefined);
+      setSettings(null);
+      conversations.newDraft(undefined, options?.preserveInput);
+      window.dispatchEvent(new Event("pal.conversation-created-draft"));
+    },
+  );
   const workspaceApi = useMemo<
     PluginWorkspaceModeProps<React.ReactNode>["api"]
   >(
@@ -1552,6 +1556,12 @@ function ProjectApp({
         </ApplicationPlatformProvider>,
       ),
     renderNativeConversation,
+    renderConversationList: (options) =>
+      nativeContent(
+        <ApplicationPlatformProvider platform={platform}>
+          <NativeConversationList {...options} />
+        </ApplicationPlatformProvider>,
+      ),
   });
   const renderSettings = () => (
     <SettingsPage
@@ -2252,83 +2262,85 @@ function ProjectApp({
     });
   const defaultLayout = renderWorkspaceLayout();
   return (
-    <PluginUiProvider
-      accountKey={accountKey}
-      projectId={projectId}
-      resolveProjectId={domainProjectId}
-      sessionId={uiSessionId}
-      actions={pluginUiActions}
-      openConversation={async (id, messageId) => {
-        return onOpenConversation(
-          { id: id as import("@yomni/contracts").SessionId },
-          undefined,
-          messageId,
-          projectId,
-          true,
-        );
-      }}
-    >
-      <ApplicationContribution
-        slot="pal.app-conversations.notification-presenter"
-        context={{
-          ...(domainProjectId(projectId)
-            ? { projectId: domainProjectId(projectId) }
-            : {}),
-          ...(uiSessionId ? { sessionId: uiSessionId } : {}),
-        }}
-        ownerProps={{
-          clientId: notificationClientId,
-          projectId: domainProjectId(projectId),
-          sessionId:
-            settings === null && !activeWorkbench && !builtinWorkbenchPage
-              ? conversations.active?.id
-              : undefined,
-          onNavigate: onNotificationNavigate,
-        }}
-      />
-      <PanelProvider
+    <ConversationActivityProvider>
+      <PluginUiProvider
         accountKey={accountKey}
-        adoptedDraftSessionId={conversations.adoptedDraftSessionId}
-        ensureSession={conversations.ensureSession}
-        shellWidth={shellWidth}
-        sidebarVisible={sidebarVisible}
+        projectId={projectId}
+        resolveProjectId={domainProjectId}
+        sessionId={uiSessionId}
+        actions={pluginUiActions}
+        openConversation={async (id, messageId) => {
+          return onOpenConversation(
+            { id: id as import("@yomni/contracts").SessionId },
+            undefined,
+            messageId,
+            projectId,
+            true,
+          );
+        }}
       >
-        {navigation &&
-          navigation.target.type !== "settings" &&
-          conversations.active?.id === navigation.target.sessionId &&
-          !navigation.signal?.aborted && (
-            <ConversationSourceSurface
-              request={navigation.key}
-              surface={navigation.route?.surface}
-            />
-          )}
-        <div
-          ref={shellRef}
-          className="workspace-mode-viewport"
-          data-workspace-sidebar-collapsed={
-            sidebarCollapsed && sidebarDragWidth === null
-          }
-          style={
-            {
-              "--mu-chat-sidebar-width": `${sidebarDragWidth ?? visibleSidebarWidth}px`,
-            } as React.CSSProperties
-          }
+        <ApplicationContribution
+          slot="pal.app-conversations.notification-presenter"
+          context={{
+            ...(domainProjectId(projectId)
+              ? { projectId: domainProjectId(projectId) }
+              : {}),
+            ...(uiSessionId ? { sessionId: uiSessionId } : {}),
+          }}
+          ownerProps={{
+            clientId: notificationClientId,
+            projectId: domainProjectId(projectId),
+            sessionId:
+              settings === null && !activeWorkbench && !builtinWorkbenchPage
+                ? conversations.active?.id
+                : undefined,
+            onNavigate: onNotificationNavigate,
+          }}
+        />
+        <PanelProvider
+          accountKey={accountKey}
+          adoptedDraftSessionId={conversations.adoptedDraftSessionId}
+          ensureSession={conversations.ensureSession}
+          shellWidth={shellWidth}
+          sidebarVisible={sidebarVisible}
         >
-          <WorkspaceModeRenderer
-            entry={modes.active}
-            entries={modes.entries}
-            renderSharedLayout={(content) =>
-              nativeContent(
-                <ApplicationPlatformProvider platform={platform}>
-                  {renderWorkspaceLayout(content)}
-                </ApplicationPlatformProvider>,
-              )
+          {navigation &&
+            navigation.target.type !== "settings" &&
+            conversations.active?.id === navigation.target.sessionId &&
+            !navigation.signal?.aborted && (
+              <ConversationSourceSurface
+                request={navigation.key}
+                surface={navigation.route?.surface}
+              />
+            )}
+          <div
+            ref={shellRef}
+            className="workspace-mode-viewport"
+            data-workspace-sidebar-collapsed={
+              sidebarCollapsed && sidebarDragWidth === null
             }
-            props={modeProps(defaultLayout, renderNativeConversation)}
-          />
-        </div>
-      </PanelProvider>
-    </PluginUiProvider>
+            style={
+              {
+                "--mu-chat-sidebar-width": `${sidebarDragWidth ?? visibleSidebarWidth}px`,
+              } as React.CSSProperties
+            }
+          >
+            <WorkspaceModeRenderer
+              entry={modes.active}
+              entries={modes.entries}
+              renderSharedLayout={(content) =>
+                nativeContent(
+                  <ApplicationPlatformProvider platform={platform}>
+                    {renderWorkspaceLayout(content)}
+                  </ApplicationPlatformProvider>,
+                )
+              }
+              props={modeProps(defaultLayout, renderNativeConversation)}
+            />
+          </div>
+        </PanelProvider>
+      </PluginUiProvider>
+    </ConversationActivityProvider>
   );
 }
 

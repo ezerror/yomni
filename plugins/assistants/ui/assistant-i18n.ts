@@ -1,6 +1,16 @@
 import { i18n } from "./i18n";
 
 const en = {
+  actions: "Assistant actions",
+  collapseChats: "Collapse chats",
+  expandChats: "Expand chats",
+  archivedChats: "Archived chats",
+  activeChats: "Active chats",
+  selectChats: "Select chats",
+  removeAssistant: "Remove assistant",
+  removeAssistantConfirm:
+    "Remove {{name}}? Its settings and memory will be removed. Existing conversation records and workspace files will be retained.",
+  removeAssistantFailed: "Couldn't remove the assistant. Try again.",
   mode: "Workspace mode",
   projects: "Projects",
   assistants: "Assistants",
@@ -86,6 +96,16 @@ const en = {
 };
 
 const zh: Record<keyof typeof en, string> = {
+  actions: "助理操作",
+  collapseChats: "收起对话",
+  expandChats: "展开对话",
+  archivedChats: "已归档对话",
+  activeChats: "当前对话",
+  selectChats: "选择对话",
+  removeAssistant: "移除助理",
+  removeAssistantConfirm:
+    "移除 {{name}}？其配置和记忆将被移除，已有对话记录和工作区文件将保留。",
+  removeAssistantFailed: "无法移除助理，请重试。",
   avatar: "选择头像",
   mode: "工作模式",
   projects: "项目",

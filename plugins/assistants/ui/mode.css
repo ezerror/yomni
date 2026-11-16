@@ -44,3 +44,10 @@
     box-shadow: var(--mu-elevation);
   }
 }
+
+.assistant-plugin-empty {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-width: 0;
+}

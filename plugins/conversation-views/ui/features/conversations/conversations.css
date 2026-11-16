@@ -87,7 +87,7 @@
   border-radius: 7px;
   background: var(--mu-soft);
 }
-.conversation-batch-toolbar label {
+.conversation-batch-selection {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -105,7 +105,7 @@
   flex-shrink: 0;
 }
 .conversation-row.selected {
-  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
+  background: var(--mu-sidebar-selected, var(--mu-soft));
 }
 .conversation-inline-edit {
   width: 100%;
@@ -114,9 +114,9 @@
 .conversation-inline-edit input {
   width: 100%;
   min-width: 0;
-  border: 1px solid light-dark(#a9cbff, var(--border-strong));
+  border: 1px solid var(--mu-line);
   border-radius: 5px;
-  background: light-dark(white, var(--surface));
+  background: var(--mu-page);
   color: var(--text);
   padding: 5px;
   font: inherit;
@@ -140,7 +140,7 @@
   border-radius: 9px;
 }
 .conversation-row.active {
-  background: color-mix(in srgb, var(--mu-accent) 9%, var(--mu-page));
+  background: var(--mu-sidebar-selected, var(--mu-soft));
 }
 .conversation-row > .conversation {
   min-width: 0;
@@ -290,4 +290,8 @@
   .conversation-activity.running svg {
     animation: none;
   }
+}
+
+.conversation-batch-selection > .mu-checkbox {
+  flex: none;
 }

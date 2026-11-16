@@ -64,6 +64,22 @@ export interface NativeConversationPresentation<TNode = unknown> {
   readonly className?: string | undefined;
 }
 
+/** Mode-owned data with the same native conversation controls as project mode. */
+export interface NativeConversationListPresentation {
+  readonly scopeKey: string;
+  readonly items: readonly import("./conversation-workflow").ConversationWorkflowSummary[];
+  readonly activeId?: string | undefined;
+  readonly managementRequest?:
+    | { action: "archive" | "select" | "active"; key: number }
+    | undefined;
+  readonly onSelect: (id: string) => void;
+  readonly onUpdate: (
+    id: string,
+    patch: import("./session").ConversationPatch,
+  ) => Promise<void>;
+  readonly onDelete: (id: string, forgetDerivedData?: boolean) => Promise<void>;
+}
+
 export interface WorkspaceModeSnapshot {
   readonly accountKey: string;
   readonly projectId?: string | undefined;
@@ -95,7 +111,7 @@ export interface PluginWorkspaceModeProps<TNode = unknown> {
     };
     openConversation(sessionId: string): Promise<void>;
     /** Open a local draft without creating a persisted conversation. */
-    newDraft(): void;
+    newDraft(options?: { readonly preserveInput?: boolean }): void;
     openFile(path: string): Promise<void>;
     openPanel(id: string, resource?: string): Promise<void>;
     openSettings(page?: string): void;
@@ -110,6 +126,7 @@ export interface PluginWorkspaceModeProps<TNode = unknown> {
   readonly defaultLayout: TNode;
   /** Reuse the application's shell, menus, footer and resizing with mode-owned content. */
   renderLayout(content: WorkspaceModeLayout<TNode>): TNode;
+  renderConversationList(options: NativeConversationListPresentation): TNode;
   renderNativeConversation(
     options?: NativeConversationPresentation<TNode>,
   ): TNode;

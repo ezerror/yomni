@@ -14,7 +14,7 @@ import {
   setConversationSelectionAnchor,
 } from "./conversation-read-state";
 import { Menu, type MenuItem } from "@yomni/ui/menu";
-import { Pin, PinOff, Eye, Archive } from "@yomni/ui/icons";
+import { Pin, PinOff, Eye, Archive, Trash2 } from "@yomni/ui/icons";
 import { SidebarReveal } from "@yomni/ui/animated-sidebar";
 import { useConversationActivity } from "./useConversationActivity";
 import { conversationStatusIds } from "./conversation-status";
@@ -43,8 +43,10 @@ export interface ConversationListProps {
   readonly scrollActive?: boolean | undefined;
   readonly onAttention?: ((id: SessionId) => void) | undefined;
   readonly managementRequest?:
-    | { action: "archive" | "hidden" | "select"; key: number }
+    | { action: "archive" | "hidden" | "select" | "active"; key: number }
     | undefined;
+  readonly compactControls?: boolean | undefined;
+  readonly includeHidden?: boolean | undefined;
   readonly compact?: boolean | undefined;
   readonly initialLimit?: number | undefined;
   readonly scopeKey?: string | undefined;
@@ -65,6 +67,8 @@ export interface ConversationListProps {
 }
 
 export function ConversationList({
+  includeHidden = false,
+  compactControls = false,
   allItems,
   layout,
   onLayout,
@@ -138,7 +142,10 @@ export function ConversationList({
   useEffect(() => {
     if (sortMode !== "manual") return;
     const ids = items
-      .filter((item) => !item.hidden && !item.archived && !item.deletedAt)
+      .filter(
+        (item) =>
+          (includeHidden || !item.hidden) && !item.archived && !item.deletedAt,
+      )
       .slice()
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       .map((item) => item.id);
@@ -187,12 +194,18 @@ export function ConversationList({
   useEffect(() => {
     if (!managementRequest) return;
     requestedSelection.current = managementRequest.action === "select";
-    setTreeArchived(managementRequest.action === "archive");
+    if (managementRequest.action !== "select")
+      setTreeArchived(managementRequest.action === "archive");
     setShowHidden(managementRequest.action === "hidden");
     setSelecting(managementRequest.action === "select");
   }, [managementRequest]);
   const calendarGroups = groupConversations(
-    items.filter((item) => !item.archived && !item.hidden && !item.deletedAt),
+    items.filter(
+      (item) =>
+        Boolean(item.archived) === archived &&
+        (includeHidden || !item.hidden) &&
+        !item.deletedAt,
+    ),
     archived,
     now,
   );
@@ -206,8 +219,14 @@ export function ConversationList({
               .sort(
                 (a, b) =>
                   (compact
-                    ? Number(!!b.pinned && b.pinScope === "project") -
-                      Number(!!a.pinned && a.pinScope === "project")
+                    ? Number(
+                        !!b.pinned &&
+                          (includeHidden || b.pinScope === "project"),
+                      ) -
+                      Number(
+                        !!a.pinned &&
+                          (includeHidden || a.pinScope === "project"),
+                      )
                     : 0) ||
                   (sortMode === "manual"
                     ? (manualOrder.indexOf(a.id) < 0
@@ -277,7 +296,10 @@ export function ConversationList({
   const selectedIds = [...selected].filter((id) =>
     (allItems ?? items).some(
       (item) =>
-        item.id === id && !item.archived && !item.hidden && !item.deletedAt,
+        item.id === id &&
+        Boolean(item.archived) === archived &&
+        (includeHidden || !item.hidden) &&
+        !item.deletedAt,
     ),
   );
   const activeVisible = !!activeId && visibleIds.includes(activeId);
@@ -312,7 +334,6 @@ export function ConversationList({
     setBusy(true);
     setError("");
     const failed: SessionId[] = [];
-    const messages: string[] = [];
     try {
       // Partial failures retain only failed selections for retry.
       for (const id of ids) {
@@ -327,16 +348,13 @@ export function ConversationList({
             );
         } catch (cause) {
           failed.push(id);
-          messages.push(String(cause));
         }
       }
       setSelected(new Set(failed));
       if (action === "delete") setDeleting(failed.length ? failed : null);
       if (failed.length)
         throw new Error(
-          t("conversations.batchFailed", { count: failed.length }) +
-            " " +
-            messages[0],
+          t("conversations.batchFailed", { count: failed.length }),
         );
     } finally {
       locked.current = false;
@@ -350,7 +368,7 @@ export function ConversationList({
       return;
     }
     void perform(ids, action).catch((cause: unknown) =>
-      setError(String(cause)),
+      setError(t("conversations.batchFailed", { count: ids.length })),
     );
   }
   function act(item: ConversationSummary, action: ConversationAction): void {
@@ -358,7 +376,9 @@ export function ConversationList({
       void onUpdate(item.id, {
         pinned: true,
         pinScope: action === "pin-project" ? "project" : "global",
-      }).catch((cause) => setError(String(cause)));
+      }).catch((cause) =>
+        setError(t("conversations.batchFailed", { count: 1 })),
+      );
       return;
     }
     if (action === "read") {
@@ -366,8 +386,8 @@ export function ConversationList({
       return;
     }
     if (action === "hide") {
-      void onUpdate(item.id, { hidden: !item.hidden }).catch((cause) =>
-        setError(String(cause)),
+      void onUpdate(item.id, { hidden: includeHidden || !item.hidden }).catch(
+        (cause) => setError(t("conversations.batchFailed", { count: 1 })),
       );
       return;
     }
@@ -384,6 +404,7 @@ export function ConversationList({
       >
         {(!compact || archived || showHidden || selecting) && (
           <ConversationListToolbar
+            compactControls={compactControls}
             layout={layout}
             onLayout={onLayout}
             onNew={onNew}
@@ -415,7 +436,7 @@ export function ConversationList({
                 (item) =>
                   statusIds.has(item.id) &&
                   !item.archived &&
-                  !item.hidden &&
+                  (includeHidden || !item.hidden) &&
                   !item.deletedAt,
               )
             }
@@ -426,6 +447,7 @@ export function ConversationList({
             scopeLabel={scopeLabel}
             archived={archived}
             showHidden={showHidden}
+            allowHiddenView={!includeHidden}
             selecting={selecting}
             count={selectedIds.length}
             allSelected={
@@ -565,6 +587,7 @@ export function ConversationList({
                       <SidebarDropIndicator edge={dropTarget.edge} />
                     )}
                     <ConversationRow
+                      pinScopeEnabled={!includeHidden}
                       projectLabel={
                         item.projectId
                           ? projectLabels?.[item.projectId]
@@ -583,7 +606,7 @@ export function ConversationList({
                       active={activeId === item.id}
                       busy={busy}
                       unread={unread.has(item.id)}
-                      selecting={false}
+                      selecting={selecting}
                       selected={selected.has(item.id)}
                       editing={editing === item.id}
                       onRename={(title) => onUpdate(item.id, { title })}
@@ -593,6 +616,10 @@ export function ConversationList({
                         )
                       }
                       onSelect={(event) => {
+                        if (selecting) {
+                          toggle([item.id]);
+                          return;
+                        }
                         if (event.shiftKey) {
                           const rangeButtons = [
                             ...document.querySelectorAll<HTMLButtonElement>(
@@ -710,10 +737,19 @@ export function ConversationList({
                                 },
                               },
                               {
-                                label: t("conversations.archive"),
+                                label: t(
+                                  archived
+                                    ? "conversations.restore"
+                                    : "conversations.archive",
+                                ),
                                 icon: Archive,
                                 separatorBefore: true,
                                 onSelect: () => batch(selectedIds, "archive"),
+                              },
+                              {
+                                label: t("conversations.delete"),
+                                icon: Trash2,
+                                onSelect: () => batch(selectedIds, "delete"),
                               },
                             ]
                           : undefined
