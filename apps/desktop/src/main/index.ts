@@ -26,7 +26,7 @@ import { NativeNetworkAdapter } from "./platform/native-network";
 import { storageSource, measureNativeStorage } from "./platform/storage-source";
 import { existsSync, mkdirSync } from "node:fs";
 import { profilePaths } from "./infrastructure/profile-paths";
-import { migrateYomniProfile } from "./infrastructure/yomni-migration";
+import { migrateYomniProfile, pluginRegistryMigrationMarker } from "./infrastructure/yomni-migration";
 import {
   restoredWindow,
   trackWorkspaceWindow,
@@ -130,8 +130,10 @@ const requestedProfile = process.env.YOMNI_DATA_DIR || process.env.YOMNI_TEST_DA
 const explicitProfile = requestedProfile && resolve(requestedProfile) !== join(home, ".yomni") ? requestedProfile : undefined;
 const legacyProfile = explicitProfile || join(home, ".pal");
 let holdingLegacyProfile = false;
-if (existsSync(legacyProfile) && !existsSync(join(explicitProfile || join(home, ".yomni"), ".yomni-migration-v1.json"))) {
-  app.setPath("userData", profilePaths(legacyProfile).electron);
+const selectedProfile = explicitProfile || join(home, ".yomni");
+const profileToLock = existsSync(join(selectedProfile, ".yomni-migration-v1.json")) ? selectedProfile : legacyProfile;
+if (existsSync(profileToLock) && (!existsSync(join(selectedProfile, ".yomni-migration-v1.json")) || !existsSync(join(selectedProfile, pluginRegistryMigrationMarker)))) {
+  app.setPath("userData", profilePaths(profileToLock).electron);
   holdingLegacyProfile = app.requestSingleInstanceLock();
   if (!holdingLegacyProfile) {
     dialog.showErrorBox("Yomni upgrade", "Close the application using this profile, then restart Yomni to migrate your data.");

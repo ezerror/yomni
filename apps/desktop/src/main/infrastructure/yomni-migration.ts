@@ -18,9 +18,12 @@ import {
 import { randomUUID, createHash } from "node:crypto";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { parse, stringify } from "yaml";
-import { parsePluginPackage } from "@yomni/plugin-host";
+import { parsePluginPackage, parsePluginManifest } from "@yomni/plugin-host";
+import { isDeepStrictEqual } from "node:util";
+import { manifestFingerprint } from "../plugins/grant-ledger";
 
 const marker = ".yomni-migration-v1.json";
+export const pluginRegistryMigrationMarker = ".yomni-plugin-registry-v2.json";
 const contentFields = new Set([
   "text",
   "content",
@@ -47,7 +50,7 @@ const contentFields = new Set([
   "cells",
 ]);
 const identityFields =
-  /^(?:id|owner|ownerId|pluginId|provider|providers|providerId|executor|executorId|contract|permission|permissions|slot|slots|tool|toolId|tools|service|serviceId|kind|type|source|sourceId|frontend|command|commands|binding|bindings|selected|active|defaultAgent|agentId|lightThemeId|darkThemeId|palette|preset|key|manifest|extension|extensions|capabilities|requires|grants|plugins|members|enabled|disabled|references)$/i;
+  /^(?:id|owner|ownerId|pluginId|provider|providers|providerId|executor|executorId|contract|permission|permissions|slot|slots|tool|toolId|tools|service|serviceId|kind|type|source|sourceId|frontend|command|commands|binding|bindings|selected|active|defaultAgent|agentId|lightThemeId|darkThemeId|palette|preset|key|manifest|extension|extensions|capabilities|requires|grants|plugins|members|enabled|disabled|references|removedBundled|pendingConfigCleanup|pendingDataCleanup|pendingGrantRevocation|pendingCompositionDisable|bundleSelections)$/i;
 
 /** Used only at the upgrade boundary. Current contracts never emit PAL identities. */
 export function yomniIdentity(value: string): string {
@@ -63,6 +66,7 @@ export function migrateYomniMetadata(
   value: unknown,
   roots: readonly [string, string],
   field = "",
+  preferExisting = false,
 ): unknown {
   if (contentFields.has(field)) return value;
   if (typeof value === "string") {
@@ -83,18 +87,23 @@ export function migrateYomniMetadata(
     return value;
   }
   if (Array.isArray(value))
-    return value.map((item) => migrateYomniMetadata(item, roots, field));
+    return value.map((item) =>
+      migrateYomniMetadata(item, roots, field, preferExisting),
+    );
   if (!value || typeof value !== "object") return value;
   const entries = Object.entries(value);
   const result: Record<string, unknown> = Object.create(null);
   for (const [key, item] of entries) {
     const nextKey = yomniIdentity(key);
+    if (preferExisting && nextKey !== key && Object.hasOwn(value, nextKey))
+      continue;
     if (Object.hasOwn(result, nextKey))
       throw new Error("Conflicting old and new Yomni metadata keys");
     result[nextKey] = migrateYomniMetadata(
       item,
       roots,
       key.startsWith("pal.") ? field : key,
+      preferExisting,
     );
   }
   return result;
@@ -341,6 +350,186 @@ function renameIdentityDirectories(root: string) {
   }
 }
 
+/** Upgrade the host's authoritative installed registry, including profiles already upgraded by v1. */
+export function migrateYomniPluginRegistry(
+  root: string,
+  previousRoot: string,
+  destination = root,
+  generations: ReadonlyMap<string, string> = new Map(),
+) {
+  const completed = join(root, pluginRegistryMigrationMarker);
+  if (existsSync(completed)) return;
+  const directory = join(root, "data/plugins");
+  if (!existsSync(directory)) {
+    writeFileSync(completed, JSON.stringify({ version: 2, fresh: true }));
+    return;
+  }
+  if (
+    lstatSync(directory).isSymbolicLink() ||
+    realpathSync(directory) !== resolve(directory)
+  ) {
+    throw new Error(
+      "Move linked plugin metadata into the profile before upgrading its registry",
+    );
+  }
+  const journalFile = join(directory, ".yomni-registry-transaction.json");
+  type Change = { name: string; before: string; after: string };
+  let transaction: { backup: string; changes: Change[] };
+  if (existsSync(journalFile)) {
+    transaction = JSON.parse(readFileSync(journalFile, "utf8"));
+  } else {
+    const names = readdirSync(directory).filter(
+      (name) =>
+        name.endsWith(".json") && lstatSync(join(directory, name)).isFile(),
+    );
+    const before = new Map(
+      names.map((name) => [name, readFileSync(join(directory, name), "utf8")]),
+    );
+    const next = new Map<string, any>(
+      [...before].map(([name, text]) => [
+        name,
+        migrateYomniMetadata(
+          JSON.parse(text),
+          [previousRoot, destination],
+          "",
+          true,
+        ),
+      ]),
+    );
+    const oldRegistry = JSON.parse(
+      before.get("plugins.json") ?? '{"installed":[]}',
+    );
+    const registry = next.get("plugins.json");
+    const oldGrants =
+      JSON.parse(before.get("plugins.json.grants.json") ?? '{"granted":{}}')
+        .granted ?? {};
+    const grants = next.get("plugins.json.grants.json")?.granted;
+    const installations = join(directory, "market/installations");
+    const receipts = existsSync(installations)
+      ? readdirSync(installations)
+          .filter((name) => /^[a-f0-9]{64}$/.test(name))
+          .map((digest) => {
+            const text = readFileSync(
+              join(installations, digest, "receipt.json"),
+            );
+            if (createHash("sha256").update(text).digest("hex") !== digest)
+              throw new Error(
+                "Installed receipt integrity mismatch during registry upgrade",
+              );
+            return { digest, receipt: JSON.parse(text.toString("utf8")) };
+          })
+      : [];
+    for (let index = 0; index < (oldRegistry.installed ?? []).length; index++) {
+      const old = oldRegistry.installed[index],
+        current = registry.installed[index];
+      const oldManifest = JSON.parse(old.manifest);
+      if (!old.package) {
+        current.manifest = JSON.stringify(
+          migrateYomniMetadata(oldManifest, [previousRoot, destination]),
+        );
+        continue;
+      }
+      const candidates = receipts.filter(
+        ({ receipt }) =>
+          receipt.id === yomniIdentity(old.id) &&
+          receipt.packageName === old.package.packageName &&
+          receipt.version === old.package.version &&
+          receipt.npmSha256 === old.package.archiveSha256,
+      );
+      const pinned = generations.get(old.package.digest) ?? old.package.digest;
+      const exact = candidates.filter(
+        (candidate) => candidate.digest === pinned,
+      );
+      const matches = exact.length ? exact : candidates;
+      if (matches.length !== 1)
+        throw new Error(
+          "Cannot uniquely match the retained installed package during Yomni registry upgrade",
+        );
+      const { digest, receipt } = matches[0]!;
+      const renamed = JSON.stringify(oldManifest)
+        .replace(/\bpal\b|pal(?=[A-Z_])/g, "yomni")
+        .replace(/Pal(?=[A-Z_]|\b)/g, "Yomni")
+        .replace(/\bPAL\b/g, "Yomni");
+      if (
+        !isDeepStrictEqual(
+          JSON.parse(JSON.stringify(parsePluginManifest(JSON.parse(renamed)))),
+          receipt.manifest,
+        )
+      )
+        throw new Error(
+          "Installed declarations changed beyond the Yomni identity upgrade; the original registry was preserved",
+        );
+      current.id = receipt.id;
+      current.directory = join(
+        destination,
+        "data/plugins/market/installations",
+        digest,
+        "node_modules",
+        receipt.packageName,
+      );
+      current.manifest = JSON.stringify(receipt.manifest);
+      current.package.digest = digest;
+      if (
+        grants &&
+        (current.id === old.id || !Object.hasOwn(oldGrants, current.id)) &&
+        oldGrants[old.id] === manifestFingerprint(oldManifest) &&
+        !(oldRegistry.pendingGrantRevocation ?? []).includes(old.id)
+      ) {
+        grants[current.id] = manifestFingerprint(receipt.manifest);
+      }
+    }
+    const changes = [...before].flatMap(([name, text]) => {
+      const value = next.get(name);
+      return isDeepStrictEqual(JSON.parse(text), value)
+        ? []
+        : [
+            {
+              name,
+              before: text,
+              after: JSON.stringify(value, null, 2) + "\n",
+            },
+          ];
+    });
+    const backup = "registry-backup-" + randomUUID();
+    mkdirSync(join(directory, backup));
+    for (const change of changes)
+      writeFileSync(join(directory, backup, change.name), change.before, {
+        flag: "wx",
+      });
+    transaction = { backup, changes };
+    writeFileSync(journalFile, JSON.stringify(transaction), { flag: "wx" });
+  }
+  for (const change of transaction.changes) {
+    if (
+      change.name !== change.name.split(/[/\\]/).pop() ||
+      !change.name.endsWith(".json")
+    )
+      throw new Error("Invalid Yomni registry transaction target");
+    const file = join(directory, change.name),
+      current = readFileSync(file, "utf8");
+    if (current !== change.before && current !== change.after)
+      throw new Error(
+        "Plugin registry changed during upgrade; close other instances and retry",
+      );
+  }
+  for (const change of transaction.changes) {
+    const file = join(directory, change.name);
+    if (readFileSync(file, "utf8") === change.after) continue;
+    const temporary = file + ".pending-" + randomUUID();
+    writeFileSync(temporary, change.after, { flag: "wx" });
+    renameSync(temporary, file);
+  }
+  writeFileSync(
+    completed,
+    JSON.stringify({
+      version: 2,
+      backup: transaction.backup,
+      completedAt: new Date().toISOString(),
+    }),
+  );
+  unlinkSync(journalFile);
+}
+
 function transformProfile(stage: string, source: string, destination: string) {
   const roots = [source, destination] as const;
   rebaseLinks(stage, source);
@@ -438,6 +627,7 @@ function transformProfile(stage: string, source: string, destination: string) {
   ])
     if (existsSync(join(stage, directory)))
       renameIdentityDirectories(join(stage, directory));
+  migrateYomniPluginRegistry(stage, source, destination, hashes);
 }
 
 /** Copy, verify the source stayed unchanged, then atomically publish. The original is retained. */
@@ -448,7 +638,13 @@ function performProfileMigration(
 ): string {
   const destination = resolve(explicit || join(home, ".yomni"));
   const oldDefault = join(home, ".pal");
-  if (existsSync(join(destination, marker))) return destination;
+  if (existsSync(join(destination, marker))) {
+    const previous = JSON.parse(
+      readFileSync(join(destination, marker), "utf8"),
+    );
+    migrateYomniPluginRegistry(destination, previous.source ?? destination);
+    return destination;
+  }
   const populated =
     existsSync(destination) && readdirSync(destination).length > 0;
   const source = populated
@@ -462,6 +658,7 @@ function performProfileMigration(
       join(destination, marker),
       JSON.stringify({ version: 1, fresh: true }),
     );
+    migrateYomniPluginRegistry(destination, destination);
     return destination;
   }
   if (source === destination) {
@@ -489,6 +686,7 @@ function performProfileMigration(
         join(destination, marker),
         JSON.stringify({ version: 1, source, unchanged: true }),
       );
+      migrateYomniPluginRegistry(destination, destination);
       return destination;
     }
   }
@@ -542,7 +740,11 @@ export function migrateYomniProfile(
   beforePublish?: () => void,
 ): string {
   const destination = resolve(explicit || join(home, ".yomni"));
-  if (existsSync(join(destination, marker))) return destination;
+  if (
+    existsSync(join(destination, marker)) &&
+    existsSync(join(destination, pluginRegistryMigrationMarker))
+  )
+    return destination;
   mkdirSync(dirname(destination), { recursive: true });
   const lock = destination + ".migration.lock";
   if (existsSync(lock)) {
