@@ -261,6 +261,29 @@
           }
         },
         {
+          "id": "yomni.skills.catalog.market",
+          "title": "Browse and search the skill market",
+          "description": "Browse featured skills and search skills.sh",
+          "group": {
+            "id": "yomni.skills",
+            "title": "Skills",
+            "locales": { "zh": { "title": "技能" } }
+          },
+          "locales": {
+            "zh": {
+              "title": "浏览和搜索技能市场",
+              "description": "浏览精选技能并搜索 skills.sh"
+            }
+          },
+          "effect": "read",
+          "scope": "global",
+          "target": {
+            "kind": "service-method",
+            "contract": "yomni.skills.catalog",
+            "operation": "market"
+          }
+        },
+        {
           "id": "yomni.skills.catalog.list",
           "title": "Read available skills",
           "description": "Read available skills",

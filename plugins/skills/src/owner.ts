@@ -25,6 +25,7 @@ interface Candidate {
   readonly owner: string;
   readonly origin: SkillView["origin"];
   readonly priority: number;
+  readonly installSource?: string;
   readonly local?: LocalSkill;
   readonly plugin?: PluginSkill;
 }
@@ -154,6 +155,7 @@ export class SkillsOwner {
         owner: this.host.pluginId,
         origin: "installed",
         priority: installed.resource ? 200 : 50,
+        ...(installed.source ? { installSource: installed.source } : {}),
       });
     }
     for (const plugin of await this.sources.list(scope))
@@ -254,6 +256,9 @@ export class SkillsOwner {
           revision: entry.revision,
           owner: entry.owner,
           origin: entry.origin,
+          ...(entry.installSource
+            ? { installSource: entry.installSource }
+            : {}),
           shadowed,
           enabled: settings.scopeEnabled && !shadowed,
           ...settings,

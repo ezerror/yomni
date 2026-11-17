@@ -57,7 +57,14 @@ export async function extractZip(
   path: string,
   destination: string,
   signal: AbortSignal,
-  limits = { maxEntries: 2000, maxBytes: PACKAGE_LIMIT },
+  limits: {
+    maxEntries: number;
+    maxBytes: number;
+    deferSpecialFiles?: boolean;
+  } = {
+    maxEntries: 2000,
+    maxBytes: PACKAGE_LIMIT,
+  },
 ) {
   const zip = await new Promise<yauzl.ZipFile>((resolve, reject) =>
     yauzl.open(
@@ -69,6 +76,7 @@ export async function extractZip(
   let total = 0,
     count = 0;
   const seen = new Set<string>();
+  const unsupported: string[] = [];
   await new Promise<void>((resolve, reject) => {
     const fail = (error: unknown) => {
       zip.close();
@@ -93,8 +101,15 @@ export async function extractZip(
         if (seen.has(key)) throw new Error("Duplicate package path");
         seen.add(key);
         const mode = (entry.externalFileAttributes >>> 16) & 0xf000;
-        if (mode && mode !== 0x8000 && mode !== 0x4000)
-          throw new Error("Package links and special files are not supported");
+        if (mode && mode !== 0x8000 && mode !== 0x4000) {
+          if (!limits.deferSpecialFiles)
+            throw new Error(
+              "Package links and special files are not supported",
+            );
+          unsupported.push(target);
+          zip.readEntry();
+          return;
+        }
         if (entry.fileName.endsWith("/"))
           await mkdir(target, { recursive: true });
         else {
@@ -129,6 +144,7 @@ export async function extractZip(
     if (signal.aborted) fail(signal.reason);
     else zip.readEntry();
   });
+  return unsupported;
 }
 export async function copyPackage(
   source: string,

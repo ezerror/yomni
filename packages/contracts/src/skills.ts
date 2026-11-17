@@ -81,6 +81,23 @@ export interface SkillView extends SkillMetadata {
   readonly scopeEnabled: boolean;
   readonly scopeSource: PreferenceScopeSource | "default";
   readonly scopeOverride: boolean | null;
+  readonly installSource?: string;
+}
+export interface SkillMarketEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string;
+  readonly locales?: MetadataLocales;
+  /** Public GitHub repository, formatted as owner/repo. */
+  readonly repository: string;
+  /** Source accepted by the reviewed skill installer. */
+  readonly source: string;
+  readonly url: string;
+  readonly installs?: number;
+}
+export interface SkillMarketSnapshot {
+  readonly entries: readonly SkillMarketEntry[];
+  readonly source: "featured" | "skills.sh";
 }
 export interface SkillInstallPlan {
   readonly id: string;
@@ -115,6 +132,7 @@ export interface SkillRoot {
   readonly path: string;
 }
 export interface SkillsOperations {
+  market(query?: string): Promise<SkillMarketSnapshot>;
   list(discovery?: SkillDiscovery): Promise<readonly SkillView[]>;
   refresh(discovery?: SkillDiscovery): Promise<readonly SkillView[]>;
   read(

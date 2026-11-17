@@ -480,11 +480,13 @@ it("installs reviewed immutable bytes atomically and persists its own registrati
   expect((await h.client.list())[0]).toMatchObject({
     id: result.skillId,
     enabled: false,
+    installSource: source,
   });
   await h.client.setEnabled([result.skillId], true);
   expect(await h.client.read(result.skillId)).toContain("REVIEWED");
   await h.runtime.close();
   const reopened = await fixture({ root: h.root });
+  expect((await reopened.client.list())[0]?.installSource).toBe(source);
   expect(await reopened.client.read(result.skillId)).toContain("REVIEWED");
 });
 
@@ -575,8 +577,21 @@ it("uses ordinary tools and prompt providers in the plain kernel without host re
   expect(prompts[0]?.text).not.toContain("TASK INSTRUCTIONS");
 });
 
+it("loads a document larger than 20 KB such as the featured presentation skill", async () => {
+  const h = await fixture();
+  const body = "Follow the presentation instructions.\n".repeat(800);
+  const path = await skill(join(h.root, "large-document"), "pptx", body);
+  await h.client.addRoot(dirname(path));
+  const entry = (await h.client.list()).find((item) => item.name === "pptx")!;
+  expect(await h.client.read(entry.id)).toContain(body);
+});
+
 it("checks network authority before a download and cannot widen a narrowed read budget", async () => {
   const h = await fixture();
+  expect((await h.client.market()).entries.length).toBeGreaterThan(0);
+  await expect(h.client.market("pdf")).rejects.toThrow(
+    /permission|Permission|authorized/,
+  );
   await expect(
     h.client.resolve({ source: "https://example.invalid/skill.zip" }),
   ).rejects.toThrow(/network access/);
@@ -585,6 +600,43 @@ it("checks network authority before a download and cannot widen a narrowed read 
       h.client.read("anything"),
     ),
   ).rejects.toThrow(/permission|Permission|authorized/);
+});
+
+it("searches through the public catalog with network authority while preserving a narrowed caller budget", async () => {
+  const h = await fixture({
+    permissions: [
+      "yomni.skills.read",
+      "yomni.skills.manage",
+      "yomni.storage.read",
+      "yomni.storage.write",
+      "yomni.fs.read",
+      "yomni.fs.write",
+      "yomni.network.fetch",
+    ],
+  });
+  const search = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({
+      skills: [
+        { id: "example/skills/pdf", source: "example/skills", name: "pdf" },
+      ],
+    }),
+  );
+  expect((await h.client.market("pdf")).entries[0]?.source).toBe(
+    "example/skills@pdf",
+  );
+  await expect(
+    h.host.withCallPolicy!({ permissionBudget: ["yomni.skills.read"] }, () =>
+      h.client.market("pdf"),
+    ),
+  ).rejects.toThrow(/permission|Permission|authorized/);
+  expect(search).toHaveBeenCalledTimes(1);
+  expect(
+    (
+      await h.host.withCallPolicy!({ readOnly: true }, () =>
+        h.client.market("pdf"),
+      )
+    ).entries,
+  ).toHaveLength(1);
 });
 
 it("validates local source references through an ordinary provider before advertising and reading them", async () => {

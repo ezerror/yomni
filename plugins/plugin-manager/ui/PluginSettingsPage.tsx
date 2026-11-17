@@ -35,6 +35,9 @@ import { PluginOperationNotice } from "./PluginOperationNotice";
 import { SettingsPage } from "@yomni/ui/settings";
 import { newlyInstalledPlugins } from "./plugin-install-result";
 import { usePluginActions } from "./plugin-api";
+import { SkillMarketPage } from "./SkillMarketPage";
+import { SkillCatalog } from "./SkillCatalog";
+import { useSkillLibrary } from "./useSkillLibrary";
 
 type Tab = "plugin" | "skill";
 export function PluginSettingsPage({
@@ -52,8 +55,22 @@ export function PluginSettingsPage({
   const { i18n } = useTranslation();
   const [manageId, setManageId] = useState<string | undefined>(initialPluginId);
   const [installedIds, setInstalledIds] = useState<string[]>([]);
+  const [discoverKind, setDiscoverKind] = useState<Tab>("plugin");
+  const [installedKind, setInstalledKind] = useState<Tab>("plugin");
   const [actionsHost, setActionsHost] = useState<HTMLDivElement | null>(null);
   const zh = i18n.language.startsWith("zh");
+  const discoverFilter = (
+    <Tabs
+      variant="quiet"
+      value={discoverKind}
+      onValueChange={(value) => setDiscoverKind(value as Tab)}
+    >
+      <TabsList aria-label={zh ? "扩展类型" : "Extension type"}>
+        <TabsTrigger value="plugin">{zh ? "插件" : "Plugins"}</TabsTrigger>
+        <TabsTrigger value="skill">{zh ? "技能" : "Skills"}</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  );
   return (
     <UiProvider className="plugin-settings-view yomni-settings-codex">
       <ManagementHeader
@@ -94,15 +111,27 @@ export function PluginSettingsPage({
           actionsHost={actionsHost}
           installedIds={installedIds}
           onInstallPromptDone={() => setInstalledIds([])}
+          initialTab={installedKind}
+        />
+      ) : page === "discover" && discoverKind === "skill" ? (
+        <SkillMarketPage
+          filters={discoverFilter}
+          actionsHost={actionsHost}
+          onManage={() => {
+            setInstalledKind("skill");
+            setPage("installed");
+          }}
         />
       ) : (
         <PluginMarketPage
           key={page}
           projectId={projectId}
           updates={page === "updates"}
+          extensionFilter={page === "discover" ? discoverFilter : undefined}
           onInstalled={(id, prompt = false) => {
             setInstalledIds(prompt && id ? [id] : []);
             setManageId(id);
+            setInstalledKind("plugin");
             setPage("installed");
           }}
         />
@@ -116,6 +145,7 @@ function InstalledPluginsPage({
   initialId,
   installedIds,
   onInstallPromptDone,
+  initialTab,
   actionsHost,
 }: {
   projectId: string;
@@ -124,6 +154,7 @@ function InstalledPluginsPage({
   actionsHost: HTMLDivElement | null;
   installedIds: string[];
   onInstallPromptDone(): void;
+  initialTab: Tab;
 }): React.JSX.Element {
   const platform = useApplicationPlatform();
   const { pluginApi, pluginMarketApi, pluginRevisionApi } = usePluginActions();
@@ -131,7 +162,9 @@ function InstalledPluginsPage({
   const { snapshot, busy, pendingPluginIds, errorCause, clearError, perform } =
     usePluginSettings(projectId, sessionId);
   const configurationScope = { projectId: null };
-  const [tab, setTab] = useState<Tab>("plugin");
+  const [tab, setTab] = useState<Tab>(initialTab);
+  const skillLibrary = useSkillLibrary();
+  const [skillSelected, setSkillSelected] = useState<string>();
   const [query, setQuery] = useState("");
   const [uninstallTarget, setUninstallTarget] = useState<{
     id: string;
@@ -222,8 +255,7 @@ function InstalledPluginsPage({
   const catalogIds = new Set(catalogEntries.map((item) => item.manifest.id));
   const counts = {
     plugin: catalogEntries.length,
-    skill: snapshot.plugins.filter((item) => item.manifest.kind === "skill")
-      .length,
+    skill: skillLibrary.skills.length,
   };
   // Search the plugin id as well: names are localized, so a user looking for a
   // builtin by its stable id ("openers") would otherwise find nothing once the
@@ -260,6 +292,7 @@ function InstalledPluginsPage({
       {actionsHost &&
         !detail &&
         !selected &&
+        !skillSelected &&
         createPortal(
           <Menu
             className="extension-add-menu-trigger"
@@ -274,7 +307,9 @@ function InstalledPluginsPage({
             items={[
               {
                 label: t("plugins.installPackage", {
-                  defaultValue: "安装插件包…",
+                  defaultValue: i18n.language.startsWith("zh")
+                    ? "安装插件包…"
+                    : "Install plugin package…",
                 }),
                 onSelect: () => importPlugin(packagePreparation.importPackage),
               },
@@ -286,7 +321,14 @@ function InstalledPluginsPage({
                 label: t("extensions.importSkill"),
                 onSelect: () =>
                   void perform(() =>
-                    pluginApi.importSkill(undefined, configurationScope),
+                    (async () => {
+                      await pluginApi.importSkill(
+                        undefined,
+                        configurationScope,
+                      );
+                      await skillLibrary.refresh();
+                      setTab("skill");
+                    })(),
                   ),
               },
             ]}
@@ -620,123 +662,143 @@ function InstalledPluginsPage({
         />
       ) : (
         <>
-          <CollectionToolbar
-            layout="inline"
-            className="extension-collection-toolbar"
-            filters={
-              <Tabs
-                variant="quiet"
-                value={tab}
-                onValueChange={(value) => setTab(value as Tab)}
-              >
-                <TabsList aria-label={t("plugins.title")}>
-                  {(["plugin", "skill"] as const).map((value) => (
-                    <TabsTrigger
-                      key={value}
-                      value={value}
-                      count={counts[value]}
-                    >
-                      {t(`extensions.tab.${value}`)}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-            }
-            search={
-              <Input
-                label={t("extensions.search")}
-                hideLabel
-                leftIcon={<Search size={14} />}
-                placeholder={
-                  i18n.language.startsWith("zh")
-                    ? "搜索已安装的扩展"
-                    : "Search installed extensions"
-                }
-                value={query}
-                onChange={setQuery}
+          {!skillSelected && (
+            <CollectionToolbar
+              layout="inline"
+              className="extension-collection-toolbar"
+              filters={
+                <Tabs
+                  variant="quiet"
+                  value={tab}
+                  onValueChange={(value) => {
+                    setTab(value as Tab);
+                    setSkillSelected(undefined);
+                  }}
+                >
+                  <TabsList aria-label={t("plugins.title")}>
+                    {(["plugin", "skill"] as const).map((value) => (
+                      <TabsTrigger
+                        key={value}
+                        value={value}
+                        count={counts[value]}
+                      >
+                        {t(`extensions.tab.${value}`)}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+              }
+              search={
+                <Input
+                  label={t("extensions.search")}
+                  hideLabel
+                  leftIcon={<Search size={14} />}
+                  placeholder={
+                    i18n.language.startsWith("zh")
+                      ? "搜索已安装的扩展"
+                      : "Search installed extensions"
+                  }
+                  value={query}
+                  onChange={setQuery}
+                />
+              }
+            />
+          )}
+          {tab === "skill" ? (
+            <SkillCatalog
+              library={skillLibrary}
+              query={query}
+              selected={skillSelected}
+              onSelect={setSkillSelected}
+            />
+          ) : (
+            <>
+              <PluginConfigurationNotice
+                diagnostics={snapshot.configurationDiagnostics}
               />
-            }
-          />
-          <PluginConfigurationNotice
-            diagnostics={snapshot.configurationDiagnostics}
-          />
-          {snapshot.errors.map((item) => (
-            <div className="extension-load-error" key={item.id}>
-              <div className="extension-error-content">
-                <strong>{item.id}</strong>
-                <span className="extension-error-badge">
-                  {t("plugins.loadFailed", { defaultValue: "加载失败" })}
-                </span>
-                <p>
-                  {item.message.includes("Plugin ID changed")
-                    ? i18n.language.startsWith("zh")
-                      ? "插件源文件中的 ID 已改变，旧注册无法加载。可以移除旧注册后重新导入该插件。"
-                      : "The plugin source now has a different ID. Remove the old registration, then import the plugin again."
-                    : item.message.includes("Plugin manifest changed")
-                      ? t("plugins.manifestChanged", {
-                          defaultValue:
-                            "插件配置已更新，请移除后重新导入，再确认新的权限。",
-                        })
-                      : item.message.includes("configured but not installed")
+              {snapshot.errors.map((item) => (
+                <div className="extension-load-error" key={item.id}>
+                  <div className="extension-error-content">
+                    <strong>{item.id}</strong>
+                    <span className="extension-error-badge">
+                      {t("plugins.loadFailed", { defaultValue: "加载失败" })}
+                    </span>
+                    <p>
+                      {item.message.includes("Plugin ID changed")
                         ? i18n.language.startsWith("zh")
-                          ? "配置引用的插件尚未安装，请从插件市场安装；原有配置会保留。"
-                          : "A configured plugin is not installed. Install it from the market; existing settings are retained."
-                        : t("plugins.loadErrorHint", {
-                            defaultValue:
-                              "插件暂时无法加载，请查看详情或重新导入。",
-                          })}
-                </p>
-                <details>
-                  <summary>
-                    {t("plugins.errorDetails", { defaultValue: "技术详情" })}
-                  </summary>
-                  <code>{item.message}</code>
-                </details>
-              </div>
-              {!item.id.startsWith("composition:") && (
-                <div className="extension-error-actions">
-                  {item.message.includes("Plugin ID changed") && (
-                    <Button
-                      variant="primary"
-                      size="small"
-                      disabled={busy}
-                      onClick={() => {
-                        setReimportError("");
-                        setReimportId(item.id);
-                      }}
-                    >
-                      {i18n.language.startsWith("zh")
-                        ? "按新 ID 重新导入"
-                        : "Import with new ID"}
-                    </Button>
+                          ? "插件源文件中的 ID 已改变，旧注册无法加载。可以移除旧注册后重新导入该插件。"
+                          : "The plugin source now has a different ID. Remove the old registration, then import the plugin again."
+                        : item.message.includes("Plugin manifest changed")
+                          ? t("plugins.manifestChanged", {
+                              defaultValue:
+                                "插件配置已更新，请移除后重新导入，再确认新的权限。",
+                            })
+                          : item.message.includes(
+                                "configured but not installed",
+                              )
+                            ? i18n.language.startsWith("zh")
+                              ? "配置引用的插件尚未安装，请从插件市场安装；原有配置会保留。"
+                              : "A configured plugin is not installed. Install it from the market; existing settings are retained."
+                            : t("plugins.loadErrorHint", {
+                                defaultValue:
+                                  "插件暂时无法加载，请查看详情或重新导入。",
+                              })}
+                    </p>
+                    <details>
+                      <summary>
+                        {t("plugins.errorDetails", {
+                          defaultValue: "技术详情",
+                        })}
+                      </summary>
+                      <code>{item.message}</code>
+                    </details>
+                  </div>
+                  {!item.id.startsWith("composition:") && (
+                    <div className="extension-error-actions">
+                      {item.message.includes("Plugin ID changed") && (
+                        <Button
+                          variant="primary"
+                          size="small"
+                          disabled={busy}
+                          onClick={() => {
+                            setReimportError("");
+                            setReimportId(item.id);
+                          }}
+                        >
+                          {i18n.language.startsWith("zh")
+                            ? "按新 ID 重新导入"
+                            : "Import with new ID"}
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        size="small"
+                        disabled={busy}
+                        onClick={() => remove(item.id, "failed")}
+                      >
+                        {item.message.includes("Plugin ID changed")
+                          ? i18n.language.startsWith("zh")
+                            ? "移除旧安装记录"
+                            : "Remove old record"
+                          : t("plugins.remove")}
+                      </Button>
+                    </div>
                   )}
-                  <Button
-                    variant="outline"
-                    size="small"
-                    disabled={busy}
-                    onClick={() => remove(item.id, "failed")}
-                  >
-                    {item.message.includes("Plugin ID changed")
-                      ? i18n.language.startsWith("zh")
-                        ? "移除旧安装记录"
-                        : "Remove old record"
-                      : t("plugins.remove")}
-                  </Button>
                 </div>
+              ))}
+              <ExtensionList
+                plugins={plugins}
+                catalog={snapshot.plugins}
+                busy={busy}
+                pendingPluginIds={pendingPluginIds}
+                enabled={enabled}
+                onSelect={setSelected}
+                onTogglePlugin={toggle}
+              />
+              {!plugins.length && (
+                <DialogNotice>{t("extensions.empty")}</DialogNotice>
               )}
-            </div>
-          ))}
-          <ExtensionList
-            plugins={plugins}
-            catalog={snapshot.plugins}
-            busy={busy}
-            pendingPluginIds={pendingPluginIds}
-            enabled={enabled}
-            onSelect={setSelected}
-            onTogglePlugin={toggle}
-          />
-          {!plugins.length && (
-            <DialogNotice>{t("extensions.empty")}</DialogNotice>
+            </>
           )}
         </>
       )}

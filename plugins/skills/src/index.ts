@@ -27,6 +27,7 @@ import { assertServiceCallPermissions } from "@yomni/plugin-sdk";
 import manifest from "../yomni-manifest.json";
 import { SkillsOwner } from "./owner";
 import { SkillInstaller } from "./installer";
+import { skillMarket } from "./market";
 
 const text = z.string().min(1).max(500);
 const discovery = z
@@ -205,6 +206,21 @@ export const activate: PluginModule["activate"] = async (host) => {
       "yomni.skills.catalog": {
         ...SKILL_CATALOG_CONTRACT,
         methods: {
+          market: method(
+            ["yomni.skills.read"],
+            async (input, context) => {
+              const { query } = z
+                .object({ query: z.string().trim().max(200).default("") })
+                .strict()
+                .parse(input);
+              if (query)
+                assertServiceCallPermissions(context, ["yomni.network.fetch"], {
+                  readOnly: true,
+                });
+              return skillMarket(query, context.signal);
+            },
+            20000,
+          ),
           list: method(["yomni.skills.read"], async (input, context) =>
             owner.list(discoveryData(input), callScope(context)),
           ),

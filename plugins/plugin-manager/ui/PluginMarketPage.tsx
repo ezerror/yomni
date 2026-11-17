@@ -48,10 +48,12 @@ export function PluginMarketPage({
   projectId,
   updates,
   onInstalled,
+  extensionFilter,
 }: {
   projectId: string;
   updates: boolean;
   onInstalled: (id?: string, prompt?: boolean) => void;
+  extensionFilter?: React.ReactNode;
 }) {
   const platform = useApplicationPlatform();
   const services = useApplicationServices();
@@ -708,33 +710,36 @@ export function PluginMarketPage({
               />
             }
             filters={
-              <div
-                className="market-categories"
-                role="group"
-                aria-label={zh ? "插件分类" : "Category"}
-              >
-                {[
-                  "all",
-                  ...new Set(
-                    (catalog?.entries ?? [])
-                      .map((entry) => entry.manifest.category)
-                      .filter((value): value is string => !!value),
-                  ),
-                ].map((value) => (
-                  <Button
-                    key={value}
-                    variant={category === value ? "primary" : "quiet"}
-                    aria-pressed={category === value}
-                    onClick={() => setCategory(value)}
-                  >
-                    {value === "all"
-                      ? zh
-                        ? "全部"
-                        : "All"
-                      : categoryLabel(value)}
-                  </Button>
-                ))}
-              </div>
+              <>
+                {extensionFilter}
+                <div
+                  className="market-categories"
+                  role="group"
+                  aria-label={zh ? "插件分类" : "Category"}
+                >
+                  {[
+                    "all",
+                    ...new Set(
+                      (catalog?.entries ?? [])
+                        .map((entry) => entry.manifest.category)
+                        .filter((value): value is string => !!value),
+                    ),
+                  ].map((value) => (
+                    <Button
+                      key={value}
+                      variant={category === value ? "primary" : "quiet"}
+                      aria-pressed={category === value}
+                      onClick={() => setCategory(value)}
+                    >
+                      {value === "all"
+                        ? zh
+                          ? "全部"
+                          : "All"
+                        : categoryLabel(value)}
+                    </Button>
+                  ))}
+                </div>
+              </>
             }
           />
           <div className="market-results-label">

@@ -1516,6 +1516,34 @@
 .plugin-settings-view > .extension-manager > .yomni-settings-heading {
   display: none;
 }
+.skill-market-detail-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-block: 16px;
+}
+.skill-market a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--yomni-reference-color);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.skill-market a:hover {
+  text-decoration: underline;
+}
+.skill-market-grid .yomni-card-title,
+.skill-library-list .yomni-manage-item-copy > strong {
+  overflow-wrap: anywhere;
+}
+.skill-market-loading {
+  padding-block: 16px;
+  color: var(--yomni-muted);
+  font-size: 12px;
+}
 @media (max-width: 640px) {
   .plugin-settings-view {
     --plugin-content-inset: 14px;

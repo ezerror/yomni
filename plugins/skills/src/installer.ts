@@ -109,6 +109,7 @@ export class SkillInstaller {
     }
     try {
       let packageRoot: string;
+      let unsupported: string[] = [];
       if (/^https?:\/\//i.test(source)) {
         const url = new URL(source),
           github =
@@ -136,7 +137,13 @@ export class SkillInstaller {
           );
           const unpacked = join(stage, "unpacked");
           await mkdir(unpacked);
-          await extractZip(zip, unpacked, signal);
+          // Repositories may contain unrelated linked CLI wrappers. Never extract links;
+          // validate them against the chosen skill directories after discovery instead.
+          unsupported = await extractZip(zip, unpacked, signal, {
+            maxEntries: 2000,
+            maxBytes: PACKAGE_LIMIT,
+            deferSpecialFiles: true,
+          });
           const roots = await readdir(unpacked);
           if (roots.length !== 1)
             throw new Error(
@@ -217,12 +224,16 @@ export class SkillInstaller {
       let roots = await findSkills(packageRoot, signal);
       if (selected) {
         const matches: string[] = [];
-        for (const root of roots)
-          if (
-            (await localSkill(join(root, "SKILL.md"))).metadata.name ===
-            selected
-          )
-            matches.push(root);
+        for (const root of roots) {
+          // Invalid documents elsewhere in a repository must not hide a valid selection.
+          const candidate = await localSkill(join(root, "SKILL.md")).catch(
+            () => {
+              signal.throwIfAborted();
+              return undefined;
+            },
+          );
+          if (candidate?.metadata.name === selected) matches.push(root);
+        }
         if (matches.length !== 1)
           throw new Error(
             "Choose one unambiguous skill name from the repository",
@@ -233,6 +244,16 @@ export class SkillInstaller {
         throw new Error(
           "Choose a package containing between one and twenty skills, or select a smaller subdirectory",
         );
+      for (const root of roots)
+        if (
+          unsupported.some((path) => {
+            const rel = relative(root, path);
+            return !rel || (!rel.startsWith("..") && !isAbsolute(rel));
+          })
+        )
+          throw new Error(
+            "The selected skill contains links or special files; choose a regular skill directory",
+          );
       const prepared: Plan[] = [];
       try {
         for (const root of roots) {
@@ -392,6 +413,7 @@ export class SkillInstaller {
               id: skill.metadata.id,
               file: skill.file,
               invocationId: skill.metadata.invocationId,
+              source: plan.view.source,
               scope: enabledScope,
               ...(target.workspaceResource
                 ? { resource: target.workspaceResource }
