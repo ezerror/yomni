@@ -67,7 +67,12 @@
 .yomni-sidebar-navigation-button[data-contains-active] {
   background: var(--yomni-soft);
 }
-.yomni-sidebar-navigation-menu > .yomni-menu-trigger {
+.yomni-sidebar-navigation-button[aria-expanded] > svg:last-child {
+  opacity: 0;
+}
+.yomni-sidebar-navigation
+  .yomni-sidebar-navigation-menu.yomni-menu-host
+  > .yomni-menu-trigger {
   position: absolute;
   right: 3px;
   top: 50%;
@@ -77,12 +82,23 @@
   min-height: 24px;
   padding: 0;
   opacity: 0;
+  pointer-events: none;
 }
-.yomni-sidebar-navigation-row:hover
-  > .yomni-sidebar-navigation-menu
+.yomni-sidebar-navigation-menu:is(
+    :hover,
+    :has(> :focus-visible),
+    :has(> .yomni-menu-trigger[aria-expanded="true"])
+  )
   > .yomni-menu-trigger,
-.yomni-sidebar-navigation-menu:focus-within > .yomni-menu-trigger {
+.yomni-sidebar-navigation-menu:is(
+    :hover,
+    :has(> :focus-visible),
+    :has(> .yomni-menu-trigger[aria-expanded="true"])
+  )
+  > .yomni-sidebar-navigation-button[aria-expanded]
+  > svg:last-child {
   opacity: 1;
+  pointer-events: auto;
 }
 .yomni-sidebar-navigation-children {
   margin-left: 15px;
