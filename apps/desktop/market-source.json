@@ -5,9 +5,6 @@
   "repositories": [
     "ezerror/yomni-bilibili-anime",
     "ezerror/yomni-boot-animation",
-    "ezerror/yomni-pomodoro-timer",
-    "ezerror/yomni-session-track",
-    "ezerror/yomni-showcase",
     "ezerror/yomni-thoughtdag",
     "ezerror/yomni-wallpaper-engine"
   ]

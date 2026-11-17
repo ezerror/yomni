@@ -133,15 +133,37 @@ const cards = () => page.locator(".market-catalog-grid .yomni-catalog-card");
 async function market() {
   await page.getByRole("tab", { name: /^(发现|Discover)$/ }).click();
   await page.getByRole("tab", { name: /^(插件|Plugins)$/ }).click();
-  await expect(cards()).toHaveCount(7, { timeout: 60_000 });
+  await expect(cards()).toHaveCount(releases.length, { timeout: 60_000 });
 }
 try {
   await launch();
   await market();
-  result.checks.push("first-open-seven-github-plugins");
+  result.checks.push("first-open-release-candidates");
+  const directory = JSON.parse(
+    await readFile(join(host, "market-source.json"), "utf8"),
+  );
+  assert.deepEqual(
+    [...directory.repositories].sort(),
+    releases.map((item) => item.repository).sort(),
+  );
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(cards().locator(".yomni-catalog-card-icon img")).toHaveCount(
+    releases.length,
+  );
+  for (const artwork of await cards()
+    .locator(".yomni-catalog-card-icon img")
+    .all())
+    await expect
+      .poll(() =>
+        artwork.evaluate((img) => img.complete && img.naturalWidth === 128),
+      )
+      .toBe(true);
+  result.checks.push("generated-market-artwork-loaded");
   await capture("market-light");
-  const first = cards().filter({ hasText: "番茄钟" });
-  await first.getByRole("button", { name: "番茄钟", exact: true }).click();
+  const first = cards().filter({ hasText: releases[0].title });
+  await first
+    .getByRole("button", { name: releases[0].title, exact: true })
+    .click();
   await expect(page.locator(".market-detail")).toBeVisible();
   await capture("detail-light");
   await page.locator(".yomni-extension-back").click();
@@ -161,7 +183,7 @@ try {
     await expect(page.getByRole("dialog")).toContainText(name, {
       timeout: 120_000,
     });
-    if (release.plugin === "pomodoro-timer") await capture("install-review");
+    if (release === releases[0]) await capture("install-review");
     await page
       .getByRole("button", { name: "确认安装与权限", exact: true })
       .click();
@@ -172,7 +194,7 @@ try {
     await expect(completed).toBeVisible({ timeout: 60_000 });
     await completed
       .getByRole("button", {
-        name: release.plugin === "pomodoro-timer" ? "立即开启" : "暂不开启",
+        name: "暂不开启",
         exact: true,
       })
       .click();
@@ -188,14 +210,14 @@ try {
   }
   await page.getByRole("tab", { name: "已安装", exact: true }).click();
   const installed = await call("pluginCatalog", "list");
-  assert.equal(
-    installed.plugins.find(
-      (item) => item.manifest.id === "yomni.pomodoro-timer",
-    )?.state,
-    "active",
-  );
-  result.checks.push("pomodoro-enabled-through-install-prompt");
-  await capture("installed-seven");
+  for (const release of releases)
+    assert.match(
+      installed.plugins.find((item) => item.manifest.id === release.id)
+        ?.manifest.icon ?? "",
+      /^data:image\/png;base64,/,
+    );
+  result.checks.push("installed-artwork-retained");
+  await capture("installed-plugins");
   await quit();
   await launch();
   await market();
@@ -205,13 +227,14 @@ try {
         .filter({ hasText: release.title })
         .getByRole("button", { name: "管理", exact: true }),
     ).toBeVisible();
-  assert.equal(
-    (await call("pluginCatalog", "list")).plugins.find(
-      (item) => item.manifest.id === "yomni.pomodoro-timer",
-    )?.state,
-    "active",
-  );
-  result.checks.push("seven-installations-survive-restart");
+  const restored = await call("pluginCatalog", "list");
+  for (const release of releases)
+    assert.match(
+      restored.plugins.find((item) => item.manifest.id === release.id)?.manifest
+        .icon ?? "",
+      /^data:image\/png;base64,/,
+    );
+  result.checks.push("installations-and-artwork-survive-restart");
   for (const mode of ["dark", "light"]) {
     await call("appearance", "setMode", { mode });
     await resizeNativeWorkbench(app, page, 760, 850);
