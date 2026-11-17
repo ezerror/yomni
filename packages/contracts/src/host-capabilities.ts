@@ -7,7 +7,7 @@ export const HOST_CAPABILITIES: Readonly<Record<string, number>> = {
   "yomni.plugins.bundle": 1,
   "yomni.host.attachments.extract-document": 1,
   "yomni.host.attachments.transcribe-audio": 1,
-  "yomni.ui.workbench.hostRenderer": 2,
+  "yomni.ui.workbench.hostRenderer": 3,
   "yomni.ui.workbench.openConversation": 1,
   "yomni.ui.workspace-mode": 1,
   "yomni.ui.workspace-mode.conversation-routing": 1,
@@ -235,7 +235,8 @@ export function requiredHostCapabilities(
       )
     )
       result[command.id] = 1;
-  if (manifest.promptSections?.length) result["yomni.plugin.promptSections"] = 1;
+  if (manifest.promptSections?.length)
+    result["yomni.plugin.promptSections"] = 1;
   if (manifest.connectors?.length) result["yomni.plugin.connectors"] = 1;
   if (
     Object.values(manifest.consumes ?? {}).some(

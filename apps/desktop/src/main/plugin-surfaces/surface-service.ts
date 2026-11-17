@@ -1,3 +1,4 @@
+import type { NativeWorkbenchSource } from "./native-workbench-source";
 import type { ComposerInputsClient } from "@yomni/plugin-sdk/composer";
 import { conversationPageContext } from "./conversation-page-context";
 import { randomUUID } from "node:crypto";
@@ -472,15 +473,39 @@ export class SurfaceService {
       this.composer!.commit({ binding, started }),
     );
   }
+  private nativeWorkbenchSource(entry: Surface): NativeWorkbenchSource {
+    if ("kind" in entry.request)
+      throw new Error("Native conversation workbench unavailable");
+    return {
+      owner: entry.owner,
+      projectId: entry.projectId,
+      request: entry.request,
+      parent: entry.parent,
+      signal: this.pageNativeScope(entry).signal,
+      pickedWorkspaceDirectories: (entry.pickedWorkspaceDirectories ??=
+        new Set()),
+      available: () =>
+        this.entries.get(entry.id) === entry && entry.visible !== false,
+    };
+  }
   async requestConversation(
     sender: WebContents,
     input: import("@yomni/contracts").NativeConversationInput,
-  ): Promise<import("@yomni/contracts").NativeConversationReceipt> {
+  ) {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (!entry || "kind" in entry.request)
-      throw new Error("Native conversation workbench unavailable");
+    if (!entry) throw new Error("Native conversation workbench unavailable");
+    return this.requestHostConversation(
+      this.nativeWorkbenchSource(entry),
+      input,
+    );
+  }
+  async requestHostConversation(
+    entry: NativeWorkbenchSource,
+    input: import("@yomni/contracts").NativeConversationInput,
+  ): Promise<import("@yomni/contracts").NativeConversationReceipt> {
+    entry.signal.throwIfAborted();
     const sourceRequest = entry.request;
     const initialDescriptor = this.plugins
       .uiList(entry.projectId, entry.request.sessionId)
@@ -488,14 +513,14 @@ export class SurfaceService {
         (item) => item.id === entry.request.id && item.owner === entry.owner,
       );
     if (
-      entry.visible === false ||
+      !entry.available() ||
       entry.parent.isDestroyed() ||
       initialDescriptor?.conversationView?.placement !== "workbench" ||
       !initialDescriptor.conversationView.nativeRequests ||
       !this.plugins.canReadHistory(entry.owner, entry.projectId)
     )
       throw new Error("Native conversation workbench unavailable");
-    const pageSignal = this.pageNativeScope(entry).signal;
+    const pageSignal = entry.signal;
     if (
       input.workspacePath &&
       (!isAbsolute(input.workspacePath) ||
@@ -517,7 +542,7 @@ export class SurfaceService {
       });
       if (confirmation.response !== 1)
         throw new Error("Workspace directory was not authorized");
-      (entry.pickedWorkspaceDirectories ??= new Set()).add(input.workspacePath);
+      entry.pickedWorkspaceDirectories.add(input.workspacePath);
     }
     if (!this.modelChoices)
       throw new Error(
@@ -550,8 +575,7 @@ export class SurfaceService {
           (item) => item.id === entry.request.id && item.owner === entry.owner,
         );
       if (
-        this.entries.get(entry.id) !== entry ||
-        entry.visible === false ||
+        !entry.available() ||
         entry.parent.isDestroyed() ||
         descriptor?.conversationView?.placement !== "workbench" ||
         !descriptor.conversationView.nativeRequests ||
@@ -609,7 +633,9 @@ export class SurfaceService {
       }
       const view = await this.requestUi({
         id: sourceRequest.id,
-        projectId: entry.projectId,
+        ...(entry.projectId && entry.projectId !== "independent"
+          ? { projectId: entry.projectId }
+          : {}),
         sessionId: sourceRequest.sessionId,
         locale: sourceRequest.locale,
       });
@@ -643,12 +669,14 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (
-      !entry ||
-      "kind" in entry.request ||
-      (entry.slot !== "yomni.ui.workbench" && entry.slot !== "yomni.ui.panel") ||
-      entry.visible === false
-    )
+    if (!entry) throw new Error("Native conversation workbench unavailable");
+    return this.pickHostWorkspaceDirectory(this.nativeWorkbenchSource(entry));
+  }
+  async pickHostWorkspaceDirectory(
+    entry: NativeWorkbenchSource,
+  ): Promise<string | null> {
+    entry.signal.throwIfAborted();
+    if (!entry.available() || entry.parent.isDestroyed())
       throw new Error("Native conversation workbench unavailable");
     const descriptor = this.plugins
       .uiList(entry.projectId, entry.request.sessionId)
@@ -665,9 +693,9 @@ export class SurfaceService {
       properties: ["openDirectory"],
     });
     if (result.canceled || !result.filePaths[0]) return null;
-    if (this.entries.get(entry.id) !== entry)
+    if (!entry.available())
       throw new Error("Native conversation workbench changed");
-    (entry.pickedWorkspaceDirectories ??= new Set()).add(result.filePaths[0]);
+    entry.pickedWorkspaceDirectories.add(result.filePaths[0]);
     return result.filePaths[0];
   }
   claimConversationRequest(
@@ -676,27 +704,31 @@ export class SurfaceService {
   ): Promise<void> {
     return this.nativeRequests.claim(parent.id, requestId);
   }
-  async listModels(
-    sender: WebContents,
-  ): Promise<
-    readonly import("@yomni/contracts/model-profiles").ModelConversationOption[]
-  > {
+  async listModels(sender: WebContents) {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (
-      !entry ||
-      "kind" in entry.request ||
-      !this.modelChoices ||
-      !this.plugins.canReadHistory(entry.owner, entry.projectId)
-    )
-      throw new Error("Model catalog unavailable");
+    if (!entry) throw new Error("Model catalog unavailable");
+    return this.listHostModels(this.nativeWorkbenchSource(entry));
+  }
+  async listHostModels(
+    entry: NativeWorkbenchSource,
+  ): Promise<
+    readonly import("@yomni/contracts/model-profiles").ModelConversationOption[]
+  > {
+    entry.signal.throwIfAborted();
     const descriptor = this.plugins
       .uiList(entry.projectId, entry.request.sessionId)
       .find(
         (item) => item.id === entry.request.id && item.owner === entry.owner,
       );
-    if (!descriptor?.conversationView?.nativeRequests)
+    if (
+      !entry.available() ||
+      entry.parent.isDestroyed() ||
+      !this.modelChoices ||
+      !descriptor?.conversationView?.nativeRequests ||
+      !this.plugins.canReadHistory(entry.owner, entry.projectId)
+    )
       throw new Error("Model catalog unavailable");
     return this.modelChoices.options();
   }
@@ -1285,7 +1317,11 @@ export class SurfaceService {
     const descriptor = settings
       ? this.plugins
           .settingsList(request.projectId, request.sessionId)
-          .map((item) => ({ ...item, owner: item.id, slot: "yomni.ui.settings" }))
+          .map((item) => ({
+            ...item,
+            owner: item.id,
+            slot: "yomni.ui.settings",
+          }))
           .find((item) => item.id === request.id)
       : this.plugins
           .uiList(projectId, request.sessionId)
@@ -2350,7 +2386,8 @@ export class SurfaceService {
     );
     if (
       !entry ||
-      (entry.slot !== "yomni.ui.workbench" && entry.slot !== "yomni.ui.panel") ||
+      (entry.slot !== "yomni.ui.workbench" &&
+        entry.slot !== "yomni.ui.panel") ||
       !this.plugins
         .uiList(entry.projectId, entry.request.sessionId)
         .some((item) => item.id === entry.request.id)
@@ -2734,7 +2771,11 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (!entry || entry.slot === "yomni.tool.approval" || "kind" in entry.request)
+    if (
+      !entry ||
+      entry.slot === "yomni.tool.approval" ||
+      "kind" in entry.request
+    )
       throw new Error("Panel action unavailable");
     const target = this.plugins
       .uiList(entry.projectId, entry.request.sessionId)
@@ -2768,7 +2809,11 @@ export class SurfaceService {
     const entry = [...this.entries.values()].find(
       (item) => item.view.webContents === sender,
     );
-    if (!entry || entry.slot === "yomni.tool.approval" || "kind" in entry.request)
+    if (
+      !entry ||
+      entry.slot === "yomni.tool.approval" ||
+      "kind" in entry.request
+    )
       throw new Error("File navigation unavailable");
     if (
       /^(?:[A-Za-z]:|[\\/])/.test(path) ||

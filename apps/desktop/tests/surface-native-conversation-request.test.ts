@@ -124,6 +124,95 @@ function fixture() {
   };
 }
 const closes: (() => Promise<void>)[] = [];
+
+test("host workbench requests use the same claim and Composer receipt flow without a guest surface", async () => {
+  const f = fixture();
+  await connectComposer(f);
+  f.entries.clear();
+  const source = {
+    owner: f.entry.owner,
+    projectId: f.entry.projectId,
+    request: f.entry.request,
+    parent: f.parent as never,
+    signal: new AbortController().signal,
+    pickedWorkspaceDirectories: new Set<string>(),
+    available: () => true,
+  };
+  const result = f.service.requestHostConversation(source, f.input);
+  await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
+  const request = f.send.mock.calls[0]![1];
+  expect(request).toMatchObject({
+    projectId: "project",
+    workbenchId: "plugin.canvas",
+  });
+  await f.service.claimConversationRequest(
+    f.parent as never,
+    request.requestId,
+  );
+  await f.service.completeConversationRequest(
+    f.parent as never,
+    request.requestId,
+    undefined,
+    {
+      sessionId: "22222222-2222-4222-8222-222222222222",
+      runId: "33333333-3333-4333-8333-333333333333",
+    },
+  );
+  expect(await result).toMatchObject({ messageId: "question" });
+});
+
+test.each(["", "independent"])(
+  "standalone native workbenches omit the project field (%s)",
+  async (projectId) => {
+    const f = fixture();
+    const source = {
+      owner: f.entry.owner,
+      projectId,
+      request: { id: f.entry.request.id, sessionId: "", locale: "en" },
+      parent: f.parent as never,
+      signal: new AbortController().signal,
+      pickedWorkspaceDirectories: new Set<string>(),
+      available: () => true,
+    };
+    await expect(
+      f.service.requestHostConversation(source, {
+        ...f.input,
+        workspaceKey: "changed",
+      }),
+    ).rejects.toThrow("workspace changed");
+    expect(f.requestUi).toHaveBeenCalledWith({
+      id: "plugin.canvas",
+      sessionId: "",
+      locale: "en",
+    });
+  },
+);
+
+test("suspending a host workbench after dispatch revokes its pending native request", async () => {
+  const f = fixture();
+  let active = true;
+  const source = {
+    owner: f.entry.owner,
+    projectId: f.entry.projectId,
+    request: f.entry.request,
+    parent: f.parent as never,
+    signal: new AbortController().signal,
+    pickedWorkspaceDirectories: new Set<string>(),
+    available: () => active,
+  };
+  const result = f.service.requestHostConversation(source, f.input);
+  const rejected = expect(result).rejects.toThrow("unavailable");
+  await vi.waitFor(() => expect(f.send).toHaveBeenCalledOnce());
+  active = false;
+  await expect(
+    f.service.claimConversationRequest(
+      f.parent as never,
+      f.send.mock.calls[0]![1].requestId,
+    ),
+  ).rejects.toThrow("unavailable");
+  await rejected;
+  await expect(f.service.listHostModels(source)).rejects.toThrow("unavailable");
+});
 afterEach(async () => {
   for (const close of closes.splice(0).reverse()) await close();
 });
@@ -183,25 +272,29 @@ async function connectComposer(f: ReturnType<typeof fixture>) {
   });
   // Only the external protocol ports are doubled; the receipt checks execute in the shipped owner.
   runtime.add(
-    source("yomni.ui-frames", ["yomni.ui-frames.read", "yomni.ui-frames.write"], {
-      contract: "yomni.platform.ui-frames",
-      apiVersion: 1,
-      transport: "clone",
-      methods: {
-        snapshot: {
-          requiredPermissions: ["yomni.ui-frames.read"],
-          call: async () => {
-            throw new Error("No draft frame needed for a standard request");
+    source(
+      "yomni.ui-frames",
+      ["yomni.ui-frames.read", "yomni.ui-frames.write"],
+      {
+        contract: "yomni.platform.ui-frames",
+        apiVersion: 1,
+        transport: "clone",
+        methods: {
+          snapshot: {
+            requiredPermissions: ["yomni.ui-frames.read"],
+            call: async () => {
+              throw new Error("No draft frame needed for a standard request");
+            },
           },
-        },
-        action: {
-          requiredPermissions: ["yomni.ui-frames.write"],
-          call: async () => {
-            throw new Error("A receipt must not edit the frame");
+          action: {
+            requiredPermissions: ["yomni.ui-frames.write"],
+            call: async () => {
+              throw new Error("A receipt must not edit the frame");
+            },
           },
         },
       },
-    }),
+    ),
   );
   runtime.add(
     source("yomni.runs", ["yomni.runs.execute"], {
@@ -219,17 +312,21 @@ async function connectComposer(f: ReturnType<typeof fixture>) {
     }),
   );
   runtime.add(
-    source("yomni.conversation-workflow", ["yomni.conversation-workflow.read"], {
-      contract: "yomni.conversations.workflow.query",
-      apiVersion: 1,
-      transport: "clone",
-      methods: {
-        get: {
-          requiredPermissions: ["yomni.conversation-workflow.read"],
-          call: async () => f.conversations.get(),
+    source(
+      "yomni.conversation-workflow",
+      ["yomni.conversation-workflow.read"],
+      {
+        contract: "yomni.conversations.workflow.query",
+        apiVersion: 1,
+        transport: "clone",
+        methods: {
+          get: {
+            requiredPermissions: ["yomni.conversation-workflow.read"],
+            call: async () => f.conversations.get(),
+          },
         },
       },
-    }),
+    ),
   );
   runtime.add(await builtSource("composer"));
   runtime.add({

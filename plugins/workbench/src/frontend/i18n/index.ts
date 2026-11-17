@@ -29,4 +29,13 @@ void i18n.use(initReactI18next).init({
   },
 });
 
+// Native host integrations read the document language as ordinary web content.
+// Keep it aligned with the same locale that drives the application UI.
+const syncDocumentLanguage = (locale: string) => {
+  if (typeof document === "undefined") return;
+  document.documentElement.lang = normalizeLocale(locale) ?? DEFAULT_LOCALE;
+};
+syncDocumentLanguage(i18n.resolvedLanguage ?? i18n.language);
+i18n.on("languageChanged", syncDocumentLanguage);
+
 export { i18n };

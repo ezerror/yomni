@@ -77,17 +77,17 @@
       "id": "yomni.app-conversations",
       "version": "1.0.0",
       "directory": "app-conversations",
-      "package": "yomni.app-conversations-1.0.0-win32-x64-149-5ffc80703b37.yomni.tgz",
+      "package": "yomni.app-conversations-1.0.0-win32-x64-149-697b58267ed9.yomni.tgz",
       "packageName": "@yomni/plugin-conversation-views",
-      "sha256": "ce3bc05ca796ca136568b29c0ff1f9e8c4f0bfbeb11dbbeb53ee96861368ec15",
-      "generation": "5ffc80703b37d4c3c701aeb0d556db744447343230fbcfe7144d4cff180f17a1",
+      "sha256": "911af8d9babc6b167ce5ac6f5ac7e2afedff25ea46649991aa03762dd4b7c8d6",
+      "generation": "697b58267ed9bcf7a2f08e12313fcb40d8863ef91f72766c0f26345e08a123a2",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/conversation-views",
-        "commit": "8d599f492d9d63c9cccd024f11ce1cb9fbaf9e5a",
+        "commit": "89558d029e458fdc3b4a8a6815105c401b3d0146",
         "dirty": true
       }
     },
@@ -110,11 +110,11 @@
       }
     },
     {
-      "sha256": "7cd6bd6668d68d000949d342bf9dac51698fb718effaa8624359ef6d0698a383",
-      "generation": "6eb4a6c53e0873402e840faba8f1edc6101870418b9955257f687adf68c491ae",
+      "sha256": "9b7ca0d98dd5d251acda215ad660af8a7c2aaf7936b2290333ee80ee2d6083e6",
+      "generation": "c20add3cc4a96986ab7d66a406b42dee8e533a4c74b33d62757dbdedb4049c9c",
       "id": "yomni.app-shell",
       "version": "1.0.0",
-      "package": "yomni.app-shell-1.0.0-win32-x64-149-6eb4a6c53e08.yomni.tgz",
+      "package": "yomni.app-shell-1.0.0-win32-x64-149-c20add3cc4a9.yomni.tgz",
       "packageName": "@yomni/plugin-workbench",
       "platform": "win32",
       "arch": "x64",
@@ -123,7 +123,7 @@
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/workbench",
-        "commit": "5fc0856269781c3af011a59dea569fc681b34bfd",
+        "commit": "89558d029e458fdc3b4a8a6815105c401b3d0146",
         "dirty": true
       }
     },

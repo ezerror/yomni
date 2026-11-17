@@ -67,6 +67,9 @@ type PanelProps = {
     | "ready"
     | "action"
     | "onThemeChanged"
+    | "listModels"
+    | "requestConversation"
+    | "pickWorkspaceDirectory"
   > & {
     readAsset(path: string): Promise<{ bytes: Uint8Array; mime: string }>;
     saveFile(file: { name: string; bytes: Uint8Array }): Promise<boolean>;
@@ -147,6 +150,8 @@ export function HostPanelRenderer({
   owner: string;
 }) {
   const platform = useApplicationPlatform();
+  const conversationRef = React.useRef(conversation);
+  conversationRef.current = conversation;
   const { codeRevisions, actions, resolveProjectId } = usePluginUi();
   const request = domainUiRequest(localRequest, resolveProjectId);
   const scopedPlugins = (projectId?: string, sessionId?: string) =>
@@ -412,6 +417,9 @@ export function HostPanelRenderer({
                 }
               : {}),
             snapshot: async () => ({
+              ...(conversationRef.current
+                ? { conversation: conversationRef.current }
+                : {}),
               locale: request.locale,
               slot: request.presentation ?? opened.slot,
               theme: pluginThemeSnapshot(),
@@ -424,6 +432,22 @@ export function HostPanelRenderer({
               observePluginChanges((event) => {
                 if (!event.owner || event.owner === owner) listener();
               }),
+            listModels: () =>
+              platform.ui.hostPanelCall(
+                opened.token,
+                "native-models",
+              ) as ReturnType<PluginFrontendApi["listModels"]>,
+            requestConversation: (input) =>
+              platform.ui.hostPanelCall(
+                opened.token,
+                "native-request",
+                input,
+              ) as ReturnType<PluginFrontendApi["requestConversation"]>,
+            pickWorkspaceDirectory: () =>
+              platform.ui.hostPanelCall(
+                opened.token,
+                "native-pick-workspace",
+              ) as Promise<string | null>,
             webPreview: {
               command: async (input) =>
                 (await platform.ui.hostPanelCall(
@@ -510,10 +534,14 @@ export function HostPanelRenderer({
             },
             ...createPublicCapabilities(
               (operation, input) =>
-                platform.ui.hostPanelCall(opened.token, "yomni.command.execute", {
-                  id: publicCommandId(operation),
-                  input,
-                }),
+                platform.ui.hostPanelCall(
+                  opened.token,
+                  "yomni.command.execute",
+                  {
+                    id: publicCommandId(operation),
+                    input,
+                  },
+                ),
               (listener) => observePublicInteractions(listener),
             ),
             providers: {
@@ -751,6 +779,9 @@ function HostPanelInstance({
       ref={attach}
       data-host-plugin-panel={entry.key}
       style={{
+        ...(snapshot.slot === "workbench"
+          ? { flex: "1 1 0%", width: "100%", minWidth: 0 }
+          : {}),
         height:
           snapshot.slot === "message" ||
           snapshot.slot === "yomni.conversation.header"

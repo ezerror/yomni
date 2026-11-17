@@ -659,6 +659,7 @@ app.whenReady().then(async () => {
     sandboxDocuments,
     workspaceBindings,
     (contents) => applicationWindows!.signal(contents),
+    () => surfaces,
   );
   const surfaces = new SurfaceService(
     plugins,

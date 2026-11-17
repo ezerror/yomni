@@ -30,6 +30,9 @@ import {
   rectangleSchema,
 } from "../web-preview/policy";
 
+import { parseNativeConversationInput } from "../plugin-surfaces/native-conversation-input";
+import type { NativeWorkbenchSource } from "../plugin-surfaces/native-workbench-source";
+
 const requestSchema = z
   .object({
     id: z.string().min(1).max(200),
@@ -86,6 +89,10 @@ export function registerPluginUiIpc(
     "context"
   >,
   requestSignal?: (contents: Electron.WebContents) => AbortSignal,
+  nativeWorkbenches?: () => Pick<
+    import("../plugin-surfaces/surface-service").SurfaceService,
+    "requestHostConversation" | "listHostModels" | "pickHostWorkspaceDirectory"
+  >,
 ): (input: unknown) => Promise<import("@yomni/contracts").PluginUiView> {
   ipcMain.handle("plugins:host-renderer", async (event, input: unknown) => {
     if (
@@ -188,6 +195,7 @@ export function registerPluginUiIpc(
       active: boolean;
       terminal?: HostPanelTerminal;
       lifetime: AbortController;
+      pickedWorkspaceDirectories?: Set<string>;
     }
   >();
   // Keep only ownership of revoked tokens until their window navigates/closes.
@@ -404,9 +412,11 @@ export function registerPluginUiIpc(
       .find((item) => item.id === request.id);
     if (
       !descriptor ||
-      !["yomni.ui.panel", "yomni.ui.workbench", "yomni.conversation.header"].includes(
-        descriptor.slot,
-      ) ||
+      ![
+        "yomni.ui.panel",
+        "yomni.ui.workbench",
+        "yomni.conversation.header",
+      ].includes(descriptor.slot) ||
       !descriptor.hostRenderer
     )
       throw new Error("Host panel unavailable");
@@ -548,6 +558,9 @@ export function registerPluginUiIpc(
           "web-capture",
           "settings-open",
           "conversation-open",
+          "native-models",
+          "native-request",
+          "native-pick-workspace",
           "snapshot",
           "action",
           "read-asset",
@@ -625,6 +638,36 @@ export function registerPluginUiIpc(
     if (!descriptor?.hostRenderer) throw new Error("Host panel unavailable");
     if (panel.request.presentation && !descriptor.messagePresentation)
       throw new Error("Message presentation unavailable");
+    if (
+      ["native-models", "native-request", "native-pick-workspace"].includes(
+        operation,
+      )
+    ) {
+      if (!nativeWorkbenches)
+        throw new Error("Native conversation workbench unavailable");
+      const source: NativeWorkbenchSource = {
+        owner: panel.owner,
+        projectId: panel.projectId,
+        request: panel.request,
+        parent: BrowserWindow.fromWebContents(event.sender)!,
+        signal: AbortSignal.any([
+          panel.controller.signal,
+          panel.lifetime.signal,
+          panel.ownerSignal,
+        ]),
+        pickedWorkspaceDirectories: (panel.pickedWorkspaceDirectories ??=
+          new Set()),
+        available: () => hostPanels.get(token) === panel && panel.active,
+      };
+      if (operation === "native-models")
+        return nativeWorkbenches().listHostModels(source);
+      if (operation === "native-pick-workspace")
+        return nativeWorkbenches().pickHostWorkspaceDirectory(source);
+      return nativeWorkbenches().requestHostConversation(
+        source,
+        parseNativeConversationInput(input),
+      );
+    }
     if (operation.startsWith("services.")) {
       const source = {
         key: panel,

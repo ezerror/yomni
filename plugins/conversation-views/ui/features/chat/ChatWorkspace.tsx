@@ -1280,7 +1280,7 @@ export function ChatWorkspace({
   nativeRequestGuard.current = (request) => {
     if (
       !workbenchView?.conversationView?.nativeRequests ||
-      request.projectId !== projectId ||
+      request.projectId !== domainProjectId(projectId) ||
       request.workbenchId !== workbenchView.id ||
       request.workspaceKey !== workbenchWorkspace.current
     )
@@ -1367,8 +1367,12 @@ export function ChatWorkspace({
 
   nativeRequestHandler.current = async (request) => {
     let reserved = false;
+    let releaseDrafts: (() => void) | undefined;
     try {
       nativeRequestGuard.current(request);
+      // Starting a native session replaces its input view. Keep the current
+      // controller alive until the host has acknowledged the started run.
+      releaseDrafts = drafts.retain();
       if (pendingRef.current)
         throw new Error("Native conversation request already pending");
       reserved = true;
@@ -1419,6 +1423,7 @@ export function ChatWorkspace({
         )
         .catch(() => {});
     } finally {
+      releaseDrafts?.();
       if (reserved) {
         pendingRef.current = false;
         setPending(false);
@@ -2423,7 +2428,9 @@ export function ChatWorkspace({
             request={{
               id: activeConversationView.id,
               projectId,
-              sessionId: conversation?.id ?? "",
+              sessionId: activeConversationView.conversationView?.nativeRequests
+                ? ""
+                : (conversation?.id ?? ""),
               locale: i18n.language,
             }}
           />
