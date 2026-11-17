@@ -93,8 +93,9 @@ html.account-window,
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   height: 100%;
   overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  /* The native window owns the outer corners; a second radius exposes a rim. */
+  border: 0;
+  border-radius: 0;
   background: var(--yomni-page, var(--surface));
   isolation: isolate;
   color: var(--text);
@@ -286,6 +287,21 @@ html.account-window,
   min-height: 28px;
   padding: 3px 0;
   font-size: 11px;
+}
+.account-login-links .yomni-button,
+.account-login-links .yomni-button:hover:not(:disabled),
+.account-login-links .yomni-button:active:not(:disabled),
+.account-login-card .account-login-refresh,
+.account-login-card .account-login-refresh:hover:not(:disabled),
+.account-login-card .account-login-refresh:active:not(:disabled) {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+.account-login-links .yomni-button:hover:not(:disabled),
+.account-login-card .account-login-refresh:hover:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .account-login-card .account-login-refresh {
   width: fit-content;
