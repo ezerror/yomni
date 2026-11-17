@@ -2203,6 +2203,9 @@ export class PluginService {
       source: this.prefs.installed.find(
         (item) => item.id === source.manifest.id,
       )?.package?.source,
+      repository: this.prefs.installed.find(
+        (item) => item.id === source.manifest.id,
+      )?.package?.repository,
       bundleId: this.prefs.installed.find(
         (item) => item.id === source.manifest.id,
       )?.package?.bundleId,

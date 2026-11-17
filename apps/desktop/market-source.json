@@ -1,22 +1,14 @@
 {
   "registry": "https://registry.npmjs.org/",
   "autoUpdate": false,
-  "packages": [
-    "@yomni/plugin-browser",
-    "@yomni/plugin-default-agent",
-    "@yomni/plugin-file-manager",
-    "@yomni/plugin-filesystem",
-    "@yomni/plugin-git",
-    "@yomni/plugin-imagegen",
-    "@yomni/plugin-interaction",
-    "@yomni/plugin-notifications",
-    "@yomni/plugin-pets",
-    "@yomni/plugin-prompt-manager",
-    "@yomni/plugin-search",
-    "@yomni/plugin-terminal",
-    "@yomni/plugin-todo",
-    "@yomni/plugin-usage",
-    "@yomni/plugin-voice-input",
-    "@yomni/plugin-websearch"
+  "packages": [],
+  "repositories": [
+    "ezerror/yomni-bilibili-anime",
+    "ezerror/yomni-boot-animation",
+    "ezerror/yomni-pomodoro-timer",
+    "ezerror/yomni-session-track",
+    "ezerror/yomni-showcase",
+    "ezerror/yomni-thoughtdag",
+    "ezerror/yomni-wallpaper-engine"
   ]
 }

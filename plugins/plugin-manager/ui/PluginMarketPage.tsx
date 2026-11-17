@@ -36,6 +36,7 @@ import { CatalogCard, CollectionToolbar } from "@yomni/ui/collection";
 import { CardGrid } from "@yomni/ui/card";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { Form, FormItem, SettingsPage } from "@yomni/ui/settings";
+import { Tooltip } from "@yomni/ui/tooltip";
 
 const version = (a: string, b: string) => {
   const aa = a.split(".").map(Number),
@@ -92,6 +93,9 @@ export function PluginMarketPage({
       search: "搜索",
       testing: "测试",
       interaction: "用户交互",
+      media: "媒体",
+      personalization: "个性化",
+      developer: "开发",
     };
     return value
       ? zh
@@ -174,7 +178,7 @@ export function PluginMarketPage({
     }
   };
   useEffect(() => {
-    void refresh(false);
+    void refresh(true);
   }, []);
   useEffect(() => {
     setHistory([]);
@@ -358,24 +362,25 @@ export function PluginMarketPage({
                 {zh ? "从其他来源安装" : "Install from another source"}
               </Button>
             )}
-            <Button
-              variant="quiet"
-              size={updates ? "default" : "icon"}
-              aria-label={zh ? "刷新目录" : "Refresh catalog"}
-              title={zh ? "刷新目录" : "Refresh catalog"}
-              disabled={loading || busy}
-              onClick={() => void refresh(true)}
-            >
-              <RefreshCw size={14} />
-              {updates &&
-                (loading
-                  ? zh
-                    ? "正在获取…"
-                    : "Loading…"
-                  : zh
-                    ? "刷新目录"
-                    : "Refresh")}
-            </Button>
+            <Tooltip content={zh ? "刷新目录" : "Refresh catalog"}>
+              <Button
+                variant="quiet"
+                size={updates ? "default" : "icon"}
+                aria-label={zh ? "刷新目录" : "Refresh catalog"}
+                disabled={loading || busy}
+                onClick={() => void refresh(true)}
+              >
+                <RefreshCw size={14} />
+                {updates &&
+                  (loading
+                    ? zh
+                      ? "正在获取…"
+                      : "Loading…"
+                    : zh
+                      ? "刷新目录"
+                      : "Refresh")}
+              </Button>
+            </Tooltip>
           </div>
         ) : undefined
       }
@@ -433,7 +438,7 @@ export function PluginMarketPage({
         <DialogNotice tone="error">
           {zh
             ? "部分插件仓库暂时无法访问，请刷新目录重试。已有插件仍可使用。"
-            : "Some npm packages are unavailable. Refresh to retry. Installed plugins remain available."}
+            : "Some plugin sources are unavailable. Refresh to retry. Installed plugins remain available."}
         </DialogNotice>
       )}
       {notice && (
@@ -450,8 +455,8 @@ export function PluginMarketPage({
         title={zh ? "从其他来源安装" : "Install from another source"}
         description={
           zh
-            ? "添加 npm 包后，在目录中选择插件安装；也可以导入本地插件包。"
-            : "Add a npm package to browse its plugins, or import a local package."
+            ? "添加 GitHub 仓库或 npm 包，也可以导入本地插件包。"
+            : "Add a GitHub repository or npm package, or import a local plugin package."
         }
         footer={
           <Button
@@ -477,14 +482,18 @@ export function PluginMarketPage({
         }
       >
         <Form>
-          <FormItem label={zh ? "添加 npm 插件包" : "Add npm plugin package"}>
+          <FormItem label={zh ? "插件来源" : "Plugin source"}>
             <div className="market-repository-row">
               <Input
-                label={zh ? "npm 包" : "npm package"}
+                label={
+                  zh
+                    ? "GitHub 仓库或 npm 包"
+                    : "GitHub repository or npm package"
+                }
                 hideLabel
                 value={repository}
                 onChange={setRepository}
-                placeholder="@publisher/plugin 或 package@1.0.0"
+                placeholder="https://github.com/publisher/plugin"
               />
               <Button
                 disabled={busy || loading || !repository.trim()}

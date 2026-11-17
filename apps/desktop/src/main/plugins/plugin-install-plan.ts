@@ -17,7 +17,8 @@ export interface InstalledCandidate {
   active: boolean;
   granted: boolean;
   bundled: boolean;
-  source?: "npm" | "local" | undefined;
+  source?: "npm" | "github" | "local" | undefined;
+  repository?: string | undefined;
   bundleId?: string | undefined;
 }
 /** Resolve metadata only; never load plugin code or grant permissions here. */
@@ -57,7 +58,9 @@ export function resolveInstallPlan(
           !hostCompatibilityIssues(item.manifest).length &&
           (!current?.digest ||
             (item.packageName === current.packageName &&
-              item.registry === current.registry)),
+              item.registry === current.registry &&
+              (current.source !== "github" ||
+                item.github?.repository === current.repository))),
       );
       if (matches.length !== 1)
         throw new Error(
@@ -78,6 +81,10 @@ export function resolveInstallPlan(
       entry &&
       current?.digest &&
       (current.packageName !== entry.packageName ||
+        (current.source === "github" &&
+          !entry.url.startsWith("yomni-") &&
+          current.repository !== entry.github?.repository) ||
+        (current.source === "npm" && Boolean(entry.github)) ||
         (current.registry !== entry.registry &&
           !(
             current.source === "local" &&

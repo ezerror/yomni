@@ -16,6 +16,7 @@ import {
 import { fetchNpmPlugin } from "./npm-source";
 import { inspectNpmTarball } from "./npm-tarball";
 import { packageDigest } from "./package-digest";
+import { githubRepository } from "./github-catalog";
 const namePattern = "(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*";
 const selectorPattern = new RegExp(
   `^(${namePattern})(?:@([0-9]+\\.[0-9]+\\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?))?$`,
@@ -54,6 +55,7 @@ export const marketSourceSchema = z
       }),
     ),
     autoUpdate: z.boolean().optional(),
+    repositories: z.array(z.string().transform(githubRepository)).optional(),
   })
   .strict();
 

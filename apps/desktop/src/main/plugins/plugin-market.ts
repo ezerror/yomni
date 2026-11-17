@@ -50,6 +50,10 @@ import { prepareRevisionPackage } from "./packages/revision-package";
 import { pruneInstallationCache } from "./packages/installation-cache";
 import { inspectBundleMembers } from "./packages/bundle-members";
 import { inspectPluginPackage } from "./packages/inspect-package";
+import {
+  GithubPluginCatalog,
+  githubRepository,
+} from "./packages/github-catalog";
 export { marketSourceSchema };
 const hash = z.string().regex(/^[a-f0-9]{64}$/);
 const idSchema = z
@@ -66,9 +70,10 @@ const recordSchema = z
     archiveSha256: hash,
     version: semver,
     installedAt: z.string().datetime(),
-    source: z.enum(["npm", "local"]),
+    source: z.enum(["npm", "github", "local"]),
     packageName: z.string().min(1).max(214),
     registry: z.string().url().optional(),
+    repository: z.string().optional(),
     bundleId: idSchema.optional(),
   })
   .strict();
@@ -85,6 +90,10 @@ const entrySchema = z
     platforms: z.array(z.string()),
     notes: z.string(),
     compatibilityIssues: z.array(z.string()).optional(),
+    github: z
+      .object({ repository: z.string(), tag: z.string(), asset: z.string() })
+      .strict()
+      .optional(),
   })
   .strict();
 const preparedSchema = z
@@ -183,9 +192,11 @@ export class PluginMarket {
   private entries: PluginMarketEntry[] = [];
   private fetchedAt: string | undefined;
   private error: string | undefined;
+  private sourceConfigurationInvalid = false;
   private tail: Promise<unknown> = Promise.resolve();
   private refreshing: Promise<void> | undefined;
   private readonly catalog: NpmPluginCatalog;
+  private readonly githubCatalog: GithubPluginCatalog;
   private readonly installations = new Map<string, PluginInstallProgress>();
   private packagePreparationState:
     | {
@@ -219,6 +230,7 @@ export class PluginMarket {
     } = {},
   ) {
     this.catalog = new NpmPluginCatalog(root, options.request);
+    this.githubCatalog = new GithubPluginCatalog(root, options.request);
   }
   private exclusive<T>(operation: () => Promise<T>): Promise<T> {
     const next = this.tail.then(operation, operation);
@@ -256,10 +268,13 @@ export class PluginMarket {
       const fallback = this.options.defaults
         ? await readJson(this.options.defaults, this.source)
         : this.source;
-      this.source = marketSourceSchema.parse(
-        await readJson(join(this.root, "source.json"), fallback),
-      );
+      const stored = await readJson(join(this.root, "source.json"), fallback);
+      this.source = marketSourceSchema.parse({
+        ...stored,
+        repositories: stored.repositories ?? fallback.repositories,
+      });
     } catch (cause) {
+      this.sourceConfigurationInvalid = true;
       this.error =
         "插件来源配置无效，请重新设置 / Invalid plugin source settings";
       console.error("[PluginMarket settings]", cause);
@@ -267,6 +282,7 @@ export class PluginMarket {
   }
   private async setSource(source: PluginMarketSource) {
     this.source = marketSourceSchema.parse(source);
+    this.sourceConfigurationInvalid = false;
     await writeJson(join(this.root, "source.json"), this.source);
     this.plans.clear();
     this.entries = [];
@@ -296,7 +312,8 @@ export class PluginMarket {
   }
   async snapshot(refresh = false): Promise<PluginMarketSnapshot> {
     if (
-      refresh &&
+      !this.sourceConfigurationInvalid &&
+      (refresh || !this.fetchedAt) &&
       (!this.fetchedAt ||
         Date.now() - Date.parse(this.fetchedAt) >=
           (this.options.refreshCooldownMs ?? 0))
@@ -330,11 +347,38 @@ export class PluginMarket {
   }
   addPackage(selector: string) {
     return this.exclusive(async () => {
+      if (
+        /^(?:github:|https:\/\/github\.com\/|[A-Za-z0-9-]+\/)/i.test(
+          selector.trim(),
+        )
+      ) {
+        const repository = githubRepository(selector);
+        const entry = await this.githubCatalog.resolve(
+          repository,
+          this.source.registry,
+          this.signal(),
+        );
+        const entries = this.entries.filter(
+          (item) => item.manifest.id !== entry.manifest.id,
+        );
+        await this.setSource({
+          ...this.source,
+          repositories: [
+            ...new Set([...(this.source.repositories ?? []), repository]),
+          ],
+        });
+        this.entries = [...entries, entry];
+        this.fetchedAt = new Date().toISOString();
+        return;
+      }
       const selected = npmPluginSelector(selector);
       const entry = await this.catalog.resolve(
         selector,
         this.source,
         this.signal(),
+      );
+      const entries = this.entries.filter(
+        (item) => item.manifest.id !== entry.manifest.id,
       );
       await this.setSource({
         ...this.source,
@@ -345,59 +389,80 @@ export class PluginMarket {
           selector.trim(),
         ],
       });
-      this.entries = [entry];
+      this.entries = [...entries, entry];
+      this.fetchedAt = new Date().toISOString();
     });
   }
   private refreshCatalog() {
-    return this.exclusive(async () => {
-      const selectors = [
-        ...new Set([
-          ...this.source.packages,
-          ...this.plugins
-            .packageCandidates()
-            .filter(
-              (item) =>
-                item.source === "npm" &&
-                item.registry === this.source.registry &&
-                item.packageName,
-            )
-            .map((item) => item.packageName!),
-        ]),
-      ];
-      const entries: PluginMarketEntry[] = [],
-        failures: string[] = [];
-      let offset = 0;
-      const signal = this.signal();
-      await Promise.all(
-        Array.from({ length: Math.min(4, selectors.length) }, async () => {
-          while (offset < selectors.length) {
-            const selector = selectors[offset++]!;
-            try {
-              entries.push(
-                await this.catalog.resolve(selector, this.source, signal),
-              );
-            } catch (cause) {
-              console.warn("[Plugin npm source]", selector, cause);
-              failures.push(selector);
-            }
+    return this.exclusive(() => this.refreshCatalogEntries());
+  }
+  private async refreshCatalogEntries() {
+    const selectors = [
+      ...new Set([
+        ...this.source.packages,
+        ...this.plugins
+          .packageCandidates()
+          .filter(
+            (item) =>
+              item.source === "npm" &&
+              item.registry === this.source.registry &&
+              item.packageName,
+          )
+          .map((item) => item.packageName!),
+      ]),
+    ];
+    const repositories = [
+      ...new Set([
+        ...(this.source.repositories ?? []),
+        ...this.plugins
+          .packageCandidates()
+          .flatMap((item) =>
+            item.source === "github" && item.repository
+              ? [item.repository]
+              : [],
+          ),
+      ]),
+    ];
+    const signal = this.signal();
+    const sources = [
+      ...repositories.map(
+        (repository) => () =>
+          this.githubCatalog.resolve(repository, this.source.registry, signal),
+      ),
+      ...selectors.map(
+        (selector) => () => this.catalog.resolve(selector, this.source, signal),
+      ),
+    ];
+    const entries: PluginMarketEntry[] = [],
+      failures: string[] = [];
+    let offset = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(4, sources.length) }, async () => {
+        while (offset < sources.length) {
+          const index = offset++;
+          try {
+            entries.push(await sources[index]!());
+          } catch (cause) {
+            console.warn("[Plugin market source]", cause);
+            failures.push(String(index));
           }
-        }),
-      );
-      signal.throwIfAborted();
-      const ids = new Set<string>();
-      this.entries = entries.filter((entry) => {
-        if (ids.has(entry.manifest.id)) {
-          failures.push(entry.packageName);
-          return false;
         }
-        ids.add(entry.manifest.id);
-        return true;
-      });
-      this.fetchedAt = new Date().toISOString();
-      this.error = failures.length
-        ? "部分 npm 来源暂不可用，已安装插件不受影响 / Some npm sources are unavailable; installed plugins remain available"
-        : undefined;
+      }),
+    );
+    signal.throwIfAborted();
+    const ids = new Set<string>();
+    this.entries = entries.filter((entry) => {
+      if (ids.has(entry.manifest.id)) {
+        failures.push(entry.packageName);
+        return false;
+      }
+      ids.add(entry.manifest.id);
+      return true;
     });
+    this.fetchedAt = new Date().toISOString();
+    this.error = failures.length
+      ? "部分插件来源暂不可用，请刷新重试；已安装插件仍可使用 / Some plugin sources are unavailable; refresh to retry. Installed plugins remain available"
+      : undefined;
   }
   async planInstall(id: string, expected: string): Promise<PluginInstallPlan> {
     idSchema.parse(id);
@@ -573,7 +638,9 @@ export class PluginMarket {
   ): Promise<Prepared> {
     const progress = this.installations.get(entry.manifest.id);
     if (progress) progress.phase = "installing";
-    const archive = await this.catalog.archive(entry.sha256),
+    const archive = entry.github
+        ? await this.githubCatalog.archive(entry, signal)
+        : await this.catalog.archive(entry.sha256),
       installer = new PluginInstallationService(
         join(this.root, "installations"),
         entry.registry,
@@ -613,9 +680,14 @@ export class PluginMarket {
         archiveSha256: installation.receipt.npmSha256,
         version: installation.receipt.version,
         installedAt: new Date().toISOString(),
-        source: entry.url.startsWith("yomni-local:") ? "local" : "npm",
+        source: entry.github
+          ? "github"
+          : entry.url.startsWith("yomni-local:")
+            ? "local"
+            : "npm",
         packageName: entry.packageName,
         registry: entry.registry,
+        ...(entry.github ? { repository: entry.github.repository } : {}),
       },
     };
   }
@@ -1237,15 +1309,18 @@ export class PluginMarket {
           !current.granted ||
           !current.packageName ||
           current.bundleId ||
-          current.source !== "npm" ||
-          current.registry !== this.source.registry
+          (current.source !== "npm" && current.source !== "github") ||
+          (current.source === "npm" &&
+            current.registry !== this.source.registry)
         )
           continue;
         const entry = this.entries.find(
           (item) =>
             item.manifest.id === current.manifest.id &&
             item.packageName === current.packageName &&
-            item.registry === current.registry,
+            (current.source === "github"
+              ? item.github?.repository === current.repository
+              : !item.github && item.registry === current.registry),
         );
         if (
           !entry ||

@@ -567,7 +567,7 @@ app.whenReady().then(async () => {
     {
       defaults: app.isPackaged
         ? join(process.resourcesPath, "market-source.json")
-        : resolve(__dirname, "../../core/market-source.json"),
+        : resolve(__dirname, "../../market-source.json"),
       request: marketFetch,
     },
   );

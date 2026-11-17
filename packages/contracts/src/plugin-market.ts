@@ -4,6 +4,8 @@ import type { HostResult } from "./host-result";
 export interface PluginMarketSource {
   registry: string;
   packages: string[];
+  /** GitHub repositories serving plugin-release.json and a standard plugin tarball. */
+  repositories?: string[] | undefined;
   autoUpdate?: boolean | undefined;
 }
 export interface PluginMarketEntry {
@@ -18,6 +20,7 @@ export interface PluginMarketEntry {
   minHostVersion: string;
   platforms: string[];
   notes: string;
+  github?: { repository: string; tag: string; asset: string } | undefined;
 }
 export interface PluginInstallProgress {
   id: string;
@@ -55,9 +58,10 @@ export interface PluginPackageRecord {
   archiveSha256: string;
   version: string;
   installedAt: string;
-  source: "npm" | "local";
+  source: "npm" | "github" | "local";
   packageName: string;
   registry?: string | undefined;
+  repository?: string | undefined;
 }
 export interface PluginInstallPlanItem {
   manifest: PluginManifest;
