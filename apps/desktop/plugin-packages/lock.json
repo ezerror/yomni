@@ -815,17 +815,17 @@
       "id": "yomni.plugin-manager",
       "version": "1.0.0",
       "directory": "plugin-manager",
-      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-aa7510392124.yomni.tgz",
+      "package": "yomni.plugin-manager-1.0.0-win32-x64-149-ef4a5039349e.yomni.tgz",
       "packageName": "@yomni/plugin-plugin-manager",
-      "sha256": "d868d82b782c1278ad6c952642e081df186dbd9cb490e4e8f7079b372d5a83ac",
-      "generation": "aa7510392124c1ec2bad1faf9285f33bb94195920366ca3ac770626ccdd6e441",
+      "sha256": "2acc2ddbb95ce5491bc4cea3504d75e029ec06d072f3640a2bbb4d8784c79d0c",
+      "generation": "ef4a5039349e20b9094f9b999272dd79f12eb7030a7655243542f26d215fd420",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/plugin-manager",
-        "commit": "7ddc801871f812bd758bee0db0da965ad1395c46",
+        "commit": "4aa8c76f4d66f802168c0ce4008fb217dc05799d",
         "dirty": true
       }
     },
@@ -959,17 +959,17 @@
       "id": "yomni.skills",
       "version": "1.0.0",
       "directory": "skills",
-      "package": "yomni.skills-1.0.0-win32-x64-149-efdfb2d22c3a.yomni.tgz",
+      "package": "yomni.skills-1.0.0-win32-x64-149-cf447be186e4.yomni.tgz",
       "packageName": "@yomni/plugin-skills",
-      "sha256": "723828f1755c710dd53a6b1044a2400e465d2254994c3ddfbd197b3c22a19f8e",
-      "generation": "efdfb2d22c3a8533215e9df7befc4ec80f0ba4ddd0f4e9d165325e747448c193",
+      "sha256": "22a5366aa7ba92a19ecc60fb91442470a3894561ed0f6b51716783e338a7bd35",
+      "generation": "cf447be186e4b5e4a1f66ff27c4b90a0b804660030c9fdbc67f31c660021e604",
       "platform": "win32",
       "arch": "x64",
       "modules": "149",
       "source": {
         "repository": "https://github.com/ezerror/yomni.git",
         "directory": "plugins/skills",
-        "commit": "7ddc801871f812bd758bee0db0da965ad1395c46",
+        "commit": "4aa8c76f4d66f802168c0ce4008fb217dc05799d",
         "dirty": true
       }
     },

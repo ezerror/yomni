@@ -28,10 +28,27 @@ export function useSkillLibrary() {
   const refresh = useCallback(async () => {
     const result = await client.list();
     if (active.current) setSkills(result);
+    return result;
   }, [client]);
   useEffect(() => {
     active.current = true;
+    const controller = new AbortController();
     void refresh()
+      .then((result) => {
+        if (!result.some((item) => item.installSource && !item.iconUrl)) return;
+        // Keep the local list usable while restoring artwork for older market installs.
+        void client
+          .withScope({ signal: controller.signal })
+          .refresh({ marketMetadata: true })
+          .then((updated) => {
+            if (active.current && !controller.signal.aborted)
+              setSkills(updated);
+          })
+          .catch((cause) => {
+            if (!controller.signal.aborted)
+              console.warn("Could not refresh installed skill artwork", cause);
+          });
+      })
       .catch((cause) => {
         if (active.current) setError(cause);
       })
@@ -40,9 +57,10 @@ export function useSkillLibrary() {
       });
     return () => {
       active.current = false;
+      controller.abort();
     };
-  }, [refresh]);
-  const perform = async (action: () => Promise<void>) => {
+  }, [client, refresh]);
+  const perform = async (action: () => Promise<unknown>) => {
     if (pending.current) return;
     pending.current = true;
     setBusy(true);

@@ -2,6 +2,7 @@ import type { SkillView } from "@yomni/contracts/skills";
 import { useTranslation } from "react-i18next";
 import { Button } from "@yomni/ui/primitives";
 import { DialogNotice } from "@yomni/ui/dialog";
+import { CatalogIcon } from "@yomni/ui/collection";
 import {
   ExtensionCatalogItem,
   ExtensionCatalogList,
@@ -64,7 +65,12 @@ export function SkillCatalog({
           <ExtensionDetailHeader
             title={detail.name}
             description={detail.description}
-            icon={<ExtensionIcon kind="skill" bare />}
+            icon={
+              <CatalogIcon
+                src={detail.iconUrl}
+                fallback={<ExtensionIcon kind="skill" bare />}
+              />
+            }
             metadata={status(detail)}
             onBack={() => onSelect(undefined)}
             backLabel={zh ? "返回列表" : "Back"}
@@ -92,7 +98,12 @@ export function SkillCatalog({
                 key={item.id}
                 title={item.name}
                 description={item.description}
-                icon={<ExtensionIcon kind="skill" bare />}
+                icon={
+                  <CatalogIcon
+                    src={item.iconUrl}
+                    fallback={<ExtensionIcon kind="skill" bare />}
+                  />
+                }
                 iconBare
                 metadata={
                   item.origin === "workspace"

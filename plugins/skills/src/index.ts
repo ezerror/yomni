@@ -230,8 +230,27 @@ export const activate: PluginModule["activate"] = async (host) => {
           list: method(["yomni.skills.read"], async (input, context) =>
             owner.list(discoveryData(input), callScope(context)),
           ),
-          refresh: method(["yomni.skills.read"], async (input, context) =>
-            owner.list(discoveryData(input), callScope(context)),
+          refresh: method(
+            ["yomni.skills.read"],
+            async (input, context) => {
+              const { marketMetadata, ...options } = discovery
+                .extend({ marketMetadata: z.boolean().optional() })
+                .parse(input);
+              const discovered = discoveryData(options);
+              if (marketMetadata) {
+                assertServiceCallPermissions(context, [
+                  "yomni.network.fetch",
+                  "yomni.skills.manage",
+                  "yomni.storage.write",
+                ]);
+                await owner.restoreMarketArtwork(
+                  discovered,
+                  callScope(context),
+                );
+              }
+              return owner.list(discovered, callScope(context));
+            },
+            20000,
           ),
         },
       },
@@ -391,6 +410,12 @@ export const activate: PluginModule["activate"] = async (host) => {
                 .extend({
                   id: text,
                   activation: z.enum(["enable", "disabled"]).optional(),
+                  iconUrl: z
+                    .string()
+                    .url()
+                    .max(8000)
+                    .regex(/^https?:\/\//i)
+                    .optional(),
                 })
                 .strict()
                 .parse(input);
@@ -408,6 +433,7 @@ export const activate: PluginModule["activate"] = async (host) => {
                     ? { workspaceResource: value.workspaceResource }
                     : {}),
                   ...(value.activation ? { activation: value.activation } : {}),
+                  ...(value.iconUrl ? { iconUrl: value.iconUrl } : {}),
                 },
                 context.caller,
                 context.ownerSignal!,

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createServer } from "node:http";
 import { _electron as electron, expect } from "@playwright/test";
 import JSZip from "jszip";
 import { parse, stringify } from "yaml";
@@ -20,6 +21,17 @@ const configFile = join(artifacts, "fixture.yml");
 await writeFile(configFile, stringify(config));
 const plugins = await prepareBundledPlugins();
 const live = process.env.YOMNI_SKILL_MARKET_LIVE === "1";
+let artworkServer, fixtureIcon;
+if (!live) {
+  artworkServer = createServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "image/svg+xml" });
+    response.end(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" rx="8" fill="#5751eb"/><path d="M12 20h16M20 12v16" stroke="white" stroke-width="3"/></svg>',
+    );
+  });
+  await new Promise((done) => artworkServer.listen(0, "127.0.0.1", done));
+  fixtureIcon = `http://127.0.0.1:${artworkServer.address().port}/skill.svg`;
+}
 const zip = new JSZip();
 zip.file("agent-skills-main/skills/unrelated/SKILL.md", "x".repeat(70 * 1024));
 zip.file(
@@ -79,7 +91,7 @@ if (${JSON.stringify(!live)}) {
       const keyword = url.searchParams.get("keyword");
       const page = Number(url.searchParams.get("page"));
       const indices = keyword ? [0] : page === 1 ? Array.from({ length: 50 }, (_, i) => i) : [49, 50];
-      return Response.json({ code: 0, data: { skills: indices.map(i => ({ slug: "hub-" + i, name: i === 0 ? "SkillHub design" : "hub-fixture-" + i, description: "Design skill from SkillHub", description_zh: "SkillHub 设计技能", namespace: { handle: "fixture", publicSlug: "hub-" + i }, publisher: { name: "SkillHub fixture" } })), total: keyword ? 1 : 51 } });
+      return Response.json({ code: 0, data: { skills: indices.map(i => ({ slug: "hub-" + i, name: i === 0 ? "SkillHub design" : "hub-fixture-" + i, description: "Design skill from SkillHub", description_zh: "SkillHub 设计技能", iconUrl: ${JSON.stringify(fixtureIcon)}, namespace: { handle: "fixture", publicSlug: "hub-" + i }, publisher: { name: "SkillHub fixture" } })), total: keyword ? 1 : 51 } });
     }
     if (url.hostname === "api.skillhub.cn" && url.pathname === "/api/v1/download") return new Response(await readFile(${JSON.stringify(hubFixture)}));
     if (url.hostname === "skills.sh" && url.pathname.startsWith("/api/skills/all-time/")) {
@@ -375,6 +387,10 @@ try {
   const installedCard = page
     .locator(".skill-library-list .yomni-extension-catalog-item")
     .filter({ has: page.getByText("web-design-guidelines", { exact: true }) });
+  await expect(installedCard.locator("img")).toHaveAttribute(
+    "src",
+    "https://github.com/vercel-labs.png?size=80",
+  );
   await expect(installedCard.getByRole("switch")).toHaveAttribute(
     "aria-checked",
     "true",
@@ -386,6 +402,10 @@ try {
   );
   await installedCard.press("Enter");
   await expect(page.locator(".skill-library-detail")).toBeVisible();
+  await expect(page.locator(".skill-library-detail img")).toHaveAttribute(
+    "src",
+    "https://github.com/vercel-labs.png?size=80",
+  );
   await capture("installed-detail");
   await page.locator(".yomni-extension-back").click();
   result.checks.push("installed-library", "global-switch", "keyboard-details");
@@ -516,13 +536,64 @@ try {
   await expect(
     hubCard().getByRole("button", { name: "Installed", exact: true }),
   ).toBeVisible();
+  const hubIcon = await hubCard().locator("img").getAttribute("src");
+  assert.ok(hubIcon);
+  const installedHub = () =>
+    page
+      .locator(".skill-library-list .yomni-extension-catalog-item")
+      .filter({ has: page.locator(`img[src=${JSON.stringify(hubIcon)}]`) })
+      .first();
+  await page.getByRole("tab", { name: "Installed", exact: true }).click();
+  await page.getByRole("tab", { name: /^Skills \d/ }).click();
+  await expect(installedHub()).toBeVisible();
+  await expect
+    .poll(() =>
+      installedHub()
+        .locator("img")
+        .evaluate((image) => image.complete && image.naturalWidth > 0),
+    )
+    .toBe(true);
+  for (const dark of [false, true]) {
+    await call("appearance", "setMode", { mode: dark ? "dark" : "light" });
+    await resizeNativeWorkbench(app, page, dark ? 760 : 1280, 850);
+    await capture(`installed-artwork-${dark ? "dark-760" : "light"}`);
+    await installedHub().press("Enter");
+    await expect(page.locator(".skill-library-detail img")).toHaveAttribute(
+      "src",
+      hubIcon,
+    );
+    await capture(`installed-artwork-detail-${dark ? "dark-760" : "light"}`);
+    await page.locator(".yomni-extension-back").click();
+  }
+  result.checks.push("installed-market-artwork-and-details");
   result.checks.push(
     "market-source-switch",
     "skillhub-search-and-pagination",
     "skillhub-download-install-enable",
   );
   await quit();
+  const installedCatalog = join(
+    profile,
+    "data/plugins/storage/yomni.skills/catalog.json",
+  );
+  if (!live) {
+    const old = JSON.parse(await readFile(installedCatalog, "utf8"));
+    const record = old.installed.find((item) => item.iconUrl === hubIcon);
+    assert.ok(record);
+    delete record.iconUrl;
+    await writeFile(installedCatalog, JSON.stringify(old));
+  }
   await launch();
+  await page.getByRole("tab", { name: "Installed", exact: true }).click();
+  await page.getByRole("tab", { name: /^Skills \d/ }).click();
+  await expect(installedHub()).toBeVisible();
+  await capture("installed-artwork-restart");
+  result.checks.push("installed-market-artwork-restart");
+  if (!live) {
+    const restored = JSON.parse(await readFile(installedCatalog, "utf8"));
+    assert.ok(restored.installed.some((item) => item.iconUrl === hubIcon));
+    result.checks.push("legacy-installed-artwork-restored-without-reinstall");
+  }
   await page.getByRole("tab", { name: "Discover", exact: true }).click();
   await page.getByRole("tab", { name: "Skills", exact: true }).click();
   await expect(sourceControl()).toHaveText("SkillHub");
@@ -598,6 +669,7 @@ try {
   process.exitCode = 1;
 } finally {
   if (app) await quit().catch(() => {});
+  if (artworkServer) await new Promise((done) => artworkServer.close(done));
   await writeFile(
     join(artifacts, "result.json"),
     JSON.stringify(result, null, 2),

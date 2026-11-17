@@ -18,6 +18,8 @@ import {
   type LocalSkill,
 } from "./local-skill";
 import { SkillSourceDirectory, type PluginSkill } from "./source-directory";
+import { skillhubMarket } from "./market-skillhub";
+import { githubSkillIcon } from "./market-artwork";
 
 interface Candidate {
   readonly metadata: LocalSkill["metadata"];
@@ -26,6 +28,7 @@ interface Candidate {
   readonly origin: SkillView["origin"];
   readonly priority: number;
   readonly installSource?: string;
+  readonly iconUrl?: string;
   readonly local?: LocalSkill;
   readonly plugin?: PluginSkill;
 }
@@ -148,6 +151,7 @@ export class SkillsOwner {
         (item) => item.metadata.id === local.metadata.id,
       );
       if (previous >= 0) result.splice(previous, 1);
+      const iconUrl = installed.iconUrl ?? githubSkillIcon(installed.source);
       result.push({
         metadata: local.metadata,
         revision: local.revision,
@@ -156,6 +160,7 @@ export class SkillsOwner {
         origin: "installed",
         priority: installed.resource ? 200 : 50,
         ...(installed.source ? { installSource: installed.source } : {}),
+        ...(iconUrl ? { iconUrl } : {}),
       });
     }
     for (const plugin of await this.sources.list(scope))
@@ -259,6 +264,7 @@ export class SkillsOwner {
           ...(entry.installSource
             ? { installSource: entry.installSource }
             : {}),
+          ...(entry.iconUrl ? { iconUrl: entry.iconUrl } : {}),
           shadowed,
           enabled: settings.scopeEnabled && !shadowed,
           ...settings,
@@ -271,6 +277,58 @@ export class SkillsOwner {
     scope: ServiceCallScope,
   ): Promise<SkillView[]> {
     return this.views(await this.candidates(discovery, scope), scope);
+  }
+  async restoreMarketArtwork(
+    discovery: SkillDiscovery,
+    scope: ServiceCallScope,
+  ) {
+    const signal = scope.signal ?? this.host.signal;
+    const missing = (await this.list(discovery, scope)).filter(
+      (item) => item.installSource && !item.iconUrl,
+    );
+    const artwork = new Map<string, string>();
+    await Promise.all(
+      [...new Set(missing.map((item) => item.installSource!))].map(
+        async (source) => {
+          let url: URL;
+          try {
+            url = new URL(source);
+          } catch {
+            return;
+          }
+          if (
+            url.origin !== "https://api.skillhub.cn" ||
+            url.pathname !== "/api/v1/download"
+          )
+            return;
+          const slug = url.searchParams.get("slug");
+          if (!slug) return;
+          try {
+            const catalog = await skillhubMarket(slug, signal, 0);
+            const entry = catalog.entries.find(
+              (item) => item.source === source,
+            );
+            if (entry?.iconUrl) artwork.set(source, entry.iconUrl);
+          } catch (cause) {
+            signal.throwIfAborted();
+            console.warn(
+              "Installed skill artwork could not be restored",
+              cause,
+            );
+          }
+        },
+      ),
+    );
+    signal.throwIfAborted();
+    if (artwork.size)
+      await this.preferences.update((draft) => {
+        const ids = new Set(missing.map((item) => item.id));
+        for (const record of draft.installed) {
+          const iconUrl = record.source && artwork.get(record.source);
+          if (ids.has(record.id) && !record.iconUrl && iconUrl)
+            record.iconUrl = iconUrl;
+        }
+      }, signal);
   }
   private async selected(
     id: string,

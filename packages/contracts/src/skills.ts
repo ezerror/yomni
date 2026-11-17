@@ -72,6 +72,10 @@ export interface SkillDiscovery {
   /** A registered resource, never an unchecked path copied from model arguments. */
   readonly workspaceResource?: string;
 }
+export interface SkillRefreshOptions extends SkillDiscovery {
+  /** Restore missing artwork for existing market installs; requires network, skill management and storage write access. */
+  readonly marketMetadata?: boolean;
+}
 export interface SkillView extends SkillMetadata {
   readonly owner: string;
   readonly origin: "plugin" | "global" | "workspace" | "installed";
@@ -82,6 +86,7 @@ export interface SkillView extends SkillMetadata {
   readonly scopeSource: PreferenceScopeSource | "default";
   readonly scopeOverride: boolean | null;
   readonly installSource?: string;
+  readonly iconUrl?: string;
 }
 export type SkillMarketSource = "skills.sh" | "skillhub";
 export interface SkillMarketEntry {
@@ -127,6 +132,8 @@ export interface SkillInstallTarget {
   /** Omitted target installs into this owner's global skill root. */
   readonly workspaceResource?: string;
   readonly activation?: "enable" | "disabled";
+  /** Source-provided display artwork, independent from installed skill instructions. */
+  readonly iconUrl?: string;
 }
 export interface SkillInstallResult {
   readonly status: "installed" | "already_installed";
@@ -145,7 +152,7 @@ export interface SkillsOperations {
     source?: SkillMarketSource,
   ): Promise<SkillMarketSnapshot>;
   list(discovery?: SkillDiscovery): Promise<readonly SkillView[]>;
-  refresh(discovery?: SkillDiscovery): Promise<readonly SkillView[]>;
+  refresh(options?: SkillRefreshOptions): Promise<readonly SkillView[]>;
   read(
     id: string,
     revision?: string,

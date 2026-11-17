@@ -475,19 +475,110 @@ it("installs reviewed immutable bytes atomically and persists its own registrati
     plan = resolution.plans![0]!;
   expect(await h.client.preview(plan.id)).toEqual(plan);
   await writeFile(join(source, "SKILL.md"), "Changed source after review");
-  const result = await h.client.install(plan.id, { activation: "disabled" });
+  const iconUrl = "https://images.example.test/pdf.png";
+  const result = await h.client.install(plan.id, {
+    activation: "disabled",
+    iconUrl,
+  });
   expect(result.status).toBe("installed");
   expect((await h.client.list())[0]).toMatchObject({
     id: result.skillId,
     enabled: false,
     installSource: source,
+    iconUrl,
   });
   await h.client.setEnabled([result.skillId], true);
   expect(await h.client.read(result.skillId)).toContain("REVIEWED");
   await h.runtime.close();
   const reopened = await fixture({ root: h.root });
   expect((await reopened.client.list())[0]?.installSource).toBe(source);
+  expect((await reopened.client.list())[0]?.iconUrl).toBe(iconUrl);
   expect(await reopened.client.read(result.skillId)).toContain("REVIEWED");
+});
+
+it("restores legacy market artwork by exact source, preserves activation, and retains it after restarting offline", async () => {
+  const permissions = [
+    "yomni.skills.read",
+    "yomni.skills.manage",
+    "yomni.storage.read",
+    "yomni.storage.write",
+    "yomni.fs.read",
+    "yomni.fs.write",
+    "yomni.network.fetch",
+  ];
+  const h = await fixture({ permissions });
+  for (const name of ["web", "design"]) {
+    const source = await skill(join(h.root, name), name, "KEEP INSTRUCTIONS");
+    const plan = (await h.client.resolve({ source })).plans![0]!;
+    await h.client.install(plan.id, { activation: "disabled" });
+  }
+  await h.runtime.close();
+  const catalogFile = join(h.root, "yomni.skills", "catalog.json");
+  const state = JSON.parse(await readFile(catalogFile, "utf8"));
+  state.installed[0].source = "example/skills@web";
+  state.installed[1].source =
+    "https://api.skillhub.cn/api/v1/download?slug=design&namespace=team-a";
+  await writeFile(catalogFile, JSON.stringify(state));
+  const reopened = await fixture({ root: h.root, permissions });
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({
+      code: 0,
+      data: {
+        total: 2,
+        skills: [
+          {
+            slug: "design",
+            name: "Same name",
+            namespace: { handle: "team-b", publicSlug: "design" },
+            iconUrl: "https://images.example.test/wrong.png",
+          },
+          {
+            slug: "design",
+            name: "Same name",
+            namespace: { handle: "team-a", publicSlug: "design" },
+            iconUrl: "https://images.example.test/right.png",
+          },
+        ],
+      },
+    }),
+  );
+  const original = await reopened.client.list();
+  expect(original.find((item) => item.invocationId === "web")?.iconUrl).toBe(
+    "https://github.com/example.png?size=80",
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  await expect(
+    reopened.host.withCallPolicy!(
+      { permissionBudget: ["yomni.skills.read"] },
+      () => reopened.client.refresh({ marketMetadata: true }),
+    ),
+  ).rejects.toThrow(/permission|Permission|authorized/);
+  expect(fetch).not.toHaveBeenCalled();
+  await expect(
+    reopened.host.withCallPolicy!({ readOnly: true }, () =>
+      reopened.client.refresh({ marketMetadata: true }),
+    ),
+  ).rejects.toThrow(/read.only|permission|Permission|authorized/);
+  fetch.mockRejectedValueOnce(new Error("offline"));
+  expect(
+    (await reopened.client.refresh({ marketMetadata: true })).find(
+      (item) => item.invocationId === "design",
+    ),
+  ).toMatchObject({ scopeEnabled: false });
+  const restored = await reopened.client.refresh({ marketMetadata: true });
+  expect(restored.find((item) => item.invocationId === "design")).toMatchObject(
+    { iconUrl: "https://images.example.test/right.png", scopeEnabled: false },
+  );
+  expect(fetch).toHaveBeenCalledTimes(2);
+  await reopened.runtime.close();
+  fetch.mockRejectedValue(new Error("offline"));
+  const offline = await fixture({ root: h.root, permissions });
+  expect(
+    (await offline.client.refresh({ marketMetadata: true })).find(
+      (item) => item.invocationId === "design",
+    )?.iconUrl,
+  ).toBe("https://images.example.test/right.png");
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it("rejects altered staging and never overwrites a different installed package", async () => {

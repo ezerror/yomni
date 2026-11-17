@@ -27,6 +27,7 @@ const schema = z
           file: z.string(),
           invocationId: z.string(),
           source: z.string().optional(),
+          iconUrl: z.string().optional(),
           scope,
           resource: z.string().optional(),
         })

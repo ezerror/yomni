@@ -388,6 +388,7 @@ export class SkillInstaller {
               join(verified, ".yomni-install.json"),
               JSON.stringify({
                 ...plan.view,
+                ...(target.iconUrl ? { iconUrl: target.iconUrl } : {}),
                 installedAt: new Date().toISOString(),
               }),
             );
@@ -409,11 +410,19 @@ export class SkillInstaller {
           signal.throwIfAborted();
           ownerSignal.throwIfAborted();
           await this.owner.preferences.update((draft) => {
+            const iconUrl =
+              target.iconUrl ??
+              draft.installed.find(
+                (item) =>
+                  item.id === skill.metadata.id &&
+                  item.source === plan.view.source,
+              )?.iconUrl;
             const record = {
               id: skill.metadata.id,
               file: skill.file,
               invocationId: skill.metadata.invocationId,
               source: plan.view.source,
+              ...(iconUrl ? { iconUrl } : {}),
               scope: enabledScope,
               ...(target.workspaceResource
                 ? { resource: target.workspaceResource }

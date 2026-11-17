@@ -155,6 +155,7 @@ export function SkillMarketPage({
         const plan = resolved.plans[0]!;
         const result = await client.install(plan.id, {
           activation: "disabled",
+          ...(entry.iconUrl ? { iconUrl: entry.iconUrl } : {}),
         });
         setInstalled({ id: result.skillId, name: plan.name });
       } finally {
