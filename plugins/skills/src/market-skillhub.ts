@@ -17,6 +17,9 @@ const responseSchema = z.object({
           description: z.string().nullish(),
           description_zh: z.string().nullish(),
           installs: z.number().nonnegative().nullish(),
+          downloads: z.number().nonnegative().nullish(),
+          stars: z.number().nonnegative().nullish(),
+          iconUrl: z.string().nullish(),
           ownerName: z.string().nullish(),
           publisher: z.object({ name: z.string() }).nullish(),
           namespace: z
@@ -82,6 +85,11 @@ export async function skillhubMarket(
           ? { locales: { zh: { description: item.description_zh } } }
           : {}),
         ...(item.installs != null ? { installs: item.installs } : {}),
+        ...(item.downloads != null ? { downloads: item.downloads } : {}),
+        ...(item.stars != null ? { stars: item.stars } : {}),
+        ...(item.iconUrl && /^https?:\/\//i.test(item.iconUrl)
+          ? { iconUrl: item.iconUrl }
+          : {}),
       },
     ];
   });

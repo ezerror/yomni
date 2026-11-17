@@ -1524,6 +1524,43 @@
   gap: 12px;
   padding-block: 16px;
 }
+.skill-market-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.skill-market-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  color: var(--yomni-muted);
+}
+.skill-market-stats-detailed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding-top: 20px;
+  font-size: 12px;
+}
+.skill-market-detail .yomni-extension-identity-icon {
+  overflow: hidden;
+  color: var(--yomni-muted);
+}
+.skill-market-spinner {
+  animation: skill-market-spin 1s linear infinite;
+}
+@keyframes skill-market-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skill-market-spinner {
+    animation: none;
+  }
+}
 .skill-market a {
   display: inline-flex;
   align-items: center;

@@ -151,8 +151,8 @@ async function quit() {
   await close.catch(() => app.process().kill());
   app = undefined;
 }
-async function capture(name) {
-  await page.mouse.move(5, 400);
+async function capture(name, keepPointer = false) {
+  if (!keepPointer) await page.mouse.move(5, 400);
   await page.waitForTimeout(500);
   const path = join(artifacts, `${name}.png`);
   await page.screenshot({ path });
@@ -174,17 +174,12 @@ async function waitForInstall() {
     { timeout: 120000 },
   );
   await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.locator(".skill-market-detail")).toHaveCount(0);
 }
 const card = () =>
-  page
-    .locator(".skill-market-grid .yomni-catalog-card")
-    .filter({
-      has: page.getByRole("button", {
-        name: "web-design-guidelines",
-        exact: true,
-      }),
-    })
-    .filter({ hasText: "vercel-labs/agent-skills" });
+  page.locator(
+    '[id="skill-market-vercel-labs/agent-skills/web-design-guidelines"]',
+  );
 async function market() {
   await page.getByRole("tab", { name: /^(发现|Discover)$/ }).click();
   await page.getByRole("tab", { name: /^(技能|Skills)$/ }).click();
@@ -230,6 +225,35 @@ try {
     .first()
     .scrollIntoViewIfNeeded();
   await capture("online-market-light");
+  const compact = page
+    .locator(".skill-market-grid .yomni-catalog-card")
+    .first();
+  const bounds = await compact.boundingBox();
+  result.presentation = await compact.evaluate((element) => {
+    const action = element.querySelector(".yomni-catalog-card-action button");
+    const title = element.querySelector(".yomni-card-title");
+    const style = getComputedStyle(action);
+    return {
+      titleFont: getComputedStyle(title).fontFamily,
+      action: {
+        color: style.color,
+        background: style.backgroundColor,
+        opacity: style.opacity,
+        visibility: style.visibility,
+        width: action.getBoundingClientRect().width,
+      },
+    };
+  });
+  assert.ok(
+    bounds.height >= 110 && bounds.height <= 125,
+    `Compact card height: ${bounds.height}`,
+  );
+  assert.equal(result.presentation.action.width, 24);
+  assert.notEqual(result.presentation.action.background, "rgba(0, 0, 0, 0)");
+  await compact.click({ position: { x: 7, y: 7 } });
+  await expect(page.locator(".skill-market-detail")).toBeVisible();
+  await page.locator(".yomni-extension-back").click();
+  result.checks.push("compact-card-density", "whole-card-opens-detail");
   await card()
     .getByRole("button", { name: "web-design-guidelines", exact: true })
     .press("Enter");
@@ -430,6 +454,24 @@ try {
   const hubCards = () => page.locator(".skill-market-grid .yomni-catalog-card");
   await expect(hubCards()).toHaveCount(50, { timeout: 25000 });
   await expect(page.getByRole("status")).toHaveCount(0);
+  if (live) {
+    await expect
+      .poll(() =>
+        hubCards()
+          .locator("img")
+          .evaluateAll(
+            (images) =>
+              images.filter((image) => image.complete && image.naturalWidth > 0)
+                .length,
+          ),
+      )
+      .toBeGreaterThan(0);
+    await hubCards().first().locator(".skill-market-stat").first().hover();
+    await expect(page.getByRole("tooltip")).toBeVisible();
+    await capture("skillhub-statistic-tooltip", true);
+    await page.keyboard.press("Escape");
+    result.checks.push("real-market-icons-and-statistic-tooltip");
+  }
   await capture("skillhub-market-light");
   result.catalogCounts.skillhubInitial = await hubCards().count();
   await page.getByRole("button", { name: "Load more", exact: true }).click();
@@ -441,7 +483,7 @@ try {
   result.catalogCounts.skillhubLoaded = await hubCards().count();
   await page.getByRole("textbox").fill(live ? "dev-god" : "hub design");
   const hubResult = live
-    ? hubCards().filter({ hasText: "阿客实验室" }).first()
+    ? page.locator('[id="skill-market-skillhub:ake/dev-god"]')
     : hubCards().first();
   await expect(
     hubResult.getByRole("button", { name: "Install", exact: true }),
@@ -493,6 +535,12 @@ try {
   for (const dark of [true, false]) {
     await call("appearance", "setMode", { mode: dark ? "dark" : "light" });
     await resizeNativeWorkbench(app, page, 760, 850);
+    await page.bringToFront();
+    await expect
+      .poll(() => page.evaluate(() => document.hasFocus()))
+      .toBe(true);
+    await sourceControl().focus();
+    await expect(sourceControl()).toBeFocused();
     await sourceControl().press("Enter");
     await expect(page.getByRole("listbox")).toBeVisible();
     await capture(`market-source-menu-${dark ? "dark" : "light"}-760`);
@@ -508,6 +556,34 @@ try {
     "market-source-persistence",
     "market-source-theme-and-keyboard",
   );
+  if (live) {
+    await page.evaluate(() =>
+      window.dispatchEvent(new CustomEvent("yomni.open-settings")),
+    );
+    await page
+      .locator(".settings-nav")
+      .getByRole("button", { name: "General", exact: true })
+      .click();
+    await page.getByRole("combobox", { name: /language/i }).click();
+    await page.getByRole("option", { name: /中文/ }).click();
+    await page.locator('[data-workbench-id="plugins"]').click();
+    await market();
+    await page
+      .getByRole("combobox", { name: "技能市场源", exact: true })
+      .click();
+    await page.getByRole("option", { name: "SkillHub", exact: true }).click();
+    await expect(hubCards()).toHaveCount(50, { timeout: 25000 });
+    await resizeNativeWorkbench(app, page, 1280, 850);
+    await capture("skillhub-market-chinese-light");
+    await hubCards()
+      .first()
+      .click({ position: { x: 8, y: 8 } });
+    await capture("skillhub-detail-chinese-light");
+    await page.locator(".yomni-extension-back").click();
+    await call("appearance", "setMode", { mode: "dark" });
+    await resizeNativeWorkbench(app, page, 760, 850);
+    await capture("skillhub-market-chinese-dark-760");
+  }
   assert.deepEqual(result.pageErrors, []);
   result.passed = true;
 } catch (error) {

@@ -8,14 +8,27 @@ import type {
 } from "@yomni/contracts/skills";
 import { localizeMetadata } from "@yomni/contracts";
 import { Button, Input, Select } from "@yomni/ui/primitives";
-import { CollectionToolbar, CatalogCard } from "@yomni/ui/collection";
+import {
+  CollectionToolbar,
+  CatalogCard,
+  CatalogIcon,
+} from "@yomni/ui/collection";
 import { CardGrid } from "@yomni/ui/card";
 import { Dialog, DialogNotice } from "@yomni/ui/dialog";
 import { ExtensionDetailHeader } from "@yomni/ui/extension-presentation";
 import { SettingsPage } from "@yomni/ui/settings";
 import { Tooltip } from "@yomni/ui/tooltip";
-import { Download, ExternalLink, RefreshCw, Search } from "@yomni/ui/icons";
+import {
+  Check,
+  Download,
+  ExternalLink,
+  LoaderCircle,
+  Plus,
+  RefreshCw,
+  Search,
+} from "@yomni/ui/icons";
 import { ExtensionIcon } from "./ExtensionVisuals";
+import { SkillMarketStats } from "./SkillMarketStats";
 import { skillOperationMessage, useSkillLibrary } from "./useSkillLibrary";
 
 const sourcePreference = "yomni.plugin-manager.skill-market-source";
@@ -148,8 +161,54 @@ export function SkillMarketPage({
         setInstalling(undefined);
       }
     });
-  const action = (entry: SkillMarketEntry) => {
+  const action = (entry: SkillMarketEntry, compact = false) => {
     const item = existing(entry);
+    if (compact) {
+      const pending = installing === entry.id;
+      const label = pending
+        ? zh
+          ? "正在安装…"
+          : "Installing…"
+        : item
+          ? item.scopeEnabled
+            ? zh
+              ? "已安装"
+              : "Installed"
+            : zh
+              ? "启用"
+              : "Enable"
+          : zh
+            ? "安装"
+            : "Install";
+      return (
+        <Tooltip content={label}>
+          <Button
+            size="icon"
+            variant="quiet"
+            aria-label={label}
+            disabled={
+              busy ||
+              library.loading ||
+              library.error !== undefined ||
+              item?.scopeEnabled
+            }
+            onClick={() =>
+              item
+                ? void perform(() => client.setEnabled([item.id], true))
+                : install(entry)
+            }
+          >
+            {pending ? (
+              <LoaderCircle size={14} className="skill-market-spinner" />
+            ) : item?.scopeEnabled ? (
+              <Check size={14} />
+            ) : (
+              <Plus size={14} />
+            )}
+          </Button>
+        </Tooltip>
+      );
+    }
     return item ? (
       <Button
         size="small"
@@ -293,7 +352,12 @@ export function SkillMarketPage({
           <ExtensionDetailHeader
             title={detail.name}
             description={detail.description}
-            icon={<ExtensionIcon kind="skill" bare />}
+            icon={
+              <CatalogIcon
+                src={selected.iconUrl}
+                fallback={<ExtensionIcon kind="skill" bare />}
+              />
+            }
             onBack={() => setSelected(undefined)}
             backLabel={zh ? "返回目录" : "Back"}
             metadata={
@@ -310,6 +374,11 @@ export function SkillMarketPage({
               )
             }
             actions={action(selected)}
+          />
+          <SkillMarketStats
+            entry={selected}
+            language={i18n.language}
+            detailed
           />
           <div className="skill-market-detail-actions">
             <a href={selected.url} target="_blank" rel="noreferrer">
@@ -389,6 +458,7 @@ export function SkillMarketPage({
             </div>
           )}
           <CardGrid
+            density="compact"
             className="market-catalog-grid skill-market-grid"
             aria-busy={loading}
           >
@@ -397,11 +467,20 @@ export function SkillMarketPage({
               return (
                 <CatalogCard
                   key={entry.id}
+                  id={`skill-market-${entry.id}`}
+                  density="compact"
                   title={item.name}
                   description={item.description}
-                  icon={<ExtensionIcon kind="skill" bare />}
-                  metadata={entry.repository}
-                  action={action(entry)}
+                  icon={
+                    <CatalogIcon
+                      src={entry.iconUrl}
+                      fallback={<ExtensionIcon kind="skill" bare />}
+                    />
+                  }
+                  metadata={
+                    <SkillMarketStats entry={entry} language={i18n.language} />
+                  }
+                  action={action(entry, true)}
                   onOpen={() => setSelected(entry)}
                 />
               );

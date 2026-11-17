@@ -47,6 +47,7 @@ it("searches the directory and only maps installable, distinct GitHub skill sour
       name: "pdf",
       repository: "example/skills",
       repositoryUrl: "https://github.com/example/skills",
+      iconUrl: "https://github.com/example.png?size=80",
       source: "example/skills@pdf",
       url: "https://skills.sh/example/skills/pdf",
       installs: 12,
@@ -137,6 +138,8 @@ it("browses SkillHub with namespaced ZIP sources and distinct public coordinates
     description: "Review an interface",
     description_zh: "审查界面",
     downloads: 120,
+    stars: 9,
+    iconUrl: "https://images.example.test/design.png",
     installs: 12,
     publisher: { name: "Design team" },
     namespace: {
@@ -183,6 +186,9 @@ it("browses SkillHub with namespaced ZIP sources and distinct public coordinates
       "https://api.skillhub.cn/api/v1/download?slug=design&namespace=team-a",
     url: "https://www.skillhub.cn/skills/team-a/design",
     installs: 12,
+    downloads: 120,
+    stars: 9,
+    iconUrl: "https://images.example.test/design.png",
   });
 });
 

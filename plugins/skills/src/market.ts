@@ -18,6 +18,7 @@ const featured = (
   locales: { zh: { description: chinese } },
   repository,
   repositoryUrl: `https://github.com/${repository}`,
+  iconUrl: `https://github.com/${repository.split("/")[0]}.png?size=80`,
   source: `${repository}@${name}`,
   url: `https://skills.sh/${repository}/${name}`,
 });
@@ -114,6 +115,7 @@ function mapEntries(
         name: item.name,
         repository: item.source,
         repositoryUrl: `https://github.com/${item.source}`,
+        iconUrl: `https://github.com/${item.source.split("/")[0]}.png?size=80`,
         source: `${item.source}@${slug}`,
         url: `https://skills.sh/${id}`,
         ...(item.installs !== undefined ? { installs: item.installs } : {}),

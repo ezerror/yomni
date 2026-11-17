@@ -96,6 +96,9 @@ export interface SkillMarketEntry {
   readonly source: string;
   readonly url: string;
   readonly installs?: number;
+  readonly downloads?: number;
+  readonly stars?: number;
+  readonly iconUrl?: string;
 }
 export interface SkillMarketSnapshot {
   readonly entries: readonly SkillMarketEntry[];

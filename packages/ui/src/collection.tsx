@@ -1,5 +1,5 @@
 "use client";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cx } from "./provider.js";
 import {
   Card,
@@ -41,6 +41,7 @@ export function CollectionToolbar({
 }
 
 export interface CatalogCardProps {
+  id?: string;
   title: string;
   description?: string | undefined;
   icon: ReactNode;
@@ -51,10 +52,36 @@ export interface CatalogCardProps {
   children?: ReactNode;
   onOpen(): void;
   className?: string;
+  density?: "default" | "compact";
+}
+
+/** Market artwork remains optional and falls back without shifting the card. */
+export function CatalogIcon({
+  src,
+  fallback,
+}: {
+  src?: string | undefined;
+  fallback: ReactNode;
+}) {
+  const [failed, setFailed] = useState<string>();
+  return src && src !== failed ? (
+    <img
+      className="yomni-catalog-art"
+      src={src}
+      alt=""
+      loading="lazy"
+      decoding="async"
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(src)}
+    />
+  ) : (
+    <>{fallback}</>
+  );
 }
 
 /** A catalog entry with independent detail and action targets, never nested buttons. */
 export function CatalogCard({
+  id,
   title,
   description,
   icon,
@@ -65,9 +92,44 @@ export function CatalogCard({
   children,
   onOpen,
   className,
+  density = "default",
 }: CatalogCardProps) {
+  if (density === "compact")
+    return (
+      <Card
+        id={id}
+        className={cx(
+          "yomni-catalog-card",
+          "yomni-catalog-card-compact",
+          className,
+        )}
+      >
+        <button
+          type="button"
+          className="yomni-catalog-card-open"
+          onClick={onOpen}
+          aria-label={title}
+        >
+          <span className="yomni-catalog-card-identity">
+            <span className="yomni-catalog-card-icon" aria-hidden="true">
+              {icon}
+            </span>
+            <span className="yomni-catalog-card-copy">
+              <CardTitle>{title}</CardTitle>
+              {description && <CardDescription>{description}</CardDescription>}
+            </span>
+          </span>
+          {metadata && (
+            <span className="yomni-catalog-card-metadata">{metadata}</span>
+          )}
+        </button>
+        {action && <span className="yomni-catalog-card-action">{action}</span>}
+        {badge && <span className="yomni-catalog-card-badge">{badge}</span>}
+        {children}
+      </Card>
+    );
   return (
-    <Card className={cx("yomni-catalog-card", className)}>
+    <Card id={id} className={cx("yomni-catalog-card", className)}>
       <button
         type="button"
         className="yomni-catalog-card-open"

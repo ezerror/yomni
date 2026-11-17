@@ -45,9 +45,9 @@ test("catalog filters, keyboard details and independent install action", async (
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page.locator(".yomni-catalog-card")).toHaveCount(8);
   await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   const open = page.getByRole("button", { name: "文件管理器", exact: true });
-  await open.focus();
-  await page.keyboard.press("Enter");
+  await open.press("Enter");
   await expect(page.locator(".yomni-catalog-card")).toHaveCount(0);
 });
 
@@ -55,7 +55,9 @@ test("compact management keeps state and switches in sync", async ({
   page,
 }) => {
   await page.goto("/#/sample/plugins");
-  const row = page.locator(".yomni-manage-item").filter({ hasText: "文件管理器" });
+  const row = page
+    .locator(".yomni-manage-item")
+    .filter({ hasText: "文件管理器" });
   await expect(row.locator(".yomni-manage-item-status")).toHaveText("已启用");
   await row.getByRole("switch").click();
   await expect(row.locator(".yomni-manage-item-status")).toHaveText("已停用");

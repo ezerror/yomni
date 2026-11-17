@@ -165,6 +165,126 @@
   font-size: 12px;
   color: var(--yomni-muted);
 }
+.yomni-card-grid.yomni-card-grid-compact {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.yomni-scope .yomni-card.yomni-catalog-card-compact {
+  position: relative;
+  min-height: 116px;
+  padding: 16px;
+  border-color: var(--yomni-line);
+  background: var(--yomni-card);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.yomni-scope .yomni-card.yomni-catalog-card-compact:hover {
+  background: color-mix(in srgb, var(--yomni-soft) 38%, var(--yomni-card));
+  border-color: color-mix(in srgb, var(--yomni-ink) 15%, var(--yomni-line));
+}
+.yomni-catalog-card-compact .yomni-catalog-card-open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.yomni-catalog-card-compact .yomni-catalog-card-open::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+}
+.yomni-catalog-card-identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+  padding-right: 28px;
+}
+.yomni-catalog-card-copy {
+  display: block;
+  flex: 1;
+  min-width: 0;
+}
+.yomni-catalog-card-compact .yomni-card-title {
+  display: block;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.yomni-catalog-card-compact .yomni-card-description {
+  min-height: 0;
+  margin: 3px 0 0;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.yomni-catalog-card-compact .yomni-catalog-card-icon {
+  overflow: hidden;
+  border-radius: 10px;
+  color: var(--yomni-muted);
+}
+.yomni-catalog-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: contain;
+}
+.yomni-catalog-card-compact .yomni-catalog-card-metadata {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.yomni-catalog-card-action {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 16px;
+}
+.yomni-scope
+  .yomni-card.yomni-catalog-card-compact
+  .yomni-catalog-card-action
+  .yomni-button {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--yomni-ink);
+  background: var(--yomni-soft);
+}
+.yomni-scope
+  .yomni-card.yomni-catalog-card-compact
+  .yomni-catalog-card-action
+  .yomni-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--yomni-ink) 8%, var(--yomni-soft));
+}
+@media (prefers-reduced-motion: reduce) {
+  .yomni-scope .yomni-card.yomni-catalog-card-compact {
+    transition: none;
+  }
+}
 .yomni-catalog-card-preview {
   display: block;
   width: 100%;
